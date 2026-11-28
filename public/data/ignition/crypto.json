@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-11-28T14:31:54+00:00",
+  "generated_at": "2026-11-28T22:58:28+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-11-27",
@@ -49,10 +49,10 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 168,
-    "screened": 141,
+    "downloaded": 167,
+    "screened": 139,
     "skipped": {
-      "short history": 27
+      "short history": 28
     },
     "counts": {
       "IGNITING": 0,
@@ -67,21 +67,21 @@
       "raw_last": "2026-11-29",
       "expected_completed": "2026-11-27",
       "lagging": 0,
-      "screened": 168,
+      "screened": 167,
       "completed_dist": {
-        "2026-11-28": 4,
-        "2026-11-27": 164
+        "2026-11-28": 1,
+        "2026-11-27": 166
       },
       "raw_dist": {
-        "2026-11-29": 4,
-        "2026-11-28": 164
+        "2026-11-29": 1,
+        "2026-11-28": 166
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 117,
+        "binance_vision": 116,
         "yahoo": 32,
         "coinbase": 19
       },
@@ -127,6 +127,7 @@
         "MGLO",
         "MNT",
         "MX",
+        "NES",
         "NFT",
         "NOPAL",
         "NVDAX",
@@ -143,7 +144,6 @@
         "PI",
         "PIEVERSE",
         "Q",
-        "RAIL",
         "RAIN",
         "RLB",
         "SHFL",
@@ -164,6 +164,9 @@
           "yahoo"
         ],
         "MNT": [
+          "yahoo"
+        ],
+        "YZY": [
           "yahoo"
         ]
       },
@@ -199,25 +202,26 @@
         "HTX-USD",
         "LIT-USD",
         "M-USD",
-        "MNT-USD"
+        "MNT-USD",
+        "YZY-USD"
       ],
       "pinned_missing": [],
       "unchecked": 0
     },
     "errors": 0,
     "cache": {
-      "fresh": 168,
+      "fresh": 167,
       "reused": 0,
-      "merged": 168,
+      "merged": 167,
       "universe": 201,
       "stale_dropped": 0,
-      "refused": 7
+      "refused": 8
     },
     "mcap": {
       "rows": 1,
       "have": 1
     },
-    "elapsed_s": 131.5
+    "elapsed_s": 125.8
   },
   "results": [
     {
@@ -243,8 +247,8 @@
       "breakout_level": 0.13233,
       "provisional": false,
       "last_bar": "2026-11-27",
-      "price": 0.09818,
-      "mcap": 347892091.0,
+      "price": 0.09706,
+      "mcap": 343852843.0,
       "mcap_asof": "2026-11-28",
       "mcap_src": "coingecko"
     }
