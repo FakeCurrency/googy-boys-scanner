@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-11-28T03:28:53+00:00",
+  "generated_at": "2026-11-29T13:51:42+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-11-27",
@@ -114,7 +114,7 @@
       "rows": 5,
       "have": 5
     },
-    "elapsed_s": 207.8
+    "elapsed_s": 179.8
   },
   "results": [
     {
@@ -167,7 +167,7 @@
       "trail": 11.25776683,
       "mcap": 2044982912.0,
       "mcap_asof": "2026-11-28",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "PERI",
@@ -217,9 +217,9 @@
       "change_pct": -0.9,
       "r_now": -0.07,
       "trail": 11.13555559,
-      "mcap": 361951200.0,
-      "mcap_asof": "2026-11-24",
-      "mcap_src": "previous"
+      "mcap": 366820512.0,
+      "mcap_asof": "2026-11-29",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "PTON",
@@ -247,7 +247,7 @@
       "price": 5.61000013,
       "mcap": 2501220864.0,
       "mcap_asof": "2026-11-28",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "JACK",
@@ -273,9 +273,9 @@
       "provisional": false,
       "last_bar": "2026-11-27",
       "price": 14.51000023,
-      "mcap": 270428576.0,
-      "mcap_asof": "2026-11-24",
-      "mcap_src": "cache"
+      "mcap": 278292096.0,
+      "mcap_asof": "2026-11-29",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "CRNC",
@@ -301,9 +301,9 @@
       "provisional": false,
       "last_bar": "2026-11-27",
       "price": 6.63999987,
-      "mcap": 298519680.0,
-      "mcap_asof": "2026-11-24",
-      "mcap_src": "previous"
+      "mcap": 300328896.0,
+      "mcap_asof": "2026-11-29",
+      "mcap_src": "yahoo"
     }
   ],
   "errors": []
