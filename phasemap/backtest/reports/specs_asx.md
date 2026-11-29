@@ -1,6 +1,6 @@
 # Specs backtest — ASX
 
-Generated 2026-11-22 · engine scanner/spec.py (restored 2026-07-02) · universe 2058 · period 5y · zero-lookahead slice replay, one signal per fire-streak.
+Generated 2026-11-29 · engine scanner/spec.py (restored 2026-07-02) · universe 2058 · period 5y · zero-lookahead slice replay, one signal per fire-streak.
 
 > **LIMITATION — SURVIVORSHIP BIAS:** yfinance has no delisted history. Sub-$0.50 specs delist *constantly* — this cohort is missing its casualties and every number below is optimistic. Directional use only.
 
@@ -8,10 +8,10 @@ A **signal** = the first day a fire-streak passes every mandatory gate (3× volu
 
 | cohort | n | fwd 5 | fwd 10 | fwd 20 | target first | stopped | still open | MAE |
 |---|---|---|---|---|---|---|---|---|
-| ALL SIGNALS | 9888 | -1.2% | -1.2% | -1.2% | 30.3% | 31.4% | 38.4% | -17.8% |
-| grade A+ | 3716 | +0.1% | +0.3% | +0.9% | 12.5% | 32.3% | 55.2% | -16.9% |
-| grade A | 806 | -1.2% | -1.1% | -0.1% | 14.9% | 37.2% | 47.9% | -15.2% |
-| grade B | 5366 | -2.1% | -2.4% | -2.8% | 44.9% | 29.9% | 25.2% | -18.9% |
+| ALL SIGNALS | 1310 | -0.9% | -0.4% | -0.3% | 34.2% | 31.1% | 34.7% | -17.9% |
+| grade A+ | 458 | -0.8% | +0.7% | -0.6% | 11.6% | 37.1% | 51.3% | -17.8% |
+| grade A | 90 | +0.2% | +1.0% | +4.7% | 12.2% | 37.8% | 50.0% | -14.8% |
+| grade B | 762 | -1.1% | -1.2% | -0.6% | 50.4% | 26.6% | 23.0% | -18.4% |
 
 ## R model — what trading the signals earned
 
@@ -19,13 +19,13 @@ Entry at the signal close, the engine's stop, its one target booked in full (res
 
 | cohort | trades | win | R won | R lost | net R | per trade | net $ |
 |---|---|---|---|---|---|---|---|
-| ALL SIGNALS | 9876 | 41.3% | +4037.7R | -4935.1R | **-897.5R** | -0.091R | $-232,654 |
-| ALL SIGNALS, stop at the worst print | 9876 | 41.3% | +4037.7R | -5585.9R | **-1548.2R** | -0.157R | $-353,817 |
-| grade A+ | 3711 | 34.2% | +1979.1R | -2030.5R | **-51.4R** | -0.014R | $-3,400 |
-| grade A | 803 | 35.7% | +476.5R | -473.1R | **+3.4R** | +0.004R | $-5,163 |
-| grade B | 5362 | 47.1% | +1582.1R | -2431.6R | **-849.5R** | -0.158R | $-224,090 |
+| ALL SIGNALS | 1310 | 43.1% | +505.8R | -641.0R | **-135.2R** | -0.103R | $-23,880 |
+| ALL SIGNALS, stop at the worst print | 1310 | 43.1% | +505.8R | -723.0R | **-217.2R** | -0.166R | $-40,817 |
+| grade A+ | 458 | 30.6% | +217.9R | -282.3R | **-64.4R** | -0.141R | $-7,935 |
+| grade A | 90 | 30.0% | +41.8R | -51.7R | **-9.9R** | -0.111R | $-2,058 |
+| grade B | 762 | 52.2% | +246.1R | -306.9R | **-60.8R** | -0.080R | $-13,886 |
 
 ## Baseline
-- Random entry on the same sub-$0.50 universe (9888 samples, seeded): fwd 5: +0.3% · fwd 10: +0.8% · fwd 20: +5.7%
+- Random entry on the same sub-$0.50 universe (1310 samples, seeded): fwd 5: +0.3% · fwd 10: +0.8% · fwd 20: +1.7%
 
 Analysis only — not financial advice.
