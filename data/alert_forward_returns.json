@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated_at": "2026-11-28T03:59:52+00:00",
+ "updated_at": "2026-11-29T03:06:39+00:00",
  "entries": [
   {
    "key": "2026-08-20|nasdaq|TMUS|short|2",
@@ -145452,7 +145452,7 @@
    "fwd": {
     "1": -0.024,
     "5": -0.0528,
-    "10": null,
+    "10": -0.051467,
     "20": null
    },
    "grade_raw": "B+",
@@ -145463,11 +145463,13 @@
    "stamped_at": {
     "base": "2026-11-19T03:38:11+00:00",
     "1": "2026-11-20T03:27:40+00:00",
-    "5": "2026-11-24T06:08:10+00:00"
+    "5": "2026-11-24T06:08:10+00:00",
+    "10": "2026-11-29T03:05:33+00:00"
    },
    "bench": {
     "1": -0.017148,
-    "5": -0.028498
+    "5": -0.028498,
+    "10": -0.058585
    }
   },
   {
@@ -145486,7 +145488,7 @@
    "fwd": {
     "1": -0.042588,
     "5": -0.111131,
-    "10": null,
+    "10": -0.158746,
     "20": null
    },
    "grade_raw": "A",
@@ -145497,11 +145499,13 @@
    "stamped_at": {
     "base": "2026-11-19T03:38:11+00:00",
     "1": "2026-11-20T03:27:40+00:00",
-    "5": "2026-11-24T06:08:10+00:00"
+    "5": "2026-11-24T06:08:10+00:00",
+    "10": "2026-11-29T03:05:33+00:00"
    },
    "bench": {
     "1": -0.017148,
-    "5": -0.028498
+    "5": -0.028498,
+    "10": -0.058585
    }
   },
   {
@@ -156774,7 +156778,7 @@
    "base_day": "2026-11-27",
    "base_close": 6.336,
    "fwd": {
-    "1": null,
+    "1": -0.00726,
     "5": null,
     "10": null,
     "20": null
@@ -156785,7 +156789,11 @@
    "base_bar": "2026-11-27",
    "price_source": "binance_vision",
    "stamped_at": {
-    "base": "2026-11-28T03:58:43+00:00"
+    "base": "2026-11-28T03:58:43+00:00",
+    "1": "2026-11-29T03:05:33+00:00"
+   },
+   "bench": {
+    "1": -0.009174
    }
   },
   {
@@ -157466,7 +157474,7 @@
    "base_day": "2026-11-26",
    "base_close": 0.316576,
    "fwd": {
-    "1": null,
+    "1": 0.014903,
     "5": null,
     "10": null,
     "20": null
@@ -157477,7 +157485,11 @@
    "base_bar": "2026-11-26",
    "price_source": "yahoo",
    "stamped_at": {
-    "base": "2026-11-28T03:58:43+00:00"
+    "base": "2026-11-28T03:58:43+00:00",
+    "1": "2026-11-29T03:05:33+00:00"
+   },
+   "bench": {
+    "1": -0.010797
    }
   },
   {
@@ -158724,7 +158736,7 @@
     "VIVEK"
    ],
    "base_day": "2026-11-27",
-   "base_close": null,
+   "base_close": 0.32129401,
    "fwd": {
     "1": null,
     "5": null,
@@ -158733,7 +158745,12 @@
    },
    "grade_raw": "B+",
    "score": 7,
-   "is_product": false
+   "is_product": false,
+   "base_bar": "2026-11-27",
+   "price_source": "yahoo",
+   "stamped_at": {
+    "base": "2026-11-29T03:05:33+00:00"
+   }
   },
   {
    "key": "2026-11-27|asx|WMA|long|2",
@@ -159487,6 +159504,229 @@
    "stamped_at": {
     "base": "2026-11-28T03:58:43+00:00"
    }
+  },
+  {
+   "key": "2026-11-30|nasdaq|TOWN|long|2",
+   "date": "2026-11-28T17:12:06+00:00",
+   "market": "nasdaq",
+   "ticker": "TOWN",
+   "side": "long",
+   "count": 2,
+   "lenses": [
+    "PHASEMAP",
+    "VIVEK"
+   ],
+   "base_day": "2026-11-30",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "alert_day": "2026-11-28",
+   "grade_raw": "A",
+   "score": 6,
+   "is_product": false,
+   "sector": "Financial Services"
+  },
+  {
+   "key": "2026-11-30|nasdaq|MZTI|short|2",
+   "date": "2026-11-28T17:12:06+00:00",
+   "market": "nasdaq",
+   "ticker": "MZTI",
+   "side": "short",
+   "count": 2,
+   "lenses": [
+    "PHASEMAP",
+    "VIVEK"
+   ],
+   "base_day": "2026-11-30",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "alert_day": "2026-11-28",
+   "grade_raw": "WATCH",
+   "score": 3,
+   "is_product": false,
+   "sector": "Consumer Defensive"
+  },
+  {
+   "key": "2026-11-30|nasdaq|MKTX|short|2",
+   "date": "2026-11-28T17:12:06+00:00",
+   "market": "nasdaq",
+   "ticker": "MKTX",
+   "side": "short",
+   "count": 2,
+   "lenses": [
+    "PHASEMAP",
+    "VIVEK"
+   ],
+   "base_day": "2026-11-30",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "alert_day": "2026-11-28",
+   "grade_raw": "WATCH",
+   "score": 3,
+   "is_product": false,
+   "sector": "Financial Services"
+  },
+  {
+   "key": "2026-11-30|nasdaq|INBK|long|2",
+   "date": "2026-11-28T17:12:06+00:00",
+   "market": "nasdaq",
+   "ticker": "INBK",
+   "side": "long",
+   "count": 2,
+   "lenses": [
+    "PHASEMAP",
+    "VIVEK"
+   ],
+   "base_day": "2026-11-30",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "alert_day": "2026-11-28",
+   "grade_raw": "A+",
+   "score": 9,
+   "is_product": false,
+   "sector": "Financial Services"
+  },
+  {
+   "key": "2026-11-30|nasdaq|GLUE|long|2",
+   "date": "2026-11-28T17:12:06+00:00",
+   "market": "nasdaq",
+   "ticker": "GLUE",
+   "side": "long",
+   "count": 2,
+   "lenses": [
+    "PHASEMAP",
+    "VIVEK"
+   ],
+   "base_day": "2026-11-30",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "alert_day": "2026-11-28",
+   "grade_raw": "A+",
+   "score": 9,
+   "is_product": false,
+   "sector": "Healthcare"
+  },
+  {
+   "key": "2026-11-30|nasdaq|FELE|short|2",
+   "date": "2026-11-28T17:12:06+00:00",
+   "market": "nasdaq",
+   "ticker": "FELE",
+   "side": "short",
+   "count": 2,
+   "lenses": [
+    "PHASEMAP",
+    "VIVEK"
+   ],
+   "base_day": "2026-11-30",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "alert_day": "2026-11-28",
+   "grade_raw": "A+",
+   "score": 8,
+   "is_product": false,
+   "sector": "Industrials"
+  },
+  {
+   "key": "2026-11-30|nasdaq|CENT|long|2",
+   "date": "2026-11-28T17:12:06+00:00",
+   "market": "nasdaq",
+   "ticker": "CENT",
+   "side": "long",
+   "count": 2,
+   "lenses": [
+    "PHASEMAP",
+    "VIVEK"
+   ],
+   "base_day": "2026-11-30",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "alert_day": "2026-11-28",
+   "grade_raw": "B+",
+   "score": 8,
+   "is_product": false,
+   "sector": "Consumer Defensive"
+  },
+  {
+   "key": "2026-11-30|nasdaq|ADEA|long|2",
+   "date": "2026-11-28T17:12:06+00:00",
+   "market": "nasdaq",
+   "ticker": "ADEA",
+   "side": "long",
+   "count": 2,
+   "lenses": [
+    "PHASEMAP",
+    "VIVEK"
+   ],
+   "base_day": "2026-11-30",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "alert_day": "2026-11-28",
+   "grade_raw": "A",
+   "score": 6,
+   "is_product": false,
+   "sector": "Technology"
+  },
+  {
+   "key": "2026-11-28|crypto|BDX|short|2",
+   "date": "2026-11-28T07:25:28+00:00",
+   "market": "crypto",
+   "ticker": "BDX",
+   "side": "short",
+   "count": 2,
+   "lenses": [
+    "PHASEMAP",
+    "VIVEK"
+   ],
+   "base_day": "2026-11-28",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "grade_raw": "B+",
+   "score": 8,
+   "is_product": false
   }
  ]
 }
