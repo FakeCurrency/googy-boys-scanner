@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-11-27T16:55:17+00:00",
+  "generated_at": "2026-11-29T10:38:26+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-11-27",
@@ -50,12 +50,12 @@
     }
   },
   "summary": {
-    "universe": 2059,
+    "universe": 2058,
     "downloaded": 1847,
-    "screened": 1770,
+    "screened": 1772,
     "skipped": {
-      "short history": 74,
-      "stale frame": 3
+      "short history": 73,
+      "stale frame": 2
     },
     "counts": {
       "IGNITING": 0,
@@ -69,28 +69,28 @@
       "completed_last": "2026-11-27",
       "raw_last": "2026-11-27",
       "expected_completed": "2026-11-27",
-      "lagging": 782,
-      "screened": 1844,
+      "lagging": 382,
+      "screened": 1845,
       "completed_dist": {
-        "2026-11-27": 1062,
-        "2026-11-26": 684,
-        "2026-11-25": 97,
+        "2026-11-27": 1463,
+        "2026-11-26": 297,
+        "2026-11-25": 84,
         "2026-11-24": 1,
         "2026-11-19": 1
       },
       "raw_dist": {
-        "2026-11-27": 1062,
-        "2026-11-26": 684,
-        "2026-11-25": 97,
+        "2026-11-27": 1463,
+        "2026-11-26": 297,
+        "2026-11-25": 84,
         "2026-11-24": 1,
         "2026-11-19": 1
       },
-      "rows_lagging": 1
+      "rows_lagging": 0
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1432
+        "yahoo": 1355
       },
       "dead": {},
       "errors": {},
@@ -105,10 +105,10 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1432,
-      "reused": 415,
+      "fresh": 1355,
+      "reused": 492,
       "merged": 1847,
-      "universe": 2059,
+      "universe": 2058,
       "stale_dropped": 0,
       "refused": 0
     },
@@ -116,7 +116,7 @@
       "rows": 7,
       "have": 7
     },
-    "elapsed_s": 348.4
+    "elapsed_s": 245.6
   },
   "results": [
     {
@@ -144,8 +144,8 @@
       "last_bar": "2026-11-27",
       "price": 0.64999998,
       "mcap": 390770656.0,
-      "mcap_asof": "2026-11-23",
-      "mcap_src": "previous"
+      "mcap_asof": "2026-11-29",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "STX",
@@ -171,8 +171,8 @@
       "provisional": false,
       "last_bar": "2026-11-27",
       "price": 0.105,
-      "mcap": 367836992.0,
-      "mcap_asof": "2026-11-25",
+      "mcap": 378655712.0,
+      "mcap_asof": "2026-11-29",
       "mcap_src": "cache"
     },
     {
@@ -263,7 +263,7 @@
       "symbol": "PNV",
       "name": "Polynovo Limited",
       "yf": "PNV.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 16.83,
@@ -283,9 +283,9 @@
       "provisional": false,
       "last_bar": "2026-11-27",
       "price": 0.79500002,
-      "mcap": 566490432.0,
-      "mcap_asof": "2026-11-23",
-      "mcap_src": "previous"
+      "mcap": 549219392.0,
+      "mcap_asof": "2026-11-29",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "NTU",
@@ -294,9 +294,9 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 17.2,
-        "atr_pctl": 25.2,
-        "vol_pctl": 35.1,
+        "ribbon_pct": 18.85,
+        "atr_pctl": 11.1,
+        "vol_pctl": 32.9,
         "drawdown_pct": 75.6,
         "coiled": false,
         "coiled_bars": 0,
@@ -304,12 +304,12 @@
       },
       "base": {
         "high": 0.027,
-        "low": 0.021,
+        "low": 0.02,
         "bars": 60
       },
       "breakout_level": 0.027,
       "provisional": false,
-      "last_bar": "2026-11-26",
+      "last_bar": "2026-11-27",
       "price": 0.02,
       "mcap": 190970144.0,
       "mcap_asof": "2026-11-27",
