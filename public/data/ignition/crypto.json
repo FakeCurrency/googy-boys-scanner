@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-11-29T07:16:03+00:00",
+  "generated_at": "2026-11-29T12:33:12+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-11-28",
@@ -49,8 +49,8 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 167,
-    "screened": 139,
+    "downloaded": 168,
+    "screened": 140,
     "skipped": {
       "short history": 28
     },
@@ -67,14 +67,14 @@
       "raw_last": "2026-11-30",
       "expected_completed": "2026-11-28",
       "lagging": 0,
-      "screened": 167,
+      "screened": 168,
       "completed_dist": {
         "2026-11-29": 3,
-        "2026-11-28": 164
+        "2026-11-28": 165
       },
       "raw_dist": {
         "2026-11-30": 3,
-        "2026-11-29": 164
+        "2026-11-29": 165
       },
       "rows_lagging": 0
     },
@@ -82,7 +82,7 @@
       "mode": "exchange",
       "by_source": {
         "binance_vision": 116,
-        "yahoo": 32,
+        "yahoo": 33,
         "coinbase": 19
       },
       "dead": {
@@ -152,7 +152,7 @@
         "UB",
         "ULTIMA"
       ],
-      "yahoo_fallback": 32,
+      "yahoo_fallback": 33,
       "identity_rejected": {
         "AUTO": [
           "yahoo"
@@ -164,9 +164,6 @@
           "yahoo"
         ],
         "MNT": [
-          "yahoo"
-        ],
-        "YZY": [
           "yahoo"
         ]
       },
@@ -202,26 +199,25 @@
         "HTX-USD",
         "LIT-USD",
         "M-USD",
-        "MNT-USD",
-        "YZY-USD"
+        "MNT-USD"
       ],
       "pinned_missing": [],
       "unchecked": 0
     },
     "errors": 0,
     "cache": {
-      "fresh": 167,
+      "fresh": 168,
       "reused": 0,
-      "merged": 167,
+      "merged": 168,
       "universe": 201,
       "stale_dropped": 0,
-      "refused": 8
+      "refused": 7
     },
     "mcap": {
       "rows": 1,
       "have": 1
     },
-    "elapsed_s": 106.3
+    "elapsed_s": 107.9
   },
   "results": [
     {
@@ -247,8 +243,8 @@
       "breakout_level": 0.13233,
       "provisional": false,
       "last_bar": "2026-11-28",
-      "price": 0.09626,
-      "mcap": 340990532.0,
+      "price": 0.09762,
+      "mcap": 346265340.0,
       "mcap_asof": "2026-11-29",
       "mcap_src": "coingecko"
     }
