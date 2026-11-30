@@ -37,9 +37,9 @@
       "gross_r": 0.0,
       "cost_r": 0.026,
       "exits": [],
-      "mae": 0.2943,
+      "mae": 0.2932,
       "mfe": 0.3123,
-      "mae_r": -0.933,
+      "mae_r": -0.999,
       "mfe_r": 0.144,
       "entry_type_label": "Close back above the 200 SMA after rejection",
       "units": 8072.32805941,
@@ -57,7 +57,7 @@
       "level_tf": "3d",
       "signal_entry": 0.3097,
       "fill_slip_bps": 6.5,
-      "last_mark": 0.2943,
+      "last_mark": 0.2932,
       "last_mark_day": "2026-11-30",
       "data_source": "binance_vision",
       "anchor": [
@@ -81,8 +81,8 @@
         "2026-11-29": 0.2996,
         "2026-11-30": 0.2975
       },
-      "unreal_r": -0.933,
-      "unreal_usd": -125.92
+      "unreal_r": -0.999,
+      "unreal_usd": -134.8
     }
   ],
   "closed": [
@@ -1041,28 +1041,28 @@
       "breach_kind": null,
       "limit_usd": 4500.0,
       "limit_pct": 3.0,
-      "week_usd": -125.12,
+      "week_usd": -134.0,
       "week_limit_usd": 9000.0,
       "week_limit_pct": 6.0,
       "week_measured": true,
       "week_unpriced_worst_usd": 0.0,
-      "worst_session_usd": -25.83,
-      "worst_week_usd": -125.12,
+      "worst_session_usd": -34.71,
+      "worst_week_usd": -134.0,
       "realised_usd": 0.0,
       "open_realised_usd": 0.0,
-      "unrealised_usd": -25.83,
-      "session_usd": -25.83,
+      "unrealised_usd": -34.71,
+      "session_usd": -34.71,
       "unpriced": [],
       "unpriced_worst_usd": 0.0,
       "open": 1,
-      "open_total_usd": -129.43,
+      "open_total_usd": -138.31,
       "notified": ""
     }
   },
   "summary": {
     "open": 1,
-    "unreal_usd": -125.92,
+    "unreal_usd": -134.8,
     "updated_day": "2026-11-30"
   },
-  "updated_at": "2026-11-30T22:25:26+00:00"
+  "updated_at": "2026-11-30T23:25:45+00:00"
 }
