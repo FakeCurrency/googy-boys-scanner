@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-11-30T09:21:24+00:00",
+  "generated_at": "2026-11-30T19:36:28+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-11-30",
@@ -50,12 +50,12 @@
     }
   },
   "summary": {
-    "universe": 2059,
-    "downloaded": 1849,
-    "screened": 1773,
+    "universe": 2061,
+    "downloaded": 1846,
+    "screened": 1769,
     "skipped": {
       "short history": 75,
-      "stale frame": 1
+      "stale frame": 2
     },
     "counts": {
       "IGNITING": 0,
@@ -69,24 +69,26 @@
       "completed_last": "2026-11-30",
       "raw_last": "2026-11-30",
       "expected_completed": "2026-11-30",
-      "lagging": 389,
-      "screened": 1848,
+      "lagging": 106,
+      "screened": 1844,
       "completed_dist": {
-        "2026-11-30": 1459,
-        "2026-11-27": 389,
-        "2026-11-12": 1
+        "2026-11-30": 1738,
+        "2026-11-27": 106,
+        "2026-11-12": 1,
+        "2026-11-03": 1
       },
       "raw_dist": {
-        "2026-11-30": 1459,
-        "2026-11-27": 389,
-        "2026-11-12": 1
+        "2026-11-30": 1738,
+        "2026-11-27": 106,
+        "2026-11-12": 1,
+        "2026-11-03": 1
       },
-      "rows_lagging": 1
+      "rows_lagging": 0
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1849
+        "yahoo": 1354
       },
       "dead": {},
       "errors": {},
@@ -101,10 +103,10 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1849,
-      "reused": 0,
-      "merged": 1849,
-      "universe": 2059,
+      "fresh": 1354,
+      "reused": 492,
+      "merged": 1846,
+      "universe": 2061,
       "stale_dropped": 0,
       "refused": 0
     },
@@ -112,7 +114,7 @@
       "rows": 8,
       "have": 8
     },
-    "elapsed_s": 370.3
+    "elapsed_s": 372.9
   },
   "results": [
     {
@@ -147,7 +149,7 @@
       "symbol": "STX",
       "name": "Strike Energy Limited",
       "yf": "STX.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 7.43,
@@ -225,13 +227,13 @@
       "price": 0.096,
       "mcap": 171238608.0,
       "mcap_asof": "2026-11-30",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "TLX",
       "name": "Telix Pharmaceuticals Limited",
       "yf": "TLX.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 8.75,
@@ -251,9 +253,9 @@
       "provisional": false,
       "last_bar": "2026-11-30",
       "price": 13.51000023,
-      "mcap": 4733195264.0,
-      "mcap_asof": "2026-11-09",
-      "mcap_src": "cache"
+      "mcap": 4576878080.0,
+      "mcap_asof": "2026-11-30",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "AMA",
@@ -287,7 +289,7 @@
       "symbol": "PNV",
       "name": "Polynovo Limited",
       "yf": "PNV.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 17.15,
@@ -318,9 +320,9 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 18.85,
-        "atr_pctl": 11.1,
-        "vol_pctl": 32.9,
+        "ribbon_pct": 20.52,
+        "atr_pctl": 3.6,
+        "vol_pctl": 30.4,
         "drawdown_pct": 75.6,
         "coiled": false,
         "coiled_bars": 0,
@@ -333,7 +335,7 @@
       },
       "breakout_level": 0.027,
       "provisional": false,
-      "last_bar": "2026-11-27",
+      "last_bar": "2026-11-30",
       "price": 0.02,
       "mcap": 190970144.0,
       "mcap_asof": "2026-11-27",
