@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "market": "asx",
-  "generated_at": "2026-11-30T15:17:12+11:00",
+  "generated_at": "2026-11-30T16:14:35+11:00",
   "rule": {
     "floor": 100000,
     "min_rvol": 3.0,
@@ -9,15 +9,54 @@
   },
   "results": [
     {
+      "symbol": "CCG",
+      "name": "Comms Group Ltd",
+      "sector": "Telecommunication Services",
+      "dir": "LONG",
+      "price": 0.079,
+      "turnover_avg20": 22523,
+      "turnover_today": 370390,
+      "rvol": 16.4,
+      "adv_usd": 22523.07,
+      "fund": false,
+      "is_product": false
+    },
+    {
       "symbol": "PAC",
       "name": "Pacific Current Group Limited",
       "sector": "Financial Services",
       "dir": "LONG",
       "price": 11.0,
-      "turnover_avg20": 65298,
-      "turnover_today": 207647,
-      "rvol": 3.2,
-      "adv_usd": 65298.37,
+      "turnover_avg20": 78828,
+      "turnover_today": 303600,
+      "rvol": 3.8,
+      "adv_usd": 78828.09,
+      "fund": false,
+      "is_product": false
+    },
+    {
+      "symbol": "PNC",
+      "name": "Pioneer Credit Limited",
+      "sector": "Financial Services",
+      "dir": "LONG",
+      "price": 0.52999997,
+      "turnover_avg20": 54692,
+      "turnover_today": 184364,
+      "rvol": 3.6,
+      "adv_usd": 54692.94,
+      "fund": false,
+      "is_product": false
+    },
+    {
+      "symbol": "CEN",
+      "name": "Contact Energy Limited",
+      "sector": "Utilities",
+      "dir": "SHORT",
+      "price": 7.11000013,
+      "turnover_avg20": 40892,
+      "turnover_today": 149494,
+      "rvol": 3.6,
+      "adv_usd": 40892.99,
       "fund": false,
       "is_product": false
     },
@@ -25,27 +64,14 @@
       "symbol": "LBL",
       "name": "Laserbond Limited",
       "sector": "Capital Goods",
-      "dir": "LONG",
-      "price": 0.52499998,
-      "turnover_avg20": 32174,
-      "turnover_today": 180612,
-      "rvol": 6.2,
-      "adv_usd": 32174.69,
+      "dir": "SHORT",
+      "price": 0.505,
+      "turnover_avg20": 37022,
+      "turnover_today": 105700,
+      "rvol": 3.2,
+      "adv_usd": 37022.99,
       "fund": false,
       "is_product": false
-    },
-    {
-      "symbol": "CD1",
-      "name": "Cd Private Equity Fund I",
-      "sector": "Not Applic",
-      "dir": "LONG",
-      "price": 0.37,
-      "turnover_avg20": 21245,
-      "turnover_today": 115492,
-      "rvol": 4.8,
-      "adv_usd": 21245.98,
-      "fund": true,
-      "is_product": true
     }
   ]
 }
