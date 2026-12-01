@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T20:25:40Z",
+  "generated_at": "2026-12-01T21:14:06Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -257,15 +257,12 @@
       }
     },
     "nasdaq": {
-      "at": "2026-12-01T20:13:54Z",
+      "at": "2026-12-01T21:14:03Z",
       "reasons": {
-        "CLMT": "global_cap",
-        "DDOG": "dup_symbol",
-        "FFIV": "global_cap",
-        "HBANP": "global_cap",
-        "LSTR": "global_cap",
-        "MKSI": "global_cap",
-        "ORLY": "dup_symbol",
+        "DAKT": "global_cap",
+        "EXE": "dup_symbol",
+        "GTLB": "global_cap",
+        "ODFL": "global_cap",
         "TPG": "global_cap"
       }
     }
