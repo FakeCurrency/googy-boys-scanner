@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T15:25:55Z",
+  "generated_at": "2026-12-01T15:44:12Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -257,7 +257,7 @@
       }
     },
     "nasdaq": {
-      "at": "2026-11-30T21:13:55Z",
+      "at": "2026-12-01T15:44:10Z",
       "reasons": {
         "CLMT": "global_cap",
         "DDOG": "dup_symbol",
@@ -265,6 +265,7 @@
         "HBANP": "global_cap",
         "LSTR": "global_cap",
         "MKSI": "global_cap",
+        "ORLY": "dup_symbol",
         "TPG": "global_cap"
       }
     }
