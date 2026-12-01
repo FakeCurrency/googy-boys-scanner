@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T23:25:47Z",
+  "generated_at": "2026-12-01T00:01:07Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -133,7 +133,7 @@
     ]
   },
   "open_total": 60,
-  "closed_total": 213,
+  "closed_total": 214,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
     "generated_at": "2026-11-01T14:52:45Z",
@@ -202,7 +202,7 @@
       ],
       [
         "2026-12-18",
-        2
+        1
       ],
       [
         "2026-12-21",
@@ -252,10 +252,8 @@
       }
     },
     "crypto": {
-      "at": "2026-11-30T23:25:45Z",
-      "reasons": {
-        "GOMINING": "global_cap"
-      }
+      "at": "2026-12-01T00:01:04Z",
+      "reasons": {}
     },
     "nasdaq": {
       "at": "2026-11-30T21:13:55Z",
@@ -303,8 +301,8 @@
         "generated_at": "2026-11-01T14:52:45Z"
       },
       "live": {
-        "n": 9,
-        "avg_r": -0.316
+        "n": 10,
+        "avg_r": -0.39
       }
     }
   },
