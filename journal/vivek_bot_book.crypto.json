@@ -33,14 +33,14 @@
       "tp2_hit": false,
       "tp3_hit": false,
       "booked_pct": 0.0,
-      "realized_r": 0.0,
+      "realized_r": -0.0073,
       "gross_r": 0.0,
-      "cost_r": 0.0,
+      "cost_r": 0.0073,
       "exits": [],
       "mae": 0.37731099,
-      "mfe": 0.37731099,
+      "mfe": 0.37803963,
       "mae_r": 0.0,
-      "mfe_r": 0.0,
+      "mfe_r": 0.01,
       "entry_type_label": "Close back above the 200 SMA after rejection",
       "units": 6625.8340368,
       "notional": 2500.0,
@@ -66,12 +66,12 @@
       "level_tf": "weekly",
       "signal_entry": 0.37731099,
       "fill_slip_bps": 0.0,
-      "last_mark": 0.37731099,
+      "last_mark": 0.37803963,
       "last_mark_day": "2026-12-01",
       "data_source": "yahoo",
       "anchor": [
-        "2026-11-28",
-        0.3769739866
+        "2026-11-29",
+        0.3773109913
       ],
       "adv": 13663508.8,
       "adv_share": 0.00018297,
@@ -82,7 +82,12 @@
         "id": "TRX:long:3D:2026-11-19",
         "exit_reason": "stop"
       },
-      "trigger_bar_forming": true
+      "trigger_bar_forming": true,
+      "day_marks": {
+        "2026-12-01": 0.37731099
+      },
+      "unreal_r": 0.01,
+      "unreal_usd": 4.83
     }
   ],
   "closed": [
@@ -1132,28 +1137,28 @@
       "breach_kind": null,
       "limit_usd": 4500.0,
       "limit_pct": 3.0,
-      "week_usd": -127.72,
+      "week_usd": -126.39,
       "week_limit_usd": 9000.0,
       "week_limit_pct": 6.0,
       "week_measured": true,
       "week_unpriced_worst_usd": 0.0,
-      "worst_session_usd": -5.02,
-      "worst_week_usd": -127.72,
+      "worst_session_usd": -3.7,
+      "worst_week_usd": -126.39,
       "realised_usd": -5.02,
-      "open_realised_usd": 0.0,
-      "unrealised_usd": 0.0,
-      "session_usd": -5.02,
+      "open_realised_usd": -3.5,
+      "unrealised_usd": 4.83,
+      "session_usd": -3.7,
       "unpriced": [],
       "unpriced_worst_usd": 0.0,
-      "open": 0,
-      "open_total_usd": 0.0,
+      "open": 1,
+      "open_total_usd": 1.33,
       "notified": ""
     }
   },
   "summary": {
     "open": 1,
-    "unreal_usd": 0.0,
+    "unreal_usd": 4.83,
     "updated_day": "2026-12-01"
   },
-  "updated_at": "2026-12-01T00:01:04+00:00"
+  "updated_at": "2026-12-01T01:25:49+00:00"
 }
