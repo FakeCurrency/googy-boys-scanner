@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-11-29T13:51:42+00:00",
+  "generated_at": "2026-12-01T05:20:51+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-11-27",
+  "last_closed_bar": "2026-11-30",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 24129.5,
-    "sma200": 25172.96,
+    "close": 24479.21,
+    "sma200": 25182.37,
     "above_200": false,
-    "vs_200_pct": -4.1,
-    "as_of": "2026-11-27"
+    "vs_200_pct": -2.8,
+    "as_of": "2026-11-30"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -50,45 +50,43 @@
     }
   },
   "summary": {
-    "universe": 1420,
-    "downloaded": 1420,
-    "screened": 1319,
+    "universe": 1417,
+    "downloaded": 1417,
+    "screened": 1317,
     "skipped": {
       "short history": 99,
-      "stale frame": 2
+      "stale frame": 1
     },
     "counts": {
       "IGNITING": 0,
       "RUNNING": 0,
       "CLOSED": 2,
-      "COILED": 3,
+      "COILED": 2,
       "provisional": 0,
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-11-27",
-      "raw_last": "2026-11-27",
-      "expected_completed": "2026-11-27",
+      "completed_last": "2026-11-30",
+      "raw_last": "2026-11-30",
+      "expected_completed": "2026-11-30",
       "lagging": 1,
-      "screened": 1418,
+      "screened": 1416,
       "completed_dist": {
-        "2026-11-27": 1417,
-        "2026-11-25": 1,
-        "2026-11-20": 1,
-        "2026-11-19": 1
+        "2026-11-30": 1415,
+        "2026-11-27": 1,
+        "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-11-27": 1417,
-        "2026-11-25": 1,
-        "2026-11-20": 1,
-        "2026-11-19": 1
+        "2026-11-30": 1415,
+        "2026-11-27": 1,
+        "2026-11-20": 1
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1420
+        "yahoo": 1417
       },
       "dead": {},
       "errors": {},
@@ -103,18 +101,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1420,
+      "fresh": 1417,
       "reused": 0,
-      "merged": 1420,
-      "universe": 1420,
+      "merged": 1417,
+      "universe": 1417,
       "stale_dropped": 0,
       "refused": 0
     },
     "mcap": {
-      "rows": 5,
-      "have": 5
+      "rows": 4,
+      "have": 4
     },
-    "elapsed_s": 179.8
+    "elapsed_s": 181.1
   },
   "results": [
     {
@@ -127,7 +125,7 @@
       "entry": 11.68237581,
       "entry_basis": "next_open",
       "entry_date": "2026-11-13",
-      "bars_since": 10,
+      "bars_since": 11,
       "rvol": 3.76,
       "ext_pct": 7.1,
       "turnover_trigger": 28365488.0,
@@ -160,11 +158,11 @@
       "exit_pending": false,
       "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-11-27",
-      "price": 10.72000027,
-      "change_pct": -8.2,
-      "r_now": -1.08,
-      "trail": 11.25776683,
+      "last_bar": "2026-11-30",
+      "price": 10.94999981,
+      "change_pct": -6.3,
+      "r_now": -0.82,
+      "trail": 11.1565237,
       "mcap": 2044982912.0,
       "mcap_asof": "2026-11-28",
       "mcap_src": "previous"
@@ -179,7 +177,7 @@
       "entry": 11.39999962,
       "entry_basis": "next_open",
       "entry_date": "2026-11-03",
-      "bars_since": 18,
+      "bars_since": 19,
       "rvol": 38.81,
       "ext_pct": 26.7,
       "turnover_trigger": 89175995.0,
@@ -212,14 +210,14 @@
       "exit_pending": false,
       "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-11-27",
+      "last_bar": "2026-11-30",
       "price": 11.30000019,
       "change_pct": -0.9,
       "r_now": -0.07,
-      "trail": 11.13555559,
+      "trail": 11.15666676,
       "mcap": 366820512.0,
       "mcap_asof": "2026-11-29",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "PTON",
@@ -229,9 +227,9 @@
       "state": "COILED",
       "coil": {
         "ribbon_pct": 4.15,
-        "atr_pctl": 30.0,
-        "vol_pctl": 39.9,
-        "drawdown_pct": 48.5,
+        "atr_pctl": 26.2,
+        "vol_pctl": 44.4,
+        "drawdown_pct": 48.1,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-11-18"
@@ -243,39 +241,11 @@
       },
       "breakout_level": 6.0,
       "provisional": false,
-      "last_bar": "2026-11-27",
-      "price": 5.61000013,
+      "last_bar": "2026-11-30",
+      "price": 5.6500001,
       "mcap": 2501220864.0,
       "mcap_asof": "2026-11-28",
       "mcap_src": "previous"
-    },
-    {
-      "symbol": "JACK",
-      "name": "Jack In The Box Inc. - Common Stock",
-      "yf": "JACK",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 7.76,
-        "atr_pctl": 52.0,
-        "vol_pctl": 1.2,
-        "drawdown_pct": 82.4,
-        "coiled": false,
-        "coiled_bars": 0,
-        "last_coiled": "2026-11-13"
-      },
-      "base": {
-        "high": 16.39999962,
-        "low": 10.77000046,
-        "bars": 60
-      },
-      "breakout_level": 16.39999962,
-      "provisional": false,
-      "last_bar": "2026-11-27",
-      "price": 14.51000023,
-      "mcap": 278292096.0,
-      "mcap_asof": "2026-11-29",
-      "mcap_src": "yahoo"
     },
     {
       "symbol": "CRNC",
@@ -284,10 +254,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 29.89,
-        "atr_pctl": 45.2,
-        "vol_pctl": 1.6,
-        "drawdown_pct": 75.9,
+        "ribbon_pct": 30.89,
+        "atr_pctl": 37.3,
+        "vol_pctl": 2.2,
+        "drawdown_pct": 75.3,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-11-16"
@@ -299,11 +269,11 @@
       },
       "breakout_level": 9.27000046,
       "provisional": false,
-      "last_bar": "2026-11-27",
-      "price": 6.63999987,
+      "last_bar": "2026-11-30",
+      "price": 6.78999996,
       "mcap": 300328896.0,
       "mcap_asof": "2026-11-29",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     }
   ],
   "errors": []
