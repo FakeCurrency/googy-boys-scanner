@@ -61,7 +61,15 @@ _RETRIES      = 3
 
 
 def _yf_sym(market: str, symbol: str) -> str:
-    return symbol + ".AX" if market == "asx" else symbol
+    """The Yahoo ticker: the market's EXCHANGE suffix from config.MARKETS (".AX"
+    on the ASX, "" on NASDAQ) appended to the bare symbol (audit H7: it used to
+    be a hand-typed ".AX"). A pair suffix (crypto's "-USD") is not an exchange
+    suffix and is never appended -- crypto sectors are synthetic and never
+    fetched here -- and an unknown market is left as given, exactly as before.
+    """
+    m = config.MARKETS.get(market)
+    suffix = m.suffix if m is not None else ""
+    return symbol + suffix if suffix.startswith(".") else symbol
 
 
 def _key(market: str, symbol: str) -> str:

@@ -261,10 +261,25 @@ def _download_pass(tickers: list[str], period: str, interval: str, chunk: int,
             continue
         consecutive_fail = 0
 
+        dropped_rows = 0
+        dropped_tickers = 0
         for ticker in batch:
             try:
                 df = data[ticker].copy() if isinstance(data.columns, pd.MultiIndex) else data.copy()
+                # Count, never change, what dropna() removes (audit B30): a row
+                # with ANY NaN field goes. All-NaN rows are batch padding (a
+                # ticker with fewer sessions than its batch-mates); the rows
+                # worth a line are the PARTIAL ones, a real bar with one field
+                # missing (a NaN Volume, say), which the series is stitched over.
+                # The count is observability only: it can never fail a ticker.
+                try:
+                    partial = int((df.isna().any(axis=1) & df.notna().any(axis=1)).sum())
+                except Exception:
+                    partial = 0
                 df = df.dropna()
+                if partial:
+                    dropped_rows += partial
+                    dropped_tickers += 1
                 if len(df):
                     frames[ticker] = df
                 else:
@@ -272,6 +287,9 @@ def _download_pass(tickers: list[str], period: str, interval: str, chunk: int,
             except Exception as e:
                 failed.append(ticker)
                 log.warning("[%s] %s: %s: %s", label, ticker, type(e).__name__, e)
+        if dropped_rows:
+            log.info("[%s] batch %d/%d: dropna removed %d partly-NaN rows across %d tickers",
+                     label, bi + 1, n_batches, dropped_rows, dropped_tickers)
     return frames, failed
 
 

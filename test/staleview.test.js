@@ -190,8 +190,13 @@ test("pollForFreshScan pins its target and gates on pollMayApply", () => {
   const body = APP.slice(APP.indexOf("async function pollForFreshScan"));
   const fn = body.slice(0, body.indexOf("\n    }\n") + 6);
   assert.ok(/const\s+token\s*=\s*\+\+_pollToken/.test(fn), "poller must take a token");
-  assert.ok(/const\s+market\s*=\s*state\.market,\s*mode\s*=\s*state\.mode/.test(fn),
-    "poller must pin market/mode at start, not re-read them per tick");
+  // Audit R1 (2026-12-02): the target is pinned by the CALLER before its
+  // first await and handed in — read inside the poller (after the reload
+  // handler's awaits) it could already be the market switched to.
+  assert.ok(/async function pollForFreshScan\(oldGenAt,\s*market,\s*mode\)/.test(fn),
+    "poller must take its pinned market/mode as arguments");
+  assert.ok(!/state\.market,\s*mode\s*=\s*state\.mode/.test(fn),
+    "poller re-reads the live market — R1 is back");
   assert.ok(/dataFile\(market,\s*mode\)/.test(fn),
     "poller must fetch its PINNED target, not the live one");
   assert.ok(!/dataFile\(state\.market/.test(fn),
@@ -1114,7 +1119,8 @@ test("every entry-tint tier is REACHABLE against the file the chips read", () =>
 test("the crypto Specs fetch is guarded in BOTH remaining call sites", () => {
   // No crypto spec file exists; the (since-removed) mynames.js always guarded it, these two fired
   // a live 404 on every CRYPTO visit until 2026-08-15.
-  assert.ok(/state\.market !== "crypto" \? grab\(`data\/\$\{state\.market\}_spec\.json`\) : null/.test(APP),
+  // (R8, 2026-12-02: the index reads the market it was asked for, `m`.)
+  assert.ok(/\bm !== "crypto" \? grab\(`data\/\$\{m\}_spec\.json`\) : /.test(APP),
     "app.js lensIdx fetches crypto_spec.json unguarded again");
   assert.ok(/market !== "crypto" \? grab\(`data\/\$\{market\}_spec\.json`\) : null/.test(SHARED),
     "phasemap-shared loadConfluence fetches crypto_spec.json unguarded again");
@@ -1486,6 +1492,8 @@ function bindDeckOrder() {
     const FUND_NAME_KEYWORDS = ${appConst("FUND_NAME_KEYWORDS")};
     const FUND_KW_RE = ${appConst("FUND_KW_RE")};
     ${appFnSrc("isFundReit")}
+    const isMissingSortVal = ${appConst("isMissingSortVal")};
+    ${appFnSrc("cmpNullLast")}
     const deckOrder = ${appConst("deckOrder")};
     return deckOrder;`)();
 }
@@ -1745,8 +1753,13 @@ test("all three update gates read wasControlled, not the live controller", () =>
   assert.ok(/sw\.state === "activated" && wasControlled/.test(code), "toast gate not converted");
   assert.ok(/if \(wasControlled && document\.hidden\) applyUpdate\(\)/.test(code),
     "controllerchange gate not converted — a hidden first visit would silently reload");
-  assert.ok(/if \(!document\.hidden \|\| !wasControlled\) return/.test(code),
-    "visibilitychange gate not converted");
+  // Audit D2 (2026-12-02): the visibility handler no longer gates an update
+  // (it waited on reg.waiting, which skipWaiting() means never exists, and ran
+  // only as the tab was HIDDEN) — on RETURN it asks for a new worker, which
+  // then takes the wasControlled-gated statechange path above.
+  assert.ok(/visibilitychange", \(\) => \{\s*if \(document\.hidden\) return;[\s\S]{0,160}reg\.update\(\)/.test(code),
+    "the return-to-tab update check is gone or runs while hidden");
+  assert.ok(!/reg\.waiting/.test(code), "the dead reg.waiting branch is back");
   assert.ok(!/state === "activated" && navigator\.serviceWorker\.controller/.test(code),
     "a live-controller read is back in an update gate");
 });

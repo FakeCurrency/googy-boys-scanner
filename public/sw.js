@@ -12,7 +12,8 @@
                              cache fallback offline
    Bump CACHE below to force-refresh every cached asset on a breaking change. */
 
-const CACHE = "vivek5-v9";   // v9 2026-10-14 (REFINE200 #74): data keys drop their query, /data/ is capped, old ?v= copies are evicted — start clean
+const CACHE = "vivek5-v10";  // v10 2026-12-02 (audit L3): pages + other unversioned files key by path (the per-query copies v9 piled up are dropped); offline data is marked X-SW-Fallback
+// v9 2026-10-14 (REFINE200 #74): data keys drop their query, /data/ is capped, old ?v= copies are evicted — start clean
 // v8 2026-09-21: the MY JOURNAL side + MY NAMES page were removed — drop every shell that still cached them
 
 // REFINE200 #74: the cache only ever grew. Every `?t=` cache-busted data read
@@ -60,10 +61,16 @@ self.addEventListener("activate", (e) => {
   })());
 });
 
-// The cache key for a request: /data/ files by path only (no query).
+// The cache key for a request: everything by PATH (no query) except a ?v=
+// asset, whose query IS its version (REFINE200 #74 did this for /data/).
+// Audit L3 (2026-12-02): HTML navigations were keyed by their full URL, so
+// every chart.html?m=…&s=SYM… opened left its own copy that nothing trimmed
+// until a CACHE rename. The page is the same file whatever the query (the
+// query is read by the page's script), so one copy per path is the right
+// offline fallback and the count is bounded by the number of pages.
 const keyOf = (req) => {
   const u = new URL(req.url);
-  return u.pathname.startsWith("/data/") ? u.origin + u.pathname : req;
+  return u.search.includes("v=") ? req : u.origin + u.pathname;
 };
 
 // Trim after a put: keep the newest DATA_MAX /data/ entries (Cache keys come
@@ -91,19 +98,34 @@ const put = async (req, res) => {
   return res;
 };
 
-const networkFirst = async (req) => {
+// Audit B21 (2026-12-02): a /data/ answer served from the cache because the
+// network THREW is the last good copy, not a refresh. It goes back with an
+// `X-SW-Fallback: 1` header so the deck can say "update failed — showing
+// cached" instead of re-stamping it as fresh. Opaque/odd entries go back
+// unmarked rather than not at all.
+const markFallback = async (hit) => {
+  try {
+    const h = new Headers(hit.headers);
+    h.set("X-SW-Fallback", "1");
+    return new Response(await hit.blob(), { status: hit.status, statusText: hit.statusText, headers: h });
+  } catch (_) {
+    return hit;
+  }
+};
+
+const networkFirst = async (req, mark) => {
   try {
     const res = await fetch(req);
     return res.ok ? put(req, res) : res;
   } catch (_) {
     const hit = await caches.match(keyOf(req));
-    if (hit) return hit;
+    if (hit) return mark ? markFallback(hit) : hit;
     throw _;
   }
 };
 
 const cacheFirst = async (req) => {
-  const hit = await caches.match(req);
+  const hit = await caches.match(keyOf(req));
   if (hit) return hit;
   const res = await fetch(req);
   return res.ok ? put(req, res) : res;
@@ -118,7 +140,7 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.startsWith("/api/")) return;      // never cache API calls
 
   if (url.pathname.startsWith("/data/")) {
-    e.respondWith(networkFirst(req));
+    e.respondWith(networkFirst(req, true));
     return;
   }
   if (req.mode === "navigate") {

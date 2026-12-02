@@ -122,8 +122,27 @@
     return html;
   }
 
-  const load = (f) => fetch(f, { cache: "no-cache" })
-    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  // S8 (audit 2026-12-02): every read carries a timeout, so a stalled
+  // connection becomes a failure instead of "Loading…" until the OS gives up.
+  // This page has no PM.fetchTimeout. A FAILED read (dropped, timed out, a
+  // 5xx) is told apart from an ABSENT report (a 404, an unreadable body): the
+  // first gets a retry, the second the "not published yet" line.
+  const FETCH_TIMEOUT_MS = 15000;
+  const FAILED = { failed: true };
+  function fetchT(url, opts) {
+    const o = Object.assign({}, opts || {});
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      o.signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+    } else if (typeof AbortController === "function") {
+      const c = new AbortController();
+      o.signal = c.signal;
+      setTimeout(() => { try { c.abort(); } catch (_) { /* settled */ } }, FETCH_TIMEOUT_MS);
+    }
+    return fetch(url, o);
+  }
+  const load = (f) => fetchT(f, { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json().catch(() => null) : (r.status === 404 ? null : FAILED)),
+          () => FAILED);
 
   /* BY MARKET, THREE READINGS SIDE BY SIDE (the owner's "20 more" #7, 2 Nov):
    * the 10-year long-only replay under the bot's own entry rule and the paper
@@ -174,6 +193,20 @@
     });
   }
 
+  // A failed read ends on a line that says so and a retry, never on
+  // "Loading…" and never on "not published yet".
+  const RETRY_ID = "bt-retry";
+  function failedHTML(what) {
+    return `<p class="bt-none">${esc(what)} could not be loaded (connection problem). ` +
+      `<button type="button" class="market-btn pm-retry" id="${RETRY_ID}">Tap to retry</button></p>`;
+  }
+  function wireRetry() {
+    const b = typeof document.getElementById === "function" ? document.getElementById(RETRY_ID) : null;
+    if (b && typeof b.addEventListener === "function") {
+      b.addEventListener("click", () => { b.disabled = true; show(); });
+    }
+  }
+
   /* UI100 review (2026-10-20): the reader's place survives the swap. The
    * tables are ~1,700-2,400px taller than the "Loading…" line, and the
    * browser's own scroll anchoring keeps the TOP of the viewport still --
@@ -212,10 +245,16 @@
     }
   }
 
-  function render([lo, both, rules, edge]) {
+  function render([lo0, both0, rules, edge0]) {
+    const isFailed = (x) => x === FAILED;
+    const lo = isFailed(lo0) ? null : lo0, both = isFailed(both0) ? null : both0;
+    const edge = isFailed(edge0) ? null : edge0;
     const card = marketCard(rules && rules.evidence_by_market, edge);
     if (!lo && !both) {
-      paint(card + `<p class="bt-none">No backtest report is published yet.</p>`);
+      paint(card + (isFailed(lo0) || isFailed(both0)
+        ? failedHTML("The backtest reports")
+        : `<p class="bt-none">No backtest report is published yet.</p>`));
+      wireRetry();
       return;
     }
     let html = card;
@@ -229,7 +268,11 @@
         "The canonical record, longs and shorts together. Kept because it is the " +
         "full picture, not because it is the one being traded.", false);
     }
+    if (isFailed(lo0) || isFailed(both0)) {
+      html += failedHTML(isFailed(lo0) ? "The long-only report" : "The both-directions report");
+    }
     paint(html);
+    wireRetry();
   }
 
   // UI100 #99 (2026-10-20): the two reports are ~1.8 MB together and sit in

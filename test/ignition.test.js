@@ -101,11 +101,11 @@ function fnSrc(name, src) {
 const CONSTS = ["IGNITION_MARKETS", "esc", "own", "lookup", "DASH", "LIVE_TTL_MS", "STALE_GEN_H", "STALE_BAR_GRACE_H",
   "BAR_24_7", "STALE_SESSION_H", "LAG_STALE_SHARE", "NO_EDGE_P", "WF_NAME", "STATE_ORDER", "STATE_LABEL", "SMA9", "SOURCE_LABEL", "SOURCE_TIP", "CAVEAT_FALLBACK",
   "MONTHS", "CAP_CCY", "CAP_SRC", "CAP_UNITS", "LONG_PX_CHARS", "AT_LEVEL_PCT", "COIL_COLS",
-  "CH", "CHART_COL", "CHART_RETRY_MS"];
+  "CH", "CHART_COL", "CHART_RETRY_MS", "isMissingSortVal"];
 const FNS = ["isMarket", "liveUrl", "btUrl", "chartsUrl", "num", "obj", "fmtPx", "fmtPxPair", "signed", "fmtPct", "fmtR", "fmtX",
   "fmtN", "toneOf", "isDay", "utcDay", "shortDay", "weekdayHours", "staleOf", "rowRank", "groupRows", "countsOf",
   "provNote", "pillInfo", "loadingInfo", "melb", "utcText", "chartHref", "symLink", "tag", "sourceHTML", "mainSource",
-  "capOf", "ccy", "fmtCap", "capProv", "capTip", "capHTML", "sortByCap",
+  "capOf", "ccy", "fmtCap", "capProv", "capTip", "capHTML", "cmpNullLast", "sortByCap",
   "chartsState", "chartsTtl", "seriesFor", "chartSVG", "chartHTML",
   "entryTip", "outcomeOf", "fig", "breakoutLine", "sinceLine", "exitLine", "heldLine", "storyHTML",
   "level", "levelsHTML", "footHTML", "tagsHTML", "triggerCardHTML",

@@ -310,6 +310,84 @@ test("/api/price?symbol=ATOM charts the stock; type=crypto still makes it the co
   assert.ok(ep.calls.every((u) => /\/chart\/ATOM-USD\?/.test(u)), "the type hint still wins: " + ep.calls.join(" "));
 });
 
+suite("audit A1/A5 — a partial history is served flagged, no-store, and never edge-cached");
+
+test("a deep window still failing after its retry: 200 partial:true missing_windows:1, no-store, not cached", async () => {
+  const base = yahooOK();
+  const midFails = (u) => {
+    const m = /period1=(\d+)&period2=(\d+)/.exec(u);
+    // the middle 5-year window (10-15 years back) times out on every attempt
+    if (m && +m[2] < NOW_S - 9 * 365 * 86400 && +m[2] > NOW_S - 11 * 365 * 86400) return Promise.reject(new Error("timeout"));
+    return base(u);
+  };
+  const ep = load("price.js", { fetchImpl: midFails });
+  const { status, body, res } = await hit(ep, "/api/price?symbol=CBA.AX&range=25y&interval=1d");
+  assert.equal(status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.partial, true);
+  assert.equal(body.missing_windows, 1);
+  assert.ok(body.bars > 0, "the chart still draws what came back");
+  assert.equal(res.headers.get("Cache-Control"), "no-store");
+  assert.equal(ep.cache.size, 0, "a chart with a hole must never be served from the edge cache");
+  const n = ep.calls.length;
+  await hit(ep, "/api/price?symbol=CBA.AX&range=25y&interval=1d");
+  assert.ok(ep.calls.length > n, "the next request retries the upstream instead of replaying the hole");
+});
+
+test("a complete deep history keeps today's caching and carries no partial flag", async () => {
+  const ep = load("price.js", { fetchImpl: yahooOK() });
+  const { body, res } = await hit(ep, "/api/price?symbol=CBA.AX&range=25y&interval=1d");
+  assert.equal(body.partial, undefined);
+  assert.equal(body.missing_windows, undefined);
+  assert.match(res.headers.get("Cache-Control"), /s-maxage=20/);
+  assert.equal(ep.cache.size, 1);
+});
+
+suite("audit A7 — the edge-cache key is the whitelisted params, not the raw URL");
+
+test("reordered params and an extra cache-buster hit the SAME cache entry", async () => {
+  const ep = load("price.js", { fetchImpl: yahooOK() });
+  await hit(ep, "/api/price?symbol=BHP.AX&range=1y&interval=1d");
+  const n = ep.calls.length;
+  await hit(ep, "/api/price?interval=1d&range=1y&symbol=BHP.AX");
+  await hit(ep, "/api/price?symbol=BHP.AX&range=1y&interval=1d&_=123&junk=x");
+  assert.equal(ep.calls.length, n, "a reordered or padded URL went back upstream");
+  assert.equal(ep.cache.size, 1, "one entry, not one per spelling: " + [...ep.cache.keys()].join(" "));
+});
+
+test("params the handler acts on still split the cache: range, interval, type, src, symbol", async () => {
+  const ep = load("price.js", { fetchImpl: yahooOK() });
+  for (const qs of ["symbol=BHP.AX&range=1y&interval=1d", "symbol=BHP.AX&range=2y&interval=1d",
+                    "symbol=BHP.AX&range=1y&interval=1wk", "symbol=BHP.AX&range=1y&interval=1d&src=yahoo",
+                    "symbol=RIO.AX&range=1y&interval=1d", "symbol=BHP.AX"]) {
+    await hit(ep, "/api/price?" + qs);
+  }
+  assert.equal(ep.cache.size, 6);
+});
+
+test("quote.js: the same normalisation", async () => {
+  const ep = load("quote.js", { fetchImpl: yahooOK() });
+  await hit(ep, "/api/quote?sym=BHP.AX");
+  const n = ep.calls.length;
+  await hit(ep, "/api/quote?sym=BHP.AX&cb=99");
+  assert.equal(ep.calls.length, n);
+  await hit(ep, "/api/quote?sym=BHP.AX&src=yahoo");
+  assert.equal(ep.cache.size, 2);
+});
+
+suite("audit A6 — both relays pass one deadline down");
+
+test("price.js and quote.js hand history/livePrice/fetch* a deadline", () => {
+  const P = SRC("price.js"), Q = SRC("quote.js");
+  assert.match(P, /const PRICE_BUDGET_MS = 20000;/);
+  assert.match(P, /const deadline = Date\.now\(\) \+ PRICE_BUDGET_MS;/);
+  assert.match(P, /livePrice\(symbol, assetType, prefer, \{ tryBinance, deadline \}\)/);
+  assert.match(P, /tryBinance, deadline,/);
+  assert.match(Q, /const deadline = Date\.now\(\) \+ QUOTE_BUDGET_MS;/);
+  assert.match(Q, /fetchBinancePrice\(sym, 6000, deadline\)/);
+  assert.match(Q, /range: "1d", deadline \}/);
+});
+
 (async () => {
   for (const item of QUEUE) {
     if (item.suite) { console.log(`\n── ${item.suite} ──`); continue; }

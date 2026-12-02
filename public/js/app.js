@@ -7,12 +7,46 @@
 (() => {
   "use strict";
 
-  // Every data fetch goes through PM.fetchTimeout (2026-07-29, Phase B): a
-  // hung connection becomes a rejection and takes the same retry path as any
-  // failure, instead of stranding the deck on the skeleton. Guarded so a
-  // missing PM (load-order surprise) degrades to plain fetch, never a throw.
-  const fetchT = (url, opts, ms) =>
-    (window.PM && PM.fetchTimeout) ? PM.fetchTimeout(url, opts, ms) : fetch(url, opts || {});
+  // Every data fetch goes through fetchT (2026-07-29, Phase B): a hung
+  // connection becomes a rejection and takes the same retry path as any
+  // failure, instead of stranding the deck on the skeleton.
+  // 2026-12-02 audit pass: the deck's own helper now, not PM.fetchTimeout —
+  // that one had no fallback where AbortSignal.timeout is missing (older
+  // Safari: no timeout at all) and dropped a caller's own `signal` (the
+  // market-switch abort below needs both). AbortSignal.timeout when there is
+  // no caller signal; otherwise one AbortController aborted by EITHER the
+  // timer or the caller. The timeout bounds the whole request, body included.
+  const FETCH_TIMEOUT_MS = 15000;
+  const fetchT = (url, opts, ms) => {
+    const o = Object.assign({}, opts || {});
+    const t = ms || FETCH_TIMEOUT_MS;
+    const outer = o.signal;
+    let timed = null;
+    if (!outer && typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      try { timed = AbortSignal.timeout(t); } catch (_) { timed = null; }
+    }
+    if (timed) o.signal = timed;
+    else if (typeof AbortController === "function") {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => {
+        let why;
+        try { why = new DOMException("signal timed out", "TimeoutError"); } catch (_) { why = undefined; }
+        ctrl.abort(why);
+      }, t);
+      if (outer) {
+        if (outer.aborted) ctrl.abort(outer.reason);
+        else outer.addEventListener("abort", () => ctrl.abort(outer.reason), { once: true });
+      }
+      o.signal = ctrl.signal;
+      const p = fetch(url, o);
+      // The timer stays armed after the headers land, so a stalled BODY read
+      // aborts too (an abort after the body is consumed is a no-op); a
+      // rejected request has nothing left to bound.
+      p.then(() => {}, () => clearTimeout(timer));
+      return p;
+    }
+    return window.fetch(url, o);
+  };
 
   // ---- constants -----------------------------------------------------------
   const CACHE_PREFIX   = "gbs:cache:";
@@ -21,12 +55,12 @@
   const AUTO_REFRESH_S = 5 * 60;           // auto-refresh interval in seconds
   const DEBUG_KEY      = "gbs:debug";
 
-  const COLOR = { green: "#2fd07f", blue: "#4d9fff", red: "#ff5b5b" };
+  const COLOR = { green: "#34D399", blue: "#60A5FA", red: "#FB7185" };
   const EMA_COLOR = {
-    8: "#ff5c8a", 13: "#ff9f43", 21: "#ffd23f", 34: "#2fd07f",
-    55: "#2fd0c4", 89: "#4d9fff", 144: "#a78bfa",
+    8: "#F472B6", 13: "#FB923C", 21: "#FACC15", 34: "#34D399",
+    55: "#2DD4BF", 89: "#60A5FA", 144: "#A78BFA",
   };
-  const SMA_COLOR = { 9: "#e5e9f0", 26: "#ffd23f", 43: "#a78bfa", 200: "#ff5b5b" };
+  const SMA_COLOR = { 9: "#CBD5E1", 26: "#FACC15", 43: "#A78BFA", 200: "#FB7185" };
   const GRADE_VAR = { "A+": "var(--grade-aplus)", "A": "var(--grade-a)", "B+": "var(--grade-b)", "B": "var(--grade-b)", "WATCH": "var(--grade-c)", "C": "var(--grade-c)" };
   const GRADE_RANK = { "A+": 0, "A": 1, "B+": 2, "B": 2, "WATCH": 3, "C": 3 };
 
@@ -67,20 +101,23 @@
   // ---- persistent preferences (survive page refresh) ----------------------
   function loadPrefs() {
     try {
-      const p = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
-      if (p.market) state.market = p.market;
+      const p = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") || {};
+      // Audit B16 (2026-12-02): every saved value is checked against the set
+      // the app itself writes — a corrupt "us" market fetched a 404 file and a
+      // junk tab/sort rendered an empty deck. Junk falls back to the default.
+      if (isMarket(p.market)) state.market = p.market;
       // Deliberately DO NOT restore p.mode: VIVEK 5.0 is the only scanner now,
       // and a stale mode persisted from an older build (e.g. "pullback") would
       // silently disable every VIVEK filter (all gated on mode === "vivek") —
       // the bug where Longs/Shorts + High conviction toggled but didn't filter.
       state.mode = "vivek";
-      if (p.tab)    state.tab    = p.tab;
-      if (p.sort)   state.sort   = p.sort;
-      if (p.sortDir) state.sortDir = p.sortDir;
+      if (isTab(p.tab))       state.tab     = p.tab;
+      if (isSort(p.sort))     state.sort    = p.sort;
+      if (isSortDir(p.sortDir)) state.sortDir = p.sortDir;
       state.dimFunds = p.dimFunds !== false;   // v2 #47: dim FUND/REIT rows, default ON
       // UI100 #27 (2026-10-20): no saved side = LONGS (the book is long-only);
       // a saved choice wins, "all" being both sides. Display default only.
-      state.vkDir = p.dir === "SHORT" ? "SHORT" : p.dir === "all" ? null : "LONG";
+      state.vkDir = p.dir === "all" ? null : normDir(p.dir) || "LONG";
     } catch (_) {}
   }
   function savePrefs() {
@@ -247,12 +284,16 @@
     sessionStaleness(generatedAt, market, now).stale;
 
   // ---- debug mode ---------------------------------------------------------
-  const isDebug = () =>
-    new URLSearchParams(location.search).has("debug") ||
-    localStorage.getItem(DEBUG_KEY) === "1";
+  // Audit B10 (2026-12-02): with site data blocked, merely READING
+  // window.localStorage throws SecurityError — unguarded here it killed the
+  // whole IIFE at boot and stranded the deck on the skeleton.
+  const isDebug = () => {
+    if (new URLSearchParams(location.search).has("debug")) return true;
+    try { return localStorage.getItem(DEBUG_KEY) === "1"; } catch (_) { return false; }
+  };
   function toggleDebug() {
     const next = isDebug() ? null : "1";
-    if (next) localStorage.setItem(DEBUG_KEY, "1"); else localStorage.removeItem(DEBUG_KEY);
+    try { if (next) localStorage.setItem(DEBUG_KEY, "1"); else localStorage.removeItem(DEBUG_KEY); } catch (_) {}
     document.body.classList.toggle("debug-mode", Boolean(next));
     if (state.data) renderRows();
   }
@@ -276,18 +317,35 @@
   // AUTO_REFRESH_S; the clock tooltip names the next one (_refreshAt).
   let _refreshTimer = null;
   let _refreshAt = 0;
+  // Audit L1 (2026-12-02): a HIDDEN tab no longer re-reads the scan every
+  // five minutes (the other three intervals already skipped); the missed tick
+  // runs the moment the tab is shown again (the visibilitychange listener
+  // below). The storage eviction is guarded: with site data blocked
+  // removeItem threw BEFORE load(true), so the deck never auto-refreshed.
+  function refreshTick() {
+    _refreshAt = Date.now() + AUTO_REFRESH_S * 1000;
+    const key = `${state.market}:${state.mode}`;
+    delete state.cache[key];
+    delete state.cacheAt[key];
+    try { localStorage.removeItem(CACHE_PREFIX + key); } catch (_) {}
+    load(true);
+  }
   function startAutoRefresh() {
     if (_refreshTimer) clearInterval(_refreshTimer);
     _refreshAt = Date.now() + AUTO_REFRESH_S * 1000;
     _refreshTimer = setInterval(() => {
-      _refreshAt = Date.now() + AUTO_REFRESH_S * 1000;
-      const key = `${state.market}:${state.mode}`;
-      delete state.cache[key];
-      delete state.cacheAt[key];
-      localStorage.removeItem(CACHE_PREFIX + key);
-      load(true);
+      // Hidden: caught up on return (below). Early: a catch-up already ran
+      // this cycle, so this tick would be a second full read seconds later.
+      if (document.hidden || Date.now() < _refreshAt - 1000) return;
+      refreshTick();
     }, AUTO_REFRESH_S * 1000);
   }
+  // The catch-up restarts the timer, so the interval's phase (and the clock
+  // tooltip's "next re-read") line up with the read it just ran.
+  function catchUpRefresh() {
+    if (!document.hidden && _refreshTimer && Date.now() >= _refreshAt) { refreshTick(); startAutoRefresh(); }
+  }
+  document.addEventListener("visibilitychange", catchUpRefresh);
 
   const state = {
     market: "asx",
@@ -315,6 +373,10 @@
     cellRec: null,      // {tag, cells} the live cycle's rules record per cell (owner item 10)
   };
 
+  // The "<market>:<mode>" the deck is SHOWING (its buttons), which the
+  // on-screen payload must match before anything paints from it (R7).
+  const viewKey = () => `${state.market}:${state.mode}`;
+
   // Sort direction. Each sort has a natural default (numeric -> descending,
   // alphabetical -> ascending). The #sort-cycle label moves to the next sort
   // (resetting to its default); the separate #sort-dir arrow flips the
@@ -325,6 +387,20 @@
   // Compact cycling sort (backlog #2): one control instead of five buttons.
   // The label advances through the cycle; the arrow flips direction.
   const SORT_CYCLE = ["score", "price", "rr", "mcap", "az", "sector"];
+  // B16: the values the app itself writes — anything else read back from
+  // storage or a link is junk and falls back to the default.
+  const VALID_MARKETS = ["asx", "nasdaq", "crypto"];
+  const VALID_TABS = ["aplus", "a", "watch"];
+  const VALID_ENTRY = ["reclaim", "retest", "break"];
+  const isMarket = (m) => typeof m === "string" && VALID_MARKETS.includes(m);
+  const isTab = (t) => typeof t === "string" && VALID_TABS.includes(t);
+  const isSort = (s) => typeof s === "string" && SORT_CYCLE.includes(s);
+  const isSortDir = (d) => d === "asc" || d === "desc";
+  // null = both sides ("all", absent or junk); "LONG" / "SHORT" otherwise.
+  const normDir = (d) => {
+    const u = typeof d === "string" ? d.trim().toUpperCase() : "";
+    return u === "LONG" || u === "SHORT" ? u : null;
+  };
   const SORT_LABEL = { score: "SCORE", price: "PRICE", rr: "R:R", mcap: "M.C", az: "A-Z", sector: "SECTOR" };
   function updateSortButtons() {
     const label = document.getElementById("sort-cycle");
@@ -364,10 +440,6 @@
     document.querySelectorAll(".market-btn").forEach((b) => {
       b.classList.toggle("is-active", b.dataset.market === state.market);
       b.setAttribute("aria-selected", b.dataset.market === state.market ? "true" : "false");
-    });
-    document.querySelectorAll(".scan-btn").forEach((b) => {
-      b.classList.toggle("is-active", b.dataset.mode === state.mode);
-      b.setAttribute("aria-selected", b.dataset.mode === state.mode ? "true" : "false");
     });
     document.querySelectorAll("#tabs .seg-btn").forEach((b) => { const on = b.dataset.tab === state.tab; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
     updateSortButtons();
@@ -530,11 +602,27 @@
     const dp = decimals(v);
     return state.cur + v.toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
   }
+  // Audit F1 (2026-12-02): a change that ROUNDS to zero prints an unsigned
+  // "0.00%" in the neutral class — a -0.04% day used to print a red "-0.0%"
+  // (and "+0.0%" for +0.04%). The sign follows the ROUNDED value, so the
+  // label and its colour can never disagree. `minus` picks the glyph.
+  const signedPct = (v, dp, minus) => {
+    if (v == null || !isFinite(v)) return "";
+    const r = +(+v).toFixed(dp);
+    if (r === 0) return (0).toFixed(dp) + "%";
+    return (r > 0 ? "+" : (minus || "-")) + Math.abs(r).toFixed(dp) + "%";
+  };
+  // "up" / "down" / "flat" off the same rounding as signedPct.
+  const pctTone = (v, dp) => {
+    if (v == null || !isFinite(v)) return "flat";
+    const r = +(+v).toFixed(dp);
+    return r > 0 ? "up" : r < 0 ? "down" : "flat";
+  };
   function fmtPct(v) {
     if (v == null || isNaN(v)) return "";
-    return (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
+    return signedPct(v, 2);
   }
-  const pctCls = (v) => (v >= 0 ? "pct-up" : "pct-down");
+  const pctCls = (v) => "pct-" + pctTone(v, 2);
 
   function num(v) {
     if (v == null || isNaN(v)) return "—";
@@ -660,7 +748,7 @@
       el = document.createElement("div");
       el.id = "gbs-offline-banner";
       el.style.cssText = "position:fixed;bottom:14px;left:50%;transform:translateX(-50%);"
-        + "z-index:9999;background:#ff9500;color:#000;padding:8px 16px;border-radius:10px;"
+        + "z-index:9999;background:#F59E0B;color:#000;padding:8px 16px;border-radius:10px;"
         + "font-weight:600;font-size:12.5px;box-shadow:0 6px 24px rgba(0,0,0,.4)";
       el.textContent = "OFFLINE — showing the last cached scan, not live data.";
       document.body.appendChild(el);
@@ -987,7 +1075,6 @@
     return `<span class="rbadge proxywarn" title="Not enough history for a true 200-bar SMA: the level was measured on ${w > 0 ? Math.round(w) : "fewer than 200"} bars">SMA proxy${bars}</span>`;
   }
   function vkBadges(r) {
-    if (state.mode !== "vivek") return [];
     const out = [];
     // Multi-lens confluence (dog-balls mode): another lens has an ACTIVE
     // aligned setup on this exact name right now. Its " · +PHASEMAP" tail is
@@ -1152,12 +1239,14 @@
         confl: q.get("cf") === "1", atLevel: q.get("al") === "1",
         hc: q.get("hc") === "1", dir: q.get("dirf") || null };
     }
-    if (!v) return;
-    if (v.tab) state.tab = v.tab;
-    if (v.sort) state.sort = v.sort;
-    state.sortDir = v.sortDir || null;
-    state.vkDir = v.dir || null;
-    state.vkEntry = new Set(v.entry || []);
+    if (!v || typeof v !== "object") return;
+    if (isTab(v.tab)) state.tab = v.tab;
+    if (isSort(v.sort)) state.sort = v.sort;
+    state.sortDir = isSortDir(v.sortDir) ? v.sortDir : null;
+    // B16: "all" (CLAUDE.md: both sides) and any junk read as BOTH sides —
+    // never a filter no row can pass ("?dirf=all" used to show "Shorts only").
+    state.vkDir = normDir(v.dir);
+    state.vkEntry = new Set((Array.isArray(v.entry) ? v.entry : []).filter((t) => VALID_ENTRY.includes(t)));
     state.vkRecent = !!v.recent; state.vkHighConv = !!v.hc;
     state.vkConfl = !!v.confl; state.vkAtLevel = !!v.atLevel;
   }
@@ -1348,16 +1437,16 @@
     const dp = dayPct(r);
     const isShort = r.dir === "SHORT";
     const dayHTML = dp == null ? "" :
-      `<span class="rday ${dp.v >= 0 ? "up" : "down"}${dp.est ? " est" : ""}" ` +
+      `<span class="rday ${pctTone(dp.v, 1)}${dp.est ? " est" : ""}" ` +
       `title="${dp.est ? "≈ change vs the previous spark close (day-change isn't in the scan data yet)" : "Day change"}">` +
-      `${dp.v >= 0 ? "+" : ""}${dp.v.toFixed(1)}%</span>`;
+      `${signedPct(dp.v, 1)}</span>`;
     // UI100 #30: no ▲/▼ while the list shows one side only (the row's
     // aria-label still names it).
     const dirMark = state.vkDir ? "" :
       `<span class="rdir ${isShort ? "short" : "long"}" title="${isShort ? "SHORT" : "LONG"} setup" aria-label="${isShort ? "SHORT" : "LONG"}">${isShort ? "▼" : "▲"}</span>`;
     const dimmed = state.dimFunds !== false && isFundReit(r);
 
-    const chartHref = `chart.html?m=${state.market}&s=${encodeURIComponent(r.symbol)}${state.mode !== "pullback" ? `&mode=${state.mode}` : ""}`;
+    const chartHref = `chart.html?m=${state.market}&s=${encodeURIComponent(r.symbol)}&mode=${state.mode}`;
     // v2 #47: FUND/REIT rows dim (default on) — the bot never trades them and
     // they crowd the A+ list. Toggled by the deck's ⊘ products chip; hover/open restores.
     const dimCls = dimmed ? " row-dim" : "";
@@ -1454,21 +1543,32 @@
     `${state.market}|${(state.data && state.data.generated_at) || ""}`;
   // One in-flight fetch per payload generation; a failed fetch clears the
   // promise so Retry actually retries instead of replaying the rejection.
+  //
+  // Audit R2 (2026-12-02): the promise and its rows are keyed by the
+  // generation (market|generated_at) they were STARTED for. A reply that
+  // lands after a market switch (or a newer payload) resolves its own caller
+  // but never writes `rows`, and a failure only clears the promise that is
+  // still its own — a stale failure used to null the new market's in-flight
+  // fetch (a duplicate request) and a stale success left every new-market
+  // panel without its plans.
   function ensureDetail() {
     if (!needsDetail(state.data)) return Promise.resolve(null);
     const key = detailKey();
+    const market = state.market;
     if (state.detail.rows && state.detail.gen === key) return Promise.resolve(state.detail.rows);
     if (state.detail.promise && state.detail.gen === key) return state.detail.promise;
     state.detail.gen = key;
     state.detail.rows = null;
-    state.detail.promise = fetchT(`data/${state.market}_vivek_detail.json`, { cache: "no-cache" })
+    const p = fetchT(`data/${market}_vivek_detail.json`, { cache: "no-cache" })
       .then((res) => { if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); })
       .then((j) => {
-        state.detail.rows = (j && j.rows) || {};
-        return state.detail.rows;
+        const rows = (j && j.rows) || {};
+        if (state.detail.promise === p && state.detail.gen === key) state.detail.rows = rows;
+        return rows;
       })
-      .catch((e) => { state.detail.promise = null; throw e; });
-    return state.detail.promise;
+      .catch((e) => { if (state.detail.promise === p) state.detail.promise = null; throw e; });
+    state.detail.promise = p;
+    return p;
   }
 
   // Lazy detail (Wave 2, 2026-07-22): the expanded panel used to be rendered
@@ -1492,9 +1592,16 @@
       inner.dataset.loading = "1";
       inner.innerHTML = `<div class="dp-loading">Loading full setup…</div>`;
       ensureDetail()
-        .then(() => { delete inner.dataset.loading; fillDetail(wrap); })
+        .then(() => {
+          delete inner.dataset.loading;
+          // R2: a panel the list has since replaced (market switch, refresh)
+          // is not refilled from whatever payload is on screen now.
+          if (!wrap.isConnected) return;
+          fillDetail(wrap);
+        })
         .catch(() => {
           delete inner.dataset.loading;
+          if (!wrap.isConnected) return;
           inner.innerHTML =
             `<div class="dp-retry">Couldn't load the full setup — the list above is unaffected. ` +
             `<button type="button" class="dp-retry-btn">Retry</button></div>`;
@@ -1546,7 +1653,7 @@
     return `<div class="detail-prices">
       <div class="dp-cell"><span class="dp-lbl">Y Close</span><span class="dp-val">${fmtPrice(r.y_close)}</span></div>
       <div class="dp-cell"><span class="dp-lbl">Open</span><span class="dp-val">${fmtPrice(r.open)}${openPct}</span></div>
-      <div class="dp-cell"><span class="dp-lbl">Current</span><span class="dp-val">${fmtPrice(r.price)}${currPct}</span></div>
+      <div class="dp-cell" title="Close of the last COMPLETED bar when the scan ran — not a live quote (the chart carries the live mark)"><span class="dp-lbl">Last close</span><span class="dp-val">${fmtPrice(r.price)}${currPct}</span></div>
       <div class="dp-cell"><span class="dp-lbl">Day</span><span class="dp-val ${pctCls(r.day_pct)}">${fmtPct(r.day_pct)}</span></div>
     </div>`;
   }
@@ -1640,15 +1747,39 @@
     return `<div class="debug-panel"><div class="dbg-title">DEBUG</div>${rows}</div>`;
   }
 
+  // Audit H1 (2026-12-02): plan constants the bot publishes in
+  // bot_rules.json (scanner/run.py: min_rr = VIVEK_BOT_MIN_RR, tp_scale =
+  // VIVEK_TP_SCALE_*) are READ, not retyped (CLAUDE.md rule 3). The literals
+  // below are the offline fallback only, used until/unless the rules load.
+  const MIN_RR_FALLBACK = 1.5;
+  function applyPublishedRules(rules) {
+    if (!rules || typeof rules !== "object") return;
+    const mr = +rules.min_rr;
+    if (rules.min_rr != null && isFinite(mr) && mr > 0) state.pubMinRR = mr;
+    const ts = rules.tp_scale;
+    const okScale = (a) => Array.isArray(a) && a.length === 3 && a.every((x) => typeof x === "number" && isFinite(x) && x >= 0);
+    if (ts && typeof ts === "object") {
+      state.pubScale = { long: okScale(ts.long) ? ts.long.slice() : null,
+                         short: okScale(ts.short) ? ts.short.slice() : null };
+    }
+  }
+  const pubMinRR = () => (state.pubMinRR > 0 ? state.pubMinRR : MIN_RR_FALLBACK);
+  const pubScale = (isLong) => (state.pubScale && state.pubScale[isLong ? "long" : "short"]) || null;
+
   // ── VIVEK (5.0 style) detail — Entry / SL / TP1 / TP2 / TP3 front & centre ──
   function detailHtmlVivek(r) {
     const cur = state.cur;
     const d = r.detail || {};
     const isLong = r.dir !== "SHORT";
-    const scale = (r.scale || d.scale || [0.25, 0.50, 0.15]).map((x) => Math.round(x * 100));
+    // Audit H1: the ladder's fallback scale is bot_rules.json's published
+    // tp_scale (VIVEK_TP_SCALE_*) when the deck has read it; the literal is
+    // only the offline fallback (equal to config today; its 10% runner is by
+    // design).
+    const pub = { scale: pubScale(isLong) };
+    const scale = (r.scale || d.scale || pub.scale || [0.25, 0.50, 0.15]).map((x) => Math.round(x * 100));
     const tfTxt = r.level_tf === "weekly" ? "Weekly 200 SMA" : r.level_tf === "3d" ? "3-Day 200 SMA" : "H4 200 SMA";
     const pctFrom = (v) => (r.entry ? ((v - r.entry) / r.entry) * 100 : 0);
-    const sgn = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + "%";
+    const sgn = (v) => signedPct(v, 1, "−");
     const chartHref = `chart.html?m=${state.market}&s=${encodeURIComponent(r.symbol)}&mode=vivek`;
 
     // How long ago was this scan? (helps judge whether the price is actionable)
@@ -1666,7 +1797,8 @@
     const reactClean = r.reaction === "bounce" || r.reaction === "reject";
     const struct = d.structure != null ? d.structure : 0;
     const nStruct = d.structural_tps != null ? d.structural_tps : 0;
-    const rrOk = (r.rr || 0) >= 1.5;
+    const minRR = pubMinRR();
+    const rrOk = (r.rr || 0) >= minRR;
     // Backlog #6: pass/fail as compact inline chips — the note rides in the
     // tooltip instead of a third column, so six criteria read in one glance.
     const chk = (ok, label, note) =>
@@ -1677,7 +1809,7 @@
       chk(!!r.at_level, "At the level", r.at_level ? "price on the SMA" : "still approaching"),
       chk(reactClean, "Clean reaction", r.reaction === "bounce" ? "bounced" : r.reaction === "reject" ? "rejected" : "no clear turn yet"),
       chk(struct >= 0.5, "Structure", struct >= 0.8 ? "clean" : struct >= 0.5 ? "workable" : "thin"),
-      chk(rrOk, "R:R ≥ 1.5", `${(r.rr || 0).toFixed(1)} to TP2`),
+      chk(rrOk, `R:R ≥ ${minRR}`, `${(r.rr || 0).toFixed(1)} to TP2`),
       chk(nStruct > 0, "Real targets", nStruct > 0 ? `${nStruct}/3 at structure` : "R-multiples only"),
     ].join("");
 
@@ -1700,7 +1832,7 @@
 
     // UX top-10 #4: the plan at a glance — a PROPORTIONAL price axis. The cell
     // ladder below reads in trade order but its cells are equidistant; this bar
-    // places SL / Entry / TPs at their TRUE relative prices with a live "now"
+    // places SL / Entry / TPs at their TRUE relative prices with a "last close"
     // marker, so one glance answers "how far is the entry, and what's the
     // shape of the trade?" Pure CSS positioning — no canvas, no lib.
     // (UI100 #46, 2026-10-20: the mini R:R bar + "1 : 3.0 · entry +0.0% from
@@ -1730,11 +1862,11 @@
       });
       const tick = (p, lbl, cls) => p == null ? "" :
         `<span class="vk-axis-tick ${cls}" style="left:${X(p).toFixed(1)}%" title="${esc(lbl)} ${esc(cur)}${num(p)}"><i></i>${quiet.has(lbl) ? "" : esc(lbl)}</span>`;
-      return `<div class="vk-axis" aria-label="Plan levels relative to the current price">
+      return `<div class="vk-axis" aria-label="Plan levels relative to the last completed close at scan time">
         <div class="vk-axis-track">
           ${seg(r.stop, r.entry, "risk")}${seg(r.entry, r.tp3 != null ? r.tp3 : (r.tp2 != null ? r.tp2 : r.tp1), "reward")}
           ${tick(r.stop, "SL", "sl")}${tick(r.entry, "IN", "in")}${tick(r.tp1, "TP1", "tp")}${tick(r.tp2, "TP2", "tp")}${tick(r.tp3, "TP3", "tp")}
-          ${now != null ? `<span class="vk-axis-now" style="left:${X(now).toFixed(1)}%" title="Now ${cur}${num(now)}"></span>` : ""}
+          ${now != null ? `<span class="vk-axis-now" style="left:${X(now).toFixed(1)}%" title="Last close (completed bar at scan time) ${cur}${num(now)}"></span>` : ""}
         </div>
       </div>`;
     })();
@@ -1746,13 +1878,20 @@
     // UI100 #48: one compact line under the ladder, no dashed box.
     const sizeHTML = (() => {
       if (r.entry == null || r.stop == null || !(Math.abs(r.entry - r.stop) > 0)) return "";
-      const acct = +(localStorage.getItem("gbs:mysize-acct") || 0);
-      const riskP = +(localStorage.getItem("gbs:mysize-risk") || 1);
+      // B10: guarded — a blocked storage must cost the size line, not the panel.
+      let acct = 0, riskP = 1;
+      try {
+        acct = +(localStorage.getItem("gbs:mysize-acct") || 0);
+        riskP = +(localStorage.getItem("gbs:mysize-risk") || 1);
+      } catch (_) { acct = 0; riskP = 1; }
       const set = acct > 0 && riskP > 0;
+      // S5: the account figure has no currency of its own (the chart's
+      // My-size box stores a bare number), so the input carries no "$" and
+      // the line says the row's currency is assumed — no FX is applied.
       const inner = set
         ? `<span class="vk-size-out">${sizeCalcText(acct, riskP, Math.abs(r.entry - r.stop), r.entry, cur)}</span>`
         : `<span class="vk-size-hint">Your size:</span>` +
-          `<label>acct $<input class="vk-size-in" data-k="acct" type="number" inputmode="decimal" min="0" step="100" placeholder="10000"></label>` +
+          `<label>acct <input class="vk-size-in" data-k="acct" type="number" inputmode="decimal" min="0" step="100" placeholder="10000"></label>` +
           `<label>risk <input class="vk-size-in" data-k="risk" type="number" inputmode="decimal" min="0.1" max="5" step="0.1" value="1">%</label>` +
           `<span class="vk-size-out"></span>`;
       return `<div class="vk-size" data-entry="${numAttr(r.entry)}" data-stop="${numAttr(r.stop)}" title="${set
@@ -1983,8 +2122,8 @@
       <div class="rd-group">
         <div class="rd-section">Moving averages</div>
         <div class="rd-levels">
-          ${smRow(20, d.sma20, d.sma20_pct, "#4d9fff")}
-          ${smRow(50, d.sma50, d.sma50_pct, "#a78bfa")}
+          ${smRow(20, d.sma20, d.sma20_pct, "#60A5FA")}
+          ${smRow(50, d.sma50, d.sma50_pct, "#A78BFA")}
         </div>
       </div>
 
@@ -2050,22 +2189,47 @@
     if (state.vkAtLevel) {
       list = list.filter((r) => r.at_level);
     }
-    const s = state.sort;
-    list = list.slice();
-    const n = (v) => (v == null || isNaN(v) ? 0 : v);   // null-safe numeric key
-    // Each branch sorts in its NATURAL default direction; flipping the direction
-    // (the #sort-dir arrow) just reverses the result.
-    if (s === "price") list.sort((a, b) => n(b.price) - n(a.price));
-    else if (s === "rr") list.sort((a, b) => n(b.rr) - n(a.rr));
-    else if (s === "mcap") list.sort((a, b) => mcapOf(b) - mcapOf(a));   // largest cap first
-    else if (s === "az") list.sort((a, b) => String(a.symbol || "").localeCompare(String(b.symbol || "")));
+    return sortRows(list.slice(), state.sort, sortDirOf());
+  }
+
+  // CANONICAL NULL-LAST SORT (audit B17, 2026-12-02). The old comparators
+  // folded null/NaN into 0 and flipped direction with a whole-list
+  // reverse(), so with M.C / PRICE / R:R ascending every unknown sat ABOVE the
+  // real values, and the SECTOR sort's "~" sentinel collated BEFORE letters,
+  // putting sector-less rows first. Missing values now sort LAST in BOTH
+  // directions; the direction is an argument, never a reverse().
+  const isMissingSortVal = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
+  function cmpNullLast(a, b, dir) {
+    const ma = isMissingSortVal(a), mb = isMissingSortVal(b);
+    if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
+    if (typeof a === "number" && typeof b === "number") return dir * (a - b);
+    return dir * String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+  }
+  // A numeric column value, or null when there is none (null / "" / junk).
+  const numKey = (v) => (v == null || v === "" || !isFinite(+v) ? null : +v);
+  // The SECTOR sort/group key: a blank, an unmapped sector or a placeholder
+  // ("~", "—", "-") is NO sector (null), so it sorts last and groups as OTHER.
+  const sectorSortKey = (r) => {
+    const t = r && r.sector != null ? String(r.sector).trim() : "";
+    return !t || t === "~" || t === "—" || t === "-" || t === "–" ? null : t;
+  };
+  // Pure: sorts `list` in place by one column and returns it. `dirName` is
+  // "asc" | "desc". Grade bucket and product tier stay the deliberate
+  // primary keys of the SCORE sort (deckOrder) and the sector sort's
+  // in-group order stays best-grade/score first whatever the direction.
+  function sortRows(list, s, dirName) {
+    const dir = dirName === "asc" ? 1 : -1;
+    if (s === "price") list.sort((a, b) => cmpNullLast(numKey(a.price), numKey(b.price), dir));
+    else if (s === "rr") list.sort((a, b) => cmpNullLast(numKey(a.rr), numKey(b.rr), dir));
+    // An unknown cap reads 0 from mcapOf — missing, not the smallest cap.
+    else if (s === "mcap") list.sort((a, b) => cmpNullLast(mcapOf(a) > 0 ? mcapOf(a) : null, mcapOf(b) > 0 ? mcapOf(b) : null, dir));
+    else if (s === "az") list.sort((a, b) => cmpNullLast(a.symbol == null ? null : String(a.symbol), b.symbol == null ? null : String(b.symbol), dir));
     // UX-20 #18: sector view — group the tape by sector (best grade/score first
     // inside each), so rotation reads at a glance; renderRows adds the headers.
     else if (s === "sector") list.sort((a, b) =>
-      String(a.sector || "~").localeCompare(String(b.sector || "~")) ||
-      (GRADE_RANK[a.grade] - GRADE_RANK[b.grade]) || (n(b.score) - n(a.score)));
-    else list.sort(deckOrder(n));
-    if (sortDirOf() !== defaultDir(s)) list.reverse();
+      cmpNullLast(sectorSortKey(a), sectorSortKey(b), dir) ||
+      (GRADE_RANK[a.grade] - GRADE_RANK[b.grade]) || cmpNullLast(numKey(a.score), numKey(b.score), -1));
+    else list.sort(deckOrder(numKey, dir));
     return list;
   }
 
@@ -2083,13 +2247,14 @@
   // predicate the counts already use — rather than adding a second heuristic
   // that could drift away from it.
   //
-  // Direction-flip reverses the whole order, product tier included, so "worst
-  // first" lists each grade's products (lowest score first) ahead of its real
-  // names.
-  const deckOrder = (n) => (a, b) =>
+  // B17 (2026-12-02): the direction flips the SCORE / R:R comparison only —
+  // grade bucket and product tier stay first whatever the arrow says — and a
+  // missing score or R:R sorts last both ways (cmpNullLast). `dir` -1 = the
+  // natural best-first order (the default).
+  const deckOrder = (n, dir = -1) => (a, b) =>
     (GRADE_RANK[a.grade] - GRADE_RANK[b.grade]) ||
     ((isFundReit(a) ? 1 : 0) - (isFundReit(b) ? 1 : 0)) ||
-    (n(b.score) - n(a.score)) || (n(b.rr) - n(a.rr));
+    cmpNullLast(n(a.score), n(b.score), dir) || cmpNullLast(n(a.rr), n(b.rr), dir);
 
   // VIVEK entry-type filter chips (200 SMA interaction). Shows live counts so
   // the user can read market behaviour: how many setups are reclaiming /
@@ -2189,7 +2354,10 @@
     let pill = document.getElementById("sys-pill");
     let health = null;
     try {
-      const r = await fetchT("/api/health?max_h=4", { cache: "no-store" });
+      // H1: the health answer's own default line (max_h 4 =
+      // WATCHDOG_BOOK_MAX_AGE_H, owned by health.js) — not a retyped ?max_h=4;
+      // the threshold in the tooltip is read back from the answer.
+      const r = await fetchT("/api/health", { cache: "no-store" });
       if (r.ok || r.status === 503) health = await r.json();
     } catch (_) {}
     if (!health || typeof health.ok !== "boolean") { if (pill) pill.hidden = true; return; }
@@ -2209,10 +2377,20 @@
     const ageTxt = health.age_h != null ? `${health.age_h}h` : "?";
     pill.title = ok
       ? `Pipeline healthy — data ${ageTxt} old. Tap for detail.`
-      : `Data is ${ageTxt} old (threshold 4h) — the backstop/watchdog are on it. Tap for detail.`;
+      : `Data is ${ageTxt} old${health.max_h != null ? ` (threshold ${health.max_h}h)` : ""} — the backstop/watchdog are on it. Tap for detail.`;
+  }
+  // Audit L2 (2026-12-02): the outside-click listener is held here and
+  // removed by EVERY close path — closing via the pill used to leave it
+  // armed, one more per open/close, and a stale one flipped aria-expanded
+  // to "false" while a newer popover was open.
+  let _sysPopClose = null;
+  function closeSysPopover(pill) {
+    if (_sysPopClose) { document.removeEventListener("click", _sysPopClose); _sysPopClose = null; }
+    if (_sysPopover) { _sysPopover.remove(); _sysPopover = null; }
+    if (pill) pill.setAttribute("aria-expanded", "false");
   }
   function toggleSysPopover(pill) {
-    if (_sysPopover) { _sysPopover.remove(); _sysPopover = null; pill.setAttribute("aria-expanded", "false"); return; }
+    if (_sysPopover) { closeSysPopover(pill); return; }
     const h = pill._health || {};
     const ok = h.ok === true;
     const pop = document.createElement("div");
@@ -2220,7 +2398,7 @@
     pop.setAttribute("role", "dialog");
     pop.innerHTML =
       `<div class="sysp-row"><span class="sysp-k">Pipeline</span><b class="${ok ? "r-ok" : "r-warn"}">${ok ? "Healthy" : "Running late"}</b></div>` +
-      `<div class="sysp-row"><span class="sysp-k">Data age</span><b>${h.age_h != null ? h.age_h + "h" : "—"} <span class="sysp-sub">(alerts past ${h.max_h || 4}h)</span></b></div>` +
+      `<div class="sysp-row"><span class="sysp-k">Data age</span><b>${h.age_h != null ? esc(h.age_h) + "h" : "—"}${h.max_h != null ? ` <span class="sysp-sub">(alerts past ${esc(h.max_h)}h)</span>` : ""}</b></div>` +
       `<div class="sysp-row"><span class="sysp-k">Bot positions</span><b>${h.open != null ? h.open + " open" : "—"}</b></div>` +
       `<div class="sysp-note">Scans run hourly in-session with a self-healing backstop; the watchdog emails if data truly stales.${ok ? "" : " If this stays late, tap SCAN to force a fresh run."}</div>` +
       `<a class="sysp-link" href="system.html">Full system page →</a>`;
@@ -2230,12 +2408,13 @@
     document.body.appendChild(pop);
     _sysPopover = pop;
     pill.setAttribute("aria-expanded", "true");
-    setTimeout(() => document.addEventListener("click", function close(e) {
+    const close = (e) => {
       if (pop.contains(e.target)) return;
-      pop.remove(); if (_sysPopover === pop) _sysPopover = null;
-      pill.setAttribute("aria-expanded", "false");
-      document.removeEventListener("click", close);
-    }), 0);
+      if (_sysPopover === pop) closeSysPopover(pill);
+      else document.removeEventListener("click", close);
+    };
+    _sysPopClose = close;
+    setTimeout(() => { if (_sysPopClose === close) document.addEventListener("click", close); }, 0);
   }
 
   function renderFreshness(d) {
@@ -2549,6 +2728,10 @@
 
   let _rowsToken = 0;   // invalidates in-flight rAF batches when a newer render starts
   function renderRows() {
+    // R7: no payload for the market on the buttons yet (a cold switch in
+    // flight, or its load failed) — leave #results to load(): its skeleton or
+    // its error panel stays, and the previous market's rows never repaint.
+    if (!state.data || state.dataKey !== viewKey()) return;
     refreshAlertSyms();                // Fix-10 #6: ⏰ chips read the live store
     const wrap = $("#results");
     const list = buildList();
@@ -2577,7 +2760,7 @@
     // UX-20 #18: the same header machinery now serves TWO groupings — grade
     // sections on the default SCORE sort, sector sections on the SECTOR sort.
     const groupKeyOf = state.sort === "score" ? (r) => r.grade
-                     : state.sort === "sector" ? (r) => r.sector || "OTHER"
+                     : state.sort === "sector" ? (r) => String(sectorSortKey(r) || "OTHER").toUpperCase()
                      : null;
     const showGroups = !!groupKeyOf;
     const groupAt = {};
@@ -2588,7 +2771,7 @@
     const GROUP_NAME = { "A+": "A+ SETUPS", "A": "A SETUPS", "B+": "B+ SETUPS", "B": "B SETUPS", "WATCH": "WATCH", "C": "C SETUPS" };
     const groupHdr = (k) => {
       if (state.sort === "sector") {
-        const inG = list.filter((r) => (r.sector || "OTHER") === k);
+        const inG = list.filter((r) => groupKeyOf(r) === k);
         const ap = inG.filter((r) => r.grade === "A+").length;
         return `<div class="row-group row-group-sector" style="--grade-color:var(--blue)"><span>${esc(String(k).toUpperCase())}</span><span class="row-group-n">${inG.length}${ap ? ` · ${ap} A+` : ""}</span></div>`;
       }
@@ -2904,11 +3087,16 @@
           if (!p || !p.symbol) continue;
           (held[p.market] = held[p.market] || new Set()).add(String(p.symbol).toUpperCase());
         }
-        const before = state.heldSyms && state.heldSyms[state.market] ? state.heldSyms[state.market].size : -1;
+        // Audit B18 (2026-12-02): compare the held SETS, not their sizes — one
+        // close and one fill in the same run left the count (and the stale
+        // HELD chips) unchanged. Every market's set: a market switch repaints
+        // anyway, but the comparison must not depend on which one is showing.
+        const heldSig = (h) => (h ? Object.keys(h).sort().map((m) => m + ":" + [...h[m]].sort().join(",")).join("|") : null);
+        const before = heldSig(state.heldSyms);
         state.heldSyms = held;
-        const after = held[state.market] ? held[state.market].size : 0;
+        const after = heldSig(held);
         // Rows may have painted before the book arrived (first load) — repaint
-        // once if the current market's held set actually changed size.
+        // once if the held sets actually changed.
         if (before !== after && state.data) renderRows();
       } catch (_) { /* marking is best-effort; the strip below must not pay for it */ }
       // The cap lives in bot_rules.json, not in the book. Read SECOND and
@@ -2916,6 +3104,7 @@
       // unreadable rules file degrades capacity to "not shown", never to a
       // wrong free-slot count and never to a blank scoreboard.
       const rules = await readShared("rules", opts).catch(() => null);
+      applyPublishedRules(rules);   // H1: min_rr / tp_scale for the detail panel
       // SECTOR-CAP load (2026-08-20): per-market {bucket: open count} from the
       // SAME book, bucketed the way decide() buckets (sectorKeyOf mirrors
       // _sector_key; crypto majors come from the published rules). Missing
@@ -3118,9 +3307,26 @@
     return true;
   }
 
+  // Request generations (audit R1/R7, 2026-12-02). Every load() takes a
+  // generation and its own AbortController; a newer load aborts the older
+  // request and an older generation can never paint, mark the view failed or
+  // write the error panel — whatever order the replies land in.
+  let _loadGen = 0;
+  let _loadCtrl = null;
+  // B21: a /data/ reply the service worker served from its cache because the
+  // network THREW (sw.js marks it X-SW-Fallback) is the last good copy, not a
+  // refresh — it must never re-stamp the caches or read as live.
+  const isSwFallback = (res) => !!(res && res.headers && typeof res.headers.get === "function" &&
+    res.headers.get("X-SW-Fallback") === "1");
+
   async function load(silent = false) {
     const { market, mode } = state;
     const key = `${market}:${mode}`;
+    const gen = ++_loadGen;
+    if (_loadCtrl) { try { _loadCtrl.abort(); } catch (_) {} }
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    _loadCtrl = ctrl;
+    const current = () => gen === _loadGen && key === viewKey();
     // Check localStorage cache first (5-min TTL)
     if (!state.cache[key]) {
       const lsCached = cacheGet(key);
@@ -3162,9 +3368,15 @@
       // marked stale, so age is disclosed rather than hidden.
       const stale = state.cache[key] || cacheGetStale(key) || cacheGetHead(key);
       if (stale) { applyPayload(stale, true); painted = true; }
-      else if (!silent) {
-        $("#scan-title").textContent = "Loading latest scan…";
-        skeleton();
+      else {
+        // R7: a COLD switch drops the previous market's payload, so a tab,
+        // filter or sort tap (and the 30s title tick) cannot repaint the old
+        // market's rows under the new button while this one loads.
+        if (state.data && state.dataKey !== key) clearViewForSwitch();
+        if (!silent) {
+          $("#scan-title").textContent = "Loading latest scan…";
+          skeleton();
+        }
       }
     }
     try {
@@ -3177,20 +3389,35 @@
         d = await pre.promise.catch(() => null);
       }
       if (!d) {
-        const res = await fetchT(dataFile(market, mode), { cache: "no-cache" });
+        const res = await fetchT(dataFile(market, mode), ctrl ? { cache: "no-cache", signal: ctrl.signal } : { cache: "no-cache" });
         if (!res.ok) throw new Error(res.status);
+        if (isSwFallback(res)) {
+          // B21: offline — the SW handed back its last good copy. Show it if
+          // nothing is on screen, but flagged "update failed — showing
+          // cached"; never stamp it fresh into either cache.
+          const sd = await res.json();
+          if (!current()) return;
+          if (painted && state.data && state.dataKey === key) {
+            state.staleView = "failed";
+            updateScanTitle(state.data);
+          } else {
+            applyPayload(sd, "failed");
+          }
+          return;
+        }
         d = await res.json();
       }
+      if (gen !== _loadGen && key === viewKey()) return;   // a newer load owns this view
       state.cache[key] = d;
       state.cacheAt[key] = Date.now();
       cacheSet(key, d);
       cacheSetHead(key, d);
       // If the user switched market while this fetch was in flight, keep the
       // result cached but don't stomp the view they're now looking at.
-      if (key === `${state.market}:${state.mode}`) applyPayload(d);
+      if (current()) applyPayload(d);
     } catch (e) {
-      if (key !== `${state.market}:${state.mode}`) return;   // view moved on
-      if (painted && state.data) {
+      if (!current()) return;   // view moved on, or a newer load superseded this one
+      if (painted && state.data && state.dataKey === key) {
         // Keep the stale view but say the refresh failed — never fake liveness.
         state.staleView = "failed";
         updateScanTitle(state.data);
@@ -3216,7 +3443,20 @@
           if (b) b.addEventListener("click", () => { b.disabled = true; load(); });
         }
       }
+    } finally {
+      if (_loadCtrl === ctrl) _loadCtrl = null;
     }
+  }
+  // R7: forget the on-screen payload of the market being LEFT, before the new
+  // one has anything to paint. renderRows() leaves #results alone with no
+  // current payload (the skeleton / error panel load() wrote stays), and the
+  // grade-tab counts stop showing the old market's numbers.
+  function clearViewForSwitch() {
+    state.data = null;
+    state.dataKey = null;
+    state.staleView = false;
+    state.confl = null;
+    ["#count-aplus", "#count-a", "#count-watch"].forEach((sel) => { const el = $(sel); if (el) el.textContent = "–"; });
   }
 
   // ----------------------------------------------------------- search overlay
@@ -3314,16 +3554,16 @@
 
   // ----------------------------------------------------------- events
   function bind() {
-    function syncMarketUI() {
-      document.querySelectorAll(".market-btn").forEach((x) => {
-        const on = x.dataset.market === state.market;
-        x.classList.toggle("is-active", on);
-        x.setAttribute("aria-selected", on ? "true" : "false");
+    function setMarketButtonsBusy(on) {
+      document.querySelectorAll(".market-switch .market-btn").forEach((x) => {
+        x.disabled = !!on;
+        if (on) x.setAttribute("aria-busy", "true"); else x.removeAttribute("aria-busy");
       });
     }
 
     document.querySelectorAll(".market-btn").forEach((b) => b.addEventListener("click", () => {
-      if (b.classList.contains("is-active")) return;
+      if (b.classList.contains("is-active") || b.disabled) return;
+      if (!isMarket(b.dataset.market)) return;
       document.querySelectorAll(".market-btn").forEach((x) => {
         x.classList.toggle("is-active", x === b);
         x.setAttribute("aria-selected", x === b ? "true" : "false");
@@ -3365,21 +3605,31 @@
       for (let t = p.firstMs; t + p.everyMs <= p.maxMs; t += p.everyMs) out.push(p.everyMs);
       return out;
     };
-    async function pollForFreshScan(oldGenAt) {
+    // R1 (2026-12-02): the target AND its baseline arrive as arguments,
+    // captured by the reload handler BEFORE its first await. Read here (after
+    // /api/scan and load() had awaited) a market switch in between pinned the
+    // NEW market against the OLD market's generated_at — every probe looked
+    // "new" and "Scan complete" flashed for a market never scanned.
+    async function pollForFreshScan(oldGenAt, market, mode) {
       const token = ++_pollToken;
-      const market = state.market, mode = state.mode;
       const key = `${market}:${mode}`;
+      // No baseline known (nothing of that market was loaded): the first probe
+      // becomes it, so an unknown baseline can never read as "a new scan".
+      let base = oldGenAt || null;
       for (const wait of scanPollDelays()) {
         await new Promise(r => setTimeout(r, wait));
         if (token !== _pollToken) return;            // a newer poll took over
         try {
           const probe = await fetchT(`data/${market}_prices.json`, { cache: "no-cache" })
-            .then((x) => (x.ok ? x.json() : null)).catch(() => null);
-          if (probe && probe.generated_at && probe.generated_at === oldGenAt) continue;
+            .then((x) => (x.ok && !isSwFallback(x) ? x.json() : null)).catch(() => null);
+          if (token !== _pollToken) return;
+          if (!base) { if (probe && probe.generated_at) base = probe.generated_at; continue; }
+          if (probe && probe.generated_at && probe.generated_at === base) continue;
           const r = await fetchT(dataFile(market, mode), { cache: "no-cache" });
-          if (!r.ok) continue;
+          if (!r.ok || isSwFallback(r)) continue;   // B21: an offline copy is no new scan
           const d = await r.json();
-          if (!d.generated_at || d.generated_at === oldGenAt) continue;
+          if (token !== _pollToken) return;
+          if (!d || !d.generated_at || d.generated_at === base) continue;
           state.cache[key] = d;
           state.cacheAt[key] = Date.now();
           cacheSet(key, d);
@@ -3401,14 +3651,24 @@
       if (btn.disabled) return;
       btn.classList.add("spinning");
       btn.disabled = true;
-      const oldGenAt = state.data && state.data.generated_at;
+      // R1: capture the WHOLE target before the first await — the market,
+      // the mode and that market's own generated_at (only when the payload on
+      // screen IS that market's) — and hand them to the poller. Nothing below
+      // re-reads state.market for the scan it asked for.
+      const market = state.market, mode = state.mode;
+      const scanKey = `${market}:${mode}`;
+      const oldGenAt = (state.data && state.dataKey === scanKey && state.data.generated_at) ||
+        (state.cache[scanKey] && state.cache[scanKey].generated_at) || null;
       // Scan only the market currently being viewed — fast, targeted refresh.
-      const mkt = state.market || "all";
+      const mkt = market || "all";
       flashScan(`Requesting a fresh ${mkt.toUpperCase()} scan…`, "info");
       // Kick off a fresh cloud scan. Falls back gracefully if not configured.
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 12000);
       let scanTriggered = false;
+      // R1: the market buttons hold while the dispatch is in flight (≤12s),
+      // so the scan asked for is the market on screen when it answers.
+      setMarketButtonsBusy(true);
       try {
         const res = await fetchT("/api/scan", {
           method: "POST", signal: ctrl.signal,
@@ -3425,16 +3685,17 @@
           : "Couldn't reach the scan service — reloaded latest data.", "warn");
       } finally {
         clearTimeout(timer);
+        setMarketButtonsBusy(false);
       }
       // Show current data immediately; then poll for the fresh data in the background
-      delete state.cache[`${state.market}:${state.mode}`];
-      delete state.cacheAt[`${state.market}:${state.mode}`];
+      delete state.cache[scanKey];
+      delete state.cacheAt[scanKey];
       await load();
       setTimeout(() => {
         btn.classList.remove("spinning");
         btn.disabled = _offline;   // stay disabled if we went offline mid-scan (#78)
       }, 800);
-      if (scanTriggered) pollForFreshScan(oldGenAt);
+      if (scanTriggered) pollForFreshScan(oldGenAt, market, mode);
     });
 
     function flashScan(msg, kind) {
@@ -3453,17 +3714,8 @@
       el._t = setTimeout(() => el.classList.remove("show"), 6000);
     }
 
-    document.querySelectorAll(".scan-btn").forEach((b) => b.addEventListener("click", () => {
-      if (b.classList.contains("is-active")) return;
-      document.querySelectorAll(".scan-btn").forEach((x) => {
-        x.classList.toggle("is-active", x === b);
-        x.setAttribute("aria-selected", x === b ? "true" : "false");
-      });
-      state.mode = b.dataset.mode;
-      savePrefs();
-      syncMarketUI();
-      load();
-    }));
+    // (Audit D1, 2026-12-02: the .scan-btn mode switch handler went — no
+    // such control exists and state.mode is pinned to "vivek".)
 
     // FUNDS DIMMED toggle (v2 #47) — active chip = funds dimmed (the default).
     const fundDim = document.getElementById("fund-dim");
@@ -3513,28 +3765,46 @@
     // Specs for the current market, each hit badged by lens and linking to
     // the right chart view. Lens files are fetched lazily on first search
     // and re-fetched when the market changes.
-    let lensIdx = { market: null, phasemap: [], specs: [] };
-    async function loadLensIndex() {
-      if (lensIdx.market === state.market) return lensIdx;
+    // Audit R8 (2026-12-02): the index is tagged with the market it FETCHED
+    // (captured before the await), kept per market, and re-read once it is
+    // LENS_IDX_TTL_MS old or when a lens file failed to load — it used to be
+    // tagged with whatever market was current when the files LANDED (ASX
+    // rows filed as NASDAQ) and was never refreshed for the life of the tab.
+    const LENS_IDX_TTL_MS = 10 * 60 * 1000;
+    const lensIdx = {};        // market -> { market, phasemap, specs, at, ok }
+    const lensIdxP = {};       // market -> in-flight promise
+    function loadLensIndex(market) {
+      const m = market || state.market;
+      const have = lensIdx[m];
+      if (have && have.ok && Date.now() - have.at < LENS_IDX_TTL_MS) return Promise.resolve(have);
+      if (lensIdxP[m]) return lensIdxP[m];
       const grab = (url) => fetchT(url, { cache: "no-cache" })
-        .then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      const [pm, sp] = await Promise.all([
-        grab(`data/phasemap/${state.market}/latest.json`),
+        .then((r) => (r.ok && !isSwFallback(r) ? r.json() : null)).catch(() => null);
+      const p = Promise.all([
+        grab(`data/phasemap/${m}/latest.json`),
         // No crypto Specs file exists (the lens never ran there) — the (since
         // removed) mynames.js guarded this identical fetch; this call and
         // phasemap-shared's were firing a live 404 on every CRYPTO visit.
-        state.market !== "crypto" ? grab(`data/${state.market}_spec.json`) : null,
-      ]);
-      lensIdx = { market: state.market,
-                  phasemap: (pm && pm.results) || [],
-                  specs: (sp && sp.results) || [] };
-      return lensIdx;
+        m !== "crypto" ? grab(`data/${m}_spec.json`) : Promise.resolve({ results: [] }),
+      ]).then(([pm, sp]) => {
+        const idx = { market: m,
+                      phasemap: (pm && pm.results) || [],
+                      specs: (sp && sp.results) || [],
+                      at: Date.now(), ok: !!pm && !!sp };
+        // A failed read never replaces a good older index of the same market.
+        if (idx.ok || !lensIdx[m]) lensIdx[m] = idx;
+        return lensIdx[m];
+      }).finally(() => { if (lensIdxP[m] === p) delete lensIdxP[m]; });
+      lensIdxP[m] = p;
+      return p;
     }
     const runSearch = async () => {
       const q = searchInput.value.trim().toLowerCase();
       if (!q) { renderRecent(); return; }   // #32: empty query → recent tickers
-      const idx = await loadLensIndex();
+      const market = state.market;
+      const idx = await loadLensIndex(market);
       if (searchInput.value.trim().toLowerCase() !== q) return;   // stale keystroke
+      if (market !== state.market || idx.market !== market) return;   // R8: the market moved on
       const match = (sym, name) =>
         String(sym).toLowerCase().includes(q) || String(name || "").toLowerCase().includes(q);
 
@@ -3548,7 +3818,7 @@
       }
       const rows = [];
       vHits.forEach((r) => {
-        const href = `chart.html?m=${state.market}&s=${encodeURIComponent(r.symbol)}${state.mode !== "pullback" ? `&mode=${state.mode}` : ""}`;
+        const href = `chart.html?m=${state.market}&s=${encodeURIComponent(r.symbol)}&mode=${state.mode}`;
         rows.push(`<a class="sr-row" href="${href}">
           <span class="sr-grade" style="color:${GRADE_VAR[r.grade] || "var(--grade-c)"}">${esc(r.grade)}</span>
           <span class="sr-sym">${esc(r.symbol)}</span>
@@ -3765,7 +4035,7 @@
       const key = `${m}:${state.mode}`;
       if (m === state.market || state.cache[key]) continue;
       fetchT(dataFile(m, state.mode), { cache: "no-cache" })
-        .then((r) => (r.ok ? r.json() : null))
+        .then((r) => (r.ok && !isSwFallback(r) ? r.json() : null))   // B21: an offline copy is not a fresh warm
         .then((d) => {
           if (d && !state.cache[key]) {
             state.cache[key] = d; state.cacheAt[key] = Date.now();
@@ -3786,8 +4056,11 @@
     const units = sh >= 100 ? Math.floor(sh) : +sh.toFixed(4);
     const notional = sh * entry;
     const lev = notional > acct ? ` · ×${(notional / acct).toFixed(1)} lev` : "";
+    // S5: the account is read in THIS row's currency (no FX is applied — the
+    // saved figure has no currency), and the line says so rather than
+    // printing "1% of US$10,000" for an A$ account.
     return `<b>${units.toLocaleString()}</b> units ≈ ${cur}${Math.round(notional).toLocaleString()} notional · ` +
-      `1R = ${cur}${riskD.toFixed(0)} <span class="vk-size-src">(${riskP}% of ${cur}${acct.toLocaleString()})</span>${lev}`;
+      `1R = ${cur}${riskD.toFixed(0)} <span class="vk-size-src" title="Your saved account figure is read in this market's currency (${esc(cur)}); no FX conversion is applied">(${riskP}% of ${acct.toLocaleString()} acct, as ${esc(cur)} · no FX)</span>${lev}`;
   }
   // One listener for every expanded row's mini-form (rows render lazily).
   document.addEventListener("input", (e) => {
@@ -3873,7 +4146,7 @@
         if (!crossed) return true;
         try {
           new Notification(`⏰ ${sym} crossed ${pf(a.p)}`, {
-            body: `Now ${pf(row.price)} · ${state.market.toUpperCase()} — the alert line you set on the chart`,
+            body: `Last scanned close ${pf(row.price)} · ${state.market.toUpperCase()} — the alert line you set on the chart`,
             icon: "icons/icon-192.png", tag: `pa:${state.market}:${sym}:${a.p}`,
           });
         } catch (_) {}
@@ -3944,7 +4217,7 @@
   // Keep the relative "Last scanned" + freshness badge honest while the tab
   // sits open — a "4m ago" that silently ages to 40m would read as live.
   if (!MEASURE) setInterval(() => {
-    if (document.hidden || !state.data) return;
+    if (document.hidden || !state.data || state.dataKey !== viewKey()) return;   // R7: never over "Loading…"
     updateScanTitle(state.data);
     renderFreshness(state.data);
     refreshScanAgeChips();   // #53: keep open panels' "scanned Xm ago" honest

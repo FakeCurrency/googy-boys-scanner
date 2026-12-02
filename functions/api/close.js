@@ -35,15 +35,15 @@ import { withAccessLog } from "./_access_log.js";
 import { dispatchWorkflow } from "./_dispatch.js";
 import { crossSiteRefusal } from "./_same_origin.js";
 import { cleanSecret } from "./_secrets.js";
+import { CLOSE_PRICE_BAND, CLOSE_DAILY_CAP, CLOSE_BATCH_MAX, CLOSE_COOLDOWN_SEC,
+         CLOSE_REPEAT_SEC, claimNonce, ghRepo, ghRef } from "./_limits.js";
 
-// An exit more than 50% away from the row's last mark is refused. Both callers
-// send the mark itself, so a real close sits at 0%; the band only has to
-// tolerate the book moving on between page load and click.
-const PRICE_BAND = 0.5;
-// CLOSES (not requests) per UTC day, REFINE200 #53. One full-book close-all is
-// 60 (the book cap); a batch used to cost one unit whatever its size, so the
-// cap protected Actions runs but put no ceiling on what could be closed.
-const CLOSE_DAILY_CAP = 60;
+// The limiter numbers live in _limits.js (audit H2): CLOSE_PRICE_BAND (an exit
+// more than 50% away from the row's last mark is refused; both callers send the
+// mark itself, so a real close sits at 0% and the band only tolerates the book
+// moving on between page load and click), CLOSE_DAILY_CAP (CLOSES, not
+// requests, per UTC day, REFINE200 #53: one full-book close-all is 60, the book
+// cap), CLOSE_BATCH_MAX (the batch gate below) and CLOSE_COOLDOWN_SEC.
 const BOOK = "/data/vivek_bot_book.json";
 
 const json = (status, body) =>
@@ -82,18 +82,19 @@ export const onRequestPost = withAccessLog("/api/close", async ({ request, env }
   // Ceiling = the book cap (config VIVEK_BOT_MAX_OPEN_TOTAL, 60 since the
   // owner's 2026-09-27 resize; was 30), so a FULL book closes in ONE run.
   // Mirrored by journal.js CLOSE_ALL_MAX and vivek_run CLOSE_BATCH_MAX;
-  // tests/test_close_ceiling_parity.py pins all three to config, because a
+  // tests/test_close_ceiling_parity.py pins all three to config (and
+  // _limits.js CLOSE_BATCH_MAX / CLOSE_DAILY_CAP beside them), because a
   // split ceiling accepts a close here that the workflow then refuses.
-  if (body.closes.length < 1 || body.closes.length > 60) {
-    return json(400, { ok: false, message: "Batch must contain 1-60 closes." });
+  if (body.closes.length < 1 || body.closes.length > CLOSE_BATCH_MAX) {
+    return json(400, { ok: false, message: `Batch must contain 1-${CLOSE_BATCH_MAX} closes.` });
   }
   const entries = [];
   const seen = new Set();
   for (const c of body.closes) {
     const sym = String(c?.symbol || "").trim().toUpperCase();
     const mkt = String(c?.market || "").trim().toLowerCase();
-    const px  = parseFloat(c?.price);
-    if (!/^[A-Z0-9.\-]{1,15}$/.test(sym) || !isFinite(px) || px <= 0) {
+    const px  = strictPrice(c?.price);
+    if (!/^[A-Z0-9.\-]{1,15}$/.test(sym) || px == null) {
       return json(400, { ok: false, message: `Batch entry ${sym || "?"}: symbol and a positive price are required.` });
     }
     if (!["asx", "nasdaq", "crypto"].includes(mkt)) {
@@ -125,8 +126,28 @@ export const onRequestPost = withAccessLog("/api/close", async ({ request, env }
     exit_date: "",
     journal_type: "bot",
     batch: JSON.stringify(entries),
-  }, entries.length);
+  }, entries.length, batchFingerprint(entries));
 });
+
+/* The exit price, strictly (audit A12): a finite positive JSON number, or a
+ * string that is a plain decimal ("12.3", "0.000041", ".5"). parseFloat used
+ * to read "12.3abc" as 12.3, ["12","99"] as 12 and "1e2" as 100. Anything else
+ * is null and the batch is refused. A JSON number in exponent form (a tiny
+ * crypto mark the browser serialised as 4.1e-7) is still a number, so it
+ * passes as before. */
+function strictPrice(v) {
+  let px = null;
+  if (typeof v === "number") px = v;
+  else if (typeof v === "string" && /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(v.trim())) px = Number(v.trim());
+  return Number.isFinite(px) && px > 0 ? px : null;
+}
+
+/* The batch's identity for the repeat guard (R13): its sorted market:symbol
+ * set. Prices are left out on purpose -- the same rows closed again a minute
+ * later at a re-marked price are still the same close. */
+function batchFingerprint(entries) {
+  return entries.map((e) => e.market + ":" + e.symbol).sort().join(",");
+}
 
 /* REFINE200 #53: the first entry whose price is outside PRICE_BAND of its
  * published last_mark, as a message; null when every checkable entry is in
@@ -160,8 +181,8 @@ async function priceBandRefusal(env, request, entries) {
       continue;
     }
     const px = Number(e.price);
-    if (px < mark * (1 - PRICE_BAND) || px > mark * (1 + PRICE_BAND)) {
-      return `${e.symbol}: exit price ${px} is more than ${Math.round(PRICE_BAND * 100)}% away from its last mark ${mark}, so nothing was closed. ` +
+    if (px < mark * (1 - CLOSE_PRICE_BAND) || px > mark * (1 + CLOSE_PRICE_BAND)) {
+      return `${e.symbol}: exit price ${px} is more than ${Math.round(CLOSE_PRICE_BAND * 100)}% away from its last mark ${mark}, so nothing was closed. ` +
         "Reload the page and close again, or use close_position.yml for a deliberate off-mark price.";
     }
   }
@@ -174,21 +195,45 @@ async function priceBandRefusal(env, request, entries) {
 // close-run costs more than a one-minute wait). The daily cap counts CLOSES
 // (#53), and like /api/scan the limiter FAILS CLOSED on a KV error (#158): a
 // spent write quota used to switch both guards off for the rest of the day.
-async function dispatchClose(env, inputs, nCloses) {
+//
+// THE RACE, AS FAR AS KV ALLOWS (audit R13, 2026-12-02). Workers KV has no
+// compare-and-set: get-then-put is not atomic, so two requests (two tabs, or a
+// double click that beats the page's own lock) can both read an empty
+// cooldown. Two narrowings, neither a lock:
+//   1. CLAIM-THEN-CONFIRM. The cooldown is written with a random nonce and read
+//      back; a request that reads someone else's nonce lost the race and gets
+//      the 429 (a null read-back is KV lag, not a rival: it proceeds). Within one Cloudflare location a put is visible to the next
+//      get, so this closes the same-PoP race; two locations can still both win
+//      inside KV's ~60 s propagation window. A true lock needs a Durable Object
+//      (audit A2, an owner call).
+//   2. THE REPEAT GUARD. The page re-enables Close-all on the 202, while the
+//      book still lists the rows until the run lands (~2 min + deploy). An
+//      identical batch (same market:symbol set) is refused for
+//      CLOSE_REPEAT_SEC after it was dispatched, so a second Close-all of the
+//      same rows no longer dispatches a run that fails red on "no open
+//      position matches". Refunded with the cooldown on a definite failure.
+async function dispatchClose(env, inputs, nCloses, fingerprint = "") {
   const token = cleanSecret(env.GH_DISPATCH_TOKEN);
-  const repo  = env.GH_REPO || "FakeCurrency/googy-boys-scanner";
-  const ref   = env.GH_REF  || "main";
+  const repo  = ghRepo(env);
+  const ref   = ghRef(env);
 
   let refundGuard = null;
   if (env.JOURNAL_KV) {
     const cdKey = "ratelimit:close:batch";
+    const repeatKey = "ratelimit:close:last";
     const dayKey = `ratelimit:close:day:${new Date().toISOString().slice(0, 10)}`;
     let used = 0;
     let wroteCooldown = false;
+    let wroteRepeat = false;
     try {
       if (await env.JOURNAL_KV.get(cdKey)) {
         return json(429, { ok: false,
           message: "A close was just requested — give it a minute to process." });
+      }
+      if (fingerprint && (await env.JOURNAL_KV.get(repeatKey)) === fingerprint) {
+        return json(429, { ok: false,
+          message: "These exact closes were requested in the last few minutes and that run is still landing — " +
+            "the book updates when it does. Nothing new was sent." });
       }
       used = parseInt((await env.JOURNAL_KV.get(dayKey)) || "0", 10);
       if (used + nCloses > CLOSE_DAILY_CAP) {
@@ -196,12 +241,31 @@ async function dispatchClose(env, inputs, nCloses) {
           message: `Daily close limit: ${used} of ${CLOSE_DAILY_CAP} closes already requested today (UTC), ` +
             `so these ${nCloses} would pass it. close_position.yml still works by hand.` });
       }
-      await env.JOURNAL_KV.put(cdKey, "1", { expirationTtl: 60 });
+      const nonce = claimNonce();
+      await env.JOURNAL_KV.put(cdKey, nonce, { expirationTtl: CLOSE_COOLDOWN_SEC });
       wroteCooldown = true;
+      const back = await env.JOURNAL_KV.get(cdKey);
+      if (back != null && back !== nonce) {
+        // Another request claimed the cooldown between our read and our write
+        // and it holds it now: it dispatches, we do not. Its claim stays.
+        // Only a NON-NULL foreign value is a lost claim: KV's read-your-write
+        // is only "usually" immediate, and this request's own get above just
+        // cached a negative answer, so a lagging null read-back is not a
+        // rival and must not refuse an uncontended close.
+        return json(429, { ok: false,
+          message: "A close was just requested — give it a minute to process." });
+      }
+      if (fingerprint) {
+        await env.JOURNAL_KV.put(repeatKey, fingerprint, { expirationTtl: CLOSE_REPEAT_SEC });
+        wroteRepeat = true;
+      }
       await env.JOURNAL_KV.put(dayKey, String(used + nCloses), { expirationTtl: 172800 });
     } catch (_) {
       if (wroteCooldown) {
         try { await env.JOURNAL_KV.delete(cdKey); } catch (_) { /* best-effort */ }
+      }
+      if (wroteRepeat) {
+        try { await env.JOURNAL_KV.delete(repeatKey); } catch (_) { /* best-effort */ }
       }
       return json(503, { ok: false,
         message: "The close rate limiter is unavailable (Cloudflare KV refused a read or write), so nothing was closed. " +
@@ -210,6 +274,7 @@ async function dispatchClose(env, inputs, nCloses) {
     refundGuard = async () => {
       try {
         await env.JOURNAL_KV.delete(cdKey);
+        if (wroteRepeat) await env.JOURNAL_KV.delete(repeatKey);
         await env.JOURNAL_KV.put(dayKey, String(used), { expirationTtl: 172800 });
       } catch (_) { /* refund is best-effort */ }
     };

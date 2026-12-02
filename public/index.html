@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Vivek 5.0 — ASX, NASDAQ &amp; Crypto</title>
   <meta name="description" content="Vivek 5.0 — 200-SMA reaction scanner for ASX, NASDAQ and Crypto." />
-  <meta name="theme-color" content="#10141b" />
-  <script src="js/telemetry.js?v=1"></script>
+  <meta name="theme-color" content="#090B10" />
+  <script src="js/telemetry.js?v=2"></script>
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" href="favicon.ico" sizes="any" />
@@ -19,9 +19,9 @@
   <link rel="preload" as="font" type="font/woff2" href="fonts/inter-500.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="fonts/jbmono-600.woff2" crossorigin />
   <link rel="stylesheet" href="css/fonts.css?v=2" />
-  <link rel="stylesheet" href="css/styles.css?v=127" />
-  <link rel="stylesheet" href="css/status.css?v=4" />
-  <link rel="stylesheet" href="css/ignition.css?v=7" />
+  <link rel="stylesheet" href="css/styles.css?v=128" />
+  <link rel="stylesheet" href="css/status.css?v=5" />
+  <link rel="stylesheet" href="css/ignition.css?v=8" />
   <script>
   /* Head-start fetch of the active market's scan JSON (UI Wave 1) — reads the
      saved market from gbs:prefs and starts the request before any script
@@ -37,19 +37,25 @@
        fetch, so a HUNG preload used to strand the deck on the skeleton with no
        rejection to catch. 20000ms — KEEP IN STEP with PM.DATA_FETCH_TIMEOUT_MS
        in phasemap-shared.js (this runs before PM loads; a test pins the two).
-       Feature-detected: no AbortSignal.timeout → old no-timeout behaviour. */
-    var _sig; try { _sig = AbortSignal.timeout(20000); } catch (_e3) { _sig = undefined; }
+       Feature-detected: no AbortSignal.timeout → an AbortController + timer
+       (2026-12-02 audit pass; it used to run with no timeout at all). */
+    var _sig; try { _sig = AbortSignal.timeout(20000); } catch (_e3) {
+      try { var _ac = new AbortController(); setTimeout(function () { _ac.abort(); }, 20000); _sig = _ac.signal; }
+      catch (_e4) { _sig = undefined; }
+    }
     window.__scanPreload = {
       market: _pm,
       promise: fetch("data/" + _pm + "_vivek.json", { cache: "no-cache", signal: _sig })
-        .then(function (r) { return r.ok ? r.json() : null; })
+        /* B21: the service worker's offline copy (X-SW-Fallback) is not a
+           fresh scan — leave it to app.js's own read, which labels it. */
+        .then(function (r) { return r.ok && r.headers.get("X-SW-Fallback") !== "1" ? r.json() : null; })
         .catch(function () { return null; })
     };
   } catch (_e) {}
   </script>
-  <script src="js/nav.js?v=33" defer></script>
-  <script src="js/status.js?v=13" defer></script>
-  <script src="js/sw-register.js?v=4" defer></script>
+  <script src="js/nav.js?v=34" defer></script>
+  <script src="js/status.js?v=14" defer></script>
+  <script src="js/sw-register.js?v=5" defer></script>
 </head>
 <body>
   <!-- #65: one SVG sprite for the icons repeated on every row — the star and
@@ -170,9 +176,9 @@
   <footer class="site-footer">
     <p class="credit">Vivek 5.0 · stocks ~15&nbsp;min delayed (Yahoo) · crypto from exchange bars</p>
   </footer>
-  <script src="js/phasemap-shared.js?v=26"></script>
+  <script src="js/phasemap-shared.js?v=27"></script>
   <script src="js/cache.js?v=3"></script>
-  <script src="js/ignition.js?v=10"></script>
-  <script src="js/app.js?v=152"></script>
+  <script src="js/ignition.js?v=11"></script>
+  <script src="js/app.js?v=153"></script>
 </body>
 </html>

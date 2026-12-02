@@ -361,6 +361,16 @@ jobs:
       - name: Deck + small pages (REFINE200 WP7)
         if: success() || failure()
         run: node test/refine_deck.test.js
+      # Audit 2026-12-02 Phase 1 suites (races, timeouts, null-last sorting, SW).
+      - name: Deck races, null-last sort, SW fallback (audit 2026-12-02)
+        if: success() || failure()
+        run: node test/deck_races.test.js
+      - name: Chart sockets, partial history, theme tokens (audit 2026-12-02)
+        if: success() || failure()
+        run: node test/chart_fixes.test.js
+      - name: Lens pages market-switch guards and fixes (audit 2026-12-02)
+        if: success() || failure()
+        run: node test/pages_fixes.test.js
 
   # Browser-level smoke (UI backlog #8, 2026-07-22): serves public/ and walks
   # the daily flows — deck paint, pill filtering, row expand + ladder, sort
@@ -636,7 +646,11 @@ jobs:
           # positions title shifts the page down one line. Measured against
           # baselines cut from the commit before: journal-desktop 3.58%,
           # journal-390 3.80%, index-desktop and index-390 0.00% each.
-          key: screenshot-baselines-v28-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
+          #
+          # v28 -> v29 (2026-12-02): INTENTIONAL -- the institutional dark
+          # terminal palette (styles.css :root repointed at the new tokens:
+          # every surface, border, text and accent colour moves at once).
+          key: screenshot-baselines-v29-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
       - name: Screenshot-diff (desktop + 390px, <2% drift)
         if: (success() || failure()) && steps.toolchain.outcome == 'success'
         run: |

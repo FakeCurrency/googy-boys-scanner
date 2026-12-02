@@ -115,7 +115,7 @@
   display: inline-flex; align-items: center; justify-content: center;
   margin-right: 6px; vertical-align: middle;
 }
-.jr-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.jr-table .num { text-align: right; font-variant-numeric: tabular-nums lining-nums; }
 .num-sub { font-size: 11px; color: var(--muted); }
 .stat-sub { font: 500 11px/1 var(--sans); color: var(--muted); }
 .jr-reason {
@@ -506,7 +506,7 @@
 }
 .jr-pnl-total {
   font: 800 34px/1 var(--sans); letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .jr-pnl-total.r-pos { color: var(--green); }
 .jr-pnl-total.r-neg { color: var(--red-ink); }
@@ -725,14 +725,14 @@ details.jr-fold.jr-fold-quiet > summary {
    bigger the win, red past the full stop. */
 .jr-rchip {
   display: inline-block; padding: 2px 7px; border-radius: 6px;
-  font: 700 11.5px/1.35 var(--mono); font-variant-numeric: tabular-nums;
+  font: 700 11.5px/1.35 var(--mono); font-variant-numeric: tabular-nums lining-nums;
 }
 .jr-rchip.rc-p3   { background: color-mix(in srgb, var(--green) 34%, transparent); color: #8affc0; }
 .jr-rchip.rc-p2   { background: color-mix(in srgb, var(--green) 22%, transparent); color: var(--green); }
 .jr-rchip.rc-p1   { background: color-mix(in srgb, var(--green) 12%, transparent); color: var(--green); }
 .jr-rchip.rc-flat { background: var(--fill); color: var(--muted); }
 .jr-rchip.rc-n1   { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red-ink); }
-.jr-rchip.rc-n2   { background: color-mix(in srgb, var(--red) 28%, transparent); color: #ff9089; }
+.jr-rchip.rc-n2   { background: color-mix(in srgb, var(--red) 28%, transparent); color: #FDA4AF; }
 .jr-rchip.rc-na   { color: var(--muted); }
 
 /* #79: in the deck header keep the right group from overflowing narrow screens.
@@ -747,7 +747,7 @@ details.jr-fold.jr-fold-quiet > summary {
 .jr-digest-grid { display: flex; flex-wrap: wrap; gap: 22px; }
 .jr-dg-cell { display: flex; flex-direction: column; gap: 4px; }
 .jr-dg-label { font: 600 10px/1 var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
-.jr-dg-val { font: 800 16px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
+.jr-dg-val { font: 800 16px/1 var(--mono); font-variant-numeric: tabular-nums lining-nums; color: var(--text); }
 .jr-dg-val.r-pos { color: var(--green); }
 .jr-dg-val.r-neg { color: var(--red-ink); }
 
@@ -761,7 +761,7 @@ details.jr-fold.jr-fold-quiet > summary {
 .jr-edge-card[hidden] { display: none; }
 .jr-ec-lbl { font-weight: 800; color: var(--text); }
 .jr-ec-cell { font: 700 12px/1 var(--mono); color: var(--blue-ink); background: var(--blue-soft); padding: 4px 9px; border-radius: 999px; }
-.jr-ec-r { font: 800 14px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.jr-ec-r { font: 800 14px/1 var(--mono); font-variant-numeric: tabular-nums lining-nums; }
 .jr-ec-r.r-pos { color: var(--green); } .jr-ec-r.r-neg { color: var(--red-ink); }
 .jr-ec-sub { color: var(--muted-2); }
 .jr-ec-warn { font: 600 11.5px/1.3 var(--sans); color: var(--orange); margin-left: auto; }
@@ -772,7 +772,7 @@ details.jr-fold.jr-fold-quiet > summary {
   width: 28px; height: 26px; border-radius: 8px; border: 1px solid var(--border-2);
   background: var(--fill); color: var(--text); font: 700 14px/1 var(--mono); cursor: pointer;
 }
-.jr-wk-btn:hover:not(:disabled) { background: rgba(120,120,128,.22); }
+.jr-wk-btn:hover:not(:disabled) { background: rgba(100,116,139,.22); }
 .jr-wk-btn:disabled { opacity: .35; cursor: default; }
 .jr-digest-hd { display: flex; align-items: center; gap: 8px; }
 .jr-wk-empty { grid-column: 1 / -1; }
@@ -784,7 +784,7 @@ details.jr-fold.jr-fold-quiet > summary {
 .jr-wk-dots .dot-win { background: var(--green); }
 .jr-wk-dots .dot-loss { background: var(--red); }
 .jr-wk-dots .dot-flat { background: var(--muted); }
-.jr-wk-dots .dot-none { background: rgba(120,120,128,.18); width: 6px; height: 6px; margin-top: 1px; }
+.jr-wk-dots .dot-none { background: rgba(100,116,139,.18); width: 6px; height: 6px; margin-top: 1px; }
 
 /* ── UX-20 #10: R-distribution histogram ─────────────────────────────────── */
 .jr-rdist {
@@ -795,8 +795,8 @@ details.jr-fold.jr-fold-quiet > summary {
 .jr-rd-col { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .jr-rd-n { font: 700 11px/1 var(--mono); color: var(--muted); min-height: 12px; }
 .jr-rd-bar { width: 100%; max-width: 54px; border-radius: 5px 5px 2px 2px; display: block; }
-.jr-rd-bar.pos { background: linear-gradient(180deg, var(--green), rgba(47,208,127,.45)); }
-.jr-rd-bar.neg { background: linear-gradient(180deg, var(--red), rgba(255,91,91,.4)); }
+.jr-rd-bar.pos { background: linear-gradient(180deg, var(--green), rgba(16,185,129,.45)); }
+.jr-rd-bar.neg { background: linear-gradient(180deg, var(--red), rgba(244,63,94,.4)); }
 .jr-rd-lbl { font: 600 10px/1 var(--mono); color: var(--muted); white-space: nowrap; }
 .jr-rdist-note { margin: 10px 0 0; font: 500 11.5px/1.55 var(--sans); color: var(--muted); }@media (max-width: 560px) { .jr-rdist-bars { gap: 5px; } .jr-rd-lbl { font-size: 10px; } }
 
@@ -805,7 +805,7 @@ details.jr-fold.jr-fold-quiet > summary {
   border: none; background: none; cursor: pointer; font-size: 13px;
   opacity: .5; padding: 2px 4px; border-radius: 6px; vertical-align: middle;
 }
-.jr-card-btn:hover { opacity: 1; background: rgba(120,120,128,.18); }
+.jr-card-btn:hover { opacity: 1; background: rgba(100,116,139,.18); }
 /* Tap floors for the two small icon buttons on a phone (they were 28x26 and
    24x19). Placed after both base rules so it wins at equal specificity. */
 @media (max-width: 680px) {
@@ -824,7 +824,7 @@ details.jr-fold.jr-fold-quiet > summary {
   font: 600 10.5px/1 var(--sans); letter-spacing: .4px; text-transform: uppercase;
   color: var(--muted); padding: 4px 7px; border-radius: 6px;
 }
-.jr-osort-b:hover { color: var(--text-2); background: rgba(120,120,128,.16); }
+.jr-osort-b:hover { color: var(--text-2); background: rgba(100,116,139,.16); }
 .jr-osort-b.on {
   color: var(--text); background: var(--fill); border-color: var(--border-2);
 }

@@ -132,18 +132,29 @@ window.ChartIndicators = (() => {
   // with it instead of leaving a second copy to drift. Falls back to the
   // shipped defaults when an old payload has no params block.
   const MOM_MA_DEFAULTS = { ma_type: "EMA", fast_len: 20, mid_len: 50, slow_len: 200 };
+  // Pine `ta.sma` / pandas `rolling(period, min_periods=period).mean()`: NaN
+  // until `period` values exist, NaN for any window that holds a missing value
+  // (NaN, undefined, null, a non-number), and it RECOVERS once the window has
+  // passed the hole (audit B15). The running sum it replaced added a null as 0
+  // (dragging the average down for `period` bars) and carried one NaN to the
+  // end of the chart. Sum and count are kept over the finite values only, so a
+  // hole never enters the sum and leaves it again cleanly.
+  const isNum = (x) => typeof x === "number" && Number.isFinite(x);
+  function smaPine(vals, period) {
+    const n = vals.length, len = Math.floor(period);
+    const o = new Array(n).fill(NaN);
+    if (!(len >= 1)) return o;
+    let sum = 0, good = 0;
+    for (let i = 0; i < n; i++) {
+      if (isNum(vals[i])) { sum += vals[i]; good++; }
+      if (i >= len && isNum(vals[i - len])) { sum -= vals[i - len]; good--; }
+      if (i >= len - 1 && good === len) o[i] = sum / len;
+    }
+    return o;
+  }
   function momentumMAs(cl, mp) {
     const P = Object.assign({}, MOM_MA_DEFAULTS, mp || {});
-    const sma = (span) => {
-      const o = new Array(cl.length).fill(NaN);
-      let sum = 0;
-      for (let i = 0; i < cl.length; i++) {
-        sum += cl[i];
-        if (i >= span) sum -= cl[i - span];
-        if (i >= span - 1) o[i] = sum / span;
-      }
-      return o;
-    };
+    const sma = (span) => smaPine(cl, span);
     const ma = (span) => (String(P.ma_type).toUpperCase() === "SMA" ? sma(span) : emaPine(cl, span));
     const t = String(P.ma_type).toUpperCase() === "SMA" ? "SMA" : "EMA";
     // TV palette, NOT the 5.0 one. Final_Top_Script plots fast/mid/slow as
@@ -361,7 +372,15 @@ window.ChartIndicators = (() => {
   // panes were drawn that many bars early against the candles. A warm-up bar
   // is now a whitespace point ({ time } with no value): nothing is drawn, but
   // it still counts as a bar. No value is changed.
-  function momentumPanes(bars) {
+  // The RSI signal line's length and type come from the payload's published
+  // params (`rsi_ma_len` / `rsi_ma_type`, scanner/momentum/config.py) when it
+  // carries them, so a retuned screen moves the chart with it (audit H3);
+  // the shipped defaults (SMA 14, Final_RSI_Plus.pine) otherwise.
+  const RSI_MA_DEFAULTS = { rsi_ma_len: 14, rsi_ma_type: "SMA" };
+  function momentumPanes(bars, mp) {
+    const R = Object.assign({}, RSI_MA_DEFAULTS);
+    if (mp && +mp.rsi_ma_len >= 1) R.rsi_ma_len = Math.floor(+mp.rsi_ma_len);
+    if (mp && mp.rsi_ma_type) R.rsi_ma_type = String(mp.rsi_ma_type).toUpperCase();
     const cl = bars.map((b) => b.close);
     const m = macdPine(cl, TV_PLAN.macd[0], TV_PLAN.macd[1], TV_PLAN.macd[2]);
     const rsi = rsiPine(cl, TV_PLAN.rsiLen);
@@ -373,18 +392,10 @@ window.ChartIndicators = (() => {
             color: m.hist[i] >= 0 ? "rgba(47,208,127,0.7)" : "rgba(255,91,91,0.7)" } : { time: b.time })),
       rsi: at(rsi),
       // RSI+ draws the RSI and its MA together with a fill between them; the
-      // MA is an SMA(14) of the RSI by default (maType "SMA").
-      rsiSignal: at((() => {
-        const out = new Array(rsi.length).fill(NaN);
-        let sum = 0, n = 0;
-        for (let i = 0; i < rsi.length; i++) {
-          if (!isFinite(rsi[i])) { sum = 0; n = 0; continue; }
-          sum += rsi[i]; n++;
-          if (n > 14) { sum -= rsi[i - 14]; n = 14; }
-          if (n === 14) out[i] = sum / 14;
-        }
-        return out;
-      })()),
+      // MA is an SMA(14) of the RSI by default (maType "SMA"), the Python's
+      // ma_pine(rsi, rsi_ma_len, rsi_ma_type) otherwise.
+      rsiSignal: at(R.rsi_ma_type === "EMA"
+        ? emaPine(rsi, R.rsi_ma_len) : smaPine(rsi, R.rsi_ma_len)),
     };
   }
 
@@ -392,7 +403,7 @@ window.ChartIndicators = (() => {
     // scalp overlays
     emaArr, smaArr, stdArr, atrArr, rollMax, rollMin, linregArr, computeScalp,
     // momentum stack + the Auto plan
-    MOM_MA_DEFAULTS, emaPine, momentumMAs, rmaPine, rsiPine, macdPine, atrPine,
+    MOM_MA_DEFAULTS, RSI_MA_DEFAULTS, emaPine, smaPine, momentumMAs, rmaPine, rsiPine, macdPine, atrPine,
     TV_PLAN, momentumPlan, pivotIdx, momentumDivs, momentumCrosses, momentumPanes,
   });
 })();

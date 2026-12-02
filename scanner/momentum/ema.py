@@ -91,8 +91,14 @@ def _recursive_ma(v: np.ndarray, period: int, alpha: float, seed: str) -> np.nda
     `seed="first"` reproduces pandas' ewm(adjust=False) instead: seed on the
     first value, no warm-up NaNs. See KNOWN LIMITS.
 
-    An interior NaN (a bar with no price) poisons everything after it, which
-    is why prepare_frame() drops such bars before anything is computed.
+    An interior NaN (a bar with no price) does NOT poison what follows: the
+    output is NaN on that bar only, and the first clean bar after it RESTARTS
+    the average at its own raw value (no new warm-up, no carry of the
+    pre-gap value). So right after a hole the "EMA" equals that bar's close,
+    which can fabricate a fast/slow cross on a direct caller (audit S10).
+    prepare_frame() drops such bars before anything is computed, so the
+    Momentum screen never feeds this function a hole; any new caller must do
+    the same.
     """
     n = v.size
     out = np.full(n, np.nan, dtype="float64")

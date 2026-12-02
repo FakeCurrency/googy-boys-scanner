@@ -434,12 +434,21 @@
       `${esc(fmtCap(r.mcap, market))}</span>`;
   }
 
+  // CANONICAL NULL-LAST SORT (owner spec, audit 2026-12-02): a missing value
+  // (null, undefined, NaN, "") sorts LAST in both directions; the direction
+  // is an argument, never sort-then-reverse.
+  const isMissingSortVal = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
+  function cmpNullLast(a, b, dir) {
+    const ma = isMissingSortVal(a), mb = isMissingSortVal(b);
+    if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
+    if (typeof a === "number" && typeof b === "number") return dir * (a - b);
+    return dir * String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+  }
+
   // Largest market cap first; rows without one follow in the order they came
   // (the engine's). Array sort is stable, so equal caps keep that order too.
   function sortByCap(rows) {
-    const has = (r) => capOf(r.mcap) != null;
-    return rows.filter(has).sort((a, b) => capOf(b.mcap) - capOf(a.mcap))
-      .concat(rows.filter((r) => !has(r)));
+    return rows.slice().sort((a, b) => cmpNullLast(capOf(a.mcap), capOf(b.mcap), -1));
   }
 
   // ── mini charts: data/ignition/<market>_charts.json ─────────────────────
@@ -1111,37 +1120,62 @@
   let painted = "";         // what the panel currently shows, to skip repaints
   let deckReady = null;     // the deck's latest re-render callback (pill's onReady)
   let retrying = false;     // one re-read is queued while screen and sidecar disagree
+  // S9 (audit 2026-12-02): a read that FAILED (dropped request, timeout, 5xx
+  // -- not a 404, not a bad body) is due again after this long whatever its
+  // TTL; the backtest's TTL is "forever", so one dropped request used to
+  // leave "Backtest pending" up until a reload. No timer: the next pill() or
+  // sync() call re-reads it.
+  const FAIL_RETRY_MS = 60 * 1000;
 
   // A renderer fault must reach window.onerror, not vanish into a catch.
   const report = (err) => { setTimeout(() => { throw err; }, 0); };
 
-  function getJSON(url) {
+  function getJSON(url, signal) {
     const pm = window.PM;
     const get = (pm && typeof pm.fetchTimeout === "function") ? pm.fetchTimeout : fetch;
-    return get(url, { cache: "no-cache" }).then((r) => {
-      if (!r || !r.ok) throw new Error(String(r ? r.status : "no response"));
-      return r.json();
+    return get(url, signal ? { cache: "no-cache", signal } : { cache: "no-cache" }).then((r) => {
+      if (!r || !r.ok) {
+        const err = new Error(String(r ? r.status : "no response"));
+        err.absent = !!r && r.status === 404;     // the file is not there: not worth a retry
+        throw err;
+      }
+      return r.json().catch(() => null);         // a body that does not parse is absent too
     });
   }
 
+  // Each read carries a GENERATION and an AbortController: a market switch
+  // aborts the other markets' reads in flight (abortOthers), and an aborted
+  // or superseded reply changes nothing -- the entry stays unread, so the
+  // next visit fetches it afresh instead of finding "absent" cached.
   function load(store, market, url, ttl, onReady) {
-    const e = store[market] || (store[market] = { data: null, at: null, inflight: false, onReady: null });
-    const fresh = e.at != null && (ttl == null || Date.now() - e.at < ttl);
+    const e = store[market] || (store[market] = { data: null, at: null, inflight: false, onReady: null,
+                                                  gen: 0, ctrl: null, failed: false });
+    const age = e.at == null ? Infinity : Date.now() - e.at;
+    const fresh = e.at != null && (e.failed ? age < Math.min(FAIL_RETRY_MS, ttl == null ? Infinity : ttl)
+      : (ttl == null || age < ttl));
     if (fresh) return e;
     if (typeof onReady === "function") e.onReady = onReady;   // the latest caller wins
     if (e.inflight) return e;
     e.inflight = true;
-    getJSON(url)
+    e.gen = (e.gen || 0) + 1;
+    const gen = e.gen;
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    e.ctrl = ctrl;
+    let failed = false;
+    getJSON(url, ctrl ? ctrl.signal : null)
       .then((d) => (d && typeof d === "object" && !Array.isArray(d) ? d : null))
       // Scoped to the FETCH AND THE PARSE only: absent / unreadable => null.
-      .catch(() => null)
+      .catch((err) => { failed = !(err && err.absent); return null; })
       .then((d) => {
+        if (gen !== e.gen) return;            // aborted or superseded: not this read's answer
         // A failed REFRESH keeps the copy already on screen (its own
         // "updated" stamp and the stale rule say how old it is); a first
         // failure hides.
         if (d || e.data == null) e.data = d;
         e.at = Date.now();
+        e.failed = failed && !d;
         e.inflight = false;
+        e.ctrl = null;
         const cb = e.onReady;
         e.onReady = null;
         if (cb) { try { cb(market); } catch (err) { report(err); } }
@@ -1159,6 +1193,19 @@
     const e = load(live, market, liveUrl(market), LIVE_TTL_MS, onReady);
     if (entryStatus(e) === "loading") return loadingInfo();
     return pillInfo(e.data, openFor === market, staleOf(e.data, market, Date.now()));
+  }
+
+  // Abort every read in flight for a market other than `market` (a switch).
+  function abortOthers(market) {
+    [live, bts, chs].forEach((store) => Object.keys(store).forEach((m) => {
+      const e = store[m];
+      if (m === market || !e || !e.inflight) return;
+      e.gen = (e.gen || 0) + 1;                 // its reply is now stale
+      e.inflight = false;
+      e.onReady = null;
+      if (e.ctrl) { try { e.ctrl.abort(); } catch (_) { /* already settled */ } }
+      e.ctrl = null;
+    }));
   }
 
   function toggle(market) {
@@ -1215,6 +1262,7 @@
     // A market switch CLOSES the panel: coming back must not re-open it
     // unasked (the open state belongs to one visit, not to the market).
     if (openFor != null && openFor !== market) openFor = null;
+    if (market !== current) abortOthers(market);
     current = market;
     const host = document.getElementById("ignition-panel");
     if (!host) return;

@@ -54,8 +54,35 @@
       return part ? part.value : "";
     } catch (_) { return ""; }
   };
-  const fmtPct = (v) => v == null ? "" : (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
-  const cls = (v) => (v >= 0 ? "sec-up" : "sec-down");
+  const fmtPct = (v) => (typeof v !== "number" || !isFinite(v)) ? "" : (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
+  const cls = (v) => (typeof v !== "number" || !isFinite(v)) ? "" : (v >= 0 ? "sec-up" : "sec-down");
+
+  // CANONICAL NULL-LAST SORT (owner spec, audit 2026-12-02): a missing value
+  // (null, undefined, NaN, "") sorts LAST in both directions; the direction
+  // is an argument, never sort-then-reverse.
+  const isMissingSortVal = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
+  function cmpNullLast(a, b, dir) {
+    const ma = isMissingSortVal(a), mb = isMissingSortVal(b);
+    if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
+    if (typeof a === "number" && typeof b === "number") return dir * (a - b);
+    return dir * String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+  }
+
+  // S8 (audit 2026-12-02): a hung connection becomes a rejection after this
+  // long, so the page reaches its "reload to retry" line instead of sitting
+  // on "Loading…" until the OS gives up. This page has no PM.fetchTimeout.
+  const FETCH_TIMEOUT_MS = 15000;
+  function fetchT(url, opts) {
+    const o = Object.assign({}, opts || {});
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      o.signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+    } else if (typeof AbortController === "function") {
+      const c = new AbortController();
+      o.signal = c.signal;
+      setTimeout(() => { try { c.abort(); } catch (_) { /* settled */ } }, FETCH_TIMEOUT_MS);
+    }
+    return fetch(url, o);
+  }
   const fmtMoney = (v) => {
     if (v == null) return "—";
     if (v >= 1e9) return "$" + (v / 1e9).toFixed(2) + "b";
@@ -69,6 +96,19 @@
     const up = (m.upcoming || []).filter((e) => e.when);
     const highs = up.filter((e) => e.impact === "High");
     return (highs[0] || up[0] || null);
+  }
+
+  // L5 (audit 2026-12-02): the macro card is handed only the events still to
+  // come -- or one that began within HAPPENING_GRACE_MS, the "happening now /
+  // awaiting result" window. It used to get the whole list, so an event
+  // already past when the file was written read "Happening now" from the
+  // first paint and the card never moved on; tickCountdowns re-picks it once
+  // the shown event leaves that window.
+  const HAPPENING_GRACE_MS = 30 * 60 * 1000;
+  function stillToCome(m, now) {
+    const t0 = (now == null ? Date.now() : now) - HAPPENING_GRACE_MS;
+    const up = ((m && m.upcoming) || []).filter((e) => e && e.when && Date.parse(e.when) > t0);
+    return Object.assign({}, m || {}, { upcoming: up });
   }
 
   function macroCardHTML(m) {
@@ -106,17 +146,23 @@
 
   // ---- sectors (with plain-English meaning + example tickers) --------------
   function sectorsHTML(list) {
-    const sorted = (list || []).slice().sort((a, b) => b.chg_pct - a.chg_pct);
-    const maxAbs = Math.max(0.5, ...sorted.map((s) => Math.abs(s.chg_pct)));
+    // best day first; a sector with no change figure sorts last
+    const sorted = (list || []).filter(Boolean).slice()
+      .sort((a, b) => cmpNullLast(a.chg_pct, b.chg_pct, -1));
+    const fin = (v) => typeof v === "number" && isFinite(v);
+    const maxAbs = Math.max(0.5, ...sorted.filter((s) => fin(s.chg_pct)).map((s) => Math.abs(s.chg_pct)));
     return `<div class="sec-srows">` + sorted.map((s) => {
-      const info = SECTOR_INFO[s.symbol];
-      const desc = info ? `${info[0]} — e.g. ${info[1]}` : esc(s.name);
-      const w = Math.abs(s.chg_pct) / maxAbs * 100;
-      const color = s.chg_pct >= 0 ? "var(--green)" : "var(--red)";
+      // B26 (audit 2026-12-02): a sector missing from SECTOR_INFO has no
+      // description line. It used to print its name (already on the line
+      // above) escaped TWICE ("Oil &amp;amp; Gas").
+      const info = Object.prototype.hasOwnProperty.call(SECTOR_INFO, s.symbol) ? SECTOR_INFO[s.symbol] : null;
+      const desc = info ? `${info[0]} — e.g. ${info[1]}` : "";
+      const w = fin(s.chg_pct) ? Math.abs(s.chg_pct) / maxAbs * 100 : 0;
+      const color = fin(s.chg_pct) && s.chg_pct < 0 ? "var(--red)" : "var(--green)";
       return `<div class="sec-srow">
         <div class="sec-sleft">
           <div class="sec-sname"><b>${esc(s.symbol)}</b> ${esc(s.name)}</div>
-          <div class="sec-sdesc">${esc(desc)}</div>
+          ${desc ? `<div class="sec-sdesc">${esc(desc)}</div>` : ""}
         </div>
         <div class="sec-sright">
           <div class="sec-spct ${cls(s.chg_pct)}">${fmtPct(s.chg_pct)}</div>
@@ -205,7 +251,7 @@
     return `
       <div class="col-head"><span class="col-flag">${isAsx ? "🇦🇺" : "🇺🇸"}</span><h3>${esc(m.label || (isAsx ? "ASX" : "US"))}</h3></div>
 
-      ${macroCardHTML(m)}
+      <div class="macro-host" id="macro-${key}">${macroCardHTML(stillToCome(m))}</div>
 
       <div class="sec-box overnight">
         <div class="sec-box-title">${summaryTitle}</div>
@@ -255,34 +301,62 @@
   }
 
   // ---- live countdown ticker ---------------------------------------------
+  // L5 (audit 2026-12-02): one self-scheduling timer instead of a 1 Hz
+  // interval for the page's whole life. It ticks every second only while a
+  // countdown shows seconds (under a day away), every 30 s otherwise, and
+  // stops when there is nothing to count. An event past its "happening now"
+  // window re-picks the card's next event (only the macro card is redrawn:
+  // the calendar widgets are left alone).
+  let lastData = null;
+  function countdownText(t, now) {
+    let s = Math.floor((t - now) / 1000);
+    if (s <= 0) return { text: "Happening now / awaiting result", live: true, secs: false };
+    const d = Math.floor(s / 86400); s -= d * 86400;
+    const h = Math.floor(s / 3600); s -= h * 3600;
+    const m = Math.floor(s / 60); s -= m * 60;
+    const parts = [];
+    if (d) parts.push(d + "d");
+    if (h || d) parts.push(h + "h");
+    parts.push(m + "m");
+    if (!d) parts.push(s + "s");
+    return { text: "in " + parts.join(" "), live: false, secs: !d };
+  }
   function tickCountdowns() {
+    clearTimeout(window._cdTimer);
     const now = Date.now();
+    let expired = false;
+    document.querySelectorAll("[data-countdown]").forEach((el) => {
+      const t = Date.parse(el.getAttribute("data-countdown"));
+      if (!isNaN(t) && t <= now - HAPPENING_GRACE_MS) expired = true;
+    });
+    if (expired && lastData) {
+      ["asx", "us"].forEach((key) => {
+        const host = document.getElementById(`macro-${key}`);
+        const m = (lastData.markets && lastData.markets[key]) || {};
+        if (host) host.innerHTML = macroCardHTML(stillToCome(m, now));
+      });
+    }
+    let delay = 0;
     document.querySelectorAll("[data-countdown]").forEach((el) => {
       const t = Date.parse(el.getAttribute("data-countdown"));
       if (isNaN(t)) { el.textContent = ""; return; }
-      let s = Math.floor((t - now) / 1000);
-      if (s <= 0) { el.textContent = "Happening now / awaiting result"; el.classList.add("live"); return; }
-      const d = Math.floor(s / 86400); s -= d * 86400;
-      const h = Math.floor(s / 3600); s -= h * 3600;
-      const m = Math.floor(s / 60); s -= m * 60;
-      const parts = [];
-      if (d) parts.push(d + "d");
-      if (h || d) parts.push(h + "h");
-      parts.push(m + "m");
-      if (!d) parts.push(s + "s");
-      el.textContent = "in " + parts.join(" ");
+      const c = countdownText(t, now);
+      el.textContent = c.text;
+      if (c.live) el.classList.add("live");
+      const want = c.secs ? 1000 : 30000;
+      delay = delay ? Math.min(delay, want) : want;
     });
+    if (delay) window._cdTimer = setTimeout(tickCountdowns, delay);
   }
 
   function render(data) {
+    lastData = data;
     ["asx", "us"].forEach((key) => {
       const m = (data.markets && data.markets[key]) || {};
       document.getElementById(`col-${key}`).innerHTML = columnHTML(key, m, data.generated_at);
     });
     ["asx", "us"].forEach(mountWidgets);
     tickCountdowns();
-    clearInterval(window._cdTimer);
-    window._cdTimer = setInterval(tickCountdowns, 1000);
   }
 
   // The digits AND the label in Sydney's zone. The digits used to be the
@@ -295,22 +369,38 @@
     return `Read updated ${day}, ${time} ${sydAbbr(dt)} · calendar & countdown are live`;
   }
 
-  fetch("data/sectors.json", { cache: "no-cache" })
-    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then((d) => {
-      try {
-        document.getElementById("sec-sub").textContent = updatedLine(d.generated_at);
-      } catch (_) {}
-      render(d);
-    })
-    .catch(() => {
-      // Everything lands here: a network failure, a non-OK status (the 404/5xx
-      // throw above) or a bad JSON body. The copy says "connection problem"
-      // for all of them rather than "no sector data yet", which told people
-      // to wait for a scan that had already happened (2026-07-29). A reload
-      // retries; the calendar is a separate fetch and still loads.
+  // B25 (audit 2026-12-02): the catch covers the FETCH AND THE PARSE only.
+  // A render fault used to land in it too and was reported as a connection
+  // problem over two blank columns; it now says what it is and is re-raised
+  // to window.onerror.
+  function renderFault(err) {
+    try {
       document.getElementById("sec-sub").textContent =
-        "Couldn't reach sector data (connection problem) — reload to retry; the calendar still loads below.";
-      render({ markets: { asx: {}, us: {} } });
-    });
+        "Couldn't draw the sector page (a page fault, not your connection) — reload to retry.";
+    } catch (_) { /* nothing more to say */ }
+    setTimeout(() => { throw err; }, 0);
+  }
+  function load() {
+    fetchT("data/sectors.json", { cache: "no-cache" })
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((d) => {
+        try {
+          document.getElementById("sec-sub").textContent = updatedLine(d.generated_at);
+        } catch (_) {}
+        try { render(d); } catch (err) { renderFault(err); }
+      }, () => {
+        // A network failure, a timeout, a non-OK status (the 404/5xx throw
+        // above) or a bad JSON body. The copy says "connection problem" for all
+        // of them rather than "no sector data yet", which told people to wait
+        // for a scan that had already happened (2026-07-29). A reload retries;
+        // the calendar is a separate fetch and still loads.
+        const sub = document.getElementById("sec-sub");
+        sub.innerHTML = esc("Couldn't reach sector data (connection problem); the calendar still loads below. ") +
+          '<button type="button" class="market-btn pm-retry" id="sec-retry">Tap to retry</button>';
+        const b = document.getElementById("sec-retry");
+        if (b) b.addEventListener("click", () => { b.disabled = true; load(); });
+        try { render({ markets: { asx: {}, us: {} } }); } catch (err) { renderFault(err); }
+      });
+  }
+  load();
 })();

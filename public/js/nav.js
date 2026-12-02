@@ -52,26 +52,49 @@
   // preload: nav.js runs before PM on most pages, so it carries the number
   // itself (test/staleview.test.js pins all three). Feature-detected: no
   // AbortSignal.timeout → the old no-timeout read.
+  // One timed fetch for this file (2026-12-02 audit pass): AbortSignal.timeout
+  // where the browser has it, an AbortController + timer where it does not
+  // (the old read simply ran with NO timeout there), so a hung connection
+  // always becomes a rejection.
+  function timedFetch(url, opts, ms) {
+    const o = Object.assign({}, opts || {});
+    let sig = null;
+    try { if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) sig = AbortSignal.timeout(ms); } catch (_) { sig = null; }
+    if (!sig && typeof AbortController === "function") {
+      const c = new AbortController();
+      setTimeout(() => c.abort(), ms);
+      sig = c.signal;
+    }
+    if (sig) o.signal = sig;
+    return fetch(url, o);
+  }
+
   const VivekBook = (() => {
     const URLS = { book: "data/vivek_bot_book.json", rules: "data/bot_rules.json" };
     const READ_TIMEOUT_MS = 20000;
     const memo = { book: null, rules: null };
-    const read = (url, cache) => {
-      let signal;
-      try { signal = AbortSignal.timeout(READ_TIMEOUT_MS); } catch (_) { signal = undefined; }
-      return fetch(url, signal ? { cache, signal } : { cache }).then((r) => {
+    // Audit R9 (2026-12-02): every read takes a sequence number, and the memo
+    // only ever moves FORWARD — two overlapping {fresh:true} reads (the deck's
+    // poll and the status sheet) used to leave the memo on whichever RESOLVED
+    // last, which could be the older book.
+    const seq = { book: 0, rules: 0 };
+    const adopted = { book: 0, rules: 0 };
+    const read = (url, cache) =>
+      timedFetch(url, { cache }, READ_TIMEOUT_MS).then((r) => {
         if (!r.ok) { const e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
         return r.json();
       });
-    };
     const load = (kind, opts) => {
       const o = opts || {};
       const bust = o.bust != null;
       if (memo[kind] && !o.fresh && !bust) return memo[kind];
+      const n = ++seq[kind];
       const p = read(URLS[kind] + (bust ? "?t=" + encodeURIComponent(String(o.bust)) : ""),
         bust ? "no-store" : "no-cache");
       if (!memo[kind]) memo[kind] = p;          // the first reader shares its request
       p.then((j) => {
+        if (n < adopted[kind]) return;          // a newer read already landed
+        adopted[kind] = n;
         memo[kind] = p;
         if (kind === "book") bookSeen(j);
       }, () => { if (memo[kind] === p) memo[kind] = null; });
@@ -519,10 +542,19 @@
     }));
     return [...mkts, ...base, ...cpExtra];
   }
+  // Audit S6 (2026-12-02): the index is rebuilt once it is CP_INDEX_TTL_MS
+  // old, and straight away after a build where any file failed (a market that
+  // failed once used to stay missing until the page reloaded). Keystrokes
+  // during a build queue ONE re-render, not one each.
+  const CP_INDEX_TTL_MS = 5 * 60 * 1000;
+  const CP_FETCH_TIMEOUT_MS = 15000;
+  let cpIndexAt = 0, cpIndexOk = false, cpRenderQueued = false;
   function cpLoadIndex() {
     if (cpIndexP) return cpIndexP;
-    const grab = (u) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    cpIndexP = Promise.all([
+    if (cpIndex && cpIndexOk && Date.now() - cpIndexAt < CP_INDEX_TTL_MS) return Promise.resolve(cpIndex);
+    const grab = (u) => timedFetch(u, { cache: "no-cache" }, CP_FETCH_TIMEOUT_MS)
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const p = Promise.all([
       ...["asx", "nasdaq", "crypto"].map((m) => grab(`data/${m}_prices.json`)),
       VivekBook.get().catch(() => null),
     ]).then(([pa, pn, pc, book]) => {
@@ -548,9 +580,20 @@
         // (The manual journal and the ★ watchlists were removed 2026-09-21;
         // "yours" is the bot's open book now, which is the only book there is.)
         cpMine = [...mine.values()].sort((a, b) => a.s.localeCompare(b.s));
+        cpIndexAt = Date.now();
+        cpIndexOk = !!(pa && pn && pc);
         return out;
-      });
-    return cpIndexP;
+      }).finally(() => { if (cpIndexP === p) cpIndexP = null; });
+    cpIndexP = p;
+    return p;
+  }
+  function cpQueueRender() {
+    if (cpRenderQueued) return;
+    cpRenderQueued = true;
+    cpLoadIndex().then(() => {
+      cpRenderQueued = false;
+      if (cpEl && !cpEl.hidden) cpRender();
+    }, () => { cpRenderQueued = false; });
   }
   function cpEnsure() {
     if (cpEl) return;
@@ -618,7 +661,7 @@
     if (q) {
       if (!cpIndex) {
         html += `<div class="cp-hd">Setups</div><div class="cp-note">Searching the latest scans…</div>`;
-        cpLoadIndex().then(() => { if (!cpEl.hidden) cpRender(); });
+        cpQueueRender();
       } else {
         const Q = q.toUpperCase();
         const starts = cpIndex.filter((t) => t.s.startsWith(Q));
@@ -662,7 +705,9 @@
   // bottom of the mobile MORE sheet, and appended to the shared footer's
   // credit line. Fails silent — no stamp is better than a wrong one.
   function stampVersion() {
-    fetch("version.json", { cache: "no-store" })
+    let sig;
+    try { sig = AbortSignal.timeout(CP_FETCH_TIMEOUT_MS); } catch (_) { sig = undefined; }
+    fetch("version.json", { cache: "no-store", signal: sig })
       .then((r) => (r.ok ? r.json() : null))
       .then((v) => {
         const ver = v && typeof v.version === "string" ? v.version : "";

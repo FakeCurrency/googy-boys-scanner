@@ -14,6 +14,137 @@
     TV_PLAN, rsiPine, momentumMAs, momentumPlan, momentumDivs, momentumCrosses, momentumPanes,
   } = window.ChartIndicators;
 
+  // ── every fetch on this page has a deadline (audit R10) ────────────────────
+  // A history, quote, compare or picker request that HANGS (rather than
+  // refusing) used to leave the skeleton up, or a poll stacked behind it, for
+  // as long as the browser cared to wait. `fetch` is shadowed for the whole
+  // IIFE, so every call site below -- and any added later -- is bounded
+  // without remembering to be: a timed-out request rejects with an AbortError,
+  // which each caller already treats as any other failure (its error state,
+  // its Retry, or keeping the last good value). AbortSignal.timeout covers the
+  // body read too; browsers without it get an AbortController + setTimeout.
+  // A caller that passes its own `signal` keeps it.
+  const FETCH_TIMEOUT_MS = 15000;
+  // /api/price has its OWN request budget (functions/api/price.js
+  // PRICE_BUDGET_MS, 20 s, partial deep-history replies included), so its
+  // calls wait past it: a browser deadline under the server's would abort a
+  // reply the server was still allowed to send. Pinned above the budget by
+  // test/chart_fixes.test.js, which reads both constants.
+  const PRICE_FETCH_TIMEOUT_MS = 25000;
+  const isPriceApi = (url) => /^\/api\/price\?/.test(String(url || ""));
+  function fetchDeadline(ms) {
+    try {
+      if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+        return AbortSignal.timeout(ms);
+      }
+    } catch (_) { /* fall through to the controller */ }
+    if (typeof AbortController !== "function") return undefined;
+    const c = new AbortController();
+    setTimeout(() => { try { c.abort(); } catch (_) {} }, ms);
+    return c.signal;
+  }
+  const fetch = (url, opts, ms) => {
+    const o = Object.assign({}, opts || {});
+    if (!o.signal) {
+      const sig = fetchDeadline(ms || (isPriceApi(url) ? PRICE_FETCH_TIMEOUT_MS : FETCH_TIMEOUT_MS));
+      if (sig) o.signal = sig;
+    }
+    return globalThis.fetch(url, o);
+  };
+
+  // ── chart theme (CSS custom properties, read at render time) ───────────────
+  // Every colour handed to lightweight-charts -- the chart frame, the candles,
+  // the volume strip, the indicator lines -- is read from a token on :root
+  // (styles.css), with the fallback below when the token is not defined.
+  // chartTheme() reads them all at once; C(key) is the cached read the
+  // builders use. A 'vivek:theme' event on document re-reads the tokens and
+  // re-applies them to every live chart (the price chart AND the Momentum
+  // sub-panes), see reapplyChartTheme in render(). The indicator fallbacks are
+  // exactly the colours each line had before tokens existed, so every line
+  // keeps its own distinct colour.
+  const CHART_TOKENS = {
+    bg: ["--chart-bg", "#0F131A"],
+    text: ["--chart-text", "#94A3B8"],
+    grid: ["--chart-grid", "rgba(255,255,255,0.04)"],
+    crosshair: ["--chart-crosshair", "#64748B"],
+    border: ["--chart-border", "rgba(255,255,255,0.11)"],
+    up: ["--chart-up", "#10B981"],
+    down: ["--chart-down", "#F43F5E"],
+    volUp: ["--chart-vol-up", "rgba(16,185,129,0.35)"],
+    volDown: ["--chart-vol-down", "rgba(244,63,94,0.35)"],
+    volSpike: ["--chart-vol-spike", "rgba(0,210,255,0.9)"],
+    accent: ["--chart-accent", "#3B82F6"],
+    warn: ["--chart-warn", "#F59E0B"],
+    // indicator lines (one token each; fallback = the line's colour before)
+    sma10: ["--chart-ind-sma10", "#e5e9f0"],
+    sma20: ["--chart-ind-sma20", "#ffd23f"],
+    sma43: ["--chart-ind-sma43", "#a78bfa"],
+    sma200: ["--chart-ind-sma200", "#ffb020"],
+    ema34: ["--chart-ind-ema34", "#2fd07f"],
+    ema55: ["--chart-ind-ema55", "#4d9fff"],
+    ema89: ["--chart-ind-ema89", "#a78bfa"],
+    bbBand: ["--chart-ind-bb", "#4477cc"],
+    bbMid: ["--chart-ind-bb-mid", "#888888"],
+    kcBand: ["--chart-ind-kc", "#cc7700"],
+    ema9: ["--chart-ind-ema9", "#ffd23f"],
+    ema21: ["--chart-ind-ema21", "#2fd07f"],
+    momFast: ["--chart-ind-mom-fast", "#2196f3"],
+    momMid: ["--chart-ind-mom-mid", "#ff9800"],
+    momSlow: ["--chart-ind-mom-slow", "#26a69a"],
+    macdLine: ["--chart-ind-macd", "#2196f3"],
+    macdSignal: ["--chart-ind-macd-signal", "#ff9800"],
+    macdUp: ["--chart-ind-macd-up", "rgba(47,208,127,0.7)"],
+    macdDown: ["--chart-ind-macd-down", "rgba(255,91,91,0.7)"],
+    rsi: ["--chart-ind-rsi", "#dbe4ff"],
+    rsiSignal: ["--chart-ind-rsi-signal", "#f59e0b"],
+    compare: ["--chart-ind-compare", "#ff6ad5"],
+  };
+  function chartTheme() {
+    let cs = null;
+    try { cs = getComputedStyle(document.documentElement); } catch (_) { /* no DOM: fallbacks */ }
+    const t = {};
+    for (const k of Object.keys(CHART_TOKENS)) {
+      const [name, fb] = CHART_TOKENS[k];
+      let v = "";
+      try { v = cs ? String(cs.getPropertyValue(name) || "").trim() : ""; } catch (_) { v = ""; }
+      t[k] = v || fb;
+    }
+    return t;
+  }
+  let THEME = null;
+  const C = (k) => (THEME || (THEME = chartTheme()))[k];
+  // The lightweight-charts options a theme owns, for createChart AND for the
+  // re-apply on a theme change (one shape, so the two cannot drift).
+  const chartFrameOpts = (t) => ({
+    layout: { background: { type: "solid", color: t.bg }, textColor: t.text },
+    grid: { vertLines: { color: t.grid }, horzLines: { color: t.grid } },
+    rightPriceScale: { borderColor: t.border },
+    timeScale: { borderColor: t.border },
+    crosshair: { vertLine: { color: t.crosshair, labelBackgroundColor: t.crosshair },
+                 horzLine: { color: t.crosshair, labelBackgroundColor: t.crosshair } },
+  });
+  const candleColorOpts = (t) => ({ upColor: t.up, downColor: t.down, wickUpColor: t.up, wickDownColor: t.down });
+  // Swap every colour a previous theme baked into built series data (volume
+  // bars, indicator lines, MACD histogram) for the same token's new value.
+  // Keyed by TOKEN, not by the old colour: several tokens share a fallback
+  // (momFast/macdLine, sma20/ema9, sma43/ema89 ...), so a colour-keyed swap
+  // map would hand one token's new value to the other when a theme splits
+  // them. Every builder stamps `tok` beside the colour it bakes (tc below);
+  // an object without one (a static scan JSON line) keeps its own colour.
+  const tc = (k) => ({ color: C(k), tok: k });
+  function retintColors(tfs, prev, next) {
+    void prev;
+    const fix = (o) => {
+      if (o && o.tok && next[o.tok] && o.color !== next[o.tok]) o.color = next[o.tok];
+    };
+    for (const tf of Object.values(tfs || {})) {
+      if (!tf) continue;
+      (tf.volume || []).forEach(fix);
+      (tf.lines || []).forEach(fix);
+      if (tf.panes && tf.panes.macdHist) tf.panes.macdHist.forEach(fix);
+    }
+  }
+
   /* DAILY CHART DEPTH (owner, 2026-09-19). Was "5y" on every symbol, which is
    * why every chart on the site started in Sept 2021 regardless of ticker or
    * market, and why the WEEKLY 200-SMA -- the level this whole lens exists to
@@ -108,6 +239,10 @@
   const VALID_MARKETS = new Set(["asx", "nasdaq", "crypto", "scalp"]);
   const marketRaw = (params.get("m") || "asx").toLowerCase();
   const market = VALID_MARKETS.has(marketRaw) ? marketRaw : "asx";
+  // Already decoded by URLSearchParams. It used to be decoded a SECOND time at
+  // every reader (audit B13): `?s=ABC%25` threw a URIError during script start
+  // (nothing on the page ran) and `?s=%2541` silently became "A". Every link
+  // on the site encodes the symbol exactly once.
   const symbol = params.get("s") || "";
   // Non-scalp charts are VIVEK charts by default — stale modes in old URLs are
   // ignored. Exception (2026-07-02, Specs re-enabled): an explicit mode=spec is
@@ -237,7 +372,7 @@
     // clutter rather than context. Opt in with ?pm=1, which is the flag the
     // zones used to require anyway.
     if (isMomentum && params.get("pm") !== "1") return Promise.resolve(null);
-    const want = decodeURIComponent(symbol || "").toUpperCase();
+    const want = (symbol || "").toUpperCase();
     // ONE RECORD, ONE SMALL FILE (REFINE200 #71). This used to download the
     // market's whole latest.json (~1 MB) plus narrations.json (~234 KB) to
     // read one record. The nightly now also writes each ticker's record(s)
@@ -337,9 +472,14 @@
   const _jsonOnce = new Map();
   function fetchJsonOnce(url) {
     if (!_jsonOnce.has(url)) {
-      _jsonOnce.set(url, fetch(url, { cache: "no-cache" })
+      const p = fetch(url, { cache: "no-cache" })
         .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null));
+        .catch(() => null)
+        // A FAILED read is shared with the readers already waiting on it, but
+        // not remembered: the next reader (a Retry, a market switch back in
+        // the picker) asks again instead of inheriting a timeout for good.
+        .then((j) => { if (j == null && _jsonOnce.get(url) === p) _jsonOnce.delete(url); return j; });
+      _jsonOnce.set(url, p);
     }
     return _jsonOnce.get(url);
   }
@@ -429,8 +569,10 @@
     const url = `https://api.binance.com/api/v3/klines?symbol=${pair}&interval=${interval}&limit=${limit}`;
     return fetch(url, { cache: "no-store" })
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      // QUOTE (USD) volume, k[7] -- the unit binanceDirectBars, the proxy and
+      // the scan all use; k[5] is the coin count (audit B14).
       .then((rows) => rows.map((k) => ({ time: Math.floor(k[0] / 1000), open: +k[1],
-        high: +k[2], low: +k[3], close: +k[4], volume: +k[5] })));
+        high: +k[2], low: +k[3], close: +k[4], volume: +k[7] || 0 })));
   }
 
   // Crypto history WITH a fallback: try Binance directly (fast, real-time), and
@@ -452,12 +594,12 @@
   function barsToTF(bars) {
     const n = Math.min(120, bars.length), slice = bars.slice(-n);
     const candles = slice.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }));
-    const volume  = slice.map((b) => ({ time: b.time, value: Math.round(b.volume),
-      color: b.close >= b.open ? "rgba(47,208,127,0.5)" : "rgba(255,91,91,0.5)" }));
+    const volume  = slice.map((b) => Object.assign({ time: b.time, value: Math.round(b.volume) },
+      tc(b.close >= b.open ? "volUp" : "volDown")));
     const c = computeScalp(bars, 120);
-    const meta = [["BB Upper", "#4477cc"], ["BB Mid", "#888888"], ["BB Lower", "#4477cc"],
-                  ["KC Upper", "#cc7700"], ["KC Lower", "#cc7700"], ["EMA 9", "#ffd23f"], ["EMA 21", "#2fd07f"]];
-    const lines = c.lineData.map((data, i) => ({ name: meta[i][0], color: meta[i][1], data }));
+    const meta = [["BB Upper", "bbBand"], ["BB Mid", "bbMid"], ["BB Lower", "bbBand"],
+                  ["KC Upper", "kcBand"], ["KC Lower", "kcBand"], ["EMA 9", "ema9"], ["EMA 21", "ema21"]];
+    const lines = c.lineData.map((data, i) => Object.assign({ name: meta[i][0] }, tc(meta[i][1]), { data }));
     return { candles, volume, histogram: c.hist, squeeze_dots: [], lines };
   }
 
@@ -480,6 +622,10 @@
         if (capture && j && j.ok) {
           DATA_META = { bars: j.bars || 0, flat: j.flat || 0,
                         basis: j.basis || null, degraded: !!j.degraded,
+                        // A deep-history window that failed even after the
+                        // proxy's retry: the series is real but shorter than
+                        // asked. DATA, not an error (renderPartialHistory).
+                        partial: !!j.partial, missing_windows: +j.missing_windows || 0,
                         // The daily response already carries the latest
                         // ex-dividend (price.js sets recent_div on every daily
                         // path), so the DIV-ADJ chip reads it here instead of
@@ -499,19 +645,19 @@
   // OHLCV bars — the user's same EMA system, on whatever history we can fetch.
   function barsToStockTF(bars) {
     const candles = bars.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }));
-    const volume  = bars.map((b) => ({ time: b.time, value: Math.round(b.volume || 0),
-      color: b.close >= b.open ? "rgba(47,208,127,0.5)" : "rgba(255,91,91,0.5)" }));
+    const volume  = bars.map((b) => Object.assign({ time: b.time, value: Math.round(b.volume || 0) },
+      tc(b.close >= b.open ? "volUp" : "volDown")));
     const cl = bars.map((b) => b.close);
-    const mkLine = (span, name, color) => {
+    const mkLine = (span, name, tok) => {
       const e = emaArr(cl, span);
       // Drop the warm-up region so the EMA doesn't render as a misleading flat
       // line before it has enough data behind it.
       const data = [];
       for (let i = span - 1; i < bars.length; i++) data.push({ time: bars[i].time, value: e[i] });
-      return { name, color, data };
+      return Object.assign({ name }, tc(tok), { data });
     };
     const lines = bars.length >= 35
-      ? [mkLine(34, "EMA 34", "#2fd07f"), mkLine(55, "EMA 55", "#4d9fff"), mkLine(89, "EMA 89", "#a78bfa")]
+      ? [mkLine(34, "EMA 34", "ema34"), mkLine(55, "EMA 55", "ema55"), mkLine(89, "EMA 89", "ema89")]
       : [];
     return { candles, volume, lines };
   }
@@ -818,21 +964,21 @@
       const v = vols[i];
       const avg = isFinite(volSma[i]) ? volSma[i] : v;
       const rising = i > 0 ? v >= vols[i - 1] : true;
-      const color = (avg > 0 && v >= 1.5 * avg) ? "rgba(0,210,255,0.9)"
-                  : rising ? "rgba(47,208,127,0.5)" : "rgba(255,91,91,0.42)";
-      return { time: b.time, value: Math.round(v), color };
+      const tok = (avg > 0 && v >= 1.5 * avg) ? "volSpike"
+                : rising ? "volUp" : "volDown";
+      return Object.assign({ time: b.time, value: Math.round(v) }, tc(tok));
     });
-    const mkSma = (span, name, color) => {
+    const mkSma = (span, name, tok) => {
       const s = smaArr(cl, span);
       const data = [];
       for (let i = span - 1; i < bars.length; i++) if (isFinite(s[i])) data.push({ time: bars[i].time, value: s[i] });
-      return { name, color, data };
+      return Object.assign({ name }, tc(tok), { data });
     };
     const lines = [];
-    if (bars.length >= 10)  lines.push(mkSma(10,  "SMA 10",  "#e5e9f0"));  // white
-    if (bars.length >= 20)  lines.push(mkSma(20,  "SMA 20",  "#ffd23f"));  // yellow
-    if (bars.length >= 43)  lines.push(mkSma(43,  "SMA 43",  "#a78bfa"));  // purple (trend structure)
-    if (bars.length >= 200) lines.push(mkSma(200, "SMA 200", "#ffb020"));  // amber — the level
+    if (bars.length >= 10)  lines.push(mkSma(10,  "SMA 10",  "sma10"));   // white
+    if (bars.length >= 20)  lines.push(mkSma(20,  "SMA 20",  "sma20"));   // yellow
+    if (bars.length >= 43)  lines.push(mkSma(43,  "SMA 43",  "sma43"));   // purple (trend structure)
+    if (bars.length >= 200) lines.push(mkSma(200, "SMA 200", "sma200"));  // amber — the level
     return { candles, volume, lines };
   }
 
@@ -842,17 +988,33 @@
 
   // Candles + volume + the Momentum stack. Same volume colouring as the VIVEK
   // block so the two charts read identically where they mean the same thing.
+  const MOM_MA_KEYS = ["momFast", "momMid", "momSlow"];
+  // The MACD histogram's up/down colours, from chart-indicators.js (pure, no
+  // DOM), onto the theme tokens. Their fallbacks are those same colours.
+  function tintPanes(p) {
+    if (!p || !p.macdHist) return p;
+    p.macdHist.forEach((h) => {
+      if (h.value == null) return;
+      const k = h.value >= 0 ? "macdUp" : "macdDown";
+      h.color = C(k); h.tok = k;
+    });
+    return p;
+  }
   function barsToMomentumTF(bars, mp) {
     const base = barsToVivekTF(bars);
     const cl = bars.map((b) => b.close);
     base.lines = momentumMAs(cl, mp)
-      .filter((L) => isFinite(L.span) && L.span >= 1 && bars.length >= L.span)
-      .map((L) => {
+      .map((L, idx) => ({ L, idx }))
+      .filter(({ L }) => isFinite(L.span) && L.span >= 1 && bars.length >= L.span)
+      .map(({ L, idx }) => {
         const data = [];
         for (let i = 0; i < bars.length; i++) {
           if (isFinite(L.vals[i])) data.push({ time: bars[i].time, value: L.vals[i] });
         }
-        return { name: L.name, color: L.color, data };
+        // chart-indicators.js is pure (no DOM), so its TV palette is routed
+        // through the theme tokens here: fast / mid / slow by position.
+        const k = MOM_MA_KEYS[idx];
+        return C(k) ? { name: L.name, color: C(k), tok: k, data } : { name: L.name, color: L.color, data };
       });
     return base;
   }
@@ -1123,7 +1285,7 @@
         console.info(`[vivek] ${SYM} chart TFs: [${Object.keys(d.timeframes).join(", ")}] ` +
                      `(daily=${daily.length}, intraday=${(intraday || []).length}); ` +
                      `plans=[${Object.keys(plans).join(", ")}]`);
-        renderDataHonesty();
+        renderPartialHistory(); renderDataHonesty();
         render(d);
       });
     }).catch((e) => fail(chartFailMsg(e, SYM)));
@@ -1227,7 +1389,8 @@
         if (last != null && !cryptoIdentityOk(last, VIVEK_CRYPTO_REF)) throw venueRefused(last);
         if (capture && j && j.ok) {
           DATA_META = { bars: j.bars || 0, flat: j.flat || 0,
-                        basis: j.basis || null, degraded: !!j.degraded };
+                        basis: j.basis || null, degraded: !!j.degraded,
+                        partial: !!j.partial, missing_windows: +j.missing_windows || 0 };
         }
         return bars;
       });
@@ -1286,7 +1449,9 @@
            : (m.price != null ? m.price : null),
       grade: rec ? (String(rec.tier || "").toUpperCase() === "WATCH" ? "WATCH" : (rec.tier || "")) : "",
       score: 0, score_max: 0,
-      chips: rec ? [rec.state.replace("_", " "), rec.regime].concat(rec.tags || []) : [],
+      // String(...) so a record with no state cannot throw here (audit B12).
+      chips: rec ? [String(rec.state || "").replace("_", " "), rec.regime].filter(Boolean)
+        .concat(rec.tags || []) : [],
       sector: m.sector || (rec && rec.sector) || "",
       currency_symbol: m.currency_symbol || (market === "asx" ? "A$" : "$"),
       is_product: m.is_product, dir: rec ? (bull ? "LONG" : "SHORT") : "",
@@ -1349,7 +1514,7 @@
             const h4 = bucketBars(intraday, 4 * 3600);
             if (h4.length >= 6) d.timeframes["4H"] = barsToVivekTF(h4);
           }
-          renderDataHonesty();
+          renderPartialHistory(); renderDataHonesty();
           render(d);
         });
       })
@@ -1496,7 +1661,7 @@
         // its own Entry 6.46 / SL 7.39, not the Daily's 5.88 / 6.76.
         const build = (bars) => {
           const tf = barsToMomentumTF(bars, mp);
-          tf.panes = momentumPanes(bars);
+          tf.panes = tintPanes(momentumPanes(bars, mp));
           tf.plan = momentumPlan(bars, mp);
           tf.crosses = momentumCrosses(bars, mp);
           tf.divs = momentumDivs(bars, rsiPine(bars.map((b) => b.close), TV_PLAN.rsiLen), mp);
@@ -1533,7 +1698,7 @@
             // 5.88 / 6.76, which is precisely why it must not be glued on.
             if (h4.length >= 6) d.timeframes["4H"] = build(h4);
           }
-          renderDataHonesty(true);   // no THIN TAPE chip on this mode
+          renderPartialHistory(); renderDataHonesty(true);   // no THIN TAPE chip on this mode
           render(d);
         });
       })
@@ -1638,7 +1803,7 @@
             const h4 = bucketBars(intraday, 4 * 3600);
             if (h4.length >= 6) d.timeframes["4H"] = barsToVivekTF(h4);
           }
-          renderDataHonesty();
+          renderPartialHistory(); renderDataHonesty();
           render(d);
         });
       })
@@ -1654,11 +1819,61 @@
       color: "#a78bfa", shape: dir === "long" ? "arrowUp" : "arrowDown", text: "ENTRY" };
   }
 
-  function fmt(v, cur) {
+  // THE price formatter for every chart readout (audit F2): header, OHLC
+  // readout, levels, legend, measure tool and the candle axis (via fmtDp).
+  // `ref` picks the digits from another magnitude -- the measure tool prints a
+  // move at its START price's precision. Below 0.001 the digits grow with the
+  // magnitude (3 significant, 8..12 places), so a sub-cent coin never loses
+  // its digits or prints as "0". One fixed locale, so a de-DE browser does
+  // not turn 1,234.56 into 1.234,56 on this page alone.
+  function fmt(v, cur, ref) {
     if (v == null || isNaN(v)) return "—";
-    const a = Math.abs(v);
-    const dp = a >= 100 ? 2 : a >= 1 ? 3 : a >= 0.1 ? 4 : a >= 0.01 ? 5 : a >= 0.001 ? 6 : 8;
-    return (cur || "") + v.toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+    const a = Math.abs(ref != null && isFinite(ref) ? ref : v);
+    const dp = a >= 100 ? 2 : a >= 1 ? 3 : a >= 0.1 ? 4 : a >= 0.01 ? 5 : a >= 0.001 ? 6
+      : a > 0 ? Math.min(12, Math.max(8, Math.floor(-Math.log10(a)) + 3)) : 2;
+    return (cur || "") + (+v).toLocaleString("en-AU", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  }
+  // The number of decimals fmt prints for a magnitude -- derived FROM fmt, so
+  // the candle axis and the readouts cannot disagree.
+  function fmtDp(a) {
+    const s = fmt(Math.abs(+a || 0));
+    const i = s.indexOf(".");
+    return i < 0 ? 0 : s.length - i - 1;
+  }
+
+  // A signed percentage, rounded FIRST: anything that prints as 0.00 is
+  // "0.00%" with no sign, never "-0.00%" (audit F3).
+  function fmtSignedPct(x, dp) {
+    const n = dp == null ? 2 : dp;
+    if (x == null || !isFinite(x)) return "—";
+    const r = +(+x).toFixed(n);              // -0.001 -> -0, which prints "0.00"
+    return (r > 0 ? "+" : "") + r.toFixed(n) + "%";
+  }
+
+  // The OHLC readout's change for the bar at `time`: vs the PRIOR close, or,
+  // on the first bar of the series (no prior close), vs its own open --
+  // labelled as such. Binary search: the candles are time-ascending.
+  // Returns { text, cls, title } or null when nothing honest can be said.
+  function ohlcChange(cs, time, bar) {
+    let lo = 0, hi = (cs || []).length - 1, at = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1, t = cs[mid].time;
+      if (t === time) { at = mid; break; }
+      if (t < time) lo = mid + 1; else hi = mid - 1;
+    }
+    const prev = at > 0 ? cs[at - 1].close : null;
+    const vsOpen = !(prev != null && prev > 0);
+    const base = vsOpen ? bar.open : prev;
+    if (!(base > 0) || bar.close == null || !isFinite(bar.close)) return null;
+    const pct = (bar.close - base) / base * 100;
+    const txt = fmtSignedPct(pct);
+    const r = +pct.toFixed(2);
+    const cls = r > 0 ? "up" : r < 0 ? "down" : "flat";
+    const arrow = r > 0 ? "▲ " : r < 0 ? "▼ " : "";
+    return vsOpen
+      ? { text: `${arrow}${txt} vs open`, cls,
+          title: "First bar of this timeframe: no prior close, so the change is close vs this bar's open." }
+      : { text: `${arrow}${txt}`, cls, title: "" };
   }
 
   // #77: drop the loading skeleton once anything real (a header, a paint, or an
@@ -1745,21 +1960,32 @@
     const list = document.getElementById("ce-list");
     const hint = document.getElementById("ce-hint");
     mktSel.value = ["asx", "nasdaq", "crypto"].includes(market) ? market : "asx";
+    // fillGen: only the newest market's answer fills the list (audit R12). A
+    // market change while the first fill (NASDAQ ~554 KB) was in flight left
+    // both markets' names in the datalist and the wrong count in the hint.
+    let fillGen = 0;
     const fill = async () => {
+      const gen = ++fillGen;
+      const mkt = mktSel.value;
       list.replaceChildren();
-      hint.textContent = "";
+      hint.textContent = "Loading names…";
       try {
-        const j = await fetchJsonOnce(`data/${mktSel.value}_vivek.json`);
-        if (!j) return;
+        const j = await fetchJsonOnce(`data/${mkt}_vivek.json`);
+        if (gen !== fillGen) return;               // the market changed meanwhile
+        if (!j) { hint.textContent = `Couldn't load the ${mkt.toUpperCase()} list — type an exact ticker.`; return; }
         const rows = j.results || [];
+        list.replaceChildren();
         for (const row of rows.slice(0, 400)) {
           const o = document.createElement("option");
           o.value = String(row.symbol || "").toUpperCase();
           if (row.name) o.label = String(row.name);
           list.append(o);
         }
-        if (rows.length) hint.textContent = `${rows.length} names on the latest ${mktSel.value.toUpperCase()} scan — start typing to match.`;
-      } catch (_) { /* plain input still navigates */ }
+        hint.textContent = rows.length
+          ? `${rows.length} names on the latest ${mkt.toUpperCase()} scan — start typing to match.` : "";
+      } catch (_) {
+        if (gen === fillGen) hint.textContent = "";   // plain input still navigates
+      }
     };
     mktSel.addEventListener("change", fill);
     fill();
@@ -1793,7 +2019,7 @@
   function canonicalURL() {
     const q = new URLSearchParams();
     q.set("m", market);
-    if (symbol) q.set("s", decodeURIComponent(symbol));
+    if (symbol) q.set("s", symbol);
     if (mode === "spec") q.set("mode", "spec");
     const dir = params.get("dir"); if (dir) q.set("dir", dir);
     const src = params.get("src"); if (src) q.set("src", src);
@@ -1812,7 +2038,7 @@
       };
       try {
         if (navigator.share && /Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) {
-          await navigator.share({ title: `${decodeURIComponent(symbol)} — Vivek 5.0`, url });
+          await navigator.share({ title: `${symbol} — Vivek 5.0`, url });
           return;
         }
         await navigator.clipboard.writeText(url); done(true);
@@ -1928,6 +2154,26 @@
         "dividend/split-adjusted — levels can sit visibly off these bars.";
       el.hidden = false;
     }
+  }
+
+  // PARTIAL HISTORY: /api/price stitches deep daily history from date
+  // windows, and when one still fails after its retry the reply carries
+  // `partial: true` + `missing_windows` (served no-store, so the next load
+  // asks again). The bars that DID arrive are drawn as normal -- this is a
+  // fact about the series, not an error -- and one small muted note in the
+  // header says the left edge is shorter than usual. Separate from the
+  // DATA HONESTY chip, whose one slot belongs to the worst caveat.
+  function renderPartialHistory() {
+    const el = $("#ct-partial");
+    if (!el) return;
+    const m = DATA_META;
+    if (!m || !m.partial) { el.hidden = true; return; }
+    const n = m.missing_windows | 0;
+    el.textContent = "partial history";
+    el.title = `${n > 0 ? `${n} older history window${n === 1 ? "" : "s"}` : "Part of the older history"} ` +
+      "could not be fetched just now, so the chart starts later than usual. Everything drawn is real; " +
+      "long averages (the weekly 200 SMA) may have fewer bars behind them. Reload later for the full depth.";
+    el.hidden = false;
   }
 
   // Dividend honesty: scan levels come from a dividend-ADJUSTED series, so a
@@ -2171,8 +2417,14 @@
     if (d.entry == null || d.stop == null) { host.hidden = true; return; }
     const cur = d.currency_symbol || "$";
     const LS_ACCT = "gbs:mysize-acct", LS_RISK = "gbs:mysize-risk";
-    let acct = +(localStorage.getItem(LS_ACCT) || 0);
-    let risk = +(localStorage.getItem(LS_RISK) || 1);
+    // Wrapped like every other storage read on this page (audit B11): a
+    // storage-blocked browser threw here, before the chart was created, and
+    // the render's catch then claimed "live history is unavailable".
+    let acct = 0, risk = 1;
+    try {
+      acct = +(localStorage.getItem(LS_ACCT) || 0) || 0;
+      risk = +(localStorage.getItem(LS_RISK) || 1) || 1;
+    } catch (_) { /* blocked storage: the calculator starts empty */ }
     host.hidden = false;
     host.innerHTML =
       `<span class="ms-label">💰 My size:</span>` +
@@ -2241,8 +2493,16 @@
     const priceEl  = $("#ct-price");
     const delayEl  = $("#ct-delayed");
     let lastPx = null;
+    // ONE quote in flight at a time (audit R10): on a stalled network the 20s
+    // polls stacked up behind each other and landed out of order, stepping the
+    // header price (and every price-alert listener) backwards. Each request
+    // also has the page-wide fetch deadline, so a hung one frees the slot.
+    // `dead` stops a quote that lands after this render was torn down.
+    let inFlight = false, dead = false;
     const tick = async () => {
       if (document.hidden) return;   // backgrounded tab: don't burn the quote relay
+      if (inFlight || dead) return;
+      inFlight = true;
       try {
         // A Binance-sourced coin reads Binance from the BROWSER first: the
         // quote proxy cannot reach Binance from Cloudflare (measured
@@ -2259,6 +2519,7 @@
           // quote for a different instrument is not this coin's price (#115).
           if (isCryptoQuote && !cryptoIdentityOk(px, VIVEK_CRYPTO_REF)) return;
         }
+        if (dead) return;
         liveState.price = px;
         // The "~15m delayed" chip is an EQUITIES exchange-licensing fact
         // (Yahoo delays ASX/NASDAQ quotes ~15-20m). Crypto quotes are
@@ -2278,9 +2539,11 @@
         }
         liveState.listeners.forEach((fn) => { try { fn(px); } catch (_) {} });
       } catch (_) { /* keep the last good price */ }
+      finally { inFlight = false; }
     };
     tick();
     const iv = setInterval(tick, 20000);
+    onRenderTeardown(() => { dead = true; });
     // Was a beforeunload clearInterval, which is a no-op (page teardown clears
     // intervals anyway) AND a bfcache hazard. This poll writes into the price
     // element of the render that started it; the next render owns that element.
@@ -2491,26 +2754,35 @@
     // Stock intraday reads the exchange's clock (#105); null for crypto.
     const intradayTz = (MOM_SESSION[market] || {}).tz || null;
     const tzFmt = intradayFormatters(() => curTF);
-    // site is dark-only (terminal theme)
-    const chart = LC.createChart(el, {
+    // Colours from the theme tokens, read NOW (chartTheme, top of file).
+    THEME = chartTheme();
+    const frame = chartFrameOpts(THEME);
+    const chart = LC.createChart(el, Object.assign({}, frame, {
       width: el.clientWidth, height: el.clientHeight,
-      layout: { background: { color: "transparent" }, textColor: "#aab4c5",
-        fontFamily: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace' },
-      grid: { vertLines: { color: "rgba(110,125,150,0.10)" },
-              horzLines: { color: "rgba(110,125,150,0.10)" } },
-      rightPriceScale: { borderColor: "rgba(110,125,150,0.22)" },
-      timeScale: { borderColor: "rgba(110,125,150,0.22)", rightOffset: 6 },
-      crosshair: { mode: LC.CrosshairMode.Normal },
+      layout: Object.assign({}, frame.layout, {
+        fontFamily: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace' }),
+      timeScale: Object.assign({}, frame.timeScale, { rightOffset: 6 }),
+      crosshair: Object.assign({}, frame.crosshair, { mode: LC.CrosshairMode.Normal }),
+    }));
+    // The price chart is disposed with its render (audit L4): render() is
+    // re-entrant, and a second pass would otherwise stack a second chart in
+    // the same box, its crosshair subscriptions still live. Registered first,
+    // so (LIFO) it goes LAST, after every series user has been torn down.
+    // Everything this render hung inside the chart box (the drawing canvas,
+    // the measure label, the forecast tag, the zone tip, the replay bar...)
+    // goes with it: #chart holds nothing a render did not put there.
+    onRenderTeardown(() => {
+      try { chart.remove(); } catch (_) {}
+      try { el.replaceChildren(); } catch (_) {}
     });
     if (tzFmt) {
       chart.applyOptions({ localization: { timeFormatter: tzFmt.timeFormatter },
                            timeScale: { tickMarkFormatter: tzFmt.tickMarkFormatter } });
     }
 
-    const a = Math.abs(d.price || 1);
-    const prec = a >= 100 ? 2 : a >= 1 ? 3 : a >= 0.1 ? 4 : a >= 0.01 ? 5 : a >= 0.001 ? 6 : 8;
-    const candle = chart.addCandlestickSeries({
-      upColor: "#2fd07f", downColor: "#ff5b5b", wickUpColor: "#2fd07f", wickDownColor: "#ff5b5b",
+    // The axis carries the same digits as every other price readout (F2).
+    const prec = fmtDp(Math.abs(d.price || 1));
+    const candle = chart.addCandlestickSeries(Object.assign(candleColorOpts(THEME), {
       borderVisible: false, priceFormat: { type: "price", precision: prec, minMove: Math.pow(10, -prec) },
       // The ENTRY tag and the series' own last-value label land on the same
       // strip of axis whenever price is near entry, and they overlap. The
@@ -2528,7 +2800,7 @@
         if (!r || !r.priceRange) return r;
         return { ...r, priceRange: { ...r.priceRange, minValue: Math.max(0, r.priceRange.minValue) } };
       } : undefined,
-    });
+    }));
     const vol = chart.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" } });
     // TV keeps volume as a thin strip at the FOOT of the price pane. With the
     // oscillators moved to their own charts the price pane owns its whole
@@ -2598,20 +2870,17 @@
         if (phoneMq && phoneMq.removeEventListener) phoneMq.removeEventListener("change", placeTfBar);
         placeMomTfBar(tfBar, macdBox, tfHome, false);
       });
-      const paneOpts = (box) => ({
+      const paneOpts = (box) => Object.assign({}, frame, {
         width: box.clientWidth, height: box.clientHeight,
-        layout: { background: { color: "transparent" }, textColor: "#aab4c5",
-          fontFamily: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace' },
-        grid: { vertLines: { color: "rgba(110,125,150,0.08)" },
-                horzLines: { color: "rgba(110,125,150,0.08)" } },
-        rightPriceScale: { borderColor: "rgba(110,125,150,0.22)" },
-        timeScale: { borderColor: "rgba(110,125,150,0.22)", rightOffset: 6, visible: false },
-        crosshair: { mode: LC.CrosshairMode.Normal },
+        layout: Object.assign({}, frame.layout, {
+          fontFamily: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace' }),
+        timeScale: Object.assign({}, frame.timeScale, { rightOffset: 6, visible: false }),
+        crosshair: Object.assign({}, frame.crosshair, { mode: LC.CrosshairMode.Normal }),
         handleScroll: true, handleScale: true,
       });
       const macdChart = LC.createChart(macdBox, paneOpts(macdBox));
       const rsiChart = LC.createChart(rsiBox, Object.assign(paneOpts(rsiBox), {
-        timeScale: { borderColor: "rgba(110,125,150,0.22)", rightOffset: 6, visible: true },
+        timeScale: Object.assign({}, frame.timeScale, { rightOffset: 6, visible: true }),
       }));
       subCharts = [macdChart, rsiChart];
       if (tzFmt) subCharts.forEach((c) => c.applyOptions({   // the RSI pane carries the visible axis
@@ -2634,15 +2903,15 @@
       onRenderTeardown(() => paneRo.disconnect());
 
       macdHistS = macdChart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
-      macdLineS = macdChart.addLineSeries({ color: "#2196f3", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
-      macdSigS = macdChart.addLineSeries({ color: "#ff9800", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+      macdLineS = macdChart.addLineSeries({ color: C("macdLine"), lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+      macdSigS = macdChart.addLineSeries({ color: C("macdSignal"), lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
       rsiS = rsiChart.addLineSeries({
-        color: "#dbe4ff", lineWidth: 2, priceLineVisible: false, lastValueVisible: false,
+        color: C("rsi"), lineWidth: 2, priceLineVisible: false, lastValueVisible: false,
         // RSI is a 0-100 oscillator, so pin the pane to it. Left to autoscale
         // the axis ran 0-150 because the 70/30 guides widen the range it fits.
         autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
       });
-      rsiSigS = rsiChart.addLineSeries({ color: "#f59e0b", lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      rsiSigS = rsiChart.addLineSeries({ color: C("rsiSignal"), lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
       // 70 / 50 / 30, on the RSI pane's own scale.
       [[70, "rgba(59,130,246,0.55)"], [50, "rgba(140,155,180,0.30)"], [30, "rgba(239,68,68,0.55)"]]
         .forEach(([v, c]) => {
@@ -2703,10 +2972,11 @@
       });
       macdChart.__anchor = macdLineS;
       rsiChart.__anchor = rsiS;
-      // render() is RE-ENTRANT -- every timeframe click is another call -- so
-      // the two charts and their host divs MUST be unwired here or each click
-      // leaves an orphaned chart behind still subscribed to the shared time
-      // scale. This is exactly the leak the teardown registry exists for.
+      // render() is RE-ENTRANT (each data-fallback load can call it again;
+      // timeframe clicks go through applyTF) -- so the two charts and their
+      // host divs MUST be unwired here or a re-render leaves an orphaned chart
+      // behind still subscribed to the shared time scale. This is exactly the
+      // leak the teardown registry exists for.
       onRenderTeardown(() => {
         subCharts.forEach((c) => { try { c.remove(); } catch (_) {} });
         [macdBox, rsiBox].forEach((b) => { try { b.remove(); } catch (_) {} });
@@ -3342,26 +3612,24 @@
     }
     // Candle readout on hover: O/H/L/C + the period's % move (vs the prior
     // close), coloured. Updates the legend slot as the crosshair moves.
+    // Audit F3: a move that rounds to zero reads "0.00%" with no arrow (it
+    // printed "▼ -0.00%"), and the FIRST bar of a timeframe -- which has no
+    // prior close -- says that it is measured against its own open instead of
+    // switching base silently under the prior-close reading.
     function updateOHLC(param) {
       const host = document.getElementById("cl-ohlc");
       if (!host) return;
       const bar = param && param.seriesData && param.seriesData.get(candle);
       if (!bar || bar.close == null || !param.time) { host.innerHTML = ""; return; }
       const cs = (tfs[curTF] && tfs[curTF].candles) || [];
-      let prevClose = null;
-      for (let i = 0; i < cs.length; i++) {
-        if (cs[i].time === param.time) { prevClose = i > 0 ? cs[i - 1].close : null; break; }
-      }
-      const base = prevClose != null && prevClose > 0 ? prevClose : bar.open;
-      const chg = base > 0 ? (bar.close - base) / base * 100 : 0;
+      const ch = ohlcChange(cs, param.time, bar);
       const cur = d.currency_symbol || "";
-      const cls = chg >= 0 ? "up" : "down";
       host.innerHTML =
         `<span class="ohlc-v">O ${fmt(bar.open, cur)}</span>` +
         `<span class="ohlc-v">H ${fmt(bar.high, cur)}</span>` +
         `<span class="ohlc-v">L ${fmt(bar.low, cur)}</span>` +
         `<span class="ohlc-v">C ${fmt(bar.close, cur)}</span>` +
-        `<b class="ohlc-chg ${cls}">${chg >= 0 ? "▲ +" : "▼ "}${chg.toFixed(2)}%</b>`;
+        (ch ? `<b class="ohlc-chg ${ch.cls}"${ch.title ? ` title="${esc(ch.title)}"` : ""}>${ch.text}</b>` : "");
     }
     chart.subscribeCrosshairMove(updateOHLC);
 
@@ -3665,13 +3933,44 @@
     ro.observe(el);
     onRenderTeardown(() => ro.disconnect());   // render() is re-entrant (#80)
 
+    // THEME SYNC: a 'vivek:theme' event on document re-reads the tokens and
+    // re-applies them to every live chart instance (the price chart and the
+    // Momentum sub-panes) and series, in place -- no re-render, no lost zoom.
+    // Colours baked into built data (volume bars, indicator lines, the MACD
+    // histogram) are swapped token for token by retintColors; the series on
+    // screen are re-coloured, and the volume/histogram data repainted unless
+    // a replay is cutting them (its next step repaints with the new colours).
+    const reapplyChartTheme = () => {
+      const prev = THEME || chartTheme();
+      const next = chartTheme();
+      THEME = next;
+      const fr = chartFrameOpts(next);
+      [chart].concat(subCharts).forEach((c) => { try { c.applyOptions(fr); } catch (_) {} });
+      try { candle.applyOptions(candleColorOpts(next)); } catch (_) {}
+      [[macdLineS, "macdLine"], [macdSigS, "macdSignal"], [rsiS, "rsi"], [rsiSigS, "rsiSignal"]]
+        .forEach(([ser, k]) => { if (ser) { try { ser.applyOptions({ color: next[k] }); } catch (_) {} } });
+      retintColors(tfs, prev, next);
+      const tf = tfs[curTF];
+      if (!tf) return;
+      lineSeries.forEach((ser, i) => {
+        const l = tf.lines && tf.lines[i];
+        if (l) { try { ser.applyOptions({ color: l.color }); } catch (_) {} }
+      });
+      if (!replayCtl.active && !pair) {
+        try { vol.setData(tf.volume || []); } catch (_) {}
+        if (macdHistS && tf.panes) { try { macdHistS.setData(tf.panes.macdHist || []); } catch (_) {} }
+      }
+    };
+    document.addEventListener("vivek:theme", reapplyChartTheme);
+    onRenderTeardown(() => document.removeEventListener("vivek:theme", reapplyChartTheme));
+
     function initDrawing() {
       const cur = d.currency_symbol || "";
       const tools = $("#draw-tools");
       const canvas = document.createElement("canvas");
       canvas.className = "draw-layer";
       el.style.position = "relative";
-      el.appendChild(canvas);
+      el.appendChild(canvas);   // removed with the render (L4, the chart teardown)
       // Relocate the drawing tools into the timeframe pill row for one clean
       // control strip, instead of a floating overlay. On phones the UX #7
       // bottom sheet owns the tools instead — don't steal them back from it.
@@ -3790,15 +4089,13 @@
         ctx.restore();
         // stats label, centred on the box, on the far side of the move
         const delta = b.price - a.price, pct = a.price ? delta / a.price * 100 : 0;
-        const sign = delta >= 0 ? "+" : "";
-        const ad = Math.abs(a.price) >= 100 ? 2 : Math.abs(a.price) >= 1 ? 3 : Math.abs(a.price) >= 0.01 ? 5 : 8;
         measureLabel.style.display = "block";
         measureLabel.style.borderColor = col; measureLabel.style.color = col;
         measureLabel.style.left = ((left + right) / 2) + "px";
         measureLabel.style.top = (up ? top - 8 : bot + 8) + "px";
         measureLabel.style.transform = `translate(-50%, ${up ? "-100%" : "0"})`;
         measureLabel.innerHTML =
-          `<div class="ml-price">${sign}${pct.toFixed(2)}% <span>${sign}${cur}${Math.abs(delta).toFixed(ad)}</span></div>` +
+          `<div class="ml-price">${fmtSignedPct(pct)} <span>${delta < 0 ? "-" : "+"}${fmt(Math.abs(delta), cur, a.price)}</span></div>` +
           `<div class="ml-time">${spanText(a.logical, b.logical)}</div>` +
           `<div class="ml-dates">${datesText(a.logical, b.logical)}</div>`;
       }
@@ -4291,9 +4588,14 @@
 
       let rsSeries = null, rsBars = null, rsLabel = "";
       const ensureSeries = () => rsSeries || (rsSeries = chart.addLineSeries({
-        color: "#ff6ad5", lineWidth: 2, lineStyle: LC.LineStyle.Dashed,
+        color: C("compare"), lineWidth: 2, lineStyle: LC.LineStyle.Dashed,
         priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
       }));
+      // Theme sync for the compare line (it lives in this closure). Reads the
+      // tokens itself: this listener can run before render()'s re-read.
+      const rsTheme = () => { if (rsSeries) { try { rsSeries.applyOptions({ color: chartTheme().compare }); } catch (_) {} } };
+      document.addEventListener("vivek:theme", rsTheme);
+      onRenderTeardown(() => document.removeEventListener("vivek:theme", rsTheme));
       // Map compare bars onto this TF's candle times (last daily close at or
       // before each bar; +86399s absorbs day-start timezone stamps).
       const mapRs = (c) => {
@@ -4332,14 +4634,23 @@
         rsSeries.setData(out.map((p) => ({ time: p.time, value: p.value * scale })));
       };
 
+      // rsGen: the newest compare request owns the overlay (audit R11). Pick
+      // ^AXJO then SPY and a late ^AXJO answer used to win (overlay, chip AND
+      // the saved choice); remove the overlay mid-load and the late answer
+      // brought it back. Every load and every clear bumps it; an answer from
+      // an older generation is dropped.
+      let rsGen = 0;
       function clearOverlay() {
+        rsGen++;
         rsBars = null; rsLabel = "";
         if (rsSeries) rsSeries.setData([]);
         chip.hidden = true; btn.classList.remove("is-active");
         try { localStorage.removeItem(RS_KEY); } catch (_) {}
       }
       function load(cands, label, persist) {
+        const gen = ++rsGen;
         const tryOne = (i) => {
+          if (gen !== rsGen) return;                 // superseded: say and save nothing
           if (i >= cands.length) {
             if (persist) chartToast(`Couldn't load "${label}" — try the full Yahoo form (BHP.AX, ^NDX, BTC-USD).`);
             else { try { localStorage.removeItem(RS_KEY); } catch (_) {} }   // stale saved compare
@@ -4347,6 +4658,7 @@
           }
           yahooBars(cands[i], "1y", "1d")
             .then((bars) => {
+              if (gen !== rsGen) return;
               if (!bars || bars.length < 5) throw new Error("empty");
               rsBars = bars; rsLabel = label;
               ensureSeries(); rsApply(curTF);
@@ -4483,10 +4795,10 @@
       S.candle.setMarkers(em ? [...marks, em] : marks);
     };
 
+    const volColor = (b) => (b.close >= b.open ? C("volUp") : C("volDown"));
     const applyAll = (fit) => {
       S.candle.setData(bars.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close })));
-      S.vol.setData(bars.map((b) => ({ time: b.time, value: Math.round(b.volume),
-        color: b.close >= b.open ? "rgba(47,208,127,0.5)" : "rgba(255,91,91,0.5)" })));
+      S.vol.setData(bars.map((b) => ({ time: b.time, value: Math.round(b.volume), color: volColor(b) })));
       // #9: alternating-day + weekend banding on the live intraday stream too
       if (S.shadeSeries) S.shadeSeries.setData(
         shadeRows(bars, iv === "1h" ? "1H" : iv === "30m" ? "30M" : "15M"));
@@ -4511,13 +4823,50 @@
       liveState.listeners.forEach((fn) => { try { fn(px); } catch (_) {} });
     };
 
-    function load() {
+    // The LIVE chip doubles as the feed's error state (audit R3): a failed
+    // REST load says so, in place, and a tap retries it -- never a silent
+    // `.catch(() => {})` that leaves the previous timeframe's bars under the
+    // new button.
+    let loadFailed = false;
+    const liveOk = () => {
+      loadFailed = false;
+      if (!liveEl) return;
+      liveEl.textContent = "● LIVE";
+      liveEl.classList.remove("is-error");
+      liveEl.style.color = ""; liveEl.style.animation = "";
+      liveEl.removeAttribute("role"); liveEl.removeAttribute("tabindex");
+      liveEl.title = "";
+      liveEl.onclick = null;
+      liveEl.hidden = false;
+    };
+    const liveFail = (ivKey) => {
+      loadFailed = true;
+      if (!liveEl) return;
+      liveEl.textContent = `⚠ ${ivKey} feed failed · retry`;
+      liveEl.classList.add("is-error");
+      // inline until chart.css styles .ct-live.is-error: red ink, no pulse
+      liveEl.style.color = "var(--red-ink)"; liveEl.style.animation = "none";
+      liveEl.setAttribute("role", "button"); liveEl.setAttribute("tabindex", "0");
+      liveEl.title = `Couldn't load the ${ivKey} bars from Binance. Tap to try again.`;
+      liveEl.onclick = () => begin();
+      liveEl.hidden = false;
+    };
+
+    // loadGen is the REST twin of wsGen: every load is stamped with the
+    // generation that asked for it, and a load that resolves after a newer one
+    // started (15m -> 30m -> 1h clicked quickly) is DISCARDED. Before, the
+    // last load to land owned `bars` (15m bars under a 1h button) and every
+    // landed load called connect(), so two or three sockets ran at once.
+    let loadGen = 0;
+    function load(gen) {
       return binanceKlines(pair, iv, KEEP).then((rows) => {
+        if (stopped || gen !== loadGen) return false;       // superseded: paint nothing
+        if (!rows || !rows.length) throw new Error("empty");
         bars = rows;
-        if (!bars.length) return;
         applyAll(true);
         setPrice(bars[bars.length - 1].close);
-        if (liveEl) liveEl.hidden = false;
+        liveOk();
+        return true;
       });
     }
 
@@ -4530,6 +4879,10 @@
 
     function connect() {
       if (stopped) return;
+      // ONE live socket, ever: whatever is still open is shut (handlers off)
+      // before the next one exists.
+      if (ws) detachWs(ws);
+      ws = null;
       const gen = wsGen;                 // this socket belongs to THIS generation
       let upAt = 0;
       let sock;
@@ -4542,21 +4895,23 @@
         return;
       }
       ws = sock;
+      const sockIv = iv;
       sock.onopen = () => { upAt = Date.now(); };
       sock.onmessage = (ev) => {
-        if (gen !== wsGen) return;       // a socket from a superseded timeframe
+        if (gen !== wsGen || sock !== ws) return;    // a socket from a superseded timeframe
         let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
         const k = m.k; if (!k) return;
+        if (k.i && k.i !== sockIv) return;           // a frame for another interval
         const t = Math.floor(k.t / 1000);
-        const bar = { time: t, open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v };
+        // QUOTE (USD) volume, as the REST bars carry it (audit B14).
+        const bar = { time: t, open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.q || 0 };
         const last = bars[bars.length - 1];
         if (last && last.time === t) bars[bars.length - 1] = bar;
         else if (!last || t > last.time) { bars.push(bar); if (bars.length > KEEP) bars.shift(); }
         else return;
 
         S.candle.update({ time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close });
-        S.vol.update({ time: bar.time, value: Math.round(bar.volume),
-          color: bar.close >= bar.open ? "rgba(47,208,127,0.5)" : "rgba(255,91,91,0.5)" });
+        S.vol.update({ time: bar.time, value: Math.round(bar.volume), color: volColor(bar) });
         setPrice(bar.close);
 
         const now = Date.now();               // throttle the heavier indicator recompute
@@ -4569,36 +4924,57 @@
         }
       };
       sock.onclose = () => {
-        if (gen !== wsGen) return;       // closeWs() already moved on
+        if (gen !== wsGen || sock !== ws) return;    // closeWs() already moved on
         wsFails = wsNextFails(wsFails, upAt ? Date.now() - upAt : 0);
         retry(gen);
       };
       sock.onerror = () => { try { sock.close(); } catch (_) {} };
     }
 
+    // Handlers off FIRST, then close: a socket already in the middle of
+    // closing can still deliver a buffered frame into the wrong timeframe's
+    // bar array, and its onclose would arm a retry for a stream nobody wants.
+    function detachWs(sock) {
+      try {
+        sock.onopen = null; sock.onmessage = null; sock.onclose = null; sock.onerror = null;
+        sock.close();
+      } catch (_) {}
+    }
+
     // Bumping the generation is what makes this a real cancel rather than a
     // request to stop: any handler or pending timer still holding the old `gen`
-    // sees it no longer matches and does nothing. Clearing `onmessage` as well
-    // as `onclose` matters — a socket already in the middle of closing can
-    // still deliver a buffered frame into the wrong timeframe's bar array.
+    // sees it no longer matches and does nothing.
     function closeWs() {
       wsGen++;
       clearTimeout(wsTimer); wsTimer = null;
-      if (ws) { try { ws.onclose = null; ws.onmessage = null; ws.close(); } catch (_) {} }
+      if (ws) detachWs(ws);
       ws = null;
     }
 
-    function start() { load().then(connect).catch(() => {}); }
+    // One path for the first load, a timeframe switch and a retry: cancel the
+    // socket, stamp a new load generation, connect only if THIS load is still
+    // the newest when it lands.
+    function begin() {
+      const gen = ++loadGen;
+      closeWs();
+      const ivKey = Object.keys(BINANCE_IV).find((k) => BINANCE_IV[k] === iv) || iv;
+      return load(gen)
+        .then((fresh) => { if (fresh && !stopped && gen === loadGen) connect(); })
+        .catch(() => { if (!stopped && gen === loadGen) liveFail(ivKey); });
+    }
+
+    function start() { return begin(); }
     function switchTo(ivKey) {
       const niv = BINANCE_IV[ivKey];
-      if (!niv || niv === iv) return;
+      if (!niv) return;
+      if (niv === iv && !loadFailed) return;     // same TF: only a failed load re-asks
       iv = niv; ivSec = niv === "15m" ? 900 : niv === "30m" ? 1800 : 3600;
-      closeWs(); lastPx = null;
+      lastPx = null;
       // Safe to zero the counter here because `load()` must RESOLVE before
       // connect runs: a deliberate user action that also proves the network is
       // up should not inherit an outage's accumulated wait.
       wsFails = 0;
-      load().then(connect).catch(() => {});
+      return begin();
     }
 
     // This one used to be a `beforeunload`, and unlike the clearInterval pairs
@@ -4609,7 +4985,7 @@
     // against a chart that has been disposed. Tearing down per render closes
     // the socket at the instant it stops having anything valid to paint into;
     // at real page unload the browser drops the socket regardless.
-    onRenderTeardown(() => { stopped = true; closeWs(); });
+    onRenderTeardown(() => { stopped = true; loadGen++; closeWs(); });
     return { start, switchTo };
   }
 
@@ -4630,7 +5006,7 @@
       // here (REFINE200 #116 -- a VIVEK chart shares the request anyway).
       const book = await fetchJsonOnce("data/vivek_bot_book.json");
       if (!book) return;
-      const want = decodeURIComponent(symbol || "").toUpperCase();
+      const want = (symbol || "").toUpperCase();
       const pos = (book.open || []).find((p) =>
         String(p.symbol).toUpperCase() === want &&
         (p.market || market) === market && p.status !== "closed");
@@ -4777,8 +5153,8 @@
       .then((j) => {
         const list = listFilter((j && j.results) || []).map(sOf);
         const cur = navSrc === "phasemap"
-          ? `${decodeURIComponent(symbol).toUpperCase()}|${pmDirWanted || "bullish"}`
-          : decodeURIComponent(symbol).toUpperCase();
+          ? `${symbol.toUpperCase()}|${pmDirWanted || "bullish"}`
+          : symbol.toUpperCase();
         const idx  = list.findIndex((s) => String(s).toUpperCase() === cur.toUpperCase());
         if (idx < 0 || list.length < 2) return;   // not in this list → leave nav hidden
 
@@ -4819,8 +5195,8 @@
   // The base instrument symbol (scalp charts are keyed "<SYM>_<dir>", but the
   // live feeds want just "<SYM>").
   const baseSymbol = market === "scalp"
-    ? decodeURIComponent(symbol).replace(/_(long|short)$/i, "")
-    : decodeURIComponent(symbol);
+    ? symbol.replace(/_(long|short)$/i, "")
+    : symbol;
 
   // Pull the scan-results row for this symbol so the live fallback can still
   // show grade / entry / stop / target even when the per-ticker chart JSON is
@@ -4828,7 +5204,7 @@
   function fetchResultMeta() {
     const isScalp = market === "scalp";
     const { file, sOf } = scanSource();
-    const want = decodeURIComponent(symbol).toUpperCase();
+    const want = symbol.toUpperCase();
     return fetchJsonOnce(file)
       .then((j) => {
         const rows = (j && j.results) || [];
@@ -4868,7 +5244,7 @@
   // market); a missing file or row resolves null and the chart draws as before.
   function ignitionMeta() {
     if (market !== "crypto") return Promise.resolve(null);
-    const want = decodeURIComponent(symbol).toUpperCase();
+    const want = symbol.toUpperCase();
     return fetch(`data/ignition/${market}.json`, { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
@@ -4882,7 +5258,15 @@
 
   // No static chart anywhere → render from live history instead of dead-ending.
   function fallbackFromLive() {
-    fetchResultMeta().then((meta) => liveFallback(baseSymbol, meta));
+    fetchResultMeta().then((meta) => liveFallback(baseSymbol, meta)).catch(bootFail);
+  }
+  // A throw anywhere in a builder (vivekFallback / pmOnlyFallback /
+  // momentumFallback / liveFallback) used to become an unhandled rejection:
+  // fail() never ran and "Loading chart…" stayed up for good with no Retry
+  // (audit B12). Now it lands on the error state, which carries Retry.
+  function bootFail(e) {
+    try { console.error("chart: render failed", e); } catch (_) {}
+    fail(`Couldn't draw the chart for ${String(baseSymbol || symbol).toUpperCase()} — something in its data was unexpected.`);
   }
 
   // ── Mobile control sheet (UX top-10 #7, 2026-07-26) ───────────────────────
@@ -4988,7 +5372,11 @@
     // the live scan or PhaseMap would guess for this ticker — see heldPlan /
     // heldPlanFallback above. Checked before the VIVEK/PhaseMap/live-fallback
     // ladder below so a held trade never gets shown someone else's setup.
-    if (heldPlan) { heldPlanFallback(baseSymbol, heldPlan); return; }
+    if (heldPlan) {
+      try { Promise.resolve(heldPlanFallback(baseSymbol, heldPlan)).catch(bootFail); }
+      catch (e) { bootFail(e); }
+      return;
+    }
     // VIVEK has no per-ticker static chart files — render the 200 SMA reaction
     // live (with the full 5.0 level ladder). Three-tier fallback so a ticker
     // link NEVER dead-ends (owner rule 2026-07-02 after a journal name whose
@@ -5002,8 +5390,8 @@
     if (isMomentum) {
       Promise.all([momentumRow(baseSymbol), fetchPhaseMapRec()]).then(([mom, rec]) => {
         pmRec = rec;
-        momentumFallback(baseSymbol, mom);
-      });
+        return momentumFallback(baseSymbol, mom);
+      }).catch(bootFail);
       return;
     }
     if (isVivek) {
@@ -5013,9 +5401,9 @@
         if (hasPlan) { vivekFallback(baseSymbol, meta); return; }
         // rec may be null -> plain chart. No VIVEK row at all: the Ignition
         // row (if any) stands in, so the chart draws the venue that priced it.
-        (meta ? Promise.resolve(meta) : ignitionMeta())
+        return (meta ? Promise.resolve(meta) : ignitionMeta())
           .then((m) => pmOnlyFallback(baseSymbol, m, rec));
-      });
+      }).catch(bootFail);
       return;
     }
     // Non-VIVEK modes: straight to live bars. The static-chart fetch that used

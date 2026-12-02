@@ -68,7 +68,8 @@ const LOCAL_IMPORTS = /^import\s*\{[^}]*\}\s*from\s*"\.\/_[a-z_]+\.js";\s*$/gm;
 // and the import line comes off, as for the endpoints. health.js reads it too.
 const DISPATCH_HELPER = STRIP_EXPORTS(SRC("_token_expiry.js")) + "\n" +
   STRIP_EXPORTS(SRC("_dispatch.js")).replace(LOCAL_IMPORTS, "");
-const GUARD_HELPERS = STRIP_EXPORTS(SRC("_secrets.js")) + "\n" + STRIP_EXPORTS(SRC("_same_origin.js"));
+const GUARD_HELPERS = STRIP_EXPORTS(SRC("_secrets.js")) + "\n" + STRIP_EXPORTS(SRC("_same_origin.js")) +
+  "\n" + STRIP_EXPORTS(SRC("_limits.js"));   // the shared limiter constants (audit H2)
 
 function loadModule(file, { strip = [], sandboxExtra = {} } = {}) {
   let source = SRC(file);
@@ -998,12 +999,250 @@ const tokenTests = async () => {
   });
 };
 
+// ═══════ audit 2026-12-02: A3 A4 A8 A10 A12 A13 H2 R13 ═══════════════════════
+const auditTests = async () => {
+  suite("audit A3 — the scan/heal cooldown is read across markets");
+
+  const loadS = (fetchImpl) => loadModule("scan.js", {
+    strip: [[/export const onRequestPost/, "globalThis.onRequestPost"]],
+    sandboxExtra: { fetch: fetchImpl },
+  });
+  const scan = (S, kv, market) => S.onRequestPost({ env: { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv },
+                                                    request: browserPost("/api/scan", { market }) });
+
+  await test("a pending ALL scan holds a single-market scan, and a pending market holds ALL", async () => {
+    let hits = 0;
+    const S = loadS(async (...a) => { hits++; return ghFetchStub(204)(...a); });
+    assert.equal((await scan(S, fakeKV({ "ratelimit:scan:all": "1" }), "asx")).status, 429);
+    assert.equal((await scan(S, fakeKV({ "ratelimit:scan:nasdaq": "1" }), "all")).status, 429);
+    assert.equal(hits, 0, "nothing may be dispatched while a covering scan is pending");
+    // An unrelated market is NOT held: NASDAQ cooling never blocks ASX.
+    const kv = fakeKV({ "ratelimit:scan:nasdaq": "1" });
+    assert.equal((await scan(S, kv, "asx")).status, 202);
+    assert.ok(kv.store.has("ratelimit:scan:asx") && !kv.store.has("ratelimit:scan:all"),
+      "only the caller's own key is written");
+  });
+
+  const loadH = (fetchImpl) => loadModule("heartbeat.js", {
+    strip: [[/export async function onRequestGet/, "async function onRequestGet"],
+            [/export const onRequestHead/, "globalThis.onRequestHead"]],
+    sandboxExtra: { fetch: fetchImpl },
+  });
+  const staleEnv = (kv) => ({
+    GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv,
+    ASSETS: { fetch: async () => new Response(JSON.stringify({
+      generated_at: new Date(Date.now() - 300 * 6e4).toISOString() }), { status: 200 }) },
+  });
+  const heal = (H, kv) => H.onRequestGet({ env: staleEnv(kv), request: new Request("https://x/api/heartbeat?market=asx") });
+
+  await test("an ASX heal waits behind a pending ALL scan or ALL heal", async () => {
+    let hits = 0;
+    const H = loadH(async (...a) => { hits++; return ghFetchStub(204)(...a); });
+    assert.equal((await (await heal(H, fakeKV({ "ratelimit:scan:all": "1" }))).json()).action, "cooling_down");
+    assert.equal((await (await heal(H, fakeKV({ "ratelimit:heal:cool:all": "1" }))).json()).action, "heal_in_flight");
+    assert.equal(hits, 0);
+  });
+
+  suite("audit A4 — a half-written heal limiter is refunded when the dispatch fails");
+
+  await test("the day-counter put throws, GitHub refuses: no stray cooldown is left behind", async () => {
+    const kv = fakeKV();
+    const put = kv.put.bind(kv);
+    kv.put = async (k, v, o) => { if (k.startsWith("ratelimit:heal:day:")) throw new Error("KV put limit"); return put(k, v, o); };
+    const H = loadH(ghFetchStub(500));
+    const r = await heal(H, kv);
+    assert.equal(r.status, 503);
+    assert.ok(!kv.store.has("ratelimit:scan:asx"), "the 5-minute cooldown stuck about a heal that never ran");
+    assert.ok(!kv.store.has("ratelimit:heal:cool:asx"), "the 25-minute heal window stuck");
+  });
+
+  await test("...and a heal that DID dispatch keeps what it wrote", async () => {
+    const kv = fakeKV();
+    const put = kv.put.bind(kv);
+    kv.put = async (k, v, o) => { if (k.startsWith("ratelimit:heal:day:")) throw new Error("KV put limit"); return put(k, v, o); };
+    const r = await heal(loadH(ghFetchStub(204)), kv);
+    assert.equal((await r.json()).action, "dispatched");
+    assert.ok(kv.store.has("ratelimit:scan:asx") && kv.store.has("ratelimit:heal:cool:asx"));
+  });
+
+  suite("audit A12 — /api/close reads the exit price strictly");
+
+  const loadC = (fetchImpl) => loadModule("close.js", {
+    strip: [[/export const onRequestPost/, "globalThis.onRequestPost"]],
+    sandboxExtra: { fetch: fetchImpl, console: { ...console, log: () => {} } },
+  });
+  const close = (S, kv, closes) => S.onRequestPost({ env: { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv },
+    request: browserPost("/api/close", { journal_type: "bot", closes }) });
+  const row = (symbol, price, market = "asx") => ({ symbol, market, direction: "long", price });
+
+  await test("junk, arrays, exponents-in-strings, signs and blanks are refused before any dispatch", async () => {
+    for (const price of ["12.3abc", ["12", "99"], "1e2", "-5", "+5", "", " ", "0", 0, -1, "Infinity", null, true, {}]) {
+      let hits = 0;
+      const S = loadC(async (...a) => { hits++; return ghFetchStub(204)(...a); });
+      const r = await close(S, fakeKV(), [row("BHP", price)]);
+      assert.equal(r.status, 400, JSON.stringify(price));
+      assert.equal(hits, 0, JSON.stringify(price));
+    }
+  });
+
+  await test("a JSON number (exponent form included) and a plain decimal string pass", async () => {
+    for (const price of [41.25, "41.25", "41", ".5", 4.1e-7, "0.00000041"]) {
+      const S = loadC(ghFetchStub(204));
+      const r = await close(S, fakeKV(), [row("BHP", price)]);
+      assert.equal(r.status, 202, JSON.stringify(price));
+    }
+  });
+
+  suite("audit R13 — the close cooldown is claimed and confirmed; a repeat batch is refused");
+
+  await test("losing the claim (another request's nonce reads back) is a 429 with no dispatch", async () => {
+    let hits = 0;
+    const S = loadC(async (...a) => { hits++; return ghFetchStub(204)(...a); });
+    const kv = fakeKV();
+    const put = kv.put.bind(kv);
+    // A racing request writes its own nonce right after ours.
+    kv.put = async (k, v, o) => { await put(k, v, o); if (k === "ratelimit:close:batch") await put(k, "someone-else", o); };
+    const r = await close(S, kv, [row("BHP", 41)]);
+    assert.equal(r.status, 429);
+    assert.equal(hits, 0, "the loser must not dispatch");
+  });
+
+  await test("a lagging read-back (null right after our put) is KV lag, not a rival: the close dispatches", async () => {
+    let hits = 0;
+    const S = loadC(async (...a) => { hits++; return ghFetchStub(204)(...a); });
+    const kv = fakeKV();
+    const get = kv.get.bind(kv);
+    // Eventual consistency: the cooldown key reads null even after our own put.
+    kv.get = async (k) => (k === "ratelimit:close:batch" ? null : get(k));
+    const r = await close(S, kv, [row("BHP", 41)]);
+    assert.equal(r.status, 202, "an uncontended close was refused on a stale null read-back");
+    assert.equal(hits, 1);
+  });
+
+  await test("the same rows a second time after the cooldown lapsed are refused; other rows are not", async () => {
+    let hits = 0;
+    const S = loadC(async (...a) => { hits++; return ghFetchStub(204)(...a); });
+    const kv = fakeKV();
+    assert.equal((await close(S, kv, [row("BHP", 41), row("CBA", 120)])).status, 202);
+    kv.store.delete("ratelimit:close:batch");                        // the 60 s cooldown expired
+    const again = await close(S, kv, [row("CBA", 121), row("BHP", 40)]);   // same set, re-marked
+    assert.equal(again.status, 429);
+    assert.match((await again.json()).message, /exact closes/);
+    kv.store.delete("ratelimit:close:batch");
+    assert.equal((await close(S, kv, [row("WES", 70)])).status, 202, "a different batch is not a repeat");
+    assert.equal(hits, 2);
+  });
+
+  await test("a refused dispatch refunds the repeat guard too, so the retry goes through", async () => {
+    let status = 401;
+    const S = loadC(async (...a) => ghFetchStub(status)(...a));
+    const kv = fakeKV();
+    assert.equal((await close(S, kv, [row("BHP", 41)])).status, 502);
+    assert.ok(!kv.store.has("ratelimit:close:last"));
+    status = 204;
+    assert.equal((await close(S, kv, [row("BHP", 41)])).status, 202);
+  });
+
+  suite("audit H2 — one home for the limiter numbers and the repo default");
+
+  await test("no endpoint hand-types a cap, a cooldown TTL or the repo default", () => {
+    for (const f of ["scan.js", "close.js", "heartbeat.js", "morning_plays.js"]) {
+      const code = SRC(f).split("\n").filter((l) => !/^\s*(\*|\/\*|\/\/)/.test(l)).join("\n");
+      assert.ok(!/FakeCurrency\/googy-boys-scanner/.test(code), `${f} retypes the repo default`);
+      assert.ok(!/expirationTtl:\s*(60|300|1500)\b/.test(code), `${f} retypes a cooldown TTL`);
+      assert.ok(!/const\s+(DAILY_CAP|CLOSE_DAILY_CAP|PRICE_BAND|HEAL_DAILY_CAP|HEAL_COOL_SEC)\s*=/.test(code),
+        `${f} re-declares a limiter constant`);
+      assert.ok(/from "\.\/_limits\.js"/.test(SRC(f)), `${f} no longer imports _limits.js`);
+    }
+    const L = SRC("_limits.js");
+    for (const [name, v] of [["SCAN_DAILY_CAP", 40], ["SCAN_COOLDOWN_SEC", 300], ["CLOSE_PRICE_BAND", 0.5],
+                             ["CLOSE_COOLDOWN_SEC", 60], ["HEAL_DAILY_CAP", 30], ["HEAL_COOL_SEC", 1500],
+                             ["MORNING_PLAYS_COOLDOWN_SEC", 300]]) {
+      assert.ok(new RegExp(`export const ${name} = ${String(v).replace(".", "\\.")};`).test(L), `${name} moved off ${v}`);
+    }
+    assert.ok(!/onRequest/.test(L), "a helper file must never become a routable endpoint");
+  });
+
+  suite("audit A8 — a refused dispatch's body is cancelled, never left open");
+
+  await test("non-204: body.cancel() is called; a body that cannot cancel does not break the refund", async () => {
+    let cancelled = 0;
+    const mk = (body) => loadModule("scan.js", { strip: [[/export const onRequestPost/, "globalThis.onRequestPost"]],
+      sandboxExtra: { fetch: async () => ({ status: 403, ok: false, headers: new Headers(), body }) } });
+    let refunded = 0;
+    const out = await mk({ cancel: async () => { cancelled++; } }).dispatchWorkflow({ token: "t", repo: "o/r",
+      workflow: "w.yml", ref: "main", inputs: {}, refund: async () => { refunded++; } });
+    assert.equal(out.status, 403);
+    assert.equal(cancelled, 1, "the refusal's body was left unread and open");
+    assert.equal(refunded, 1);
+    const out2 = await mk({ cancel: () => { throw new Error("locked"); } }).dispatchWorkflow({ token: "t",
+      repo: "o/r", workflow: "w.yml", ref: "main", inputs: {}, refund: async () => { refunded++; } });
+    assert.equal(out2.status, 403);
+    assert.equal(refunded, 2, "a body that cannot cancel must not turn into a network error");
+  });
+
+  suite("audit A10 — the trigger secret is compared in constant time");
+
+  await test("secretEquals: equal only when equal; empty never matches; no early exit on a prefix", () => {
+    const S = loadModule("scan.js", { strip: [[/export const onRequestPost/, "globalThis.onRequestPost"]] });
+    assert.equal(S.secretEquals("abc+/=", "abc+/="), true);
+    for (const [a, b] of [["abc", "abd"], ["abc", "ab"], ["ab", "abc"], ["", ""], [null, ""], ["x", ""], ["", "x"]]) {
+      assert.equal(S.secretEquals(a, b), false, JSON.stringify([a, b]));
+    }
+    const code = /export function secretEquals[\s\S]*?\n\}/.exec(SRC("_secrets.js"))[0];
+    assert.ok(!/return false|break;/.test(code), "an early exit leaks the length of a correct prefix");
+    assert.ok(!/console\./.test(SRC("_secrets.js")) && !/console\./.test(SRC("morning_plays.js")),
+      "nothing may log a secret or a presented key");
+  });
+
+  suite("audit A13 — every /api/* answer carries the transport-security headers");
+
+  const loadMw = () => {
+    const sandbox = { Response, Headers, Object, console };
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(STRIP_EXPORTS(SRC("_middleware.js")).replace(/const onRequest\s*=/, "globalThis.onRequest ="), sandbox);
+    return sandbox;
+  };
+
+  await test("nosniff, Referrer-Policy and HSTS are added; the Function's own headers and body survive", async () => {
+    const M = loadMw();
+    const res = await M.onRequest({ next: async () => new Response('{"ok":true}', { status: 429,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } }) });
+    assert.equal(res.status, 429);
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(res.headers.get("strict-transport-security"), "max-age=31536000; includeSubDomains");
+    assert.equal(res.headers.get("referrer-policy"), "no-referrer", "a header the Function set is left alone");
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await res.json(), { ok: true });
+  });
+
+  await test("an immutable-headers answer (a cache hit) is re-wrapped, not thrown on", async () => {
+    const M = loadMw();
+    const frozen = new Response("x", { status: 200 });
+    Object.defineProperty(frozen, "headers", { value: new Proxy(frozen.headers, {
+      get: (t, k) => (k === "set" ? () => { throw new TypeError("immutable"); } : (typeof t[k] === "function" ? t[k].bind(t) : t[k])),
+    }) });
+    const res = await M.onRequest({ next: async () => frozen });
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(await res.text(), "x");
+  });
+
+  await test("no script-src / default-src CSP rides on the API (it could break the site); same HSTS as _headers", () => {
+    const mw = SRC("_middleware.js").split("\n").filter((l) => !/^\s*(\*|\/\*|\/\/)/.test(l)).join("\n");
+    assert.ok(!/Content-Security-Policy/i.test(mw));
+    const hdr = fs.readFileSync(path.join(__dirname, "..", "public", "_headers"), "utf8");
+    assert.ok(hdr.includes("Strict-Transport-Security: max-age=31536000; includeSubDomains"));
+  });
+};
+
 // ── summary (sequential so the suite headers stay attached to their tests) ───
 (async () => {
   await scanTests();
   await secretTests();
   await tokenTests();
   await hbTests();
+  await auditTests();
   console.log(`\napi_guards.test.js: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

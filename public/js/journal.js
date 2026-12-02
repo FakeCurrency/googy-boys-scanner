@@ -25,7 +25,9 @@
 
   const GRADE_CLS = { "A+": "g-aplus", "A": "g-a", "B+": "g-b", "B": "g-b", "WATCH": "g-c", "C": "g-c" };
   const rcls = (r) => (r >= 0 ? "r-pos" : "r-neg");
-  const rfmt = (r) => (r == null || isNaN(r) ? "—" : (r >= 0 ? "+" : "") + (+r).toFixed(2) + "R");
+  // Rounded BEFORE the sign is chosen (audit F3, 2026-12-02): a -0.001R value
+  // printed "-0.00R". `|| 0` folds the -0 that rounding leaves into +0.
+  const rfmt = (r) => (r == null || isNaN(r) ? "—" : ((v) => (v >= 0 ? "+" : "") + v.toFixed(2) + "R")(+(+r).toFixed(2) || 0));
   // #81: bucket a realised-R into a colour-scale class. Wins run open-ended
   // (+3R happens); losses are capped near the -1R stop, so the scale is
   // asymmetric — deeper green the bigger the win, red past the full stop.
@@ -49,10 +51,47 @@
   const px   = (v) => {
     if (v == null || isNaN(v)) return "—";
     const n = +v, a = Math.abs(n);
-    const dp = a >= 10 ? 2 : a >= 1 ? 3 : a >= 0.01 ? 4 : 6;
+    // Under $1 the decimals follow the leading digit: four significant figures
+    // (audit F2, 2026-12-02). The old fixed 6 decimals cut a 0.0000091 crypto
+    // mark to 0.000009 and anything under 5e-7 to "0". Capped at 12 places.
+    const dp = a >= 10 ? 2 : a >= 1 ? 3
+      : a > 0 ? Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(a)))) : 2;
     return n.toLocaleString(undefined, { maximumFractionDigits: dp });
   };
   const round = (v, n) => +(+v).toFixed(n);
+
+  // FETCH TIMEOUTS (audit 2026-12-02). A request that never answers used to
+  // hold the page on "Loading…" for as long as the browser cared to wait.
+  // Every read and the one write on this page now give up after
+  // FETCH_TIMEOUT_MS, landing in the same error state a failed request does
+  // (and the 3-minute refresh retries the reads). AbortSignal.timeout where
+  // the browser has it, else an AbortController + setTimeout.
+  const FETCH_TIMEOUT_MS = 15000;
+  // A signal that aborts after `ms`: AbortSignal.timeout where the browser
+  // has it, else an AbortController + setTimeout (aborting a settled request
+  // is a no-op, so the fallback timer needs no clearing).
+  function timeoutSignal(ms) {
+    const t = ms || FETCH_TIMEOUT_MS;
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return AbortSignal.timeout(t);
+    if (typeof AbortController === "undefined") return undefined;
+    const ac = new AbortController();
+    setTimeout(() => ac.abort(), t);
+    return ac.signal;
+  }
+  function fetchT(url, opts, ms) {
+    return fetch(url, Object.assign({}, opts || {}, { signal: timeoutSignal(ms) }));
+  }
+  // The same cap on a promise this file does not own (nav.js's shared book
+  // read): it rejects with a `timeout` error the callers already handle.
+  function withTimeout(p, ms) {
+    const t = ms || FETCH_TIMEOUT_MS;
+    let id;
+    const cap = new Promise((_, rej) => {
+      id = setTimeout(() => { const e = new Error("timed out"); e.timeout = true; rej(e); }, t);
+    });
+    return Promise.race([p, cap]).finally(() => clearTimeout(id));
+  }
+  const isTimeoutErr = (e) => !!e && (e.timeout === true || e.name === "TimeoutError" || e.name === "AbortError");
 
   // SYMBOL → { grade, dir } from the live scans: the grade fallback for rows
   // that lack one, plus the direction flipChip compares against.
@@ -124,8 +163,8 @@
   // fallback for a page without the shared loader.
   const sharedRead = (kind, fresh) => {
     const VB = typeof window !== "undefined" ? window.VivekBook : null;
-    if (VB) return kind === "book" ? VB.get({ fresh }) : VB.rules({ fresh });
-    return fetch(kind === "book" ? "data/vivek_bot_book.json" : "data/bot_rules.json", { cache: "no-cache" })
+    if (VB) return withTimeout(kind === "book" ? VB.get({ fresh }) : VB.rules({ fresh }));
+    return fetchT(kind === "book" ? "data/vivek_bot_book.json" : "data/bot_rules.json", { cache: "no-cache" })
       .then((r) => {
         if (!r.ok) { const e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
         return r.json();
@@ -329,15 +368,31 @@
     ? t.realized_r * t.risk_usd * fxOf(t) : null);
   async function loadFx() {
     try {
-      const r = await fetch("data/fx.json", { cache: "no-cache" });
+      const r = await fetchT("data/fx.json", { cache: "no-cache" });
       if (r.ok) { const j = await r.json(); if (j && j.audusd > 0) FX_AUDUSD = +j.audusd; }
     } catch (_) { /* keep fallback */ }
   }
 
   // ── time helpers ──────────────────────────────────────────────────────────
   function openedMs(t) {
-    const ms = Date.parse(t.opened_at || `${t.entry_date || ""}T${t.entry_time || "10:00"}`);
-    return isNaN(ms) ? null : ms;
+    if (t.opened_at) { const at = Date.parse(t.opened_at); return isNaN(at) ? null : at; }
+    // Fallback for a row without opened_at (audit B29, 2026-12-02; every row
+    // carries it today): the entry date + time on the MARKET's own clock, not
+    // the viewer's -- `${date}T10:00` parsed in Melbourne put a NASDAQ entry
+    // 14-16 hours off. Wall time -> UTC via the zone's offset at that instant.
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(t.entry_date || ""));
+    const hm = /^(\d{1,2}):(\d{2})/.exec(String(t.entry_time || "10:00")) || [0, 10, 0];
+    if (!m) return null;
+    const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +hm[1], +hm[2]);
+    const tz = MARKET_TZ[t.market || t.asset_type] || "UTC";
+    try {
+      const p = {};
+      for (const x of new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23",
+        year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" })
+        .formatToParts(wall)) p[x.type] = +x.value;
+      const off = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - wall;
+      return wall - off;
+    } catch (_) { return wall; }
   }
   // A close carries a DATE, not a time: no closed row in the book records
   // when in the day it closed (exits[] is dates too). This used to parse
@@ -397,15 +452,19 @@
     const rs = ordered.map((t) => t.realized_r).filter((r) => r != null);
     const ds = ordered.map((t) => dollarsOf(t)).filter((v) => v != null);
     const wins = rs.filter((r) => r > 0).length;
-    // max drawdown on the cumulative $ curve
+    // Max drawdown on the cumulative R curve (audit B22, 2026-12-02). It used
+    // to walk the $ curve, which strings the ~$5,000, ~$2,500 and risk-% eras
+    // together and converts every historical ASX close at TODAY's AUD/USD.
+    // The project rule is "Compare R, not dollars": R is like-for-like across
+    // every resize, so the drawdown is measured, and labelled, in R.
     let cum = 0, peak = 0, dd = 0;
-    for (const v of ds) { cum += v; peak = Math.max(peak, cum); dd = Math.min(dd, cum - peak); }
+    for (const v of rs) { cum += v; peak = Math.max(peak, cum); dd = Math.min(dd, cum - peak); }
     return {
       n: closed.length, open: openN,
       totalR: rs.reduce((a, b) => a + b, 0),
       totalD: ds.reduce((a, b) => a + b, 0),
       win: rs.length ? (100 * wins / rs.length) : null,
-      maxDD: dd,
+      maxDDR: round(dd, 6),
     };
   }
   // Equity series ordered by exit time: cumulative R and cumulative $.
@@ -427,7 +486,8 @@
       cell("Total R", rfmt(s.totalR), rcls(s.totalR)) +
       cell("Win rate", s.win == null ? "—" : s.win.toFixed(0) + "%", "") +
       cell("Trades", `${s.n}<span class="stat-sub"> closed · ${s.open} open</span>`, "") +
-      cell("Max drawdown", dfmt(s.maxDD), s.maxDD < 0 ? "r-neg" : "");
+      cell(`<span title="Peak-to-trough of cumulative realised R, walked in exit order. In R, not dollars: position size changed across the book's sizing eras, so a $ drawdown would not be like-for-like.">Max drawdown (R)</span>`,
+        rfmt(s.maxDDR), s.maxDDR < 0 ? "r-neg" : "");
   }
 
   // Dual-line equity chart: cumulative $ (filled) + cumulative R (line), each
@@ -452,7 +512,7 @@
     const area = `${pad},${yD(0).toFixed(1)} ${lineD} ${xs(pts.length - 1).toFixed(1)},${yD(0).toFixed(1)}`;
     const endD = ds[ds.length - 1], endR = rs[rs.length - 1];
     // Softer, muted up/down colours + a fade-to-transparent gradient fill.
-    const col = endD >= 0 ? "#3fb784" : "#d07070";
+    const col = endD >= 0 ? "#10B981" : "#F43F5E";
     const gid = elId + "-g";
     const dated = pts.filter((p) => p.date);
     const dlabel = (s) => s ? new Date(s + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
@@ -462,10 +522,10 @@
       <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="${col}" stop-opacity="0.16"/><stop offset="1" stop-color="${col}" stop-opacity="0"/>
       </linearGradient></defs>
-      <line x1="0" y1="${yD(0).toFixed(1)}" x2="${w}" y2="${yD(0).toFixed(1)}" stroke="#222a38" stroke-width="1" stroke-dasharray="2 4"/>
+      <line x1="0" y1="${yD(0).toFixed(1)}" x2="${w}" y2="${yD(0).toFixed(1)}" stroke="#1E293B" stroke-width="1" stroke-dasharray="2 4"/>
       <polygon points="${area}" fill="url(#${gid})"/>
       <polyline points="${lineD}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>
-      <polyline points="${lineR}" fill="none" stroke="#7aa7e6" stroke-width="1.1" stroke-dasharray="4 5" opacity="0.5"/>
+      <polyline points="${lineR}" fill="none" stroke="#60A5FA" stroke-width="1.1" stroke-dasharray="4 5" opacity="0.5"/>
     </svg>
     <div class="jr-eqaxis"><span>${first}</span><span>${last}</span></div>
     <div class="jr-eqtags"><span class="${pcls(endD)}">${dfmt(endD)}</span><span class="lg-r">${rfmt(endR)}</span></div>`;
@@ -870,6 +930,17 @@
   // House rule (see byExit above): never sort the caller's array in place.
   // `state.bot.open` is the live book, and reordering it
   // would silently reorder every other surface that reads them.
+  // The house null-last comparator (audit B17, 2026-12-02; the owner's
+  // canonical form, shared verbatim with the deck): missing values -- null,
+  // undefined, NaN, "" -- sink to the BOTTOM in both directions.
+  const isMissingSortVal = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
+  function cmpNullLast(a, b, dir) {
+    const ma = isMissingSortVal(a), mb = isMissingSortVal(b);
+    if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
+    if (typeof a === "number" && typeof b === "number") return dir * (a - b);
+    return dir * String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+  }
+
   function sortedOpen(list, side) {
     const { key, dir } = openSort;
     const newestFirst = (a, b) => (openedMs(b) || 0) - (openedMs(a) || 0);
@@ -877,11 +948,8 @@
       const va = openSortValue(a, side, key), vb = openSortValue(b, side, key);
       // Unresolvable values sink to the BOTTOM in both directions. Flipping the
       // sort must never promote "we don't know" to the top of the table.
-      if (va == null && vb == null) return newestFirst(a, b);
-      if (va == null) return 1;
-      if (vb == null) return -1;
-      if (va === vb) return newestFirst(a, b);
-      return (va - vb) * dir;
+      // Ties (and two unknowns) fall back to newest-opened first.
+      return cmpNullLast(va, vb, dir) || newestFirst(a, b);
     });
   }
 
@@ -1002,9 +1070,11 @@
     // and is disabled, so a second click cannot race the first.
     const allHost = $("#" + side + "-close-all");
     if (allHost) {
-      allHost.innerHTML = closeAllBusy
-        ? `<button type="button" class="jr-close-all" disabled>Sending…</button>`
-        : closeAllControl(side, state[side].open);
+      allHost.innerHTML = closeAllBusy === "landing"
+        ? `<button type="button" class="jr-close-all" disabled title="The close run was queued. This unlocks once the published book no longer lists the rows it sent, or after ~16 minutes.">Landing…</button>`
+        : closeAllBusy
+          ? `<button type="button" class="jr-close-all" disabled>Sending…</button>`
+          : closeAllControl(side, state[side].open);
     }
     // The control lives inside the folded "Emergency close" section (owner,
     // 2026-10-14: "I'm no longer going to close anything by hand" —
@@ -1337,11 +1407,11 @@
     const x = cv.getContext("2d");
     x.scale(dpr, dpr);
     const r = t.realized_r, win = r > 0;
-    const col = win ? "#2fd07f" : r < 0 ? "#ff5b5b" : "#aab4c5";
+    const col = win ? "#34D399" : r < 0 ? "#FB7185" : "#94A3B8";
     // backdrop: near-black with a soft tinted glow from the result side
-    x.fillStyle = "#0b0f16"; x.fillRect(0, 0, W, H);
+    x.fillStyle = "#090B10"; x.fillRect(0, 0, W, H);
     const glow = x.createRadialGradient(W - 190, H / 2, 40, W - 190, H / 2, 430);
-    glow.addColorStop(0, win ? "rgba(47,208,127,0.16)" : r < 0 ? "rgba(255,91,91,0.14)" : "rgba(120,130,150,0.10)");
+    glow.addColorStop(0, win ? "rgba(52,211,153,0.16)" : r < 0 ? "rgba(251,113,133,0.14)" : "rgba(120,130,150,0.10)");
     glow.addColorStop(1, "rgba(0,0,0,0)");
     x.fillStyle = glow; x.fillRect(0, 0, W, H);
     x.strokeStyle = "rgba(110,125,150,0.28)"; x.lineWidth = 2;
@@ -1349,33 +1419,33 @@
     const mono = "'JetBrains Mono', ui-monospace, monospace";
     const sans = "Inter, system-ui, sans-serif";
     // header: brand + book + paper tag
-    x.fillStyle = "#5b6577"; x.font = `800 20px ${sans}`;
+    x.fillStyle = "#78889E"; x.font = `800 20px ${sans}`;
     x.fillText("VIVEK 5.0", 48, 62);
     x.font = `600 15px ${sans}`;
     x.fillText(`${side === "bot" ? "🤖 CLAUDE'S BOT" : "✏️ MANUAL BOOK"} · PAPER TRADE`, 158, 61);
     // symbol + direction + grade
     const sym = up(t.symbol);
-    x.fillStyle = "#e5e9f0"; x.font = `800 58px ${sans}`;
+    x.fillStyle = "#F1F5F9"; x.font = `800 58px ${sans}`;
     x.fillText(sym, 46, 148);
     const symW = x.measureText(sym).width;
     const dirShort = (t.direction || "long") === "short";
-    x.fillStyle = dirShort ? "#ff5b5b" : "#2fd07f"; x.font = `800 24px ${sans}`;
+    x.fillStyle = dirShort ? "#FB7185" : "#34D399"; x.font = `800 24px ${sans}`;
     x.fillText(dirShort ? "▼ SHORT" : "▲ LONG", 58 + symW, 146);
     const g = gradeOf(t);
-    if (g) { x.fillStyle = "#ffb020"; x.font = `700 22px ${mono}`; x.fillText(g, 62 + symW + (dirShort ? 118 : 108), 146); }
-    x.fillStyle = "#8b96a9"; x.font = `600 17px ${sans}`;
+    if (g) { x.fillStyle = "#FBBF24"; x.font = `700 22px ${mono}`; x.fillText(g, 62 + symW + (dirShort ? 118 : 108), 146); }
+    x.fillStyle = "#94A3B8"; x.font = `600 17px ${sans}`;
     x.fillText(`${(marketOf(t) || "").toUpperCase()}${t.entry_type ? " · " + String(t.entry_type_label || t.entry_type).toLowerCase() : ""}${t.timeframe ? " · " + (TF_NAME[t.timeframe] || t.timeframe) : ""}`, 48, 182);
     // entry → exit (magnitude-scaled precision — no float noise on the card)
     const exit = t.exit_price ?? t.exit;
     const fp = (v) => v == null || !isFinite(v) ? "—"
       : Math.abs(v) >= 100 ? (+v).toFixed(2) : Math.abs(v) >= 1 ? (+v).toFixed(3)
       : Math.abs(v) >= 0.01 ? (+v).toFixed(4) : (+v).toFixed(6);
-    x.fillStyle = "#aab4c5"; x.font = `600 21px ${mono}`;
+    x.fillStyle = "#94A3B8"; x.font = `600 21px ${mono}`;
     x.fillText(`${fp(t.entry)}  →  ${fp(exit)}`, 48, 262);
-    x.fillStyle = "#5b6577"; x.font = `600 15px ${sans}`;
+    x.fillStyle = "#78889E"; x.font = `600 15px ${sans}`;
     x.fillText("entry → exit", 48, 288);
     // dates + duration + reason
-    x.fillStyle = "#8b96a9"; x.font = `600 16px ${mono}`;
+    x.fillStyle = "#94A3B8"; x.font = `600 16px ${mono}`;
     x.fillText(`${stamp(openedMs(t))} → ${closeStamp(t)}  ·  ${holdText(t)}  ·  ${t.exit_reason || "manual"}`, 48, 344);
     // the hero number: realised R (+ $ underneath when known)
     x.textAlign = "right";
@@ -1386,7 +1456,7 @@
     x.textAlign = "left";
     // footer rule + caption
     x.strokeStyle = "rgba(110,125,150,0.22)"; x.beginPath(); x.moveTo(48, H - 92); x.lineTo(W - 48, H - 92); x.stroke();
-    x.fillStyle = "#5b6577"; x.font = `600 14px ${sans}`;
+    x.fillStyle = "#78889E"; x.font = `600 14px ${sans}`;
     x.fillText("Three-lens 200-SMA scanner · paper journal — every trade logged, wins and losses alike.", 48, H - 58);
     cv.toBlob(async (blob) => {
       if (!blob) return;
@@ -1552,10 +1622,12 @@
     if (TIDE) { host.insertAdjacentHTML("beforebegin", tideHTML(TIDE, (state.bot || {}).open)); return; }
     if (TIDE_REQ) return;
     TIDE_REQ = true;
-    fetch("data/book_stress.json", { cache: "no-cache" })
+    fetchT("data/book_stress.json", { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (j) { TIDE = j; renderTide(); } })
-      .catch(() => {});         // absent artefact -> no line, never an error
+      // absent artefact -> no line, never an error. A network failure or a
+      // timeout is not "absent": the next render may ask again.
+      .catch(() => { TIDE_REQ = false; });
   }
 
   function w3Line(d) {
@@ -2492,7 +2564,7 @@
       state.bot = splitBot(await sharedRead("book", fresh));
       botLoadErr = null;   // cleared only by a load that actually succeeded
     } catch (e) {
-      botLoadErr = e && e.status ? `HTTP ${e.status}` : "unreachable";
+      botLoadErr = e && e.status ? `HTTP ${e.status}` : isTimeoutErr(e) ? "timed out" : "unreachable";
     } finally {
       botTried = true;
     }
@@ -2509,7 +2581,7 @@
     const markets = ["asx", "nasdaq", "crypto"];
     await Promise.all(markets.map(async (mkt) => {
       try {
-        const r = await fetch(`data/${mkt}_prices.json`, { cache: "no-cache" });
+        const r = await fetchT(`data/${mkt}_prices.json`, { cache: "no-cache" });
         if (!r.ok) return;
         const j = await r.json();
         const rows = j.rows || {};
@@ -2562,7 +2634,39 @@
   // was 30), so a FULL book closes in one run. tests/test_close_ceiling_parity.py
   // pins it to close.js, vivek_run CLOSE_BATCH_MAX and config.
   const CLOSE_ALL_MAX = 60;
+  // false | "sending" (the POST is out) | "landing" (accepted; waiting for the
+  // published book to drop the rows). Truthy = the button stays locked.
   let closeAllBusy = false;
+  // AUDIT R13 (2026-12-02): the lock used to lift on the 202, while the book
+  // still listed every row, so a second Close-all a minute later dispatched a
+  // second run that failed red ("no open position matches"). The lock now
+  // holds until the published book no longer lists any row that was sent, or
+  // the window below passes -- the stalled strip's window, sized for a close
+  // queued behind a ~13-minute scan in the `scan` mutex.
+  const CLOSE_ALL_POLL_MS = 15000, CLOSE_ALL_POLL_TRIES = 64;   // 16 min
+
+  // Poll the book until none of `sent` ("market:SYMBOL") is still open, or the
+  // window runs out; then unlock. Each poll is a real refresh (loadBot fresh)
+  // that repaints the page, so the rows visibly leave as the run lands.
+  function watchCloseAll(sent) {
+    let tries = 0;
+    const stillOpen = () => (state.bot.open || []).some((p) =>
+      sent.has(String(p.market || "").toLowerCase() + ":" + String(p.symbol || "").toUpperCase()));
+    const release = () => { closeAllBusy = false; paintOpen("bot"); };
+    const tick = () => {
+      tries += 1;
+      Promise.resolve()
+        .then(() => loadBot(true))
+        .then(() => { renderAll(); })
+        .catch(() => {})
+        .then(() => {
+          if (!stillOpen()) return release();
+          if (tries >= CLOSE_ALL_POLL_TRIES) return release();
+          setTimeout(tick, CLOSE_ALL_POLL_MS);
+        });
+    };
+    setTimeout(tick, CLOSE_ALL_POLL_MS);
+  }
 
   // A bot row's honest close price: its OWN last_mark. Same fail-closed test as
   // stalled.js's closePrice — no finite positive mark means no close, not a guess.
@@ -2607,8 +2711,13 @@
                  `They are queued as ONE workflow run. Each books at its own last mark — the price the Open R beside it is computed from.\n\n` +
                  `This writes the bot book, which is the real track record, and cannot be undone from this page.${skipNote}`)) return;
     if (closeAllBusy) return;
-    closeAllBusy = true;
+    closeAllBusy = "sending";
     paintOpen("bot");
+    const sent = new Set(entries.map((e) =>
+      String(e.market || "").toLowerCase() + ":" + String(e.symbol || "").toUpperCase()));
+    // The lock outlives this chain only on an ACCEPTED (or possibly accepted)
+    // dispatch; every refusal unlocks at once so the fix can be retried.
+    let landing = false;
     // The chain is RETURNED, not fired and forgotten: the click handler ignores
     // it, but a caller that wants to know when the dispatch settled (the tests
     // do) must be able to await it.
@@ -2616,15 +2725,30 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ journal_type: "bot", closes: entries }),
+      signal: timeoutSignal(),
     })
       .then((r) => r.json().catch(() => ({})).then((b) => ({ ok: r.ok, b })))
       .then(({ ok, b }) => {
+        if (ok) landing = true;
         alert(ok
-          ? `${entries.length} closes queued as one run. The book updates when that run lands — check Claude's open positions again in a minute or two.`
+          ? `${entries.length} closes queued as one run. The book updates when that run lands — the button stays locked until it does (up to ~16 minutes behind a scan).`
           : `The close was NOT queued.\n\n${(b && b.message) || "Unknown error."}`);
       })
-      .catch(() => alert("The close was NOT queued — the request could not reach the server."))
-      .finally(() => { closeAllBusy = false; paintOpen("bot"); });
+      .catch((e) => {
+        // A timed-out POST may still have reached the dispatcher, so it is
+        // watched like an accepted one rather than unlocked for a second send.
+        if (isTimeoutErr(e)) {
+          landing = true;
+          alert("No answer from the server in time — the close MAY have been queued. " +
+                "The button stays locked while the book is watched; check Claude's open positions before trying again.");
+          return;
+        }
+        alert("The close was NOT queued — the request could not reach the server.");
+      })
+      .finally(() => {
+        if (landing) { closeAllBusy = "landing"; paintOpen("bot"); watchCloseAll(sent); return; }
+        closeAllBusy = false; paintOpen("bot");
+      });
   }
 
 

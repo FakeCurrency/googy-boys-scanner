@@ -87,7 +87,11 @@ vm.runInContext(
   // paintOpen is the DOM half and is stubbed; everything that
   // DECIDES an order is real code lifted out of the shipped file.
   + slice("const scanPrice = new Map()", ";\n") + "\n"
+  + slice("const MARKET_TZ =", ";\n") + "\n"
   + slice("function openedMs(t) {", "\n  }") + "\n"
+  + slice("const isMissingSortVal = (v) =>", ";\n") + "\n"
+  + slice("function cmpNullLast(a, b, dir) {", "\n  }") + "\n"
+  + slice("const rfmt = (r) =>", ";\n") + "\n"
   + slice("const OPEN_SORT_KEYS =", ";\n") + "\n"
   + slice("const OPEN_SORT_FIRST =", ";\n") + "\n"
   + slice("let openSort = {", ";") + "\n"
@@ -97,7 +101,8 @@ vm.runInContext(
   + "let painted = [];\n"
   + "function paintOpen(side) { painted.push(side); }\n"
   + slice("function setOpenSort(key) {", "\n  }") + "\n"
-  + "this.stats = stats; this.byExit = byExit;"
+  + "this.stats = stats; this.byExit = byExit; this.openedMs = openedMs;"
+  + "this.cmpNullLast = cmpNullLast; this.rfmt = rfmt;"
   + "this.bumpGen = () => { RULES_GEN++; }; this.gen = () => RULES_GEN;"
   + "this.openMetric = openMetric; this.sortedOpen = sortedOpen;"
   + "this.setOpenSort = setOpenSort; this.scanPrice = scanPrice;"
@@ -105,7 +110,7 @@ vm.runInContext(
   + "this.resetSort = () => { openSort = { key: 'opened', dir: -1 }; painted = []; };"
   + "this.painted = () => painted.slice();",
   ctx);
-const { stats, byExit } = ctx;
+const { stats, byExit, openedMs, cmpNullLast, rfmt } = ctx;
 const { openMetric, sortedOpen, setOpenSort, scanPrice, sortState, resetSort, painted } = ctx;
 
 // CODE-only view of the source. A substring ban that reads its own explanatory
@@ -146,14 +151,31 @@ const WIN_FIRST = [tr("a", +5, "2026-07-01"), tr("b", -3, "2026-07-02"), tr("c",
 
 test("the same set in a different store order gives the same drawdown", () => {
   const shuffled = [WIN_FIRST[2], WIN_FIRST[0], WIN_FIRST[1]];
-  assert.equal(stats(WIN_FIRST, 0).maxDD, stats(shuffled, 0).maxDD);
+  // maxDDR (B22): the $ maxDD is gone, and comparing two undefineds pinned nothing.
+  assert.equal(stats(WIN_FIRST, 0).maxDDR, stats(shuffled, 0).maxDDR);
+  // A store-order walk of the shuffled array reads -3R; exit order reads -4R.
+  assert.equal(stats(shuffled, 0).maxDDR, -4);
 });
 
-test("and that drawdown is the real one: peak +$500, trough +$100, so -$400", () => {
-  // Walked in store order, the shuffled array reads -1, +5, -3 → peak 400,
-  // trough -100 at the start, and reports a drawdown of -$300. Neither number
-  // is absurd, which is why nobody caught it.
-  assert.equal(stats(WIN_FIRST, 0).maxDD, -400);
+test("and that drawdown is the real one: peak +5R, trough +1R, so -4R", () => {
+  // Walked in store order, the shuffled array reads -1, +5, -3 → peak 4,
+  // trough -1 at the start, and reports a drawdown of -3R. Neither number
+  // is absurd, which is why nobody caught it. (In R since audit B22.)
+  assert.equal(stats(WIN_FIRST, 0).maxDDR, -4);
+});
+
+test("B22: the drawdown is in R, so a sizing era change cannot move it", () => {
+  // Same R path, one leg at 9x the dollars at risk (the ~$5,000 era beside
+  // the ~$2,500 one, or an ASX row at today's FX): the $ curve's drawdown
+  // moves, the R curve's does not. "Compare R, not dollars".
+  const big = [tr("a", +5, "2026-07-01"), Object.assign(tr("b", -3, "2026-07-02"), { risk_usd: 900 }),
+               tr("c", -1, "2026-07-03")];
+  assert.equal(stats(big, 0).maxDDR, -4);
+  assert.ok(!("maxDD" in stats(big, 0)), "a $ drawdown is back on stats()");
+  // The card prints it as R and says so.
+  assert.ok(/Max drawdown \(R\)/.test(SRC), "the card no longer labels the drawdown as R");
+  assert.ok(/rfmt\(s\.maxDDR\)/.test(SRC), "the card no longer prints the R drawdown");
+  assert.ok(!/dfmt\(s\.maxDD\)/.test(SRC), "the card prints a $ drawdown again");
 });
 
 test("byExit does not mutate the caller's array", () => {
@@ -168,7 +190,7 @@ test("byExit does not mutate the caller's array", () => {
 test("rows with an unparseable exit date sort as 0 rather than throwing", () => {
   const messy = [tr("x", -2, "not-a-date"), tr("y", +1, "2026-07-02")];
   const s = stats(messy, 0);
-  assert.ok(Number.isFinite(s.maxDD));
+  assert.ok(Number.isFinite(s.maxDDR));
   assert.ok(Number.isFinite(s.totalD));
 });
 
@@ -365,6 +387,58 @@ test("sortedOpen does not mutate the caller's array", () => {
   setOpenSort("usd");
   sortedOpen(b, "me");
   assert.equal(ids(b), before);
+});
+
+test("B17: NaN and blank values sink too, in BOTH directions (cmpNullLast)", () => {
+  const vals = [3, NaN, null, -1, "", undefined, 7, Infinity];
+  const asc = vals.slice().sort((a, b) => cmpNullLast(a, b, 1));
+  const desc = vals.slice().sort((a, b) => cmpNullLast(a, b, -1));
+  assert.deepEqual(asc.slice(0, 3), [-1, 3, 7]);
+  assert.deepEqual(desc.slice(0, 3), [7, 3, -1]);
+  for (const v of [asc, desc]) assert.ok(v.slice(3).every((x) => x == null || x === "" || !Number.isFinite(x)));
+  // Strings compare naturally, case-insensitively.
+  assert.equal(["b10", "B9", "a"].sort((a, b) => cmpNullLast(a, b, 1)).join(","), "a,B9,b10");
+  // sortedOpen goes through it (no hand-rolled null checks left).
+  const body = SRC.slice(SRC.indexOf("function sortedOpen(list, side) {"));
+  assert.ok(/return cmpNullLast\(va, vb, dir\) \|\| newestFirst\(a, b\);/.test(body.slice(0, 800)));
+});
+
+suite("audit 2026-12-02 — openedMs fallback (B29) and rfmt (F3)");
+
+test("B29: a row without opened_at is placed on its MARKET's clock, not the viewer's", () => {
+  // 10:00 New York on 20 Nov 2026 (EST) is 15:00 UTC, in any viewer's zone.
+  assert.equal(new Date(openedMs({ market: "nasdaq", entry_date: "2026-11-20" })).toISOString(),
+    "2026-11-20T15:00:00.000Z");
+  assert.equal(new Date(openedMs({ market: "asx", entry_date: "2026-07-20", entry_time: "15:30" })).toISOString(),
+    "2026-07-20T05:30:00.000Z");
+  assert.equal(new Date(openedMs({ market: "crypto", entry_date: "2026-07-20" })).toISOString(),
+    "2026-07-20T10:00:00.000Z");
+  assert.equal(openedMs({ opened_at: "2026-07-01T00:00:00Z" }), Date.parse("2026-07-01T00:00:00Z"));
+  assert.equal(openedMs({}), null);
+  assert.equal(openedMs({ opened_at: "garbage" }), null);
+});
+
+test("F3: rfmt never prints -0.00R", () => {
+  assert.equal(rfmt(-0.001), "+0.00R");
+  assert.equal(rfmt(-0.004999), "+0.00R");
+  assert.equal(rfmt(-0.006), "-0.01R");
+  assert.equal(rfmt(0.004), "+0.00R");
+  assert.equal(rfmt(-1.234), "-1.23R");
+  assert.equal(rfmt(null), "—");
+  assert.equal(rfmt(NaN), "—");
+});
+
+test("every fetch on the page is timeout-capped (audit 2026-12-02)", () => {
+  const code = CODE.replace(/function timeoutSignal\(ms\) \{[\s\S]*?\n  \}/, "")
+    .replace(/function fetchT\(url, opts, ms\) \{[\s\S]*?\n  \}/, "");
+  const bare = code.match(/\bfetch\(/g) || [];
+  assert.equal(bare.length, 1, "a bare fetch( outside the helpers: " + bare.length);
+  assert.ok(/fetch\("\/api\/close", \{[\s\S]{0,300}?signal: timeoutSignal\(\)/.test(SRC),
+    "the /api/close POST carries no timeout signal");
+  assert.ok(/withTimeout\(kind === "book" \? VB\.get/.test(SRC), "the shared book read is uncapped");
+  assert.ok(/const FETCH_TIMEOUT_MS = 1[2-5]000;/.test(SRC));
+  assert.ok(/AbortSignal\.timeout/.test(SRC) && /new AbortController\(\)/.test(SRC), "no fallback timer");
+  assert.ok(/isTimeoutErr\(e\) \? "timed out" : "unreachable"/.test(SRC), "a timed-out book load is not named");
 });
 
 suite("open sort — the toggle");
@@ -1153,7 +1227,14 @@ test("prices are formatted by MAGNITUDE, not at six decimals", () => {
   assert.strictEqual(px(21.934136), "21.93", "a stop is a price, not a float dump");
   assert.strictEqual(px(1.455), "1.455", "a $1.45 ASX name keeps tenths of a cent");
   assert.strictEqual(px(0.029), "0.029", "sub-dollar names keep their resolution");
-  assert.strictEqual(px(0.00001234), "0.000012", "a micro-cap still gets its tail");
+  // Audit F2 (2026-12-02): under $1, four significant figures. The old fixed
+  // six decimals cut 0.00001234 to 0.000012 and anything under 5e-7 to "0".
+  assert.strictEqual(px(0.00001234), "0.00001234", "a micro-cap keeps four significant figures");
+  assert.strictEqual(px(0.0000091), "0.0000091");
+  assert.strictEqual(px(4e-7), "0.0000004", "never rounds a live crypto mark to 0");
+  assert.strictEqual(px(0.1234567), "0.1235");
+  assert.strictEqual(px(0), "0");
+  assert.ok(!/e/i.test(px(1.5e-11)), "no exponent: " + px(1.5e-11));
   assert.strictEqual(px(null), "—");
   assert.strictEqual(px(NaN), "—");
 });
@@ -1633,6 +1714,7 @@ vm.runInContext(
   + "const SLIPPAGE_BPS   = { asx: 5, nasdaq: 4, crypto: 8, default: 5 };\n"
   + "let RULES = {};\n"
   + "const fetch = async () => ({ ok: true, json: async () => RULES });\n"
+  + slice("const FETCH_TIMEOUT_MS =", "e.name === \"AbortError\");") + "\n"
   + slice("const sharedRead = (kind, fresh) =>", "\n  };") + "\n"
   + slice("const cellsOf = (ec) =>", "\n  };") + "\n"
   + slice("const MECHANICAL_EXITS =", "];\n") + "\n"

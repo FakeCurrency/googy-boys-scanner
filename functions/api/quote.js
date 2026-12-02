@@ -19,6 +19,10 @@ import { overPxLimit, cacheMatch, cachePut } from "./_relay_guard.js";
 // throttling us. Errors are never cached. The per-IP guard is in-memory —
 // zero KV operations on this hot path (the old KV counter burned the daily
 // write quota by itself).
+// ONE DEADLINE (audit A6): Binance (2 hosts x 6 s) then Yahoo (2 hosts x 9 s)
+// could hold a quote ~30 s; the whole request now gets QUOTE_BUDGET_MS.
+const QUOTE_BUDGET_MS = 15000;
+
 const json = (status, body) =>
   new Response(JSON.stringify(body), {
     status,
@@ -39,7 +43,9 @@ export async function onRequestGet(ctx) {
     return json(400, { error: "Invalid symbol" });
   }
 
-  const hit = await cacheMatch(ctx.request);
+  // The edge-cache key: the params this handler acts on (audit A7).
+  const cacheFields = { sym, src: prefer };
+  const hit = await cacheMatch(ctx.request, cacheFields);
   if (hit) return hit;
 
   if (overPxLimit(ctx.request)) {
@@ -47,20 +53,21 @@ export async function onRequestGet(ctx) {
   }
 
   const now = Math.floor(Date.now() / 1000);
+  const deadline = Date.now() + QUOTE_BUDGET_MS;
 
   // Crypto: Binance first when enabled (keyless, real-time), Yahoo as a backstop.
   const crypto = isCryptoSymbol(sym);
   if (crypto && prefer !== "yahoo" && serverBinance(ctx.env)) {
-    const px = await fetchBinancePrice(sym);
+    const px = await fetchBinancePrice(sym, 6000, deadline);
     if (px != null) {
-      return cachePut(ctx, json(200, { price: px, currency: "USD", time: now, source: "binance" }));
+      return cachePut(ctx, json(200, { price: px, currency: "USD", time: now, source: "binance" }), cacheFields);
     }
   }
 
   // Stocks / commodities (and crypto fallback): Yahoo across both hosts. Crypto
   // must use "<base>-USD" so a bare base can't resolve to a same-named equity.
   try {
-    const result = await fetchYahooChart(crypto ? yahooCryptoSymbol(sym) : sym, { interval: "1m", range: "1d" });
+    const result = await fetchYahooChart(crypto ? yahooCryptoSymbol(sym) : sym, { interval: "1m", range: "1d", deadline });
     const meta = result?.meta;
     if (!meta) return json(502, { error: "No data returned for " + sym });
     const price = meta.regularMarketPrice ?? meta.previousClose ?? null;
@@ -70,7 +77,7 @@ export async function onRequestGet(ctx) {
       currency: meta.currency ?? "USD",
       time: meta.regularMarketTime ?? now,
       source: "yahoo",
-    }));
+    }), cacheFields);
   } catch (err) {
     return json(502, { error: "Upstream failed: " + String(err && err.message ? err.message : err) });
   }

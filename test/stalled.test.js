@@ -62,7 +62,7 @@ const NAMES = ["esc", "stalledRows", "daysBetween", "bookDay", "framing", "isAsx
 const body = NAMES.map(sliceConst).join("\n") +
   `\nreturn { ${NAMES.join(", ")} };`;
 const { esc, stalledRows, daysBetween, bookDay, framing, summarize, fmtR, riskClause, slotsClause,
-        closePrice, fmtPx, rowHTML, pickHTML } = new Function(body)();
+        closePrice, fmtPx, closeCell, rowHTML, pickHTML } = new Function(body)();
 
 // CODE-only view of the shipped file. Every ban below asks whether stalled.js
 // DOES something, and a plain substring cannot answer that here: the reasoning
@@ -269,6 +269,53 @@ test("the framing never claims an action was or will be taken by this surface", 
   }
 });
 
+// ── audit 2026-12-02: H5 currency, F2 sub-cent precision, F3 no "-0.00R" ────
+suite("audit 2026-12-02 — the close tooltip's currency and precision");
+
+test("H5: an ASX mark is A$, every other market US$ (the riskClause split)", () => {
+  assert.equal(fmtPx(19.335, "asx"), "A$19.34");
+  assert.equal(fmtPx(19.335, "ASX"), "A$19.34");
+  assert.equal(fmtPx(210.25, "nasdaq"), "US$210.25");
+  assert.equal(fmtPx(0.5, "crypto"), "US$0.5000");
+  const asx = closeCell(row({ symbol: "FPH", market: "asx", last_mark: 33.5 }));
+  assert.ok(asx.includes("A$33.50"), asx);
+  const us = closeCell(row({ last_mark: 33.5 }));
+  assert.ok(us.includes("US$33.50") && !us.includes("A$"), us);
+  // The re-armed title (releaseHolds) passes the row's own market too.
+  assert.ok(/tipFor\(b\.dataset\.sym, parseFloat\(b\.dataset\.px\), b\.dataset\.mkt\)/.test(SRC),
+    "releaseHolds rebuilds the tooltip without the row's market");
+});
+
+test("F2: a sub-cent crypto mark keeps four significant figures", () => {
+  assert.equal(fmtPx(0.0000091, "crypto"), "US$0.000009100");
+  assert.equal(fmtPx(0.0012345, "crypto"), "US$0.001234");
+  assert.ok(!/e/i.test(fmtPx(3.2e-9, "crypto")));
+});
+
+test("F3: a value that rounds to zero is never printed -0.00R", () => {
+  assert.equal(fmtR(-0.001), "+0.00R");
+  assert.equal(fmtR(-0.004999), "+0.00R");
+  assert.equal(fmtR(-0.005), "-0.01R");
+  assert.equal(fmtR(0), "+0.00R");
+  assert.equal(fmtR(1.236), "+1.24R");
+});
+
+test("every network call is timeout-capped (audit 2026-12-02)", () => {
+  const code = CODE.replace(/const fetchT = .*\n/, "");
+  // The one bare fetch( left is the POST, and it carries the timeout signal.
+  const bare = code.match(/\bfetch\(/g) || [];
+  assert.equal(bare.length, 1, "a bare fetch( outside the fetchT helper");
+  assert.ok(/fetch\("\/api\/close", \{[\s\S]{0,400}?signal: timeoutSignal\(\)/.test(SRC),
+    "the /api/close POST carries no timeout signal");
+  assert.ok(/AbortSignal\.timeout/.test(SRC) && /new AbortController\(\)/.test(SRC),
+    "fetchT lost its timeout or its fallback");
+  assert.ok(/withTimeout\(VB\.get\(/.test(SRC) && /withTimeout\(VB\.rules\(\)\)/.test(SRC),
+    "the shared book/rules reads are uncapped");
+  // A timed-out POST may have landed: it is watched, never re-armed.
+  assert.ok(/if \(isTimeoutErr\(err\)\) \{[\s\S]{0,400}?watchLanding\(host\)/.test(SRC),
+    "a timed-out close no longer goes to the landing watch");
+});
+
 // ── 4. the ONE write path, and its guards ────────────────────────────────────
 // This surface shipped read-only and no longer is (owner-ruled 2026-08-07): a
 // Close button per row. What did NOT change is who decides — nothing in this
@@ -405,8 +452,8 @@ test("the price is the row's own last_mark, and no mark means no close", () => {
 
 test("the numbers the owner reads before confirming come from the rows themselves", () => {
   // Sub-dollar names need the extra places or a crypto mark reads as $0.00.
-  assert.equal(fmtPx(19.335), "$19.34");
-  assert.equal(fmtPx(0.33367), "$0.3337");
+  assert.equal(fmtPx(19.335), "US$19.34");
+  assert.equal(fmtPx(0.33367), "US$0.3337");
   // The bar's combined R is read back from the RENDERED cells, so the confirm
   // can never disagree with the column sitting beside it.
   assert.ok(/\.st-r/.test(SRC) && /pickedR/.test(SRC),

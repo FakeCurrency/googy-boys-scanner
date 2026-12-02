@@ -27,6 +27,33 @@
   // "23h ago · 12:59 pm", and the time would drop onto a third line.
   // UI100 #93 (2026-10-20): the row is one line now, and on a phone only the
   // clock time shows (.al-rel hides the relative part at <= 560px).
+  // CANONICAL NULL-LAST SORT (owner spec, audit 2026-12-02): a missing value
+  // (null, undefined, NaN, "") sorts LAST in both directions; the direction
+  // is an argument, never sort-then-reverse.
+  const isMissingSortVal = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
+  function cmpNullLast(a, b, dir) {
+    const ma = isMissingSortVal(a), mb = isMissingSortVal(b);
+    if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
+    if (typeof a === "number" && typeof b === "number") return dir * (a - b);
+    return dir * String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+  }
+
+  // S8 (audit 2026-12-02): a hung connection becomes a rejection after this
+  // long, so the page reaches its "Tap to retry" state instead of sitting on
+  // "Loading…" until the OS gives up. This page has no PM.fetchTimeout.
+  const FETCH_TIMEOUT_MS = 15000;
+  function fetchT(url, opts) {
+    const o = Object.assign({}, opts || {});
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      o.signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+    } else if (typeof AbortController === "function") {
+      const c = new AbortController();
+      o.signal = c.signal;
+      setTimeout(() => { try { c.abort(); } catch (_) { /* settled */ } }, FETCH_TIMEOUT_MS);
+    }
+    return fetch(url, o);
+  }
+
   const relTime = (iso) => {
     const t = Date.parse(iso || ""); if (!isFinite(t)) return "";
     const s = Math.max(0, (Date.now() - t) / 1000);
@@ -63,7 +90,7 @@
       `<span class="pm-conf${triple ? " pm-conf-3" : ""}">${triple ? "🎯" : "⨂"} ${esc(e.count)}</span>` +
       `<span class="pm-sector">${esc(String(e.market).toUpperCase())}</span>` +
       (lenses && lenses !== IMPLIED_LENSES ? `<span class="al-lenses">${esc(lenses)}</span>` : "") +
-      `<span class="al-time" title="${esc(melbTime(e.date))} · UTC ${esc(String(e.date).slice(11, 16))}">` +
+      `<span class="al-time" data-iso="${esc(e.date)}" title="${esc(melbTime(e.date))} · UTC ${esc(String(e.date).slice(11, 16))}">` +
         (relTime(e.date) && melbClock(e.date)
           ? `<span class="al-rel">${esc(relTime(e.date))} · </span>${esc(melbClock(e.date))}`
           : esc(relTime(e.date) || melbClock(e.date))) + `</span>` +
@@ -137,7 +164,7 @@
       list.innerHTML = '<div class="pm-empty"><button type="button" class="pm-chip" ' +
         'id="al-retry">Tap to retry</button></div>';
       const retry = document.getElementById("al-retry");
-      if (retry) retry.addEventListener("click", () => location.reload());
+      if (retry) retry.addEventListener("click", () => { retry.disabled = true; loadHistory(); });
       return;
     }
     const q = state.q.trim().toUpperCase();
@@ -189,20 +216,25 @@
   const search = document.getElementById("al-search");
   if (search) search.addEventListener("input", () => { state.q = search.value || ""; render(); });
 
-  fetch("data/phasemap/alert_history.json", { cache: "no-cache" })
-    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-    .then((j) => {
-      state.entries = (j && j.entries) || [];
-      render();
-      // UI100 review (2026-10-20): no NEW dot reads this any more (UI100 #93);
-      // it stays because app.js's PRIOR_USE_KEYS counts it as proof this
-      // browser has used the site before (it gates the first-visit tour).
-      try { localStorage.setItem("gbs:alerts-seen", String(Date.now())); } catch (_) {}
-    })
-    .catch(() => {
-      state.failed = true;
-      render();
-    });
+  function loadHistory() {
+    fetchT("data/phasemap/alert_history.json", { cache: "no-cache" })
+      .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then((j) => {
+        state.failed = false;
+        state.entries = (j && j.entries) || [];
+        render();
+        // UI100 review (2026-10-20): no NEW dot reads this any more (UI100 #93);
+        // it stays because app.js's PRIOR_USE_KEYS counts it as proof this
+        // browser has used the site before (it gates the first-visit tour).
+        try { localStorage.setItem("gbs:alerts-seen", String(Date.now())); } catch (_) {}
+      }, () => {
+        // the FETCH AND THE PARSE only: a render fault is not a connection
+        // problem, and surfaces as an unhandled rejection instead
+        state.failed = true;
+        render();
+      });
+  }
+  loadHistory();
 
   // ── Fix-10 #2: YOUR price-alert lines, managed here ───────────────────────
   // Every ⏰ one-shot alert set with the chart's 🔔 tool (gbs:palerts:*), in
@@ -217,6 +249,21 @@
     if (v == null || !isFinite(v)) return "—";
     const a = Math.abs(v);
     return a >= 100 ? (+v).toFixed(2) : a >= 1 ? (+v).toFixed(3) : a >= 0.01 ? (+v).toFixed(4) : (+v).toFixed(6);
+  }
+  function paAgo(t) {
+    if (!t) return "";
+    const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+    return m < 60 ? `${m}m ago` : m < 2880 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+  }
+  // B28 (audit 2026-12-02): the side an alert waits on, read off the price it
+  // was set at (`ref`). An alert saved before any price had loaded has no
+  // ref, and the chart then fires it on a cross EITHER way (its first live
+  // tick becomes the reference); it used to be listed as "crosses below".
+  function paWaitLabel(a) {
+    const ref = a && typeof a.ref === "number" && isFinite(a.ref) ? a.ref : null;
+    const p = a && typeof a.p === "number" && isFinite(a.p) ? a.p : null;
+    if (ref == null || p == null || ref === p) return "↕ crosses either way";
+    return ref < p ? "▲ crosses above" : "▼ crosses below";
   }
   function renderPriceAlerts() {
     let host = document.getElementById("pa-manager");
@@ -253,29 +300,39 @@
       }
     } catch (_) {}
     if (!rows.length) { host.hidden = true; return; }
-    rows.sort((x, y) => x.market.localeCompare(y.market) || x.sym.localeCompare(y.sym) || x.a.p - y.a.p);
+    rows.sort((x, y) => x.market.localeCompare(y.market) || x.sym.localeCompare(y.sym) ||
+      cmpNullLast(x.a && x.a.p, y.a && y.a.p, 1));
     const MKT = { asx: "ASX", nasdaq: "NASDAQ", crypto: "CRYPTO", scalp: "SCALP" };
-    const ago = (t) => {
-      if (!t) return "";
-      const m = Math.max(0, Math.round((Date.now() - t) / 60000));
-      return m < 60 ? `${m}m ago` : m < 2880 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
-    };
     host.hidden = false;
     host.innerHTML =
       `<div class="pa-mg-hd">⏰ Your price-alert lines <b>${rows.length}</b>` +
       `<span class="pa-mg-sub">set with the 🔔 tool on any chart · one-shot — they fire on the chart and on every scan, then clear</span></div>` +
       `<div class="pa-mg-rows">` +
       rows.map((r) => {
-        const waitUp = r.a.ref != null && r.a.ref < r.a.p;
         return `<div class="pa-mg-row">` +
           `<a class="pa-mg-sym" href="chart.html?m=${paEsc(r.market)}&s=${encodeURIComponent(r.sym)}&mode=vivek" title="Open the chart">${paEsc(r.sym)}</a>` +
           `<span class="pa-mg-mkt">${MKT[r.market] || paEsc(r.market.toUpperCase())}</span>` +
-          `<span class="pa-mg-px">${waitUp ? "▲ crosses above" : "▼ crosses below"} <b>${paFmt(r.a.p)}</b></span>` +
-          `<span class="pa-mg-ago">${ago(r.a.t)}</span>` +
+          `<span class="pa-mg-px">${paEsc(paWaitLabel(r.a))} <b>${paFmt(r.a.p)}</b></span>` +
+          `<span class="pa-mg-ago" data-t="${paEsc(r.a.t || "")}">${paAgo(r.a.t)}</span>` +
           `<button class="pa-mg-del" type="button" data-pa-del="${paEsc(r.k)}|${r.idx}" title="Remove this alert" aria-label="Remove alert">✕</button>` +
         `</div>`;
       }).join("") + `</div>`;
   }
   renderPriceAlerts();
+  // B28: the relative times ("5h", "12m ago") are worked out once per paint;
+  // a page left open would show them frozen. Once a minute, only the text of
+  // those spans is refreshed (no list rebuild, so open days and scroll stay).
+  function refreshTimes() {
+    if (typeof document.hidden === "boolean" && document.hidden) return;
+    document.querySelectorAll(".al-time[data-iso]").forEach((el) => {
+      const rel = el.querySelector(".al-rel");
+      const r = relTime(el.getAttribute("data-iso"));
+      if (rel && r) rel.textContent = r + " · ";
+    });
+    document.querySelectorAll(".pa-mg-ago[data-t]").forEach((el) => {
+      el.textContent = paAgo(+el.getAttribute("data-t"));
+    });
+  }
+  setInterval(refreshTimes, 60000);
   window.addEventListener("storage", (e) => { if (e.key && e.key.indexOf("gbs:palerts:") === 0) renderPriceAlerts(); });
 })();

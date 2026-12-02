@@ -54,18 +54,25 @@ if ("serviceWorker" in navigator) {
       // hidden first-visit tab would silently reload itself for no reason.
       if (wasControlled && document.hidden) applyUpdate();
     });
-    // And when the user returns to a tab that has an update pending, apply it
-    // before they read stale numbers.
+    // When the user RETURNS to a tab, ask for a new worker straight away
+    // rather than waiting out the 30-minute interval (audit D2, 2026-12-02:
+    // the old branch waited for `reg.waiting`, which sw.js's skipWaiting()
+    // means never happens, and its guard ran only as the tab was HIDDEN —
+    // the opposite of its own comment). A worker it finds activates and
+    // takes the statechange path above: toast in front, reload if hidden.
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden || !wasControlled) return;
+      if (document.hidden) return;
       navigator.serviceWorker.getRegistration().then((reg) => {
-        if (reg && reg.waiting) applyUpdate();
+        if (reg) return reg.update();
       }).catch(() => {});
     });
   });
 
   function showUpdateToast() {
-    if (document.getElementById("sw-toast")) return;
+    // B20: one prompt per deploy — telemetry.js's nudge is the page's one
+    // update prompt when it is loaded (every page loads it first).
+    if (typeof window.__gbsUpdateNudge === "function") { window.__gbsUpdateNudge(); return; }
+    if (document.getElementById("sw-toast") || document.getElementById("gbs-update-nudge")) return;
     const el = document.createElement("button");
     el.id = "sw-toast";
     el.type = "button";
@@ -74,7 +81,7 @@ if ("serviceWorker" in navigator) {
       "position:fixed;left:50%;transform:translateX(-50%);z-index:9999;" +
       "bottom:calc(72px + env(safe-area-inset-bottom, 0px));cursor:pointer;" +
       "font:700 13px/1 -apple-system,'Inter',sans-serif;color:#fff;" +
-      "background:#0a84ff;border:none;border-radius:999px;padding:11px 18px;" +
+      "background:#3B82F6;border:none;border-radius:999px;padding:11px 18px;" +
       "box-shadow:0 6px 24px rgba(0,0,0,.45)";
     el.addEventListener("click", applyUpdate);
     document.body.appendChild(el);

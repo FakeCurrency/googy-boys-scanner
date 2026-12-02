@@ -111,19 +111,59 @@ export function targetBars(range, interval) {
   })[range] || 260;
 }
 
-async function timedFetch(url, opts = {}, timeout = 9000) {
-  return fetch(url, { ...opts, signal: AbortSignal.timeout(timeout), cf: { cacheTtl: 0 } });
+/* ── TIME BUDGET (audit A6, 2026-12-02) ──────────────────────────────────────
+ * Every upstream call has its own timeout, but history() runs its legs one
+ * after another (EODHD, the deep stitch at 2 hosts x 9 s, then the single-range
+ * fallback at 2 hosts x 9 s), so a hanging Yahoo held a chart request ~36-45 s.
+ * The endpoints now pass an absolute `deadline` (ms since the epoch) down every
+ * leg: each call's timeout is clipped to what is left, and a call that would
+ * start after the deadline throws instead -- which every caller already treats
+ * as that source failing. No deadline = the old per-call behaviour. */
+export function budgetMs(timeout, deadline = null) {
+  if (deadline == null) return timeout;
+  const left = deadline - Date.now();
+  if (!(left > 0)) {
+    const e = new Error("price deadline exceeded");
+    e.name = "DeadlineError";
+    throw e;
+  }
+  return Math.min(timeout, left);
+}
+
+/* AbortSignal.timeout, or the AbortController + setTimeout equivalent where a
+ * runtime lacks it. */
+function timeoutSignal(ms) {
+  if (typeof AbortSignal !== "undefined" && AbortSignal && typeof AbortSignal.timeout === "function") {
+    return AbortSignal.timeout(ms);
+  }
+  const ctrl = new AbortController();
+  setTimeout(() => ctrl.abort(), ms);
+  return ctrl.signal;
+}
+
+async function timedFetch(url, opts = {}, timeout = 9000, deadline = null) {
+  const ms = budgetMs(timeout, deadline);
+  return fetch(url, { ...opts, signal: timeoutSignal(ms), cf: { cacheTtl: 0 } });
+}
+
+/* Cancel a body nobody will read (audit A8): a non-OK upstream answer used to
+ * be dropped with its stream still open. Never throws. */
+export function discardBody(res) {
+  try {
+    const p = res && res.body && typeof res.body.cancel === "function" ? res.body.cancel() : null;
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  } catch (_) { /* best-effort */ }
 }
 
 /** Fetch a Yahoo v8 chart result, trying both hosts before failing. */
-export async function fetchYahooChart(sym, { interval = "1d", range = "1d", timeout = 9000 } = {}) {
+export async function fetchYahooChart(sym, { interval = "1d", range = "1d", timeout = 9000, deadline = null } = {}) {
   let lastErr;
   for (const host of YH_HOSTS) {
     try {
       const url = `https://${host}/v8/finance/chart/${encodeURIComponent(sym)}` +
         `?interval=${interval}&range=${range}&events=div`;
-      const res = await timedFetch(url, { headers: { "User-Agent": UA, "Accept": "application/json" } }, timeout);
-      if (!res.ok) { lastErr = new Error(`yahoo ${res.status}`); continue; }
+      const res = await timedFetch(url, { headers: { "User-Agent": UA, "Accept": "application/json" } }, timeout, deadline);
+      if (!res.ok) { discardBody(res); lastErr = new Error(`yahoo ${res.status}`); continue; }
       const data = await res.json();
       const result = data?.chart?.result?.[0];
       if (!result) { lastErr = new Error("yahoo: empty result"); continue; }
@@ -134,12 +174,12 @@ export async function fetchYahooChart(sym, { interval = "1d", range = "1d", time
 }
 
 /** Live Binance spot price (or null on any failure). */
-export async function fetchBinancePrice(sym, timeout = 6000) {
+export async function fetchBinancePrice(sym, timeout = 6000, deadline = null) {
   for (const host of BINANCE_HOSTS) {
     try {
       const r = await timedFetch(`${host}/api/v3/ticker/price?symbol=` +
-        encodeURIComponent(binanceSymbol(sym)), {}, timeout);
-      if (!r.ok) continue;
+        encodeURIComponent(binanceSymbol(sym)), {}, timeout, deadline);
+      if (!r.ok) { discardBody(r); continue; }
       const j = await r.json();
       if (j && j.price != null) return +j.price;
     } catch (_) { /* next host */ }
@@ -159,38 +199,65 @@ export async function fetchBinancePrice(sym, timeout = 6000) {
  *  liquidity and Ignition's 3x trigger, and Yahoo's crypto volume is USD too.
  *  k[5] is the BASE volume in coins, which understates a breakout's spike by
  *  the price move and changed units with the source. */
-export async function fetchBinanceCandles(sym, { interval = "1d", limit = 260, timeout = 9000 } = {}) {
+export async function fetchBinanceCandles(sym, { interval = "1d", limit = 260, timeout = 9000,
+                                                  deadline = null } = {}) {
   const want = Math.max(1, Math.min(limit, BINANCE_PAGE * BINANCE_MAX_PAGES));
+  const planned = Math.ceil(want / BINANCE_PAGE);
+  // A LATER PAGE FAILING (audit A5, 2026-12-02) used to `break` and return the
+  // pages already walked as if they were the whole request -- a 429 on page 2
+  // served ~2.7 years labelled as five, ok:true and edge-cached -- while a
+  // THROWN failure on the same page discarded them and tried the next host.
+  // Now both shapes are the same: the walked pages are kept as a PARTIAL
+  // series (the array carries `partial: true` and `missingPages`), the next
+  // host is still tried for a complete one, and the longest partial is
+  // returned only if no host completes. history() marks it partial, and
+  // /api/price serves a partial answer no-store and never edge-caches it.
+  let best = null;
   for (const host of BINANCE_HOSTS) {
+    const got = [];
+    let pages = 0;
+    let broken = false;
     try {
-      const got = [];
       let endTime = null;
       for (let page = 0; page < BINANCE_MAX_PAGES && got.length < want; page++) {
         const n = Math.min(BINANCE_PAGE, want - got.length);
         const url = `${host}/api/v3/klines?symbol=${encodeURIComponent(binanceSymbol(sym))}` +
           `&interval=${binanceInterval(interval)}&limit=${n}` +
           (endTime == null ? "" : `&endTime=${endTime}`);
-        const r = await timedFetch(url, {}, timeout);
-        if (!r.ok) break;
-        const rows = await r.json();
-        if (!Array.isArray(rows) || !rows.length) break;
+        let rows;
+        try {
+          const r = await timedFetch(url, {}, timeout, deadline);
+          if (!r.ok) { discardBody(r); throw new Error(`binance ${r.status}`); }
+          rows = await r.json();
+          if (!Array.isArray(rows)) throw new Error("binance: not a kline list");
+        } catch (e) {
+          if (!got.length) throw e;                 // nothing yet: this host failed outright
+          broken = true;                            // a later page failed: keep what was walked
+          break;
+        }
+        if (!rows.length) break;                    // walked back past the listing date
         got.unshift(...rows);
+        pages++;
         if (rows.length < n) break;                 // reached the listing date
         endTime = rows[0][0] - 1;
       }
-      if (!got.length) continue;                   // this host had nothing: try the next
-      const seen = new Set();
-      return got
-        .filter((k) => (seen.has(k[0]) ? false : (seen.add(k[0]), true)))
-        .sort((a, b) => a[0] - b[0])
-        .map((k) => ({
-          time: Math.floor(k[0] / 1000),
-          open: +k[1], high: +k[2], low: +k[3], close: +k[4],
-          volume: k[7] == null ? 0 : +k[7],
-        }));
     } catch (_) { /* next host */ }
+    if (!got.length) continue;                      // this host had nothing: try the next
+    const seen = new Set();
+    const candles = got
+      .filter((k) => (seen.has(k[0]) ? false : (seen.add(k[0]), true)))
+      .sort((a, b) => a[0] - b[0])
+      .map((k) => ({
+        time: Math.floor(k[0] / 1000),
+        open: +k[1], high: +k[2], low: +k[3], close: +k[4],
+        volume: k[7] == null ? 0 : +k[7],
+      }));
+    if (!broken) return candles;
+    candles.partial = true;
+    candles.missingPages = Math.max(1, planned - pages);
+    if (!best || candles.length > best.length) best = candles;
   }
-  return [];
+  return best || [];
 }
 
 /* ── DEEP HISTORY (2026-09-19) ────────────────────────────────────────────────
@@ -224,51 +291,91 @@ export function deepYears(range) {
   return DEEP_YEARS[range] || 0;
 }
 
-/** One Yahoo chart call for an explicit date window. null on failure. */
-export async function fetchYahooWindow(sym, { p1, p2, interval = "1d", timeout = 9000 } = {}) {
+/* One Yahoo chart call for an explicit date window, both hosts:
+ * { result, transient }. `transient` says whether the failure may pass on a
+ * retry (a timeout, a network error, a 408/429/5xx) as opposed to Yahoo
+ * answering that it has nothing for the window (another 4xx -- a symbol younger
+ * than the window, which is not a gap). */
+async function yahooWindowAttempt(sym, { p1, p2, interval = "1d", timeout = 9000, deadline = null } = {}) {
+  let transient = false;
   for (const host of YH_HOSTS) {
     try {
       const url = `https://${host}/v8/finance/chart/${encodeURIComponent(sym)}` +
         `?interval=${interval}&period1=${Math.floor(p1)}&period2=${Math.floor(p2)}&events=div`;
-      const res = await timedFetch(url, { headers: { "User-Agent": UA, "Accept": "application/json" } }, timeout);
-      if (!res.ok) continue;
+      const res = await timedFetch(url, { headers: { "User-Agent": UA, "Accept": "application/json" } }, timeout, deadline);
+      if (!res.ok) {
+        discardBody(res);
+        const st = Number(res.status);
+        if (st === 408 || st === 429 || st >= 500) transient = true;
+        continue;
+      }
       const data = await res.json();
       const result = data?.chart?.result?.[0];
-      if (result) return result;
-    } catch (_) { /* try the other host, then give up on this window */ }
+      if (result) return { result, transient: false };
+    } catch (_) { transient = true; /* try the other host, then give up on this window */ }
   }
-  return null;
+  return { result: null, transient };
+}
+
+/** One Yahoo chart call for an explicit date window. null on failure. */
+export async function fetchYahooWindow(sym, opts = {}) {
+  return (await yahooWindowAttempt(sym, opts)).result;
 }
 
 /** Deep daily history, stitched from chunked date windows.
  *
  * Windows are fetched IN PARALLEL (5 subrequests, well inside a Worker's
  * budget) because sequential chunks would add ~1.5s to every chart open.
- * An OLDER window that fails is SKIPPED, not fatal: a symbol younger than the
- * span legitimately 400s on the windows before it existed, and half a chart
- * beats none. The NEWEST window failing is fatal (REFINE200 #160): the stitch
- * would be the older windows alone -- a chart that silently ends five years
- * ago, served ok:true and edge-cached, with the dividend chip and the basis
- * read off a 2021 window -- so it returns no candles and history() falls
- * through to its single-range path. Bars are deduped by timestamp (adjacent
- * windows share their boundary session) and sorted ascending, so a source
- * that answers newest-first or repeats a seam bar cannot double-count. */
+ * An OLDER window that Yahoo says it has nothing for is SKIPPED, not fatal: a
+ * symbol younger than the span legitimately 400s on the windows before it
+ * existed, and half a chart beats none. The NEWEST window failing is fatal
+ * (REFINE200 #160): the stitch would be the older windows alone -- a chart
+ * that silently ends five years ago, served ok:true and edge-cached, with the
+ * dividend chip and the basis read off a 2021 window -- so it returns no
+ * candles and history() falls through to its single-range path. Bars are
+ * deduped by timestamp (adjacent windows share their boundary session) and
+ * sorted ascending, so a source that answers newest-first or repeats a seam
+ * bar cannot double-count.
+ *
+ * A HOLE IS NOT A SKIP (audit A1, 2026-12-02). A MIDDLE window that timed out
+ * on both hosts used to be dropped like a pre-listing one, so a 25y chart
+ * came back as 2001-2011 joined to 2016-2026 with nothing flagged, served
+ * ok:true and edge-cached, with long SMAs straddling the hole. Now:
+ *   - a window that failed TRANSIENTLY (timeout, network, 408/429/5xx) is
+ *     retried ONCE, the retries in parallel;
+ *   - a window still failing after that is MISSING when it failed transiently
+ *     (it may hold data) or when an OLDER window came back (it is a hole in
+ *     the middle of a real series);
+ *   - `missing` counts them, and history() marks the answer partial, which
+ *     /api/price serves no-store and never edge-caches. */
 export async function fetchYahooDeep(sym, { years = 25, interval = "1d",
-                                            chunkYears = DEEP_CHUNK_YEARS } = {}) {
+                                            chunkYears = DEEP_CHUNK_YEARS, deadline = null } = {}) {
   const now = Math.floor(Date.now() / 1000);
   const yearSec = 365 * 86400;
-  const jobs = [];
+  const spans = [];
   for (let k = 0; k < years; k += chunkYears) {
     // +1 day of overlap at each seam so a boundary session cannot fall between
     // two windows; the dedupe below removes the duplicate.
     const p2 = now - k * yearSec + 86400;
     const p1 = now - Math.min(k + chunkYears, years) * yearSec;
-    jobs.push(fetchYahooWindow(sym, { p1, p2, interval }));
+    spans.push({ p1, p2 });
   }
+  const attempt = ({ p1, p2 }) => yahooWindowAttempt(sym, { p1, p2, interval, deadline });
   // Indexed by window, NEWEST FIRST (k = 0) -- never filtered before reading [0].
-  const windows = await Promise.all(jobs);
+  const tries = await Promise.all(spans.map(attempt));
+  const retry = tries.map((t, i) => (t.result || !t.transient ? null : i)).filter((i) => i != null);
+  if (retry.length) {
+    const again = await Promise.all(retry.map((i) => attempt(spans[i])));
+    retry.forEach((i, j) => { tries[i] = again[j]; });
+  }
+  const windows = tries.map((t) => t.result);
+
+  let oldestOk = -1;
+  windows.forEach((w, i) => { if (w) oldestOk = i; });
+  const missing = tries.filter((t, i) => !t.result && (t.transient || i < oldestOk)).length;
+
   const newest = windows[0];
-  if (!newest) return { candles: [], result: null, chunks: 0 };
+  if (!newest) return { candles: [], result: null, chunks: 0, missing, windows: windows.length };
   const results = windows.filter(Boolean);
 
   const byTime = new Map();
@@ -280,7 +387,7 @@ export async function fetchYahooDeep(sym, { years = 25, interval = "1d",
   const candles = [...byTime.values()].sort((a, b) => a.time - b.time);
   // `result` is the NEWEST window — the one whose dividend events, adjusted
   // flag and live price describe the tape the chart is actually reading now.
-  return { candles, result: newest, chunks: results.length };
+  return { candles, result: newest, chunks: results.length, missing, windows: windows.length };
 }
 
 /** Yahoo chart result → clean candle objects (nulls dropped).
@@ -373,17 +480,17 @@ function metaPrice(result) {
  * runs only when the caller passes tryBinance (serverBinance(env)).
  * @returns {{price:number|null, source:string|null, delayed:boolean}}
  */
-export async function livePrice(sym, assetType, prefer = null, { tryBinance = false } = {}) {
+export async function livePrice(sym, assetType, prefer = null, { tryBinance = false, deadline = null } = {}) {
   const crypto = assetType ? assetType === "crypto" : isCryptoSymbol(sym);
   if (crypto && tryBinance && prefer !== "yahoo") {
-    const b = await fetchBinancePrice(sym);
+    const b = await fetchBinancePrice(sym, 6000, deadline);
     if (b != null) return { price: +b, source: "binance", delayed: false };
   }
   // Crypto must be queried on Yahoo as "<base>-USD" (a bare base resolves to a
   // same-named equity); stocks/commodities use the symbol as-is.
   const ySym = crypto ? yahooCryptoSymbol(sym) : sym;
   try {
-    const result = await fetchYahooChart(ySym, { interval: "1d", range: "1d" });
+    const result = await fetchYahooChart(ySym, { interval: "1d", range: "1d", deadline });
     const px = metaPrice(result);
     if (px != null) return { price: px, source: "yahoo", delayed: !crypto };
   } catch (_) { /* give up */ }
@@ -405,7 +512,8 @@ export function eodhdSymbol(sym) {
  *  adjusted_close/close, the same maths as the Yahoo adjclose path). EOD data
  *  only — intraday intervals are not on this plan and return []. Any failure
  *  returns [] so the caller falls through to Yahoo (soft fail, incl. no key). */
-export async function fetchEodhdCandles(sym, { range = "1y", interval = "1d", key = null, timeout = 9000 } = {}) {
+export async function fetchEodhdCandles(sym, { range = "1y", interval = "1d", key = null, timeout = 9000,
+                                               deadline = null } = {}) {
   if (!key || interval !== "1d") return [];
   const es = eodhdSymbol(sym);
   if (!es) return [];
@@ -418,8 +526,8 @@ export async function fetchEodhdCandles(sym, { range = "1y", interval = "1d", ke
   try {
     const url = `https://eodhd.com/api/eod/${encodeURIComponent(es)}?api_token=${encodeURIComponent(key)}` +
       `&fmt=json&period=d&from=${from}`;
-    const r = await timedFetch(url, { headers: { "Accept": "application/json" } }, timeout);
-    if (!r.ok) return [];
+    const r = await timedFetch(url, { headers: { "Accept": "application/json" } }, timeout, deadline);
+    if (!r.ok) { discardBody(r); return []; }
     const rows = await r.json();
     if (!Array.isArray(rows)) return [];
     const out = [];
@@ -448,10 +556,19 @@ export async function fetchEodhdCandles(sym, { range = "1y", interval = "1d", ke
  * so /api/price no longer spends a separate Yahoo call on it before history
  * even starts; null when the bars came from Binance or EODHD (the caller uses
  * the last close).
- * @returns {{candles:Array, source:string|null, delayed:boolean, price:number|null}}
+ *
+ * `partial` (audit A1/A5, 2026-12-02): true when part of the requested span is
+ * known to be missing -- a deep-stitch window that still failed after its one
+ * retry, the single-range fallback standing in for a failed stitch, or a
+ * Binance page walk that broke after its first page. `missing_windows` counts
+ * the missing pieces. /api/price serves a partial answer with no-store and
+ * never puts it in the edge cache. `deadline` is the caller's overall budget
+ * (A6), passed to every leg.
+ * @returns {{candles:Array, source:string|null, delayed:boolean, price:number|null,
+ *            partial:boolean, missing_windows:number}}
  */
 export async function history(sym, assetType, { range = "1y", interval = "1d", prefer = null,
-                                                eodKey = null, tryBinance = false } = {}) {
+                                                eodKey = null, tryBinance = false, deadline = null } = {}) {
   const crypto = assetType ? assetType === "crypto" : isCryptoSymbol(sym);
   const want = targetBars(range, interval);
 
@@ -459,17 +576,21 @@ export async function history(sym, assetType, { range = "1y", interval = "1d", p
   // so a thin coin (no/!=Binance pair) matches the scan's Yahoo <base>-USD series
   // exactly, instead of a wrong pair that throws the price scale off.
   if (crypto && tryBinance && prefer !== "yahoo") {
-    const c = await fetchBinanceCandles(sym, { interval, limit: want });
+    const c = await fetchBinanceCandles(sym, { interval, limit: want, deadline });
     // Binance is raw exchange data, but crypto has no dividends/splits — its
     // raw and adjusted bases are the same thing, so "adj" is honest here.
-    if (c.length) return { candles: trimCandles(c, want), source: "binance", delayed: false, basis: "adj", price: null };
+    if (c.length) {
+      return { candles: trimCandles(c, want), source: "binance", delayed: false, basis: "adj", price: null,
+               partial: Boolean(c.partial), missing_windows: c.partial ? c.missingPages : 0 };
+    }
   }
   // Stocks: EODHD first when the owner has installed a key (adjusted basis,
   // 30y depth, official actions). [] on any failure/miss → Yahoo, unchanged.
   if (!crypto && eodKey) {
-    const c = await fetchEodhdCandles(sym, { range, interval, key: eodKey });
+    const c = await fetchEodhdCandles(sym, { range, interval, key: eodKey, deadline });
     if (c.length) {
-      return { candles: trimCandles(c, want), source: "eodhd", delayed: !crypto, basis: "adj", price: null };
+      return { candles: trimCandles(c, want), source: "eodhd", delayed: !crypto, basis: "adj", price: null,
+               partial: false, missing_windows: 0 };
     }
   }
   // Crypto on Yahoo MUST be "<base>-USD" (a bare base = a same-named equity).
@@ -479,13 +600,16 @@ export async function history(sym, assetType, { range = "1y", interval = "1d", p
   // reached by a range that did not exist before this shipped, so every caller
   // asking 1d..5y takes exactly the path it always did.
   const deep = interval === "1d" ? deepYears(range) : 0;
+  let deepWindows = 0;
   if (deep) {
     try {
-      const d = await fetchYahooDeep(ySym, { years: deep, interval });
+      const d = await fetchYahooDeep(ySym, { years: deep, interval, deadline });
+      deepWindows = d.windows || 0;
       if (d.candles.length) {
         return { candles: trimCandles(d.candles, want), source: "yahoo-deep", delayed: !crypto,
                  basis: crypto ? "adj" : (isAdjusted(d.result) ? "adj" : "raw"),
-                 recent_div: recentDividend(d.result), chunks: d.chunks, price: metaPrice(d.result) };
+                 recent_div: recentDividend(d.result), chunks: d.chunks, price: metaPrice(d.result),
+                 partial: d.missing > 0, missing_windows: d.missing || 0 };
       }
     } catch (_) { /* fall through to the ordinary single-range path */ }
   }
@@ -494,17 +618,21 @@ export async function history(sym, assetType, { range = "1y", interval = "1d", p
   // #160). Yahoo's range= has no "15y"/"20y"/"25y", so ask for the newest 5
   // years -- the window size proven to stay daily -- rather than a range Yahoo
   // rejects: a recent chart beats none.
+  // That answer is PARTIAL (audit A1): it stands in for the newest window
+  // only, so every older window of the asked span counts as missing.
   const yRange = deep ? "5y" : range;
   try {
-    const result = await fetchYahooChart(ySym, { interval, range: yRange });
+    const result = await fetchYahooChart(ySym, { interval, range: yRange, deadline });
     const c = yahooCandles(result);
     if (c.length) {
+      const missing = deep ? Math.max(1, (deepWindows || Math.ceil(deep / DEEP_CHUNK_YEARS)) - 1) : 0;
       return { candles: trimCandles(c, want), source: "yahoo", delayed: !crypto,
                basis: crypto ? "adj" : (isAdjusted(result) ? "adj" : "raw"),
-               recent_div: recentDividend(result), price: metaPrice(result) };
+               recent_div: recentDividend(result), price: metaPrice(result),
+               partial: missing > 0, missing_windows: missing };
     }
   } catch (_) { /* fall through */ }
-  return { candles: [], source: null, delayed: false, basis: "raw", price: null };
+  return { candles: [], source: null, delayed: false, basis: "raw", price: null, partial: false, missing_windows: 0 };
 }
 
 /** Most recent dividend within ~45 days from a Yahoo chart result (events=div),

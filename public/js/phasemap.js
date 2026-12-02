@@ -34,6 +34,14 @@
 
   const state = {
     data: null, q: "", shown: PAGE,
+    // Audit 2026-12-02 (R5): true from a market switch (or retry) until that
+    // market's answer lands. While it is set nothing paints a card: the old
+    // market's rows are gone the moment the switch is tapped, so a filter,
+    // tab or search tap during the load cannot redraw them with links to the
+    // NEW market's chart.
+    loading: true,
+    gen: 0,         // load generation: a reply from an older load is dropped
+    ctrl: null,     // that load's AbortController (aborted by the next load)
     view: lsGet("pm-view", "setups", (v) => v in VIEWS),
     tier: lsGet("pm-tier", "all"),
     dir:  lsGet("pm-dir", "all"),
@@ -56,6 +64,11 @@
       catch (_) { return false; }
     })(),
   };
+
+  const SKELETON = `<div class="pm-card pm-skel">
+    <div class="pm-skel-line w40"></div><div class="pm-skel-line w70"></div>
+    <div class="pm-skel-line"></div><div class="pm-skel-line w55"></div>
+  </div>`;
 
   const $ = (sel, el = document) => el.querySelector(sel);
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -81,16 +94,24 @@
          : (m.sweep_date || "");
   }
 
+  // CANONICAL NULL-LAST SORT (owner spec, audit 2026-12-02): a missing value
+  // (null, undefined, NaN, "") sorts LAST in both directions; the direction
+  // is an argument, never sort-then-reverse.
+  const isMissingSortVal = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
+  function cmpNullLast(a, b, dir) {
+    const ma = isMissingSortVal(a), mb = isMissingSortVal(b);
+    if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
+    if (typeof a === "number" && typeof b === "number") return dir * (a - b);
+    return dir * String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+  }
+
   function applySort(rows) {
-    const bynum = (fn) => (a, b) => (fn(b) ?? -Infinity) - (fn(a) ?? -Infinity)
-      || a.ticker.localeCompare(b.ticker);
-    if (state.sort === "fresh")
-      return [...rows].sort((a, b) => String(eventDate(b)).localeCompare(String(eventDate(a)))
-        || a.ticker.localeCompare(b.ticker));
+    const tick = (a, b) => String(a.ticker || "").localeCompare(String(b.ticker || ""));
+    const desc = (fn) => (a, b) => cmpNullLast(fn(a), fn(b), -1) || tick(a, b);
+    if (state.sort === "fresh") return [...rows].sort(desc(eventDate));
     if (state.sort === "turnover")
-      return [...rows].sort(bynum((r) => r.metrics && r.metrics.avg_turnover_20d));
-    if (state.sort === "zrr")
-      return [...rows].sort(bynum(zoneRR));
+      return [...rows].sort(desc((r) => r.metrics && r.metrics.avg_turnover_20d));
+    if (state.sort === "zrr") return [...rows].sort(desc(zoneRR));
     return rows;   // default: tier/state order from the scan file
   }
 
@@ -219,11 +240,17 @@
     cards.forEach((c) => clampIO.observe(c));
   }
 
-  // Fuzzy ticker search: substring beats all, else the query chars must appear
-  // in order (subsequence) — "CB A" finds CBA, "wtc" finds WTC, "bhp" B-H-P.
-  // Names match on substring only (subsequence over long names = noise).
+  // Fuzzy ticker search: the query's characters must appear in the ticker in
+  // order (subsequence), spaces ignored — "CB A" finds CBA, "wtc" finds WTC,
+  // "bhp" B-H-P (B24, audit 2026-12-02: a query with a space in it matched
+  // nothing). Names match on substring only (subsequence over long names =
+  // noise). searchRank() orders the hits: an exact ticker, then a ticker
+  // prefix, then a ticker substring, then everything else.
+  const tickerQ = (q) => String(q || "").replace(/\s+/g, "");
   function fuzzyHit(q, s) {
     s = String(s || "").toUpperCase();
+    q = tickerQ(q);
+    if (!q) return false;
     if (s.includes(q)) return true;
     let i = 0;
     for (const ch of s) { if (ch === q[i]) { i++; if (i === q.length) return true; } }
@@ -231,34 +258,34 @@
   }
   const matchRec = (rec, q) => !q || fuzzyHit(q, rec.ticker) ||
     String(rec.name || "").toUpperCase().includes(q);
+  function searchRank(rec, q) {
+    const t = String(rec.ticker || "").toUpperCase(), k = tickerQ(q);
+    if (!k) return 3;
+    return t === k ? 0 : t.startsWith(k) ? 1 : t.includes(k) ? 2 : 3;
+  }
+
+  // Every filter except the view tab. The tab counts (B23) and the list
+  // both read it, so a tab's badge always counts what that tab would show.
+  // (D3: the "watchlist" no-op branch iterated a hard-coded empty object;
+  // it went with the watchlist on 2026-09-21 and an unknown saved view now
+  // reads as SETUPS.)
+  const viewStates = (v) => (Object.prototype.hasOwnProperty.call(VIEWS, v) ? VIEWS[v] : VIEWS.setups);
+  function passesFilters(r, q) {
+    return (state.tier === "all" || r.tier === state.tier) &&
+      (state.dir === "all" || r.direction === state.dir) &&
+      (!state.hideIlliquid || !(r.tags || []).includes("ILLIQUID")) &&
+      matchRec(r, q);
+  }
 
   function filtered() {
     const q = state.q.trim().toUpperCase();
-    if (state.view === "watchlist") {   // removed 2026-09-21 — kept as a no-op for a stale saved view
-      const wl = {};
-      const out = [];
-      for (const [ticker, entry] of Object.entries(wl).sort()) {
-        if (q && !fuzzyHit(q, ticker)) continue;
-        const live = state.data.results.filter((r) => r.ticker === ticker);
-        if (live.length) {
-          out.push(...live);
-        } else if (entry.snap) {
-          out.push({ ...entry.snap, _stale: true, _staleDate: entry.date });
-        } else {
-          out.push({ ticker, direction: "bullish", state: "TRAP_SET", tier: null,
-                     tags: [], regime: "ROTATION", zones: [], metrics: {},
-                     narration: "", next: "", _stale: true, _staleDate: entry.date });
-        }
-      }
-      return out;
-    }
-    const states = VIEWS[state.view];
-    return applySort(state.data.results.filter((r) =>
-      states.includes(r.state) &&
-      (state.tier === "all" || r.tier === state.tier) &&
-      (state.dir === "all" || r.direction === state.dir) &&
-      (!state.hideIlliquid || !r.tags.includes("ILLIQUID")) &&
-      matchRec(r, q)));
+    const states = viewStates(state.view);
+    const rows = applySort(state.data.results.filter((r) =>
+      states.includes(r.state) && passesFilters(r, q)));
+    // a search puts its best ticker matches first (stable: the sort above
+    // still orders each rank)
+    return q ? rows.map((r, i) => [searchRank(r, q), i, r])
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]) : rows;
   }
 
   function render() {
@@ -266,7 +293,19 @@
     list.className = `pm-list pm-density-${state.density}`;
     renderActiveChips();
     renderSinceBanner();
-    if (!state.data) { list.innerHTML = ""; return; }
+    renderCounts();
+    // R14: the cards are rebuilt (or swapped for the skeleton on a market
+    // switch / retry), so a reading in progress loses the only button that
+    // could stop it -- stop it now, BEFORE the no-data early return.
+    if (typeof PM.stopSpeak === "function") PM.stopSpeak();
+    // No market loaded: while a load runs the skeleton stays up (R5: never
+    // the previous market's cards); after a failure load() painted the
+    // reason and its retry button, which a filter tap must not wipe.
+    if (!state.data) {
+      if (state.loading) list.innerHTML = SKELETON.repeat(4);
+      $("#pm-more").hidden = true;
+      return;
+    }
     const rows = filtered();
     const shown = rows.slice(0, state.shown);
     list.innerHTML = shown.length
@@ -361,9 +400,10 @@
 
   function renderCounts() {
     const counts = {};
+    const q = state.q.trim().toUpperCase();
+    const rows = state.data ? state.data.results.filter((r) => passesFilters(r, q)) : [];
     for (const [view, states] of Object.entries(VIEWS)) {
-      counts[view] = state.data
-        ? state.data.results.filter((r) => states.includes(r.state)).length : 0;
+      counts[view] = rows.filter((r) => states.includes(r.state)).length;
     }
     $$("[data-count]").forEach((el) => { el.textContent = counts[el.dataset.count] ?? 0; });
   }
@@ -415,8 +455,19 @@
     try { return JSON.parse(localStorage.getItem("pm-presets") || "[]"); }
     catch (_) { return []; }
   }
+  // D3: a saved preset is untrusted input (hand-edited or from an older
+  // build); each field falls back to its default rather than leaving
+  // VIEWS[state.view] undefined.
+  const PRESET_OK = {
+    view: (v) => Object.prototype.hasOwnProperty.call(VIEWS, v),
+    tier: (v) => typeof v === "string" && v.length > 0 && v.length < 12,
+    dir: (v) => ["all", "bullish", "bearish"].includes(v),
+    sort: (v) => ["default", "fresh", "turnover", "zrr"].includes(v),
+  };
   function applyPreset(p) {
-    Object.assign(state, { view: p.view, tier: p.tier, dir: p.dir, sort: p.sort,
+    if (!p || typeof p !== "object") return;
+    const pick = (k) => (PRESET_OK[k](p[k]) ? p[k] : FILTER_DEFAULTS[k]);
+    Object.assign(state, { view: pick("view"), tier: pick("tier"), dir: pick("dir"), sort: pick("sort"),
       hideIlliquid: !!p.hideIlliquid });
     ["view", "tier", "dir", "sort"].forEach((k) => lsSet(`pm-${k}`, state[k]));
     lsSet("pm-hide-illiquid", state.hideIlliquid ? "1" : "0");
@@ -514,11 +565,6 @@
       }
     });
   }
-
-  const SKELETON = `<div class="pm-card pm-skel">
-    <div class="pm-skel-line w40"></div><div class="pm-skel-line w70"></div>
-    <div class="pm-skel-line"></div><div class="pm-skel-line w55"></div>
-  </div>`;
 
   function wire() {
     $$("#pm-market .market-btn").forEach((btn) => btn.addEventListener("click", () => {
@@ -672,17 +718,32 @@
     // routinely lands after the 150 KB crypto one — and whichever resolved
     // last used to win state.data, so crypto's tab showed ASX cards and
     // wrote them into pm-seen:crypto. Each resume checks it is still wanted.
+    //
+    // Audit 2026-12-02 (R5): each load has a GENERATION and an
+    // AbortController. A new load aborts the old one's fetches and bumps the
+    // generation, so a late reply (even for the SAME market, after a retry)
+    // is dropped; and state.data is cleared at once, so nothing can redraw
+    // the previous market's cards while this one loads.
     const market = state.market;
-    const stale = () => market !== state.market;
+    const gen = ++state.gen;
+    if (state.ctrl) { try { state.ctrl.abort(); } catch (_) { /* already done */ } }
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    state.ctrl = ctrl;
+    const sig = ctrl ? { signal: ctrl.signal } : {};
+    const stale = () => gen !== state.gen || market !== state.market;
+    state.data = null;
+    state.loading = true;
+    state.sinceInfo = null;
+    setDot("sync", "Loading the latest scan");
     renderConfBanner();   // another market's strip goes now (conflNow), not on success
     $("#pm-sub").textContent = "Loading latest scan…";
-    $("#pm-list").innerHTML = SKELETON.repeat(4);   // shimmer, not a blank page
+    render();             // the skeleton, the cleared counts and chips: shimmer, not a blank page
     try {
       // narrations ship in a sidecar file (latest.json is ~25% lighter);
       // fetched in parallel and merged back. Old full payloads still work.
       const [res, narrRes] = await Promise.all([
-        PM.fetchTimeout(`data/phasemap/${market}/latest.json`, { cache: "no-cache" }),
-        PM.fetchTimeout(`data/phasemap/${market}/narrations.json`, { cache: "no-cache" }).catch(() => null),
+        PM.fetchTimeout(`data/phasemap/${market}/latest.json`, { cache: "no-cache", ...sig }),
+        PM.fetchTimeout(`data/phasemap/${market}/narrations.json`, { cache: "no-cache", ...sig }).catch(() => null),
       ]);
       if (stale()) return;
       if (!res.ok) throw new Error("HTTP " + res.status);
@@ -698,7 +759,7 @@
           try {
             const r2 = await PM.fetchTimeout(
               `data/phasemap/${market}/narrations.json?rd=${encodeURIComponent(data.run_date)}`,
-              { cache: "reload" });
+              { cache: "reload", ...sig });
             if (r2.ok) nj = await r2.json();
           } catch (_) { /* keep the mismatched sidecar — better than nothing */ }
         }
@@ -711,7 +772,11 @@
       }
       if (stale()) return;
       state.data = data;
-      $("#pm-sub").innerHTML = PM.esc(subLine(data)) + PM.staleBadgeHTML(data.run_date);
+      state.loading = false;
+      const staleBadge = PM.staleBadgeHTML(data.run_date);
+      $("#pm-sub").innerHTML = PM.esc(subLine(data)) + staleBadge;
+      setDot(staleBadge ? "is-stale warn" : "is-fresh",
+        staleBadge ? "The last scan is older than expected" : "Scan is current");
       state.sinceDismissed = false;
       diffSinceLastVisit();
       // multi-lens confluence badges + banner (async — re-render when known)
@@ -728,6 +793,8 @@
     } catch (err) {
       if (stale()) return;
       state.data = null;
+      state.loading = false;
+      setDot("warn", "The scan could not be loaded");
       // 404 = the artefact is genuinely missing; anything else is a
       // connection/CDN failure where the scan EXISTS and deserves a retry
       // button, not a "run the scanner" shrug (2026-07-29).
@@ -744,11 +811,20 @@
         if (b) b.addEventListener("click", () => { b.disabled = true; load(); });
       }
       renderCounts();
+      renderActiveChips();
       $("#pm-more").hidden = true;
       return;
     }
-    renderCounts();
     render();
+  }
+
+  // D4's twin (audit 2026-12-02): the status dot says loading / current /
+  // stale / failed instead of a permanent green.
+  function setDot(cls, title) {
+    const dot = $(".deck-status .deck-dot") || $(".deck-dot");
+    if (!dot) return;
+    dot.className = "deck-dot " + cls;
+    dot.title = title || "";
   }
 
   syncMarketButtons();

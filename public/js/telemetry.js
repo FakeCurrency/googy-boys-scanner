@@ -38,18 +38,28 @@
   var loaded = null;
   var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
 
+  // A hung stamp read settles as "no stamp" after 15s (2026-12-02 audit
+  // pass) — raced rather than aborted, so the pinned literal fetch call stays
+  // exactly as test_version_stamp.py reads it.
+  var VERSION_TIMEOUT_MS = 15000;
   function fetchVersion() {
-    return fetch("version.json", { cache: "no-store" })
+    var read = fetch("version.json", { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; });
+    var late = new Promise(function (res) { setTimeout(function () { res(null); }, VERSION_TIMEOUT_MS); });
+    return Promise.race([read, late]);
   }
+  // ONE update prompt per deploy (audit B20, 2026-12-02). sw-register.js
+  // used to raise its own "Update ready" button for the same deploy, 4px
+  // from this one. It now calls window.__gbsUpdateNudge, and both ids count
+  // as "already showing" so whichever fires first is the only one.
   function nudge() {
-    if (document.getElementById("gbs-update-nudge") || !document.body) return;
+    if (document.getElementById("gbs-update-nudge") || document.getElementById("sw-toast") || !document.body) return;
     var el = document.createElement("div");
     el.id = "gbs-update-nudge";
     el.setAttribute("role", "status");
     el.style.cssText = "position:fixed;bottom:14px;left:50%;transform:translateX(-50%);" +
-      "z-index:9999;background:#0a84ff;color:#fff;padding:9px 15px;border-radius:10px;" +
+      "z-index:9999;background:#3B82F6;color:#fff;padding:9px 15px;border-radius:10px;" +
       "font:600 12.5px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4);cursor:pointer";
     el.textContent = "A new version is available — tap to refresh";
     el.addEventListener("click", function () { location.reload(); });
@@ -66,6 +76,8 @@
       });
     });
   });
+
+  window.__gbsUpdateNudge = nudge;
 
   // A NEW service worker taking control == a new deploy is live. Only nudge if
   // the page was already controlled at load (skip the first-install swap).

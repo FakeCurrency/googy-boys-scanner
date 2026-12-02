@@ -76,6 +76,7 @@
 import { logAccess } from "./_access_log.js";
 import { dispatchWorkflow } from "./_dispatch.js";
 import { cleanSecret } from "./_secrets.js";
+import { HEAL_DAILY_CAP, HEAL_COOL_SEC, SCAN_COOLDOWN_SEC, cooldownKeys, ghRepo, ghRef } from "./_limits.js";
 
 // Default staleness before a heal fires. Deliberately BETWEEN the two numbers
 // either side of it and not settable without checking both: a healthy full
@@ -107,7 +108,7 @@ const MARKETS = Object.keys(STALE_FLOOR_MIN);
 // own crons ran only 5 of 35 ASX, 8 of 35 NASDAQ and 41 of ~168 crypto scans
 // in the week to 5 Oct. One shared 24/day budget would be spent by crypto
 // alone by midnight; each market (and market=all) gets its own 30 a UTC day.
-const HEAL_DAILY_CAP = 30;
+// HEAL_DAILY_CAP lives in _limits.js (audit H2).
 
 // HEAL-ONLY COOLDOWN (2026-08-28) — the budget-burn fix, measured live.
 // A dispatched scan takes ~13-18 min to become a fresh asset (10-15 min run
@@ -126,8 +127,8 @@ const HEAL_DAILY_CAP = 30;
 // SECOND key, not a longer shared TTL: stretching the shared key would lock
 // the owner's SCAN button for 25 min after every heal. Worst case of too
 // long: a silently-lost heal delays the retry by this window — /api/health
-// still alarms independently at 4h, so nothing is masked.
-const HEAL_COOL_SEC = 1500;
+// still alarms independently at 4h, so nothing is masked. HEAL_COOL_SEC lives
+// in _limits.js (audit H2).
 
 const BOOK = "/data/vivek_bot_book.json";
 
@@ -219,26 +220,51 @@ export async function onRequestGet(context) {
   // scan.js arrived at on 2026-07-29, where a sticky cooldown after a failed
   // dispatch meant five minutes of "already running" about a run that never
   // existed.
+  //
+  // Both windows are read ACROSS markets (audit A3, _limits.js cooldownKeys): a
+  // pending "all" scan or heal holds a specific market and vice versa, so a
+  // manual SCAN of "all" no longer leaves the next ASX heal free to dispatch
+  // the same ASX scan again. Only this market's own keys are written.
+  //
+  // A PARTIAL WRITE IS REFUNDED (audit A4). The keys go in one at a time, and a
+  // KV error on a later put used to leave the earlier ones set with no refund
+  // armed -- so a dispatch that then failed left five minutes of
+  // "cooling_down" (and 25 of "heal_in_flight") about a heal that never ran.
+  // The refund is armed before the first write and undoes exactly what was
+  // written, on every path that refunds.
   let refund = null;
   if (env.JOURNAL_KV) {
+    const healKey = `ratelimit:heal:cool:${market}`;
+    const cdKey = `ratelimit:scan:${market}`;
+    const dayKey = `ratelimit:heal:day:${market}:${new Date().toISOString().slice(0, 10)}`;
+    const wrote = { cd: false, heal: false, day: false };
+    let used = 0;
+    refund = async () => {
+      try {
+        if (wrote.cd) await env.JOURNAL_KV.delete(cdKey);
+        if (wrote.heal) await env.JOURNAL_KV.delete(healKey);
+        if (wrote.day) await env.JOURNAL_KV.put(dayKey, String(used), { expirationTtl: 172800 });
+      } catch (_) { /* best effort */ }
+    };
     try {
       // Heal-only window first (see HEAL_COOL_SEC): a heal was dispatched
       // within the last 25 min and its data cannot have landed yet. Green —
       // the system already did the right thing; probing harder cannot help,
       // and before this window existed each extra probe here spent another
       // unit of the daily cap on the SAME episode.
-      const healKey = `ratelimit:heal:cool:${market}`;
-      if (await env.JOURNAL_KV.get(healKey)) {
-        return json(200, { ok: true, healthy: false, action: "heal_in_flight", ...base });
+      for (const k of cooldownKeys("ratelimit:heal:cool:", market)) {
+        if (await env.JOURNAL_KV.get(k)) {
+          return json(200, { ok: true, healthy: false, action: "heal_in_flight", ...base });
+        }
       }
-      const cdKey = `ratelimit:scan:${market}`;
-      if (await env.JOURNAL_KV.get(cdKey)) {
-        // A heal (or a manual SCAN) is already in flight. Not an error — the
-        // system is doing the right thing, so the monitor stays green.
-        return json(200, { ok: true, healthy: false, action: "cooling_down", ...base });
+      for (const k of cooldownKeys("ratelimit:scan:", market)) {
+        if (await env.JOURNAL_KV.get(k)) {
+          // A heal (or a manual SCAN) is already in flight. Not an error — the
+          // system is doing the right thing, so the monitor stays green.
+          return json(200, { ok: true, healthy: false, action: "cooling_down", ...base });
+        }
       }
-      const dayKey = `ratelimit:heal:day:${market}:${new Date().toISOString().slice(0, 10)}`;
-      const used = parseInt((await env.JOURNAL_KV.get(dayKey)) || "0", 10);
+      used = parseInt((await env.JOURNAL_KV.get(dayKey)) || "0", 10);
       if (used >= HEAL_DAILY_CAP) {
         // Healing this often means something is wrong that healing cannot fix
         // (a scan failing on arrival, say). Stop pouring runs into it and say
@@ -248,22 +274,18 @@ export async function onRequestGet(context) {
           error: `Heal cap (${HEAL_DAILY_CAP}/day) reached while still stale — scans are being dispatched and not landing.`,
         });
       }
-      await env.JOURNAL_KV.put(cdKey, "1", { expirationTtl: 300 });
+      await env.JOURNAL_KV.put(cdKey, "1", { expirationTtl: SCAN_COOLDOWN_SEC });
+      wrote.cd = true;
       await env.JOURNAL_KV.put(healKey, "1", { expirationTtl: HEAL_COOL_SEC });
+      wrote.heal = true;
       await env.JOURNAL_KV.put(dayKey, String(used + 1), { expirationTtl: 172800 });
-      refund = async () => {
-        try {
-          await env.JOURNAL_KV.delete(cdKey);
-          await env.JOURNAL_KV.delete(healKey);
-          await env.JOURNAL_KV.put(dayKey, String(used), { expirationTtl: 172800 });
-        } catch (_) { /* best effort */ }
-      };
+      wrote.day = true;
     } catch (_) { /* KV hiccup -> let the heal through; being stale is worse */ }
   }
 
-  const repo = env.GH_REPO || "FakeCurrency/googy-boys-scanner";
+  const repo = ghRepo(env);
   const workflow = env.GH_WORKFLOW || "scan.yml";
-  const ref = env.GH_REF || "main";
+  const ref = ghRef(env);
   // Transport + the cooldown refund rule live in _dispatch.js. `reason` marks
   // the row this dispatch produces as a HEAL in funnel_history (scan.yml
   // declares the input; default "manual"). It also tells scan.yml's gate

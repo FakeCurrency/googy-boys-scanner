@@ -92,9 +92,17 @@ function boot(initialMarket, opts = {}) {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
     setItem: (k, v) => store.set(k, String(v)),
   };
+  // the view tabs and their count badges (audit 2026-12-02 pins below)
+  const tabs = Object.keys({ setups: 1, watch: 1, rotation: 1, ended: 1, all: 1 }).map((v) => {
+    const t = stubEl(`tab-${v}`);
+    t.dataset.view = v;
+    return t;
+  });
+  const counts = tabs.map((t) => { const c = stubEl(`count-${t.dataset.view}`); c.dataset.count = t.dataset.view; return c; });
   const document = {
     querySelector: (sel) => el(sel),
-    querySelectorAll: (sel) => (sel === "#pm-market .market-btn" ? buttons : []),
+    querySelectorAll: (sel) => (sel === "#pm-market .market-btn" ? buttons
+      : sel === "#pm-tabs .pm-tab" ? tabs : sel === "[data-count]" ? counts : []),
     getElementById: (id) => byId[id] || null,
     createElement: (tag) => (opts.strip ? stripEl(byId, stripLog, opts.strip.fit) : stubEl(tag)),
     addEventListener() {},
@@ -122,7 +130,10 @@ function boot(initialMarket, opts = {}) {
   if ("phone" in opts) window.matchMedia = (q) => ({ matches: !!opts.phone && /max-width: 680px/.test(q) });
   new Function("window", "document", "localStorage", "PM", SRC)(window, document, localStorage, PM);
   const click = (m) => buttons.find((b) => b.dataset.market === m).listeners.click[0]();
-  return { els, store, pending, click, byId, stripLog, window, winListeners };
+  const tab = (v) => tabs.find((t) => t.dataset.view === v).listeners.click[0]();
+  const search = (q) => el("#pm-search").listeners.input[0]({ target: { value: q } });
+  const count = (v) => String(counts.find((c) => c.dataset.count === v).textContent);
+  return { els, store, pending, click, tab, search, count, byId, stripLog, window, winListeners };
 }
 
 const settle = () => new Promise((r) => setImmediate(r));
@@ -397,6 +408,99 @@ async function deliver(app, market, body) {
   // 14. #5: two-up, the loading skeletons take a whole row each.
   ok(/@media \(min-width: 1100px\)\s*\{[^@]*\.pm-list > \.pm-skel\s*\{\s*grid-column:\s*1 \/ -1/.test(CSS),
     "the loading skeletons span the 2-up grid");
+
+  // ── audit 2026-12-02 (R5, B23, B24, D3, null-last sort) ───────────────
+  // R5: a market switch drops the old market's cards AT ONCE, and a tab or
+  //     search tap during the load never redraws them with new-market links.
+  {
+    const app = boot("asx");
+    await deliver(app, "asx", payload("asx", ["CBA", "BHP"], { as_of: "2026-10-13" }));
+    ok(app.els["#pm-list"].innerHTML.includes("CBA"), "ASX cards drawn");
+    app.click("crypto");
+    ok(!app.els["#pm-list"].innerHTML.includes("CBA"), "the switch clears the ASX cards at once");
+    ok(app.els["#pm-list"].innerHTML.includes("pm-skel"), "and shows the loading skeleton");
+    app.tab("all");
+    app.search("CB");
+    const mid = app.els["#pm-list"].innerHTML;
+    ok(!mid.includes("CBA") && mid.includes("pm-skel"),
+      "a tab or search tap during the load redraws no ASX card (no chart.html?m=crypto&s=CBA)");
+    eq(app.count("all"), "0", "the tab counts are cleared with the old market");
+    app.search("");
+    await deliver(app, "crypto", payload("crypto", ["BTC"], { as_of: "2026-10-13" }));
+    ok(app.els["#pm-list"].innerHTML.includes("BTC"), "the new market draws when it lands");
+  }
+  // R5: a superseded load of the SAME market (a retry) is dropped too.
+  {
+    const app = boot("asx");
+    const firstLatest = app.pending["data/phasemap/asx/latest.json"];
+    const firstNarr = app.pending["data/phasemap/asx/narrations.json"];
+    app.click("nasdaq"); app.click("asx");          // a second ASX load supersedes the first
+    await deliver(app, "asx", payload("asx", ["NEW"], { as_of: "2026-10-13" }));
+    firstLatest(payload("asx", ["OLD"], { as_of: "2026-10-12" }));
+    firstNarr({ run_date: "2026-10-14", narrations: {} });
+    await settle(); await settle();
+    const list = app.els["#pm-list"].innerHTML;
+    ok(list.includes("NEW") && !list.includes("OLD"), "the older reply of the same market never paints");
+  }
+  // B23: a tab's count follows every active filter (search, tier, side, liquidity).
+  // B24: a query with a space matches ("CB A" finds CBA) and an exact ticker ranks first.
+  {
+    const app = boot("asx", { store: { "pm-view": "all" } });
+    const p = payload("asx", ["XCBAX", "CBA", "BHP"], { as_of: "2026-10-13" });
+    p.results[2].state = "TRAP_SET";
+    await deliver(app, "asx", p);
+    eq(app.count("all"), "3", "all three names counted");
+    eq(app.count("watch"), "1", "BHP is a WATCH name");
+    app.search("CB A");
+    const list = app.els["#pm-list"].innerHTML;
+    ok(list.includes(">CBA<") && list.includes(">XCBAX<"), `"CB A" finds CBA (and XCBAX): ${list.length}`);
+    ok(list.indexOf(">CBA<") < list.indexOf(">XCBAX<"), "the exact ticker ranks before a substring hit");
+    eq(app.count("all"), "2", "the ALL badge counts the search's matches");
+    eq(app.count("watch"), "0", "and the WATCH badge counts none (BHP does not match)");
+  }
+  // D3: a corrupt saved preset never leaves the page without a view.
+  {
+    const app = boot("asx", { store: { "pm-presets": JSON.stringify([{ name: "bad", view: "watchlist", tier: 7, dir: "up", sort: "x" }]) } });
+    await deliver(app, "asx", payload("asx", ["BHP"], { as_of: "2026-10-13" }));
+    ok(!/state\.view === "watchlist"/.test(SRC), "the dead watchlist branch is gone");
+    ok(app.els["#pm-list"].innerHTML.includes("BHP"), "the page renders beside a corrupt preset");
+    const fnAt = SRC.indexOf("function applyPreset(");
+    const fnEnd = SRC.indexOf("\n  }\n", fnAt) + 4;
+    const st = { view: "all", tier: "A", dir: "bullish", sort: "fresh", hideIlliquid: true };
+    const apply = new Function("VIEWS", "FILTER_DEFAULTS", "state", "lsSet", "syncFilterButtons", "render", "PAGE",
+      SRC.slice(SRC.indexOf("const PRESET_OK = {"), fnAt) + SRC.slice(fnAt, fnEnd) + "\nreturn applyPreset;")(
+      { setups: [], all: [] }, { view: "setups", tier: "all", dir: "all", sort: "default" }, st,
+      () => {}, () => {}, () => {}, 60);
+    apply({ view: "watchlist", tier: 7, dir: "up", sort: "x" });
+    eq(JSON.stringify([st.view, st.tier, st.dir, st.sort, st.hideIlliquid]),
+      JSON.stringify(["setups", "all", "all", "default", false]),
+      "every corrupt preset field falls back to its default");
+    apply(null);
+    eq(st.view, "setups", "a null preset is ignored, not thrown on");
+  }
+  // null-last sort: TURNOVER and Z-R:R put a name with no figure LAST.
+  {
+    const app = boot("asx", { store: { "pm-view": "all", "pm-sort": "turnover" } });
+    const p = payload("asx", ["NOTURN", "SMALL", "BIG"], { as_of: "2026-10-13" });
+    p.results[1].metrics.avg_turnover_20d = 1e5;
+    p.results[2].metrics.avg_turnover_20d = 9e6;
+    await deliver(app, "asx", p);
+    const list = app.els["#pm-list"].innerHTML;
+    ok(list.indexOf(">BIG<") < list.indexOf(">SMALL<") && list.indexOf(">SMALL<") < list.indexOf(">NOTURN<"),
+      "largest turnover first, the name with none last");
+  }
+  // R14: a market switch (or a retry) swaps the cards for the skeleton, so a
+  // reading in progress is stopped AT ONCE, not when the next market lands --
+  // a failed load would otherwise play on with no button left to stop it.
+  {
+    let stops = 0;
+    const app = boot("asx", { PM: { stopSpeak: () => { stops++; } } });
+    await deliver(app, "asx", payload("asx", ["BHP"], { as_of: "2026-10-13" }));
+    const before = stops;
+    app.click("nasdaq");
+    ok(stops > before, "the switch stops the reading before the NASDAQ reply resolves");
+    ok(!/BHP/.test(app.els["#pm-list"].innerHTML), "and the old cards are gone");
+  }
 
   console.log(`phasemap_page.test.js: ${checks} checks passed`);
 })().catch((e) => { console.error(e); process.exit(1); });

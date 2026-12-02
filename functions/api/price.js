@@ -15,6 +15,7 @@
  */
 import { livePrice, history, intervalDegraded, serverBinance } from "./_prices.js";
 import { overPxLimit, cacheMatch, cachePut } from "./_relay_guard.js";
+// (cacheMatch/cachePut take `cacheFields`, the normalised edge-cache key, A7.)
 import { cleanSecret } from "./_secrets.js";
 
 // Successful responses edge-cache for ~20s via the Cache API (cachePut below —
@@ -24,12 +25,23 @@ import { cleanSecret } from "./_secrets.js";
 // Errors are never cached, and neither is a candle request that got no candles
 // (REFINE200 #163: that used to be a cached 200 ok:true with bars:0). The per-IP guard is in-memory — zero KV operations
 // on this hot path (the old KV counter burned the daily write quota by itself).
-const json = (status, body) =>
+//
+// A PARTIAL history (audit A1/A5: a deep-history window or a Binance page still
+// missing after its retry) is a 200 the chart can draw, flagged `partial:true`
+// with `missing_windows:n`, but it is sent no-store and NEVER cachePut: the
+// next request retries the upstream instead of being served the hole.
+//
+// ONE DEADLINE (audit A6): the whole request gets PRICE_BUDGET_MS, passed to
+// every upstream leg, so a hanging Yahoo answers within ~20 s instead of the
+// ~36-45 s the chained per-call timeouts allowed.
+const PRICE_BUDGET_MS = 20000;
+
+const json = (status, body, { noStore = false } = {}) =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json",
-      "Cache-Control": status === 200 ? "public, max-age=15, s-maxage=20" : "no-store",
+      "Cache-Control": status === 200 && !noStore ? "public, max-age=15, s-maxage=20" : "no-store",
     },
   });
 
@@ -77,7 +89,9 @@ export const onRequestGet = async (ctx) => {
     return json(400, { ok: false, error: "Invalid symbol" });
   }
 
-  const hit = await cacheMatch(request);
+  // The edge-cache key: the params this handler acts on, as it reads them (A7).
+  const cacheFields = { symbol, range, interval, type: assetType, src: prefer };
+  const hit = await cacheMatch(request, cacheFields);
   if (hit) return hit;
 
   if (overPxLimit(request)) {
@@ -85,11 +99,13 @@ export const onRequestGet = async (ctx) => {
   }
 
   const tryBinance = serverBinance(ctx.env);
+  const deadline = Date.now() + PRICE_BUDGET_MS;
   try {
     if (!wantCandles) {
-      const live = await livePrice(symbol, assetType, prefer, { tryBinance });
+      const live = await livePrice(symbol, assetType, prefer, { tryBinance, deadline });
       if (live.price == null) return json(502, { ok: false, error: "no price from any source", symbol });
-      return cachePut(ctx, json(200, { ok: true, price: +live.price.toFixed(8), symbol, source: live.source }));
+      return cachePut(ctx, json(200, { ok: true, price: +live.price.toFixed(8), symbol, source: live.source }),
+                      cacheFields);
     }
 
     // EODHD (owner-installed Cloudflare env var EODHD_API_TOKEN) feeds the
@@ -102,7 +118,7 @@ export const onRequestGet = async (ctx) => {
     // history even started) for a `price` no chart reads. history() now hands
     // back the live price Yahoo already put in its answer.
     const hist = await history(symbol, assetType,
-      { range: effRange, interval, prefer, tryBinance,
+      { range: effRange, interval, prefer, tryBinance, deadline,
         eodKey: ctx.env && ctx.env.EODHD_API_TOKEN ? cleanSecret(ctx.env.EODHD_API_TOKEN) || null : null });
 
     // A candle request with no candles failed, whatever else came back (#163).
@@ -126,7 +142,8 @@ export const onRequestGet = async (ctx) => {
     //            been observed returning monthly bars).
     const flat = hist.candles.reduce(
       (n, b) => n + (b.open === b.high && b.high === b.low && b.low === b.close ? 1 : 0), 0);
-    return cachePut(ctx, json(200, {
+    const partial = Boolean(hist.partial);
+    const body = {
       ok: true,
       symbol,
       price: price == null ? null : +price.toFixed(8),
@@ -141,7 +158,14 @@ export const onRequestGet = async (ctx) => {
       // these (adjusted) bars and the raw prices a broker quotes is fresh and
       // visible; the chart surfaces this as a chip
       recent_div: hist.recent_div || null,
-    }));
+    };
+    if (partial) {
+      // Served, flagged, never cached (A1/A5).
+      body.partial = true;
+      body.missing_windows = hist.missing_windows || 1;
+      return json(200, body, { noStore: true });
+    }
+    return cachePut(ctx, json(200, body), cacheFields);
   } catch (err) {
     return json(502, { ok: false, error: String(err && err.message ? err.message : err), symbol });
   }
