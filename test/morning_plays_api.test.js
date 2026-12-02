@@ -242,6 +242,42 @@ function ghFetch(status = 204) {
     assert.equal(r.status, 401);
   });
 
+  // ---- audit A11 ruling (2026-12-02): an automated dispatcher FAILS CLOSED --
+  await test("a KV READ error -> 503 with kv_ok:false and a reason; nothing dispatched, nothing taken", async () => {
+    const f = ghFetch(204); const h = load(f);
+    const k = kv();
+    k.get = async () => { throw new Error("KV down"); };
+    const r = await h({ request: req("?slot=asx&key=" + SECRET), env: envOf({ JOURNAL_KV: k }) });
+    assert.equal(r.status, 503);
+    const b = await r.json();
+    assert.equal(b.ok, false);
+    assert.equal(b.kv_ok, false);
+    assert.equal(b.slot, "asx");
+    assert.ok(/rate limiter is unavailable/.test(b.message), b.message);
+    assert.equal(f.seen.length, 0, "a limiter that cannot read must not dispatch");
+    assert.equal(k.calls.put, 0);
+    assert.equal(k.calls.del, 0, "nothing was taken, so nothing is refunded");
+  });
+
+  await test("a KV WRITE error (spent quota) -> 503, nothing dispatched, no stray cooldown", async () => {
+    const f = ghFetch(204); const h = load(f);
+    const k = kv();
+    k.put = async () => { k.calls.put++; throw new Error("KV put() limit exceeded for the day."); };
+    const r = await h({ request: req("?slot=us&key=" + SECRET), env: envOf({ JOURNAL_KV: k }) });
+    assert.equal(r.status, 503);
+    assert.equal((await r.json()).kv_ok, false);
+    assert.equal(f.seen.length, 0);
+    assert.deepEqual(Object.keys(k.store), []);
+  });
+
+  await test("the two slots never share a cooldown key", async () => {
+    const f = ghFetch(204); const h = load(f);
+    const k = kv();
+    assert.equal((await h({ request: req("?slot=asx&key=" + SECRET), env: envOf({ JOURNAL_KV: k }) })).status, 202);
+    assert.equal((await h({ request: req("?slot=us&key=" + SECRET), env: envOf({ JOURNAL_KV: k }) })).status, 202);
+    assert.deepEqual(Object.keys(k.store).sort(), ["ratelimit:morning_plays:asx", "ratelimit:morning_plays:us"]);
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

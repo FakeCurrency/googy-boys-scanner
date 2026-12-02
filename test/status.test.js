@@ -76,12 +76,12 @@ function sliceFn(name) {
 const NAMES = ["HEALTH_MAX_H", "HEAL_STALE_MIN", "FALLBACK_CAP", "CYCLE_TAG", "MECHANICAL_EXITS",
                "esc", "agoText", "bookState", "cycleTagOf", "rulesExitsOf", "cohort", "mergeStamps", "marketAges",
                "uptime", "overall", "triggerMix", "integrity", "healthBreaches",
-               "healthStale", "staleText", "tokenWarning", "tokenText"];
+               "healthStale", "staleText", "tokenWarning", "tokenText", "kvDownOf", "KV_DOWN_TEXT", "kvRowOf"];
 const body = NAMES.map(sliceConst).join("\n") + `\nreturn { ${NAMES.join(", ")} };`;
 const { HEALTH_MAX_H, HEAL_STALE_MIN, FALLBACK_CAP, CYCLE_TAG, MECHANICAL_EXITS,
         esc, agoText, bookState, cycleTagOf, rulesExitsOf, cohort, mergeStamps, marketAges,
         uptime, overall, triggerMix, integrity, healthBreaches,
-        healthStale, staleText, tokenWarning, tokenText } = new Function(body)();
+        healthStale, staleText, tokenWarning, tokenText, kvDownOf, KV_DOWN_TEXT, kvRowOf } = new Function(body)();
 
 // CODE-only view: every ban below asks whether status.js DOES something, and
 // the reasoning for each ban is written into the source beside it — the header
@@ -668,7 +668,7 @@ function lampHarness(healthJson) {
     rules: (o) => { calls.push(["rules", !!(o && o.fresh)]); return Promise.resolve({ max_open_total: 60 }); },
   };
   const bodyL = ["HEALTH_MAX_H", "HEAL_STALE_MIN", "FALLBACK_CAP", "bookState", "healthBreaches",
-                 "healthStale", "tokenWarning"].map(sliceConst).join("\n") +
+                 "healthStale", "tokenWarning", "kvDownOf"].map(sliceConst).join("\n") +
     "\nconst window = { VivekBook: VB };\n" +
     "const getJSON = (u) => { calls.push([u]); return Promise.resolve({ ok: true, status: 200, json: HJ }); };\n" +
     sliceConst("STATE") + "\n" + sliceConst("shared") + "\n" + sliceFn("loadLight") + "\n" +
@@ -752,6 +752,43 @@ test("the GitHub key inside health's warning line is AMBER: 'GitHub key expires 
   assert.ok(/^GitHub key expires in 1 day /.test(tokenText(1)), tokenText(1));
   assert.ok(/within a day/.test(tokenText(0)));
   assert.ok(/has expired/.test(tokenText(-2)));
+});
+
+test("KV unreadable (health kv_read_ok:false) is an AMBER note, never red; anything else does nothing (A11)", () => {
+  assert.equal(kvDownOf({ kv_read_ok: false }), true);
+  for (const hj of [{ kv_read_ok: true }, { kv_read_ok: null }, {}, null, { kv_read_ok: "false" }, { kv_read_ok: 0 },
+                    { kv_ok: false }]) {
+    assert.equal(kvDownOf(hj), false, JSON.stringify(hj));
+  }
+  const o = overall(sig({ kvDown: true }));
+  assert.equal(o.level, "amber");
+  assert.equal(o.why, KV_DOWN_TEXT);
+  assert.ok(/^KV unreadable/.test(o.why) && /viewing works/.test(o.why), o.why);
+  assert.equal(overall(sig({ kvDown: false })).level, "green");
+  assert.equal(overall(sig({ kvDown: true, healthOk: false, bookAgeH: 6 })).level, "red", "red stays red");
+  assert.ok(/loss guard/.test(overall(sig({ kvDown: true, breached: [{ market: "asx", kind: "daily" }] })).why),
+    "a breach outranks the KV note");
+});
+
+test("the status sheet's KV row claims READS only: an answered read never says the write quota is fine (A11)", () => {
+  const [okVal, okNote] = kvRowOf({ kv_read_ok: true });
+  assert.ok(/reads ok/.test(okVal), okVal);
+  assert.ok(!/^<b>ok<\/b>$/.test(okVal), "a bare 'ok' overclaims: writes were never probed");
+  assert.ok(/write quota not probed/.test(okNote), okNote);
+  assert.ok(!/backs the SCAN/.test(okNote), "the old note claimed the limiters work");
+  const [downVal, downNote] = kvRowOf({ kv_read_ok: false });
+  assert.ok(/sys-amber/.test(downVal) && /unreadable/.test(downVal), downVal);
+  assert.ok(/fail closed/.test(downNote), downNote);
+  for (const hj of [null, {}, { kv_read_ok: null }, { kv_ok: true }]) assert.equal(kvRowOf(hj), null, JSON.stringify(hj));
+  assert.ok(/kvRowOf\(hjs\)/.test(SRC), "the sheet renders the row through kvRowOf");
+});
+
+test("the lamp carries health's kv_read_ok through to its signals", async () => {
+  const h = lampHarness({ ok: true, age_h: 0.5, breached: [], kv_read_ok: false });
+  const st = await h.loadLight(false);
+  assert.equal(st.sig.kvDown, true);
+  const h2 = lampHarness({ ok: true, age_h: 0.5, breached: [] });
+  assert.equal((await h2.loadLight(false)).sig.kvDown, false, "an older health answer is not KV down");
 });
 
 test("a null, non-expiring or malformed token answer does NOTHING", () => {

@@ -448,6 +448,19 @@ test("R1: the reload handler pins market, mode and baseline BEFORE its first awa
   assert.ok(/setMarketButtonsBusy\(true\)/.test(handler) && /setMarketButtonsBusy\(false\)/.test(handler));
 });
 
+test("A11: a refused SCAN/close prints the endpoint's own message (the 503 kv_ok:false reason reaches the owner)", () => {
+  // /api/health only probes KV READS; a spent daily WRITE quota surfaces
+  // where it bites -- the 503 kv_ok:false message from /api/scan or
+  // /api/close. These are the places that must print it, not a generic line.
+  const at = APP.indexOf('$("#reload-btn").addEventListener("click"');
+  const handler = codeOnly(APP.slice(at, APP.indexOf("function flashScan", at)));
+  assert.ok(/flashScan\(data\.message \|\|/.test(handler), "the SCAN toast no longer prints the endpoint's message");
+  const JR = codeOnly(read("public/js/journal.js"));
+  assert.ok(/The close was NOT queued\.\\n\\n\$\{\(b && b\.message\) \|\|/.test(JR), "the close-all alert dropped the message");
+  const ST = codeOnly(read("public/js/stalled.js"));
+  assert.ok(/esc\(\(b && b\.message\) \|\|/.test(ST), "the stalled-strip close dropped the message");
+});
+
 function pollHarness(probeGen, fullGen) {
   const out = { applied: [], flashes: [], full: 0, probes: 0 };
   const state = { market: "asx", mode: "vivek", cache: {}, cacheAt: {} };
@@ -693,12 +706,69 @@ test("H1: min_rr and tp_scale come from bot_rules.json; the literals are only th
 });
 
 test("S5 / B7: the size line names its currency assumption; the close is not called 'Current'", () => {
-  const t = new Function("esc", fnSrc(APP, "sizeCalcText") + "return sizeCalcText;")((s) => String(s));
-  const out = t(10000, 1, 0.5, 10, "US$");
-  assert.ok(/as US\$ · no FX/.test(out), out);
-  assert.ok(!/of US\$10,000/.test(out), "the account is still presented as US$ money");
+  // S5 owner ruling (2026-12-02): the account is A$, a US$ row converts it at
+  // the published AUD/USD and captions the rate and its date; an A$ row does not.
+  const FXSRC = read("public/js/fx.js");
+  const mkFx = (pub, nowMs) => {
+    const ls = {};
+    const win = {};
+    new Function("window", "localStorage", "fetch", FXSRC)(win,
+      { getItem: (k) => ls[k] ?? null, setItem: (k, v) => { ls[k] = v; } }, async () => ({ ok: false }));
+    const api = win.VivekFx;
+    return { ...api, current: () => api.fxPick(pub, null, nowMs) };
+  };
+  const now = Date.parse("2026-12-02T20:00:00Z");
+  const FX = mkFx({ audusd: 0.66, generated_at: "2026-12-02T16:25:30Z" }, now);
+  const t = new Function("esc", "window", fnSrc(APP, "sizeCalcText") + "return sizeCalcText;")((s) => String(s), {});
+  const us = t(10000, 1, 0.5, 10, "$", FX);
+  // A$10,000 -> US$6,600; 1R = US$66; 132 units; notional US$1,320.
+  assert.ok(/1R = US\$66 /.test(us), us);
+  assert.ok(/<b>132<\/b> units ≈ US\$1,320 notional/.test(us), us);
+  assert.ok(/of A\$10,000 acct = US\$6,600 at AUDUSD 0\.6600 \(3 Dec\)/.test(us), us);
+  assert.ok(!/no FX/.test(us), "the old no-FX wording survived");
+  const au = t(10000, 1, 0.5, 10, "A$", FX);
+  assert.ok(/1R = A\$100 /.test(au) && /\(1% of A\$10,000 acct\)/.test(au), au);
+  assert.ok(!/AUDUSD/.test(au), "an A$ row was converted");
+  // A stale published rate is still used, and says so; no rate at all is the
+  // config fallback, captioned as one. Neither blocks the line.
+  const stale = t(10000, 1, 0.5, 10, "$", mkFx({ audusd: 0.7, generated_at: "2026-11-20T00:00:00Z" }, now));
+  assert.ok(/US\$7,000 at AUDUSD 0\.7000 \(20 Nov, stale\)/.test(stale), stale);
+  const none = t(10000, 1, 0.5, 10, "$", mkFx(null, now));
+  assert.ok(/AUDUSD 0\.6600 \(fallback, no published rate\)/.test(none), none);
+  assert.ok(/acct A\$<input class="vk-size-in" data-k="acct"/.test(APP), "the deck's account input lost its A$ label");
   assert.ok(!/dp-lbl">Current</.test(APP), "a completed-bar close is labelled Current");
   assert.ok(!/title="Now \$\{cur\}/.test(APP), "the plan axis calls the scan close 'Now'");
+});
+
+test("S5: a size line drawn at the FALLBACK rate is re-sized at the published rate once fx.json lands", async () => {
+  // The line first paints synchronously (FX never blocks) at whatever
+  // VivekFx.current() knows -- here nothing, so the config fallback. The
+  // deck's load().then(repaintSizeLines) is what replaces it; this pins it.
+  const FXSRC = read("public/js/fx.js");
+  const ls = { "gbs:mysize-acct": "10000", "gbs:mysize-risk": "1" };
+  const localStorage = { getItem: (k) => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); } };
+  const answer = deferred();
+  const win = {};
+  new Function("window", "localStorage", "fetch", FXSRC)(win, localStorage, () => answer.p);
+  const out = { innerHTML: "" };
+  const wrap = { dataset: { entry: "10", stop: "9.5" }, querySelector: (s) => (s === ".vk-size-out" ? out : null) };
+  const document = { querySelectorAll: (s) => (s === ".vk-size" ? [wrap] : []) };
+  const state = { cur: "$" };
+  const line = "if (window.VivekFx) window.VivekFx.load().then(repaintSizeLines, () => {});";
+  assert.ok(APP.includes(line), "the deck no longer re-sizes its lines when the rate lands");
+  const h = new Function("window", "document", "localStorage", "state", "esc", "numAttrOf",
+    fnSrc(APP, "sizeCalcText") + fnSrc(APP, "repaintSizeLines") +
+    "return { sizeCalcText, start: () => { " + line + " } };")(
+    win, document, localStorage, state, (s) => String(s), (s) => (s == null || s === "" ? NaN : +s));
+  out.innerHTML = h.sizeCalcText(10000, 1, 0.5, 10, state.cur);
+  assert.ok(/AUDUSD 0\.6600 \(fallback, no published rate\)/.test(out.innerHTML), out.innerHTML);
+  h.start();
+  answer.res({ ok: true, json: async () => ({ audusd: 0.7, generated_at: new Date().toISOString() }) });
+  for (let i = 0; i < 6; i++) await tick();
+  // A$10,000 at 0.70 -> US$7,000; 1R = US$70; 140 units; notional US$1,400.
+  assert.ok(/= US\$7,000 at AUDUSD 0\.7000 \(/.test(out.innerHTML), "not re-sized at the published rate: " + out.innerHTML);
+  assert.ok(/1R = US\$70 /.test(out.innerHTML) && /<b>140<\/b> units/.test(out.innerHTML), out.innerHTML);
+  assert.ok(!/fallback/.test(out.innerHTML), out.innerHTML);
 });
 
 // ---------------------------------------------------------------------------

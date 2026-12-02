@@ -196,3 +196,38 @@ def test_health_session_walk_is_the_watchdogs():
     from scanner import watchdog
     js = _decl(_health_src(), "SESSION_WALK_DAYS", "health.js")
     assert int(js) == int(watchdog.SESSION_WALK_DAYS), (js, watchdog.SESSION_WALK_DAYS)
+
+
+# -- fx.js: the site's one AUD/USD reader (audit S5 ruling, 2026-12-02) ---------
+
+@pytest.mark.parametrize("name, value", [
+    ("FX_AUDUSD_FALLBACK", lambda: config.FX_AUDUSD_FALLBACK),
+    ("FX_AUDUSD_SANITY_MIN", lambda: config.FX_AUDUSD_SANITY_MIN),
+    ("FX_AUDUSD_SANITY_MAX", lambda: config.FX_AUDUSD_SANITY_MAX),
+    ("FX_AUDUSD_STALE_DAYS", lambda: config.FX_AUDUSD_STALE_DAYS),
+])
+def test_fx_reader_matches_config(name, value):
+    js = _decl(_src("fx.js"), name, "fx.js")
+    py = value()
+    assert _num_eq(js, py), (
+        f"fx.js {name} = {js} but scanner/config.py says {py} -- the site would "
+        "caption, sanity-check or fall back to a different AUD/USD rate than the "
+        "reports do")
+
+
+def test_system_page_fx_prose_is_config():
+    """system.html states the FX fallback rate and the stale line in prose.
+    They are config values (FX_AUDUSD_FALLBACK, FX_AUDUSD_STALE_DAYS) typed a
+    second time, so they are pinned here: moving either in config without the
+    page fails this, instead of leaving the page silently wrong."""
+    html = (ROOT / "public" / "system.html").read_text(encoding="utf-8")
+    m = re.search(r"back to the last good rate \(or ([0-9.]+), said so\)", html)
+    assert m, "system.html no longer states the FX fallback rate where this pin looks"
+    assert _num_eq(float(m.group(1)), config.FX_AUDUSD_FALLBACK), (
+        f"system.html says the FX fallback is {m.group(1)} but config says "
+        f"{config.FX_AUDUSD_FALLBACK}")
+    m = re.search(r"a rate over\s+(\d+)\s+days? old is marked stale", html)
+    assert m, "system.html no longer states the FX stale line where this pin looks"
+    assert int(m.group(1)) == config.FX_AUDUSD_STALE_DAYS, (
+        f"system.html says stale after {m.group(1)} days but config says "
+        f"{config.FX_AUDUSD_STALE_DAYS}")

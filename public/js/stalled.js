@@ -181,16 +181,23 @@
   // DOLLARS ARE CONVERTED, NOT ADDED AT FACE VALUE (REFINE200 #190). An ASX
   // row's risk_usd is A$ (the notional is booked in each market's own
   // currency), so summing it with US$ rows overstated the total by the FX
-  // rate. With the published AUD/USD (data/fx.json — the rate the journal's
-  // own US$ figures use) the total is US$; without it the two currencies are
-  // reported side by side and no equity share is claimed.
+  // rate. The rate comes through the site's ONE AUD/USD reader (fx.js
+  // window.VivekFx, audit S5 ruling 2026-12-02): the published data/fx.json
+  // inside the config sanity band, else this browser's last good rate, else
+  // the config fallback -- the SAME rate and caption the journal's own US$
+  // figures use, so the two can never disagree. `fx` is { rate, caption }
+  // and the converted total carries the caption ON SCREEN (rate, its date,
+  // "stale" past FX_AUDUSD_STALE_DAYS). Without fx.js (fx null) the two
+  // currencies are reported side by side and no equity share is claimed.
   const isAsx = (p) => String((p && p.market) || "").toLowerCase() === "asx";
   const summarize = (rows, book, rules, fx) => {
     const fin = (v) => (typeof v === "number" && isFinite(v)) ? v : null;
     const totalR = rows.reduce((s, p) => s + (fin(p.unreal_r) || 0), 0);
     const riskAud = rows.filter(isAsx).reduce((s, p) => s + (fin(p.risk_usd) || 0), 0);
     const riskUs = rows.filter((p) => !isAsx(p)).reduce((s, p) => s + (fin(p.risk_usd) || 0), 0);
-    const rate = fin(fx) > 0 ? fx : null;
+    const rate = fx && fin(fx.rate) > 0 ? fx.rate : null;
+    const fxCaption = rate != null
+      ? (typeof fx.caption === "string" && fx.caption ? fx.caption : `AUDUSD ${rate.toFixed(4)}`) : null;
     const hasAud = rows.some(isAsx);
     const riskUsd = !hasAud ? riskUs : rate != null ? riskUs + riskAud * rate : null;
     const equity = fin(rules && rules.account_equity);
@@ -200,7 +207,7 @@
     const grades = Array.isArray(rules && rules.grades) && rules.grades.length
       ? rules.grades.map(String).join("/") : "A+/A";
     return {
-      n: rows.length, totalR, riskUsd, riskUs, riskAud, rate,
+      n: rows.length, totalR, riskUsd, riskUs, riskAud, rate, fxCaption,
       riskPct: equity && riskUsd != null ? 100 * riskUsd / equity : null,
       open, maxOpen, free, atCap: maxOpen != null && open >= maxOpen, grades,
     };
@@ -217,10 +224,11 @@
   // own, never one figure that silently mixes them.
   const riskClause = (s) => {
     if (s.riskUsd != null) {
-      const how = s.riskAud && s.rate != null
-        ? ` title="ASX risk converted to US$ at AUD/USD ${s.rate.toFixed(4)} (data/fx.json)"` : "";
+      const conv = !!(s.riskAud && s.rate != null);
+      const how = conv ? ` title="ASX risk converted to US$ at ${esc(s.fxCaption)}"` : "";
       return `<b${how}>US${money(s.riskUsd)}</b> at risk` +
-        (s.riskPct != null ? " (" + s.riskPct.toFixed(1) + "% of equity)" : "");
+        (s.riskPct != null ? " (" + s.riskPct.toFixed(1) + "% of equity)" : "") +
+        (conv ? ` <small class="st-fx">· A$ risk at ${esc(s.fxCaption)}</small>` : "");
     }
     return `<b>US${money(s.riskUs)}</b> + <b>A${money(s.riskAud)}</b> at risk`;
   };
@@ -599,15 +607,17 @@
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && !inFlight && picked.size) clearPicks(host);
     });
-    const get = (url) => fetchT(url, { cache: "no-cache" })
-      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
     Promise.all([
       readBook(),
       // Rules are a degrade, not a dependency: without them the strip still
       // lists the cohort, it just cannot name the cap or the equity share.
       readRules().catch(() => null),
-      // So is the FX rate: without it the risk is shown per currency.
-      get("data/fx.json").then((j) => (j && j.audusd > 0 ? +j.audusd : null)).catch(() => null),
+      // So is the FX rate, read through fx.js (the ONE AUD/USD reader: sanity
+      // band, last-good, fallback, stale caption). load() never rejects and
+      // never blocks; without fx.js the risk is shown per currency.
+      (window.VivekFx
+        ? window.VivekFx.load().then((f) => ({ rate: f.rate, caption: window.VivekFx.fxCaption(f) }))
+        : Promise.resolve(null)).catch(() => null),
     ])
       .catch(() => { host.hidden = true; return null; })
       .then((got) => {

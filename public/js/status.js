@@ -318,6 +318,7 @@
     if (s.breached && s.breached.length) return { level: "amber", why: `loss guard breached: ${s.breached.map((b) => b.market).join(", ")} — new entries halted` };
     // (Stalled rows are not a lamp level — see REFINE200 #189 in the header.)
     if (s.token) return { level: "amber", why: tokenText(s.token.daysLeft) };
+    if (s.kvDown) return { level: "amber", why: KV_DOWN_TEXT };
     if (s.bookReadable === false) return { level: "amber", why: "pipeline fresh, but the book file didn't load here" };
     return { level: "green", why: `scanning normally — last scan ${agoText(s.bookAgeH * 36e5)}` };
   };
@@ -407,6 +408,24 @@
     ? { daysLeft: hj.token_days_left, expires: String(hj.token_expires || "") }
     : null);
 
+  // Cloudflare KV unreadable, as /api/health's own KV READ found it (audit
+  // A11 ruling, 2026-12-02). VIEWING FAILS OPEN: the dashboard still reads its
+  // published files, so this is an amber NOTE, never red. Only a real false
+  // counts; an older health (no kv_read_ok) or no binding (null) does nothing.
+  // It is a READ probe: a spent daily WRITE quota leaves reads answering and
+  // is not seen here (health spends no canary write) -- the SCAN toast and the
+  // close dialogs print the endpoints' own 503 kv_ok:false message instead.
+  const kvDownOf = (hj) => !!(hj && hj.kv_read_ok === false);
+  const KV_DOWN_TEXT = "KV unreadable — viewing works; manual SCAN, close and the digest trigger refuse until Cloudflare KV recovers";
+  // The status sheet's "Cloudflare KV" row as [value html, note], or null when
+  // health said nothing (older health, no binding). An answered read claims
+  // READS only, never the write quota.
+  const kvRowOf = (hj) => (hj && typeof hj.kv_read_ok === "boolean"
+    ? (hj.kv_read_ok
+      ? ["<b>reads ok</b>", "write quota not probed — a refused write shows on the SCAN / close answer itself"]
+      : ['<b class="sys-amber">unreadable</b>', "viewing is unaffected; SCAN, close and the digest trigger refuse (fail closed) until it recovers"])
+    : null);
+
   const tokenText = (d) => (d < 0
     ? "GitHub key has expired — renew GH_DISPATCH_TOKEN in Cloudflare; scans, heals and the digest cannot be dispatched"
     : d === 0 ? "GitHub key expires within a day — renew GH_DISPATCH_TOKEN in Cloudflare"
@@ -439,6 +458,7 @@
           // Health-only signals: the book carries neither (NEXT100 #12/#13).
           stale: healthStale(hj),
           token: tokenWarning(hj),
+          kvDown: kvDownOf(hj),
           stalled: bs.stalled,
         };
         STATE.book_state = bs;
@@ -534,6 +554,8 @@
       hjs && hjs.token_expires
         ? `GH_DISPATCH_TOKEN dispatches every scan, heal, digest and SCAN; read off GitHub's answer to the last dispatch${typeof hjs.token_warn_days === "number" ? ` · amber inside ${hjs.token_warn_days} days` : ""}`
         : "GitHub states it on each dispatch's answer; none recorded yet, or the key does not expire");
+    const kvRow = kvRowOf(hjs);
+    if (kvRow) h += row("Cloudflare KV", kvRow[0], kvRow[1]);
     h += row("Uptime · 7d", upVal(u7), upNote(u7, `measured on committed scans`));
     h += row("Uptime · 30d", upVal(u30),
       upNote(u30, u30 && u30.clamped && ledgerFrom ? `the ledger starts ${ledgerFrom}` : ""));

@@ -257,7 +257,9 @@
           three markets (was $10,000 per market → $30,000; changed 2026-07-28 with fixed sizing). Any market can hold
           any share of the 60 slots. The ASX side runs in <strong>A$</strong>; the journal converts its P&amp;L to US$
           at the scan’s published AUD/USD rate (<code>data/fx.json</code>) so combined totals never mix currencies at
-          face value.</li>
+          face value. The caption beside each converted figure names the rate and its date; a missing file falls
+          back to the last good rate (or 0.66, said so) and a rate over 3 days old is marked stale. Trade sizing and
+          R stay in each market’s own currency.</li>
         <li><strong>No compounding (deliberate):</strong> sizing always uses the starting book, never the running
           balance, so per-trade figures stay comparable for the whole forward test. Revisited when anything goes live.</li>
         <li><strong>Position size — fixed notional:</strong> <span class="rule" data-r="position_notional">$2,500</span>
@@ -376,7 +378,7 @@
   </main>
 
   <script src="js/nav.js?v=34"></script>
-  <script src="js/status.js?v=14"></script>
+  <script src="js/status.js?v=15"></script>
   <script src="js/system-backtest.js?v=7"></script>
   <script>
   /* Contents jumps: publish the sticky top bar's height as --sys-bar so

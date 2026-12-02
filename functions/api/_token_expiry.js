@@ -75,18 +75,37 @@ export async function noteTokenExpiry(kv, headers, status) {
 }
 
 /* What /api/health reports, from KV alone:
- *   { token_expires: ISO string | null, token_days_left: whole days | null }
+ *   { token_expires: ISO string | null, token_days_left: whole days | null,
+ *     kv_read_ok: true | false | null }
  * token_days_left is floored (13.9 days left reads 13) and goes negative once
  * the date has passed. Null for both when nothing is stored, KV is missing or
- * KV errors. */
+ * KV errors.
+ *
+ * kv_read_ok (audit A11, owner ruling 2026-12-02) is what this ONE read says
+ * about KV READS: true = the read answered, false = it threw (KV unreadable),
+ * null = no binding. It is a READ probe only and says nothing about WRITES:
+ * the free plan's daily put quota can be spent while reads keep answering, and
+ * health deliberately does not spend writes on a canary to find out. A refused
+ * write shows where it bites instead -- /api/scan, /api/close and
+ * /api/morning_plays fail CLOSED 503 with kv_ok:false and a message, and the
+ * SCAN toast and the close dialogs print that message. The dashboard FAILS
+ * OPEN on a false read -- health still answers on the book's age, and the
+ * status lamp shows an amber "KV unreadable" note. No extra KV call: it rides
+ * the token read. */
 export async function tokenExpiryOf(kv, nowMs) {
-  const none = { token_expires: null, token_days_left: null };
+  const none = (ok) => ({ token_expires: null, token_days_left: null, kv_read_ok: ok });
+  if (!kv) return none(null);
+  let raw;
   try {
-    if (!kv) return none;
-    const iso = parseTokenExpiry(await kv.get(TOKEN_EXPIRY_KEY));
-    const days = iso ? Math.floor((Date.parse(iso) - nowMs) / 864e5) : NaN;
-    return Number.isFinite(days) ? { token_expires: iso, token_days_left: days } : none;
+    raw = await kv.get(TOKEN_EXPIRY_KEY);
   } catch (_) {
-    return none;
+    return none(false);
+  }
+  try {
+    const iso = parseTokenExpiry(raw);
+    const days = iso ? Math.floor((Date.parse(iso) - nowMs) / 864e5) : NaN;
+    return Number.isFinite(days) ? { token_expires: iso, token_days_left: days, kv_read_ok: true } : none(true);
+  } catch (_) {
+    return none(true);
   }
 }

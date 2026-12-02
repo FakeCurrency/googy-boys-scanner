@@ -371,6 +371,9 @@ jobs:
       - name: Lens pages market-switch guards and fixes (audit 2026-12-02)
         if: success() || failure()
         run: node test/pages_fixes.test.js
+      - name: AUD/USD reader and FX captions (audit S5 ruling 2026-12-02)
+        if: success() || failure()
+        run: node test/fx.test.js
 
   # Browser-level smoke (UI backlog #8, 2026-07-22): serves public/ and walks
   # the daily flows — deck paint, pill filtering, row expand + ladder, sort

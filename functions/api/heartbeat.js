@@ -76,7 +76,8 @@
 import { logAccess } from "./_access_log.js";
 import { dispatchWorkflow } from "./_dispatch.js";
 import { cleanSecret } from "./_secrets.js";
-import { HEAL_DAILY_CAP, HEAL_COOL_SEC, SCAN_COOLDOWN_SEC, cooldownKeys, ghRepo, ghRef } from "./_limits.js";
+import { HEAL_DAILY_CAP, HEAL_COOL_SEC, SCAN_COOLDOWN_SEC, cooldownKeys, cooldownWriteKeys,
+         ghRepo, ghRef } from "./_limits.js";
 
 // Default staleness before a heal fires. Deliberately BETWEEN the two numbers
 // either side of it and not settable without checking both: a healthy full
@@ -224,7 +225,9 @@ export async function onRequestGet(context) {
   // Both windows are read ACROSS markets (audit A3, _limits.js cooldownKeys): a
   // pending "all" scan or heal holds a specific market and vice versa, so a
   // manual SCAN of "all" no longer leaves the next ASX heal free to dispatch
-  // the same ASX scan again. Only this market's own keys are written.
+  // the same ASX scan again. A specific market writes its own keys; a heal of
+  // "all" TAKES every market's keys as well (_limits.js cooldownWriteKeys,
+  // owner ruling 2026-12-02). The day counter was already per market.
   //
   // A PARTIAL WRITE IS REFUNDED (audit A4). The keys go in one at a time, and a
   // KV error on a later put used to leave the earlier ones set with no refund
@@ -234,15 +237,14 @@ export async function onRequestGet(context) {
   // written, on every path that refunds.
   let refund = null;
   if (env.JOURNAL_KV) {
-    const healKey = `ratelimit:heal:cool:${market}`;
-    const cdKey = `ratelimit:scan:${market}`;
+    const healKeys = cooldownWriteKeys("ratelimit:heal:cool:", market);
+    const cdKeys = cooldownWriteKeys("ratelimit:scan:", market);
     const dayKey = `ratelimit:heal:day:${market}:${new Date().toISOString().slice(0, 10)}`;
-    const wrote = { cd: false, heal: false, day: false };
+    const wrote = { keys: [], day: false };
     let used = 0;
     refund = async () => {
       try {
-        if (wrote.cd) await env.JOURNAL_KV.delete(cdKey);
-        if (wrote.heal) await env.JOURNAL_KV.delete(healKey);
+        for (const k of wrote.keys) await env.JOURNAL_KV.delete(k);
         if (wrote.day) await env.JOURNAL_KV.put(dayKey, String(used), { expirationTtl: 172800 });
       } catch (_) { /* best effort */ }
     };
@@ -274,13 +276,24 @@ export async function onRequestGet(context) {
           error: `Heal cap (${HEAL_DAILY_CAP}/day) reached while still stale — scans are being dispatched and not landing.`,
         });
       }
-      await env.JOURNAL_KV.put(cdKey, "1", { expirationTtl: SCAN_COOLDOWN_SEC });
-      wrote.cd = true;
-      await env.JOURNAL_KV.put(healKey, "1", { expirationTtl: HEAL_COOL_SEC });
-      wrote.heal = true;
+      for (const k of cdKeys) {
+        await env.JOURNAL_KV.put(k, "1", { expirationTtl: SCAN_COOLDOWN_SEC });
+        wrote.keys.push(k);
+      }
+      for (const k of healKeys) {
+        await env.JOURNAL_KV.put(k, "1", { expirationTtl: HEAL_COOL_SEC });
+        wrote.keys.push(k);
+      }
       await env.JOURNAL_KV.put(dayKey, String(used + 1), { expirationTtl: 172800 });
       wrote.day = true;
-    } catch (_) { /* KV hiccup -> let the heal through; being stale is worse */ }
+    } catch (_) {
+      /* KV hiccup -> let the heal through; being stale is worse. This FAIL-OPEN
+       * is the owner-intended asymmetry (audit A11 ruling, 2026-12-02): the
+       * healer only acts when a market is ALREADY overdue, its staleness test
+       * bounds it, and a missed heal costs a session of unevaluated stops.
+       * /api/scan, /api/close and /api/morning_plays, which a caller can fire
+       * at will, fail CLOSED instead. */
+    }
   }
 
   const repo = ghRepo(env);

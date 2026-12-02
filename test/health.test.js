@@ -289,6 +289,32 @@ const tests = [
     assert.equal(stale.status, 503, "a healthy token cannot rescue a stale book either");
   }),
 
+  // ---- audit A11 ruling: read-only viewing FAILS OPEN with a visible flag ---
+  test("an unreadable KV: health still answers on the book's age and says kv_read_ok:false", async () => {
+    const down = await call("", MIXED, fakeKV({ gh_token_expiry: daysFromNow(3) }, { throws: true }));
+    assert.equal(down.status, 200, "an unreadable KV must never move health's 200/503");
+    assert.equal(down.body.ok, true);
+    assert.equal(down.body.kv_read_ok, false, "the lamp needs to know KV is down");
+    assert.equal(down.body.token_expiring, false, "a broken read is not a token date");
+    const up = await call("", MIXED, fakeKV({}));
+    assert.equal(up.body.kv_read_ok, true, "a read that answered (even with nothing stored) is KV up");
+    const none = await call("", MIXED, undefined);
+    assert.equal(none.body.kv_read_ok, null, "no binding is unknown, not down");
+    const stale = await call("?max_h=1", { "/data/vivek_bot_book.json": { updated_at: hoursAgo(3) } },
+      fakeKV({}, { throws: true }));
+    assert.equal(stale.status, 503, "KV state cannot rescue a stale book either");
+  }),
+
+  test("a spent KV WRITE quota (reads answer, puts throw): health claims reads only, never a combined kv_ok", async () => {
+    const kv = fakeKV({});
+    kv.put = async () => { throw new Error("KV put() limit exceeded for the day."); };
+    const r = await call("", MIXED, kv);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.kv_read_ok, true, "the read answered");
+    assert.ok(!("kv_ok" in r.body), "a read probe must not be published as KV ok (writes were never probed)");
+    assert.ok(!kv.ops.some((o) => o[0] === "put"), "health spends no canary write");
+  }),
+
   test("the per-market answer is unchanged: no token, no stale list", async () => {
     const { body } = await call("?market=asx&max_h=24", MIXED, fakeKV({ gh_token_expiry: daysFromNow(3) }));
     assert.ok(!("token_expires" in body) && !("breached" in body), JSON.stringify(body));

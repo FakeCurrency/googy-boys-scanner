@@ -325,6 +325,26 @@ test("B11 wireSizeCalc survives blocked storage", () => {
   assert.equal(host.hidden, false, "the calculator still renders");
 });
 
+test("S5 ruling: the chart's My-size reads the account as A$ and converts it on a US$ chart, with the rate's date", () => {
+  const FXSRC = fs.readFileSync(path.join(__dirname, "..", "public", "js", "fx.js"), "utf8");
+  const win = {};
+  new Function("window", "localStorage", "fetch", FXSRC)(win, { getItem: () => null, setItem() {} },
+    async () => ({ ok: false }));
+  const now = Date.parse("2026-12-02T20:00:00Z");
+  const FX = { ...win.VivekFx, current: () => win.VivekFx.fxPick({ audusd: 0.66, generated_at: "2026-12-02T16:25:30Z" }, null, now) };
+  const sizeAcctIn = new Function(`${fnSrc("sizeAcctIn")} return sizeAcctIn;`)();
+  const us = sizeAcctIn(10000, "$", FX);
+  assert.equal(Math.round(us.amount), 6600);
+  assert.equal(us.ccy, "US$");
+  assert.equal(us.caption, "(A$10,000 acct = US$6,600 at AUDUSD 0.6600 (3 Dec))");
+  const au = sizeAcctIn(10000, "A$", FX);
+  assert.deepEqual([au.amount, au.ccy, au.caption], [10000, "A$", ""]);
+  const bare = sizeAcctIn(10000, "$", null);
+  assert.ok(/no FX rate loaded/.test(bare.caption), "without fx.js a US$ chart must say it did not convert");
+  assert.match(fnSrc("wireSizeCalc"), /acct A\$<input id="ms-acct"/, "the account input lost its A$ label");
+  assert.match(fnSrc("wireSizeCalc"), /const acctRow = sizeAcctIn\(acct, cur\);/);
+});
+
 test("B12 every boot chain ends in the error state; a record with no state cannot throw", () => {
   const boot = fnSrc("boot");
   assert.equal((boot.match(/\.catch\(bootFail\)/g) || []).length, 3,

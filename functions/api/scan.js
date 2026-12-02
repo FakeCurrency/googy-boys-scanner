@@ -31,7 +31,7 @@ import { dispatchWorkflow } from "./_dispatch.js";
 import { crossSiteRefusal } from "./_same_origin.js";
 import { cleanSecret } from "./_secrets.js";
 import { SCAN_MARKETS, SCAN_DAILY_CAP, SCAN_COOLDOWN_SEC,
-         cooldownKeys, ghRepo, ghRef } from "./_limits.js";
+         cooldownKeys, cooldownWriteKeys, dayKey, readDayCounts, ghRepo, ghRef } from "./_limits.js";
 // SCAN_DAILY_CAP: manual scans per UTC day, all markets together (_limits.js, H2).
 
 const json = (status, body) =>
@@ -94,13 +94,20 @@ export const onRequestPost = withAccessLog("/api/scan", async ({ env, request })
   //
   // The cooldown is read across markets (audit A3, _limits.js cooldownKeys): a
   // pending "all" holds a specific market and vice versa, so a SCAN of "all"
-  // and an ASX heal minutes later no longer dispatch the ASX scan twice. Only
-  // this market's own key is written.
+  // and an ASX heal minutes later no longer dispatch the ASX scan twice. A
+  // specific market writes its own key; "all" TAKES every market's key too
+  // (cooldownWriteKeys, owner ruling 2026-12-02).
+  //
+  // The daily count is PER MARKET (audit A2, _limits.js dayKey): each market
+  // increments its own key and the cap reads the sum, so concurrent scans of
+  // two markets never read-modify-write one shared blob. Only this market's
+  // own counter is written and refunded.
   if (env.JOURNAL_KV) {
-    const cdKey = `ratelimit:scan:${market}`;
-    const dayKey = `ratelimit:scan:day:${new Date().toISOString().slice(0, 10)}`;
-    let used = 0;
-    let wroteCooldown = false;
+    const cdKeys = cooldownWriteKeys("ratelimit:scan:", market);
+    const today = new Date().toISOString().slice(0, 10);
+    const ownDay = dayKey("ratelimit:scan:day:", market, today);
+    let ownUsed = 0;
+    const wrote = [];
     try {
       let cooling = false;
       for (const k of cooldownKeys("ratelimit:scan:", market)) {
@@ -112,29 +119,33 @@ export const onRequestPost = withAccessLog("/api/scan", async ({ env, request })
           message: "A scan for this market was requested in the last 5 minutes — it's still running. The data refreshes automatically when it lands.",
         });
       }
-      used = parseInt((await env.JOURNAL_KV.get(dayKey)) || "0", 10);
-      if (used >= SCAN_DAILY_CAP) {
+      const counts = await readDayCounts(env.JOURNAL_KV, "ratelimit:scan:day:", SCAN_MARKETS, today);
+      ownUsed = counts.per[market];
+      if (counts.total >= SCAN_DAILY_CAP) {
         return json(429, {
           ok: false, configured: true,
           message: "Daily manual-scan limit reached — the scheduled scans keep running as normal.",
         });
       }
-      await env.JOURNAL_KV.put(cdKey, "1", { expirationTtl: SCAN_COOLDOWN_SEC });
-      wroteCooldown = true;
-      await env.JOURNAL_KV.put(dayKey, String(used + 1), { expirationTtl: 172800 });
+      for (const k of cdKeys) {
+        await env.JOURNAL_KV.put(k, "1", { expirationTtl: SCAN_COOLDOWN_SEC });
+        wrote.push(k);
+      }
+      await env.JOURNAL_KV.put(ownDay, String(ownUsed + 1), { expirationTtl: 172800 });
     } catch (_) {
-      if (wroteCooldown) {
-        try { await env.JOURNAL_KV.delete(cdKey); } catch (_) { /* best-effort */ }
+      // Undo exactly what was taken, nothing else.
+      for (const k of wrote) {
+        try { await env.JOURNAL_KV.delete(k); } catch (_) { /* best-effort */ }
       }
       return json(503, {
-        ok: false, configured: true,
+        ok: false, configured: true, kv_ok: false,
         message: "The scan rate limiter is unavailable (Cloudflare KV refused a read or write), so no scan was started. The scheduled scans keep running.",
       });
     }
     refundGuard = async () => {
       try {
-        await env.JOURNAL_KV.delete(cdKey);
-        await env.JOURNAL_KV.put(dayKey, String(used), { expirationTtl: 172800 });
+        for (const k of cdKeys) await env.JOURNAL_KV.delete(k);
+        await env.JOURNAL_KV.put(ownDay, String(ownUsed), { expirationTtl: 172800 });
       } catch (_) { /* refund is best-effort */ }
     };
   }

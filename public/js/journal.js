@@ -356,7 +356,7 @@
 
   // FX honesty: ASX positions are priced in A$ while NASDAQ/crypto are US$.
   // Every $ AGGREGATE on this page converts ASX P&L to US$ at the scan's
-  // published AUD/USD rate (data/fx.json) so the book's totals stop
+  // published AUD/USD rate (read through fx.js) so the book's totals stop
   // mixing currencies at face value (~50% overstatement of ASX P&L).
   let FX_AUDUSD = 0.66;                       // fallback until fx.json loads
   // The ONE test for "this row's own figures are A$". fxOf converts on it and
@@ -366,11 +366,24 @@
   const fxOf = (t) => (isAudRow(t) ? FX_AUDUSD : 1);
   const dollarsOf = (t) => (t.realized_r != null && t.risk_usd != null
     ? t.realized_r * t.risk_usd * fxOf(t) : null);
+  // The rate as public/js/fx.js picked it (audit S5 ruling, 2026-12-02):
+  // published, else this browser's last good rate, else the config fallback,
+  // with its date and a stale flag for the caption. null until loaded. fx.js
+  // is the ONE reader of data/fx.json (the stalled strip reads it too, so the
+  // two can never disagree); without it (journal.html always loads it) the
+  // fallback above stands, captioned as a bare rate.
+  let FX_INFO = null;
   async function loadFx() {
-    try {
-      const r = await fetchT("data/fx.json", { cache: "no-cache" });
-      if (r.ok) { const j = await r.json(); if (j && j.audusd > 0) FX_AUDUSD = +j.audusd; }
-    } catch (_) { /* keep fallback */ }
+    const VF = typeof window !== "undefined" ? window.VivekFx : null;
+    if (!VF) return;
+    try { FX_INFO = await VF.load(); FX_AUDUSD = +FX_INFO.rate; } catch (_) { /* keep fallback */ }
+  }
+  // The caption beside every combined $ figure: the rate AND its date (or that
+  // it is stale / the fallback), never a bare number.
+  function fxNoteText() {
+    const VF = typeof window !== "undefined" ? window.VivekFx : null;
+    const rate = VF && FX_INFO ? VF.fxCaption(FX_INFO) : `AUD/USD ${FX_AUDUSD.toFixed(4)}`;
+    return ` · $ figures in US$ — ASX P&L converted at ${rate}`;
   }
 
   // ── time helpers ──────────────────────────────────────────────────────────
@@ -2527,7 +2540,7 @@
     // the P&L hero and the Account value tile say both.
     paintLoadFailure();
     const fxn = $("#fx-note");
-    if (fxn) fxn.textContent = ` · $ figures in US$ — ASX P&L converted at AUD/USD ${FX_AUDUSD.toFixed(4)}`;
+    if (fxn) fxn.textContent = fxNoteText();
     // (The "Strategy review checkpoint: n/30" line that sat here wrote into
     // #review-checkpoint, a host journal.html no longer had, so it rendered
     // nowhere. The decision pack's own checkpoints replace it: checkpointLine,

@@ -656,7 +656,14 @@ counted exclusions).
   `{market, kind:"stale", session_h, updated_at}`, and carries the
   `GH_DISPATCH_TOKEN` expiry read from KV only (`token_expires`,
   `token_days_left`, `token_expiring` inside `TOKEN_WARN_DAYS` 14, whose one
-  home is health.js). Neither moves its 200/503 (NEXT100 #12/#13).
+  home is health.js). Neither moves its 200/503 (NEXT100 #12/#13). The same
+  KV read reports `kv_read_ok` (false = KV unreadable; a READ probe only, no
+  canary write, so a spent daily put quota is not seen there): viewing FAILS
+  OPEN (no status change; the lamp shows an amber "KV unreadable" note) while
+  every endpoint a caller can fire at will (scan, close, morning_plays) FAILS
+  CLOSED 503 `kv_ok:false` on any KV read or write error, and the SCAN toast /
+  close dialogs print that message; the healer alone fails open, on purpose
+  (A11, 2 Dec).
 - **`_token_expiry.js`** (NEXT100 #12): `_dispatch.js` reads
   `github-authentication-token-expiration` off every GitHub answer into KV key
   `gh_token_expiry` (read first, write only on change; an accepted 204 with no
@@ -677,7 +684,10 @@ counted exclusions).
   cross-site; no Origin/Sec-Fetch-Site = non-browser, allowed to the limits).
   `/api/scan` needs `market` ∈ asx|nasdaq|crypto|all. `/api/close` takes
   `{journal_type:"bot", closes:[...]}`, exit within ±50% of `last_mark`, 60
-  closes per UTC day. Limiters refuse 503 on a KV error. The access log keeps
+  closes per UTC day. Limiters refuse 503 on a KV error. Day counters are
+  per market (`ratelimit:<scan|close>:day:<market>:<date>`), the global caps
+  read their sum; an "all" scan or heal writes every market's cooldown
+  (`_limits.js` `cooldownWriteKeys`, A2/A3, 2 Dec). The access log keeps
   every 2xx and one refused marker per IP per hour, never bodies. Cloudflare
   Access is the real auth (pending).
 - **`/api/price`, `/api/quote`**: one upstream round; never cache an empty
@@ -708,6 +718,12 @@ counted exclusions).
   fills/borders (`test/contrast.test.js`). Every price/%/R/score/time figure is
   `tabular-nums lining-nums`. The chart reads `--chart-*` tokens (chart.js
   `chartTheme()`, reapplied on a `vivek:theme` event); there is no light theme.
+- **FX** (S5 ruling, 2 Dec): sizing and trade metrics stay in each market's
+  currency and R. `public/js/fx.js` (`window.VivekFx`) is the ONE AUD/USD
+  reader (fx.json → this browser's last good → `FX_AUDUSD_FALLBACK`; stale
+  past `FX_AUDUSD_STALE_DAYS`, still used); every cross-currency figure (the
+  journal's US$ totals, the A$ "My size" account on a US$ row) carries its
+  caption "AUDUSD 0.6637 (3 Dec)". Nothing blocks on FX.
 - **Melbourne on screen**, market-local/UTC in tooltips (`PM.fmtMelb`); zone
   labels are the abbreviation at the instant (AEDT/AEST, EDT/EST).
 - Chart: daily+ stock bars re-stamped to their EXCHANGE date; intraday stock

@@ -940,7 +940,18 @@ const tokenTests = async () => {
     await T.note(brokenKV(), h, 204);
     // (JSON round trip: the answer is built in the helper's own realm.)
     assert.deepEqual(JSON.parse(JSON.stringify(await T.of(brokenKV(), Date.now()))),
-      { token_expires: null, token_days_left: null });
+      { token_expires: null, token_days_left: null, kv_read_ok: false },
+      "a KV that throws reads as kv_read_ok:false (audit A11), never as a token date");
+  });
+
+  await test("a spent WRITE quota (get answers, put throws) is reported as a READ probe, never as KV ok (A11)", async () => {
+    const kv = fakeKV();
+    kv.put = async () => { throw new Error("KV put() limit exceeded for the day."); };
+    const got = JSON.parse(JSON.stringify(await T.of(kv, Date.now())));
+    assert.deepEqual(got, { token_expires: null, token_days_left: null, kv_read_ok: true },
+      "the read answered, so reads are ok -- and that is ALL it may claim");
+    assert.ok(!("kv_ok" in got), "health must not carry a combined kv_ok it never probed (writes)");
+    assert.ok(!kv.ops.some((o) => o[0] === "put"), "health spends no canary write");
   });
 
   await test("the transport notes it off every answer and the dispatch result is untouched", async () => {
@@ -1236,6 +1247,133 @@ const auditTests = async () => {
   });
 };
 
+// ═══════ owner rulings 2026-12-02: A2 per-market counters, A3 "all" takes ═══
+const rulingTests = async () => {
+  suite("A3 ruling — an ALL scan or heal TAKES every market's cooldown");
+
+  const loadS = (fetchImpl) => loadModule("scan.js", {
+    strip: [[/export const onRequestPost/, "globalThis.onRequestPost"]],
+    sandboxExtra: { fetch: fetchImpl },
+  });
+  const scan = (S, kv, market) => S.onRequestPost({ env: { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv },
+                                                    request: browserPost("/api/scan", { market }) });
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  await test("a dispatched ALL scan writes asx, nasdaq, crypto and all; a refused one refunds every key", async () => {
+    const kv = fakeKV();
+    assert.equal((await scan(loadS(ghFetchStub(204)), kv, "all")).status, 202);
+    for (const m of ["asx", "nasdaq", "crypto", "all"]) assert.ok(kv.store.has(`ratelimit:scan:${m}`), m);
+    const kv2 = fakeKV();
+    assert.equal((await scan(loadS(ghFetchStub(401)), kv2, "all")).status, 502);
+    assert.deepEqual([...kv2.store.keys()].filter((k) => k.startsWith("ratelimit:") && !k.includes(":day:")), [],
+      "a failed ALL dispatch left a market cooldown behind");
+  });
+
+  await test("a single-market reader that only checks its OWN key still sees a pending ALL", async () => {
+    const kv = fakeKV();
+    await scan(loadS(ghFetchStub(204)), kv, "all");
+    kv.store.delete("ratelimit:scan:all");               // the old reader's view
+    let hits = 0;
+    const r = await scan(loadS(async (...a) => { hits++; return ghFetchStub(204)(...a); }), kv, "asx");
+    assert.equal(r.status, 429);
+    assert.equal(hits, 0);
+  });
+
+  await test("an ALL heal takes every market's scan AND heal window; a failed one refunds them all", async () => {
+    const loadH = (fetchImpl) => loadModule("heartbeat.js", {
+      strip: [[/export async function onRequestGet/, "async function onRequestGet"],
+              [/export const onRequestHead/, "globalThis.onRequestHead"]],
+      sandboxExtra: { fetch: fetchImpl },
+    });
+    const env = (kv) => ({ GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv,
+      ASSETS: { fetch: async () => new Response(JSON.stringify({
+        updated_at: new Date(Date.now() - 300 * 6e4).toISOString() }), { status: 200 }) } });
+    const heal = (H, kv) => H.onRequestGet({ env: env(kv), request: new Request("https://x/api/heartbeat?market=all") });
+    const kv = fakeKV();
+    assert.equal((await (await heal(loadH(ghFetchStub(204)), kv)).json()).action, "dispatched");
+    for (const m of ["asx", "nasdaq", "crypto", "all"]) {
+      assert.ok(kv.store.has(`ratelimit:scan:${m}`) && kv.store.has(`ratelimit:heal:cool:${m}`), m);
+    }
+    const kv2 = fakeKV();
+    assert.equal((await heal(loadH(ghFetchStub(500)), kv2)).status, 503);
+    assert.deepEqual([...kv2.store.keys()].filter((k) => k.startsWith("ratelimit:") && !k.includes(":day:")), []);
+  });
+
+  suite("A2 ruling — day counters are per market; the global caps read the sum");
+
+  await test("scan: each market counts in its own key; the 40/day cap reads all four", async () => {
+    const kv = fakeKV();
+    await scan(loadS(ghFetchStub(204)), kv, "asx");
+    assert.equal(kv.store.get(`ratelimit:scan:day:asx:${today()}`), "1");
+    assert.ok(!kv.store.has(`ratelimit:scan:day:${today()}`), "the shared blob is still written");
+    // 39 spread over the other scopes: one more passes, then the cap holds.
+    const kv2 = fakeKV({ [`ratelimit:scan:day:nasdaq:${today()}`]: "20",
+                         [`ratelimit:scan:day:all:${today()}`]: "19" });
+    assert.equal((await scan(loadS(ghFetchStub(204)), kv2, "crypto")).status, 202);
+    assert.equal(kv2.store.get(`ratelimit:scan:day:crypto:${today()}`), "1");
+    assert.equal(kv2.store.get(`ratelimit:scan:day:nasdaq:${today()}`), "20", "another market's count was rewritten");
+    assert.equal((await scan(loadS(ghFetchStub(204)), kv2, "asx")).status, 429, "the sum is past 40");
+  });
+
+  await test("scan: a refund restores ONLY its own market's counter", async () => {
+    const kv = fakeKV({ [`ratelimit:scan:day:nasdaq:${today()}`]: "5" });
+    assert.equal((await scan(loadS(ghFetchStub(401)), kv, "asx")).status, 502);
+    assert.equal(kv.store.get(`ratelimit:scan:day:asx:${today()}`), "0");
+    assert.equal(kv.store.get(`ratelimit:scan:day:nasdaq:${today()}`), "5");
+  });
+
+  const loadC = (fetchImpl) => loadModule("close.js", {
+    strip: [[/export const onRequestPost/, "globalThis.onRequestPost"]],
+    sandboxExtra: { fetch: fetchImpl, console: { ...console, log: () => {} } },
+  });
+  const close = (S, kv, closes) => S.onRequestPost({ env: { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv },
+    request: browserPost("/api/close", { journal_type: "bot", closes }) });
+  const row = (symbol, market) => ({ symbol, market, direction: "long", price: 4.2 });
+
+  await test("close: a mixed batch adds each market's share to that market's key; the 60 reads the sum", async () => {
+    const kv = fakeKV({ [`ratelimit:close:day:crypto:${today()}`]: "4" });
+    const r = await close(loadC(ghFetchStub(204)), kv, [row("BHP", "asx"), row("CBA", "asx"), row("AAPL", "nasdaq")]);
+    assert.equal(r.status, 202);
+    assert.equal(kv.store.get(`ratelimit:close:day:asx:${today()}`), "2");
+    assert.equal(kv.store.get(`ratelimit:close:day:nasdaq:${today()}`), "1");
+    assert.equal(kv.store.get(`ratelimit:close:day:crypto:${today()}`), "4", "an untouched market was rewritten");
+    assert.ok(!kv.store.has(`ratelimit:close:day:${today()}`), "the shared blob is still written");
+    const kv2 = fakeKV({ [`ratelimit:close:day:asx:${today()}`]: "30", [`ratelimit:close:day:nasdaq:${today()}`]: "29" });
+    assert.equal((await close(loadC(ghFetchStub(204)), kv2, [row("A", "crypto"), row("B", "crypto")])).status, 429,
+      "59 + 2 is past the global 60");
+  });
+
+  await test("close: a failed dispatch restores each market's counter to what it read", async () => {
+    const kv = fakeKV({ [`ratelimit:close:day:nasdaq:${today()}`]: "7" });
+    const r = await close(loadC(ghFetchStub(401)), kv, [row("BHP", "asx"), row("AAPL", "nasdaq")]);
+    assert.equal(r.status, 502);
+    assert.equal(kv.store.get(`ratelimit:close:day:asx:${today()}`), "0");
+    assert.equal(kv.store.get(`ratelimit:close:day:nasdaq:${today()}`), "7");
+    assert.ok(!kv.store.has("ratelimit:close:batch"));
+  });
+
+  await test("close: a day-counter put that throws fails closed and undoes what it took", async () => {
+    const kv = fakeKV({ [`ratelimit:close:day:nasdaq:${today()}`]: "7" });
+    const put = kv.put.bind(kv);
+    kv.put = async (k, v, o) => { if (k === `ratelimit:close:day:nasdaq:${today()}`) throw new Error("quota"); return put(k, v, o); };
+    let hits = 0;
+    const r = await close(loadC(async (...a) => { hits++; return ghFetchStub(204)(...a); }), kv,
+      [row("BHP", "asx"), row("AAPL", "nasdaq")]);
+    assert.equal(r.status, 503);
+    assert.equal((await r.json()).kv_ok, false);
+    assert.equal(hits, 0);
+    assert.equal(kv.store.get(`ratelimit:close:day:asx:${today()}`), "0", "the asx share was not undone");
+    assert.ok(!kv.store.has("ratelimit:close:batch") && !kv.store.has("ratelimit:close:last"));
+  });
+
+  await test("no endpoint writes a shared (market-less) day counter any more", () => {
+    for (const f of ["scan.js", "close.js", "heartbeat.js", "morning_plays.js"]) {
+      const code = SRC(f).split("\n").filter((l) => !/^\s*(\*|\/\*|\/\/)/.test(l)).join("\n");
+      assert.ok(!/ratelimit:(scan|close):day:\$\{new Date/.test(code), `${f} builds a market-less day key`);
+    }
+  });
+};
+
 // ── summary (sequential so the suite headers stay attached to their tests) ───
 (async () => {
   await scanTests();
@@ -1243,6 +1381,7 @@ const auditTests = async () => {
   await tokenTests();
   await hbTests();
   await auditTests();
+  await rulingTests();
   console.log(`\napi_guards.test.js: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();
