@@ -47,10 +47,10 @@
   // sub-panes), see reapplyChartTheme in render(). Every fallback equals its
   // token's value in styles.css (pinned by test/chart_tokens.test.js).
   const CHART_TOKENS = {
-    bg: ["--chart-bg", "#0F131A"],
-    text: ["--chart-text", "#94A3B8"],
+    bg: ["--chart-bg", "#1F2229"],
+    text: ["--chart-text", "#9EA6B5"],
     grid: ["--chart-grid", "rgba(255,255,255,0.04)"],
-    crosshair: ["--chart-crosshair", "#64748B"],
+    crosshair: ["--chart-crosshair", "#737C8E"],
     border: ["--chart-border", "rgba(255,255,255,0.11)"],
     up: ["--chart-up", "#10B981"],
     down: ["--chart-down", "#F43F5E"],
@@ -91,7 +91,7 @@
     entry: ["--chart-entry", "#E2E8F0"],
     trail: ["--chart-trail", "#FB923C"],
     zone: ["--chart-zone", "#2DD4BF"],
-    neutral: ["--chart-neutral", "#94A3B8"],
+    neutral: ["--chart-neutral", "#9EA6B5"],
     marker: ["--chart-marker", "#A78BFA"],
     draw: ["--chart-draw", "#60A5FA"],
     alert: ["--chart-alert", "#38BDF8"],

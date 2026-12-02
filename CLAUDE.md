@@ -708,19 +708,39 @@ counted exclusions).
 
 ## Frontend rules
 
-- Tokens in `styles.css :root` — the institutional dark palette (audit
-  2026-12-02): `--bg-app #090B10`, `--bg-panel #0F131A`, `--bg-elevated #151B24`,
-  text `#F1F5F9` / `#94A3B8` / `--text-muted #78889E` (`#64748B` is
-  `--text-faint`, decorative only: 3.9:1). The old names (`--bg`, `--panel`,
-  `--muted`, ...) alias the new ones. **Text uses the `-ink` tokens**
-  (`--blue-ink #60A5FA`, `--red-ink #FB7185`, `--green-ink #34D399`,
-  `--orange-ink #FBBF24`, `--purple-ink #C4B5FD`) — the base colours are for
-  fills/borders (`test/contrast.test.js`). Every price/%/R/score/time figure is
-  `tabular-nums lining-nums`. The chart reads `--chart-*` tokens (chart.js
-  `chartTheme()`, reapplied on a `vivek:theme` event); there is no light theme.
-  Every chart colour is a `CHART_TOKENS` entry whose fallback equals its
-  `styles.css` value; no colour literal below that table, no legacy neon
-  (`test/chart_tokens.test.js`).
+- Tokens in `styles.css :root` — TWO themes (eye-comfort pass, 2026-12-03),
+  one set of token names. **Graphite** (the dark default, `:root`): matte
+  charcoal `--bg-app #17191E`, `--bg-panel #1F2229`, `--bg-elevated #262A33`,
+  text `#E4E7EC` / `#9EA6B5` / `--text-muted #8D95A5` (the owner's `#737C8E` is
+  `--text-faint`, decorative only: 3.4:1 on elevated). **Daylight**
+  (`:root[data-theme="daylight"]`, "warm paper"): `#EEF0F4` / `#F8F9FB` /
+  `#FFFFFF`, text `#1E2430` / `#525D6F` / `--text-muted #616B7C` (`#6E7889` is
+  its `--text-faint`), accents `#157F54` / `#BE3445` / `#2563EB` / `#B4690E`
+  with darker `-ink` twins. Daylight re-values LITERAL tokens only (never an
+  alias, never a rule that branches on the theme) and every `--chart-*` token.
+  The old names (`--bg`, `--panel`, `--muted`, ...) alias the new ones.
+  **Text uses the `-ink` tokens** (`--blue-ink`, `--red-ink`, `--green-ink`,
+  `--orange-ink`, `--purple-ink`) — the base colours are for fills/borders.
+  `test/contrast.test.js` runs every pair on BOTH themes and pins both
+  palettes. Every price/%/R/score/time figure is `tabular-nums lining-nums`.
+- **Low glare is the rule** (owner, 2026-12-03): an "on" pill, nav tab, market
+  tab or SCAN is a TINTED surface (`--tint-<brand|bull|bear|warn>-bg/-border/-ink`:
+  16% fill, 35% hairline, soft ink), never a full-bleed bright fill with white
+  text; the deck's IN / SL / TP1 PRICES are neutral (`--plan-num`) and only the
+  label is tinted (`--plan-in/-sl/-tp`); setup chips are neutral pills
+  (`--chip-*`), "Triggered" soft sage, "SMA proxy" soft amber; a dimmed row is
+  never under 0.62 opacity. Text on a solid accent fill is `--on-fill`. All
+  pinned in `test/contrast.test.js`.
+- **`public/js/theme.js` (`window.VivekTheme`)** is the theme switch: loaded
+  NON-deferred before the first stylesheet on every page but `offline.html`
+  (pinned), it sets `<html data-theme="graphite|daylight">` from localStorage
+  `vivek_theme` before first paint, mounts the header's round toggle
+  (`.deck-top-right`, before SCAN; the chart page's `.ct-extra`), keeps the
+  `theme-color` meta in step and fires `vivek:theme` on document. The chart
+  reads `--chart-*` tokens (chart.js `chartTheme()`, re-applied to
+  LightweightCharts on that event). Every chart colour is a `CHART_TOKENS`
+  entry whose fallback equals its Graphite `styles.css` value; no colour
+  literal below that table, no legacy neon (`test/chart_tokens.test.js`).
 - **`public/js/util.js` (`VivekUtil`)** is the ONE null-last comparator
   (`cmpNullLast`) and the ONE timed-fetch helper: a page calls its own
   `fetch(url, VivekUtil.timedInit(opts, ms))`, which composes the caller's
@@ -757,7 +777,7 @@ counted exclusions).
   with its age, never as live.
 - PWA: `sw.js` network-first for `data/` + HTML (keyed by path, `/data/` capped
   at 40), cache-first for `?v=` assets, never `/api/`; bump `CACHE` (now
-  `vivek5-v11`; pages key by path, `?v=` assets by full URL) on scheme changes. `public/version.json` is the deploy stamp.
+  `vivek5-v12`; pages key by path, `?v=` assets by full URL) on scheme changes. `public/version.json` is the deploy stamp.
 - Preview: launch config "scanner" (`python serve.py 8765 public`); canvas pages
   time out on screenshots — verify by DOM. The `run-googy-boys-scanner` skill
   drives the site headless.
@@ -780,7 +800,7 @@ counted exclusions).
   `public/js/*.js` (`new Function(body)()`, one realm; `fnSrc()` lets the parser
   find a function's end). Mutation-verify new pins.
 - **Screenshot gate**: clock frozen to the fixtures' `FROZEN_MS`; the key
-  digests the fixtures + Playwright version (`screenshot-baselines-v29`); a
+  digests the fixtures + Playwright version (`screenshot-baselines-v30`); a
   `.clock` sentinel discards (never fails) a foreign baseline; NO
   `restore-keys`; > 2% drift on a deliberate change → bump the key, record it.
 - **Lighthouse gate** serves a STAGED root on the fixtures: 1.7 MB transfer,

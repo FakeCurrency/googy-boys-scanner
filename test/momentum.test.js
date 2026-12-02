@@ -139,7 +139,10 @@ ok(!/\.(howto-link|nav-pills|more-sheet-row|site-tab)\b[^{}]*\{/.test(MOCSS.repl
  * line, PhaseMap's fund tag, a journal exit chip and the SPECS label. */
 (() => {
   const defs = CSS.match(/--purple:\s*[^;]+;/g) || [];
-  eq(defs.length, 1, "--purple must be declared exactly once");
+  // 2026-12-03: once in :root (Graphite) and once in the Daylight block, which
+  // re-values every literal token for paper; nowhere else.
+  eq(defs.length, 2, "--purple is declared once per theme (Graphite :root, then Daylight)");
+  ok(CSS.indexOf(defs[1]) > CSS.indexOf(':root[data-theme="daylight"]'), "the second --purple is the Daylight one");
   // 2026-12-02 theme pass: deliberately recalibrated #bf5af2 -> #A78BFA
   // (violet-400) together with --ema-144, which it stays byte-identical to.
   ok(/#A78BFA/i.test(defs[0]), "--purple must keep its shipped value");

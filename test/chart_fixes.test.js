@@ -535,7 +535,7 @@ const themeApi = (vars) => new Function("getComputedStyle", "document",
 
 test("fallbacks are the spec's values; a defined token wins", () => {
   const t = themeApi({}).chartTheme();
-  const want = { bg: "#0F131A", text: "#94A3B8", grid: "rgba(255,255,255,0.04)", crosshair: "#64748B",
+  const want = { bg: "#1F2229", text: "#9EA6B5", grid: "rgba(255,255,255,0.04)", crosshair: "#737C8E",
     border: "rgba(255,255,255,0.11)", up: "#10B981", down: "#F43F5E", volUp: "rgba(16,185,129,0.35)",
     volDown: "rgba(244,63,94,0.35)", accent: "#3B82F6", warn: "#F59E0B" };
   for (const k of Object.keys(want)) assert.equal(t[k], want[k], k);

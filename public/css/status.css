@@ -68,7 +68,7 @@
   display: flex; align-items: flex-end; justify-content: center;
 }
 .sys-scrim[hidden] { display: none; }
-.sys-scrim.is-open { background: rgba(0,0,0,0.55); }
+.sys-scrim.is-open { background: var(--scrim); }
 /* THE BODY SCROLLS, NOT THE SHEET. With the sheet as the scroller the grip
    and the close button scrolled away with the content, so a reader at the
    bottom of a 1,500px sheet had no way out but Escape or the scrim. The sheet

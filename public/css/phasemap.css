@@ -74,9 +74,9 @@
 .pm-state-COMPLETE  { color: var(--pm-entry); background: var(--pm-entry-soft); }
 .pm-state-DEAD      { color: var(--pm-kill); background: var(--pm-kill-soft); }
 .pm-tier { font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
-.pm-tier-aplus { color: #04110a; background: var(--grade-aplus); }
-.pm-tier-a     { color: #041020; background: var(--grade-a); }
-.pm-tier-watch { color: #140e02; background: var(--grade-b); }
+.pm-tier-aplus { color: var(--on-fill); background: var(--grade-aplus); }
+.pm-tier-a     { color: var(--on-fill); background: var(--grade-a); }
+.pm-tier-watch { color: var(--on-fill); background: var(--grade-b); }
 .pm-tag {
   font-family: var(--mono); font-size: 9.5px; color: var(--text-2);
   border: 1px solid var(--border-2); padding: 1px 6px; border-radius: 3px; letter-spacing: 0.05em;
@@ -252,24 +252,24 @@
 /* nightly-data staleness alarm */
 .pm-stale-badge {
   font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
-  color: #140c00; background: var(--orange); padding: 2px 8px; border-radius: 4px;
+  color: var(--on-fill); background: var(--orange); padding: 2px 8px; border-radius: 4px;
   margin-left: 8px; white-space: nowrap;
 }
 
 /* ═══ iOS REVAMP pass (owner 2026-07-05) — matches the styles.css revamp:
    bold SF-style sans labels, rounded-full capsules, segmented tabs. The
    palette/radii/shadows come from the :root tokens. ═══ */
-.pm-tabs { background: rgba(255,255,255,0.07); border-radius: 13px; padding: 3px; gap: 3px; display: inline-flex; }
+.pm-tabs { background: var(--seg-track); border-radius: 13px; padding: 3px; gap: 3px; display: inline-flex; }
 .pm-tab {
   font-family: var(--sans); font-weight: 700; font-size: 13px; letter-spacing: 0.02em;
   background: transparent; border: 0; border-radius: 10px; padding: 8px 15px;
 }
 .pm-tab.is-active {
   background: var(--panel-3); color: var(--text);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.38), 0 0 0 1px rgba(255,255,255,0.08);
+  box-shadow: var(--shadow-pill), 0 0 0 1px var(--border-subtle);
 }
 .pm-chip { font-family: var(--sans); font-weight: 600; font-size: 12.5px; padding: 6px 12px; }
-.pm-chip.is-active { background: var(--panel-3); border-color: transparent; box-shadow: 0 0 0 1px rgba(255,255,255,0.10); }
+.pm-chip.is-active { background: var(--panel-3); border-color: transparent; box-shadow: 0 0 0 1px var(--border-default); }
 .pm-search { font-family: var(--sans); border-radius: 999px; padding: 7px 13px; width: 130px; }
 .pm-ticker { font-family: var(--sans); font-weight: 800; font-size: 17px; letter-spacing: -0.015em; }
 .pm-dir, .pm-state, .pm-tier, .pm-tag, .sp-spike,
@@ -433,7 +433,7 @@
 }
 /* z 90: above the phone tab bar (.site-tabs, z 80), so the drawer's last
    entries are not hidden under it */
-.pm-gloss { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.45); }
+.pm-gloss { position: fixed; inset: 0; z-index: 90; background: var(--scrim); }
 .pm-gloss-panel {
   position: absolute; top: 0; right: 0; bottom: 0; width: min(400px, 92vw);
   background: var(--panel); box-shadow: -8px 0 30px rgba(0,0,0,0.5);
@@ -470,7 +470,7 @@ body.pm-gloss-open { overflow: hidden; }
 .pm-tab:hover { color: var(--text-2); }
 .pm-tab.is-active {
   color: var(--text); background: var(--panel-3);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.38), 0 0 0 1px rgba(255,255,255,0.08);
+  box-shadow: var(--shadow-pill), 0 0 0 1px var(--border-subtle);
 }
 .pm-count { border-radius: 999px; font-family: var(--sans); }
 .pm-chip {
@@ -480,8 +480,9 @@ body.pm-gloss-open { overflow: hidden; }
 }
 .pm-chip:hover { color: var(--text-2); background: var(--fill); }
 .pm-chip.is-active {
-  background: var(--green); border-color: var(--green);
-  color: #04140a; font-weight: 800;
+  /* 2026-12-03: a tinted "on" state, as on the deck (no full-bleed green) */
+  background: var(--tint-bull-bg); border-color: var(--tint-bull-border);
+  color: var(--tint-bull-ink); font-weight: 800;
 }
 .pm-search {
   border-radius: 999px; background: var(--fill-2);

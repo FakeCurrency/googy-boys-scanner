@@ -24,6 +24,12 @@
   --mo-edge: rgba(167,139,250, 0.45);
   --mo-text: #DDD6FE;          /* purple, lightened for body-size text on --panel */
 }
+/* Daylight (2026-12-03): the same three, re-valued for paper */
+:root[data-theme="daylight"] {
+  --mo-soft: rgba(124,58,237, 0.10);
+  --mo-edge: rgba(124,58,237, 0.40);
+  --mo-text: #5B2FB8;
+}
 
 /* ---- the scan stamp ---------------------------------------------------- */
 /* UI100 #14 (2026-10-20): in the title card, beside the title on a PC and on
