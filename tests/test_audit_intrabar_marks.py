@@ -446,3 +446,35 @@ def test_a_reused_frame_stamped_in_the_future_is_still_never_read(tmp_path, monk
     bk = vr.run_market("asx", [], {"BHP.AX": f}, UNI, now=_aest(2024, 1, 2, 12, 0))
     t = _only(bk)
     assert t["status"] == "open" and t["ohlc_seen"]["low"] == 99.0
+
+
+# ── final review (2026-12-02): a close-mark stop move without a fresh bar ──────
+
+def test_a_close_mark_tp_without_todays_bar_never_charges_older_lows_to_the_moved_stop(
+        tmp_path, monkeypatch):
+    pos = _fill(tmp_path, monkeypatch)            # 2024-01-02: seen {99, 102}, stop 96
+    assert pos["ohlc_seen"] == {"date": "2024-01-02", "low": 99.0, "high": 102.0}
+    # 2024-01-03 11:00: no bar dated today yet; the frame's last bar (01-02,
+    # now complete: low 97 printed BEFORE the rally to 107) gives the close
+    # mark 107 -> TP1 books off the CLOSE and the stop moves to BE 101.
+    bk = vr.run_market("asx", [], {"BHP.AX": _bars("2024-01-02", 100.0, 107.0, 97.0, 107.0)},
+                       UNI, now=_aest(2024, 1, 3, 11, 0))
+    t = _only(bk)
+    assert t["status"] == "open" and t["tp1_hit"] and t["stop"] == 101.0
+    # The stale seen state is re-stamped for today with no extremes.
+    assert t["ohlc_seen"] == {"date": "2024-01-03", "low": None, "high": None}
+    # 12:00: today's bar arrives beside 01-02's. 01-02's low 97 never reached
+    # the 96 stop that was live when it printed -> it must NOT trail the trade
+    # out against the moved 101 (and no exit is dated before the TP1).
+    bk = _run2("2024-01-03", 12, 0, "2024-01-02", (100.0, 107.0, 97.0, 107.0),
+               (107.0, 108.0, 105.0, 107.0))
+    t = _only(bk)
+    assert t["status"] == "open" and t["tp1_hit"] and t["stop"] == 101.0
+    assert t["ohlc_seen"] == {"date": "2024-01-03", "low": 105.0, "high": 108.0}
+    # 13:00: a NEW low through break-even is still a trail stop at the stop.
+    bk = _run2("2024-01-03", 13, 0, "2024-01-02", (100.0, 107.0, 97.0, 107.0),
+               (107.0, 108.0, 100.0, 102.0))
+    t = _only(bk)
+    assert t["status"] == "closed" and t["exit_reason"] == "trail"
+    assert t["exit_price"] == 101.0
+    assert [e.get("date") for e in t["exits"]] == sorted(e.get("date") for e in t["exits"])

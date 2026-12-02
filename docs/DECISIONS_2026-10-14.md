@@ -1364,10 +1364,14 @@ unchanged.*
 Every change sits behind its own switch in `scanner/config.py` (the blocks
 headed "Audit 2026-12-02"), each set **True on this branch**. Set to False,
 each switch restores today's trading behaviour (signals, fills, marks; each
-has its own flag-off test). One display exception: with
-`VIVEK_HTF_COMPLETED_BINS` False, 1W/3D plans still carry a report-only
-`bar_complete` field and the deck still shows its "Forming candle" /
-"Confirmed close" chip. The diff tool's golden test pins the all-off REPLAY
+has its own flag-off test). Two display exceptions, neither read by any
+trade path: (1) with `VIVEK_HTF_COMPLETED_BINS` False, 1W/3D plans still carry
+a report-only `bar_complete` field and the deck still shows its "Forming
+candle" / "Confirmed close" chip; (2) the chart page's overlay maths
+(`public/js/chart-indicators.js` `emaArr`/`atrArr`: the scalp BB/KC bands,
+squeeze markers and EMA lines) is Pine-seeded and treats a null bar as a hole
+whatever `INDICATOR_TV_SEED` says -- the browser reads no flag, so the chart
+draws the warm-up bars TradingView's way even with the switch off. The diff tool's golden test pins the all-off REPLAY
 engine (signals + book) to the pre-pack code; it does not cover the live scan's
 forming-bar path, `market_open`, the bot's intrabar marks or publish output --
 those rest on each switch's own test. So each item can be approved, or left
@@ -1390,7 +1394,20 @@ pack's trades re-marked close-only vs intrabar, the indicator-seeding
 differences, and why B2/B4 cannot show in daily bars. ASX only,
 survivor-biased, adjusted prices, no significance test: it says what moves,
 not whether to approve. (A 40-name run takes about 3 minutes on 4 cores; the
-default 150 names about 12.)
+default 150 names about 9-12.)
+
+How fragile the book line is (2 Dec 2026, 150 names): a first run whose sample
+let in 180 ETFs absent from the ASX universe file (with only a ticker for a
+name, the bot's fund matcher missed them) read the pack at +0.19R a trade
+better than today; restricted to names the live scan actually covers, the same
+run reads it -0.10R a trade worse (135 -> 115 trades, -0.044R -> -0.148R; house
+fill -0.000R -> -0.098R). The sign flips with the sample, so the book line is
+not evidence for or against the pack. What does hold across both runs: the
+signal counts (each switch removes far more plans than it adds; 1W/3D arm on
+the completion day only), the intrabar re-mark sitting on the replay's
+house-fill R, and the seeding difference vanishing by bar ~300. Per-switch
+effects need one arm per switch and the replay's noise band
+(`scanner/replay_noise.py`) before any money decision.
 
 **Deferred audit items** (not implemented; candidates for a later pack):
 

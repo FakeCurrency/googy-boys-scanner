@@ -1522,6 +1522,28 @@ def _intrabar_mark(pos: dict, frame, price: float, market: str, day: str,
     return event
 
 
+def _reset_seen_after_close_move(pos: dict, day: str, stop_before) -> None:
+    """Audit S1 repair (final review, 2026-12-02): when the CLOSE mark moved
+    the stop (a TP booked off the close) on a run whose intrabar pass did not
+    leave `ohlc_seen` current for `day` (no bar dated today, a reused cache
+    frame, a bar outside the sanity band), the extremes beyond the stale
+    `ohlc_seen` printed partly BEFORE the move. Testing them later against
+    the moved stop would trail a trade out on a low the ORIGINAL stop never
+    saw (and date that exit before the TP). Re-stamp `ohlc_seen` for `day`
+    with no extremes: the next look on `day` only initialises from its bar,
+    a later date starts afresh from its open -- prints before the move are
+    never charged against the moved stop (conservative: such a print is
+    missed, never invented). Only called with VIVEK_BOT_INTRABAR_MARKS on.
+    """
+    if pos.get("status") != "open" or pos.get("stop") == stop_before:
+        return
+    seen = pos.get("ohlc_seen")
+    if (isinstance(seen, dict) and str(seen.get("date")) == str(day)
+            and seen.get("low") is not None and seen.get("high") is not None):
+        return                          # intrabar is current: the close sits inside it
+    pos["ohlc_seen"] = {"date": str(day), "low": None, "high": None}
+
+
 def _held_days(pos: dict, day: str) -> int | None:
     try:
         return (dt.date.fromisoformat(day) - dt.date.fromisoformat(pos["entry_date"])).days
@@ -2187,7 +2209,10 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
             _stamp_identity(pos, frames.get(yf_map.get(pos["symbol"])), src, anchor_of)
         if is_open and price is not None:
             if pos.get("status") != "closed":
+                stop_before = pos.get("stop")
                 _mark(pos, price, day, costs)
+                if intrabar_first:
+                    _reset_seen_after_close_move(pos, day, stop_before)
             # Day-14 stamp (hc4-2 item 4) -- REPORT ONLY, before any exit below.
             _stamp_d14(pos, price, day)
             # Time stop: hasn't reached TP1 after MAX_HOLD_DAYS → it's going
