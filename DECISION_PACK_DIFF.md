@@ -46,9 +46,9 @@ The pooled rows are trade-weighted sums of the two markets' rows. They have no d
 4. **Entry bar: `whole_bar` and `post_fill` give identical results in both markets.** This is a property of the sample, not a bug. Replay fills are at the next open, the median stop is 14% below the fill (2.5% at the narrowest), and no fill-day low came within 2% of its stop. The rule only matters on narrow-stop live fills.
 5. **Bar-final clock, holiday gate and early closes cannot act on completed daily bars.** They are correctness fixes for the live scan and bot clock. Seeding changes warm-up bars only, and differs by less than 1e-9 from bar 300.
 
-**Suggested hc4-3 config.** This is the owner's call; the data supports it but does not prove it.
-- **Adopt on correctness grounds:** `VIVEK_BOT_INTRABAR_MARKS`, `INDICATOR_TV_SEED` (so engine and chart agree), `VIVEK_FORMING_UNTIL_BAR_FINAL` with the early-close calendar, and `VIVEK_BOT_HOLIDAY_GATE` with the holiday carry. These make the paper book measure what happened. They need no edge to justify them.
-- **Hold `VIVEK_BREAK_FRESH_PIVOT` and `VIVEK_HTF_COMPLETED_BINS` OFF.** Neither shows an edge. HTF changes sign by market and halves the 1W/3D signal flow. If they are wanted, run them as a shadow line in hc4-3 rather than live.
+**hc4-3 config: LOCKED by the owner, Wed 2 Dec 2026** (set as the defaults in `scanner/config.py` on this branch; live only when this PR merges at the hc4-3 cycle boundary).
+- **ON (correctness; no edge needed):** `VIVEK_BOT_INTRABAR_MARKS` (fill bar `whole_bar`), `INDICATOR_TV_SEED` (engine and chart agree), `VIVEK_FORMING_UNTIL_BAR_FINAL` with the ASX/US early-close calendar, and `VIVEK_BOT_HOLIDAY_GATE` with the flat holiday carry. This is Row 1 above.
+- **OFF:** `VIVEK_BREAK_FRESH_PIVOT` and `VIVEK_HTF_COMPLETED_BINS`. Neither shows an edge; HTF changes sign by market and cuts the 1W/3D signal flow by over 40%. Both flags stay wired, tested both ways and documented here, so a future research pass (or an hc4-3 shadow line) can turn them on without new code.
 
 ---
 

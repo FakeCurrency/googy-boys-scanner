@@ -568,7 +568,10 @@ VIVEK_MIN_TF_BARS      = 30        # min bars to build a per-timeframe plan (e.g
 # been closed through it is CONSUMED; a later volume bar above the same old
 # pivot no longer re-arms "break" with a stale entry -- a new break needs a
 # newer pivot. hc4-3 candidate, owner approval required.
-VIVEK_BREAK_FRESH_PIVOT = True
+# OWNER RULING 2026-12-02 (hc4-3 sign-off): held OFF. The four-row ablation
+# (DECISION_PACK_DIFF.md) showed no edge beyond noise on ASX or NASDAQ; the
+# flag stays wired and tested for future research.
+VIVEK_BREAK_FRESH_PIVOT = False
 # Audit item 5 / B1 = PR-5 (2026-12-02): the 1W and 3D PLAN frames (level,
 # trigger, SL/TPs) drop a still-forming final bin, so 1W/3D triggers arm on
 # completed candles only. Completion is read from the DATA alone (the day
@@ -584,7 +587,11 @@ VIVEK_BREAK_FRESH_PIVOT = True
 # bought later. The SCORING levels (_weekly_sma200 and evaluate's 3D level)
 # are untouched -- out of PR-5's scope.
 # hc4-3 candidate, owner approval required.
-VIVEK_HTF_COMPLETED_BINS = True
+# OWNER RULING 2026-12-02 (hc4-3 sign-off): held OFF. The four-row ablation
+# (DECISION_PACK_DIFF.md) flipped sign by market (ASX +0.057R, NASDAQ
+# -0.070R a trade vs the baseline, both bands straddling zero) and cut the
+# 1W/3D signal flow by ~40%; the flag stays wired and tested for research.
+VIVEK_HTF_COMPLETED_BINS = False
 
 # ── 4H PLANS (owner, 2026-09-19) ─────────────────────────────────────────────
 # "I need to see genuine set ups forming on d and weekly 3d and then if i toggle

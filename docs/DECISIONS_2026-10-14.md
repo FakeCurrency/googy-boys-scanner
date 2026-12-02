@@ -1362,7 +1362,7 @@ is not merged mid-cycle. The register lines above (PR-0 to PR-16) are
 unchanged.*
 
 Every change sits behind its own switch in `scanner/config.py` (the blocks
-headed "Audit 2026-12-02"), each set **True on this branch**. Set to False,
+headed "Audit 2026-12-02"). **Owner sign-off, Wed 2 Dec 2026 (hc4-3 config locked):** four are set **True** on this branch (intrabar marks, TV seeding, bar-final forming with the early-close calendar, the holiday gate with carry) and two are set **False** (`VIVEK_BREAK_FRESH_PIVOT`, `VIVEK_HTF_COMPLETED_BINS`: no edge in the four-row ablation, `DECISION_PACK_DIFF.md`; kept wired and tested for research). Set to False,
 each switch restores today's trading behaviour (signals, fills, marks; each
 has its own flag-off test). Two display exceptions, neither read by any
 trade path: (1) with `VIVEK_HTF_COMPLETED_BINS` False, 1W/3D plans still carry
@@ -1379,8 +1379,8 @@ out, on its own.
 
 | Switch | Default on this branch | What it changes | Audit ID | Relates to |
 |---|---|---|---|---|
-| `VIVEK_HTF_COMPLETED_BINS` | True | 1W and 3D plans (level, trigger, SL/TPs) drop a still-forming final weekly / 3-day bin, so 1W/3D triggers arm on completed candles only. Completion is read from the bars, not the clock, so the live scan and the replay agree. Scoring levels are untouched. | item 5 / B1 | PR-5 (#137/#153); the 1W-reclaim and 3D-reclaim cells (PR-1, PR-10, PR-12) |
-| `VIVEK_BREAK_FRESH_PIVOT` | True | A "break" arms only on the FIRST close beyond the latest confirmed pivot; a pivot already closed through cannot re-arm weeks later with a stale entry. | item 4 / B3 | The break cells (PR-11 1W break, PR-13 1D break); #152 (break R:R re-checked at the fill) |
+| `VIVEK_HTF_COMPLETED_BINS` | **False** (owner, 2 Dec: no edge; sign flips by market) | 1W and 3D plans (level, trigger, SL/TPs) drop a still-forming final weekly / 3-day bin, so 1W/3D triggers arm on completed candles only. Completion is read from the bars, not the clock, so the live scan and the replay agree. Scoring levels are untouched. | item 5 / B1 | PR-5 (#137/#153); the 1W-reclaim and 3D-reclaim cells (PR-1, PR-10, PR-12) |
+| `VIVEK_BREAK_FRESH_PIVOT` | **False** (owner, 2 Dec: no edge) | A "break" arms only on the FIRST close beyond the latest confirmed pivot; a pivot already closed through cannot re-arm weeks later with a stale entry. | item 4 / B3 | The break cells (PR-11 1W break, PR-13 1D break); #152 (break R:R re-checked at the fill) |
 | `VIVEK_BOT_INTRABAR_MARKS` | True | The paper bot tests stops and targets against each run's NEW High/Low of today's bar (`ohlc_seen`). **Ordering decided -- owner ruling 2026-12-02, "conservative institutional ordering":** (a) the open first: an open at/through the stop exits at the open (`stop_slip_r` records the gap), an open at/through a target fills it at the open; then the intrabar low/high, stop before target on a same-bar tie (a traded stop fills at the stop, an intrabar target at its level); (b) a stop moved by a target or by the close mark takes effect from the NEXT date -- every stop test on a date (intrabar, the prior-bar remainder, the close mark) uses the stop live at the start of that date's bar (`ohlc_seen.stop`); (c) the fill bar: `VIVEK_BOT_INTRABAR_ENTRY_BAR` "whole_bar" (the owner's choice: its low, pre-fill prints included, is tested against the stop at the next look; pre-fill highs never book a target) or "post_fill" (only prints after the fill count). The loss guard, day_marks and time stop are unchanged. | item 3 / S1 | #146 (house stop fill), the "stop fills past the stop" readout, live-vs-replay; it changes how live R is measured, so hc4-3 R is not like-for-like with hc4-1/hc4-2 R |
 | `INDICATOR_TV_SEED` | True | ATR, RSI and EMA in `scanner/indicators.py` are seeded TradingView's way (simple average of the first N values, blank before), not on the first value. Moves the first few dozen bars of every series; from bar ~300 on the difference is below 1e-9. Ignition's ruleset version follows it (1.0.0 -> 1.1.0). | item 6 / S4 | No PR line; PR-8 (Ignition forward bucket: a ruleset bump splits its forward record) |
 | `VIVEK_FORMING_UNTIL_BAR_FINAL` | True | "Is today's daily bar still forming?" in the VIVEK scan and the bot reads BAR_FINAL (ASX 16:40 Sydney, NASDAQ 16:30 New York) instead of the 16:00 bell, so a 16:00-16:40 scan never grades, triggers or fills on a pre-auction print. | B2 | The "ASX close is 16:40" ruling and the BAR_FINAL table; no PR line |
@@ -1453,10 +1453,11 @@ The 4-row ablation (owner ruling, 2 Dec 2026; full tables in
   so it never measured the ruler.
 - Whole-bar vs post-fill entry-bar handling is identical on both samples:
   next-open fills, and no fill-day low came within 2% of its stop.
-- Suggested, owner's call: adopt the four correctness switches
-  (INTRABAR_MARKS, TV_SEED, FORMING_UNTIL_BAR_FINAL with early closes,
-  HOLIDAY_GATE with the carry). Hold FRESH_PIVOT and HTF_COMPLETED_BINS off,
-  or run them as a shadow line.
+- DECIDED by the owner, Wed 2 Dec 2026 (hc4-3 config locked, set as the
+  branch defaults): the four correctness switches ON (INTRABAR_MARKS,
+  TV_SEED, FORMING_UNTIL_BAR_FINAL with early closes, HOLIDAY_GATE with the
+  carry); FRESH_PIVOT and HTF_COMPLETED_BINS OFF, kept wired and tested for
+  research (a shadow line is a later option, not part of hc4-3).
 - (An earlier 150-name read flipped sign once 180 off-universe ETFs left
   the sample; the sampler now takes live-universe names only.)
 
