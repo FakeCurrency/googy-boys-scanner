@@ -82,22 +82,9 @@
   // retried poll, or -- for the POST -- the landing watch, since a timed-out
   // dispatch may still have reached the server).
   const FETCH_TIMEOUT_MS = 15000;
-  const timeoutSignal = (ms) => {
-    const t = ms || FETCH_TIMEOUT_MS;
-    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return AbortSignal.timeout(t);
-    if (typeof AbortController === "undefined") return undefined;
-    const ac = new AbortController();
-    setTimeout(() => ac.abort(), t);       // aborting a settled request is a no-op
-    return ac.signal;
-  };
-  const fetchT = (url, opts, ms) => fetch(url, Object.assign({}, opts || {}, { signal: timeoutSignal(ms) }));
-  const withTimeout = (p, ms) => {
-    let id;
-    const cap = new Promise((_, rej) => {
-      id = setTimeout(() => { const e = new Error("timed out"); e.timeout = true; rej(e); }, ms || FETCH_TIMEOUT_MS);
-    });
-    return Promise.race([p, cap]).finally(() => clearTimeout(id));
-  };
+  const timeoutSignal = (ms) => VivekUtil.timeoutSignal(ms || FETCH_TIMEOUT_MS);   // js/util.js
+  const fetchT = (url, opts, ms) => fetch(url, VivekUtil.timedInit(opts, ms || FETCH_TIMEOUT_MS));
+  const withTimeout = (p, ms) => VivekUtil.withTimeout(p, ms || FETCH_TIMEOUT_MS);
   const isTimeoutErr = (e) => !!e && (e.timeout === true || e.name === "TimeoutError" || e.name === "AbortError");
 
   const BOOK_URL = "data/vivek_bot_book.json";

@@ -196,6 +196,12 @@ jobs:
       - name: Design-token contrast gate (#96)
         if: success() || failure()
         run: node test/contrast.test.js
+      - name: Chart palette token sync (CHART_TOKENS == styles.css, no legacy neon)
+        if: success() || failure()
+        run: node test/chart_tokens.test.js
+      - name: Shared frontend helpers (one comparator, one timed fetch)
+        if: success() || failure()
+        run: node test/shared_util.test.js
       - name: Freshness-probe tests (/api/health per-market mode)
         if: success() || failure()
         run: node test/health.test.js

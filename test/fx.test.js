@@ -23,6 +23,10 @@
 const assert = require("assert").strict;
 const fs = require("fs");
 const path = require("path");
+// The page scripts take the comparator and the timed fetch from the global
+// VivekUtil (public/js/util.js); the harnesses below run sliced page code, so
+// they get the shipped one.
+globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
 
 let passed = 0, failed = 0;
 const queue = [];

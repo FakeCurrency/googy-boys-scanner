@@ -56,18 +56,7 @@
   // where the browser has it, an AbortController + timer where it does not
   // (the old read simply ran with NO timeout there), so a hung connection
   // always becomes a rejection.
-  function timedFetch(url, opts, ms) {
-    const o = Object.assign({}, opts || {});
-    let sig = null;
-    try { if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) sig = AbortSignal.timeout(ms); } catch (_) { sig = null; }
-    if (!sig && typeof AbortController === "function") {
-      const c = new AbortController();
-      setTimeout(() => c.abort(), ms);
-      sig = c.signal;
-    }
-    if (sig) o.signal = sig;
-    return fetch(url, o);
-  }
+  const timedFetch = (url, opts, ms) => fetch(url, VivekUtil.timedInit(opts, ms));   // js/util.js
 
   const VivekBook = (() => {
     const URLS = { book: "data/vivek_bot_book.json", rules: "data/bot_rules.json" };
@@ -705,9 +694,7 @@
   // bottom of the mobile MORE sheet, and appended to the shared footer's
   // credit line. Fails silent — no stamp is better than a wrong one.
   function stampVersion() {
-    let sig;
-    try { sig = AbortSignal.timeout(CP_FETCH_TIMEOUT_MS); } catch (_) { sig = undefined; }
-    fetch("version.json", { cache: "no-store", signal: sig })
+    timedFetch("version.json", { cache: "no-store" }, CP_FETCH_TIMEOUT_MS)
       .then((r) => (r.ok ? r.json() : null))
       .then((v) => {
         const ver = v && typeof v.version === "string" ? v.version : "";

@@ -17,36 +17,7 @@
   // no caller signal; otherwise one AbortController aborted by EITHER the
   // timer or the caller. The timeout bounds the whole request, body included.
   const FETCH_TIMEOUT_MS = 15000;
-  const fetchT = (url, opts, ms) => {
-    const o = Object.assign({}, opts || {});
-    const t = ms || FETCH_TIMEOUT_MS;
-    const outer = o.signal;
-    let timed = null;
-    if (!outer && typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-      try { timed = AbortSignal.timeout(t); } catch (_) { timed = null; }
-    }
-    if (timed) o.signal = timed;
-    else if (typeof AbortController === "function") {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => {
-        let why;
-        try { why = new DOMException("signal timed out", "TimeoutError"); } catch (_) { why = undefined; }
-        ctrl.abort(why);
-      }, t);
-      if (outer) {
-        if (outer.aborted) ctrl.abort(outer.reason);
-        else outer.addEventListener("abort", () => ctrl.abort(outer.reason), { once: true });
-      }
-      o.signal = ctrl.signal;
-      const p = fetch(url, o);
-      // The timer stays armed after the headers land, so a stalled BODY read
-      // aborts too (an abort after the body is consumed is a no-op); a
-      // rejected request has nothing left to bound.
-      p.then(() => {}, () => clearTimeout(timer));
-      return p;
-    }
-    return window.fetch(url, o);
-  };
+  const fetchT = (url, opts, ms) => fetch(url, VivekUtil.timedInit(opts, ms || FETCH_TIMEOUT_MS));
 
   // ---- constants -----------------------------------------------------------
   const CACHE_PREFIX   = "gbs:cache:";
@@ -2198,13 +2169,7 @@
   // real values, and the SECTOR sort's "~" sentinel collated BEFORE letters,
   // putting sector-less rows first. Missing values now sort LAST in BOTH
   // directions; the direction is an argument, never a reverse().
-  const isMissingSortVal = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
-  function cmpNullLast(a, b, dir) {
-    const ma = isMissingSortVal(a), mb = isMissingSortVal(b);
-    if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
-    if (typeof a === "number" && typeof b === "number") return dir * (a - b);
-    return dir * String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
-  }
+  const { cmpNullLast } = VivekUtil;   // the one null-last comparator (js/util.js)
   // A numeric column value, or null when there is none (null / "" / junk).
   const numKey = (v) => (v == null || v === "" || !isFinite(+v) ? null : +v);
   // The SECTOR sort/group key: a blank, an unmapped sector or a placeholder

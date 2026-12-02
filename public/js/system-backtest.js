@@ -129,17 +129,7 @@
   // first gets a retry, the second the "not published yet" line.
   const FETCH_TIMEOUT_MS = 15000;
   const FAILED = { failed: true };
-  function fetchT(url, opts) {
-    const o = Object.assign({}, opts || {});
-    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-      o.signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
-    } else if (typeof AbortController === "function") {
-      const c = new AbortController();
-      o.signal = c.signal;
-      setTimeout(() => { try { c.abort(); } catch (_) { /* settled */ } }, FETCH_TIMEOUT_MS);
-    }
-    return fetch(url, o);
-  }
+  const fetchT = (url, opts) => fetch(url, VivekUtil.timedInit(opts, FETCH_TIMEOUT_MS));   // js/util.js
   const load = (f) => fetchT(f, { cache: "no-cache" })
     .then((r) => (r.ok ? r.json().catch(() => null) : (r.status === 404 ? null : FAILED)),
           () => FAILED);

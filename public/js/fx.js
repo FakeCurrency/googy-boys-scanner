@@ -118,12 +118,8 @@ window.VivekFx = (() => {
     inflight = (async () => {
       let pub = null;
       try {
-        const ac = typeof AbortController === "function" ? new AbortController() : null;
-        const timer = ac ? setTimeout(() => ac.abort(), FX_TIMEOUT_MS) : null;
-        try {
-          const r = await fetch(FX_URL, { cache: "no-cache", ...(ac ? { signal: ac.signal } : {}) });
-          if (r.ok) pub = await r.json();
-        } finally { if (timer) clearTimeout(timer); }
+        const r = await fetch(FX_URL, VivekUtil.timedInit({ cache: "no-cache" }, FX_TIMEOUT_MS));
+        if (r.ok) pub = await r.json();
       } catch (_) { pub = null; }
       const fx = fxPick(pub, readLast(), Date.now());
       if (fx.source === "published") writeLast(fx);

@@ -97,13 +97,7 @@
   // CANONICAL NULL-LAST SORT (owner spec, audit 2026-12-02): a missing value
   // (null, undefined, NaN, "") sorts LAST in both directions; the direction
   // is an argument, never sort-then-reverse.
-  const isMissingSortVal = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
-  function cmpNullLast(a, b, dir) {
-    const ma = isMissingSortVal(a), mb = isMissingSortVal(b);
-    if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
-    if (typeof a === "number" && typeof b === "number") return dir * (a - b);
-    return dir * String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
-  }
+  const { cmpNullLast } = VivekUtil;   // the one null-last comparator (js/util.js)
 
   function applySort(rows) {
     const tick = (a, b) => String(a.ticker || "").localeCompare(String(b.ticker || ""));

@@ -718,6 +718,16 @@ counted exclusions).
   fills/borders (`test/contrast.test.js`). Every price/%/R/score/time figure is
   `tabular-nums lining-nums`. The chart reads `--chart-*` tokens (chart.js
   `chartTheme()`, reapplied on a `vivek:theme` event); there is no light theme.
+  Every chart colour is a `CHART_TOKENS` entry whose fallback equals its
+  `styles.css` value; no colour literal below that table, no legacy neon
+  (`test/chart_tokens.test.js`).
+- **`public/js/util.js` (`VivekUtil`)** is the ONE null-last comparator
+  (`cmpNullLast`) and the ONE timed-fetch helper: a page calls its own
+  `fetch(url, VivekUtil.timedInit(opts, ms))`, which composes the caller's
+  signal WITH the deadline (never one instead of the other). Loaded
+  non-deferred before the first script that uses it; referenced as the bare
+  global `VivekUtil`. `status.js` keeps its own (the read-only lamp); pinned by
+  `test/shared_util.test.js`.
 - **FX** (S5 ruling, 2 Dec): sizing and trade metrics stay in each market's
   currency and R. `public/js/fx.js` (`window.VivekFx`) is the ONE AUD/USD
   reader (fx.json → this browser's last good → `FX_AUDUSD_FALLBACK`; stale
@@ -747,7 +757,7 @@ counted exclusions).
   with its age, never as live.
 - PWA: `sw.js` network-first for `data/` + HTML (keyed by path, `/data/` capped
   at 40), cache-first for `?v=` assets, never `/api/`; bump `CACHE` (now
-  `vivek5-v10`; pages key by path, `?v=` assets by full URL) on scheme changes. `public/version.json` is the deploy stamp.
+  `vivek5-v11`; pages key by path, `?v=` assets by full URL) on scheme changes. `public/version.json` is the deploy stamp.
 - Preview: launch config "scanner" (`python serve.py 8765 public`); canvas pages
   time out on screenshots — verify by DOM. The `run-googy-boys-scanner` skill
   drives the site headless.
@@ -770,7 +780,7 @@ counted exclusions).
   `public/js/*.js` (`new Function(body)()`, one realm; `fnSrc()` lets the parser
   find a function's end). Mutation-verify new pins.
 - **Screenshot gate**: clock frozen to the fixtures' `FROZEN_MS`; the key
-  digests the fixtures + Playwright version (`screenshot-baselines-v28`); a
+  digests the fixtures + Playwright version (`screenshot-baselines-v29`); a
   `.clock` sentinel discards (never fails) a foreign baseline; NO
   `restore-keys`; > 2% drift on a deliberate change → bump the key, record it.
 - **Lighthouse gate** serves a STAGED root on the fixtures: 1.7 MB transfer,

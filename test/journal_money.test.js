@@ -39,6 +39,10 @@ const assert = require("assert").strict;
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+// The page scripts take the comparator and the timed fetch from the global
+// VivekUtil (public/js/util.js); the harnesses below run sliced page code, so
+// they get the shipped one.
+globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
 
 const SRC = fs.readFileSync(path.resolve(__dirname, "../public/js/journal.js"), "utf8");
 
@@ -67,7 +71,7 @@ function slice(startMarker, endMarker) {
 // suite is about the arithmetic, not about the fetch. They are set to the
 // file's own fallbacks so a test that reasons about dollars reasons about the
 // same numbers the offline page would show.
-const ctx = vm.createContext({ console });
+const ctx = vm.createContext({ console, VivekUtil: globalThis.VivekUtil });
 vm.runInContext(
   "let EQUITY = 150000, POSITION_NOTIONAL = 2500, RISK_PCT = 0.35;\n"
   + "let SCALE = { long: [0.25, 0.50, 0.15], short: [0.50, 0.25, 0.15] };\n"
@@ -89,8 +93,7 @@ vm.runInContext(
   + slice("const scanPrice = new Map()", ";\n") + "\n"
   + slice("const MARKET_TZ =", ";\n") + "\n"
   + slice("function openedMs(t) {", "\n  }") + "\n"
-  + slice("const isMissingSortVal = (v) =>", ";\n") + "\n"
-  + slice("function cmpNullLast(a, b, dir) {", "\n  }") + "\n"
+  + slice("const { cmpNullLast } = VivekUtil;", "\n") + "\n"
   + slice("const rfmt = (r) =>", ";\n") + "\n"
   + slice("const OPEN_SORT_KEYS =", ";\n") + "\n"
   + slice("const OPEN_SORT_FIRST =", ";\n") + "\n"
@@ -429,15 +432,17 @@ test("F3: rfmt never prints -0.00R", () => {
 });
 
 test("every fetch on the page is timeout-capped (audit 2026-12-02)", () => {
-  const code = CODE.replace(/function timeoutSignal\(ms\) \{[\s\S]*?\n  \}/, "")
-    .replace(/function fetchT\(url, opts, ms\) \{[\s\S]*?\n  \}/, "");
+  const code = CODE.replace(/const fetchT = \(url, opts, ms\) => fetch\(url, VivekUtil\.timedInit\(opts, ms \|\| FETCH_TIMEOUT_MS\)\);/, "");
   const bare = code.match(/\bfetch\(/g) || [];
   assert.equal(bare.length, 1, "a bare fetch( outside the helpers: " + bare.length);
   assert.ok(/fetch\("\/api\/close", \{[\s\S]{0,300}?signal: timeoutSignal\(\)/.test(SRC),
     "the /api/close POST carries no timeout signal");
   assert.ok(/withTimeout\(kind === "book" \? VB\.get/.test(SRC), "the shared book read is uncapped");
   assert.ok(/const FETCH_TIMEOUT_MS = 1[2-5]000;/.test(SRC));
-  assert.ok(/AbortSignal\.timeout/.test(SRC) && /new AbortController\(\)/.test(SRC), "no fallback timer");
+  // The deadline and its AbortController fallback live in js/util.js now.
+  assert.ok(/const timeoutSignal = \(ms\) => VivekUtil\.timeoutSignal\(ms \|\| FETCH_TIMEOUT_MS\);/.test(SRC), "no shared deadline");
+  const UTIL = require("./_vivek_util.js").UTIL_SRC;
+  assert.ok(/AbortSignal\.timeout/.test(UTIL) && /new AbortController\(\)/.test(UTIL), "no fallback timer");
   assert.ok(/isTimeoutErr\(e\) \? "timed out" : "unreachable"/.test(SRC), "a timed-out book load is not named");
 });
 
@@ -1704,7 +1709,7 @@ async function atest(name, fn) {
   }
 }
 const rctxWarns = [];
-const rctx = vm.createContext({ console: { warn: (...a) => { rctxWarns.push(a); }, log() {}, error() {} } });
+const rctx = vm.createContext({ VivekUtil: globalThis.VivekUtil, console: { warn: (...a) => { rctxWarns.push(a); }, log() {}, error() {} } });
 vm.runInContext(
   "let EQUITY = 150000, POSITION_NOTIONAL = 2500, RISK_PCT = 0.35, NOTIONAL_LIVE = false, RULES_GEN = 1;\n"
   + "let LIVE_CYCLE = 'hc4-1', ENTRY_CELLS = [['1W', 'reclaim']];\n"

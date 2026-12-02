@@ -158,6 +158,13 @@ Four cooperating layers keep paint instant without ever serving stale trades:
   same signal).
 - **Shared chrome** — `nav.js` owns the nav strip and the footer include; don't
   hand-roll either. The brand block is uniform across pages.
+- **Shared helpers** — `js/util.js` (`VivekUtil`, loaded non-deferred before
+  the first script that uses it) holds the one null-last comparator
+  (`cmpNullLast`) and the one timed fetch: `fetch(url, VivekUtil.timedInit(opts,
+  ms))` composes the caller's AbortSignal with the deadline. Don't copy either
+  into a page script (`test/shared_util.test.js`). Chart colours are
+  `CHART_TOKENS` entries mirrored 1:1 from `styles.css` `--chart-*`
+  (`test/chart_tokens.test.js`).
 
 ---
 

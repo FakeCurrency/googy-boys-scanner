@@ -20,6 +20,10 @@
 const assert = require("assert").strict;
 const fs = require("fs");
 const path = require("path");
+// The page scripts take the comparator and the timed fetch from the global
+// VivekUtil (public/js/util.js); the harnesses below run sliced page code, so
+// they get the shipped one.
+globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -329,7 +333,9 @@ test("every network call is timeout-capped (audit 2026-12-02)", () => {
   assert.equal(bare.length, 1, "a bare fetch( outside the fetchT helper");
   assert.ok(/fetch\("\/api\/close", \{[\s\S]{0,400}?signal: timeoutSignal\(\)/.test(SRC),
     "the /api/close POST carries no timeout signal");
-  assert.ok(/AbortSignal\.timeout/.test(SRC) && /new AbortController\(\)/.test(SRC),
+  // The deadline and its AbortController fallback live in js/util.js.
+  assert.ok(/const fetchT = \(url, opts, ms\) => fetch\(url, VivekUtil\.timedInit\(opts, ms \|\| FETCH_TIMEOUT_MS\)\);/.test(SRC) &&
+    /const timeoutSignal = \(ms\) => VivekUtil\.timeoutSignal\(ms \|\| FETCH_TIMEOUT_MS\);/.test(SRC),
     "fetchT lost its timeout or its fallback");
   assert.ok(/withTimeout\(VB\.get\(/.test(SRC) && /withTimeout\(VB\.rules\(\)\)/.test(SRC),
     "the shared book/rules reads are uncapped");

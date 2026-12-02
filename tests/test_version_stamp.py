@@ -91,7 +91,7 @@ def test_the_stamp_is_SURFACED_on_the_pages(stamp):
     change inside a session - the same discipline telemetry.js is pinned to
     below), and it renders textContent, never innerHTML (the stamp is data)."""
     nav = (PUB / "js" / "nav.js").read_text(encoding="utf-8")
-    at = nav.index('fetch("version.json"')
+    at = nav.index('timedFetch("version.json"')
     window = nav[at:at + 200]
     assert '"no-store"' in window, "the stamp fetch must bypass the HTTP cache"
     fn = nav[nav.index("function stampVersion"):nav.index("function init()")]

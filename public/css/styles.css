@@ -83,7 +83,8 @@
   --warn-pill-bg: rgba(245,158,11,0.12);  --warn-pill-border: rgba(245,158,11,0.28);
   --brand: #3B82F6; --brand-hover: #60A5FA;
 
-  /* chart (chart.js CHART_TOKENS reads these; its fallbacks match) */
+  /* chart (chart.js CHART_TOKENS reads these; its fallbacks equal them,
+     test/chart_tokens.test.js) */
   --chart-bg: #0F131A;
   --chart-grid: rgba(255,255,255,0.04);
   --chart-crosshair: #64748B;
@@ -119,6 +120,28 @@
   --chart-ind-rsi: #CBD5E1;
   --chart-ind-rsi-signal: #F59E0B;
   --chart-ind-compare: #F472B6;
+  /* overlays: plan lines, markers, zones, drawings (chart.js CHART_TOKENS) */
+  --chart-bull-ink: #34D399;
+  --chart-bear-ink: #FB7185;
+  --chart-warn-ink: #FBBF24;
+  --chart-entry: #E2E8F0;
+  --chart-trail: #FB923C;
+  --chart-zone: #2DD4BF;
+  --chart-neutral: #94A3B8;
+  --chart-marker: #A78BFA;
+  --chart-draw: #60A5FA;
+  --chart-alert: #38BDF8;
+  --chart-bull-fill: rgba(16,185,129,0.14);
+  --chart-bear-fill: rgba(244,63,94,0.14);
+  --chart-warn-fill: rgba(245,158,11,0.16);
+  --chart-zone-fill: rgba(45,212,191,0.12);
+  --chart-neutral-fill: rgba(100,116,139,0.10);
+  --chart-accent-fill: rgba(59,130,246,0.14);
+  --chart-shade: rgba(148,163,184,0.10);
+  --chart-shade-alt: rgba(148,163,184,0.05);
+  --chart-rsi-high: rgba(59,130,246,0.55);
+  --chart-rsi-mid: rgba(148,163,184,0.30);
+  --chart-rsi-low: rgba(244,63,94,0.55);
 
   /* ── legacy names, repointed ── */
   --bg: var(--bg-app);
@@ -2276,7 +2299,11 @@ body { letter-spacing: -0.012em; }
   #toolbar .tb-line { flex-wrap: nowrap; }
   .tb-line > .tb-chips[hidden] + .tb-sort { margin-left: auto; }
 }
-@media (min-width: 1320px) {
+/* 2026-12-02: from 1200px, not 1320px. The 1200-1319px band (a 1280px laptop:
+   a 1240px toolbar, NARROWER than the 1280px it gets at 1320+) kept the
+   loosest chips and dropped "Shorts" to a second row. Chip height (26px) and
+   font size are unchanged; only side padding and gaps tighten. */
+@media (min-width: 1200px) {
   #toolbar .vkf-chip { padding: 6px 6px; gap: 4px; }
   #toolbar #vk-filters { gap: 3px; }
   #toolbar .vkf-sep { margin: 0 1px; }
@@ -2377,7 +2404,7 @@ body { letter-spacing: -0.012em; }
 .cp-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-item .cp-lbl { font-family: var(--sans); }
 .cp-meta { flex: 0 0 auto; color: var(--muted); font: 600 11px/1 var(--mono); }
-.cp-grade { color: var(--grade-aplus, #2fd07f); }
+.cp-grade { color: var(--grade-aplus); }
 .cp-note { padding: 12px 10px; color: var(--muted); font: 500 12px/1.5 var(--sans); }
 
 /* the MORE sheet's search row is a <button> among <a> rows */
