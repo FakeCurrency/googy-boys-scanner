@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T06:25:24Z",
+  "generated_at": "2026-12-02T07:25:33Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -251,10 +251,8 @@
       }
     },
     "crypto": {
-      "at": "2026-12-02T06:25:21Z",
-      "reasons": {
-        "GOMINING": "dup_symbol"
-      }
+      "at": "2026-12-02T07:25:31Z",
+      "reasons": {}
     },
     "nasdaq": {
       "at": "2026-12-01T21:14:03Z",
