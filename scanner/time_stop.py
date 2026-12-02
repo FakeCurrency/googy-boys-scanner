@@ -27,7 +27,9 @@ def _holidays_of(market, holidays) -> frozenset:
             from scanner import config
         except ImportError:                        # pragma: no cover - always importable
             return frozenset()
-        if not getattr(config, "VIVEK_BOT_HOLIDAY_GATE", False):
+        # A DIRECT read, never getattr with a default: a renamed or missing
+        # flag must raise here, not quietly switch the holiday roll off.
+        if not config.VIVEK_BOT_HOLIDAY_GATE:
             return frozenset()
         holidays = config.MARKET_HOLIDAYS
     return frozenset((holidays or {}).get(market) or ())

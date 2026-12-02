@@ -32,6 +32,46 @@ Row 0 is today's main, kept for reference only. It differs from Row 1 in both th
 
 The pooled rows are trade-weighted sums of the two markets' rows. They have no drawdown figure, because the two books never shared slots.
 
+## Two ways to read every R: open marks in, and closed trades only
+
+Added 2 Dec 2026 after review. The tables above count a trade still open on the last bar at its last close. That R is a mark, not an exit, and those marks carry most of the positive total. The same books with those trades left out:
+
+| | Row 0 legacy | Row 1 baseline | Row 2 +fresh pivot | Row 3 +HTF completed | Row 4 full pack |
+|---|---:|---:|---:|---:|---:|
+| **ASX (541 names, local)** marks in: trades / avg R / total R | 444 / -0.031 / -13.75 | 465 / +0.002 / +1.04 | 442 / +0.020 / +8.68 | 365 / +0.059 / +21.70 | 385 / +0.032 / +12.29 |
+| still open at the end of data (total R of the marks) | 25 (+20.00) | 25 (+26.63) | 25 (+29.59) | 18 (+32.32) | 18 (+27.50) |
+| **closed trades only**: trades / avg R / total R | 419 / -0.081 / -33.75 | 440 / -0.058 / -25.59 | 417 / -0.050 / -20.91 | 347 / -0.031 / -10.62 | 367 / -0.041 / -15.21 |
+| **NASDAQ (286 names, CI run 46938169152)** marks in: trades / avg R / total R | 246 / +0.120 / +29.58 | 270 / +0.108 / +29.15 | 270 / +0.109 / +29.49 | 263 / +0.038 / +9.88 | 268 / +0.032 / +8.51 |
+| still open at the end of data (total R of the marks) | 12 (+35.86) | 13 (+32.68) | 13 (+33.27) | 12 (+15.92) | 10 (+11.62) |
+| **closed trades only**: trades / avg R / total R | 234 / -0.027 / -6.28 | 257 / -0.014 / -3.53 | 257 / -0.015 / -3.78 | 251 / -0.024 / -6.04 | 258 / -0.012 / -3.11 |
+| **Pooled** marks in: trades / avg R / total R | 690 / +0.023 / +15.83 | 735 / +0.041 / +30.19 | 712 / +0.054 / +38.17 | 628 / +0.050 / +31.58 | 653 / +0.032 / +20.80 |
+| still open at the end of data (total R of the marks) | 37 (+55.86) | 38 (+59.31) | 38 (+62.86) | 30 (+48.24) | 28 (+39.12) |
+| **closed trades only**: trades / avg R / total R | 653 / -0.061 / -40.03 | 697 / -0.042 / -29.12 | 674 / -0.037 / -24.69 | 598 / -0.028 / -16.66 | 625 / -0.029 / -18.32 |
+
+How to read it:
+- **Row 1 (the locked hc4-3 config) is slightly negative on closed trades in both markets**: ASX -0.058R a trade over 440, NASDAQ -0.014R over 257, pooled -0.042R over 697. The pooled +0.041R headline is carried by 38 open marks worth +59.31R.
+- The closed-only figure leans the other way: winners that are still running are left out while every stopped loser is counted. The honest reading is that the realized record sits between the two, and neither supports a claim of edge.
+- Closed-only figures here are derived from the report rows (total R minus the open marks' R, trades minus open trades), so they carry the rows' 2-decimal rounding. From this commit the tool prints the closed-only line itself, with its own win rate in the raw JSON.
+- Against Row 1, the ASX differences keep their sign on closed trades but shrink (Row 2 +0.008R, Row 3 +0.027R, Row 4 +0.017R). On NASDAQ the completed-HTF penalty nearly disappears (Row 3 -0.010R, Row 4 +0.002R against -0.070R and -0.076R with marks in): it came from open marks, not exits. Both flags stay OFF either way.
+
+### The CI run on the locked config (`ccd2326`, run 46958864930)
+
+Finished 2 Dec 2026 ~21:00 UTC, both jobs green. ASX is the workflow's 300-name subsample of the same archive (not independent of the 541-name report); NASDAQ is the same 286-name sample as above, re-fetched.
+
+| | Row 0 legacy | Row 1 baseline | Row 2 +fresh pivot | Row 3 +HTF completed | Row 4 full pack |
+|---|---:|---:|---:|---:|---:|
+| **ASX (300 names)** marks in: trades / avg R / total R | 195 / +0.014 / +2.77 | 233 / +0.031 / +7.18 | 201 / +0.083 / +16.59 | 179 / +0.026 / +4.71 | 160 / +0.046 / +7.30 |
+| still open at the end of data (total R of the marks) | 11 (+12.23) | 9 (+10.75) | 10 (+13.89) | 10 (+17.30) | 9 (+17.79) |
+| **closed trades only**: trades / avg R / total R | 184 / -0.051 / -9.46 | 224 / -0.016 / -3.57 | 191 / +0.014 / +2.70 | 169 / -0.074 / -12.59 | 151 / -0.069 / -10.49 |
+| **NASDAQ (286 names)** marks in: trades / avg R / total R | 246 / +0.120 / +29.53 | 270 / +0.108 / +29.08 | 270 / +0.109 / +29.47 | 264 / +0.034 / +8.86 | 268 / +0.032 / +8.49 |
+| still open at the end of data (total R of the marks) | 12 (+35.86) | 13 (+32.61) | 13 (+33.26) | 12 (+15.96) | 10 (+11.65) |
+| **closed trades only**: trades / avg R / total R | 234 / -0.027 / -6.33 | 257 / -0.014 / -3.53 | 257 / -0.015 / -3.79 | 252 / -0.028 / -7.10 | 258 / -0.012 / -3.16 |
+| **Pooled** marks in: trades / avg R / total R | 441 / +0.073 / +32.30 | 503 / +0.072 / +36.26 | 471 / +0.098 / +46.06 | 443 / +0.031 / +13.57 | 428 / +0.037 / +15.79 |
+| still open at the end of data (total R of the marks) | 23 (+48.09) | 22 (+43.36) | 23 (+47.15) | 22 (+33.26) | 19 (+29.44) |
+| **closed trades only**: trades / avg R / total R | 418 / -0.038 / -15.79 | 481 / -0.015 / -7.10 | 448 / -0.002 / -1.09 | 421 / -0.047 / -19.69 | 409 / -0.033 / -13.65 |
+
+NASDAQ rows 0, 1, 2 and 4 match the earlier run to within 0.07R of total (a re-fetch moves a few bars); Row 3 took one more trade and reads 1.02R lower. The ASX subsample reads better than the full universe on Row 1 (+0.031R against +0.002R with marks in; -0.016R against -0.058R closed only), which is why the full-universe run is the one quoted.
+
 ## What it says
 
 1. **No signal rule shows an edge.** Every difference against Row 1, in either market, sits inside a rough 90% band that spans zero.

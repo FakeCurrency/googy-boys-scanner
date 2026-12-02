@@ -457,6 +457,9 @@ def run_scenario(tmp_path, monkeypatch) -> dict:
 
 def test_flag_off_is_byte_identical_to_the_pre_flag_book(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "VIVEK_BOT_INTRABAR_MARKS", False)
+    # The golden was cut under hc4-2; the cycle tag is an audit stamp on new
+    # rows, not part of what this flag changes, so it is held at that value.
+    monkeypatch.setattr(config, "VIVEK_BOT_CYCLE_TAG", "hc4-2")
     got = run_scenario(tmp_path, monkeypatch)
     want = json.loads(GOLDEN.read_text(encoding="utf-8"))
     assert json.dumps(got, sort_keys=True) == json.dumps(want, sort_keys=True)
@@ -806,3 +809,52 @@ def test_whole_bar_a_no_bar_fill_above_the_bars_high_seeds_low_at_the_high():
     assert t["ohlc_seen"] == {"date": "2024-01-02", "low": 100.5, "high": 100.5,
                               "stop": 96.0}
     assert t["mae"] == 101.0                                     # nothing new folded
+
+
+# ---- the fill-bar setting is validated, never guessed (2026-12-02) ----------
+# The readers test `!= "post_fill"`, so any other string used to mean
+# "whole_bar" without a word. A typo now raises at import and at every read.
+
+
+def test_entry_bar_accepts_exactly_the_two_documented_values(monkeypatch):
+    assert config.VIVEK_BOT_INTRABAR_ENTRY_BARS == ("whole_bar", "post_fill")
+    for ok in config.VIVEK_BOT_INTRABAR_ENTRY_BARS:
+        monkeypatch.setattr(config, "VIVEK_BOT_INTRABAR_ENTRY_BAR", ok)
+        assert config.intrabar_entry_bar() == ok
+
+
+@pytest.mark.parametrize("bad", ["postfill", "POST_FILL", "whole-bar", " whole_bar", "", None, 1, True])
+def test_entry_bar_refuses_anything_else(monkeypatch, bad):
+    monkeypatch.setattr(config, "VIVEK_BOT_INTRABAR_ENTRY_BAR", bad)
+    with pytest.raises(ValueError, match="VIVEK_BOT_INTRABAR_ENTRY_BAR"):
+        config.intrabar_entry_bar()
+
+
+def test_a_bad_entry_bar_fails_at_import_of_config():
+    """The module-level call is the startup check: a scan or bot run with a
+    typo in config never gets as far as a fill."""
+    import pathlib
+    import subprocess
+    import sys
+    root = pathlib.Path(__file__).resolve().parents[1]
+    src = (root / "scanner" / "config.py").read_text(encoding="utf-8")
+    assert src.count('VIVEK_BOT_INTRABAR_ENTRY_BAR = "whole_bar"\n') == 1
+    code = ("import sys, types; src = open(sys.argv[1], encoding='utf-8').read()"
+            ".replace('VIVEK_BOT_INTRABAR_ENTRY_BAR = \"whole_bar\"\\n', "
+            "'VIVEK_BOT_INTRABAR_ENTRY_BAR = \"postfill\"\\n'); "
+            "m = types.ModuleType('cfg'); m.__file__ = sys.argv[1]; "
+            "exec(compile(src, sys.argv[1], 'exec'), m.__dict__)")
+    r = subprocess.run([sys.executable, "-c", code, str(root / "scanner" / "config.py")],
+                       capture_output=True, text=True, cwd=str(root))
+    assert r.returncode != 0 and "ValueError" in r.stderr and "postfill" in r.stderr
+
+
+def test_the_journal_reads_the_entry_bar_through_the_validator(monkeypatch):
+    """Both fill-bar readers go through config.intrabar_entry_bar(), so a bad
+    value set at run time (the ablation tool, a test) raises at the fill."""
+    import inspect
+    from scanner import vivek_journal
+    src = inspect.getsource(vivek_journal)
+    assert src.count("config.intrabar_entry_bar()") == 2
+    assert 'config.VIVEK_BOT_INTRABAR_ENTRY_BAR !=' not in src
+    assert 'config.VIVEK_BOT_INTRABAR_ENTRY_BAR ==' not in src

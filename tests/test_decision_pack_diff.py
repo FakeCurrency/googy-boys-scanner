@@ -198,11 +198,29 @@ def test_trade_stats_shape():
          {"realized_r": -1.0, "exit_reason": "stop", "entry_date": "2024-01-02",
           "exit_date": "2024-01-04"}]
     st = dpd.trade_stats(t)
-    assert st == {"n": 2, "win_rate": 0.5, "mean_r": 0.0, "total_r": 0.0,
+    assert st == {"n": 2, "closed": {"n": 2, "win_rate": 0.5, "mean_r": 0.0, "total_r": 0.0},
+                  "win_rate": 0.5, "mean_r": 0.0, "total_r": 0.0,
                   "exits": {"stop": 1, "target": 1}, "eod_forced": 0, "eod_forced_r": 0.0,
                   "avg_hold_days": 6.0}
     bs = dpd.book_stats(t, draws=200)
     assert bs["max_dd_r"] == 1.0 and len(bs["ci90_mean_r"]) == 2
+
+
+def test_closed_only_stats_leave_the_open_marks_out():
+    """A trade still open at the end of data is a MARK. The headline figures
+    count it; the `closed` block must not, so both can print side by side."""
+    t = [{"realized_r": -1.0, "exit_reason": "stop", "entry_date": "2024-01-02",
+          "exit_date": "2024-01-04"},
+         {"realized_r": 0.5, "exit_reason": "target", "entry_date": "2024-01-02",
+          "exit_date": "2024-01-09"},
+         {"realized_r": 3.0, "exit_reason": "trail", "entry_date": "2024-01-02",
+          "exit_date": "2024-02-01", "exits": [{"reason": "eod"}]}]
+    st = dpd.trade_stats(t)
+    assert (st["n"], st["total_r"], st["eod_forced"], st["eod_forced_r"]) == (3, 2.5, 1, 3.0)
+    assert st["closed"] == {"n": 2, "win_rate": 0.5, "mean_r": -0.25, "total_r": -0.5}
+    assert dpd._closed_txt(st) == "2 / -0.250 / -0.50"
+    assert dpd.trade_stats([])["closed"] == {"n": 0, "win_rate": None, "mean_r": None,
+                                             "total_r": 0.0}
 
 
 def test_signal_delta_matches_by_symbol_bar_and_timeframe():

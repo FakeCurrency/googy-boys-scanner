@@ -537,13 +537,13 @@ def init_ohlc_seen(trade: dict, frame, day: str) -> None:
     stop = trade.get("stop")
     if bar is None:
         trade["ohlc_seen"] = {"date": str(day), "low": None, "high": None, "stop": stop}
-        if config.VIVEK_BOT_INTRABAR_ENTRY_BAR != "post_fill":
+        if config.intrabar_entry_bar() != "post_fill":
             fill = _pos_px(trade.get("entry"))
             if fill is not None:
                 trade["ohlc_seen"]["fill"] = round(fill, 8)
         return
     lo = bar["low"]
-    if config.VIVEK_BOT_INTRABAR_ENTRY_BAR != "post_fill":
+    if config.intrabar_entry_bar() != "post_fill":
         fill = _pos_px(trade.get("entry"))
         if fill is not None:
             lo = _clip(fill, bar["low"], bar["high"])

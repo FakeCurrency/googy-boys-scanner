@@ -1701,7 +1701,7 @@
   // entry_cells); the constants are the offline fallback. Same restraint as
   // the w3-1 strip: INERT — no control, no link, no call to act. Silent until
   // a row carries the tag.
-  const CYCLE_TAG = "hc4-2";   // = config VIVEK_BOT_CYCLE_TAG — offline fallback only
+  const CYCLE_TAG = "hc4-3";   // = config VIVEK_BOT_CYCLE_TAG — offline fallback only
   let LIVE_CYCLE = CYCLE_TAG;
   // = config VIVEK_BOT_ENTRY_CELLS, in the order the bot walks them.
   let ENTRY_CELLS = [["1W", "reclaim"], ["1W", "break"], ["3D", "reclaim"], ["1D", "break"]];

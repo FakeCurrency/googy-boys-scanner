@@ -52,7 +52,7 @@ row sharing it run in that pool afterwards.
 Usage:
   python scripts/decision_pack_diff.py [--market asx|nasdaq] [--source archive|fetch]
          [--period 5y] [--limit 0] [--rows 0,1,2,3,4] [--workers N]
-         [--out DECISION_PACK_DIFF.md] [--json raw.json] [--archive DIR]
+         [--out docs/DECISION_PACK_DIFF.md] [--json raw.json] [--archive DIR]
 """
 from __future__ import annotations
 
@@ -187,9 +187,10 @@ def flags_set(flags: dict[str, bool]):
 
 
 def default_entry_bar() -> str:
-    """config.VIVEK_BOT_INTRABAR_ENTRY_BAR ("whole_bar" when absent)."""
+    """config.VIVEK_BOT_INTRABAR_ENTRY_BAR, validated (ValueError on a value
+    outside config.VIVEK_BOT_INTRABAR_ENTRY_BARS)."""
     from scanner import config
-    return str(getattr(config, "VIVEK_BOT_INTRABAR_ENTRY_BAR", "whole_bar") or "whole_bar")
+    return config.intrabar_entry_bar()
 
 
 # ── data ──────────────────────────────────────────────────────────────────────
@@ -320,21 +321,21 @@ def fetch_sample(market: str, limit: int | None, period: str,
 @contextlib.contextmanager
 def _entry_bar_set(value: str | None):
     """config.VIVEK_BOT_INTRABAR_ENTRY_BAR = ``value`` for the block (None =
-    leave config alone); restored after, absent stays absent."""
+    leave config alone); restored after. A value outside
+    config.VIVEK_BOT_INTRABAR_ENTRY_BARS is refused."""
     from scanner import config
     if value is None:
         yield
         return
-    had = hasattr(config, "VIVEK_BOT_INTRABAR_ENTRY_BAR")
-    old = getattr(config, "VIVEK_BOT_INTRABAR_ENTRY_BAR", None)
+    if value not in config.VIVEK_BOT_INTRABAR_ENTRY_BARS:
+        raise ValueError(f"entry bar must be one of {config.VIVEK_BOT_INTRABAR_ENTRY_BARS}, "
+                         f"got {value!r}")
+    old = config.VIVEK_BOT_INTRABAR_ENTRY_BAR
     config.VIVEK_BOT_INTRABAR_ENTRY_BAR = value
     try:
         yield
     finally:
-        if had:
-            config.VIVEK_BOT_INTRABAR_ENTRY_BAR = old
-        else:
-            delattr(config, "VIVEK_BOT_INTRABAR_ENTRY_BAR")
+        config.VIVEK_BOT_INTRABAR_ENTRY_BAR = old
 
 
 def series_frame(s):
@@ -474,7 +475,17 @@ def trade_stats(trades: list[dict], r_key: str = "realized_r") -> dict:
     rs = [float(t.get(r_key) or 0.0) for t in trades]
     reasons = Counter(str(t.get("exit_reason") or "open") for t in trades)
     holds = [h for h in (_hold(t) for t in trades) if h is not None]
+    # CLOSED TRADES ONLY: the same figures with every trade still open at the
+    # end of data left out, so a realized record prints beside the
+    # mark-inclusive one and neither is read as the other.
+    crs = [float(t.get(r_key) or 0.0) for t in trades if not eod_forced(t)]
+    cn = len(crs)
+    closed = {"n": cn,
+              "win_rate": round(sum(1 for r in crs if r > 0) / cn, 4) if cn else None,
+              "mean_r": round(sum(crs) / cn, 4) if cn else None,
+              "total_r": round(sum(crs), 3)}
     return {"n": n,
+            "closed": closed,
             "win_rate": round(sum(1 for r in rs if r > 0) / n, 4) if n else None,
             "mean_r": round(sum(rs) / n, 4) if n else None,
             "total_r": round(sum(rs), 3),
@@ -1058,6 +1069,12 @@ def _exits(st: dict, key: str) -> int:
 
 
 EOD_LINE = "still open at the end of data (marked, not realized; total R)"
+CLOSED_LINE = "closed trades only (open marks out): trades / avg R / total R"
+
+
+def _closed_txt(st: dict) -> str:
+    c = st.get("closed") or {}
+    return f"{int(c.get('n') or 0)} / {_f(c.get('mean_r'))} / {_f(c.get('total_r'), '{:+.2f}')}"
 
 
 def _eod_txt(st: dict) -> str:
@@ -1140,6 +1157,7 @@ def _book_table(L: list, r: dict, rows: list[str], key: str, with_signals: bool)
     for k in reasons:
         line(f"exits: {k}", lambda x, k=k: str(_exits(st(x), k)))
     line(EOD_LINE, lambda x: _eod_txt(st(x)))
+    line(CLOSED_LINE, lambda x: _closed_txt(st(x)))
     line("avg R minus Row 1", lambda x: _f(x["books"][key].get("diff_vs_row1_mean")))
     line("rough 90% band of that difference",
          lambda x: _band(x["books"][key].get("diff_vs_row1_ci90")))
@@ -1211,7 +1229,9 @@ def render_markdown(r: dict) -> str:
              "it is counted in the win rate, avg R, total R and drawdown above. "
              "`_force_close` labels a runner already past TP1 `trail` (`target` after TP3), "
              "so `exits: eod` counts only the pre-TP1 ones; the 'still open at the end of "
-             "data' line counts them all. (The decision replay writes these as OPEN rows.)")
+             "data' line counts them all. (The decision replay writes these as OPEN rows.) "
+             "The 'closed trades only' line is the same book with those trades left out: "
+             "read the two side by side, the mark-inclusive figure is not a realized one.")
     L.append("")
     L.append("Reading: Row 2 - Row 1 is the fresh-pivot rule alone, Row 3 - Row 1 the "
              "completed-HTF-bins rule alone, Row 4 - Row 1 both; every one of rows 1-4 is "
@@ -1291,6 +1311,7 @@ def render_markdown(r: dict) -> str:
         for k in sorted(set(ro["exits"]) | set(co["exits"]) | set(ib["exits"])):
             L.append(f"| exits: {k} | {_exits(ro, k)} | {_exits(co, k)} | {_exits(ib, k)} |")
         L.append(f"| {EOD_LINE} | {_eod_txt(ro)} | {_eod_txt(co)} | {_eod_txt(ib)} |")
+        L.append(f"| {CLOSED_LINE} | {_closed_txt(ro)} | {_closed_txt(co)} | {_closed_txt(ib)} |")
         L.append(f"| win rate | {_pc(ro['win_rate'])} | {_pc(co['win_rate'])} | "
                  f"{_pc(ib['win_rate'])} |")
         L.append(f"| avg R | {_f(ro['mean_r'])} | {_f(co['mean_r'])} | {_f(ib['mean_r'])} |")
@@ -1341,6 +1362,10 @@ def render_markdown(r: dict) -> str:
         L.append(f"- Row 1 (honest baseline, live intrabar ruler): {b1['n']} trades, avg R "
                  f"{_f(b1['mean_r'])} (90% band {_band(b1['ci90_mean_r'])}), total R "
                  f"{_f(b1['total_r'], '{:+.2f}')}, max drawdown {_f(b1['max_dd_r'], '{:.2f}')}R.")
+        c1 = b1.get("closed") or {}
+        L.append(f"- Row 1, closed trades only (the {int(b1.get('eod_forced') or 0)} still-open "
+                 f"marks out): {int(c1.get('n') or 0)} trades, avg R {_f(c1.get('mean_r'))}, "
+                 f"total R {_f(c1.get('total_r'), '{:+.2f}')}.")
         for x in rows:
             if x in ("0", "1"):
                 continue
@@ -1395,7 +1420,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     rows = parse_rows(a.rows)
     source = a.source or ("archive" if a.market == "asx" else "fetch")
-    out_default = ROOT / ("DECISION_PACK_DIFF.md" if a.market == "asx"
+    out_default = ROOT / "docs" / ("DECISION_PACK_DIFF.md" if a.market == "asx"
                           else f"DECISION_PACK_DIFF.{a.market}.md")
     outp = pathlib.Path(a.out) if a.out else out_default
     with tempfile.TemporaryDirectory(prefix="pack-diff-") as tmp:

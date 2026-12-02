@@ -1423,7 +1423,7 @@ calendar (decided; on this branch, behind the switches above):**
   Momentum and Ignition gates keep the fixed normal-day times: on an early-close
   day they are late, never early. Tests: `tests/test_market_calendar.py`.
 
-**The measured effect** is in `DECISION_PACK_DIFF.md` at the repo root,
+**The measured effect** is in `docs/DECISION_PACK_DIFF.md`,
 written by `python scripts/decision_pack_diff.py` (offline, read-only): the
 same committed ASX bars run with every switch off (today) and every switch on
 -- armed signals per cell and trigger, the replay book's trades and R, the
@@ -1434,7 +1434,7 @@ not whether to approve. (A 40-name run takes about 3 minutes on 4 cores; the
 default 150 names about 9-12.)
 
 The 4-row ablation (owner ruling, 2 Dec 2026; full tables in
-`DECISION_PACK_DIFF.md`):
+`docs/DECISION_PACK_DIFF.md`):
 - Rows 1-4 hold the live intrabar ruler and TV seeding constant: Row 1 is
   the baseline, Row 2 adds fresh pivot, Row 3 adds completed HTF bins, Row 4
   adds both. Row 0 is today's main, for reference.

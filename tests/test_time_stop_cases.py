@@ -228,3 +228,18 @@ def test_with_the_holiday_gate_off_a_holiday_case_closes_on_the_holiday_itself(c
                        now=now)
     (row,) = [t for t in bk["closed"] if t["symbol"] == sym]
     assert row["exit_reason"] == "time" and row["exit_date"] == old_due.isoformat()
+
+
+def test_time_stop_reads_the_holiday_gate_directly(monkeypatch):
+    """A direct config read, never getattr with a default (the broker rule,
+    tests/test_bot_config_reads.py): a missing or renamed flag must raise,
+    not quietly switch the holiday roll off."""
+    import inspect
+    from scanner import config, time_stop
+    src = inspect.getsource(time_stop)
+    assert "getattr(config" not in src
+    assert "config.VIVEK_BOT_HOLIDAY_GATE" in src
+    monkeypatch.delattr(config, "VIVEK_BOT_HOLIDAY_GATE")
+    import pytest
+    with pytest.raises(AttributeError):
+        time_stop._holidays_of("asx", None)

@@ -569,7 +569,7 @@ VIVEK_MIN_TF_BARS      = 30        # min bars to build a per-timeframe plan (e.g
 # pivot no longer re-arms "break" with a stale entry -- a new break needs a
 # newer pivot. hc4-3 candidate, owner approval required.
 # OWNER RULING 2026-12-02 (hc4-3 sign-off): held OFF. The four-row ablation
-# (DECISION_PACK_DIFF.md) showed no edge beyond noise on ASX or NASDAQ; the
+# (docs/DECISION_PACK_DIFF.md) showed no edge beyond noise on ASX or NASDAQ; the
 # flag stays wired and tested for future research.
 VIVEK_BREAK_FRESH_PIVOT = False
 # Audit item 5 / B1 = PR-5 (2026-12-02): the 1W and 3D PLAN frames (level,
@@ -588,7 +588,7 @@ VIVEK_BREAK_FRESH_PIVOT = False
 # are untouched -- out of PR-5's scope.
 # hc4-3 candidate, owner approval required.
 # OWNER RULING 2026-12-02 (hc4-3 sign-off): held OFF. The four-row ablation
-# (DECISION_PACK_DIFF.md) flipped sign by market (ASX +0.057R, NASDAQ
+# (docs/DECISION_PACK_DIFF.md) flipped sign by market (ASX +0.057R, NASDAQ
 # -0.070R a trade vs the baseline, both bands straddling zero) and cut the
 # 1W/3D signal flow by ~40%; the flag stays wired and tested for research.
 VIVEK_HTF_COMPLETED_BINS = False
@@ -751,7 +751,14 @@ VIVEK_BOT_LEVEL_TF_ALLOW = ("weekly", "3d")
 # grades, cells and level gate, plus the fill re-check (#152), one position
 # per company (#12), GICS sector buckets (#13/#143), grading on the bot's own
 # plan (#7) and the W+H4 point fix (#148).
-VIVEK_BOT_CYCLE_TAG = "hc4-2"
+# hc4-3 (owner sign-off Wed 2 Dec 2026, live when this pack merges at the
+# cycle boundary): the engine-accuracy pack's four correctness switches are ON
+# (VIVEK_BOT_INTRABAR_MARKS, INDICATOR_TV_SEED, VIVEK_FORMING_UNTIL_BAR_FINAL,
+# VIVEK_BOT_HOLIDAY_GATE) -- a different mark ruler, so its rows must never
+# pool with hc4-2's. hc4-2's open rows keep their tag and run to their exits;
+# its entry-cohort register (PR-9..PR-16) reads the entries it had by then.
+# hc4-3 has NO pre-registered lines yet: that register is the owner's to set.
+VIVEK_BOT_CYCLE_TAG = "hc4-3"
 # THE FILL RE-CHECK (#152, hc4-2). A break plan's entry is the level that was
 # broken, but the trigger bar has already closed above it, so the book fills
 # higher (median 3.96% above the plan entry live; WBC filled 0.03R below its
@@ -1090,6 +1097,28 @@ VIVEK_BOT_INTRABAR_MARKS = True
 #   "post_fill": every extreme of the fill bar counts as already seen, so a
 #       pre-fill print never stops the trade (the pre-ruling behaviour).
 VIVEK_BOT_INTRABAR_ENTRY_BAR = "whole_bar"
+# The ONLY values the fill-bar rule accepts. Anything else used to read as
+# "whole_bar" without a word (the readers test `!= "post_fill"`), so a typo
+# such as "postfill" silently picked the other rule. It is now refused: at
+# import (the check at the foot of this group) and again at every read
+# (intrabar_entry_bar(), which the journal's two readers call), because the
+# ablation tool and the tests set the attribute at run time.
+VIVEK_BOT_INTRABAR_ENTRY_BARS = ("whole_bar", "post_fill")
+
+
+def intrabar_entry_bar() -> str:
+    """config.VIVEK_BOT_INTRABAR_ENTRY_BAR, validated. Raises ValueError on
+    anything outside VIVEK_BOT_INTRABAR_ENTRY_BARS (wrong case, a typo, None,
+    a non-string): the fill-bar rule is never guessed."""
+    value = globals().get("VIVEK_BOT_INTRABAR_ENTRY_BAR")
+    if not isinstance(value, str) or value not in VIVEK_BOT_INTRABAR_ENTRY_BARS:
+        raise ValueError(
+            "config.VIVEK_BOT_INTRABAR_ENTRY_BAR must be one of "
+            f"{VIVEK_BOT_INTRABAR_ENTRY_BARS}, got {value!r}")
+    return value
+
+
+intrabar_entry_bar()        # fail at import on a bad value, before any scan or bot run
 # Earnings gap-avoidance (best-effort, fail-open): skip NEW entries when the
 # name reports within the buffer. Gapping through a stop is the one tail the
 # stop can't manage. Lookup is one yfinance call per candidate FILL (a handful
