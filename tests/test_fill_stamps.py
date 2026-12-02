@@ -181,7 +181,7 @@ def test_no_report_listed_is_ok_with_no_next(tmp_path, monkeypatch):
     ("3D", "2026-10-31", _aest(2026, 11, 3, 11, 0), False),   # Oct 31 - Nov 2
     ("3D", "2026-11-03", _aest(2026, 11, 4, 11, 0), True),    # Nov 3 - Nov 5
     ("1D", "2026-11-03", _aest(2026, 11, 3, 11, 0), True),    # today, in session
-    ("1D", "2026-11-03", _aest(2026, 11, 3, 16, 30), False),  # today, after the close
+    ("1D", "2026-11-03", _aest(2026, 11, 3, 16, 45), False),  # today, past BAR_FINAL (16:40, audit B2)
     ("1D", "2026-11-02", _aest(2026, 11, 3, 11, 0), False),
     ("4H", "2026-11-03", _aest(2026, 11, 3, 11, 0), None),    # not a traded timeframe
     ("1D", None, _aest(2026, 11, 3, 11, 0), None),

@@ -221,9 +221,11 @@ def test_bar_is_forming_intraday_vs_after_close_and_prior_day():
     import datetime as _dt
     tz = ZoneInfo("Australia/Sydney")
     today = _dt.date(2026, 6, 26)
-    # today's bar is forming intraday (before the 16:00 close), complete after it
+    # today's bar is forming intraday, complete after the close -- 16:45 is past
+    # both the 16:00 bell and BAR_FINAL's 16:40 (audit B2; the gap between them
+    # is pinned both ways in tests/test_audit_bar_final_holiday_flags.py)
     assert scan._bar_is_forming("asx", today, _dt.datetime(2026, 6, 26, 11, 0, tzinfo=tz)) is True
-    assert scan._bar_is_forming("asx", today, _dt.datetime(2026, 6, 26, 16, 30, tzinfo=tz)) is False
+    assert scan._bar_is_forming("asx", today, _dt.datetime(2026, 6, 26, 16, 45, tzinfo=tz)) is False
     # a prior day's bar is always complete
     assert scan._bar_is_forming("asx", _dt.date(2026, 6, 25), _dt.datetime(2026, 6, 26, 11, 0, tzinfo=tz)) is False
 

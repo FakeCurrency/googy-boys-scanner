@@ -129,6 +129,11 @@
   // ONLY: loadBotRules adopts bot_rules.max_hold_days. The open table's
   // countdown reads it (2026-11-02).
   let MAX_HOLD_DAYS = 28;
+  // bot_rules.json `market_holidays` (audit B4, 2026-12-02; hc4-3 candidate):
+  // published only while VIVEK_BOT_HOLIDAY_GATE is on, when the engine's
+  // market_open() is shut on those dates and the time stop rolls off them.
+  // null = not published = holidays not modelled (the old countdown).
+  let TIME_STOP_HOLIDAYS = null;
   // bot_rules.json `capacity` (the owner's "20 more", 2 Nov): the days slots
   // free as time stops fall due, and each market's GICS sector load. null
   // until the rules load -- the lines it feeds then say nothing, never a guess.
@@ -178,6 +183,7 @@
       // The time stop the countdown counts to. 0 is a real value (off), so
       // the test is the type, never truthiness.
       if (typeof j.max_hold_days === "number" && isFinite(j.max_hold_days)) MAX_HOLD_DAYS = j.max_hold_days;
+      TIME_STOP_HOLIDAYS = j.market_holidays && typeof j.market_holidays === "object" ? j.market_holidays : null;
       CAPACITY = j.capacity && typeof j.capacity === "object" ? j.capacity : null;
       if (typeof j.max_open_total === "number" && j.max_open_total > 0) MAX_OPEN = j.max_open_total;
       if (typeof j.max_per_sector === "number") SECTOR_CAP = j.max_per_sector;
@@ -307,8 +313,10 @@
   // is MORE than max_hold_days calendar days after entry_date -- so day
   // max_hold + 1 (29), never day 28. Time-stop closes in the live book land
   // ON OR AFTER that day (57 of 58 on it; ADP a day late, a missed run), on
-  // the Monday after when 29 fell on a weekend. Stock holidays are not
-  // modelled either, hence "on or after". null = no time
+  // the Monday after when 29 fell on a weekend. Stock holidays roll the day
+  // too when bot_rules.json publishes `market_holidays` (the engine's holiday
+  // gate is on; scanner/time_stop.py does the same); without it they are not
+  // modelled, hence "on or after". null = no time
   // stop applies: past TP1 (a runner is exempt), the rule switched off, or no
   // entry date.
   function timeStopOf(t, ms) {
@@ -320,6 +328,15 @@
     if (mkt !== "crypto") {
       const wd = new Date(due).getUTCDay();
       if (wd === 6) due += 2 * 864e5; else if (wd === 0) due += 864e5;
+      // typeof: a page slice without the declaration reads "not published".
+      const hol = (typeof TIME_STOP_HOLIDAYS !== "undefined" && TIME_STOP_HOLIDAYS) ? TIME_STOP_HOLIDAYS[mkt] : null;
+      if (hol && typeof hol === "object") {
+        for (let i = 0; i < 31; i++) {
+          const d = new Date(due), w = d.getUTCDay();
+          if (w !== 0 && w !== 6 && !Object.prototype.hasOwnProperty.call(hol, d.toISOString().slice(0, 10))) break;
+          due += 864e5;
+        }
+      }
     }
     const cur = Date.parse(marketDay(mkt, ms));
     if (!isFinite(cur)) return null;
@@ -1684,7 +1701,7 @@
   // entry_cells); the constants are the offline fallback. Same restraint as
   // the w3-1 strip: INERT — no control, no link, no call to act. Silent until
   // a row carries the tag.
-  const CYCLE_TAG = "hc4-2";   // = config VIVEK_BOT_CYCLE_TAG — offline fallback only
+  const CYCLE_TAG = "hc4-3";   // = config VIVEK_BOT_CYCLE_TAG — offline fallback only
   let LIVE_CYCLE = CYCLE_TAG;
   // = config VIVEK_BOT_ENTRY_CELLS, in the order the bot walks them.
   let ENTRY_CELLS = [["1W", "reclaim"], ["1W", "break"], ["3D", "reclaim"], ["1D", "break"]];

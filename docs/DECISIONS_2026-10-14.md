@@ -1351,3 +1351,123 @@ resting stop), **0.0345R per slot-month** (0.0627 at a resting stop).
 *Regenerate the live-book figures with `python scripts/decision_pack.py`. It
 is read-only and stdlib-only, and `tests/test_decision_pack.py` checks that the
 register above matches its frozen thresholds.*
+
+---
+
+## hc4-3 candidates from the 2026-12-02 audit
+
+*Written Wed 2 Dec 2026 on the branch `next-cycle/engine-accuracy-pack`.
+Nothing here is live: the branch is a proposal for the cycle after hc4-2 and
+is not merged mid-cycle. The register lines above (PR-0 to PR-16) are
+unchanged.*
+
+Every change sits behind its own switch in `scanner/config.py` (the blocks
+headed "Audit 2026-12-02"). **Owner sign-off, Wed 2 Dec 2026 (hc4-3 config locked):** four are set **True** on this branch (intrabar marks, TV seeding, bar-final forming with the early-close calendar, the holiday gate with carry) and two are set **False** (`VIVEK_BREAK_FRESH_PIVOT`, `VIVEK_HTF_COMPLETED_BINS`: no edge in the four-row ablation, `DECISION_PACK_DIFF.md`; kept wired and tested for research). Set to False,
+each switch restores today's trading behaviour (signals, fills, marks; each
+has its own flag-off test). Two display exceptions, neither read by any
+trade path: (1) with `VIVEK_HTF_COMPLETED_BINS` False, 1W/3D plans still carry
+a report-only `bar_complete` field and the deck still shows its "Forming
+candle" / "Confirmed close" chip; (2) the chart page's overlay maths
+(`public/js/chart-indicators.js` `emaArr`/`atrArr`: the scalp BB/KC bands,
+squeeze markers and EMA lines) is Pine-seeded and treats a null bar as a hole
+whatever `INDICATOR_TV_SEED` says -- the browser reads no flag, so the chart
+draws the warm-up bars TradingView's way even with the switch off. The diff tool's golden test pins the all-off REPLAY
+engine (signals + book) to the pre-pack code; it does not cover the live scan's
+forming-bar path, `market_open`, the bot's intrabar marks or publish output --
+those rest on each switch's own test. So each item can be approved, or left
+out, on its own.
+
+| Switch | Default on this branch | What it changes | Audit ID | Relates to |
+|---|---|---|---|---|
+| `VIVEK_HTF_COMPLETED_BINS` | **False** (owner, 2 Dec: no edge; sign flips by market) | 1W and 3D plans (level, trigger, SL/TPs) drop a still-forming final weekly / 3-day bin, so 1W/3D triggers arm on completed candles only. Completion is read from the bars, not the clock, so the live scan and the replay agree. Scoring levels are untouched. | item 5 / B1 | PR-5 (#137/#153); the 1W-reclaim and 3D-reclaim cells (PR-1, PR-10, PR-12) |
+| `VIVEK_BREAK_FRESH_PIVOT` | **False** (owner, 2 Dec: no edge) | A "break" arms only on the FIRST close beyond the latest confirmed pivot; a pivot already closed through cannot re-arm weeks later with a stale entry. | item 4 / B3 | The break cells (PR-11 1W break, PR-13 1D break); #152 (break R:R re-checked at the fill) |
+| `VIVEK_BOT_INTRABAR_MARKS` | True | The paper bot tests stops and targets against each run's NEW High/Low of today's bar (`ohlc_seen`). **Ordering decided -- owner ruling 2026-12-02, "conservative institutional ordering":** (a) the open first: an open at/through the stop exits at the open (`stop_slip_r` records the gap), an open at/through a target fills it at the open; then the intrabar low/high, stop before target on a same-bar tie (a traded stop fills at the stop, an intrabar target at its level); (b) a stop moved by a target or by the close mark takes effect from the NEXT date -- every stop test on a date (intrabar, the prior-bar remainder, the close mark) uses the stop live at the start of that date's bar (`ohlc_seen.stop`); (c) the fill bar: `VIVEK_BOT_INTRABAR_ENTRY_BAR` "whole_bar" (the owner's choice: its low, pre-fill prints included, is tested against the stop at the next look; pre-fill highs never book a target) or "post_fill" (only prints after the fill count). The loss guard, day_marks and time stop are unchanged. | item 3 / S1 | #146 (house stop fill), the "stop fills past the stop" readout, live-vs-replay; it changes how live R is measured, so hc4-3 R is not like-for-like with hc4-1/hc4-2 R |
+| `INDICATOR_TV_SEED` | True | ATR, RSI and EMA in `scanner/indicators.py` are seeded TradingView's way (simple average of the first N values, blank before), not on the first value. Moves the first few dozen bars of every series; from bar ~300 on the difference is below 1e-9. Ignition's ruleset version follows it (1.0.0 -> 1.1.0). | item 6 / S4 | No PR line; PR-8 (Ignition forward bucket: a ruleset bump splits its forward record) |
+| `VIVEK_FORMING_UNTIL_BAR_FINAL` | True | "Is today's daily bar still forming?" in the VIVEK scan and the bot reads BAR_FINAL (ASX 16:40 Sydney, NASDAQ 16:30 New York) instead of the 16:00 bell, so a 16:00-16:40 scan never grades, triggers or fills on a pre-auction print. | B2 | The "ASX close is 16:40" ruling and the BAR_FINAL table; no PR line |
+| `VIVEK_BOT_HOLIDAY_GATE` | True | `market_open` is False on a MARKET_HOLIDAYS date, so no fill, mark, stop or time stop happens at a stale close on a shut market; the time-stop day rolls off a holiday as it does off a weekend. Past the table's end it fails open with one warning. | B4 | NEXT100 #4 (the holiday table, report only until now); the decision pack's holiday time-stop flag |
+
+**Owner rulings, Wed 2 Dec 2026 -- holiday carry marks and the early-close
+calendar (decided; on this branch, behind the switches above):**
+
+- **Holiday day marks** (`VIVEK_BOT_HOLIDAY_GATE`). On an exchange holiday
+  (`MARKET_HOLIDAYS`) the bot run still writes a FLAT carry-forward day mark --
+  `day_marks[day]` equal to the position's prior `last_mark`, zero P&L delta --
+  flagged in the sibling record `day_mark_flags[day] = {"holiday_carry": true}`
+  (trimmed with `day_marks`, whose `{day: price}` shape is unchanged for the
+  loss guard, the decision pack and the data layer). The holiday's quote moves
+  no `last_mark`, `unreal_*` or MAE/MFE, `unpriced_runs` and the mark-sanity
+  challenge counters stand still, and the loss guard and kill switch value the
+  day at the carry, so a holiday window is exactly $0 and no daily-loss,
+  heartbeat or watchdog monitor false-alarms. The book and its `updated_at`
+  still save. Order fills, stop/target triggers and the time stop never run on
+  a holiday (`market_open` is False). **The 28-day time stop stays counted in
+  CALENDAR days** (the pinned rule): "no time stop on a holiday" means it is
+  never evaluated or fired there and rolls to the next session
+  (`time_stop.time_stop_due`), so a 26 Nov 2026 ASX entry's day 29 (Fri 25 Dec)
+  books on Tue 29 Dec. The gap from the last pre-holiday mark is charged to
+  that first session's window. The decision pack's "day_marks on a holiday"
+  audit skips flagged carries. Tests: `tests/test_holiday_carry.py` (the ASX
+  24 -> 25 -> 28 -> 29 Dec 2026 stretch, NASDAQ Thanksgiving + the 27 Nov early
+  close, NASDAQ Christmas, all through real `run_market` calls).
+- **Early closes** (`MARKET_EARLY_CLOSES` + `BAR_FINAL_BUFFER_MIN`, read
+  through the stdlib helper `scanner/market_calendar.py`). ASX 24 and 31 Dec
+  close 14:10 Sydney (2027 rows to re-verify); US (Nasdaq on the NYSE calendar)
+  Fri 27 Nov 2026, Thu 24 Dec 2026 and Fri 26 Nov 2027 close 13:00 New York; US
+  31 Dec is a normal session. The day's bar is final at its scheduled close
+  plus a buffer: ASX 16:00 + 40 = 16:40 normally, 14:10 + 30 = 14:40 on an
+  early close; US 16:30 normally, 13:30 early. `BAR_FINAL` stays the normal-day
+  table, pinned equal to the helper. Readers: the VIVEK forming-bar test
+  (`scan._bar_is_forming`, under `VIVEK_FORMING_UNTIL_BAR_FINAL`) and
+  `market_open` (the session ends at the early close + the 15-min feed delay,
+  14:25 Sydney / 13:15 New York, under `VIVEK_BOT_HOLIDAY_GATE`). The digest,
+  Momentum and Ignition gates keep the fixed normal-day times: on an early-close
+  day they are late, never early. Tests: `tests/test_market_calendar.py`.
+
+**The measured effect** is in `docs/DECISION_PACK_DIFF.md`,
+written by `python scripts/decision_pack_diff.py` (offline, read-only): the
+same committed ASX bars run with every switch off (today) and every switch on
+-- armed signals per cell and trigger, the replay book's trades and R, the
+pack's trades re-marked close-only vs intrabar, the indicator-seeding
+differences, and why B2/B4 cannot show in daily bars. ASX only,
+survivor-biased, adjusted prices, no significance test: it says what moves,
+not whether to approve. (A 40-name run takes about 3 minutes on 4 cores; the
+default 150 names about 9-12.)
+
+The 4-row ablation (owner ruling, 2 Dec 2026; full tables in
+`docs/DECISION_PACK_DIFF.md`):
+- Rows 1-4 hold the live intrabar ruler and TV seeding constant: Row 1 is
+  the baseline, Row 2 adds fresh pivot, Row 3 adds completed HTF bins, Row 4
+  adds both. Row 0 is today's main, for reference.
+- Samples: every live-universe ASX name (541) and 286 NASDAQ names over 5
+  years (run in CI).
+- **No signal rule shows an edge:** every difference against Row 1 sits inside
+  a rough 90% band that spans zero.
+- HTF completed bins changes sign by market (ASX +0.057R, NASDAQ -0.070R a
+  trade) and removes 43-45% of armed plans.
+- Fresh pivot: +0.017R on ASX, +0.001R on NASDAQ.
+- The full pack does not beat Row 1 pooled across the two markets (+0.032R vs
+  +0.041R a trade).
+- On identical trades the live intrabar ruler is no harsher than close-only
+  marking (ASX -0.010R vs -0.039R; NASDAQ +0.108R vs +0.104R). The old
+  -0.04R vs -0.15R comparison had used the replay's OHLC book in both arms,
+  so it never measured the ruler.
+- Whole-bar vs post-fill entry-bar handling is identical on both samples:
+  next-open fills, and no fill-day low came within 2% of its stop.
+- DECIDED by the owner, Wed 2 Dec 2026 (hc4-3 config locked, set as the
+  branch defaults): the four correctness switches ON (INTRABAR_MARKS,
+  TV_SEED, FORMING_UNTIL_BAR_FINAL with early closes, HOLIDAY_GATE with the
+  carry); FRESH_PIVOT and HTF_COMPLETED_BINS OFF, kept wired and tested for
+  research (a shadow line is a later option, not part of hc4-3).
+- (An earlier 150-name read flipped sign once 180 off-universe ETFs left
+  the sample; the sampler now takes live-universe names only.)
+
+**Deferred audit items** (not implemented; candidates for a later pack):
+
+- **B5** -- `data._frame_age_days` returns 0 ("fresh") on any error; make an unknown age fail closed.
+- **B6** -- a corrupt `data/sector_map.json` silently loads as `{}`, which lifts the sector cap for new NASDAQ rows; fail loudly and never save over it.
+- **B8** -- the break rule's 20-bar average volume includes the trigger bar itself (about 1.54x the other 19, not 1.5x); exclude it as Specs does. Moves the 1W/1D break cells.
+- **B9** -- `size_position` and the journal primitives still use `<= 0` guards; rewrite as `not (x > 0)` (defence in depth, no live trigger found).
+- **S2** -- a weekly average on fewer than 200 weeks still scores "WEEKLY 200 SMA" (+4); flag or discount the proxy on the scoring level.
+- **S3** -- "CLEAN REACTION" (+2) is nearly implied by "AT THE LEVEL"; give it a real rejection or follow-through test. Moves grades at the A+ cutoff.
+- **Audit H4** -- engine thresholds hard-coded in `vivek.py` (ATR floor, TP spacing, 20-bar volume window, 60-bar reaction scan, structure weights, score points); move them to config so a replay sweep can reach them. (Not the pack's H4 above.)
+- **Audit H6** -- Specs grade thresholds hard-coded in `spec.py`; move them to config.

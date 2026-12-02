@@ -73,6 +73,22 @@ PIVOT_WINDOW = 3              # bars each side that define a pivot high
 ATR_PERIOD = 14
 SUPERTREND_MULT = 3.0         # ATR multiplier for the Phase-2 trailing stop
 
+# ── Audit 2026-12-02 indicator seeding (hc4-3 candidates) ───────────────────
+# Audit item 6 / S4 (2026-12-02): scanner/indicators.py's ema/rsi/atr become
+# TradingView-exact. Wilder RMA (alpha 1/N) and Pine ta.ema are SEEDED WITH THE
+# SIMPLE AVERAGE of the first N valid values and are NaN before the seed:
+# ATR = rma(TR, N), TR[0] = High-Low (ta.tr(true)), first value at bar N-1;
+# RSI over diff (NaN at bar 0), first value at bar N (TOP100 #71 masks kept:
+# no-loss = 100, flat = NaN); EMA first value at bar N-1. One kernel shared
+# with scanner/momentum/ema.py. Moves VIVEK's ATR SL/TP buffers, Specs' RSI,
+# Ignition's ATR% (IGNITION_RULESET_VERSION below follows this flag) and the
+# legacy supertrend. An interior NaN bar re-warms like Pine (NaN until N clean
+# bars, re-seeded with their SMA); live frames are dropna'd (data.py) anyway.
+# False = today's pandas ewm(adjust=False) first-value seed,
+# bit-identical (tests/test_audit_indicator_tv_seed.py).
+# hc4-3 candidate, owner approval required.
+INDICATOR_TV_SEED = True
+
 
 # Per-row sparkline: how many recent daily closes to send to the UI
 SPARK_BARS = 30
@@ -247,7 +263,9 @@ EXCHANGE_COINBASE_PAUSE_S = 0.15 # Coinbase public limit is ~10 req/s
 #
 # NOT TRADED, NOT CONFLUENCE: nothing under scanner/broker/ can import the
 # lens and the lens cannot import the bot (tests/test_ignition_fences.py).
-IGNITION_RULESET_VERSION = "1.0.0"
+# 1.1.0 (2026-12-02, audit item 6): ATR seeded as TradingView's ta.atr (SMA
+# seed, NaN warm-up) -- only while INDICATOR_TV_SEED is on; off = 1.0.0.
+IGNITION_RULESET_VERSION = "1.1.0" if INDICATOR_TV_SEED else "1.0.0"
 IGNITION_MARKETS = ("crypto", "asx", "nasdaq")   # ASX 2026-09-29, NASDAQ 2026-10-08; see below.
 IGNITION_DATA_PERIOD = "5y"      # live screen: enough for a 3y drawdown window + warm-up
 IGNITION_MIN_BARS = 400          # 200-SMA + a year of percentile warm-up (+ margin)
@@ -542,6 +560,39 @@ VIVEK_BREAK_VOL_MULT   = 1.5       # a structure break needs >= this x average v
 VIVEK_TRIGGER_PRIORITY = ["reclaim", "retest", "break"]   # first match wins
 VIVEK_MIN_TF_BARS      = 30        # min bars to build a per-timeframe plan (e.g. Weekly)
 
+# ── Audit 2026-12-02 triggers / 1W-3D causality (hc4-3 candidates) ──────────
+# Each flag: hc4-3 candidate, owner approval required. False = the old
+# behaviour exactly (pinned by tests/test_audit_triggers_htf.py).
+# Audit item 4 / B3 (2026-12-02): a "break" arms only on the FIRST close beyond
+# the most recent confirmed pivot since that pivot formed. Once a pivot has
+# been closed through it is CONSUMED; a later volume bar above the same old
+# pivot no longer re-arms "break" with a stale entry -- a new break needs a
+# newer pivot. hc4-3 candidate, owner approval required.
+# OWNER RULING 2026-12-02 (hc4-3 sign-off): held OFF. The four-row ablation
+# (docs/DECISION_PACK_DIFF.md) showed no edge beyond noise on ASX or NASDAQ; the
+# flag stays wired and tested for future research.
+VIVEK_BREAK_FRESH_PIVOT = False
+# Audit item 5 / B1 = PR-5 (2026-12-02): the 1W and 3D PLAN frames (level,
+# trigger, SL/TPs) drop a still-forming final bin, so 1W/3D triggers arm on
+# completed candles only. Completion is read from the DATA alone (the day
+# after the last daily bar re-bins into a later bin under the frame's own
+# resample rule), never the wall clock, so the live scan and the decision
+# replay agree. A completed bin's trigger is ARMED on ONE daily bar only: the
+# first on which the bin is seen complete (its last day, or after a Friday
+# holiday / a weekend-ending 3D bin the next bin's first bar); later in the
+# next bin the plan reads WATCHING. Without that, a completed week stayed
+# armed at its own close for up to a week while price drifted (R:R is not
+# re-measured at a reclaim fill). Consequence: a 1W/3D trigger the bot cannot
+# fill that day (capacity, sector cap, cooldown, ADV, earnings) is missed, not
+# bought later. The SCORING levels (_weekly_sma200 and evaluate's 3D level)
+# are untouched -- out of PR-5's scope.
+# hc4-3 candidate, owner approval required.
+# OWNER RULING 2026-12-02 (hc4-3 sign-off): held OFF. The four-row ablation
+# (docs/DECISION_PACK_DIFF.md) flipped sign by market (ASX +0.057R, NASDAQ
+# -0.070R a trade vs the baseline, both bands straddling zero) and cut the
+# 1W/3D signal flow by ~40%; the flag stays wired and tested for research.
+VIVEK_HTF_COMPLETED_BINS = False
+
 # ── 4H PLANS (owner, 2026-09-19) ─────────────────────────────────────────────
 # "I need to see genuine set ups forming on d and weekly 3d and then if i toggle
 # down i want to see a genuine set up on the 4hr."
@@ -700,7 +751,14 @@ VIVEK_BOT_LEVEL_TF_ALLOW = ("weekly", "3d")
 # grades, cells and level gate, plus the fill re-check (#152), one position
 # per company (#12), GICS sector buckets (#13/#143), grading on the bot's own
 # plan (#7) and the W+H4 point fix (#148).
-VIVEK_BOT_CYCLE_TAG = "hc4-2"
+# hc4-3 (owner sign-off Wed 2 Dec 2026, live when this pack merges at the
+# cycle boundary): the engine-accuracy pack's four correctness switches are ON
+# (VIVEK_BOT_INTRABAR_MARKS, INDICATOR_TV_SEED, VIVEK_FORMING_UNTIL_BAR_FINAL,
+# VIVEK_BOT_HOLIDAY_GATE) -- a different mark ruler, so its rows must never
+# pool with hc4-2's. hc4-2's open rows keep their tag and run to their exits;
+# its entry-cohort register (PR-9..PR-16) reads the entries it had by then.
+# hc4-3 has NO pre-registered lines yet: that register is the owner's to set.
+VIVEK_BOT_CYCLE_TAG = "hc4-3"
 # THE FILL RE-CHECK (#152, hc4-2). A break plan's entry is the level that was
 # broken, but the trigger bar has already closed above it, so the book fills
 # higher (median 3.96% above the plan entry live; WBC filled 0.03R below its
@@ -987,6 +1045,80 @@ VIVEK_BOT_MAX_DATA_AGE_DAYS = 3
 #    fill is simply re-tried next run while a stale fill books a price nobody
 #    traded at. 0 = off (reused frames price everything, the old behaviour).
 VIVEK_BOT_MAX_MARK_AGE_H = 2.0
+# ── Audit 2026-12-02 intrabar stop/target marks (hc4-3 candidates) ─────────
+# Audit item 3 / S1 (2026-12-02): the live paper bot tests stops and targets
+# against the bar's High/Low, not only the scan-time close. Ordering is the
+# OWNER RULING of 2026-12-02 ("conservative institutional ordering"). CAUSAL:
+# each position carries `ohlc_seen` {date, low, high, stop} -- the extremes of
+# the current market date's daily bar already processed, and the BAR-START
+# stop (the stop live when that date's bar began; stamped at the fill and on
+# the first look at each new date). On an in-session run whose close mark
+# _mark_sanity ACCEPTED, off a fresh frame whose last bar is today's market
+# date, only NEW extremes count, in this fixed order:
+#   (1) first look at a new date: open at/through the stop -> the stop fills
+#       at the OPEN (gap; stop_slip_r records it); an open at/through TP
+#       levels fills them AT THE OPEN (a resting limit's gap fill);
+#   (2) else a new low at/through the BAR-START stop -> it fills AT that stop
+#       (stop before target on a same-bar tie);
+#   (3) else a new high at/through TP levels -> book them at the TP levels
+#       and move the stop by the rules;
+#   (4) the close mark (vivek_journal._mark) then runs, tested against the
+#       BAR-START stop too.
+#   Any stop move (a target in (1)/(3), or the close mark in (4)) takes
+#   effect strictly from the NEXT date: it is never tested against a print
+#   of the date that triggered it (later new lows, the close mark).
+#   (0) before (1): when the frame's PREVIOUS row is the date ohlc_seen was
+#       stamped for, that complete bar's extremes beyond the seen ones (the
+#       part printed after the last in-session look) run through (2)-(3)
+#       dated that date, against THAT date's bar-start stop. KNOWN GAP: fully
+#       unseen bars between the two dates (a session with no accepted mark)
+#       are still not read.
+# The intrabar test runs BEFORE the close folds into MAE/MFE, and a trade it
+# closes never folds the close (a print after the exit). (Repair 2026-12-02.)
+# Exit reasons stay stop/trail/target; _close_remaining is the one writer;
+# the loss guard, day_marks and the time stop keep reading the close mark.
+# False = close-only marking, byte-identical (tests/test_audit_intrabar_marks.py).
+# hc4-3 candidate, owner approval required.
+VIVEK_BOT_INTRABAR_MARKS = True
+# The FILL bar under VIVEK_BOT_INTRABAR_MARKS (owner ruling 2026-12-02 (c)):
+#   "whole_bar" (the owner's conservative choice): the fill bar's low --
+#       prints from BEFORE the fill included -- is tested against the stop at
+#       the next look (a later run that date, or the prior-bar leg (0) on the
+#       next date): order inside a daily bar is unknown, so the intraday-
+#       reversal stop-out is assumed. Never at the fill run itself (that run
+#       books the fill only). Pre-fill HIGHS never book a target (a gain the
+#       position did not hold); so an open-gap entry (open >= entry), read as
+#       a held bar under (1), can only find its open above the stop and adds
+#       nothing. A fill run with no bar dated the fill date (the frame's last
+#       row still yesterday's; the data-age gate allows it) stamps the fill
+#       price (`ohlc_seen.fill`): the next look seeds seen.low from it,
+#       clipped to the bar, so the whole_bar test is not lost (repair,
+#       2026-12-02 review).
+#   "post_fill": every extreme of the fill bar counts as already seen, so a
+#       pre-fill print never stops the trade (the pre-ruling behaviour).
+VIVEK_BOT_INTRABAR_ENTRY_BAR = "whole_bar"
+# The ONLY values the fill-bar rule accepts. Anything else used to read as
+# "whole_bar" without a word (the readers test `!= "post_fill"`), so a typo
+# such as "postfill" silently picked the other rule. It is now refused: at
+# import (the check at the foot of this group) and again at every read
+# (intrabar_entry_bar(), which the journal's two readers call), because the
+# ablation tool and the tests set the attribute at run time.
+VIVEK_BOT_INTRABAR_ENTRY_BARS = ("whole_bar", "post_fill")
+
+
+def intrabar_entry_bar() -> str:
+    """config.VIVEK_BOT_INTRABAR_ENTRY_BAR, validated. Raises ValueError on
+    anything outside VIVEK_BOT_INTRABAR_ENTRY_BARS (wrong case, a typo, None,
+    a non-string): the fill-bar rule is never guessed."""
+    value = globals().get("VIVEK_BOT_INTRABAR_ENTRY_BAR")
+    if not isinstance(value, str) or value not in VIVEK_BOT_INTRABAR_ENTRY_BARS:
+        raise ValueError(
+            "config.VIVEK_BOT_INTRABAR_ENTRY_BAR must be one of "
+            f"{VIVEK_BOT_INTRABAR_ENTRY_BARS}, got {value!r}")
+    return value
+
+
+intrabar_entry_bar()        # fail at import on a bad value, before any scan or bot run
 # Earnings gap-avoidance (best-effort, fail-open): skip NEW entries when the
 # name reports within the buffer. Gapping through a stop is the one tail the
 # stop can't manage. Lookup is one yfinance call per candidate FILL (a handful
@@ -1465,7 +1597,8 @@ BAR_FINAL = {"asx": ("Australia/Sydney", 16, 40),
 # calendar and the NYSE Group 2026/2027 holiday calendar, which the US equity
 # markets (Nasdaq included) share; Nasdaq's own 2027 page could not be fetched.
 # Early closes (ASX 24 and 31 Dec, US 27 Nov 2026 / 24 Dec 2026 / 26 Nov 2027)
-# are NOT closures and are not listed; nor is Mon 26 Apr 2027 (the ASX
+# are NOT closures and are not listed (they are MARKET_EARLY_CLOSES, below);
+# nor is Mon 26 Apr 2027 (the ASX
 # calendar lists the Anzac Day substitute as a trading day). Crypto never
 # closes. REPORT ONLY today: scripts/decision_pack.py flags a projected time
 # stop landing on one (it would book at a stale close on a shut market) and
@@ -1499,6 +1632,79 @@ MARKET_HOLIDAYS = {
         "2027-11-25": "Thanksgiving Day",
         "2027-12-24": "Christmas Day (observed; 25 Dec is a Saturday)",
     },
+}
+# ── Audit 2026-12-02 bar-final clock + holiday gate (hc4-3 candidates) ─────
+# VIVEK_FORMING_UNTIL_BAR_FINAL (audit B2, 2026-12-02; hc4-3 candidate, owner
+# approval required): every "is today's daily bar still forming" decision in
+# the VIVEK scan + bot path (scan._bar_is_forming, so vivek_run's
+# _trigger_bar_forming and _enrich_adv too) reads BAR_FINAL above in the
+# market's own timezone (ASX 16:40 Sydney, NASDAQ 16:30 New York) instead of
+# the VIVEK_JOURNAL_SESSION 16:00 bell, so a 16:00-16:40 Sydney scan never
+# grades, triggers or fills on a pre-auction print. False = the 16:00 bell,
+# byte for byte the old behaviour.
+VIVEK_FORMING_UNTIL_BAR_FINAL = True
+# VIVEK_BOT_HOLIDAY_GATE (audit B4, 2026-12-02; hc4-3 candidate, owner approval
+# required): vivek_journal.market_open() returns False for a stock market on
+# any date in MARKET_HOLIDAYS (its own calendar), so no fill, mark, stop, time
+# stop, day-14 or horizon stamp happens on a shut market; time_stop.time_stop_due
+# (and journal.js timeStopOf, via bot_rules.json `market_holidays`) rolls a due
+# day off a holiday as it does off a weekend. Scans still RUN on a holiday
+# (scan_gate unchanged), so the watchdog's session-hours staleness is unmoved.
+# Past MARKET_HOLIDAYS_COVERED_THROUGH the table is silent: market_open fails
+# OPEN with one WARNING per process. False = no holiday read, byte for byte
+# the old behaviour.
+VIVEK_BOT_HOLIDAY_GATE = True
+MARKET_HOLIDAYS_COVERED_THROUGH = "2027-12-31"
+# ── Owner rulings 2026-12-02: holiday carry marks + the early-close calendar ──
+# HOLIDAY CARRY (owner ruling, 2026-12-02; behind VIVEK_BOT_HOLIDAY_GATE): on a
+# MARKET_HOLIDAYS date a stock market's bot run still stamps day_marks[day], a
+# FLAT carry-forward equal to the prior last_mark (zero P&L delta), and flags it
+# in the sibling per-position record day_mark_flags[day] = {"holiday_carry":
+# true} (trimmed like day_marks; day_marks stays {day: float}). The quote does
+# NOT move last_mark / unreal_* / MAE-MFE, unpriced_runs and the mark-sanity
+# challenge counters do not move, and the loss guard + kill switch value the
+# day at the carry, so a holiday window is exactly $0 and no monitor
+# false-alarms. Fills, stops, targets and the time stop never run (market_open
+# is False). The 28-day time stop stays counted in CALENDAR days (pinned
+# owner rule); a due day on a holiday rolls to the next session
+# (time_stop.time_stop_due), it is never "paused". The book and updated_at
+# still save on a holiday (watchdog freshness).
+#
+# MARKET_EARLY_CLOSES (owner ruling, 2026-12-02): dated SCHEDULED session
+# closes earlier than the normal bell, {market: {ISO date: "HH:MM"}}, market-
+# local. ASX: 24 + 31 Dec close 14:10 Sydney (2027 rows: re-verify against the
+# ASX 2027 calendar when published). US (Nasdaq shares the NYSE calendar,
+# checked 2026-12-02): 2026 early closes Fri 27 Nov + Thu 24 Dec, 13:00 New
+# York; 2027 only Fri 26 Nov (3 Jul 2027 is a Saturday, observed Mon 5 Jul as
+# a holiday; Fri 24 Dec 2027 is a full holiday in MARKET_HOLIDAYS). 31 Dec is
+# a NORMAL 16:00 session for US stocks. Read through scanner.market_calendar
+# (stdlib-only): session_close(market, day) and bar_final(market, day) =
+# scheduled close + BAR_FINAL_BUFFER_MIN. BAR_FINAL above stays the
+# normal-day table and must equal bar_final() on a normal day
+# (tests/test_market_calendar.py). Readers: scan._bar_is_forming (under
+# VIVEK_FORMING_UNTIL_BAR_FINAL) and vivek_journal.market_open (session end =
+# the early close + VIVEK_JOURNAL_FEED_DELAY_MIN, under VIVEK_BOT_HOLIDAY_GATE).
+MARKET_EARLY_CLOSES = {
+    "asx": {
+        "2026-12-24": "14:10",
+        "2026-12-31": "14:10",
+        "2027-12-24": "14:10",     # re-verify against the ASX 2027 calendar
+        "2027-12-31": "14:10",     # re-verify against the ASX 2027 calendar
+    },
+    "nasdaq": {
+        "2026-11-27": "13:00",
+        "2026-12-24": "13:00",
+        "2027-11-26": "13:00",
+    },
+}
+# Minutes from the scheduled close to "the daily bar is final in the free
+# feed": ASX normal 16:00 + 40 = 16:40 (closing auction + ~15-20 min feed
+# delay, measured); ASX early 14:10 + 30 = 14:40 (the early-close auction
+# runs at the close, plus the feed delay); US 16:00 + 30 = 16:30 and early
+# 13:00 + 30 = 13:30 (closing cross + delayed feed).
+BAR_FINAL_BUFFER_MIN = {
+    "asx":    {"normal": 40, "early": 30},
+    "nasdaq": {"normal": 30, "early": 30},
 }
 # The ledger's ASX 16:45 is five minutes PAST BAR_FINAL on purpose, not a stale
 # copy: a ledger return is FROZEN at its first stamp (no later run corrects a

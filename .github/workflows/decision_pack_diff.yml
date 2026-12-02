@@ -1,0 +1,157 @@
+# Decision-pack ablation -- the READ-ONLY four-row test of the 2026-12-02
+# audit pack (hc4-3 candidate tooling; scripts/decision_pack_diff.py). The
+# owner's unconfounded design: Row 0 legacy (every flag off, close-only),
+# Row 1 honest baseline (intrabar marks + TV seeding), Row 2 = 1 + fresh
+# pivot, Row 3 = 1 + completed HTF bins, Row 4 = 1 + both; every row's book
+# takes its exits from the LIVE bot's own mark functions at daily resolution,
+# with the replay's OHLC book printed beside it as a reference.
+#
+# Why a workflow: no NASDAQ history is committed and a cloud session cannot
+# reach Yahoo, so NASDAQ is priced here through data.fetch (--source fetch,
+# vivek_parity.load_market_series). ASX reads the committed archive
+# (data/history/asx). One matrix job per market, in parallel.
+#
+# READ-ONLY, like decision_replay.yml's replay job: contents: read, no git
+# writes, so no assert_staged and no WATCHDOG_RUNS entry (it has no clock), and
+# its own concurrency group -- the `scan` group serialises book writers and
+# this writes no book. The report goes to $RUNNER_TEMP, is printed into the
+# job LOG (a cloud session reads logs, never artifacts) and the step summary,
+# and is uploaded as a 90-day artifact; the last step fails the run if
+# anything under public/data changed anyway.
+#
+# RUNTIME. Nearly all of it is vivek.evaluate on every candidate bar, once per
+# row (5 signal configurations): ~50 ms a call, ~230 calls per ASX archive
+# name, ~400 per name over 5y. The default 300 names/market is ~5 CPU-hours
+# per market: ~75 min on a 4-vCPU runner, ~2.5 h on 2 vCPUs. limit 0 = every
+# eligible name (543 on the ASX archive; NASDAQ's full universe does not fit
+# the 340-minute budget). Fewer rows (input `rows`, e.g. "1,4") is the cheap
+# way to a quick read.
+#
+# Triggers: a manual dispatch, or a push touching .github/pack-diff-kick on
+# any branch (a cloud session can push but cannot call the dispatch API).
+
+name: Decision pack diff
+
+on:
+  push:
+    paths:
+      - ".github/pack-diff-kick"
+  workflow_dispatch:
+    inputs:
+      market:
+        description: "asx, nasdaq or both"
+        default: "both"
+      limit:
+        description: "Names per market (0 = every eligible name; bigger = slower)"
+        default: "300"
+      period:
+        description: "History depth for the fetched market (e.g. 5y)"
+        default: "5y"
+      rows:
+        description: "Rows to run, comma separated (0-4)"
+        default: "0,1,2,3,4"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: decision-pack-diff-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      markets: ${{ steps.pick.outputs.markets }}
+    steps:
+      - name: Which markets
+        id: pick
+        env:
+          # Free-text inputs via env, never ${{ }} in run: (2026-07-20 security pass)
+          IN_MARKET: ${{ github.event.inputs.market }}
+        run: |
+          MKT="${IN_MARKET:-both}"
+          case "$MKT" in
+            both) echo 'markets=["asx","nasdaq"]' >> "$GITHUB_OUTPUT" ;;
+            asx|nasdaq) echo "markets=[\"$MKT\"]" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::market must be asx/nasdaq/both, got '$MKT'"; exit 2 ;;
+          esac
+          echo "market=$MKT"
+
+  diff:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        market: ${{ fromJSON(needs.plan.outputs.markets) }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run the ablation (writes nothing to the repo)
+        env:
+          MKT: ${{ matrix.market }}
+          IN_LIMIT: ${{ github.event.inputs.limit }}
+          IN_PERIOD: ${{ github.event.inputs.period }}
+          IN_ROWS: ${{ github.event.inputs.rows }}
+        run: |
+          set -o pipefail
+          LIM="${IN_LIMIT:-300}"
+          PER="${IN_PERIOD:-5y}"
+          ROWS="${IN_ROWS:-0,1,2,3,4}"
+          case "$LIM" in ''|*[!0-9]*) echo "::error::limit must be a whole number, got '$LIM'"; exit 2;; esac
+          case "$PER" in ''|*[!0-9a-z]*) echo "::error::period must look like 5y / 10y / max, got '$PER'"; exit 2;; esac
+          case "$ROWS" in ''|*[!0-4,]*) echo "::error::rows must be a comma list of 0-4, got '$ROWS'"; exit 2;; esac
+          case "$MKT" in asx|nasdaq) ;; *) echo "::error::unknown market '$MKT'"; exit 2;; esac
+          OUT="$RUNNER_TEMP/decision-pack-diff"
+          mkdir -p "$OUT"
+          echo "market=$MKT limit=$LIM period=$PER rows=$ROWS workers=$(nproc)"
+          python scripts/decision_pack_diff.py --market "$MKT" --limit "$LIM" --period "$PER" \
+            --rows "$ROWS" --workers "$(nproc)" \
+            --out "$OUT/DECISION_PACK_DIFF.$MKT.md" --json "$OUT/decision_pack_diff.$MKT.json" \
+            2>&1 | tee "$OUT/run.$MKT.log"
+
+      # A cloud session reads logs, never artifacts: the whole report goes
+      # into the log, and into the step summary for a browser.
+      - name: Print the report into the log and the step summary
+        if: success() || failure()
+        env:
+          MKT: ${{ matrix.market }}
+        run: |
+          OUT="$RUNNER_TEMP/decision-pack-diff"
+          if [ -s "$OUT/DECISION_PACK_DIFF.$MKT.md" ]; then
+            cat "$OUT/DECISION_PACK_DIFF.$MKT.md"
+            cat "$OUT/DECISION_PACK_DIFF.$MKT.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::no report was written for $MKT - read the run step's log"
+          fi
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: decision-pack-diff-${{ matrix.market }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/decision-pack-diff/
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the ablation wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"

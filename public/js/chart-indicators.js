@@ -6,8 +6,9 @@
    suites) on its own. chart.html loads it BEFORE js/chart.js, which takes
    what it needs from window.ChartIndicators. Two families:
 
-     * the scalp overlay maths (BB / KC / EMA / TTM momentum), mirroring
-       scanner/scalp.py;
+     * the scalp overlay maths (BB / KC / EMA / TTM momentum); its EMA and
+       ATR ride the same Pine-seeded kernels as the Momentum stack (audit
+       item 6, 2026-12-02) -- scanner/indicators.py is the Python twin;
      * the MOMENTUM lens's Pine-seeded stack and the Final_Top_Script.pine
        Auto plan, mirroring scanner/momentum/ (test/momentum.test.js pins the
        ELS numbers to TradingView's).
@@ -17,21 +18,25 @@
 window.ChartIndicators = (() => {
   "use strict";
 
-  // Indicator math mirroring scanner/scalp.py exactly (BB20/2, KC20/1.5×ATR,
-  // EMA9/21, TTM momentum = linreg(12) of close−midline, Wilder ATR).
+  // Scalp overlay maths (BB20/2, KC20/1.5×ATR, EMA9/21, TTM momentum =
+  // linreg(12) of close−midline, Wilder ATR). The scalp.py these once mirrored
+  // is gone; the Python twin is scanner/indicators.py.
+  //
+  // ONE EMA, ONE RMA (audit item 6, 2026-12-02). `emaArr` and `atrArr` used to
+  // seed on the FIRST value (pandas ewm(adjust=False)), so the file carried two
+  // EMA definitions and two ATR seedings. Both now delegate to the Pine-seeded
+  // kernels below (emaPine = ta.ema, atrPine = ta.rma(ta.tr(true))): NaN
+  // before the seed, the seed = the SMA of the first `length` values, which is
+  // what TradingView draws. The names stay because chart.js reads them.
   const SQ_P = 20, SQ_MOM = 12, BB_MULT = 2.0, KC_MULT = 1.5;
-  const emaArr = (s, span) => { const k = 2 / (span + 1), o = []; let p;
-    for (let i = 0; i < s.length; i++) { p = i === 0 ? s[i] : s[i] * k + p * (1 - k); o[i] = p; } return o; };
+  const emaArr = (s, span) => emaPine(s, span);
   const smaArr = (s, p) => { const o = new Array(s.length).fill(NaN); let sum = 0;
     for (let i = 0; i < s.length; i++) { sum += s[i]; if (i >= p) sum -= s[i - p]; if (i >= p - 1) o[i] = sum / p; } return o; };
   const stdArr = (s, p) => { const o = new Array(s.length).fill(NaN);
     for (let i = p - 1; i < s.length; i++) { let m = 0; for (let k = i - p + 1; k <= i; k++) m += s[k]; m /= p;
       let v = 0; for (let k = i - p + 1; k <= i; k++) { const d = s[k] - m; v += d * d; } o[i] = Math.sqrt(v / p); } return o; };
-  const atrArr = (hi, lo, cl, p) => { const tr = [];
-    for (let i = 0; i < cl.length; i++) tr[i] = i === 0 ? hi[i] - lo[i]
-      : Math.max(hi[i] - lo[i], Math.abs(hi[i] - cl[i - 1]), Math.abs(lo[i] - cl[i - 1]));
-    const a = 1 / p, o = []; let pv;
-    for (let i = 0; i < tr.length; i++) { pv = i === 0 ? tr[i] : tr[i] * a + pv * (1 - a); o[i] = pv; } return o; };
+  const atrArr = (hi, lo, cl, p) =>
+    atrPine(cl.map((c, i) => ({ high: hi[i], low: lo[i], close: c })), p);
   const rollMax = (s, p) => { const o = new Array(s.length).fill(NaN);
     for (let i = p - 1; i < s.length; i++) { let m = -Infinity; for (let k = i - p + 1; k <= i; k++) if (s[k] > m) m = s[k]; o[i] = m; } return o; };
   const rollMin = (s, p) => { const o = new Array(s.length).fill(NaN);
@@ -95,22 +100,28 @@ window.ChartIndicators = (() => {
   // trend filter tests `close > slow` against. A chart drawn with the wrong
   // seed can therefore show price on the opposite side of the 200 from the
   // side the scanner scored. This is a direct port of `_recursive_ma(..., seed
-  // = "sma")`; keep the two in step.
-  function emaPine(vals, period) {
+  // = "sma")` (now scanner/indicators.py::recursive_ma); keep the two in step.
+  //
+  // THE ONE KERNEL (audit item 6, 2026-12-02): `alpha` defaults to the EMA's
+  // 2/(len+1); rmaPine passes Wilder's 1/len, so ta.ema and ta.rma share this
+  // body. NULL-SAFE: a value is used only if it is a finite NUMBER
+  // (Number.isFinite), so a null/undefined bar is a hole, never a 0.
+  function emaPine(vals, period, alpha) {
     const n = vals.length;
     const out = new Array(n).fill(NaN);
     const len = Math.floor(period);
     if (!(len >= 1) || !n) return out;
+    const ok = (x) => typeof x === "number" && Number.isFinite(x);
     let f = -1;
-    for (let i = 0; i < n; i++) if (isFinite(vals[i])) { f = i; break; }
+    for (let i = 0; i < n; i++) if (ok(vals[i])) { f = i; break; }
     if (f < 0 || n - f < len) return out;            // Pine returns na, not a guess
-    const alpha = 2 / (len + 1);
+    const a = alpha === undefined ? 2 / (len + 1) : alpha;
     // A NaN inside the seed window: walk forward to the first clean one, exactly
     // as the Python does, rather than seeding off a mean that carries a hole.
     let start = -1, seed = NaN;
     for (let st = f; st <= n - len; st++) {
       let sum = 0, bad = false;
-      for (let k = st; k < st + len; k++) { if (!isFinite(vals[k])) { bad = true; break; } sum += vals[k]; }
+      for (let k = st; k < st + len; k++) { if (!ok(vals[k])) { bad = true; break; } sum += vals[k]; }
       if (!bad) { start = st + len - 1; seed = sum / len; break; }
     }
     if (start < 0) return out;
@@ -118,9 +129,9 @@ window.ChartIndicators = (() => {
     out[start] = prev;
     for (let i = start + 1; i < n; i++) {
       const x = vals[i];
-      if (!isFinite(x)) { prev = NaN; out[i] = NaN; continue; }
+      if (!ok(x)) { prev = NaN; out[i] = NaN; continue; }
       if (!isFinite(prev)) { prev = x; out[i] = x; continue; }
-      prev = alpha * x + (1 - alpha) * prev;
+      prev = a * x + (1 - a) * prev;
       out[i] = prev;
     }
     return out;
@@ -170,36 +181,18 @@ window.ChartIndicators = (() => {
   }
 
   // Wilder's RMA (ta.rma): alpha = 1/length, seeded with the SMA of the first
-  // `length` values -- the same seeding discipline as emaPine, and what
-  // scanner/momentum/ema.py::wilder_rma does. RSI and ATR both ride on it.
+  // `length` values -- emaPine's body with Wilder's alpha (one kernel, audit
+  // item 6), and what scanner/indicators.py::recursive_ma does for
+  // scanner/momentum/ema.py::wilder_rma. RSI and ATR both ride on it.
   function rmaPine(vals, period) {
-    const n = vals.length, out = new Array(n).fill(NaN), len = Math.floor(period);
-    if (!(len >= 1) || !n) return out;
-    let f = -1;
-    for (let i = 0; i < n; i++) if (isFinite(vals[i])) { f = i; break; }
-    if (f < 0 || n - f < len) return out;
-    const alpha = 1 / len;
-    let start = -1, seed = NaN;
-    for (let st = f; st <= n - len; st++) {
-      let sum = 0, bad = false;
-      for (let k = st; k < st + len; k++) { if (!isFinite(vals[k])) { bad = true; break; } sum += vals[k]; }
-      if (!bad) { start = st + len - 1; seed = sum / len; break; }
-    }
-    if (start < 0) return out;
-    let prev = seed; out[start] = prev;
-    for (let i = start + 1; i < n; i++) {
-      const x = vals[i];
-      if (!isFinite(x)) { prev = NaN; out[i] = NaN; continue; }
-      if (!isFinite(prev)) { prev = x; out[i] = x; continue; }
-      prev = alpha * x + (1 - alpha) * prev;
-      out[i] = prev;
-    }
-    return out;
+    return emaPine(vals, period, 1 / Math.floor(period));
   }
 
   function rsiPine(cl, period) {
     const n = cl.length, up = new Array(n).fill(NaN), dn = new Array(n).fill(NaN);
+    const num = (x) => typeof x === "number" && Number.isFinite(x);
     for (let i = 1; i < n; i++) {
+      if (!num(cl[i]) || !num(cl[i - 1])) continue;   // a hole stays NaN, never a 0
       const ch = cl[i] - cl[i - 1];
       up[i] = Math.max(ch, 0); dn[i] = Math.max(-ch, 0);
     }
@@ -218,9 +211,18 @@ window.ChartIndicators = (() => {
     return { line, signal: sig, hist: line.map((v, i) => (isFinite(v) && isFinite(sig[i]) ? v - sig[i] : NaN)) };
   }
 
+  // Pine ta.atr = ta.rma(ta.tr(true), length): TR[0] = high - low (no prior
+  // close), the RMA seeded with the SMA of the first `length` TRs, NaN before.
+  // NULL-SAFE: a bar with a non-numeric high/low is a NaN TR (a hole), and a
+  // missing prior close falls back to high - low, as ta.tr(true) does.
   function atrPine(bars, period) {
-    const tr = bars.map((b, i) => (i === 0 ? b.high - b.low : Math.max(
-      b.high - b.low, Math.abs(b.high - bars[i - 1].close), Math.abs(b.low - bars[i - 1].close))));
+    const num = (x) => typeof x === "number" && Number.isFinite(x);
+    const tr = bars.map((b, i) => {
+      if (!num(b.high) || !num(b.low)) return NaN;
+      const pc = i > 0 ? bars[i - 1].close : NaN;
+      return num(pc) ? Math.max(b.high - b.low, Math.abs(b.high - pc), Math.abs(b.low - pc))
+        : b.high - b.low;
+    });
     return rmaPine(tr, period);
   }
 

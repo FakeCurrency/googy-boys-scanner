@@ -497,7 +497,13 @@ def test_every_time_stop_day_is_the_engines_day_29_weekend_rolled():
     assert [dp.due_day(r) for r in rows] == ["2026-10-21", "2026-11-02", "2026-10-31", None]
 
 
-def test_a_time_stop_on_a_shut_market_is_flagged_and_past_holiday_marks_are_counted():
+def test_a_time_stop_on_a_shut_market_is_flagged_and_past_holiday_marks_are_counted(monkeypatch):
+    # The engine as it runs without the audit-B4 holiday gate (hc4-3 candidate,
+    # config.VIVEK_BOT_HOLIDAY_GATE): with the gate on, time_stop_due rolls off
+    # the holiday and no time stop can land on one (asserted at the end).
+    from scanner import config
+    monkeypatch.setattr(config, "VIVEK_BOT_HOLIDAY_GATE", False)
+
     def o(sym, market, entry, **kw):
         return dict(_row(sym, 0.0, None, market=market, entry_date=entry), status="open", **kw)
     # entered Wed 28 Oct: day 29 is Thu 26 Nov, Thanksgiving on NASDAQ, a trading day on the ASX
@@ -510,6 +516,8 @@ def test_a_time_stop_on_a_shut_market_is_flagged_and_past_holiday_marks_are_coun
               dict(_row("N2", -1.0, "stop", market="nasdaq"), day_marks={"2026-09-07": 2.0}),
               dict(_row("A1", -1.0, "stop", market="asx"), day_marks={"2026-09-07": 3.0})]   # ASX was open
     assert dp.holiday_marks(marked) == {("nasdaq", "2026-09-07"): ["N1", "N2"]}
+    monkeypatch.setattr(config, "VIVEK_BOT_HOLIDAY_GATE", True)
+    assert dp.holiday_stops(rows) == []
 
 
 def test_an_open_row_is_valued_at_booked_plus_open():

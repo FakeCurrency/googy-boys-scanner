@@ -412,10 +412,17 @@ _OHLCV_AGG = {"Open": "first", "High": "max", "Low": "min", "Close": "last",
               "Volume": "sum"}
 
 
+# The resample rule of each higher-timeframe PLAN frame -- the one table
+# _resample_weekly_ohlc / _resample_3day_ohlc and the completed-bin test read,
+# so "which bin is this daily bar in" is always answered by the same resample.
+_HTF_RESAMPLE = {"1W": ("W-FRI", {}), "3D": ("72h", {"origin": "epoch"})}
+
+
 def _resample_weekly_ohlc(df: pd.DataFrame) -> pd.DataFrame | None:
     """Daily OHLCV -> a true Weekly (W-FRI) OHLCV frame, for the Weekly plan."""
     try:
-        wk = df.resample("W-FRI").agg(_OHLCV_AGG).dropna()
+        rule, kw = _HTF_RESAMPLE["1W"]
+        wk = df.resample(rule, **kw).agg(_OHLCV_AGG).dropna()
         return wk if len(wk) else None
     except Exception:
         return None
@@ -479,7 +486,8 @@ def _resample_3day_ohlc(df: pd.DataFrame) -> pd.DataFrame | None:
     try:
         # "72h" (a tick-like freq) so origin="epoch" actually takes effect — a
         # plain "3D" silently ignores the origin and anchors to the data start.
-        d3 = df.resample("72h", origin="epoch").agg(_OHLCV_AGG).dropna()
+        rule, kw = _HTF_RESAMPLE["3D"]
+        d3 = df.resample(rule, **kw).agg(_OHLCV_AGG).dropna()
         return d3 if len(d3) else None
     except Exception:
         return None
@@ -520,8 +528,12 @@ def detect_trigger(frame: pd.DataFrame, direction: str, level: float) -> dict | 
     # back through it. Without the first-close condition a single touch kept
     # the setup "armed reclaim" for ~6 consecutive daily scans, with the entry
     # drifting to each new close (up to ~4% off the true trigger) — the bot
-    # then bought the most whipsaw-prone bar, not the reclaim itself. Strictly
-    # causal: uses only completed bars (last and last-1).
+    # then bought the most whipsaw-prone bar, not the reclaim itself. It reads
+    # only the last two bars of `frame` (last and last-1) -- causal only if the
+    # frame's last bar is COMPLETE. scan.py trims a forming DAILY bar; the 1W
+    # (W-FRI) and 3D (72h) frames from _resample_*_ohlc include a still-forming
+    # final bin, so on those this fires on a partial candle unless
+    # build_plans drops it (VIVEK_HTF_COMPLETED_BINS, audit 2026-12-02 B1/PR-5).
     if is_long:
         pierced = any(low[i] <= level for i in range(last - k, last + 1))
         if pierced and lc > level and close[last - 1] <= level:
@@ -540,10 +552,27 @@ def detect_trigger(frame: pd.DataFrame, direction: str, level: float) -> dict | 
         candidates["retest"] = {"type": "retest", "entry": float(level), "bar": last}
 
     # break — last bar closed beyond the most recent minor pivot with volume.
-    piv = (pivot_highs if is_long else pivot_lows)(frame, config.VIVEK_PIVOT_WINDOW).dropna()
+    piv_fn = pivot_highs if is_long else pivot_lows
+    piv = piv_fn(frame, config.VIVEK_PIVOT_WINDOW).dropna()
     if len(piv):
         brk = float(piv.iloc[-1])
         broke = (lc > brk) if is_long else (lc < brk)
+        if broke and config.VIVEK_BREAK_FRESH_PIVOT:
+            # Audit 2026-12-02 item 4 / B3 (hc4-3 candidate): the break must be
+            # the FIRST close beyond this pivot since it formed -- the break
+            # twin of the reclaim's first-close guard. A pivot already closed
+            # through is CONSUMED and cannot re-arm weeks later with a stale
+            # entry; a new break needs a newer pivot. Pivot detection itself is
+            # unchanged (a pivot is only confirmed VIVEK_PIVOT_WINDOW bars
+            # later); positions come from the same function on a positional
+            # index so a duplicated date label cannot misplace the pivot bar.
+            pos = piv_fn(frame.reset_index(drop=True), config.VIVEK_PIVOT_WINDOW).dropna()
+            p = int(pos.index[-1])
+            between = close[p + 1:last]
+            if is_long:
+                broke = not bool(np.any(between > brk))
+            else:
+                broke = not bool(np.any(between < brk))
         if broke and avg_vol > 0 and vol[last] >= avg_vol * config.VIVEK_BREAK_VOL_MULT:
             candidates["break"] = {"type": "break", "entry": brk, "bar": last}
 
@@ -566,7 +595,8 @@ def _recent_reaction_bar(frame: pd.DataFrame, direction: str, level: float) -> i
     return None
 
 
-def build_tf_plan(frame: pd.DataFrame, direction: str, stamp_time: bool = False) -> dict | None:
+def build_tf_plan(frame: pd.DataFrame, direction: str, stamp_time: bool = False,
+                  arm: bool = True) -> dict | None:
     """A full timeframe plan for `frame`: the 200 SMA level, structural SL/TPs,
     and the trigger state — all from ONE place (Python), so the row, chart and
     bot read identical numbers. Returns None when the frame is too short.
@@ -605,7 +635,10 @@ def build_tf_plan(frame: pd.DataFrame, direction: str, stamp_time: bool = False)
     swing_low = float(recent["Low"].min())
     swing_high = float(recent["High"].max())
 
-    trigger = detect_trigger(frame, direction, level)
+    # arm=False (only _htf_plan under VIVEK_HTF_COMPLETED_BINS, for a completed
+    # bin whose trigger was already offered on an earlier daily bar) reports
+    # the plan as WATCHING; the default leaves every other caller unchanged.
+    trigger = detect_trigger(frame, direction, level) if arm else None
     entry = trigger["entry"] if trigger else float(close.iloc[-1])
     lv = _build_levels(frame, direction, entry, level, swing_low, swing_high, atr)
     if not lv:
@@ -650,6 +683,91 @@ def build_tf_plan(frame: pd.DataFrame, direction: str, stamp_time: bool = False)
     }
 
 
+def _bins_spanned(stamps, tf: str) -> int:
+    """How many distinct `tf` bins the timestamps fall in (same rule as the
+    plan frame, so a tz-aware index is binned exactly as the plan is)."""
+    rule, kw = _HTF_RESAMPLE[tf]
+    s = pd.Series(1.0, index=pd.DatetimeIndex(list(stamps)))
+    return int((s.resample(rule, **kw).count() > 0).sum())
+
+
+def _bin_complete_at(ts, tf: str) -> bool:
+    """Is the bin holding daily bar `ts` complete when `ts` is the LAST daily
+    bar? Yes iff the next CALENDAR day falls in a later bin. DateOffset keeps
+    the wall time across a DST change (a fixed 24h would not)."""
+    t = pd.Timestamp(ts)
+    return _bins_spanned([t, t + pd.DateOffset(days=1)], tf) == 2
+
+
+def _final_bin_complete(daily: pd.DataFrame, htf: pd.DataFrame | None,
+                        tf: str) -> bool | None:
+    """Is the FINAL bin of `htf` (resampled from `daily`) complete? Decided
+    from the DATA alone, never the wall clock (audit 2026-12-02 B1/PR-5): the
+    bin is complete iff the day after the last daily bar re-bins into a later
+    bin under the plan frame's own resample rule -- so a tz-aware index (bins
+    labelled off midnight) is judged as it is binned, not by label arithmetic.
+    The live scan and the replay -- which calls this on df.iloc[:j+1] -- agree
+    bar for bar.
+
+    The daily frame reaching here has already lost a forming DAILY bar
+    (scan.py, VIVEK_DROP_FORMING_BAR). A bin whose last calendar day has no
+    trading bar (a Friday holiday; a 3D bin ending on a weekend) reads as
+    forming until the next bin's first bar arrives -- late, never early.
+    None when it cannot be told."""
+    if tf not in _HTF_RESAMPLE or htf is None or not len(htf) \
+            or daily is None or not len(daily):
+        return None
+    try:
+        return bool(_bin_complete_at(daily.index[-1], tf))
+    except Exception:
+        return None
+
+
+def _completion_is_new(daily: pd.DataFrame, tf: str) -> bool:
+    """With the forming final bin dropped, is the bin now LAST in the plan
+    frame being seen complete for the FIRST time on this daily bar? True iff
+    the forming bin holds only the last daily bar AND the bar before it did
+    not already show its own bin complete (e.g. a Friday close). So a
+    completed-bin trigger is offered on exactly one daily bar: the bin's last
+    day, or -- after a Friday holiday / a 3D bin ending on a weekend -- the
+    next bin's first bar."""
+    if daily is None or len(daily) < 2:
+        return False
+    try:
+        a, b = daily.index[-2], daily.index[-1]
+        return _bins_spanned([a, b], tf) == 2 and not _bin_complete_at(a, tf)
+    except Exception:
+        return False
+
+
+def _htf_plan(daily: pd.DataFrame, htf: pd.DataFrame | None, tf: str,
+              direction: str) -> dict | None:
+    """A 1W / 3D plan, with `bar_complete` (report only) on it. With
+    VIVEK_HTF_COMPLETED_BINS a forming final bin is dropped first, so the
+    level, trigger and SL/TPs read completed candles only and every plan says
+    bar_complete true; the completed bin's trigger is ARMED only on the one
+    daily bar its completion is first seen (the reclaim's first-close guard,
+    one level up): without that a completed week stayed "armed" at its own
+    close for the whole next week while price drifted (audit repair,
+    2026-12-02). Off, the frame is used as it always was and the field says
+    honestly whether its final (trigger) bin was complete."""
+    if htf is None:
+        return None
+    complete = _final_bin_complete(daily, htf, tf)
+    arm = True
+    if config.VIVEK_HTF_COMPLETED_BINS:
+        if complete is False:
+            htf = htf.iloc[:-1]
+            if not len(htf):
+                return None
+            complete = True
+            arm = _completion_is_new(daily, tf)
+    plan = build_tf_plan(htf, direction, arm=arm)
+    if plan and complete is not None:
+        plan["bar_complete"] = complete
+    return plan
+
+
 def build_plans(df: pd.DataFrame, sig: dict, resampled: dict | None = None) -> dict:
     """Per-timeframe plans for a signal's direction. The Daily plan is the row/bot
     headline; the 3-Day and Weekly plans each get their OWN 200-SMA reaction so
@@ -666,13 +784,16 @@ def build_plans(df: pd.DataFrame, sig: dict, resampled: dict | None = None) -> d
         d3 = resampled["3D"]
     else:
         d3 = _resample_3day_ohlc(df)
+    # 1W / 3D go through _htf_plan (audit 2026-12-02 B1/PR-5): the PLAN frame
+    # may drop a forming final bin; `d3` itself is not modified, so
+    # evaluate()'s 3D scoring level (shared via `resampled`) is unchanged.
     if d3 is not None:
-        p3d = build_tf_plan(d3, direction)
+        p3d = _htf_plan(df, d3, "3D", direction)
         if p3d:
             plans["3D"] = p3d
     wk = _resample_weekly_ohlc(df)
     if wk is not None:
-        p1w = build_tf_plan(wk, direction)
+        p1w = _htf_plan(df, wk, "1W", direction)
         if p1w:
             plans["1W"] = p1w
     return plans

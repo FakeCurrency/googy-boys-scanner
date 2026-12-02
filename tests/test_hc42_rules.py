@@ -253,7 +253,7 @@ def test_bot_rules_publishes_the_table_the_deck_mirrors():
     p = run.bot_rules_payload()
     assert p["sector_gics"] == config.VIVEK_BOT_SECTOR_GICS
     assert p["one_per_company"] is True and p["fill_recheck_triggers"] == ["break"]
-    assert p["cycle_tag"] == "hc4-2"
+    assert p["cycle_tag"] == config.VIVEK_BOT_CYCLE_TAG == "hc4-3"   # hc4-3 since the 2 Dec pack
 
 
 # ── 3d · #148: the W+H4 point needs both averages near the PRICE ─────────────

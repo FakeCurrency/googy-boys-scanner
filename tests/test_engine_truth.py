@@ -225,6 +225,15 @@ def test_a_falling_series_is_unaffected():
     assert 0 <= float(out.iloc[-1]) < 50
 
 
+@pytest.fixture
+def _pre_audit6_seed(monkeypatch):
+    """Audit item 6 (2026-12-02): the equivalence pins in this file are about
+    the first-value-seeded ewm indicators (INDICATOR_TV_SEED off), which they
+    compare against frozen copies of that code. The TradingView-seeded path
+    has its own pins in tests/test_audit_indicator_tv_seed.py."""
+    monkeypatch.setattr(config, "INDICATOR_TV_SEED", False)
+
+
 def _rsi_pre_71(series, period=14):
     """The implementation as it stood before #71, for the equivalence check."""
     delta = series.diff()
@@ -236,6 +245,7 @@ def _rsi_pre_71(series, period=14):
     return (100 - 100 / (1 + rs)).fillna(100)
 
 
+@pytest.mark.usefixtures("_pre_audit6_seed")
 def test_the_only_readings_that_moved_are_the_two_undefined_ones():
     for build in (lambda: pd.Series(np.linspace(100, 200, 80)),
                   lambda: pd.Series(_walk(120, seed=11)["Close"].to_numpy()),
@@ -551,6 +561,7 @@ def _same_series(a, b):
             and np.array_equal(a.to_numpy(), b.to_numpy(), equal_nan=True))
 
 
+@pytest.mark.usefixtures("_pre_audit6_seed")
 @pytest.mark.parametrize("n", [0, 1, 2, 3, 5, 14, 15, 50, 300, 1300])
 def test_bit_identical_at_every_length_including_the_degenerate_ones(n):
     """Lengths 0-3 are where an off-by-one in the loop's seeding would hide.
@@ -569,12 +580,14 @@ def _chop(n=600, seed=1, drift=0.0, vol=1.0):
     return _ohlc(100.0 + np.cumsum(rs.normal(drift, vol, n)))
 
 
+@pytest.mark.usefixtures("_pre_audit6_seed")
 @pytest.mark.parametrize("seed,drift", [(1, 0.0), (2, 0.4), (3, -0.4), (4, 0.0)])
 def test_bit_identical_across_trending_and_chopping_tapes(seed, drift):
     df = _chop(600, seed=seed, drift=drift)
     assert _same_series(_supertrend_pre_73(df), indicators.supertrend(df))
 
 
+@pytest.mark.usefixtures("_pre_audit6_seed")
 @pytest.mark.parametrize("seed", [1, 4])
 def test_both_latch_directions_are_actually_exercised(seed):
     """Otherwise the tests above only ever prove one branch of the rewrite.
@@ -591,12 +604,14 @@ def test_both_latch_directions_are_actually_exercised(seed):
     assert _same_series(_supertrend_pre_73(df), st)
 
 
+@pytest.mark.usefixtures("_pre_audit6_seed")
 def test_bit_identical_on_a_halted_frame():
     """A suspended name: still ranging intrabar, but going nowhere."""
     df = _flat(200)
     assert _same_series(_supertrend_pre_73(df), indicators.supertrend(df))
 
 
+@pytest.mark.usefixtures("_pre_audit6_seed")
 def test_a_fully_frozen_frame_puts_the_trail_exactly_on_the_close():
     """The degenerate input, and it is a real one — a halted ASX name.
 
@@ -618,6 +633,7 @@ def test_a_fully_frozen_frame_puts_the_trail_exactly_on_the_close():
     assert float(indicators.atr(df, 14).iloc[-1]) == 0.0
 
 
+@pytest.mark.usefixtures("_pre_audit6_seed")
 def test_a_nan_band_carries_the_trail_forward_rather_than_reversing_it():
     """NaN fails every comparison in BOTH versions, so the latch cannot flip on it.
 
@@ -638,12 +654,14 @@ def test_a_nan_band_carries_the_trail_forward_rather_than_reversing_it():
     assert len(set(window.tolist())) == 1, "the trail must be flat across the gap"
 
 
+@pytest.mark.usefixtures("_pre_audit6_seed")
 def test_bit_identical_when_the_frame_carries_integer_prices():
     """`.iat` handed the old loop numpy ints; the rewrite casts to float64 up front."""
     df = _walk(120, seed=11, start=400.0).round(0).astype({"Close": "int64"})
     assert _same_series(_supertrend_pre_73(df), indicators.supertrend(df))
 
 
+@pytest.mark.usefixtures("_pre_audit6_seed")
 def test_the_production_call_sites_still_get_a_series_indexed_like_the_frame():
     """Both callers index off it — `.iloc[-1]` and `.to_numpy()` — so shape matters."""
     df = _walk(340)
@@ -655,6 +673,7 @@ def test_the_production_call_sites_still_get_a_series_indexed_like_the_frame():
         df, config.ATR_PERIOD, config.SUPERTREND_MULT).iloc[-1])
 
 
+@pytest.mark.usefixtures("_pre_audit6_seed")
 def test_the_recurrence_was_kept_and_only_the_pandas_lookups_were_dropped():
     """#73 said "vectorisable". It is not, and the docstring must keep saying so.
 

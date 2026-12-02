@@ -656,7 +656,8 @@ def _run_trade(tr: dict, s: SymbolSeries, k0: int, rules: ParityRules) -> dict:
 
 def run_book(series: list[SymbolSeries], rules: ParityRules | None = None, *,
              max_total: int | None = None, max_sector: int | None = None,
-             cooldown: int | None = None, shadow: bool = False) -> dict:
+             cooldown: int | None = None, shadow: bool = False,
+             trade_runner=None) -> dict:
     """Phase 2: walk every attempted fill in date order through ONE book.
 
     ``max_total`` (default the live global cap) and ``max_sector`` (default
@@ -670,14 +671,20 @@ def run_book(series: list[SymbolSeries], rules: ParityRules | None = None, *,
     held is refused (``dup_company``, hc4-2 #12) when the live switch is on.
     With ``shadow`` a signal refused for a FULL book is still played out on
     its own, once per symbol until that shadow trade ends, and returned as
-    ``shadow_book_full`` -- it never touches the book. Returns the taken
-    trades and the counts."""
+    ``shadow_book_full`` -- it never touches the book. ``trade_runner``
+    (tr, series, first bar, rules) -> tr manages an opened trade in place of
+    the replay's OHLC stop-first ``_run_trade`` (scripts/decision_pack_diff.py
+    runs the LIVE bot's mark functions through it); None = ``_run_trade``,
+    byte-identical. Selection, caps, cooldown and slot release are unchanged
+    either way (they read only the trade's exit date and reason). Returns the
+    taken trades and the counts."""
     rules = rules or baseline_rules()
     if max_total is None:
         max_total = int(getattr(config, "VIVEK_BOT_MAX_OPEN_TOTAL", 0) or config.VIVEK_BOT_MAX_POSITIONS)
     if max_sector is None:
         max_sector = int(getattr(config, "VIVEK_BOT_MAX_PER_SECTOR", 0) or 0)
     cool = cooldown_days() if cooldown is None else int(cooldown or 0)
+    manage = trade_runner or _run_trade
     by_j = [{j: rec for j, rec in s.signals} for s in series]
 
     heap: list[tuple] = []                    # (exit day, seq, key, market, sector key, reason)
@@ -722,7 +729,7 @@ def run_book(series: list[SymbolSeries], rules: ParityRules | None = None, *,
         if len(held) >= max_total:
             skips["book_full"] += 1
             if shadow and shadow_until.get(key, -1) < fill_day:
-                sh = _run_trade(tr, s, j + 1, rules)
+                sh = manage(tr, s, j + 1, rules)
                 shadows.append(sh)
                 shadow_until[key] = (_iso_to_int(sh["exit_date"]) if sh.get("exit_date")
                                      else fill_day)
@@ -731,7 +738,7 @@ def run_book(series: list[SymbolSeries], rules: ParityRules | None = None, *,
         if max_sector and sk and sector_count[(mk, sk)] >= max_sector:
             skips["sector_cap"] += 1
             continue
-        _run_trade(tr, s, j + 1, rules)
+        manage(tr, s, j + 1, rules)
         taken.append(tr)
         held.add(key)
         if co:

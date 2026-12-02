@@ -773,12 +773,17 @@ def holiday_stops(opn, holidays=None):
 def holiday_marks(rows, holidays=None):
     """Audit: rows (open or closed) with a day_marks entry dated on a
     full-day closure of their own market -- a session the book stamped on a
-    shut market. {(market, day): sorted symbols}."""
+    shut market. {(market, day): sorted symbols}. A mark flagged
+    day_mark_flags[day].holiday_carry (the owner's flat carry-forward,
+    2026-12-02) is the engine doing what it was told and is not listed."""
     holidays = MARKET_HOLIDAYS if holidays is None else holidays
     out = defaultdict(set)
     for r in rows:
         shut = holidays.get(r.get("market")) or {}
+        flags = r.get("day_mark_flags") if isinstance(r.get("day_mark_flags"), dict) else {}
         for day in (r.get("day_marks") or {}):
+            if (flags.get(day) or {}).get("holiday_carry"):
+                continue
             if str(day)[:10] in shut:
                 out[(r.get("market"), str(day)[:10])].add(str(r.get("symbol")))
     return {k: sorted(v) for k, v in sorted(out.items())}
