@@ -13,6 +13,19 @@
 const assert = require("assert").strict;
 const fs = require("fs");
 const path = require("path");
+// The page scripts take the comparator and the timed fetch from the global
+// VivekUtil (public/js/util.js); the harnesses below run sliced page code, so
+// they get the shipped one.
+globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
+// chart.js colours every overlay through C(token) (CHART_TOKENS); sliced
+// functions get the shipped table's fallbacks, which equal styles.css
+// (test/chart_tokens.test.js).
+globalThis.C = (() => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "js", "chart.js"), "utf8");
+  const a = src.indexOf("const CHART_TOKENS = {"), b = src.indexOf("\n  };", a);
+  const T = new Function(src.slice(a, b + 5) + " return CHART_TOKENS;")();
+  return (k) => (T[k] || [])[1];
+})();
 
 let passed = 0, failed = 0;
 const QUEUE = [];
@@ -190,7 +203,7 @@ test("teardown stops the stream and drops a load still in flight", async () => {
 suite("R10 every fetch has a deadline; the quote poll has one request in flight");
 
 const fetchShadow = () => `${constSrc("FETCH_TIMEOUT_MS")} ${constSrc("PRICE_FETCH_TIMEOUT_MS")}
-  ${constSrc("isPriceApi")} ${fnSrc("fetchDeadline")} ${constSrc("fetch")}`;
+  ${constSrc("isPriceApi")} ${constSrc("fetch")}`;
 
 test("the IIFE's fetch passes a signal that aborts a hung request", async () => {
   const real = globalThis.fetch;
@@ -206,10 +219,19 @@ test("the IIFE's fetch passes a signal that aborts a hung request", async () => 
     clearTimeout(hold);
     assert.ok(seen[0].signal, "a signal is always attached");
     assert.equal(seen[0].cache, "no-store", "the caller's options are kept");
+    // A caller's own signal is COMPOSED with the deadline, never used instead
+    // of it (it used to switch the deadline off: the bug fixed 2026-12-02).
     const own = new AbortController();
-    f("/x", { signal: own.signal }).catch(() => {});
-    assert.equal(seen[1].signal, own.signal, "a caller's own signal wins");
-    own.abort();
+    const hung = f("/x", { signal: own.signal }, 20);
+    const hold2 = setTimeout(() => {}, 1000);
+    await assert.rejects(hung, /aborted/, "the deadline still fires beside a caller's signal");
+    clearTimeout(hold2);
+    assert.equal(own.signal.aborted, false, "the caller's own controller is untouched by the deadline");
+    const own2 = new AbortController();
+    f("/y", { signal: own2.signal }).catch(() => {});
+    assert.equal(seen[2].signal.aborted, false);
+    own2.abort();
+    assert.equal(seen[2].signal.aborted, true, "and the caller's abort still cancels the request");
   } finally { globalThis.fetch = real; }
   const ms = new Function(`${constSrc("FETCH_TIMEOUT_MS")} return FETCH_TIMEOUT_MS;`)();
   assert.ok(ms >= 12000 && ms <= 15000, "12-15 s");
@@ -242,7 +264,7 @@ test("without AbortSignal.timeout the controller fallback still aborts", async (
   const orig = AbortSignal.timeout;
   AbortSignal.timeout = undefined;
   try {
-    const sig = new Function(`${fnSrc("fetchDeadline")} return fetchDeadline(15);`)();
+    const sig = VivekUtil.timeoutSignal(15);   // read at call time: the shared helper (js/util.js)
     assert.equal(sig.aborted, false);
     await new Promise((r) => setTimeout(r, 40));
     assert.equal(sig.aborted, true);
@@ -518,8 +540,11 @@ test("fallbacks are the spec's values; a defined token wins", () => {
     volDown: "rgba(244,63,94,0.35)", accent: "#3B82F6", warn: "#F59E0B" };
   for (const k of Object.keys(want)) assert.equal(t[k], want[k], k);
   // Indicators keep today's colours as their fallbacks.
-  assert.equal(t.sma10, "#e5e9f0"); assert.equal(t.sma200, "#ffb020");
-  assert.equal(t.momFast, "#2196f3"); assert.equal(t.rsiSignal, "#f59e0b"); assert.equal(t.compare, "#ff6ad5");
+  // Indicator and overlay fallbacks equal styles.css too (every one of them
+  // is checked against the stylesheet in test/chart_tokens.test.js).
+  assert.equal(t.sma10, "#CBD5E1"); assert.equal(t.sma200, "#F59E0B");
+  assert.equal(t.momFast, "#60A5FA"); assert.equal(t.rsiSignal, "#F59E0B"); assert.equal(t.compare, "#F472B6");
+  assert.equal(t.bullInk, "#34D399"); assert.equal(t.bearInk, "#FB7185");
   const t2 = themeApi({ "--chart-up": "#00ff00", "--chart-ind-sma10": "#111111" }).chartTheme();
   assert.equal(t2.up, "#00ff00", "trimmed token value");
   assert.equal(t2.sma10, "#111111");
@@ -574,8 +599,8 @@ test("volume and indicator builders read tokens, not literals", () => {
 });
 
 // Builders run for real, then the theme splits two tokens that SHARE a
-// fallback (momFast/macdLine #2196f3, sma20/ema9 #ffd23f, sma43/ema89
-// #a78bfa, ema34/ema21 #2fd07f): each baked colour must follow its OWN token.
+// fallback (momFast/macdLine #60A5FA, sma20/ema9 #FACC15, sma43/ema89
+// #A78BFA, ema34/ema21 #34D399): each baked colour must follow its OWN token.
 function builderEnv(vars) {
   let theme = null;
   const env = new Function("getComputedStyle", "document", "smaArr", "emaArr", "computeScalp", "momentumMAs",

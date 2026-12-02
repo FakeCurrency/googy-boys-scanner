@@ -30,29 +30,13 @@
   // CANONICAL NULL-LAST SORT (owner spec, audit 2026-12-02): a missing value
   // (null, undefined, NaN, "") sorts LAST in both directions; the direction
   // is an argument, never sort-then-reverse.
-  const isMissingSortVal = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
-  function cmpNullLast(a, b, dir) {
-    const ma = isMissingSortVal(a), mb = isMissingSortVal(b);
-    if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
-    if (typeof a === "number" && typeof b === "number") return dir * (a - b);
-    return dir * String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
-  }
+  const { cmpNullLast } = VivekUtil;   // the one null-last comparator (js/util.js)
 
   // S8 (audit 2026-12-02): a hung connection becomes a rejection after this
   // long, so the page reaches its "Tap to retry" state instead of sitting on
   // "Loading…" until the OS gives up. This page has no PM.fetchTimeout.
   const FETCH_TIMEOUT_MS = 15000;
-  function fetchT(url, opts) {
-    const o = Object.assign({}, opts || {});
-    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-      o.signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
-    } else if (typeof AbortController === "function") {
-      const c = new AbortController();
-      o.signal = c.signal;
-      setTimeout(() => { try { c.abort(); } catch (_) { /* settled */ } }, FETCH_TIMEOUT_MS);
-    }
-    return fetch(url, o);
-  }
+  const fetchT = (url, opts) => fetch(url, VivekUtil.timedInit(opts, FETCH_TIMEOUT_MS));   // js/util.js
 
   const relTime = (iso) => {
     const t = Date.parse(iso || ""); if (!isFinite(t)) return "";

@@ -23,7 +23,9 @@
   // which each caller already treats as any other failure (its error state,
   // its Retry, or keeping the last good value). AbortSignal.timeout covers the
   // body read too; browsers without it get an AbortController + setTimeout.
-  // A caller that passes its own `signal` keeps it.
+  // A caller that passes its own `signal` keeps it AND still gets the deadline
+  // (both compose in js/util.js fetchTimed; the signal used to switch the
+  // deadline off).
   const FETCH_TIMEOUT_MS = 15000;
   // /api/price has its OWN request budget (functions/api/price.js
   // PRICE_BUDGET_MS, 20 s, partial deep-history replies included), so its
@@ -32,25 +34,8 @@
   // test/chart_fixes.test.js, which reads both constants.
   const PRICE_FETCH_TIMEOUT_MS = 25000;
   const isPriceApi = (url) => /^\/api\/price\?/.test(String(url || ""));
-  function fetchDeadline(ms) {
-    try {
-      if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-        return AbortSignal.timeout(ms);
-      }
-    } catch (_) { /* fall through to the controller */ }
-    if (typeof AbortController !== "function") return undefined;
-    const c = new AbortController();
-    setTimeout(() => { try { c.abort(); } catch (_) {} }, ms);
-    return c.signal;
-  }
-  const fetch = (url, opts, ms) => {
-    const o = Object.assign({}, opts || {});
-    if (!o.signal) {
-      const sig = fetchDeadline(ms || (isPriceApi(url) ? PRICE_FETCH_TIMEOUT_MS : FETCH_TIMEOUT_MS));
-      if (sig) o.signal = sig;
-    }
-    return globalThis.fetch(url, o);
-  };
+  const fetch = (url, opts, ms) => globalThis.fetch(url, VivekUtil.timedInit(
+    opts, ms || (isPriceApi(url) ? PRICE_FETCH_TIMEOUT_MS : FETCH_TIMEOUT_MS)));
 
   // ── chart theme (CSS custom properties, read at render time) ───────────────
   // Every colour handed to lightweight-charts -- the chart frame, the candles,
@@ -59,9 +44,8 @@
   // chartTheme() reads them all at once; C(key) is the cached read the
   // builders use. A 'vivek:theme' event on document re-reads the tokens and
   // re-applies them to every live chart (the price chart AND the Momentum
-  // sub-panes), see reapplyChartTheme in render(). The indicator fallbacks are
-  // exactly the colours each line had before tokens existed, so every line
-  // keeps its own distinct colour.
+  // sub-panes), see reapplyChartTheme in render(). Every fallback equals its
+  // token's value in styles.css (pinned by test/chart_tokens.test.js).
   const CHART_TOKENS = {
     bg: ["--chart-bg", "#0F131A"],
     text: ["--chart-text", "#94A3B8"],
@@ -72,32 +56,56 @@
     down: ["--chart-down", "#F43F5E"],
     volUp: ["--chart-vol-up", "rgba(16,185,129,0.35)"],
     volDown: ["--chart-vol-down", "rgba(244,63,94,0.35)"],
-    volSpike: ["--chart-vol-spike", "rgba(0,210,255,0.9)"],
+    volSpike: ["--chart-vol-spike", "rgba(56,189,248,0.85)"],
     accent: ["--chart-accent", "#3B82F6"],
     warn: ["--chart-warn", "#F59E0B"],
-    // indicator lines (one token each; fallback = the line's colour before)
-    sma10: ["--chart-ind-sma10", "#e5e9f0"],
-    sma20: ["--chart-ind-sma20", "#ffd23f"],
-    sma43: ["--chart-ind-sma43", "#a78bfa"],
-    sma200: ["--chart-ind-sma200", "#ffb020"],
-    ema34: ["--chart-ind-ema34", "#2fd07f"],
-    ema55: ["--chart-ind-ema55", "#4d9fff"],
-    ema89: ["--chart-ind-ema89", "#a78bfa"],
-    bbBand: ["--chart-ind-bb", "#4477cc"],
-    bbMid: ["--chart-ind-bb-mid", "#888888"],
-    kcBand: ["--chart-ind-kc", "#cc7700"],
-    ema9: ["--chart-ind-ema9", "#ffd23f"],
-    ema21: ["--chart-ind-ema21", "#2fd07f"],
-    momFast: ["--chart-ind-mom-fast", "#2196f3"],
-    momMid: ["--chart-ind-mom-mid", "#ff9800"],
-    momSlow: ["--chart-ind-mom-slow", "#26a69a"],
-    macdLine: ["--chart-ind-macd", "#2196f3"],
-    macdSignal: ["--chart-ind-macd-signal", "#ff9800"],
-    macdUp: ["--chart-ind-macd-up", "rgba(47,208,127,0.7)"],
-    macdDown: ["--chart-ind-macd-down", "rgba(255,91,91,0.7)"],
-    rsi: ["--chart-ind-rsi", "#dbe4ff"],
-    rsiSignal: ["--chart-ind-rsi-signal", "#f59e0b"],
-    compare: ["--chart-ind-compare", "#ff6ad5"],
+    // indicator lines (one token each)
+    sma10: ["--chart-ind-sma10", "#CBD5E1"],
+    sma20: ["--chart-ind-sma20", "#FACC15"],
+    sma43: ["--chart-ind-sma43", "#A78BFA"],
+    sma200: ["--chart-ind-sma200", "#F59E0B"],
+    ema34: ["--chart-ind-ema34", "#34D399"],
+    ema55: ["--chart-ind-ema55", "#60A5FA"],
+    ema89: ["--chart-ind-ema89", "#A78BFA"],
+    bbBand: ["--chart-ind-bb", "#6B8FC9"],
+    bbMid: ["--chart-ind-bb-mid", "#7B8797"],
+    kcBand: ["--chart-ind-kc", "#C98A3A"],
+    ema9: ["--chart-ind-ema9", "#FACC15"],
+    ema21: ["--chart-ind-ema21", "#34D399"],
+    momFast: ["--chart-ind-mom-fast", "#60A5FA"],
+    momMid: ["--chart-ind-mom-mid", "#FB923C"],
+    momSlow: ["--chart-ind-mom-slow", "#2DD4BF"],
+    macdLine: ["--chart-ind-macd", "#60A5FA"],
+    macdSignal: ["--chart-ind-macd-signal", "#FB923C"],
+    macdUp: ["--chart-ind-macd-up", "rgba(16,185,129,0.7)"],
+    macdDown: ["--chart-ind-macd-down", "rgba(244,63,94,0.7)"],
+    rsi: ["--chart-ind-rsi", "#CBD5E1"],
+    rsiSignal: ["--chart-ind-rsi-signal", "#F59E0B"],
+    compare: ["--chart-ind-compare", "#F472B6"],
+    // overlays: plan lines, markers, zones, drawings (2026-12-02 sweep). Every
+    // fallback in this table equals its token in styles.css :root
+    // (test/chart_tokens.test.js).
+    bullInk: ["--chart-bull-ink", "#34D399"],
+    bearInk: ["--chart-bear-ink", "#FB7185"],
+    warnInk: ["--chart-warn-ink", "#FBBF24"],
+    entry: ["--chart-entry", "#E2E8F0"],
+    trail: ["--chart-trail", "#FB923C"],
+    zone: ["--chart-zone", "#2DD4BF"],
+    neutral: ["--chart-neutral", "#94A3B8"],
+    marker: ["--chart-marker", "#A78BFA"],
+    draw: ["--chart-draw", "#60A5FA"],
+    alert: ["--chart-alert", "#38BDF8"],
+    bullFill: ["--chart-bull-fill", "rgba(16,185,129,0.14)"],
+    bearFill: ["--chart-bear-fill", "rgba(244,63,94,0.14)"],
+    warnFill: ["--chart-warn-fill", "rgba(245,158,11,0.16)"],
+    zoneFill: ["--chart-zone-fill", "rgba(45,212,191,0.12)"],
+    neutralFill: ["--chart-neutral-fill", "rgba(100,116,139,0.10)"],
+    accentFill: ["--chart-accent-fill", "rgba(59,130,246,0.14)"],
+    shade: ["--chart-shade", "rgba(148,163,184,0.10)"],
+    shadeAlt: ["--chart-shade-alt", "rgba(148,163,184,0.05)"],
+    rsiHigh: ["--chart-rsi-high", "rgba(59,130,246,0.55)"],
+    rsiMid: ["--chart-rsi-mid", "rgba(148,163,184,0.30)"],
+    rsiLow: ["--chart-rsi-low", "rgba(244,63,94,0.55)"],
   };
   function chartTheme() {
     let cs = null;
@@ -938,10 +946,10 @@
       if (!b) continue;
       if (mk.kind === "reaction") {
         out.push({ time: b.time, position: isLong ? "belowBar" : "aboveBar",
-                   color: "#ffb020", shape: "circle", text: "200 SMA" });
+                   color: C("sma200"), shape: "circle", text: "200 SMA" });
       } else if (mk.kind === "trigger") {
         out.push({ time: b.time, position: isLong ? "belowBar" : "aboveBar",
-                   color: isLong ? "#2fd07f" : "#ff5b5b",
+                   color: isLong ? C("bullInk") : C("bearInk"),
                    shape: isLong ? "arrowUp" : "arrowDown", text: mk.label || "entry" });
       }
     }
@@ -1067,10 +1075,10 @@
       }
       const wk = dow === 0 || dow === 6;
       if (intraday) {
-        if (wk) out.push({ time: c.time, value: 1, color: "rgba(120,140,190,0.10)" });
-        else if (dayNo % 2) out.push({ time: c.time, value: 1, color: "rgba(110,125,150,0.05)" });
+        if (wk) out.push({ time: c.time, value: 1, color: C("shade") });
+        else if (dayNo % 2) out.push({ time: c.time, value: 1, color: C("shadeAlt") });
       } else if (wk) {
-        out.push({ time: c.time, value: 1, color: "rgba(120,140,190,0.10)" });
+        out.push({ time: c.time, value: 1, color: C("shade") });
       }
     }
     return out;
@@ -1130,9 +1138,9 @@
         || "Live fallback chart — no saved scan data for this ticker, showing recent history.",
       default_tf: "1D", level_lines: [], timeframes: {}, _fallback: true,
     };
-    if (d.stop   != null) d.level_lines.push({ price: d.stop,   color: "#ff5b5b", title: "STOP" });
-    if (d.entry  != null) d.level_lines.push({ price: d.entry,  color: "#e5e9f0", title: "ENTRY" });
-    if (d.target != null) d.level_lines.push({ price: d.target, color: "#2fd07f", title: "TARGET" });
+    if (d.stop   != null) d.level_lines.push({ price: d.stop,   color: C("bearInk"), title: "STOP" });
+    if (d.entry  != null) d.level_lines.push({ price: d.entry,  color: C("entry"), title: "ENTRY" });
+    if (d.target != null) d.level_lines.push({ price: d.target, color: C("bullInk"), title: "TARGET" });
 
     if (isCryptoMarket(assetType)) {
       cryptoBars(SYM, "1h", 1000)
@@ -1580,7 +1588,7 @@
     const out = [];
     if (pivotBar) out.push({
       time: pivotBar.time, position: bull ? "belowBar" : "aboveBar",
-      color: bull ? "#2fd07f" : "#ff5b5b",
+      color: bull ? C("bullInk") : C("bearInk"),
       shape: bull ? "arrowUp" : "arrowDown",
       text: bull ? "BULL DIV" : "BEAR DIV",
     });
@@ -1588,7 +1596,7 @@
     // = 0 would do it): two markers on one bar read as two events.
     if (confBar && (!pivotBar || confBar.time !== pivotBar.time)) out.push({
       time: confBar.time, position: bull ? "belowBar" : "aboveBar",
-      color: "#8aa0c8", shape: "circle", text: "confirmed",
+      color: C("neutral"), shape: "circle", text: "confirmed",
     });
     out.sort((a, b) => a.time - b.time);
     return out;
@@ -1772,12 +1780,12 @@
     // "TARGET" rather than "TP1" so it doesn't imply a ladder that isn't there.
     // A target the position has already banked says so.
     const tpTag = (k, name) => name + (hit.has(k) ? " ✓" : "");
-    if (d.stop  != null) d.level_lines.push({ price: d.stop, color: "#ff5b5b", title: r1 != null ? "SL (as taken)" : "STOP" });
-    if (d.trail_stop != null) d.level_lines.push({ price: d.trail_stop, color: "#ff9f43", title: "TRAIL SL" });
-    if (d.entry != null) d.level_lines.push({ price: d.entry, color: "#e5e9f0", title: "ENTRY" });
-    if (d.tp1   != null) d.level_lines.push({ price: d.tp1, color: "#2fd07f", title: tpTag("tp1", (d.tp2 != null || d.tp3 != null) ? "TP1" : "TARGET") });
-    if (d.tp2   != null) d.level_lines.push({ price: d.tp2, color: "#2fd07f", title: tpTag("tp2", "TP2") });
-    if (d.tp3   != null) d.level_lines.push({ price: d.tp3, color: "#2fd07f", title: tpTag("tp3", "TP3") });
+    if (d.stop  != null) d.level_lines.push({ price: d.stop, color: C("bearInk"), title: r1 != null ? "SL (as taken)" : "STOP" });
+    if (d.trail_stop != null) d.level_lines.push({ price: d.trail_stop, color: C("trail"), title: "TRAIL SL" });
+    if (d.entry != null) d.level_lines.push({ price: d.entry, color: C("entry"), title: "ENTRY" });
+    if (d.tp1   != null) d.level_lines.push({ price: d.tp1, color: C("bullInk"), title: tpTag("tp1", (d.tp2 != null || d.tp3 != null) ? "TP1" : "TARGET") });
+    if (d.tp2   != null) d.level_lines.push({ price: d.tp2, color: C("bullInk"), title: tpTag("tp2", "TP2") });
+    if (d.tp3   != null) d.level_lines.push({ price: d.tp3, color: C("bullInk"), title: tpTag("tp3", "TP3") });
     return d;
   }
   function heldPlanFallback(SYM, plan) {
@@ -1816,7 +1824,7 @@
     if (!epoch || !intervalSec) return null;
     const t = Math.floor(epoch / intervalSec) * intervalSec;
     return { time: t, position: dir === "long" ? "belowBar" : "aboveBar",
-      color: "#a78bfa", shape: dir === "long" ? "arrowUp" : "arrowDown", text: "ENTRY" };
+      color: C("marker"), shape: dir === "long" ? "arrowUp" : "arrowDown", text: "ENTRY" };
   }
 
   // THE price formatter for every chart readout (audit F2): header, OHLC
@@ -2938,7 +2946,7 @@
       });
       rsiSigS = rsiChart.addLineSeries({ color: C("rsiSignal"), lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
       // 70 / 50 / 30, on the RSI pane's own scale.
-      [[70, "rgba(59,130,246,0.55)"], [50, "rgba(140,155,180,0.30)"], [30, "rgba(239,68,68,0.55)"]]
+      [[70, C("rsiHigh")], [50, C("rsiMid")], [30, C("rsiLow")]]
         .forEach(([v, c]) => {
           try {
             rsiS.createPriceLine({ price: v, color: c, lineWidth: 1,
@@ -3070,12 +3078,12 @@
     const pmBands = [];
     if (pmRec) {
       const PM_COLS = {
-        TARGET: ["rgba(47,208,127,0.14)", "#2fd07f"],
-        ENTRY_CONTINUATION: ["rgba(55,208,196,0.12)", "#37d0c4"],
-        INVALIDATION_HARD: ["rgba(255,91,91,0.14)", "#ff5b5b"],
-        INVALIDATION_MOMENTUM: ["rgba(255,91,91,0.14)", "#ff5b5b"],
-        DEMAND: ["rgba(255,178,36,0.16)", "#ffb224"],
-        SUPPLY: ["rgba(255,178,36,0.16)", "#ffb224"],
+        TARGET: [C("bullFill"), C("bullInk")],
+        ENTRY_CONTINUATION: [C("zoneFill"), C("zone")],
+        INVALIDATION_HARD: [C("bearFill"), C("bearInk")],
+        INVALIDATION_MOMENTUM: [C("bearFill"), C("bearInk")],
+        DEMAND: [C("warnFill"), C("warnInk")],
+        SUPPLY: [C("warnFill"), C("warnInk")],
       };
       const PM_LABEL = { ENTRY_CONTINUATION: "ENTRY", INVALIDATION_HARD: "HARD INV",
         INVALIDATION_MOMENTUM: "50% INV", DEMAND: "DEMAND", SUPPLY: "SUPPLY" };
@@ -3084,7 +3092,7 @@
         INVALIDATION_HARD: "invalid", INVALIDATION_MOMENTUM: "invalid",
         DEMAND: "trap", SUPPLY: "trap" };
       const GROUP_LABEL = { target: "TARGETS", entry: "ENTRY", invalid: "INVALIDATION", trap: "TRAP" };
-      const GROUP_COL = { target: "#2fd07f", entry: "#37d0c4", invalid: "#ff5b5b", trap: "#ffb224" };
+      const GROUP_COL = { target: C("bullInk"), entry: C("zone"), invalid: C("bearInk"), trap: C("warnInk") };
       // user prefs (persisted): overall band opacity + per-group visibility
       const OPACITY = { subtle: 0.55, normal: 1, bold: 1.7 };
       let zOp = "normal";
@@ -3108,7 +3116,7 @@
         // Zone strength reads visually: ×N-confluence bands sit heavier on the
         // chart, dead (consumed/violated) bands fade right back, and the fill
         // runs as a soft top→bottom gradient — a band, not a hard-edged box.
-        const cols = PM_COLS[b.z.type] || ["rgba(109,120,137,0.10)", "#6d7889"];
+        const cols = PM_COLS[b.z.type] || [C("neutralFill"), C("neutral")];
         const dead = b.z.status === "CONSUMED" || b.z.status === "VIOLATED";
         const strength = 1 + 0.35 * (Math.min(b.z.confluence || 1, 3) - 1);
         const mult = OPACITY[zOp] * strength * (dead ? 0.3 : 1);
@@ -3129,7 +3137,7 @@
       // (A price line's title only prints beside its axis label, so both go.)
       const pmNarrow = el.clientWidth > 0 && el.clientWidth < NARROW_CHART_PX;
       (pmRec.zones || []).forEach((z) => {
-        const cols = PM_COLS[z.type] || ["rgba(109,120,137,0.10)", "#6d7889"];
+        const cols = PM_COLS[z.type] || [C("neutralFill"), C("neutral")];
         const dead = z.status === "CONSUMED" || z.status === "VIOLATED";
         const s = chart.addBaselineSeries({
           baseValue: { type: "price", price: z.low },
@@ -3150,29 +3158,29 @@
       const strip = document.createElement("div");
       strip.className = "pm-chart-strip";
       strip.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;" +
-        "font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:#aab4c5;" +
-        "padding:8px 10px;margin:8px 0;border:1px solid #1c2230;border-radius:8px;background:#10131a;";
+        "font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:var(--text-secondary);" +
+        "padding:8px 10px;margin:8px 0;border:1px solid var(--border-default);border-radius:8px;background:var(--bg-panel);";
       const groups = [...new Set(pmBands.map((b) => b.group))];
       strip.innerHTML =
-        `<span style="color:#37d0c4;font-weight:700">PHASEMAP</span>` +
+        `<span style="color:var(--teal);font-weight:700">PHASEMAP</span>` +
         `<span style="font-weight:700">${esc(pmRec.state.replace("_", " "))}</span>` +
-        (pmRec.tier ? `<span style="color:#2fd07f;font-weight:700">${esc(pmRec.tier)}</span>` : "") +
-        `<span style="color:#8b96a9">${esc(pmRec.regime)}</span>` +
-        (pmRec.next ? `<span style="flex:1 1 100%;color:#37d0c4;line-height:1.5">` +
+        (pmRec.tier ? `<span style="color:var(--green-ink);font-weight:700">${esc(pmRec.tier)}</span>` : "") +
+        `<span style="color:var(--text-muted)">${esc(pmRec.regime)}</span>` +
+        (pmRec.next ? `<span style="flex:1 1 100%;color:var(--teal);line-height:1.5">` +
           `<b>WANTED NEXT</b> · ${esc(pmRec.next)}</span>` : "") +
-        `<span style="flex:1 1 100%;color:#98a2b5;line-height:1.5">${esc(noDisclaimer(pmRec.narration))}</span>` +
+        `<span style="flex:1 1 100%;color:var(--text-secondary);line-height:1.5">${esc(noDisclaimer(pmRec.narration))}</span>` +
         `<span style="flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center">` +
           `<span style="color:var(--muted-2)">ZONES</span>` +
           groups.map((g) => `<button class="pm-zone-toggle" data-zg="${g}" style="cursor:pointer;` +
-            `font:inherit;padding:2px 9px;border-radius:999px;border:1px solid #2a3242;` +
-            `background:${zHide[g] ? "transparent" : "#1a2130"};color:${zHide[g] ? "#5b6577" : GROUP_COL[g]};` +
+            `font:inherit;padding:2px 9px;border-radius:999px;border:1px solid var(--border-default);` +
+            `background:${zHide[g] ? "transparent" : "var(--bg-row-hover)"};color:${zHide[g] ? "var(--text-muted)" : GROUP_COL[g]};` +
             `${zHide[g] ? "text-decoration:line-through;" : ""}" ` +
             `title="Show/hide ${GROUP_LABEL[g].toLowerCase()} zones on the chart">${GROUP_LABEL[g]}</button>`).join("") +
           `<button class="pm-zone-op" style="cursor:pointer;font:inherit;padding:2px 9px;margin-left:6px;` +
-            `border-radius:999px;border:1px dashed #2a3242;background:transparent;color:#8b96a9" ` +
+            `border-radius:999px;border:1px dashed var(--border-default);background:transparent;color:var(--text-muted)" ` +
             `title="Cycle band opacity — subtle / normal / bold (saved)">◐ ${esc(zOp.toUpperCase())}</button>` +
         `</span>` +
-        `<a href="phasemap.html" style="color:#37d0c4">PhaseMap tab →</a>`;
+        `<a href="phasemap.html" style="color:var(--teal)">PhaseMap tab →</a>`;
       // In the footer, not straight after the canvas (2026-10-13): on phones
       // the D / 3D / W bar sits under .chart-main (chart.css #72), so a strip
       // inside .chart-main pushed it ~250px down and off the first screen.
@@ -3184,8 +3192,8 @@
         const g = btn.dataset.zg;
         zHide[g] = !zHide[g];
         try { localStorage.setItem("pm-zone-hidden", JSON.stringify(zHide)); } catch (_) {}
-        btn.style.background = zHide[g] ? "transparent" : "#1a2130";
-        btn.style.color = zHide[g] ? "#5b6577" : GROUP_COL[g];
+        btn.style.background = zHide[g] ? "transparent" : "var(--bg-row-hover)";
+        btn.style.color = zHide[g] ? "var(--text-muted)" : GROUP_COL[g];
         btn.style.textDecoration = zHide[g] ? "line-through" : "none";
         pmBands.filter((b) => b.group === g).forEach(paintBand);
       }));
@@ -3213,7 +3221,7 @@
         if (!hits.length) { zoneTip.style.display = "none"; return; }
         zoneTip.innerHTML = hits.map((z) => {
           const label = z.type === "TARGET" ? z.id.toUpperCase() : (PM_LABEL[z.type] || z.type);
-          const col = (PM_COLS[z.type] || [0, "#6d7889"])[1];
+          const col = (PM_COLS[z.type] || [0, C("neutral")])[1];
           const src = (z.sources || []).map((s2) => SRC_LABEL[s2] || s2).join(" + ");
           return `<div class="pm-zone-tip-row"><b style="color:${col}">${esc(label)}` +
             `${z.confluence > 1 ? ` ×${z.confluence}` : ""}</b> ` +
@@ -3245,8 +3253,8 @@
       const dispT = mm.displacement_date ? snap(mm.displacement_date) : null;
       // FLASH the event bars on every timeframe (amber = sweep, green = displacement)
       pmFlashes = [];
-      if (sweepT) pmFlashes.push({ time: sweepT, color: "rgba(255,178,36,0.12)" });
-      if (dispT) pmFlashes.push({ time: dispT, color: "rgba(47,208,127,0.12)" });
+      if (sweepT) pmFlashes.push({ time: sweepT, color: C("warnFill") });
+      if (dispT) pmFlashes.push({ time: dispT, color: C("bullFill") });
       setFlashes([...vkFlashes, ...pmFlashes]);
       // Sweep / displacement arrows — only where nothing else sets markers.
       if (!(tfs[key] || {}).levels && !(tfs[key] || {}).squeeze_dots &&
@@ -3260,9 +3268,9 @@
         // already excludes.
         const mk = ((tfs[key] || {}).markers || []).slice();
         if (sweepT) mk.push({ time: sweepT, position: bull ? "belowBar" : "aboveBar",
-          color: "#ffb224", shape: bull ? "arrowUp" : "arrowDown", text: "SWEEP" });
+          color: C("warnInk"), shape: bull ? "arrowUp" : "arrowDown", text: "SWEEP" });
         if (dispT) mk.push({ time: dispT, position: bull ? "belowBar" : "aboveBar",
-          color: "#2fd07f", shape: bull ? "arrowUp" : "arrowDown", text: "DISPLACE" });
+          color: C("bullInk"), shape: bull ? "arrowUp" : "arrowDown", text: "DISPLACE" });
         mk.sort((a, b) => a.time - b.time);
         candle.setMarkers(mk);
       }
@@ -3336,8 +3344,8 @@
         topLineColor: "transparent", bottomLineColor: "transparent",
         lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false,
       });
-      momRiskBand = mkBand("rgba(239,68,68,0.16)");
-      momRewardBand = mkBand("rgba(59,130,246,0.14)");
+      momRiskBand = mkBand(C("bearFill"));
+      momRewardBand = mkBand(C("accentFill"));
     }
     // The box spans the signal bar to the right edge, as the Pine box does.
     // When the signal IS the last bar (age 0, the day it fires) that is a
@@ -3378,7 +3386,7 @@
       // LINE and gives up its axis label when the two are within 1.5%.
       const clash = pl && isFinite(pl.stop) && ath > 0 &&
         Math.abs(ath - pl.stop) / ath < 0.015;
-      momAthLine = candle.createPriceLine({ price: ath, color: "#2fd07f", lineWidth: 1,
+      momAthLine = candle.createPriceLine({ price: ath, color: C("bullInk"), lineWidth: 1,
         lineStyle: LC.LineStyle.Solid, axisLabelVisible: !clash, title: "ATH" });
     }
     // Markers for a Momentum timeframe, for the price pane and the RSI pane.
@@ -3408,7 +3416,7 @@
         return {
           time: b.time,
           position: dv.bull ? "belowBar" : "aboveBar",
-          color: dv.bull ? "#3b82f6" : "#ef4444",
+          color: dv.bull ? C("accent") : C("down"),
           shape: dv.bull ? "arrowUp" : "arrowDown",
           text: dv.bull ? "Bull" : "Bear",
         };
@@ -3452,7 +3460,7 @@
         const signed = `${x.bull ? "+" : "-"}${x.score}`;
         base.push({
           time: b.time, position: x.bull ? "belowBar" : "aboveBar",
-          color: x.bull ? "rgba(59,130,246,0.85)" : "rgba(239,68,68,0.85)",
+          color: x.bull ? C("accent") : C("down"),
           shape: "circle",
           text: inWindow ? (narrow ? signed : `${signed} ${x.bull ? "Bullish" : "Bearish"}`) : "",
         });
@@ -3506,11 +3514,11 @@
         ser.setData([{ time: x0, value: price }, { time: xN, value: price }]);
         momHandles.push(ser);
       };
-      line(pl.stop, "#ef4444", "SL", 2);
-      line(pl.entry, "#9ca3af", "ENTRY", 2);
-      line(pl.tp1, "#22c55e", "TP1", 2);
-      line(pl.tp2, "#22c55e", "TP2", 1);
-      line(pl.tp3, "#22c55e", "TP3", 1);
+      line(pl.stop, C("bearInk"), "SL", 2);
+      line(pl.entry, C("neutral"), "ENTRY", 2);
+      line(pl.tp1, C("bullInk"), "TP1", 2);
+      line(pl.tp2, C("bullInk"), "TP2", 1);
+      line(pl.tp3, C("bullInk"), "TP3", 1);
       // `dir` travels with the box: a TF's Auto plan can face the other way
       // from the Daily one that set the header (MPL: 1D LONG, 1W SHORT).
       d._activeLevels = { entry: pl.entry, stop: pl.stop, tp1: pl.tp1, tp2: pl.tp2, tp3: pl.tp3, rr: 3,
@@ -3559,12 +3567,12 @@
       // and the further targets are secondary. Swing lines were dropped — the
       // structure markers already show them, so the chart stays clean.
       const lvlLabel = "200 SMA·" + smaTfCode(key, !!(tfs[key] || {}).approx);
-      line(lv.level, "#ffb020", lvlLabel, 1, true);
-      line(lv.stop,  "#ff5b5b", "SL",    2);
-      line(lv.entry, "#e5e9f0", "ENTRY", 2);
-      line(lv.tp1,   "#2fd07f", "TP1",   2);
-      line(lv.tp2,   "#2fd07f", "TP2",   1);
-      line(lv.tp3,   "#2fd07f", "TP3",   1);
+      line(lv.level, C("sma200"), lvlLabel, 1, true);
+      line(lv.stop,  C("bearInk"), "SL",    2);
+      line(lv.entry, C("entry"), "ENTRY", 2);
+      line(lv.tp1,   C("bullInk"), "TP1",   2);
+      line(lv.tp2,   C("bullInk"), "TP2",   1);
+      line(lv.tp3,   C("bullInk"), "TP3",   1);
       // Markers (200 SMA reaction + entry trigger) for this TF, from Python,
       // plus the open-position entry marker if there is one.
       if (typeof candle.setMarkers === "function") {
@@ -3574,7 +3582,7 @@
         if (em) { ms.push(em); ms.sort((a, b) => a.time - b.time); }
         candle.setMarkers(ms);
         // FLASH the bars where the system spoke (blue tint = VIVEK events)
-        vkFlashes = ms.map((m) => ({ time: m.time, color: "rgba(77,163,255,0.10)" }));
+        vkFlashes = ms.map((m) => ({ time: m.time, color: C("accentFill") }));
         setFlashes([...vkFlashes, ...pmFlashes]);
       }
       // Expose the active timeframe's plan so the size calc and the ⧉ Plan copy
@@ -3621,10 +3629,10 @@
       // VIVEK: a small key so the reaction dot, the entry-trigger arrow and the
       // volume colours are self-explanatory.
       const key = d._vivek
-        ? `<span class="cl-key"><span style="color:#ffb020">● 200 SMA reaction</span>` +
-          `<span style="color:#2fd07f">▲ entry trigger</span>` +
-          `<span style="color:#00d2ff">▮ vol ≥1.5×</span>` +
-          `<span style="color:#2fd07f">▮ rising</span><span style="color:#ff5b5b">▮ falling</span></span>`
+        ? `<span class="cl-key"><span style="color:var(--chart-ind-sma200)">● 200 SMA reaction</span>` +
+          `<span style="color:var(--green-ink)">▲ entry trigger</span>` +
+          `<span style="color:var(--chart-vol-spike)">▮ vol ≥1.5×</span>` +
+          `<span style="color:var(--green-ink)">▮ rising</span><span style="color:var(--red-ink)">▮ falling</span></span>`
         : "";
       const host = $("#chart-legend");
       host.innerHTML = `<span id="cl-ohlc" class="cl-ohlc"></span>` +
@@ -3724,20 +3732,11 @@
       // Momentum histogram + squeeze on/off markers under the price bars
       if (momSeries) momSeries.setData(tf.histogram || []);
       if (tf.squeeze_dots && typeof candle.setMarkers === "function") {
-        // Mark only the transitions: squeeze turning ON (coiling) and FIRING.
-        const marks = [];
-        let prevOn = null;
-        tf.squeeze_dots.forEach((p) => {
-          const on = p.color === "#ff5b5b";
-          if (prevOn !== null && on !== prevOn) {
-            marks.push(on
-              ? { time: p.time, position: "belowBar", color: "#ff5b5b", shape: "circle", size: 1 }
-              : { time: p.time, position: "belowBar", color: "#2fd07f", shape: "arrowUp", size: 1, text: "fire" });
-          }
-          prevOn = on;
-        });
+        // squeeze_dots has been [] since the scalp scan's static JSON was
+        // retired (barsToTF); the live squeeze marks come from computeScalp
+        // (setMarks). Only the entry marker is left to draw here.
         const em = buildEntryMarker(entryEpoch, 3600, posDir);
-        candle.setMarkers(em ? [...marks, em] : marks);
+        candle.setMarkers(em ? [em] : []);
       }
       chart.timeScale().fitContent();
       // MOMENTUM first paint, on EVERY timeframe (P1). Runs AFTER fitContent
@@ -4101,10 +4100,10 @@
       function drawMeasure(ctx, a, b) {
         const x1 = xOf(a.logical), y1 = yOf(a.price), x2 = xOf(b.logical), y2 = yOf(b.price);
         if (x1 == null || y1 == null || x2 == null || y2 == null) { measureLabel.style.display = "none"; return; }
-        const up = b.price >= a.price, col = up ? "#2fd07f" : "#ff5b5b";
+        const up = b.price >= a.price, col = up ? C("bullInk") : C("bearInk");
         const left = Math.min(x1, x2), right = Math.max(x1, x2), top = Math.min(y1, y2), bot = Math.max(y1, y2);
         ctx.save();
-        ctx.fillStyle = up ? "rgba(47,208,127,0.13)" : "rgba(255,91,91,0.13)";
+        ctx.fillStyle = up ? C("bullFill") : C("bearFill");
         ctx.fillRect(left, top, right - left, bot - top);
         ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
         ctx.strokeRect(left, top, Math.max(1, right - left), Math.max(1, bot - top));
@@ -4133,7 +4132,7 @@
         const seg = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
         drawings.forEach((d2, i) => {
           const hot = (i === eraseIdx && (tool === "erase" || tool === "cursor"));   // erase target
-          ctx.strokeStyle = hot ? "#ff5b5b" : "#4d9fff";
+          ctx.strokeStyle = hot ? C("bearInk") : C("draw");
           ctx.lineWidth = hot ? 2.5 : 1.5;
           if (d2.type === "hline") {
             const y = yOf(d2.price); if (y == null) return;
@@ -4144,13 +4143,13 @@
             seg(x1, y1, x2, y2);
           }
         });
-        ctx.lineWidth = 1.5; ctx.strokeStyle = "#4d9fff";
+        ctx.lineWidth = 1.5; ctx.strokeStyle = C("draw");
         // live preview of the trendline being drawn
         if (tool === "trend" && pending && hover) {
           const x1 = xOf(pending.logical), y1 = yOf(pending.price);
           if (x1 != null && y1 != null) {
-            ctx.setLineDash([3, 3]); ctx.strokeStyle = "#9aa4b2";
-            seg(x1, y1, hover.x, hover.y); ctx.setLineDash([]); ctx.strokeStyle = "#4d9fff";
+            ctx.setLineDash([3, 3]); ctx.strokeStyle = C("neutral");
+            seg(x1, y1, hover.x, hover.y); ctx.setLineDash([]); ctx.strokeStyle = C("draw");
           }
         }
         // measurement: the dragging preview, else the locked one
@@ -4366,7 +4365,7 @@
       } catch (_) {} };
       const draw = (a) => {
         handles.set(a, candle.createPriceLine({
-          price: a.p, color: "#00d2ff", lineWidth: 1, lineStyle: LC.LineStyle.Dotted,
+          price: a.p, color: C("alert"), lineWidth: 1, lineStyle: LC.LineStyle.Dotted,
           axisLabelVisible: true, title: "⏰ ALERT",
         }));
       };

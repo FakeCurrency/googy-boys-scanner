@@ -9,17 +9,7 @@
   // long (the static fallback text then stays), instead of never settling.
   // This page has no PM.fetchTimeout.
   const FETCH_TIMEOUT_MS = 15000;
-  function fetchT(url, opts) {
-    const o = Object.assign({}, opts || {});
-    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-      o.signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
-    } else if (typeof AbortController === "function") {
-      const c = new AbortController();
-      o.signal = c.signal;
-      setTimeout(() => { try { c.abort(); } catch (_) { /* settled */ } }, FETCH_TIMEOUT_MS);
-    }
-    return fetch(url, o);
-  }
+  const fetchT = (url, opts) => fetch(url, VivekUtil.timedInit(opts, FETCH_TIMEOUT_MS));   // js/util.js
   const grab = (url) => fetchT(url, { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const spct = (x) => (x == null ? "—" : (x >= 0 ? "+" : "") + (x * 100).toFixed(1) + "%");

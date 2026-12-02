@@ -28,6 +28,10 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+// The page scripts take the comparator and the timed fetch from the global
+// VivekUtil (public/js/util.js); the harnesses below run sliced page code, so
+// they get the shipped one.
+globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
 
 const APP = fs.readFileSync(path.join(__dirname, "..", "public", "js", "app.js"), "utf8");
 
@@ -331,7 +335,7 @@ test("PM.fetchTimeout attaches a real abort signal and classifies as retry-able"
   const seen = [];
   const sandbox = { window: {}, localStorage: { getItem: () => null, setItem: () => {} },
     console, JSON, Math, Date, String, Number, Array, Object, Promise, RegExp,
-    parseFloat, parseInt, AbortSignal, setTimeout, clearTimeout,
+    parseFloat, parseInt, AbortSignal, setTimeout, clearTimeout, VivekUtil: globalThis.VivekUtil,
     fetch: (url, opts) => { seen.push({ url, opts }); return new Promise(() => {}); } };
   sandbox.globalThis = sandbox;
   require("vm").createContext(sandbox);
@@ -1492,8 +1496,7 @@ function bindDeckOrder() {
     const FUND_NAME_KEYWORDS = ${appConst("FUND_NAME_KEYWORDS")};
     const FUND_KW_RE = ${appConst("FUND_KW_RE")};
     ${appFnSrc("isFundReit")}
-    const isMissingSortVal = ${appConst("isMissingSortVal")};
-    ${appFnSrc("cmpNullLast")}
+    const { cmpNullLast } = VivekUtil;
     const deckOrder = ${appConst("deckOrder")};
     return deckOrder;`)();
 }

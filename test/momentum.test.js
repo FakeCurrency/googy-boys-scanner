@@ -17,6 +17,19 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+// The page scripts take the comparator and the timed fetch from the global
+// VivekUtil (public/js/util.js); the harnesses below run sliced page code, so
+// they get the shipped one.
+globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
+// chart.js colours every overlay through C(token) (CHART_TOKENS); sliced
+// functions get the shipped table's fallbacks, which equal styles.css
+// (test/chart_tokens.test.js).
+globalThis.C = (() => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "js", "chart.js"), "utf8");
+  const a = src.indexOf("const CHART_TOKENS = {"), b = src.indexOf("\n  };", a);
+  const T = new Function(src.slice(a, b + 5) + " return CHART_TOKENS;")();
+  return (k) => (T[k] || [])[1];
+})();
 
 const PUB = path.join(__dirname, "..", "public");
 const NAV = fs.readFileSync(path.join(PUB, "js", "nav.js"), "utf8");

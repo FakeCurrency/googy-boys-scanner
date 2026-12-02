@@ -534,33 +534,8 @@ window.PM = (() => {
   // is KEPT and combined with the timeout -- it used to be overwritten -- and
   // a browser without AbortSignal.timeout gets an AbortController + timer
   // instead of no timeout at all.
-  function abortAfter(ctrl, t) {
-    const id = setTimeout(() => { try { ctrl.abort(); } catch (_) { /* already settled */ } }, t);
-    if (id && typeof id.unref === "function") id.unref();   // never holds a test runner open
-  }
-  function fetchTimeout(url, opts, ms) {
-    const t = ms || DATA_FETCH_TIMEOUT_MS;
-    const o = { ...(opts || {}) };
-    const outer = o.signal || null;
-    const canTime = typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function";
-    const canCtl = typeof AbortController === "function";
-    if (!outer && canTime) {
-      o.signal = AbortSignal.timeout(t);
-    } else if (outer && canTime && typeof AbortSignal.any === "function") {
-      o.signal = AbortSignal.any([outer, AbortSignal.timeout(t)]);
-    } else if (canCtl) {
-      const c = new AbortController();
-      if (outer) {
-        if (outer.aborted) c.abort();
-        else if (typeof outer.addEventListener === "function") {
-          outer.addEventListener("abort", () => c.abort(), { once: true });
-        }
-      }
-      abortAfter(c, t);
-      o.signal = c.signal;
-    }
-    return fetch(url, o);
-  }
+  // One implementation for every page: js/util.js.
+  const fetchTimeout = (url, opts, ms) => fetch(url, VivekUtil.timedInit(opts, ms || DATA_FETCH_TIMEOUT_MS));
 
   /* Cold-load failure classification (2026-07-29). Every lens page's
    * first-load catch used to say "No scan yet — run the scanner", which

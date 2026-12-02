@@ -29,6 +29,10 @@ const assert = require("assert").strict;
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+// The page scripts take the comparator and the timed fetch from the global
+// VivekUtil (public/js/util.js); the harnesses below run sliced page code, so
+// they get the shipped one.
+globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
 
 /* Tests are QUEUED and run strictly in order. The first draft ran them
  * concurrently, which raced the summary line ahead of the async cases: it
@@ -74,7 +78,7 @@ function load({ botOpen = [], confirmAnswer = true, fetchImpl, loadBotImpl } = {
   const ctx = vm.createContext({
     console,
     JSON, Date, Number, String, Object, Array, Promise, Set, isFinite, parseFloat, Error,
-    AbortSignal, AbortController,
+    AbortSignal, AbortController, VivekUtil: globalThis.VivekUtil,
     state,
     alert: (m) => log.alerts.push(String(m)),
     confirm: (m) => { log.confirms.push(String(m)); return confirmAnswer; },

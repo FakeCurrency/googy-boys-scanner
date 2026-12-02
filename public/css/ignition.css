@@ -254,8 +254,8 @@ details.ig-coiled > summary:focus-visible { outline: 2px solid var(--blue); outl
 a.ig-chart:hover { box-shadow: inset 0 0 0 1px var(--ig-line); }
 .ig-ch { display: block; width: 100%; height: 100%; }
 .ig-ch path { fill: none; }
-.ig-ch .ch-wu, .ig-ch .ch-bu, .ig-ch .ch-vu { stroke: var(--green); }      /* chart.js #2fd07f */
-.ig-ch .ch-wd, .ig-ch .ch-bd, .ig-ch .ch-vd { stroke: var(--red); }        /* chart.js #ff5b5b */
+.ig-ch .ch-wu, .ig-ch .ch-bu, .ig-ch .ch-vu { stroke: var(--green); }      /* = the chart candles */
+.ig-ch .ch-wd, .ig-ch .ch-bd, .ig-ch .ch-vd { stroke: var(--red); }        /* = the chart candles */
 .ig-ch .ch-vu, .ig-ch .ch-vd { stroke-opacity: 0.5; }
 .ig-ch .ch-form { opacity: 0.45; }
 .ig-ch .ch-s0 { stroke: var(--text-2); }                                   /* 9:   chart.js slot #e5e9f0 */

@@ -67,30 +67,12 @@
   // (and the 3-minute refresh retries the reads). AbortSignal.timeout where
   // the browser has it, else an AbortController + setTimeout.
   const FETCH_TIMEOUT_MS = 15000;
-  // A signal that aborts after `ms`: AbortSignal.timeout where the browser
-  // has it, else an AbortController + setTimeout (aborting a settled request
-  // is a no-op, so the fallback timer needs no clearing).
-  function timeoutSignal(ms) {
-    const t = ms || FETCH_TIMEOUT_MS;
-    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return AbortSignal.timeout(t);
-    if (typeof AbortController === "undefined") return undefined;
-    const ac = new AbortController();
-    setTimeout(() => ac.abort(), t);
-    return ac.signal;
-  }
-  function fetchT(url, opts, ms) {
-    return fetch(url, Object.assign({}, opts || {}, { signal: timeoutSignal(ms) }));
-  }
+  // One implementation for every page: js/util.js (deadline + fallback).
+  const timeoutSignal = (ms) => VivekUtil.timeoutSignal(ms || FETCH_TIMEOUT_MS);
+  const fetchT = (url, opts, ms) => fetch(url, VivekUtil.timedInit(opts, ms || FETCH_TIMEOUT_MS));
   // The same cap on a promise this file does not own (nav.js's shared book
   // read): it rejects with a `timeout` error the callers already handle.
-  function withTimeout(p, ms) {
-    const t = ms || FETCH_TIMEOUT_MS;
-    let id;
-    const cap = new Promise((_, rej) => {
-      id = setTimeout(() => { const e = new Error("timed out"); e.timeout = true; rej(e); }, t);
-    });
-    return Promise.race([p, cap]).finally(() => clearTimeout(id));
-  }
+  const withTimeout = (p, ms) => VivekUtil.withTimeout(p, ms || FETCH_TIMEOUT_MS);
   const isTimeoutErr = (e) => !!e && (e.timeout === true || e.name === "TimeoutError" || e.name === "AbortError");
 
   // SYMBOL → { grade, dir } from the live scans: the grade fallback for rows
@@ -946,13 +928,7 @@
   // The house null-last comparator (audit B17, 2026-12-02; the owner's
   // canonical form, shared verbatim with the deck): missing values -- null,
   // undefined, NaN, "" -- sink to the BOTTOM in both directions.
-  const isMissingSortVal = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
-  function cmpNullLast(a, b, dir) {
-    const ma = isMissingSortVal(a), mb = isMissingSortVal(b);
-    if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
-    if (typeof a === "number" && typeof b === "number") return dir * (a - b);
-    return dir * String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
-  }
+  const { cmpNullLast } = VivekUtil;   // the one null-last comparator (js/util.js)
 
   function sortedOpen(list, side) {
     const { key, dir } = openSort;

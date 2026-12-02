@@ -26,6 +26,10 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+// The page scripts take the comparator and the timed fetch from the global
+// VivekUtil (public/js/util.js); the harnesses below run sliced page code, so
+// they get the shipped one.
+globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
 
 const JS = (f) => fs.readFileSync(path.join(__dirname, "..", "public", "js", f), "utf8");
 const SHARED = JS("phasemap-shared.js");
@@ -70,13 +74,18 @@ const CANON_FN = `function cmpNullLast(a, b, dir) {
   }`;
 const CANON_MISSING = 'const isMissingSortVal = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));';
 const SORTING = ["phasemap.js", "specs.js", "ignition.js", "sectors.js", "alerts.js"];
+const UTIL_SRC = require("./_vivek_util.js").UTIL_SRC;
 
 test("cmpNullLast is the owner's helper, verbatim, and missing values sort last both ways", () => {
+  // ONE copy, in js/util.js; every sorting file takes it from there.
+  ok(UTIL_SRC.includes(CANON_FN), "util.js: cmpNullLast is not the canonical helper");
+  ok(UTIL_SRC.includes(CANON_MISSING), "util.js: isMissingSortVal is not the canonical helper");
+  eq((UTIL_SRC.match(/function cmpNullLast\(/g) || []).length, 1, "one definition");
   for (const f of SORTING) {
     const src = JS(f);
-    ok(src.includes(CANON_FN), `${f}: cmpNullLast is not the canonical helper`);
-    ok(src.includes(CANON_MISSING), `${f}: isMissingSortVal is not the canonical helper`);
-    const cmp = new Function(constSrc(src, "isMissingSortVal") + fnSrc(src, "cmpNullLast") + "return cmpNullLast;")();
+    ok(/const \{ cmpNullLast \} = VivekUtil;/.test(src), `${f}: cmpNullLast is not taken from VivekUtil`);
+    ok(!/function cmpNullLast\(/.test(src) && !/const isMissingSortVal/.test(src), `${f}: a private copy is back`);
+    const cmp = VivekUtil.cmpNullLast;
     const vals = [3, null, 10, NaN, "", undefined, 1];
     const asc = vals.slice().sort((a, b) => cmp(a, b, 1));
     const desc = vals.slice().sort((a, b) => cmp(a, b, -1));
@@ -426,7 +435,7 @@ test("S8 + B25: the sectors fetch has a timeout; a render fault is not called a 
 
 test("B26 + null-last: an unmapped sector is escaped once and not repeated; no-figure rows last", () => {
   const f = new Function(constSrc(SECTORS, "SECTOR_INFO") + constSrc(SECTORS, "esc") + constSrc(SECTORS, "fmtPct") +
-    constSrc(SECTORS, "cls") + constSrc(SECTORS, "isMissingSortVal") + fnSrc(SECTORS, "cmpNullLast") +
+    constSrc(SECTORS, "cls") + "const { cmpNullLast } = VivekUtil;" +
     fnSrc(SECTORS, "sectorsHTML") + "return sectorsHTML;")();
   const html = f([{ symbol: "OIG", name: "Oil & Gas", chg_pct: 1 }, { symbol: "NOP", name: "No print", chg_pct: null },
     { symbol: "XLK", name: "Tech", chg_pct: 2 }]);
@@ -502,14 +511,17 @@ test("S8: every fetch on the non-PM pages carries a timeout", () => {
   for (const f of ["alerts.js", "sectors.js", "system-backtest.js", "phasemap-insights.js"]) {
     const src = JS(f);
     ok(/const FETCH_TIMEOUT_MS = 1[2-5]000;/.test(src), `${f}: a 12-15 s timeout constant`);
-    ok(/AbortSignal\.timeout\(FETCH_TIMEOUT_MS\)/.test(src) && /new AbortController\(\)/.test(src),
-      `${f}: AbortSignal.timeout with an AbortController fallback`);
+    ok(/const fetchT = \(url, opts\) => fetch\(url, VivekUtil\.timedInit\(opts, FETCH_TIMEOUT_MS\)\);/.test(src),
+      `${f}: fetchT is not the shared deadline (js/util.js)`);
     const bare = (src.match(/[^.\w]fetch\(/g) || []).length;
     eq(bare, 1, `${f}: the only bare fetch( is the one inside fetchT`);
   }
   for (const f of ["phasemap.js", "specs.js", "momentum.js"]) {
     ok(!/[^.\w]fetch\(/.test(JS(f)), `${f}: no bare fetch(`);
   }
+  // The deadline itself, and its fallback where AbortSignal.timeout is missing.
+  ok(/AbortSignal\.timeout\(t\)/.test(UTIL_SRC) && /new AbortController\(\)/.test(UTIL_SRC),
+    "util.js: AbortSignal.timeout with an AbortController fallback");
 });
 
 test("S8: a failed system-backtest read ends on a retry, never on 'not published yet'", async () => {

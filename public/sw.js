@@ -12,7 +12,8 @@
                              cache fallback offline
    Bump CACHE below to force-refresh every cached asset on a breaking change. */
 
-const CACHE = "vivek5-v10";  // v10 2026-12-02 (audit L3): pages + other unversioned files key by path (the per-query copies v9 piled up are dropped); offline data is marked X-SW-Fallback
+const CACHE = "vivek5-v11";  // v11 2026-12-02: js/util.js (the shared comparator + timed fetch) joins every page, so start clean
+// v10 2026-12-02 (audit L3): pages + other unversioned files key by path (the per-query copies v9 piled up are dropped); offline data is marked X-SW-Fallback
 // v9 2026-10-14 (REFINE200 #74): data keys drop their query, /data/ is capped, old ?v= copies are evicted — start clean
 // v8 2026-09-21: the MY JOURNAL side + MY NAMES page were removed — drop every shell that still cached them
 

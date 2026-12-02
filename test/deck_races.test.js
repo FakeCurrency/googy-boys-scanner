@@ -26,6 +26,10 @@
 const assert = require("assert").strict;
 const fs = require("fs");
 const path = require("path");
+// The page scripts take the comparator and the timed fetch from the global
+// VivekUtil (public/js/util.js); the harnesses below run sliced page code, so
+// they get the shipped one.
+globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
 
 const ROOT = path.join(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -69,9 +73,12 @@ const deferred = () => { let res, rej; const p = new Promise((a, b) => { res = a
 // fetch timeouts
 // ---------------------------------------------------------------------------
 function fetchTHarness(fakeFetch, AbortSignalImpl) {
-  return new Function("fetch", "window", "AbortSignal", "AbortController", "DOMException", "setTimeout",
+  // app.js's fetchT is fetch + VivekUtil.timedInit; the shipped util.js runs
+  // against the harness's AbortSignal (the "older Safari" case hands it {}).
+  const util = require("./_vivek_util.js").loadUtil({ AbortSignal: AbortSignalImpl });
+  return new Function("fetch", "window", "VivekUtil",
     constSrc(APP, "FETCH_TIMEOUT_MS") + constSrc(APP, "fetchT") + "return { fetchT, FETCH_TIMEOUT_MS };")(
-    fakeFetch, { fetch: fakeFetch }, AbortSignalImpl, AbortController, DOMException, setTimeout);
+    fakeFetch, { fetch: fakeFetch }, util);
 }
 
 test("fetchT: every request carries an abort signal, 12-15s by default", () => {
@@ -103,7 +110,8 @@ test("fetchT: no AbortSignal.timeout (older Safari) still times out via a contro
 });
 
 test("nav.js and status.js time every read; status.js stays GET-only", () => {
-  assert.ok(/function timedFetch\(/.test(NAV) && /AbortController/.test(fnSrc(NAV, "timedFetch")));
+  assert.ok(/const timedFetch = \(url, opts, ms\) => fetch\(url, VivekUtil\.timedInit\(opts, ms\)\);/.test(NAV),
+    "nav.js reads lost the shared deadline");
   assert.ok(/timedFetch\(url, \{ cache \}, READ_TIMEOUT_MS\)/.test(NAV), "VivekBook reads are untimed again");
   assert.ok(/timedFetch\(u, \{ cache: "no-cache" \}, CP_FETCH_TIMEOUT_MS\)/.test(NAV), "the palette index is untimed again");
   assert.ok(/fetch\(url, timedInit\(opts\)\)/.test(STATUS), "status.js reads are untimed again");
@@ -123,7 +131,7 @@ function sortHarness(caps) {
     const GRADE_RANK = { "A+": 0, "A": 1, "B+": 2, "B": 2, "WATCH": 3, "C": 3 };
     const isFundReit = (r) => !!r.fund;
     const mcapOf = (r) => caps[r.symbol] || 0;
-    ${constSrc(APP, "isMissingSortVal")}${fnSrc(APP, "cmpNullLast")}
+    const { cmpNullLast } = VivekUtil;
     ${constSrc(APP, "numKey")}${constSrc(APP, "sectorSortKey")}${constSrc(APP, "deckOrder")}
     ${fnSrc(APP, "sortRows")}
     return { sortRows, cmpNullLast };`)(caps || {});
@@ -131,10 +139,13 @@ function sortHarness(caps) {
 const syms = (l) => l.map((r) => r.symbol);
 
 test("cmpNullLast is the canonical helper, verbatim", () => {
-  const f = fnSrc(APP, "cmpNullLast");
+  // ONE copy, in js/util.js; app.js takes it from there and keeps none.
+  const UTIL = require("./_vivek_util.js").UTIL_SRC;
+  const f = fnSrc(UTIL, "cmpNullLast");
   assert.ok(/if \(ma \|\| mb\) return ma === mb \? 0 : ma \? 1 : -1;/.test(f));
   assert.ok(/numeric: true, sensitivity: "base"/.test(f));
-  assert.ok(/v == null \|\| v === "" \|\| \(typeof v === "number" && !Number\.isFinite\(v\)\)/.test(constSrc(APP, "isMissingSortVal")));
+  assert.ok(/v == null \|\| v === "" \|\| \(typeof v === "number" && !Number\.isFinite\(v\)\)/.test(constSrc(UTIL, "isMissingSortVal")));
+  assert.ok(/const \{ cmpNullLast \} = VivekUtil;/.test(APP) && !/function cmpNullLast\(/.test(APP));
 });
 
 test("PRICE / R:R: null, NaN and blank sort LAST in BOTH directions", () => {
@@ -885,7 +896,7 @@ test("L3: page navigations key by PATH — one copy per page, whatever the query
   await h.networkFirst(rq("/chart.html?m=nasdaq&s=NVDA", "navigate"));
   assert.deepEqual([...h.store.keys()], ["https://x.test/chart.html"]);
   assert.equal(h.keyOf(rq("/js/app.js?v=9")).url, "https://x.test/js/app.js?v=9", "a ?v= asset lost its version key");
-  assert.ok(/const CACHE = "vivek5-v10"/.test(SW), "the scheme changed: the CACHE name must move");
+  assert.ok(/const CACHE = "vivek5-v11"/.test(SW), "the scheme changed: the CACHE name must move");
 });
 
 test("B21: an offline /data/ answer is marked X-SW-Fallback; a navigation is served unmarked", async () => {
