@@ -105,9 +105,10 @@ FORBIDDEN_FOR_LENS = (
 #   scanner.output      publish through write_json: atomic and NaN-safe
 #   scanner.universe    the ticker lists
 #   scanner.scanerrors  the shared per-symbol error reporter
-#   scanner.indicators  sma / atr. Pure numpy/pandas and imports nothing from
-#                       the repo (checked transitively below), so it cannot
-#                       reach the bot, a grade table or a published file
+#   scanner.indicators  sma / atr. Pure numpy/pandas; imports only
+#                       scanner.config (the INDICATOR_TV_SEED flag, audit item
+#                       6, 2026-12-02; checked transitively below), so it
+#                       cannot reach the bot, a grade table or a published file
 #   scanner.exchange_data  public exchange daily klines (2026-09-28, owner:
 #                       "Can't we use binance/bybit?"). Imports only stdlib,
 #                       pandas and config (checked transitively below), holds

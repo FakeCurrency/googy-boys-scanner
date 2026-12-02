@@ -176,7 +176,10 @@ def market_open(market_key: str, now: dt.datetime) -> bool:
     """Is `market_key` inside its delay-adjusted trading session at `now`?
 
     `now` must be timezone-aware in the market's own timezone. Crypto (session
-    None) is always open; stock markets are closed on weekends.
+    None) is always open; stock markets are closed on weekends and, with
+    config.VIVEK_BOT_HOLIDAY_GATE (audit B4, 2026-12-02; hc4-3 candidate), on
+    every date config.MARKET_HOLIDAYS lists for them (market-local date). Past
+    MARKET_HOLIDAYS_COVERED_THROUGH the table is silent: fail OPEN, one WARNING.
     """
     if not config.VIVEK_JOURNAL_MARKET_HOURS:
         return True
@@ -185,6 +188,17 @@ def market_open(market_key: str, now: dt.datetime) -> bool:
         return True                                  # 24/7 (crypto)
     if now.weekday() >= 5:
         return False                                 # weekend
+    if config.VIVEK_BOT_HOLIDAY_GATE:
+        iso = now.date().isoformat()
+        if iso > str(config.MARKET_HOLIDAYS_COVERED_THROUGH):
+            warned = market_open.__dict__.setdefault("holiday_table_warned", set())
+            if market_key not in warned:             # ONE warning per market per process
+                warned.add(market_key)
+                log.warning("market_open [%s]: %s is past the holiday table (covers to %s)"
+                            " - holidays NOT checked; extend config.MARKET_HOLIDAYS",
+                            market_key, iso, config.MARKET_HOLIDAYS_COVERED_THROUGH)
+        elif iso in (config.MARKET_HOLIDAYS.get(market_key) or {}):
+            return False                             # exchange holiday
     oh, om, ch, cm = sess
     delay = config.VIVEK_JOURNAL_FEED_DELAY_MIN
     open_min = oh * 60 + om + delay
@@ -361,18 +375,208 @@ def _mark(trade: dict, price: float, day: str, costs: tuple[float, float] | None
         gap = (pos["stop"] - price) if is_long else (price - pos["stop"])
         trade["stop_slip_r"] = round(gap / risk, 4)
     else:
-        for a in manage_position(pos, price):          # books TPs reached + moves SL
-            if a["action"] == "scale":
-                name = a["tp"].lower()
-                pct, px = a["book_pct"], pos[name]
-                trade["exits"].append({"reason": name, "price": px, "pct": pct, "date": day})
-                trade["gross_r"] = round(trade["gross_r"] + pct * _r_of(px, entry, risk, is_long), 4)
-                trade["booked_pct"] = round(trade["booked_pct"] + pct, 6)
-        trade["tp1_hit"], trade["tp2_hit"], trade["tp3_hit"] = pos["tp1_hit"], pos["tp2_hit"], pos["tp3_hit"]
-        trade["stop"] = pos["stop"]
-        # Derive the NET realized_r from accumulated gross R minus execution
-        # costs (the stop branch's _close_remaining does the same itself).
-        _apply_costs(trade, costs)
+        _book_targets(trade, pos, price, day, costs)
+
+
+def _book_targets(trade: dict, pos: dict, price: float, day: str,
+                  costs: tuple[float, float] | None) -> None:
+    """Book every TP `price` reached at its TP LEVEL (a resting limit) and move
+    the SL by the 5.0 rules (manage_position), then re-derive the net R.
+
+    `pos` is the management view `_mark` builds from `trade`. Shared by the
+    close mark (`_mark`) and the intrabar high (`_mark_intrabar`) so a target
+    is booked one way whichever print reached it.
+    """
+    is_long = trade["direction"] == "long"
+    entry, risk = trade["entry"], trade["risk"]
+    for a in manage_position(pos, price):              # books TPs reached + moves SL
+        if a["action"] == "scale":
+            name = a["tp"].lower()
+            pct, px = a["book_pct"], pos[name]
+            trade["exits"].append({"reason": name, "price": px, "pct": pct, "date": day})
+            trade["gross_r"] = round(trade["gross_r"] + pct * _r_of(px, entry, risk, is_long), 4)
+            trade["booked_pct"] = round(trade["booked_pct"] + pct, 6)
+    trade["tp1_hit"], trade["tp2_hit"], trade["tp3_hit"] = pos["tp1_hit"], pos["tp2_hit"], pos["tp3_hit"]
+    trade["stop"] = pos["stop"]
+    # Derive the NET realized_r from accumulated gross R minus execution
+    # costs (the stop branch's _close_remaining does the same itself).
+    _apply_costs(trade, costs)
+
+
+def _pos_view(trade: dict) -> dict:
+    """The management view of `trade` that manage_position mutates (as `_mark`)."""
+    return {"symbol": trade["symbol"], "direction": trade["direction"], "entry": trade["entry"],
+            "stop": trade["stop"], "tp1": trade["tp1"], "tp2": trade["tp2"],
+            "tp3": trade["tp3"], "scale": trade["scale"],
+            "tp1_hit": trade["tp1_hit"], "tp2_hit": trade["tp2_hit"], "tp3_hit": trade["tp3_hit"]}
+
+
+def _stop_exit_reason(trade: dict) -> str:
+    """A stop fill's trade-level verdict, exactly as `_mark` labels it."""
+    return "target" if trade.get("tp3_hit") else "trail" if trade.get("tp1_hit") else "stop"
+
+
+# ── Intrabar High/Low marks (audit item 3 / S1, 2026-12-02; hc4-3 candidate,
+#    owner approval required; config.VIVEK_BOT_INTRABAR_MARKS) ───────────────
+
+def _pos_px(v) -> float | None:
+    """`v` as a finite positive float, else None (NaN-safe: `not (x > 0)`)."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    if not (f > 0) or f == float("inf"):
+        return None
+    return f
+
+
+def intrabar_bar(frame, day: str) -> dict | None:
+    """The frame's LAST daily row as {open, high, low, close}, but only when it
+    is dated `day` (the market's own current date: a stock's forming session,
+    crypto's forming UTC day) and every price is finite, positive and
+    consistent (low <= open/close <= high). None otherwise -- then there are
+    no intrabar extremes to read this run and the close-only mark stands."""
+    try:
+        if frame is None or not len(frame):
+            return None
+        if frame.index[-1].date().isoformat() != str(day):
+            return None
+        row = frame.iloc[-1]
+        o, h, l, c = (_pos_px(row["Open"]), _pos_px(row["High"]),
+                      _pos_px(row["Low"]), _pos_px(row["Close"]))
+    except Exception:                                       # noqa: BLE001
+        return None
+    if None in (o, h, l, c) or not (l <= min(o, c) and max(o, c) <= h):
+        return None
+    return {"open": o, "high": h, "low": l, "close": c}
+
+
+def intrabar_prior_bar(frame, day: str, prior_day: str) -> dict | None:
+    """The frame's SECOND-TO-LAST daily row as {open, high, low, close}, but
+    only when the last row is dated `day` and this one `prior_day` (the date
+    `ohlc_seen` was last stamped for). That bar is COMPLETE by now, and the
+    part of it printed after the last in-session look (the ASX close to its
+    auction, NASDAQ's last hour after the last run, crypto's last ~40 minutes
+    of the UTC day) was never tested; its extremes beyond the seen ones are
+    what this exposes (audit S1 repair, 2026-12-02). None otherwise."""
+    try:
+        if frame is None or len(frame) < 2:
+            return None
+        if frame.index[-1].date().isoformat() != str(day):
+            return None
+        if frame.index[-2].date().isoformat() != str(prior_day):
+            return None
+        row = frame.iloc[-2]
+        o, h, l, c = (_pos_px(row["Open"]), _pos_px(row["High"]),
+                      _pos_px(row["Low"]), _pos_px(row["Close"]))
+    except Exception:                                       # noqa: BLE001
+        return None
+    if None in (o, h, l, c) or not (l <= min(o, c) and max(o, c) <= h):
+        return None
+    return {"open": o, "high": h, "low": l, "close": c}
+
+
+def init_ohlc_seen(trade: dict, frame, day: str) -> None:
+    """Stamp `ohlc_seen` at the FILL: the fill bar's extremes count as already
+    processed, so a print from BEFORE the fill (the entry day's earlier low)
+    can never stop the trade. With no bar for `day` the date is stamped with
+    no extremes: the next run on that date only initialises from its bar
+    (tests nothing), a later date starts afresh from its open."""
+    bar = intrabar_bar(frame, day)
+    if bar is None:
+        trade["ohlc_seen"] = {"date": str(day), "low": None, "high": None}
+    else:
+        trade["ohlc_seen"] = {"date": str(day), "low": round(bar["low"], 8),
+                              "high": round(bar["high"], 8)}
+
+
+def _mark_intrabar(trade: dict, bar: dict, day: str,
+                   costs: tuple[float, float] | None = None) -> str | None:
+    """Test `trade`'s stop and targets against the NEW extremes of today's bar
+    (audit S1). CAUSAL: `ohlc_seen` {date, low, high} holds the extremes of
+    `day`'s bar already processed (by an earlier run, or at the fill), and only
+    a low below seen.low / a high above seen.high is a print that happened
+    since -- so a TP booked at 11:10 is never undone at 12:10 by a low the bar
+    set BEFORE 11:10.
+
+    Order (deterministic and conservative; the replay's `_mark_bar` with the
+    house stop fill, rmodel.HOUSE_STOP_FILL):
+      0. no `ohlc_seen`, or one stamped for `day` without extremes (a row filled
+         before this rule, or a fill with no bar) -> initialise from the bar,
+         test nothing (pre-existing prints are never charged).
+      1. first look at a NEW date: the OPEN is the first print. At/through the
+         stop -> the stop fills at the OPEN (a gap; stop_slip_r records it).
+         At/through TP levels -> they book at their TP levels (resting limits)
+         and the stop moves; the open precedes every other print of the bar,
+         so the rest of the bar is then the increment below.
+      2. else a new adverse extreme (a long's low) at/through the stop -> the
+         stop fills AT the stop (stop_slip_r 0).
+      3. else a new favourable extreme (a long's high) at/through TP levels ->
+         book them at the TP levels and move the stop by the rules. The MOVED
+         stop is NOT re-tested against this increment's extremes: their order
+         is unknowable, and same-bar ambiguity resolves stop-first against the
+         stop that was live at the start of the increment (step 2).
+    The caller then runs the close mark (`_mark`) on anything still open.
+    MAE/MFE fold the processed extremes (a stop fill folds the fill, never a
+    print beyond it). Exit reasons are `_mark`'s (stop / trail / target);
+    `_close_remaining` is the one close writer. Returns "gap_stop",
+    "stop", "target", "init" or None (nothing new), for the log.
+    """
+    is_long = trade["direction"] == "long"
+    entry, risk = trade.get("entry"), trade.get("risk")
+    if not (_pos_px(risk) and _pos_px(entry)) or trade.get("status") != "open":
+        return None
+    trade.setdefault("gross_r", trade.get("realized_r", 0.0))
+    o, h, l = bar["open"], bar["high"], bar["low"]
+    seen = trade.get("ohlc_seen")
+    if (not isinstance(seen, dict) or (seen.get("date") == day
+                                       and (_pos_px(seen.get("low")) is None
+                                            or _pos_px(seen.get("high")) is None))):
+        trade["ohlc_seen"] = {"date": day, "low": round(l, 8), "high": round(h, 8)}
+        return "init"
+    adverse = (lambda px, lvl: px <= lvl) if is_long else (lambda px, lvl: px >= lvl)
+    event = None
+    if seen.get("date") != day:
+        # 1) a new date: the open is the first observation.
+        seen_lo = seen_hi = o
+        stop_at = trade["stop"]
+        if adverse(o, stop_at):
+            _close_remaining(trade, o, day, "stop", costs,
+                             exit_reason=_stop_exit_reason(trade))
+            gap = (stop_at - o) if is_long else (o - stop_at)
+            trade["stop_slip_r"] = round(gap / trade["risk"], 4)
+            trade["ohlc_seen"] = {"date": day, "low": round(l, 8), "high": round(h, 8)}
+            return "gap_stop"
+        _excursion(trade, o)
+        before = trade.get("booked_pct")
+        _book_targets(trade, _pos_view(trade), o, day, costs)
+        if trade.get("booked_pct") != before:
+            event = "target"
+    else:
+        seen_lo, seen_hi = float(seen["low"]), float(seen["high"])
+    new_lo = l if l < seen_lo else None
+    new_hi = h if h > seen_hi else None
+    new_adv, new_fav = (new_lo, new_hi) if is_long else (new_hi, new_lo)
+    trade["ohlc_seen"] = {"date": day, "low": round(min(seen_lo, l), 8),
+                          "high": round(max(seen_hi, h), 8)}
+    stop_at = trade["stop"]
+    if new_adv is not None and adverse(new_adv, stop_at):
+        # 2) the stop traded since the last look: a resting stop fills AT it.
+        _close_remaining(trade, float(stop_at), day, "stop", costs,
+                         exit_reason=_stop_exit_reason(trade))
+        trade["stop_slip_r"] = 0.0
+        return "stop"
+    if new_adv is not None:
+        _excursion(trade, new_adv)
+    if new_fav is not None:
+        _excursion(trade, new_fav)
+        before = trade.get("booked_pct")
+        # 3) targets the new high reached book at their levels; the moved stop
+        #    is NOT re-tested against this increment (stop-first, above).
+        _book_targets(trade, _pos_view(trade), new_fav, day, costs)
+        if trade.get("booked_pct") != before:
+            event = "target"
+    return event
 
 
 def _stats(trades: list[dict]) -> dict:

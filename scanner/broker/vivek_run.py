@@ -51,7 +51,8 @@ from zoneinfo import ZoneInfo
 from .. import config, output
 from . import vivek_bot, vivek_guard
 from ..vivek_journal import (_close_remaining, _current_price, _excursion, _mark,
-                             _snapshot, costs_for, market_open)
+                             _mark_intrabar, _snapshot, costs_for, init_ohlc_seen,
+                             intrabar_bar, intrabar_prior_bar, market_open)
 from ..journal_common import atomic_write
 
 log = logging.getLogger("vivek_run")
@@ -1015,6 +1016,11 @@ def _apply_split(pos: dict, ratio: float, day: str | None, ref: float,
     for e in pos.get("exits") or []:
         if isinstance(e, dict) and isinstance(e.get("price"), num):
             e["price"] = round(float(e["price"]) * k, 8)
+    seen = pos.get("ohlc_seen")                       # audit S1 state, if any
+    if isinstance(seen, dict):
+        for f in ("low", "high"):
+            if isinstance(seen.get(f), num) and not isinstance(seen.get(f), bool):
+                seen[f] = round(float(seen[f]) * k, 8)
     pos.setdefault("splits", []).append(
         {"date": day, "ratio": round(ratio, 6),
          "mark_before": round(ref, 8), "mark_after": round(price, 8)})
@@ -1430,6 +1436,90 @@ def _close_time_stop(pos: dict, price: float, day: str,
     """Close a stalled position at the observed price (exit_reason 'time') —
     the journal's one close writer (vivek_journal._close_remaining, #92)."""
     _close_remaining(pos, price, day, "time", costs)
+
+
+def _intrabar_mark(pos: dict, frame, price: float, market: str, day: str,
+                   now: dt.datetime, costs, mark_age_h) -> str | None:
+    """Run the intrabar High/Low test (vivek_journal._mark_intrabar; audit
+    item 3 / S1, 2026-12-02, config.VIVEK_BOT_INTRABAR_MARKS -- hc4-3
+    candidate, owner approval required) for one held position.
+
+    The caller has already gated on an in-session run and a close mark that
+    _mark_sanity ACCEPTED (`price`). Here: never off a frame the cache reused
+    (its extremes are a past observation), only off a bar dated the market's
+    own `day` (else nothing new is known: close-only stands), and never when
+    an extreme sits outside the mark-sanity band around the accepted close (a
+    bad tick must not stop a trade the close guard would have frozen; it is
+    left unseen and re-read next run). Logs what it did, ASCII only.
+
+    The PRIOR bar first (repair, 2026-12-02): on the first look at a new date,
+    when the frame's previous row is the date `ohlc_seen` was stamped for, that
+    now-complete bar's extremes beyond the seen ones (printed after the last
+    in-session look) run through steps 2-3 dated THAT date, before today's
+    open is tested -- the replay's whole-bar test. Fully unseen bars between
+    the two dates (a session with no accepted mark) are still not read: a
+    known gap, named in config. A prior-leg close is dated the prior date, so
+    it lands in that day's guard window (the weekly guard sees it; today's
+    daily window does not -- it is not today's loss).
+    """
+    from ..data import CACHE_REUSED     # deferred, as run_market's data imports
+    attrs = getattr(frame, "attrs", None) or {}
+    if attrs.get(CACHE_REUSED):
+        return None                     # the reuse tag itself, whatever its stamp says
+    try:
+        if mark_age_h(frame, now) > 0:  # fallback (an age with no tag)
+            return None
+    except Exception:                                       # noqa: BLE001
+        return None
+    bar = intrabar_bar(frame, day)
+    if bar is None:
+        return None
+    limit = float((config.VIVEK_MARK_SANITY_PCT or {}).get(market, 0.0) or 0.0)
+
+    def _outside(b: dict) -> bool:
+        return limit > 0 and (b["low"] < price * (1.0 - limit)
+                              or b["high"] > price * (1.0 + limit))
+
+    if _outside(bar):
+        log.warning("vivek_run [%s]: %s intrabar range %.6g-%.6g is outside the "
+                    "%.0f%% sanity band around the accepted mark %.6g - extremes "
+                    "NOT used this run", market, pos.get("symbol"), bar["low"],
+                    bar["high"], limit * 100, price)
+        return None
+    seen = pos.get("ohlc_seen")
+    if (isinstance(seen, dict) and seen.get("date") and str(seen.get("date")) != str(day)
+            and seen.get("low") is not None and seen.get("high") is not None):
+        prior_day = str(seen["date"])
+        prior = intrabar_prior_bar(frame, day, prior_day)
+        if prior is not None and _outside(prior):
+            log.warning("vivek_run [%s]: %s prior bar %s range %.6g-%.6g is outside "
+                        "the sanity band - its unseen remainder NOT used",
+                        market, pos.get("symbol"), prior_day, prior["low"], prior["high"])
+            prior = None
+        if prior is not None:
+            ev0 = _mark_intrabar(pos, prior, prior_day, costs)
+            if ev0 in ("gap_stop", "stop"):
+                log.info("vivek_run [%s]: INTRABAR STOP %s on the rest of %s's bar - "
+                         "%s filled @ %g (%+.2fR)", market, pos.get("symbol"), prior_day,
+                         pos.get("exit_reason"), pos.get("exit_price") or 0,
+                         pos.get("realized_r") or 0)
+                return ev0
+            if ev0 == "target":
+                log.info("vivek_run [%s]: INTRABAR target %s on the rest of %s's bar - "
+                         "booked to %.0f%%, stop now %g", market, pos.get("symbol"),
+                         prior_day, 100 * float(pos.get("booked_pct") or 0),
+                         pos.get("stop") or 0)
+    event = _mark_intrabar(pos, bar, day, costs)
+    if event in ("gap_stop", "stop"):
+        log.info("vivek_run [%s]: INTRABAR %s %s - %s filled @ %g (%+.2fR)",
+                 market, "GAP-STOP" if event == "gap_stop" else "STOP",
+                 pos.get("symbol"), pos.get("exit_reason"), pos.get("exit_price") or 0,
+                 pos.get("realized_r") or 0)
+    elif event == "target":
+        log.info("vivek_run [%s]: INTRABAR target %s - booked to %.0f%%, stop now %g",
+                 market, pos.get("symbol"), 100 * float(pos.get("booked_pct") or 0),
+                 pos.get("stop") or 0)
+    return event
 
 
 def _held_days(pos: dict, day: str) -> int | None:
@@ -2078,7 +2168,17 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         if price is not None:
             price = _mark_sanity(pos, price, market, session_open=is_open,
                                  frame=frames.get(yf_map.get(pos["symbol"])), day=day)
-        if price is not None:
+        intrabar_first = bool(config.VIVEK_BOT_INTRABAR_MARKS and is_open
+                              and price is not None)
+        if intrabar_first:
+            # Audit S1 (hc4-3 candidate): the bar's NEW High/Low first --
+            # only an ACCEPTED mark, in session, off a fresh frame. BEFORE the
+            # close folds into MAE/MFE: a trade the intrabar test closes was
+            # out before the close printed, so the close (a print after the
+            # exit) must not reach its MAE/MFE (repair, 2026-12-02).
+            _intrabar_mark(pos, frames.get(yf_map.get(pos["symbol"])), price,
+                           market, day, now, costs, mark_age_h)
+        if price is not None and pos.get("status") != "closed":
             # An ACCEPTED mark is a price the book used -- it becomes last_mark,
             # unreal_r and tomorrow's guard reference -- so it belongs in
             # MAE/MFE whether or not the session is open (REFINE200 #144).
@@ -2086,7 +2186,8 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         if price is not None and market == "crypto":
             _stamp_identity(pos, frames.get(yf_map.get(pos["symbol"])), src, anchor_of)
         if is_open and price is not None:
-            _mark(pos, price, day, costs)
+            if pos.get("status") != "closed":
+                _mark(pos, price, day, costs)
             # Day-14 stamp (hc4-2 item 4) -- REPORT ONLY, before any exit below.
             _stamp_d14(pos, price, day)
             # Time stop: hasn't reached TP1 after MAX_HOLD_DAYS → it's going
@@ -2401,6 +2502,10 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                 if market == "crypto":
                     _stamp_identity(pos, frames.get(yf_map.get(sym)),
                                     venue_of(frames, yf_map.get(sym)), anchor_of)
+                if config.VIVEK_BOT_INTRABAR_MARKS:
+                    # Audit S1: the fill bar's extremes are already "seen" --
+                    # a pre-fill print can never stop the trade.
+                    init_ohlc_seen(pos, frames.get(yf_map.get(sym)), day)
                 # guard against a duplicate already in the persistent book
                 if any(p["symbol"] == sym and p.get("market") == market for p in book["open"]):
                     skipped_now.add(str(sym).upper())

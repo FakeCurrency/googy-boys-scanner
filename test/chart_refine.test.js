@@ -824,6 +824,39 @@ test("the indicator file is pure: it runs with no DOM and no network", () => {
   assert.ok(Array.isArray(I.momentumCrosses(bars, null)));
 });
 
+// Audit item 6 (2026-12-02): ONE SMA-seeded EMA (Pine ta.ema) and ONE Pine RMA
+// for ATR/RSI. The fixture's values are Pine-reference loops (not TV exports), the
+// same file tests/test_audit_indicator_tv_seed.py pins the Python kernel to.
+test("audit 6: emaArr/atrArr are the Pine-seeded kernels and match the TV fixture", () => {
+  const win = {};
+  new Function("window", IND)(win);
+  const I = win.ChartIndicators;
+  const FX = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "indicator_tv_seed_cases.json"), "utf8"));
+  const bars = FX.bars.map(([o, h, l, c], i) => ({ time: i, open: o, high: h, low: l, close: c }));
+  const cl = bars.map((b) => b.close), hi = bars.map((b) => b.high), lo = bars.map((b) => b.low);
+  const near = (got, want, what) => want.forEach((w, i) => {
+    if (w === null) assert.ok(!Number.isFinite(got[i]), `${what}[${i}] is NaN before the seed`);
+    else assert.ok(Math.abs(got[i] - w) < 1e-10, `${what}[${i}] ${got[i]} != ${w}`);
+  });
+  near(I.emaPine(cl, 10), FX.ema10, "emaPine");
+  near(I.emaArr(cl, 10), FX.ema10, "emaArr");
+  near(I.atrPine(bars, 14), FX.atr14, "atrPine");
+  near(I.atrArr(hi, lo, cl, 14), FX.atr14, "atrArr");
+  near(I.rsiPine(cl, 14), FX.rsi14, "rsiPine");
+  const seed = cl.slice(0, 10).reduce((a, b) => a + b, 0) / 10;
+  assert.ok(Math.abs(I.emaArr(cl, 10)[9] - seed) < 1e-12, "the EMA seed is the SMA of the first 10");
+  // one kernel: the RMA is the EMA body with Wilder's alpha
+  assert.match(IND, /function rmaPine\(vals, period\) \{\s*return emaPine\(vals, period, 1 \/ Math\.floor\(period\)\);/);
+  assert.ok(!/p = i === 0 \? s\[i\]|pv = i === 0 \? tr\[i\]/.test(IND), "the first-value seeds are gone");
+  // null-safe: a null close is a hole, never a 0
+  const holed = cl.slice(); holed[20] = null;
+  const e = I.emaPine(holed, 10);
+  assert.ok(!Number.isFinite(e[20]) && e[21] === holed[21], "the hole is NaN and the next bar restarts");
+  assert.ok(e.slice(9, 20).every(Number.isFinite));
+  const r = I.rsiPine(holed, 14);
+  assert.ok(!Number.isFinite(r[20]) && !Number.isFinite(r[21]), "no RSI reading across a hole");
+});
+
 /* ═══════════════ UI100 #79-#88 (2026-10-20): the chart page, calmer ═══════════ */
 suite("UI100 #79-#88 the chart page from a phone and a PC");
 

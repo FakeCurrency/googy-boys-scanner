@@ -15,14 +15,35 @@ from __future__ import annotations
 import datetime as dt
 
 
-def time_stop_due(pos: dict, max_hold: int) -> dt.date | None:
+def _holidays_of(market, holidays) -> frozenset:
+    """The ISO dates a stock market is shut on, for the roll below. `holidays`
+    is a {market: {iso: name}} table (as config.MARKET_HOLIDAYS / bot_rules.json
+    `market_holidays`); None reads config -- and only when
+    VIVEK_BOT_HOLIDAY_GATE is on (audit B4, 2026-12-02; hc4-3 candidate): off,
+    no holiday is modelled, exactly as before. scanner.config is stdlib-only
+    (scripts/decision_pack.py and the digest already import it bare)."""
+    if holidays is None:
+        try:
+            from scanner import config
+        except ImportError:                        # pragma: no cover - always importable
+            return frozenset()
+        if not getattr(config, "VIVEK_BOT_HOLIDAY_GATE", False):
+            return frozenset()
+        holidays = config.MARKET_HOLIDAYS
+    return frozenset((holidays or {}).get(market) or ())
+
+
+def time_stop_due(pos: dict, max_hold: int, holidays: dict | None = None) -> dt.date | None:
     """The day a position's pre-TP1 time stop falls due, as the engine applies
     it (vivek_run.run_market): the first in-session run whose market date is
     MORE than `max_hold` calendar days after entry -- day max_hold + 1 -- and
-    on a stock market the Monday when that day is a weekend (holidays are not
-    modelled: "on or after"). journal.js timeStopOf is the browser's copy.
-    None past TP1 (a runner is exempt), with the rule off, or no entry date.
-    Display only: nothing decides on it."""
+    on a stock market the Monday when that day is a weekend. With
+    config.VIVEK_BOT_HOLIDAY_GATE on, market_open() is False on a
+    MARKET_HOLIDAYS date too, so the day also rolls off a holiday (and any
+    weekend after it); off, holidays are not modelled ("on or after").
+    journal.js timeStopOf is the browser's copy. None past TP1 (a runner is
+    exempt), with the rule off, or no entry date. Display only: nothing
+    decides on it."""
     if not max_hold > 0 or pos.get("tp1_hit"):
         return None
     try:
@@ -31,4 +52,8 @@ def time_stop_due(pos: dict, max_hold: int) -> dt.date | None:
         return None
     if pos.get("market") != "crypto" and due.weekday() >= 5:
         due += dt.timedelta(days=7 - due.weekday())
+    if pos.get("market") != "crypto":
+        shut = _holidays_of(pos.get("market"), holidays)
+        while shut and (due.weekday() >= 5 or due.isoformat() in shut):
+            due += dt.timedelta(days=1)
     return due

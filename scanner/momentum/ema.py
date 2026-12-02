@@ -13,6 +13,12 @@ its 200-EMA would then score 3 here and 2 on the owner's chart.
 So the lens carries its own maths, end to end, for Pine parity and because a
 self-contained package is one that can be deleted in one commit.
 
+UPDATE 2026-12-02 (audit item 6): the KERNELS (the recursive average, ta.tr,
+the ta.rsi arithmetic) now live in scanner/indicators.py, moved there
+verbatim, and this module delegates to them; scanner/indicators.py's own
+ema/rsi/atr use the same kernels when config.INDICATOR_TV_SEED is on. The
+public API below, its `seed` option and its Pine parity are unchanged.
+
 # PORTED VERBATIM from tradingview/scanner-spec/reference/vivek50_screen.py.
 # The function bodies below were EXTRACTED, not retyped: a hand-transcription
 # of trading maths drifts silently, and `tests/test_momentum_screen.py` proves
@@ -37,6 +43,15 @@ import pandas as pd
 
 from . import config
 from .config import MomentumConfig  # noqa: F401  (re-exported for the ports)
+
+# ONE KERNEL (audit item 6, 2026-12-02): the recursive average, the true range
+# and the RSI arithmetic below were MOVED VERBATIM to scanner/indicators.py,
+# which the VIVEK engine, Specs and Ignition read too, so the house has one
+# implementation of each. This module keeps its public API and its `seed`
+# option and delegates; tests/test_momentum_screen.py still proves the result
+# bit-identical to the Pine reference. scanner.indicators imports only
+# scanner.config, so the lens fences are unchanged in substance.
+from scanner import indicators as _kernels
 
 __all__ = [
     "wilder_rma", "sma_pine", "ema_pine", "ma_pine", "rsi_wilder",
@@ -77,70 +92,11 @@ def _nan_safe(op: np.ndarray) -> np.ndarray:
     return np.asarray(op, dtype=bool)
 
 
-def _first_valid(v: np.ndarray) -> int:
-    """Index of the first non-NaN element, or -1."""
-    ok = np.flatnonzero(~np.isnan(v))
-    return int(ok[0]) if ok.size else -1
+_first_valid = _kernels._first_valid
 
-
-def _recursive_ma(v: np.ndarray, period: int, alpha: float, seed: str) -> np.ndarray:
-    """Shared engine for ta.ema / ta.rma.
-
-    Pine seeds both with the SMA of the first `period` values of the source,
-    counting from the source's first non-na bar, and returns na before that.
-    `seed="first"` reproduces pandas' ewm(adjust=False) instead: seed on the
-    first value, no warm-up NaNs. See KNOWN LIMITS.
-
-    An interior NaN (a bar with no price) does NOT poison what follows: the
-    output is NaN on that bar only, and the first clean bar after it RESTARTS
-    the average at its own raw value (no new warm-up, no carry of the
-    pre-gap value). So right after a hole the "EMA" equals that bar's close,
-    which can fabricate a fast/slow cross on a direct caller (audit S10).
-    prepare_frame() drops such bars before anything is computed, so the
-    Momentum screen never feeds this function a hole; any new caller must do
-    the same.
-    """
-    n = v.size
-    out = np.full(n, np.nan, dtype="float64")
-    if period < 1 or n == 0:
-        return out
-    f = _first_valid(v)
-    if f < 0:
-        return out
-    if seed == "first":
-        start = f
-        prev = v[f]
-        out[f] = prev
-    else:
-        if n - f < period:
-            return out
-        start = f + period - 1
-        window = v[f:f + period]
-        if np.isnan(window).any():
-            # A NaN inside the seed window: walk forward to the first clean one.
-            for s in range(f, n - period + 1):
-                w = v[s:s + period]
-                if not np.isnan(w).any():
-                    start = s + period - 1
-                    window = w
-                    break
-            else:
-                return out
-        prev = float(window.mean())
-        out[start] = prev
-    for i in range(start + 1, n):
-        x = v[i]
-        if np.isnan(x):
-            prev = np.nan
-            out[i] = np.nan
-            continue
-        if np.isnan(prev):
-            prev = x
-            out[i] = x
-            continue
-        prev = alpha * x + (1.0 - alpha) * prev
-        out[i] = prev
-    return out
+# The shared engine for ta.ema / ta.rma (its docstring travels with it:
+# `_recursive_ma.__doc__` documents the interior-NaN restart, audit S10).
+_recursive_ma = _kernels.recursive_ma
 
 
 # ---------------------------------------------------------------------------
@@ -224,23 +180,7 @@ def rsi_wilder(close: Any, period: int = 14, seed: Optional[str] = None) -> pd.S
     """
     v = _vals(close)
     period = int(period)
-    change = np.full(v.size, np.nan, dtype="float64")
-    if v.size > 1:
-        change[1:] = v[1:] - v[:-1]
-    up = np.where(np.isnan(change), np.nan, np.maximum(change, 0.0))
-    dn = np.where(np.isnan(change), np.nan, np.maximum(-change, 0.0))
-    ru = _recursive_ma(up, period, 1.0 / period, seed or config.DEFAULTS.rma_seed)
-    rd = _recursive_ma(dn, period, 1.0 / period, seed or config.DEFAULTS.rma_seed)
-    out = np.full(v.size, np.nan, dtype="float64")
-    live = ~np.isnan(ru) & ~np.isnan(rd)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        rs = np.where(live & (rd != 0.0), ru / np.where(rd == 0.0, np.nan, rd), np.nan)
-        generic = 100.0 - 100.0 / (1.0 + rs)
-    both_zero = live & (rd == 0.0) & (ru == 0.0)   # 0 / 0 -> NaN, see above
-    out = np.where(both_zero, np.nan,
-                   np.where(live & (rd == 0.0), 100.0,
-                            np.where(live & (ru == 0.0), 0.0,
-                                     np.where(live, generic, np.nan))))
+    out = _kernels.rsi_values(v, period, seed or config.DEFAULTS.rma_seed)
     return _out(out, close, "rsi%d" % period)
 
 
@@ -251,17 +191,7 @@ def true_range(df: pd.DataFrame) -> pd.Series:
     (where close[1] is na) simply high - low, which is what the `true`
     argument means.
     """
-    h = _vals(df["high"])
-    l = _vals(df["low"])
-    c = _vals(df["close"])
-    prev = np.full(c.size, np.nan, dtype="float64")
-    if c.size > 1:
-        prev[1:] = c[:-1]
-    hl = h - l
-    with np.errstate(invalid="ignore"):
-        a = np.abs(h - prev)
-        b = np.abs(l - prev)
-    tr = np.where(np.isnan(prev), hl, np.maximum(hl, np.maximum(a, b)))
+    tr = _kernels.true_range_values(_vals(df["high"]), _vals(df["low"]), _vals(df["close"]))
     return _out(tr, df, "tr")
 
 

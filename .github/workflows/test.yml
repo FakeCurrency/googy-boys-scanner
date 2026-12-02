@@ -380,6 +380,10 @@ jobs:
       - name: AUD/USD reader and FX captions (audit S5 ruling 2026-12-02)
         if: success() || failure()
         run: node test/fx.test.js
+      # Audit 2026-12-02 Phase 2 (hc4-3 candidates): 1W/3D forming vs confirmed chip.
+      - name: 1W/3D bar-complete chip (audit 2026-12-02 Phase 2)
+        if: success() || failure()
+        run: node test/audit_bar_complete.test.js
 
   # Browser-level smoke (UI backlog #8, 2026-07-22): serves public/ and walks
   # the daily flows — deck paint, pill filtering, row expand + ladder, sort

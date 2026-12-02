@@ -87,9 +87,15 @@ PHASEMAP = ROOT / "phasemap"
 #                       5.0 R. It is PURE and imports nothing from the repo --
 #                       tests/test_rmodel.py pins that -- so it cannot reach
 #                       the bot, a grade table or a published file.
+#   scanner.indicators  (2026-12-02, audit item 6) the ONE canonical Pine
+#                       ta.ema/ta.rma/ta.tr/ta.rsi kernel, moved there verbatim
+#                       from ema.py so the house has one implementation. It
+#                       imports only scanner.config (pinned below), so it
+#                       cannot reach the bot, a grade table or a published file.
 ALLOWED_SCANNER_IMPORTS = frozenset({
     "scanner.config", "scanner.data", "scanner.output",
     "scanner.universe", "scanner.scanerrors", "scanner.rmodel",
+    "scanner.indicators",
 })
 
 # The lens's own module path / config prefix / artefact names -- the tokens

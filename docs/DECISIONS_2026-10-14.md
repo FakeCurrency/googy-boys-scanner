@@ -1351,3 +1351,54 @@ resting stop), **0.0345R per slot-month** (0.0627 at a resting stop).
 *Regenerate the live-book figures with `python scripts/decision_pack.py`. It
 is read-only and stdlib-only, and `tests/test_decision_pack.py` checks that the
 register above matches its frozen thresholds.*
+
+---
+
+## hc4-3 candidates from the 2026-12-02 audit
+
+*Written Wed 2 Dec 2026 on the branch `next-cycle/engine-accuracy-pack`.
+Nothing here is live: the branch is a proposal for the cycle after hc4-2 and
+is not merged mid-cycle. The register lines above (PR-0 to PR-16) are
+unchanged.*
+
+Every change sits behind its own switch in `scanner/config.py` (the blocks
+headed "Audit 2026-12-02"), each set **True on this branch**. Set to False,
+each switch restores today's trading behaviour (signals, fills, marks; each
+has its own flag-off test). One display exception: with
+`VIVEK_HTF_COMPLETED_BINS` False, 1W/3D plans still carry a report-only
+`bar_complete` field and the deck still shows its "Forming candle" /
+"Confirmed close" chip. The diff tool's golden test pins the all-off REPLAY
+engine (signals + book) to the pre-pack code; it does not cover the live scan's
+forming-bar path, `market_open`, the bot's intrabar marks or publish output --
+those rest on each switch's own test. So each item can be approved, or left
+out, on its own.
+
+| Switch | Default on this branch | What it changes | Audit ID | Relates to |
+|---|---|---|---|---|
+| `VIVEK_HTF_COMPLETED_BINS` | True | 1W and 3D plans (level, trigger, SL/TPs) drop a still-forming final weekly / 3-day bin, so 1W/3D triggers arm on completed candles only. Completion is read from the bars, not the clock, so the live scan and the replay agree. Scoring levels are untouched. | item 5 / B1 | PR-5 (#137/#153); the 1W-reclaim and 3D-reclaim cells (PR-1, PR-10, PR-12) |
+| `VIVEK_BREAK_FRESH_PIVOT` | True | A "break" arms only on the FIRST close beyond the latest confirmed pivot; a pivot already closed through cannot re-arm weeks later with a stale entry. | item 4 / B3 | The break cells (PR-11 1W break, PR-13 1D break); #152 (break R:R re-checked at the fill) |
+| `VIVEK_BOT_INTRABAR_MARKS` | True | The paper bot tests stops and targets against each run's NEW High/Low of today's bar (`ohlc_seen`), stop-first, as the replay does: a gap through the stop fills at the open, a traded stop fills at the stop, targets book at their levels. The close mark, loss guard, day_marks and time stop are unchanged. | item 3 / S1 | #146 (house stop fill), the "stop fills past the stop" readout, live-vs-replay; it changes how live R is measured, so hc4-3 R is not like-for-like with hc4-1/hc4-2 R |
+| `INDICATOR_TV_SEED` | True | ATR, RSI and EMA in `scanner/indicators.py` are seeded TradingView's way (simple average of the first N values, blank before), not on the first value. Moves the first few dozen bars of every series; from bar ~300 on the difference is below 1e-9. Ignition's ruleset version follows it (1.0.0 -> 1.1.0). | item 6 / S4 | No PR line; PR-8 (Ignition forward bucket: a ruleset bump splits its forward record) |
+| `VIVEK_FORMING_UNTIL_BAR_FINAL` | True | "Is today's daily bar still forming?" in the VIVEK scan and the bot reads BAR_FINAL (ASX 16:40 Sydney, NASDAQ 16:30 New York) instead of the 16:00 bell, so a 16:00-16:40 scan never grades, triggers or fills on a pre-auction print. | B2 | The "ASX close is 16:40" ruling and the BAR_FINAL table; no PR line |
+| `VIVEK_BOT_HOLIDAY_GATE` | True | `market_open` is False on a MARKET_HOLIDAYS date, so no fill, mark, stop or time stop happens at a stale close on a shut market; the time-stop day rolls off a holiday as it does off a weekend. Past the table's end it fails open with one warning. | B4 | NEXT100 #4 (the holiday table, report only until now); the decision pack's holiday time-stop flag |
+
+**The measured effect** is in `DECISION_PACK_DIFF.md` at the repo root,
+written by `python scripts/decision_pack_diff.py` (offline, read-only): the
+same committed ASX bars run with every switch off (today) and every switch on
+-- armed signals per cell and trigger, the replay book's trades and R, the
+pack's trades re-marked close-only vs intrabar, the indicator-seeding
+differences, and why B2/B4 cannot show in daily bars. ASX only,
+survivor-biased, adjusted prices, no significance test: it says what moves,
+not whether to approve. (A 40-name run takes about 3 minutes on 4 cores; the
+default 150 names about 12.)
+
+**Deferred audit items** (not implemented; candidates for a later pack):
+
+- **B5** -- `data._frame_age_days` returns 0 ("fresh") on any error; make an unknown age fail closed.
+- **B6** -- a corrupt `data/sector_map.json` silently loads as `{}`, which lifts the sector cap for new NASDAQ rows; fail loudly and never save over it.
+- **B8** -- the break rule's 20-bar average volume includes the trigger bar itself (about 1.54x the other 19, not 1.5x); exclude it as Specs does. Moves the 1W/1D break cells.
+- **B9** -- `size_position` and the journal primitives still use `<= 0` guards; rewrite as `not (x > 0)` (defence in depth, no live trigger found).
+- **S2** -- a weekly average on fewer than 200 weeks still scores "WEEKLY 200 SMA" (+4); flag or discount the proxy on the scoring level.
+- **S3** -- "CLEAN REACTION" (+2) is nearly implied by "AT THE LEVEL"; give it a real rejection or follow-through test. Moves grades at the A+ cutoff.
+- **Audit H4** -- engine thresholds hard-coded in `vivek.py` (ATR floor, TP spacing, 20-bar volume window, 60-bar reaction scan, structure weights, score points); move them to config so a replay sweep can reach them. (Not the pack's H4 above.)
+- **Audit H6** -- Specs grade thresholds hard-coded in `spec.py`; move them to config.

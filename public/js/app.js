@@ -1045,6 +1045,19 @@
     const bars = w > 0 ? ` · ${Math.round(w)} bars` : "";
     return `<span class="rbadge proxywarn" title="Not enough history for a true 200-bar SMA: the level was measured on ${w > 0 ? Math.round(w) : "fewer than 200"} bars">SMA proxy${bars}</span>`;
   }
+  // Audit 2026-12-02 B1/PR-5: an honest label on a 1W / 3D headline plan --
+  // was its trigger candle complete? Display only; the scan publishes
+  // plans[tf].bar_complete and nothing here gates on it.
+  function barCompleteChip(r) {
+    const tf = r && r.headline_tf;
+    if (tf !== "1W" && tf !== "3D") return "";
+    const p = (r.plans || {})[tf] || {};
+    if (p.bar_complete === true)
+      return `<span class="vk-tf-chip" title="The ${esc(tf)} trigger candle had closed when this plan was built">Confirmed close</span>`;
+    if (p.bar_complete === false)
+      return `<span class="vk-tf-chip" style="color:var(--warn-ink)" title="The ${esc(tf)} candle this plan reads was still forming at scan time: the trigger can undo itself before the candle closes">Forming candle</span>`;
+    return "";
+  }
   function vkBadges(r) {
     const out = [];
     // Multi-lens confluence (dog-balls mode): another lens has an ACTIVE
@@ -1882,6 +1895,7 @@
           <span class="vk-tf-chip">${tfTxt}${r.confluence ? " · W+H4 confluence" : ""}</span>
           ${r.headline_tf && r.headline_tf !== "1D"
             ? `<span class="vk-tf-chip" title="Entry/SL/TP and R:R shown are the ${esc(r.headline_tf)} plan — the timeframe the trigger armed on (and the one the bot trades)">${esc(r.headline_tf)} PLAN</span>` : ""}
+          ${barCompleteChip(r)}
           ${tfDotsText(r) ? `<span class="vk-tf-chip vk-tf-states" title="Plan state on each timeframe (the row's three dots)">${esc(tfDotsText(r))}</span>` : ""}
           ${convictionCells(r).map((cell) => {
             // Owner item 10 (2026-11-02): each bot cell this row fires, with

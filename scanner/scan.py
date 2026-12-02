@@ -214,7 +214,20 @@ def _load_prev_grades(out_root: str | None, market_key: str) -> dict:
 def _bar_is_forming(market_key: str, last_date, now: dt.datetime) -> bool:
     """Is the trailing daily bar still forming (the current session's incomplete
     bar)? True only when the last bar is TODAY in the market tz and today's session
-    has not yet closed; crypto (no session) forms until UTC midnight (all day)."""
+    has not yet closed; crypto (no session) forms until UTC midnight (all day).
+
+    With config.VIVEK_FORMING_UNTIL_BAR_FINAL (audit B2, 2026-12-02; hc4-3
+    candidate) a stock bar forms until its BAR_FINAL (ASX 16:40 Sydney, NASDAQ
+    16:30 New York: the closing auction plus the delayed feed), read in the
+    market's own timezone, not until the 16:00 bell. Off = the old bell test."""
+    if config.VIVEK_FORMING_UNTIL_BAR_FINAL:
+        final = config.BAR_FINAL.get(market_key)
+        if final:
+            tz_name, fh, fm = final
+            local = now.astimezone(ZoneInfo(tz_name)) if now.tzinfo else now
+            if last_date != local.date():
+                return False               # a prior, completed day's bar
+            return (local.hour * 60 + local.minute) < (fh * 60 + fm)
     if last_date != now.date():
         return False                       # a prior, completed day's bar
     sess = config.VIVEK_JOURNAL_SESSION.get(market_key)

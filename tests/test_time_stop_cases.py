@@ -91,12 +91,23 @@ def test_the_table_covers_every_edge_of_the_rule():
                for c, r in RUNS), "no run whose market date differs from the UTC date"
 
 
+def _gate_for(case, monkeypatch):
+    """Audit B4 (2026-12-02, hc4-3 candidate): a case that lists `holidays`
+    states the engine WITH config.VIVEK_BOT_HOLIDAY_GATE on, so it sets the
+    gate itself -- the table stays green whichever way the shipped switch is
+    set (the owner can approve B2 without B4). A case with no holidays is the
+    same either way and runs under the shipped setting."""
+    if case.get("holidays"):
+        monkeypatch.setattr(config, "VIVEK_BOT_HOLIDAY_GATE", True)
+
+
 @pytest.mark.parametrize("case,run", RUNS, ids=RUN_IDS)
-def test_each_run_states_its_own_markets_facts(case, run):
+def test_each_run_states_its_own_markets_facts(case, run, monkeypatch):
     """The table cannot carry a claim its market contradicts: the offset in
     `at` is the market's clock at that instant, `session` is market_open
     there, `held` is the engine's day count, and `closes` is exactly "in
     session and on or after the due day"."""
+    _gate_for(case, monkeypatch)
     at, local = dt.datetime.fromisoformat(run["at"]), _local(case, run)
     assert at.utcoffset() == local.utcoffset(), f"{run['at']} is not {case['market']}'s own clock"
     assert market_open(case["market"], local) is run["session"]
@@ -108,9 +119,29 @@ def test_each_run_states_its_own_markets_facts(case, run):
 # -- the Python definition ---------------------------------------------------------
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
-def test_time_stop_due_names_the_tables_day(case):
+def test_time_stop_due_names_the_tables_day(case, monkeypatch):
     pos = {"market": case["market"], "entry_date": case["entry_date"], "tp1_hit": case["tp1_hit"]}
-    assert time_stop_due(pos, case["max_hold"]) == _due(case)
+    hol = {case["market"]: {d: "" for d in case["holidays"]}} if case.get("holidays") else None
+    assert time_stop_due(pos, case["max_hold"], hol) == _due(case)
+    _gate_for(case, monkeypatch)
+    assert time_stop_due(pos, case["max_hold"]) == _due(case)       # read off config
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
+def test_a_cases_holidays_are_real_and_all_it_needs(case):
+    """Audit B4: the JS reader is handed only a case's own `holidays`, so each
+    must be a real config.MARKET_HOLIDAYS date and the list must give the same
+    day as the whole table (the shipped gate)."""
+    hol = case.get("holidays") or []
+    assert set(hol) <= set(config.MARKET_HOLIDAYS.get(case["market"]) or {})
+    pos = {"market": case["market"], "entry_date": case["entry_date"], "tp1_hit": case["tp1_hit"]}
+    own = time_stop_due(pos, case["max_hold"], {case["market"]: {d: "" for d in hol}})
+    assert own == time_stop_due(pos, case["max_hold"], config.MARKET_HOLIDAYS)
+
+
+def test_the_table_has_a_holiday_roll_per_stock_market():
+    for m in ("asx", "nasdaq"):
+        assert any(c["market"] == m and c.get("holidays") and c["due"] for c in CASES), m
 
 
 # -- the engine ----------------------------------------------------------------------
@@ -137,6 +168,7 @@ def _held_row(case, symbol):
 @pytest.mark.parametrize("case,run", RUNS, ids=RUN_IDS)
 def test_run_market_closes_on_exactly_the_tables_run(case, run, tmp_path, monkeypatch):
     _enable(monkeypatch, tmp_path)
+    _gate_for(case, monkeypatch)
     monkeypatch.setattr(config, "VIVEK_BOT_MAX_HOLD_DAYS", case["max_hold"])
     market, sym = case["market"], "TSC"
     pos = _held_row(case, sym)
@@ -167,3 +199,32 @@ def test_run_market_closes_on_exactly_the_tables_run(case, run, tmp_path, monkey
         (row,) = open_now
         assert row["status"] == "open" and "exit_reason" not in row
         assert [t["symbol"] for t in saved["open"]] == [sym] and saved["closed"] == []
+
+
+HOLIDAY_CASES = [c for c in CASES if c.get("holidays") and c["due"]]
+
+
+@pytest.mark.parametrize("case", HOLIDAY_CASES, ids=[c["name"] for c in HOLIDAY_CASES])
+def test_with_the_holiday_gate_off_a_holiday_case_closes_on_the_holiday_itself(case, tmp_path,
+                                                                                monkeypatch):
+    """Audit B4 left out (VIVEK_BOT_HOLIDAY_GATE False): the old engine. The
+    first listed holiday on or after day max_hold + 1 (weekend-rolled) is an
+    in-session day to market_open, and run_market books the time stop there."""
+    monkeypatch.setattr(config, "VIVEK_BOT_HOLIDAY_GATE", False)
+    pos = {"market": case["market"], "entry_date": case["entry_date"], "tp1_hit": case["tp1_hit"]}
+    old_due = time_stop_due(pos, case["max_hold"])
+    assert old_due < _due(case) and old_due.isoformat() in case["holidays"]
+    (run,) = [r for r in case["runs"] if r["at"][:10] == old_due.isoformat()]
+    assert run["session"] is False                      # the gate's answer, per the table
+    now = _local(case, run)
+    assert market_open(case["market"], now) is True     # the old answer
+
+    _enable(monkeypatch, tmp_path)
+    monkeypatch.setattr(config, "VIVEK_BOT_MAX_HOLD_DAYS", case["max_hold"])
+    market, sym = case["market"], "TSC"
+    _write_market_book(tmp_path, market, open_=[_held_row(case, sym)])
+    yf = sym + config.MARKETS[market].suffix
+    bk = vr.run_market(market, [], {yf: _frame(now.date(), PRICE)}, [{"symbol": sym, "yf": yf}],
+                       now=now)
+    (row,) = [t for t in bk["closed"] if t["symbol"] == sym]
+    assert row["exit_reason"] == "time" and row["exit_date"] == old_due.isoformat()

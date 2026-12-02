@@ -42,6 +42,7 @@ const ctx = vm.createContext({ console, Intl, Date, Math, Number, String, Set, i
 vm.runInContext(
   slice("const MARKET_TZ =", ";\n") + "\n"
   + slice("let MAX_HOLD_DAYS =", ";\n") + "\n"
+  + slice("let TIME_STOP_HOLIDAYS =", ";\n") + "\n"
   + slice("const STOCK_TYPES =", ";\n") + "\n"
   + slice("const NONCRYPTO =", ";\n") + "\n"
   + slice("function isCryptoTrade(t) {", "\n  }") + "\n"
@@ -49,7 +50,8 @@ vm.runInContext(
   + slice("function marketDay(mkt, ms) {", "\n  }") + "\n"
   + slice("function timeStopOf(t, ms) {", "\n  }") + "\n"
   + "this.api = { timeStopOf, marketDay, marketOf, hold: () => MAX_HOLD_DAYS,"
-  + " setHold: (n) => { MAX_HOLD_DAYS = n; } };",
+  + " setHold: (n) => { MAX_HOLD_DAYS = n; },"
+  + " setHolidays: (h) => { TIME_STOP_HOLIDAYS = h; } };",
   ctx);
 const J = ctx.api;
 const SHIPPED_HOLD = J.hold();
@@ -80,6 +82,10 @@ test("the table is the one the Python suite reads, and it still has cases on eve
 for (const c of TABLE.cases) {
   test(`case: ${c.name}`, () => withHold(c.max_hold, () => {
     const t = row(c);
+    // bot_rules.json `market_holidays` as published with the holiday gate on
+    // (audit B4): only the dates this case relies on (the Python suite proves
+    // they are real and all the case needs).
+    J.setHolidays(c.holidays ? { [c.market]: Object.fromEntries(c.holidays.map((d) => [d, ""])) } : null);
     // a case with no runs (no entry date) is still read once
     const instants = c.runs.length ? c.runs.map((r) => r.at) : ["2026-11-11T12:00:00Z"];
     for (const at of instants) {
@@ -108,6 +114,40 @@ for (const c of TABLE.cases) {
     }
   }));
 }
+
+test("no published market_holidays = the old weekend-only countdown; published = the holiday roll", () => withHold(28, () => {
+  const t = { market: "asx", entry_date: "2026-11-26", tp1_hit: false };
+  const ms = Date.parse("2026-12-24T12:00:00+11:00");
+  J.setHolidays(null);
+  assert.equal(J.timeStopOf(t, ms).due, "2026-12-25");
+  J.setHolidays({ asx: { "2026-12-25": "", "2026-12-28": "" } });
+  try { assert.equal(J.timeStopOf(t, ms).due, "2026-12-29"); } finally { J.setHolidays(null); }
+  J.setHolidays({ nasdaq: { "2026-12-25": "" } });   // another market's table is not read
+  try { assert.equal(J.timeStopOf(t, ms).due, "2026-12-25"); } finally { J.setHolidays(null); }
+}));
+
+test("loadBotRules adopts bot_rules.json market_holidays into the countdown (and drops it when absent)", () => withHold(28, () => {
+  // The adoption line is sliced from INSIDE the shipped loadBotRules body, so
+  // deleting or moving it out of the rules read turns this red.
+  const start = SRC.indexOf("async function loadBotRules(fresh) {");
+  assert.ok(start >= 0, "journal.js no longer has loadBotRules");
+  const end = SRC.indexOf("\n  }\n", start);
+  const body = SRC.slice(start, end);
+  const a = body.indexOf("TIME_STOP_HOLIDAYS = j.market_holidays");
+  assert.ok(a >= 0, "loadBotRules no longer adopts bot_rules.json market_holidays");
+  const line = body.slice(a, body.indexOf(";\n", a) + 1);
+  vm.runInContext(`this.adoptRules = function (j) { ${line} };`, ctx);
+  const t = { market: "asx", entry_date: "2026-11-26", tp1_hit: false };
+  const ms = Date.parse("2026-12-24T12:00:00+11:00");
+  try {
+    ctx.adoptRules({ max_hold_days: 28, market_holidays: { asx: { "2026-12-25": "Christmas Day", "2026-12-28": "Boxing Day (observed)" } } });
+    assert.equal(J.timeStopOf(t, ms).due, "2026-12-29", "a published table must roll the countdown off the holidays");
+    ctx.adoptRules({ max_hold_days: 28 });
+    assert.equal(J.timeStopOf(t, ms).due, "2026-12-25", "a file without market_holidays must restore the weekend-only countdown");
+    ctx.adoptRules({ max_hold_days: 28, market_holidays: "junk" });
+    assert.equal(J.timeStopOf(t, ms).due, "2026-12-25", "a non-object market_holidays is not adopted");
+  } finally { J.setHolidays(null); }
+}));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

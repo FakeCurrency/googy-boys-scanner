@@ -247,6 +247,12 @@ def bot_rules_payload() -> dict:
             "why": "declared in scanner/config.py, read by no trade path",
         },
     }
+    # Audit B4 (2026-12-02; hc4-3 candidate, VIVEK_BOT_HOLIDAY_GATE): with the
+    # gate on, market_open() is False on a MARKET_HOLIDAYS date, so the time
+    # stop rolls off a holiday; journal.js timeStopOf reads this table to count
+    # to the same day. Added only with the gate on: off, the file is unchanged.
+    if config.VIVEK_BOT_HOLIDAY_GATE:
+        rules["market_holidays"] = {m: dict(d) for m, d in config.MARKET_HOLIDAYS.items()}
     return rules
 
 
