@@ -34,6 +34,15 @@ import { noteTokenExpiry } from "./_token_expiry.js";
 
 export const DISPATCH_TIMEOUT_MS = 10_000;
 
+/* Cancel an unread response body. Never throws (a body that is absent, already
+ * used or not cancellable is simply left alone). */
+function discardUpstreamBody(res) {
+  try {
+    const p = res && res.body && typeof res.body.cancel === "function" ? res.body.cancel() : null;
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  } catch (_) { /* best-effort */ }
+}
+
 /* Dispatch `workflow` with `inputs`. Never throws, and never returns the
  * upstream body (it can carry token/repo details). Exactly one of:
  *   { ok: true }                     -- GitHub accepted it (204)
@@ -70,6 +79,9 @@ export async function dispatchWorkflow({ token, repo, workflow, ref, inputs, ref
 
     if (res.status === 204) return { ok: true };
 
+    // A refusal's body is never read (it is never echoed either), so cancel it
+    // rather than leave the connection holding an unread stream (audit A8).
+    discardUpstreamBody(res);
     if (refund) await refund();   // nothing was dispatched — free the retry
     return { ok: false, status: res.status };
   } catch (err) {

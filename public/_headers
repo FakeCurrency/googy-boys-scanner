@@ -1,5 +1,6 @@
 # Cloudflare Pages response headers (static assets only -- a Pages Function
-# sets its own headers and these rules never reach it).
+# sets its own headers and these rules never reach it; functions/api/_middleware.js
+# adds nosniff, the Referrer-Policy and HSTS to every /api/* answer, audit A13).
 #
 # The problem this fixes: without explicit caching rules, an HTML page (e.g.
 # chart.html) could be served stale from the browser/edge cache — so a freshly
@@ -20,12 +21,15 @@
 # The three security headers (REFINE200 #56) apply to every page: only this
 # site may frame it (frame-ancestors, plus X-Frame-Options for old browsers),
 # and a link out sends the origin, never the full URL with its query string.
+# HSTS (audit A13, 2026-12-02): HTTPS only for a year, the same value the
+# Functions' middleware sends.
 /*
   Cache-Control: public, max-age=0, must-revalidate
   X-Content-Type-Options: nosniff
   Content-Security-Policy: frame-ancestors 'self'
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
 
 # Versioned assets: cached for a year and never revalidated. Safe ONLY because
 # every page asks for /js/ and /css/ with a ?v= that changes on every edit

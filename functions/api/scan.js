@@ -30,9 +30,9 @@ import { withAccessLog } from "./_access_log.js";
 import { dispatchWorkflow } from "./_dispatch.js";
 import { crossSiteRefusal } from "./_same_origin.js";
 import { cleanSecret } from "./_secrets.js";
-
-const MARKETS = ["asx", "nasdaq", "crypto", "all"];
-const DAILY_CAP = 40;          // manual scans per UTC day, all markets together
+import { SCAN_MARKETS, SCAN_DAILY_CAP, SCAN_COOLDOWN_SEC,
+         cooldownKeys, ghRepo, ghRef } from "./_limits.js";
+// SCAN_DAILY_CAP: manual scans per UTC day, all markets together (_limits.js, H2).
 
 const json = (status, body) =>
   new Response(JSON.stringify(body), {
@@ -42,9 +42,9 @@ const json = (status, body) =>
 
 export const onRequestPost = withAccessLog("/api/scan", async ({ env, request }) => {
   const token = cleanSecret(env.GH_DISPATCH_TOKEN);
-  const repo = env.GH_REPO || "FakeCurrency/googy-boys-scanner";
+  const repo = ghRepo(env);
   const workflow = env.GH_WORKFLOW || "scan.yml";
-  const ref = env.GH_REF || "main";
+  const ref = ghRef(env);
 
   const refused = crossSiteRefusal(request);
   if (refused) return json(refused.status, { ok: false, message: refused.message });
@@ -54,8 +54,8 @@ export const onRequestPost = withAccessLog("/api/scan", async ({ env, request })
   let body;
   try { body = await request.json(); } catch (_) { body = null; }
   const market = typeof body?.market === "string" ? body.market.trim().toLowerCase() : "";
-  if (!MARKETS.includes(market)) {
-    return json(400, { ok: false, message: `Name the market to scan: {"market": "${MARKETS.join("|")}"}.` });
+  if (!SCAN_MARKETS.includes(market)) {
+    return json(400, { ok: false, message: `Name the market to scan: {"market": "${SCAN_MARKETS.join("|")}"}.` });
   }
 
   if (!token) {
@@ -91,26 +91,35 @@ export const onRequestPost = withAccessLog("/api/scan", async ({ env, request })
   // not something a caller can cause), and /api/heartbeat keeps failing open
   // because its own staleness test bounds it.
   let refundGuard = null;
+  //
+  // The cooldown is read across markets (audit A3, _limits.js cooldownKeys): a
+  // pending "all" holds a specific market and vice versa, so a SCAN of "all"
+  // and an ASX heal minutes later no longer dispatch the ASX scan twice. Only
+  // this market's own key is written.
   if (env.JOURNAL_KV) {
     const cdKey = `ratelimit:scan:${market}`;
     const dayKey = `ratelimit:scan:day:${new Date().toISOString().slice(0, 10)}`;
     let used = 0;
     let wroteCooldown = false;
     try {
-      if (await env.JOURNAL_KV.get(cdKey)) {
+      let cooling = false;
+      for (const k of cooldownKeys("ratelimit:scan:", market)) {
+        if (await env.JOURNAL_KV.get(k)) { cooling = true; break; }
+      }
+      if (cooling) {
         return json(429, {
           ok: false, configured: true,
           message: "A scan for this market was requested in the last 5 minutes — it's still running. The data refreshes automatically when it lands.",
         });
       }
       used = parseInt((await env.JOURNAL_KV.get(dayKey)) || "0", 10);
-      if (used >= DAILY_CAP) {
+      if (used >= SCAN_DAILY_CAP) {
         return json(429, {
           ok: false, configured: true,
           message: "Daily manual-scan limit reached — the scheduled scans keep running as normal.",
         });
       }
-      await env.JOURNAL_KV.put(cdKey, "1", { expirationTtl: 300 });
+      await env.JOURNAL_KV.put(cdKey, "1", { expirationTtl: SCAN_COOLDOWN_SEC });
       wroteCooldown = true;
       await env.JOURNAL_KV.put(dayKey, String(used + 1), { expirationTtl: 172800 });
     } catch (_) {

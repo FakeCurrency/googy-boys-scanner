@@ -34,3 +34,20 @@ export function cleanSecret(value) {
   while (b > a && SECRET_TRIM.includes(s[b - 1])) b--;
   return s.slice(a, b);
 }
+
+/* Constant-time string equality for a presented secret (audit A10,
+ * 2026-12-02). `===` stops at the first differing character, so its timing
+ * leaks how long a correct prefix a guess had. This walks the longer of the two
+ * strings every time and folds every difference (and the length difference)
+ * into one value. No TextEncoder or crypto needed: char codes are compared
+ * directly, which is exact for any JS string. Never logs either argument. */
+export function secretEquals(given, secret) {
+  const a = String(given == null ? "" : given);
+  const b = String(secret == null ? "" : secret);
+  let diff = a.length ^ b.length;
+  const n = a.length > b.length ? a.length : b.length;
+  for (let i = 0; i < n; i++) {
+    diff |= (a.charCodeAt(i) | 0) ^ (b.charCodeAt(i) | 0);
+  }
+  return diff === 0 && b.length > 0;
+}

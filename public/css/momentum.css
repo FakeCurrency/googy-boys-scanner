@@ -3,13 +3,13 @@
  * The MOMENTUM nav pill is styled like every other pill (UI100 #7,
  * 2026-10-20); nothing here touches the shared nav.
  *
- * PURPLE IS BORROWED, NOT INVENTED. --purple (#bf5af2) already exists in
- * styles.css's iOS system palette, is byte-identical to --ema-144, and is
+ * PURPLE IS BORROWED, NOT INVENTED. --purple (#A78BFA since the 2026-12-02
+ * terminal palette; #bf5af2 before) already exists in styles.css's palette, is byte-identical to --ema-144, and is
  * already inside test/contrast.test.js's 3.0:1 gate. It is NOT redefined here:
  * changing its value would silently repaint PhaseMap's fund tag, the
  * journal's time-stop reason tag and the SPECS label in the insights
  * diagram. The soft
- * tint is written as a literal rgba at the house strength (0.16, the same as
+ * tint is written as a literal rgba at the house strength (0.12, the same as
  * --blue-soft / --green-soft / --red-soft / --orange-soft) rather than added
  * to :root, which also keeps it invisible to that gate — whose regex requires
  * a # hex — instead of smuggling an ungated token in beside the gated ones.
@@ -20,9 +20,9 @@
 
 :root {
   --mo-accent: var(--purple);
-  --mo-soft: rgba(191, 90, 242, 0.16);
-  --mo-edge: rgba(191, 90, 242, 0.45);
-  --mo-text: #e9c4ff;          /* purple, lightened for body-size text on --panel */
+  --mo-soft: rgba(167,139,250, 0.12);
+  --mo-edge: rgba(167,139,250, 0.45);
+  --mo-text: #DDD6FE;          /* purple, lightened for body-size text on --panel */
 }
 
 /* ---- the scan stamp ---------------------------------------------------- */
@@ -172,12 +172,12 @@
 /* The lag chip is deliberately the QUIETEST thing in the row. It is context
    for the A chip beside it, not a warning — it is true of every Rule A hit. */
 .mo-chip-lag { color: var(--muted-2); background: transparent; border-style: dashed; }
-.mo-chip-conflict { color: var(--orange); background: var(--orange-soft); border-color: rgba(255, 159, 10, 0.45); }
+.mo-chip-conflict { color: var(--orange); background: var(--orange-soft); border-color: rgba(245,158,11, 0.45); }
 .mo-chip-warn { color: var(--muted-2); border-style: dashed; }
 /* "no edge in the ASX backtest": the market's own replay scores this
    direction at or below zero (REFINE200 #50). Amber, like the coverage
    sentence -- a fact about the evidence, not an alarm. */
-.mo-chip-noedge { color: var(--orange); background: var(--orange-soft); border-color: rgba(255, 159, 10, 0.45); }
+.mo-chip-noedge { color: var(--orange); background: var(--orange-soft); border-color: rgba(245,158,11, 0.45); }
 .mo-noedge { font: 700 9.5px/1 var(--mono); color: var(--orange); letter-spacing: 0.02em; }
 
 .mo-right { text-align: right; padding-left: 8px; }

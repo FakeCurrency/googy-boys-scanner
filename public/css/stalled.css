@@ -155,7 +155,7 @@
 .st-bar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin: 8px 0 2px; padding: 8px 12px; border: 1px solid var(--line);
-  border-radius: 10px; background: rgba(255, 91, 91, .06);
+  border-radius: 10px; background: rgba(244,63,94, .06);
   font-size: 12.5px; color: var(--muted-2);
 }
 .st-bar[hidden] { display: none; }

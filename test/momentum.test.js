@@ -127,14 +127,18 @@ ok(!/\.(howto-link|nav-pills|more-sheet-row|site-tab)\b[^{}]*\{/.test(MOCSS.repl
 (() => {
   const defs = CSS.match(/--purple:\s*[^;]+;/g) || [];
   eq(defs.length, 1, "--purple must be declared exactly once");
-  ok(/#bf5af2/.test(defs[0]), "--purple must keep its shipped value");
+  // 2026-12-02 theme pass: deliberately recalibrated #bf5af2 -> #A78BFA
+  // (violet-400) together with --ema-144, which it stays byte-identical to.
+  ok(/#A78BFA/i.test(defs[0]), "--purple must keep its shipped value");
+  const ema144 = (CSS.match(/--ema-144:\s*([^;]+);/) || [])[1] || "";
+  ok(ema144.trim().toUpperCase() === "#A78BFA", "--purple stays byte-identical to --ema-144");
   ok(!/--purple\s*:/.test(MOCSS), "momentum.css must not redefine --purple");
 })();
 
 /* The page's own tint is an rgba at the house strength, not a new :root hex —
  * a hex token here would slip past contrast.test.js, whose regex requires #. */
-ok(/rgba\(191,\s*90,\s*242,\s*0\.16\)/.test(MOCSS),
-   "the soft tint must use the house 0.16 strength");
+ok(/rgba\(167,\s*139,\s*250,\s*0\.12\)/.test(MOCSS),
+   "the soft tint must use the house 0.12 pill strength (2026-12-02 palette)");
 
 /* ── the page ───────────────────────────────────────────────────────────── */
 

@@ -77,17 +77,40 @@
   // REFINE200 #68) — journal.js reads the same promise. A poll passes `bust`
   // to get past every cache layer (?t= + no-store). The direct fetch is the
   // fallback for a page without the shared loader.
+  // Fetch timeouts (audit 2026-12-02): every read and the one POST give up
+  // after FETCH_TIMEOUT_MS and land in the failure path (a hidden strip, a
+  // retried poll, or -- for the POST -- the landing watch, since a timed-out
+  // dispatch may still have reached the server).
+  const FETCH_TIMEOUT_MS = 15000;
+  const timeoutSignal = (ms) => {
+    const t = ms || FETCH_TIMEOUT_MS;
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return AbortSignal.timeout(t);
+    if (typeof AbortController === "undefined") return undefined;
+    const ac = new AbortController();
+    setTimeout(() => ac.abort(), t);       // aborting a settled request is a no-op
+    return ac.signal;
+  };
+  const fetchT = (url, opts, ms) => fetch(url, Object.assign({}, opts || {}, { signal: timeoutSignal(ms) }));
+  const withTimeout = (p, ms) => {
+    let id;
+    const cap = new Promise((_, rej) => {
+      id = setTimeout(() => { const e = new Error("timed out"); e.timeout = true; rej(e); }, ms || FETCH_TIMEOUT_MS);
+    });
+    return Promise.race([p, cap]).finally(() => clearTimeout(id));
+  };
+  const isTimeoutErr = (e) => !!e && (e.timeout === true || e.name === "TimeoutError" || e.name === "AbortError");
+
   const BOOK_URL = "data/vivek_bot_book.json";
   const readBook = (bust) => {
     const VB = window.VivekBook;
-    if (VB) return VB.get(bust != null ? { bust } : undefined);
-    return fetch(BOOK_URL + (bust != null ? "?t=" + bust : ""), { cache: bust != null ? "no-store" : "no-cache" })
+    if (VB) return withTimeout(VB.get(bust != null ? { bust } : undefined));
+    return fetchT(BOOK_URL + (bust != null ? "?t=" + bust : ""), { cache: bust != null ? "no-store" : "no-cache" })
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
   };
   const readRules = () => {
     const VB = window.VivekBook;
-    if (VB) return VB.rules();
-    return fetch("data/bot_rules.json", { cache: "no-cache" })
+    if (VB) return withTimeout(VB.rules());
+    return fetchT("data/bot_rules.json", { cache: "no-cache" })
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
   };
 
@@ -184,8 +207,9 @@
   };
 
   // ── render helpers ─────────────────────────────────────────────────────────
+  // Rounded BEFORE the sign is chosen (audit F3): -0.001 is "+0.00R", never "-0.00R".
   const fmtR = (v) => (typeof v === "number" && isFinite(v))
-    ? (v >= 0 ? "+" : "") + v.toFixed(2) + "R" : "—";
+    ? ((x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R")(+v.toFixed(2) || 0) : "—";
   const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
   const MKT = { asx: "ASX", nasdaq: "NASDAQ", crypto: "CRYPTO" };
 
@@ -221,10 +245,15 @@
     const v = pos && pos.last_mark;
     return (typeof v === "number" && isFinite(v) && v > 0) ? v : null;
   };
-  const fmtPx = (v) => "$" + v.toFixed(v < 1 ? 4 : 2);
+  // The currency is the row's own (audit H5, 2026-12-02): an ASX mark is A$,
+  // everything else US$ -- the same split riskClause prints. Under $1 the
+  // precision follows magnitude (4 significant figures, audit F2) so a
+  // sub-cent crypto mark never reads as $0.0000.
+  const fmtPx = (v, mkt) => (String(mkt || "").toLowerCase() === "asx" ? "A$" : "US$") +
+    (v >= 1 ? v.toFixed(2) : v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v))))));
 
-  const tipFor = (sym, px) => "Pick " + sym + " to close in the bot book at its last mark, " +
-    fmtPx(px) + ". Nothing is sent by picking - only the Close bar's confirm sends, " +
+  const tipFor = (sym, px, mkt) => "Pick " + sym + " to close in the bot book at its last mark, " +
+    fmtPx(px, mkt) + ". Nothing is sent by picking - only the Close bar's confirm sends, " +
     "as ONE batch for everything picked.";
 
   const closeCell = (pos) => {
@@ -237,7 +266,7 @@
       data-mkt="${esc(String(pos.market || "").toLowerCase())}"
       data-dir="${esc(pos.direction === "short" ? "short" : "long")}"
       data-px="${esc(String(px))}"
-      title="${esc(tipFor(sym, px))}">Close</button>`;
+      title="${esc(tipFor(sym, px, pos.market))}">Close</button>`;
   };
 
   const rowHTML = (pos, day, maxHold) => {
@@ -361,7 +390,7 @@
       b.disabled = false;
       b.classList.remove("st-wait");
       b.textContent = "Close";
-      b.title = tipFor(b.dataset.sym, parseFloat(b.dataset.px));
+      b.title = tipFor(b.dataset.sym, parseFloat(b.dataset.px), b.dataset.mkt);
     });
   };
 
@@ -449,6 +478,7 @@
         journal_type: "bot",
         closes: entries.map((e) => ({ symbol: e.sym, market: e.mkt, direction: e.dir, price: e.px })),
       }),
+      signal: timeoutSignal(),
     })
       .then((r) => r.json().catch(() => ({})).then((b) => ({ ok: r.ok, b })))
       .then(({ ok, b }) => {
@@ -469,7 +499,16 @@
           `<span class="st-bar-err">${esc((b && b.message) || "The batch was rejected — try again.")}</span> `);
         void flight;
       })
-      .catch(() => {
+      .catch((err) => {
+        // No answer in time: the dispatch MAY have landed, so watch the book
+        // exactly as for an accepted batch rather than re-arming a second send.
+        if (isTimeoutErr(err)) {
+          const bar = host.querySelector(".st-bar");
+          if (bar) bar.insertAdjacentHTML("afterbegin",
+            `<span class="st-bar-err">No answer from /api/close in time — the batch may have been queued; watching the book.</span> `);
+          watchLanding(host);
+          return;
+        }
         const flight = inFlight; inFlight = null;
         entries.forEach((e) => picked.set(e.mkt + ":" + e.sym, e));
         host.querySelectorAll("button.st-x").forEach((btn) => {
@@ -560,7 +599,7 @@
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && !inFlight && picked.size) clearPicks(host);
     });
-    const get = (url) => ((window.PM && PM.fetchTimeout) ? PM.fetchTimeout : fetch)(url, { cache: "no-cache" })
+    const get = (url) => fetchT(url, { cache: "no-cache" })
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
     Promise.all([
       readBook(),

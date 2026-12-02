@@ -6,7 +6,8 @@ scanner/config.py (Workers runtime, browser, YAML prose), so each carries the
 number as a literal:
 
     public/js/journal.js     CLOSE_ALL_MAX     -- refuses before any dispatch
-    functions/api/close.js   batch length gate -- 400 before any dispatch
+    functions/api/_limits.js CLOSE_BATCH_MAX   -- close.js's batch gate, 400 before any dispatch
+                             (and CLOSE_DAILY_CAP, the closes-per-day cap = one full book)
     scanner/broker/vivek_run CLOSE_BATCH_MAX   -- argparse cap in the workflow
     close_position.yml       "Max N." in the batch input description
 
@@ -40,6 +41,7 @@ from scanner.broker import vivek_run as vr
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CLOSE_JS = ROOT / "functions" / "api" / "close.js"
+LIMITS_JS = ROOT / "functions" / "api" / "_limits.js"
 JOURNAL_JS = ROOT / "public" / "js" / "journal.js"
 STATUS_JS = ROOT / "public" / "js" / "status.js"
 SYSTEM_HTML = ROOT / "public" / "system.html"
@@ -67,13 +69,32 @@ def test_the_python_cap_is_the_book_cap():
 
 
 def test_close_js_gate_and_its_message_carry_the_ceiling():
+    # The literal lives in _limits.js since audit H2 (2026-12-02); close.js must
+    # gate on that constant and say it in its message, never retype a number.
+    limits = LIMITS_JS.read_text(encoding="utf-8")
     src = CLOSE_JS.read_text(encoding="utf-8")
-    gate = _one(r"body\.closes\.length > (\d+)", src, "close.js gate")
-    msg = _one(r"Batch must contain 1-(\d+) closes", src, "close.js message")
-    assert gate == msg, "close.js refuses at one number and tells the caller another"
+    gate = _one(r"export const CLOSE_BATCH_MAX = (\d+);", limits, "_limits.js CLOSE_BATCH_MAX")
+    assert len(re.findall(r"body\.closes\.length > CLOSE_BATCH_MAX\b", src)) == 1, (
+        "close.js no longer gates the batch on _limits.js CLOSE_BATCH_MAX")
+    assert len(re.findall(r"Batch must contain 1-\$\{CLOSE_BATCH_MAX\} closes", src)) == 1, (
+        "close.js tells the caller a ceiling that is not CLOSE_BATCH_MAX")
+    assert not re.search(r"body\.closes\.length > \d+", src), "close.js retyped the ceiling as a literal"
     assert gate == _expected(), (
         f"close.js refuses batches over {gate} but the workflow's cap is {_expected()} -- "
         "a split ceiling loses closes silently (see module docstring)")
+
+
+def test_close_daily_cap_is_one_full_book():
+    # CLOSES per UTC day (REFINE200 #53). Below the book cap, a full-book
+    # close-all could never pass in one day; it was hand-typed and unpinned
+    # until audit H2.
+    limits = LIMITS_JS.read_text(encoding="utf-8")
+    cap = _one(r"export const CLOSE_DAILY_CAP = (\d+);", limits, "_limits.js CLOSE_DAILY_CAP")
+    assert cap == _expected(), (
+        f"_limits.js CLOSE_DAILY_CAP is {cap} but a full book is {_expected()} closes")
+    src = CLOSE_JS.read_text(encoding="utf-8")
+    assert re.search(r"used \+ nCloses > CLOSE_DAILY_CAP\b", src), "close.js no longer gates on CLOSE_DAILY_CAP"
+    assert not re.search(r"const CLOSE_DAILY_CAP\s*=", src), "close.js re-declares CLOSE_DAILY_CAP"
 
 
 def test_journal_close_all_carries_the_ceiling():

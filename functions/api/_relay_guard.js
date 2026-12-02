@@ -35,18 +35,33 @@ export function overPxLimit(request, cap = PX_REQS_PER_MIN) {
 }
 
 // ── edge cache helpers ──────────────────────────────────────────────────────
-// Keyed on the full request URL; expiry follows the response's own
-// Cache-Control (s-maxage), so the JSON helpers in quote.js/price.js stay the
-// single source of truth for TTLs. Only 200s should be cachePut — errors and
-// 429s must never be served from cache.
-export async function cacheMatch(request) {
-  try { return await caches.default.match(request.url); } catch (_) { return null; }
+// Expiry follows the response's own Cache-Control (s-maxage), so the JSON
+// helpers in quote.js/price.js stay the single source of truth for TTLs. Only
+// 200s should be cachePut — errors and 429s must never be served from cache.
+//
+// THE KEY IS NORMALISED (audit A7, 2026-12-02). It used to be the raw request
+// URL, so any extra or reordered query param (?symbol=X&range=1y vs
+// ?range=1y&symbol=X, or a cache-buster) missed the cache and stored another
+// copy. An endpoint now passes `fields`, the whitelisted params with the
+// values it will actually act on; the key is the path plus those, sorted, with
+// empty ones left out. Without `fields` the raw URL is still the key.
+export function cacheKeyFor(request, fields) {
+  if (!fields) return request.url;
+  const u = new URL(request.url);
+  const parts = Object.keys(fields).sort()
+    .filter((k) => fields[k] != null && fields[k] !== "")
+    .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(String(fields[k]))}`);
+  return `${u.origin}${u.pathname}${parts.length ? "?" + parts.join("&") : ""}`;
 }
 
-export function cachePut(ctx, response) {
+export async function cacheMatch(request, fields = null) {
+  try { return await caches.default.match(cacheKeyFor(request, fields)); } catch (_) { return null; }
+}
+
+export function cachePut(ctx, response, fields = null) {
   try {
     // clone() so the original body stays readable for the client.
-    ctx.waitUntil(caches.default.put(ctx.request.url, response.clone()));
+    ctx.waitUntil(caches.default.put(cacheKeyFor(ctx.request, fields), response.clone()));
   } catch (_) { /* cache is best-effort — never fail the request over it */ }
   return response;
 }

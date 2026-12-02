@@ -35,56 +35,137 @@
      text #f8fafe/#e6edf6/#bcc6d6/#9aa4b6 · borders #2d3646/#3c4761/#222a38 ·
      accents #4da3ff/#2fd07f/#ff5b5b/#ffb224 · radius 10/8/6 ·
      shadow = 0 0 0 1px var(--border). ═══ */
-  --bg: #10141b;
-  --panel: #1c222d;
-  --panel-2: #232a38;
-  --panel-3: #2c3546;
-  --elevated: #232a38;
+  /* ═══ INSTITUTIONAL TERMINAL (2026-12-02, audit theme pass). The iOS look's
+     layout, radii and spacing stay; the PALETTE moves to a calibrated dark
+     terminal: near-black slate surfaces, hairline white borders, slate text,
+     emerald / rose / amber semantics and one blue for everything interactive.
+     The NEW tokens below are the source of truth; every older token name
+     (--bg, --panel*, --text*, --muted*, --border*, --blue/--green/--red/
+     --orange + -soft/-ink, --grade-*, --accent, shadows) is REPOINTED at them,
+     so the thousands of existing rules inherit the look with no blind sweep.
+     iOS values (for a revert): bg #10141b · panel #1c222d/#232a38/#2c3546 ·
+     text #fff/#ecf1f9 · muted #cdd6e4/#adb9cd · border #313b4c/#445373/#273040
+     · blue #0a84ff green #30d158 red #ff453a orange #ff9f0a · inks #4da3ff/
+     #ff6961/#da8fff · grades #30d158/#4da3ff/#ff9f0a/#8e97a8 · nav #141922.
+     CONTRAST (WCAG AA, test/contrast.test.js): --text-muted is lifted from the
+     spec's #64748B (3.9:1 on --bg-panel, 3.6:1 on --bg-elevated: FAILS AA as
+     text) to #78889E, the nearest slate step that clears 4.5:1 on
+     --bg-elevated (4.79:1) AND on --bg-row-hover (4.54:1). #64748B survives as
+     --text-faint for decorative / large-text / non-text marks only. ═══ */
 
-  --text: #ffffff;
-  --text-2: #ecf1f9;
-  /* UI Wave 1 (2026-07-22): lifted from #c3cddd / #9fabbf — both already met
-     WCAG AA, but muted-2 sat at 5.3:1 on --panel-3; now ≥6.2:1 everywhere
-     (muted ≥8.4:1), so secondary text reads cleanly on every surface. */
-  --muted: #cdd6e4;
-  --muted-2: #adb9cd;
+  /* surfaces */
+  --bg-app: #090B10;
+  --bg-panel: #0F131A;
+  --bg-card: #0F131A;
+  --bg-elevated: #151B24;     /* drawers, modals, dropdowns, sticky headers */
+  --bg-sidecar: #151B24;
+  --bg-row-hover: #18202C;
+  --bg-row-selected: #1B2838;
 
-  --separator: #313b4c;
-  --border: #313b4c;
-  --border-2: #445373;
-  --border-soft: #273040;
-  --fill: rgba(255,255,255,0.07);
-  --fill-2: rgba(255,255,255,0.05);
+  /* borders + focus */
+  --border-subtle: rgba(255,255,255,0.06);
+  --border-default: rgba(255,255,255,0.11);
+  --border-strong: #3B82F6;
+  --focus-glow: rgba(59,130,246,0.25);
 
-  /* iOS system palette (dark), soft tints at iOS "tinted button" strength */
-  --blue: #0a84ff;   --blue-soft: rgba(10,132,255,0.16);
-  --green: #30d158;  --green-soft: rgba(48,209,88,0.16);
-  --red: #ff453a;    --red-soft: rgba(255,69,58,0.16);
-  --orange: #ff9f0a; --orange-soft: rgba(255,159,10,0.16);
-  --teal: #64d2ff;
-  --purple: #bf5af2;
-  /* TEXT inks (UI review 2026-10-13): the system blue/red/purple fail WCAG AA as
-     TEXT on the dark panels (blue 4.37:1 on --panel, 3.57 on its own tint; red 3.95
-     on its tint). Text uses the -ink twin; fills, borders and white-on-colour
-     buttons stay on the base token (white on a lighter blue would fail instead). */
-  --blue-ink: #4da3ff; --red-ink: #ff6961; --purple-ink: #da8fff;
+  /* text */
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted: #78889E;      /* lifted from #64748B for AA, see above */
+  --text-faint: #64748B;      /* decorative / large text / non-text only */
 
-  --ema-8: #ff5c8a;  --ema-13: #ff9f43; --ema-21: #ffd23f; --ema-34: #30d158;
-  --ema-55: #64d2ff; --ema-89: #0a84ff; --ema-144: #bf5af2;
+  /* semantics: base = fills, strokes, candles; -ink = text + lines */
+  --bull: #10B981;  --bull-ink: #34D399;
+  --bull-pill-bg: rgba(16,185,129,0.12);  --bull-pill-border: rgba(16,185,129,0.28);
+  --bear: #F43F5E;  --bear-ink: #FB7185;
+  --bear-pill-bg: rgba(244,63,94,0.12);   --bear-pill-border: rgba(244,63,94,0.28);
+  --warn-base: #F59E0B; --warn-ink: #FBBF24;
+  --warn-pill-bg: rgba(245,158,11,0.12);  --warn-pill-border: rgba(245,158,11,0.28);
+  --brand: #3B82F6; --brand-hover: #60A5FA;
 
-  --grade-aplus: #30d158; --grade-a: #4da3ff; --grade-b: #ff9f0a; --grade-c: #8e97a8;
+  /* chart (chart.js CHART_TOKENS reads these; its fallbacks match) */
+  --chart-bg: #0F131A;
+  --chart-grid: rgba(255,255,255,0.04);
+  --chart-crosshair: #64748B;
+  --chart-border: rgba(255,255,255,0.11);
+  --chart-text: #94A3B8;
+  --chart-up: #10B981;
+  --chart-down: #F43F5E;
+  --chart-vol-up: rgba(16,185,129,0.35);
+  --chart-vol-down: rgba(244,63,94,0.35);
+  --chart-vol-spike: rgba(56,189,248,0.85);
+  --chart-accent: #3B82F6;
+  --chart-warn: #F59E0B;
+  /* indicator lines: distinct, non-neon, calibrated (Tailwind 300/400 steps) */
+  --chart-ind-sma10: #CBD5E1;
+  --chart-ind-sma20: #FACC15;
+  --chart-ind-sma43: #A78BFA;
+  --chart-ind-sma200: #F59E0B;
+  --chart-ind-ema34: #34D399;
+  --chart-ind-ema55: #60A5FA;
+  --chart-ind-ema89: #A78BFA;
+  --chart-ind-bb: #6B8FC9;
+  --chart-ind-bb-mid: #7B8797;
+  --chart-ind-kc: #C98A3A;
+  --chart-ind-ema9: #FACC15;
+  --chart-ind-ema21: #34D399;
+  --chart-ind-mom-fast: #60A5FA;
+  --chart-ind-mom-mid: #FB923C;
+  --chart-ind-mom-slow: #2DD4BF;
+  --chart-ind-macd: #60A5FA;
+  --chart-ind-macd-signal: #FB923C;
+  --chart-ind-macd-up: rgba(16,185,129,0.7);
+  --chart-ind-macd-down: rgba(244,63,94,0.7);
+  --chart-ind-rsi: #CBD5E1;
+  --chart-ind-rsi-signal: #F59E0B;
+  --chart-ind-compare: #F472B6;
 
-  --accent: var(--green);
+  /* ── legacy names, repointed ── */
+  --bg: var(--bg-app);
+  --panel: var(--bg-panel);
+  --panel-2: var(--bg-elevated);
+  --panel-3: var(--bg-row-hover);
+  --elevated: var(--bg-elevated);
+
+  --text: var(--text-primary);
+  --text-2: #E2E8F0;
+  --muted: var(--text-secondary);
+  --muted-2: var(--text-muted);
+
+  --separator: var(--border-default);
+  --border: var(--border-default);
+  --border-2: rgba(255,255,255,0.18);
+  --border-soft: var(--border-subtle);
+  --fill: rgba(255,255,255,0.06);
+  --fill-2: rgba(255,255,255,0.04);
+
+  --blue: var(--brand);       --blue-soft: rgba(59,130,246,0.12);
+  --green: var(--bull);       --green-soft: var(--bull-pill-bg);
+  --red: var(--bear);         --red-soft: var(--bear-pill-bg);
+  --orange: var(--warn-base); --orange-soft: var(--warn-pill-bg);
+  --teal: #2DD4BF;
+  --purple: #A78BFA;
+  /* TEXT inks (UI review 2026-10-13; recalibrated 2026-12-02): text uses the
+     -ink twin; fills, borders and white-on-colour buttons stay on the base. */
+  --blue-ink: var(--brand-hover); --red-ink: var(--bear-ink); --purple-ink: #C4B5FD;
+  --green-ink: var(--bull-ink);   --orange-ink: var(--warn-ink);
+
+  --ema-8: #F472B6;  --ema-13: #FB923C; --ema-21: #FACC15; --ema-34: #34D399;
+  --ema-55: #2DD4BF; --ema-89: #60A5FA; --ema-144: #A78BFA;
+
+  --grade-aplus: var(--bull-ink); --grade-a: var(--brand-hover); --grade-b: var(--warn-ink); --grade-c: #8391A7;
+
+  --accent: var(--brand);
   --radius: 18px; --radius-md: 14px; --radius-sm: 10px;
-  /* iOS elevation: soft layered drop shadows + a faint white key-line */
-  --shadow: 0 1px 1px rgba(0,0,0,0.20), 0 8px 22px rgba(0,0,0,0.30),
-            0 0 0 1px rgba(255,255,255,0.055);
-  --shadow-hover: 0 2px 3px rgba(0,0,0,0.22), 0 14px 34px rgba(0,0,0,0.38),
-                  0 0 0 1px rgba(255,255,255,0.10);
-  --shadow-open: 0 2px 3px rgba(0,0,0,0.22), 0 14px 34px rgba(0,0,0,0.38),
-                 0 0 0 1px rgba(255,255,255,0.10);
-  --shadow-pill: 0 2px 8px rgba(0,0,0,0.32);
-  --nav: #141922;
+  /* elevation: quiet drop shadows + a hairline key-line (no glow) */
+  --shadow: 0 1px 1px rgba(0,0,0,0.30), 0 6px 18px rgba(0,0,0,0.35),
+            0 0 0 1px var(--border-subtle);
+  --shadow-hover: 0 2px 3px rgba(0,0,0,0.32), 0 12px 28px rgba(0,0,0,0.45),
+                  0 0 0 1px var(--border-default);
+  --shadow-open: 0 2px 3px rgba(0,0,0,0.32), 0 12px 28px rgba(0,0,0,0.45),
+                 0 0 0 1px var(--border-default);
+  --shadow-pill: 0 2px 8px rgba(0,0,0,0.40);
+  --nav: var(--bg-elevated);
   /* CLS #1: "Inter-fallback"/"JBMono-fallback" are metric-matched local
      fallbacks (fonts.css) — they paint with (near-)Inter geometry while the
      real files load, so the swap doesn't re-flow the page. */
@@ -125,23 +206,32 @@ body {
   color: var(--text);
   min-height: 100vh;
   min-height: 100dvh;   /* #36: iOS URL-bar collapse must not jitter sticky UI */
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
   -webkit-font-smoothing: antialiased;
   letter-spacing: -0.01em;
 }
-::selection { background: rgba(47,208,127,0.25); }
-/* #92: one visible keyboard-focus ring for EVERY interactive element — a green
-   outline plus a soft halo so it reads on busy/dark cards too. Applies to
+::selection { background: rgba(59,130,246,0.30); }
+/* #92: one visible keyboard-focus ring for EVERY interactive element — a blue
+   (--border-strong) outline plus a soft halo so it reads on busy/dark cards too. Applies to
    links, buttons, inputs, custom [role]/[tabindex] widgets, summary folds and
    the clickable result rows alike (the universal :focus-visible selector). */
 :focus-visible {
-  outline: 2px solid var(--green); outline-offset: 2px; border-radius: 4px;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 22%, transparent);
+  outline: 2px solid var(--border-strong); outline-offset: 2px; border-radius: 4px;
+  box-shadow: 0 0 0 4px var(--focus-glow);
 }
 /* Keep the ring on form controls that drop the default outline for mouse use:
    restore it specifically for keyboard focus. */
 input:focus-visible, textarea:focus-visible, select:focus-visible {
-  outline: 2px solid var(--green); outline-offset: 1px;
+  outline: 2px solid var(--border-strong); outline-offset: 1px;
+  box-shadow: 0 0 0 4px var(--focus-glow);
+}
+/* 2026-12-02 theme: every button, pill and input shares the ONE focus ring
+   (--border-strong + its glow); the older per-component blue/green/red
+   outlines below inherit it through this override. */
+button:focus-visible, [role="button"]:focus-visible, [role="tab"]:focus-visible,
+a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline-color: var(--border-strong);
+  box-shadow: 0 0 0 4px var(--focus-glow);
 }
 
 /* ================================================================= nav bar */
@@ -154,14 +244,14 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 /* signature accent hairline across the very top */
 .topbar::before {
   content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
-  background: linear-gradient(90deg, var(--green), var(--teal) 40%, transparent 80%);
+  background: linear-gradient(90deg, var(--brand), rgba(59,130,246,0.35) 40%, transparent 80%);
   pointer-events: none;
 }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand-mark {
   display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm);
   color: var(--green); background: var(--green-soft);
-  border: 1px solid rgba(47,208,127,0.35); flex-shrink: 0;
+  border: 1px solid rgba(16,185,129,0.35); flex-shrink: 0;
 }
 .brand-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1; }
 .brand h1 { margin: 0; font: 700 14px/1 var(--mono); letter-spacing: 0.05em; color: var(--text); }
@@ -174,7 +264,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 }
 .market-btn.is-active {
   background: var(--green-soft); color: var(--green);
-  box-shadow: inset 0 0 0 1px rgba(47,208,127,0.4);
+  box-shadow: inset 0 0 0 1px rgba(16,185,129,0.4);
 }
 .market-btn:not(.is-active):hover { color: var(--text-2); }
 .scan-btn {
@@ -185,7 +275,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 }
 .scan-btn.is-active {
   background: var(--orange-soft); color: var(--orange);
-  box-shadow: inset 0 0 0 1px rgba(255,178,36,0.4);
+  box-shadow: inset 0 0 0 1px rgba(245,158,11,0.4);
 }
 .scan-btn:not(.is-active):hover { color: var(--text-2); }
 
@@ -205,7 +295,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 .vk-dir.dir-long  { background: var(--green-soft); color: var(--green); }
 .vk-dir.dir-short { background: var(--red-soft); color: var(--red-ink); }
 .vk-tf-chip { font: 600 10px/1 var(--mono); letter-spacing: 0.05em; color: var(--text-2); background: var(--fill-2); border: 1px solid var(--border); padding: 5px 9px; border-radius: 3px; }
-.vk-rr { margin-left: auto; font: 700 16px/1 var(--mono); color: var(--blue-ink); font-variant-numeric: tabular-nums; }
+.vk-rr { margin-left: auto; font: 700 16px/1 var(--mono); color: var(--blue-ink); font-variant-numeric: tabular-nums lining-nums; }
 .vk-rr-sub { font: 600 10px/1 var(--sans); color: var(--muted); letter-spacing: 0.02em; }
 .vk-chart-btn { font: 700 11px/1 var(--sans); color: var(--blue-ink); text-decoration: none; padding: 6px 10px; border-radius: 8px; background: var(--blue-soft); }
 .vk-chart-btn:hover { filter: brightness(0.96); }
@@ -260,15 +350,15 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   background: var(--fill-2); border: 1px solid var(--border);
   color: var(--muted); font: 600 10px/1 var(--mono); letter-spacing: 0.08em; transition: all .15s;
 }
-.nav-pills .howto-link:hover { color: var(--green); border-color: rgba(47,208,127,0.4); background: var(--green-soft); }
+.nav-pills .howto-link:hover { color: var(--green); border-color: rgba(16,185,129,0.4); background: var(--green-soft); }
 
 .reload-btn {
   appearance: none; cursor: pointer;
   display: inline-flex; align-items: center; gap: 7px; height: 33px; padding: 0 15px;
-  border: 1px solid rgba(47,208,127,0.5); border-radius: var(--radius-sm);
+  border: 1px solid rgba(16,185,129,0.5); border-radius: var(--radius-sm);
   background: var(--green-soft); color: var(--green); transition: background .15s, opacity .15s;
 }
-.reload-btn:hover { background: rgba(47,208,127,0.22); }
+.reload-btn:hover { background: rgba(16,185,129,0.22); }
 .reload-btn:disabled { opacity: .55; cursor: default; }
 .reload-label { font: 700 11.5px/1 var(--mono); letter-spacing: 0.1em; }
 .reload-btn.spinning svg { animation: spin .8s linear infinite; transform-origin: 50% 50%; }
@@ -279,14 +369,14 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 14px);
   z-index: 999; max-width: min(92vw, 460px);
   background: var(--panel-2); color: var(--text);
-  border: 1px solid rgba(47,208,127,0.5); border-left: 3px solid var(--green);
+  border: 1px solid rgba(16,185,129,0.5); border-left: 3px solid var(--green);
   font: 500 12.5px/1.5 var(--mono); padding: 12px 16px; border-radius: var(--radius-sm);
   box-shadow: 0 12px 36px rgba(0,0,0,.4);
   opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
 }
 .scan-toast.show { opacity: 1; transform: translate(-50%, 0); }
-.scan-toast.warn { border-color: rgba(255,178,36,0.5); border-left-color: var(--orange); }
-.scan-toast.info { border-color: rgba(77,163,255,0.5); border-left-color: var(--blue); }
+.scan-toast.warn { border-color: rgba(245,158,11,0.5); border-left-color: var(--orange); }
+.scan-toast.info { border-color: rgba(96,165,250,0.5); border-left-color: var(--blue); }
 
 /* UI100 #10/#11 (2026-10-20): the shared page width; the bottom padding was
    64px of blank before a footer that adds its own 16px. */
@@ -383,7 +473,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 .seg-btn.is-active { background: var(--panel-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-2); }
 .seg-btn:not(.is-active):hover { color: var(--text-2); }
 .seg-count { font: 600 9.5px/1 var(--mono); background: var(--fill-2); border: 1px solid var(--border); color: var(--muted); padding: 2px 5px; border-radius: 3px; }
-.seg-btn.is-active .seg-count { background: var(--green-soft); border-color: rgba(47,208,127,0.35); color: var(--green); }
+.seg-btn.is-active .seg-count { background: var(--green-soft); border-color: rgba(16,185,129,0.35); color: var(--green); }
 
 /* (UI100 #25, 2026-10-20: the deck's SMA colour legend and its rules went.) */
 
@@ -396,7 +486,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 }
 .vkf-chip:hover { border-color: var(--blue); color: var(--text); }
 .vkf-chip { touch-action: manipulation; }   /* remove tap delay / scroll-eats-tap on mobile */
-.vkf-chip b { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); }
+.vkf-chip b { font-weight: 800; font-variant-numeric: tabular-nums lining-nums; color: var(--muted); }
 .vkf-chip.is-active { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: var(--shadow-pill); }
 .vkf-chip.is-active b { color: rgba(255,255,255,0.85); }
 /* Backtest quality on the entry-type chips: a small left dot (the data).
@@ -407,7 +497,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   content: ""; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
 }
 .vkf-chip.q-green::before { background: var(--green); }
-.vkf-chip.q-amber::before { background: #ffb020; }
+.vkf-chip.q-amber::before { background: #F59E0B; }
 .vkf-chip.q-red::before { background: var(--red); }
 .vkf-chip.is-active::before { background: #fff; }
 .vkf-legend { font: 600 11px/1 var(--sans); color: var(--muted); margin: 0 2px; white-space: nowrap; }
@@ -512,8 +602,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 .badge { font: 600 9px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 7px; border-radius: 3px; white-space: nowrap; border: 1px solid transparent; }
 /* Direction tag — prominent and explicitly colour-coded: LONG green, SHORT red */
 .badge.dir { font: 700 10px/1 var(--mono); letter-spacing: 0.08em; padding: 5px 9px; }
-.badge.dir.long  { border-color: rgba(47,208,127,0.3); }
-.badge.dir.short { border-color: rgba(255,91,91,0.3); }
+.badge.dir.long  { border-color: rgba(16,185,129,0.3); }
+.badge.dir.short { border-color: rgba(244,63,94,0.3); }
 .badge.dir.long  { color: var(--green); background: var(--green-soft); }
 .badge.dir.short { color: var(--red-ink);   background: var(--red-soft); }
 .badge.sector { color: var(--text-2); background: var(--fill); }
@@ -554,10 +644,10 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 /* a direction with nothing to show in the current view — dimmed + not clickable */
 .vkf-chip.vkf-off, .vkf-chip:disabled { opacity: 0.38; cursor: default; }
 .vkf-chip.vkf-off:hover { border-color: currentColor; }
-.chip { font: 500 9.5px/1 var(--mono); letter-spacing: 0.05em; color: var(--blue-ink); background: var(--blue-soft); border: 1px solid rgba(77,163,255,0.25); padding: 4px 7px; border-radius: 3px; white-space: nowrap; }
-.chip.weekly { color: var(--green); background: var(--green-soft); border-color: rgba(47,208,127,0.25); }
-.chip.warn { color: var(--red-ink); background: var(--red-soft); border-color: rgba(255,91,91,0.3); }
-.chip.info { color: var(--orange); background: var(--orange-soft); border-color: rgba(255,178,36,0.3); }
+.chip { font: 500 9.5px/1 var(--mono); letter-spacing: 0.05em; color: var(--blue-ink); background: var(--blue-soft); border: 1px solid rgba(96,165,250,0.25); padding: 4px 7px; border-radius: 3px; white-space: nowrap; }
+.chip.weekly { color: var(--green); background: var(--green-soft); border-color: rgba(16,185,129,0.25); }
+.chip.warn { color: var(--red-ink); background: var(--red-soft); border-color: rgba(244,63,94,0.3); }
+.chip.info { color: var(--orange); background: var(--orange-soft); border-color: rgba(245,158,11,0.3); }
 
 /* Right: sparkline + score/rr + actions */
 .row-right {
@@ -703,7 +793,7 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
   border: 1px solid color-mix(in srgb, var(--gc, var(--grade-c)) 40%, transparent);
   padding: 4px 8px;
   border-radius: 3px;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 /* Right: Entry · Stop · Target · R:R — neutral cells, colour on the value only */
 .dh-metrics {
@@ -730,14 +820,14 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
   font: 700 22px/1 var(--mono);
   letter-spacing: -0.02em;
   color: var(--text);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .dh-val.low { color: var(--red-ink); }
 .dh-unit { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 1px; }
-.dh-sub { font: 600 12px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.dh-sub { font: 600 12px/1 var(--sans); font-variant-numeric: tabular-nums lining-nums; }
 .dh-sub.pos { color: var(--green); }
 .dh-sub.neg { color: var(--red-ink); }
 /* Meaning is carried by the coloured value + sub-%, not a tinted background. */
@@ -805,7 +895,7 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
 .dp-val {
   font: 500 13px/1.1 var(--mono);
   color: var(--text);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .dp-val .pcell-pct { font-size: 11px; font-weight: 600; margin-left: 3px; }
 .dp-val.pct-up { color: var(--green); }
@@ -859,8 +949,8 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
 .dl-label { font: 500 13px/1 var(--mono); color: var(--text-2); }
 .dl-label.red { color: var(--red-ink); }
 .dl-label.green { color: var(--green); }
-.dl-val { font: 600 16px/1 var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
-.dl-pct { font: 600 12px/1 var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+.dl-val { font: 600 16px/1 var(--mono); color: var(--text); font-variant-numeric: tabular-nums lining-nums; }
+.dl-pct { font: 600 12px/1 var(--mono); text-align: right; font-variant-numeric: tabular-nums lining-nums; }
 
 /* trailing stop — quiet accent row */
 .rd-trail {
@@ -873,7 +963,7 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
   border-top: 0.5px solid var(--separator);
 }
 .rd-trail-label { font: 600 13px/1 var(--sans); color: var(--orange); flex-shrink: 0; }
-.rd-trail-val { font: 700 17px/1 var(--sans); color: var(--orange); font-variant-numeric: tabular-nums; }
+.rd-trail-val { font: 700 17px/1 var(--sans); color: var(--orange); font-variant-numeric: tabular-nums lining-nums; }
 .rd-trail-note { font: 500 12px/1 var(--sans); color: var(--muted); margin-left: auto; }
 
 /* volume / rsi info rows */
@@ -905,8 +995,8 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
 .fl-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 16px; }
 .fl-label { font: 500 13px/1 var(--sans); color: var(--text-2); }
 .fl-ema { font: 700 11px/1 var(--sans); }
-.fl-val { font: 600 15px/1 var(--sans); color: var(--text); font-variant-numeric: tabular-nums; }
-.fl-pct { font: 600 13px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.fl-val { font: 600 15px/1 var(--sans); color: var(--text); font-variant-numeric: tabular-nums lining-nums; }
+.fl-pct { font: 600 13px/1 var(--sans); font-variant-numeric: tabular-nums lining-nums; }
 
 /* structure */
 .rd-structure { padding: 16px 0 4px; }
@@ -1189,7 +1279,7 @@ body.debug-mode .debug-panel {
 .pm-conf {
   font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em;
   color: var(--orange); background: var(--orange-soft);
-  border: 1px solid rgba(255,178,36,0.5); padding: 2px 8px; border-radius: 4px;
+  border: 1px solid rgba(245,158,11,0.5); padding: 2px 8px; border-radius: 4px;
   white-space: nowrap;
 }
 .pm-conf-3 {
@@ -1197,15 +1287,15 @@ body.debug-mode .debug-panel {
   animation: pm-conf-pulse 1.6s ease-in-out infinite;
 }
 @keyframes pm-conf-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255,178,36,0.65); }
-  50%      { box-shadow: 0 0 0 7px rgba(255,178,36,0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.65); }
+  50%      { box-shadow: 0 0 0 7px rgba(245,158,11,0); }
 }
-.pm-card-triple { box-shadow: 0 0 0 1px var(--orange), 0 0 18px rgba(255,178,36,0.18) !important; }
+.pm-card-triple { box-shadow: 0 0 0 1px var(--orange), 0 0 18px rgba(245,158,11,0.18) !important; }
 
 .conf-banner {
   display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
   margin: 12px 0; padding: 11px 14px; border-radius: 10px;
-  border: 1px solid rgba(255,178,36,0.55); background: var(--orange-soft);
+  border: 1px solid rgba(245,158,11,0.55); background: var(--orange-soft);
   font-family: var(--mono); font-size: 12px; color: var(--text);
 }
 .conf-banner-label { color: var(--orange); font-weight: 700; letter-spacing: 0.08em; }
@@ -1245,15 +1335,15 @@ body.debug-mode .debug-panel {
    78% bar let every row ghost through the header and re-blurred the page on
    each scroll frame — the costliest paint on a phone. Page bg, no filter. */
 .topbar {
-  background: var(--bg);
-  border-bottom: 1px solid rgba(255,255,255,0.07);
+  background: var(--bg-elevated);   /* sticky header = elevated surface (2026-12-02) */
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 /* app-icon style brand tile: gradient superellipse, white glyph */
 .brand-mark {
-  background: linear-gradient(140deg, #34d15e 0%, #0aa9b8 55%, #0a84ff 120%);
+  background: linear-gradient(140deg, #10B981 0%, #0E9F9A 55%, #3B82F6 120%);
   color: #fff; border: 0; border-radius: 27%;
-  box-shadow: 0 3px 10px rgba(10,132,255,0.30), 0 1px 2px rgba(0,0,0,0.4);
+  box-shadow: 0 3px 10px rgba(59,130,246,0.25), 0 1px 2px rgba(0,0,0,0.4);
 }
 .brand h1 { font-family: var(--sans); font-weight: 800; letter-spacing: -0.02em; }
 .brand-sub { font-family: var(--sans); }
@@ -1269,12 +1359,12 @@ body.debug-mode .debug-panel {
 .market-btn { font-size: 13.5px; padding: 8px 17px; }
 .market-btn.is-active {
   background: var(--green); color: #04140a;
-  box-shadow: 0 2px 8px rgba(48,209,88,0.35);
+  box-shadow: 0 2px 8px rgba(16,185,129,0.35);
 }
 .scan-btn { font-size: 12.5px; }
 .scan-btn.is-active {
   background: var(--orange); color: #191001;
-  box-shadow: 0 2px 8px rgba(255,159,10,0.30);
+  box-shadow: 0 2px 8px rgba(245,158,11,0.30);
 }
 .seg-btn { font-size: 13px; }
 .seg-btn.is-active {
@@ -1291,7 +1381,7 @@ body.debug-mode .debug-panel {
   color: var(--text-2);
 }
 .nav-pills .howto-link:hover {
-  color: var(--green); border-color: rgba(48,209,88,0.45); background: var(--green-soft);
+  color: var(--green); border-color: rgba(16,185,129,0.45); background: var(--green-soft);
 }
 .howto-link { font-family: var(--sans); letter-spacing: 0.02em; }
 
@@ -1299,7 +1389,7 @@ body.debug-mode .debug-panel {
 .reload-btn {
   border: 0; border-radius: 999px; height: 36px; padding: 0 18px;
   background: var(--green); color: #04140a;
-  box-shadow: 0 2px 10px rgba(48,209,88,0.35);
+  box-shadow: 0 2px 10px rgba(16,185,129,0.35);
 }
 .reload-btn:hover { background: #3ddb64; }
 .reload-label { font-family: var(--sans); font-weight: 800; letter-spacing: 0.06em; }
@@ -1509,7 +1599,7 @@ body { letter-spacing: -0.012em; }
    rules resets the body-level tabular-nums, so re-assert it where numbers
    must not wiggle as they change: prices, scores, R multiples, stat values. */
 .rprice, .rk-score, .rk-rr, .dp-val, .dh-val, .stat-value {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 /* Rows hold 2 visual lines max: line 1 (ticker · price) already clips; the
@@ -1585,7 +1675,7 @@ body { letter-spacing: -0.012em; }
      the seconds. Weekday + date in the tooltip. */
   font: 800 14px/1.5 var(--mono); cursor: default;
   display: grid; grid-template-columns: auto; gap: 1px;
-  white-space: nowrap; font-variant-numeric: tabular-nums; text-align: left;
+  white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; text-align: left;
   letter-spacing: 0.01em;
 }
 /* CLS #1: the cells boot as "—" then become "MELBOURNE 18:51" — reserve the
@@ -1688,9 +1778,9 @@ body { letter-spacing: -0.012em; }
 }
 .fpill b { font: 800 13px/1 var(--mono); }
 .fpill:hover { background: var(--fill); }
-.fpill.g { color: var(--green); background: var(--green-soft); border-color: rgba(48,209,88,0.3); }
-.fpill.o { color: var(--orange); background: var(--orange-soft); border-color: rgba(255,159,10,0.3); }
-.fpill.t { color: var(--teal); background: rgba(100,210,255,0.12); border-color: rgba(100,210,255,0.3); }
+.fpill.g { color: var(--green); background: var(--green-soft); border-color: rgba(16,185,129,0.3); }
+.fpill.o { color: var(--orange); background: var(--orange-soft); border-color: rgba(245,158,11,0.3); }
+.fpill.t { color: var(--teal); background: rgba(56,189,248,0.12); border-color: rgba(56,189,248,0.3); }
 .fpill.is-active { outline: 2px solid currentColor; outline-offset: -1px; font-weight: 800; }
 /* Products set aside from the grade counts (2026-08-13). Quiet on purpose:
    it explains a subtraction, it is not a target. A real toggle (it dims /
@@ -1783,7 +1873,7 @@ body { letter-spacing: -0.012em; }
   border-radius: var(--radius-sm); overflow: hidden; background: var(--fill-2); }
 .tb-sort-label, .tb-sort-dir { appearance: none; border: 0; background: transparent;
   color: var(--text-2); font: inherit; font-weight: 700; font-size: 13px;
-  padding: 7px 10px; cursor: pointer; font-variant-numeric: tabular-nums; }
+  padding: 7px 10px; cursor: pointer; font-variant-numeric: tabular-nums lining-nums; }
 .tb-sort-label { border-right: 1px solid var(--border); min-width: 60px; text-align: center; }
 .tb-sort-dir { font-size: 14px; padding: 7px 11px; color: var(--text); }
 .tb-sort-label:hover, .tb-sort-dir:hover { color: var(--text); background: var(--panel-3); }
@@ -1836,7 +1926,7 @@ body { letter-spacing: -0.012em; }
   display: flex; flex-direction: column; align-items: flex-end;
   justify-content: center; gap: 3px; min-width: 84px; padding: 0 4px;
 }
-.rday { font: 600 11.5px/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.rday { font: 600 11.5px/1 var(--mono); font-variant-numeric: tabular-nums lining-nums; letter-spacing: 0.01em; }
 .rday.up { color: var(--green); }
 .rday.down { color: var(--red-ink); }
 .rday.est { opacity: 0.9; }   /* an estimate (its title says so; UI100 #33 dropped the "~") */
@@ -1865,7 +1955,7 @@ body { letter-spacing: -0.012em; }
 .vk-cell-key { font: 700 10.5px/1 var(--mono); letter-spacing: 0.08em; color: var(--muted-2); }
 .vk-cell-key::after { content: " →"; opacity: 0.45; }
 .vk-cell:last-child .vk-cell-key::after { content: ""; }
-.vk-cell-price { font: 700 15px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+.vk-cell-price { font: 700 15px/1 var(--mono); font-variant-numeric: tabular-nums lining-nums; color: var(--text); white-space: nowrap; }
 .vk-cell-sub { font: 500 10.5px/1.35 var(--sans); color: var(--muted-2); }
 .vk-sl .vk-cell-key, .vk-sl .vk-cell-price { color: var(--red-ink); }
 .vk-sl { box-shadow: inset 0 2px 0 var(--red); }
@@ -1888,8 +1978,8 @@ body { letter-spacing: -0.012em; }
   border: 1px solid var(--border-2); color: var(--text-2); background: var(--panel);
 }
 .vk-chk b { font-weight: 800; }
-.vk-chk.ok { color: var(--green); border-color: rgba(47, 208, 127, 0.35); background: var(--green-soft); }
-.vk-chk.no { color: var(--red-ink); border-color: rgba(255, 92, 92, 0.3); background: rgba(255, 92, 92, 0.08); }
+.vk-chk.ok { color: var(--green); border-color: rgba(16,185,129, 0.35); background: var(--green-soft); }
+.vk-chk.no { color: var(--red-ink); border-color: rgba(244,63,94, 0.3); background: rgba(244,63,94, 0.08); }
 /* #6: View chart → is the panel's primary CTA */
 .vk-chart-btn {
   background: var(--blue); border-color: var(--blue); color: #fff !important;
@@ -2102,7 +2192,7 @@ body { letter-spacing: -0.012em; }
 /* ── UX top-10 #3: first-visit onboarding ────────────────────────────────── */
 .ob-scrim {
   position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;
-  background: rgba(6, 9, 14, 0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  background: rgba(9,11,16, 0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   padding: 20px;
 }
 .ob-card {
@@ -2255,7 +2345,7 @@ body { letter-spacing: -0.012em; }
 
 /* ── UX-20 #15+#16: ⌘K command palette (nav.js, every page) ──────────────── */
 .cp-overlay {
-  position: fixed; inset: 0; z-index: 120; background: rgba(4,7,12,.6);
+  position: fixed; inset: 0; z-index: 120; background: rgba(5,7,10,.6);
   backdrop-filter: blur(3px); display: flex; justify-content: center;
   align-items: flex-start; padding: max(9vh, 46px) 14px 20px;
 }
@@ -2279,7 +2369,7 @@ body { letter-spacing: -0.012em; }
   padding: 9px 10px; border: none; border-radius: 10px; background: none;
   color: var(--text); font: 600 13px/1.3 var(--sans); cursor: pointer;
 }
-.cp-item:hover, .cp-item.is-sel { background: rgba(120,120,128,.16); }
+.cp-item:hover, .cp-item.is-sel { background: rgba(100,116,139,.16); }
 .cp-item.is-sel { outline: 1px solid var(--border-2); }
 .cp-ico { flex: 0 0 22px; text-align: center; font-size: 13px; }
 .cp-ico.cp-long { color: var(--green); }
@@ -2310,8 +2400,8 @@ body.density-compact .badge { padding: 2.5px 5px; }
 /* degraded-universe tripwire (2026-07-26) */
 .scan-degraded {
   color: var(--orange, #ffb020); font: 700 11px/1 var(--sans);
-  padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,176,32,.4);
-  background: rgba(255,176,32,.1); white-space: nowrap; cursor: help;
+  padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(245,158,11,.4);
+  background: rgba(245,158,11,.1); white-space: nowrap; cursor: help;
 }
 
 /* ── Fix-10 batch A ──────────────────────────────────────────────────────── */
@@ -2336,32 +2426,32 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
   border: 1px solid var(--border); background: var(--panel);
 }
 .pa-mg-hd { font: 700 13px/1.4 var(--sans); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.pa-mg-hd b { font-family: var(--mono); color: #00d2ff; }
+.pa-mg-hd b { font-family: var(--mono); color: #38BDF8; }
 .pa-mg-sub { font: 500 11px/1.5 var(--sans); color: var(--muted); }
 .pa-mg-rows { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
 .pa-mg-row {
   display: flex; align-items: center; gap: 10px; padding: 7px 8px;
   border-radius: 9px; font: 600 12.5px/1.4 var(--sans);
 }
-.pa-mg-row:hover { background: rgba(120,120,128,.1); }
+.pa-mg-row:hover { background: rgba(100,116,139,.1); }
 .pa-mg-sym { font: 700 13px/1 var(--mono); color: var(--text); text-decoration: none; min-width: 52px; }
 .pa-mg-sym:hover { color: var(--blue-ink); }
 .pa-mg-mkt { font: 600 9.5px/1 var(--mono); letter-spacing: .06em; color: var(--muted);
   border: 1px solid var(--border-2); border-radius: 4px; padding: 3px 5px; }
 .pa-mg-px { color: var(--muted); flex: 1 1 auto; }
-.pa-mg-px b { font-family: var(--mono); color: #00d2ff; }
+.pa-mg-px b { font-family: var(--mono); color: #38BDF8; }
 .pa-mg-ago { font: 500 11px/1 var(--sans); color: var(--muted); }
 .pa-mg-del {
   border: none; background: none; color: var(--muted); cursor: pointer;
   font: 700 13px/1 var(--mono); padding: 5px 8px; border-radius: 7px;
 }
-.pa-mg-del:hover { color: var(--red-ink); background: rgba(255,91,91,.14); }
+.pa-mg-del:hover { color: var(--red-ink); background: rgba(244,63,94,.14); }
 
 /* #6: alert count on the ALERTS nav pill / sheet row + row ⏰ chip */
 .nav-count {
   display: inline-block; min-width: 15px; text-align: center; margin-left: 2px;
   padding: 2px 5px; border-radius: 999px; font: 700 9.5px/1 var(--mono);
-  background: rgba(0,210,255,.18); color: #00d2ff;
+  background: rgba(56,189,248,.18); color: #38BDF8;
 }
 /* HELD (2026-08-15) — the bot already holds this name in this market. Muted
    blue outline, deliberately quieter than the grade block: it is a fact about
@@ -2432,7 +2522,7 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
 .bt-warn {
   margin: 8px 0 14px; padding: 8px 12px; font-size: .84rem;
   color: var(--text-2); border-left: 3px solid var(--amber, #ff9f0a);
-  background: rgba(255,159,10,.07); border-radius: 0 8px 8px 0;
+  background: rgba(245,158,11,.07); border-radius: 0 8px 8px 0;
 }
 .bt-t { margin-bottom: 14px; }
 .bt-t td:nth-child(n+2), .bt-t th:nth-child(n+2) { text-align: right; white-space: nowrap; }
@@ -2607,7 +2697,7 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
 body:has(.pm-retry) .deck-dot { background: var(--orange); box-shadow: 0 0 7px var(--orange); animation: none; }
 .market-btn.pm-retry {
   min-height: 36px; padding: 9px 16px; border-radius: 999px;
-  background: var(--blue-soft); color: var(--blue-ink); border: 1px solid rgba(10,132,255,0.35);
+  background: var(--blue-soft); color: var(--blue-ink); border: 1px solid rgba(59,130,246,0.35);
 }
 
 /* ---- row cards, phones --------------------------------------------------- */
@@ -2767,7 +2857,7 @@ body.has-site-tabs #gbs-update-nudge { bottom: calc(76px + env(safe-area-inset-b
     display: grid; grid-template-columns: repeat(3, auto minmax(78px, auto));
     gap: 0 8px; align-items: center; align-self: center;
     padding: 0 18px; border-left: 1px solid var(--border);
-    font: 600 12.5px/1.3 var(--mono); font-variant-numeric: tabular-nums;
+    font: 600 12.5px/1.3 var(--mono); font-variant-numeric: tabular-nums lining-nums;
   }
   #results .rp-k { color: var(--muted); font-size: 11px; letter-spacing: .04em; }
   #results .rp-in { color: var(--blue-ink); }
@@ -2779,3 +2869,32 @@ body.has-site-tabs #gbs-update-nudge { bottom: calc(76px + env(safe-area-inset-b
 /* UI100 #7 (2026-10-20): MOMENTUM is a pill like every other — the permanent
    purple (2026-09-22) made one destination shout on every page. Only the page
    you are on is lit, in the house blue, in the pill row and the MORE sheet. */
+
+/* ═══ NUMERIC PRECISION (2026-12-02 theme pass). Every figure -- prices,
+   percentages, ATR, RSI, scores, R-multiples, timestamps, table cells -- sets
+   in tabular, lining digits so columns align and a ticking price never
+   jitters. body sets it, but a `font:` shorthand on a figure's own rule
+   RESETS font-variant-numeric to normal, so the figure classes are named here
+   again. The :root prefix lifts each selector to (0,2,0) so a later page
+   stylesheet's same-class `font:` shorthand cannot undo it. Mono figures keep
+   JetBrains Mono from their own rules; this only fixes the digit shapes.
+   test/contrast.test.js pins the list. ═══ */
+:root :is(td, th, time, .num,
+  [class*="-val"], [class*="-pct"], [class*="-price"], [class*="-px"],
+  .cl-ohlc, .ohlc-v, .ohlc-chg, .ct-price, .ct-nav-pos, .chart-legend,
+  .row-price, .rprice, .row-cap, .row-held, .rday, .rd-vol, .chg,
+  .vk-rr, .vk-entry, .vk-sl, .vk-tp, .vk-size-out, .vk-axis-tick,
+  .dh-rr, .dh-stop, .dh-sub, .detail-prices, .rp-pos, .rp-sl, .rp-tp, .lg-r,
+  .rk-rr, .rk-score, .rk-held, .rg-held, .w3-r, .w3-held,
+  .jr-table, .jr-open-tbl, .jr-hc-tbl, .jr-pnl, .jr-pnl-total, .jr-age,
+  .jr-ts, .jr-stamp, .jr-ec-r, .jr-ec-cell, .jr-eqaxis, .jr-rd-n, .jr-rd-lbl,
+  .jr-more-n, .jr-wk-days, .jr-w3-readout,
+  .pm-band, .pm-band-entry, .pm-rung-prices, .pm-metrics, .pm-count,
+  .spg-count, .spg-days, .spg-path, .sp-row,
+  .mo-stamp, .mv-cap, .ig-tbl, .ig-cap, .ch-lvl, .ch-stop,
+  .st-r, .st-days, .st-sum, .sys-n, .stat-value, .cfm-val, .sf-hist-vals,
+  .rh-n, .pr-n, .sec-spct, .macro-countdown, .microclock,
+  .al-time, .al-day-count, .al-day-date, .ml-dates, .ml-time, .fc-date,
+  .scan-fresh, .seg-count, .nav-count, .tf-sub) {
+  font-variant-numeric: tabular-nums lining-nums;
+}

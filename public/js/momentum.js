@@ -53,7 +53,15 @@
   const LONG_SHORT = { bull: "long", bear: "short" };
 
   const state = { market: "asx", filter: "all", data: null, err: null, loading: true,
-                  bt: {} };   // {market: backtest payload | null}, loaded lazily
+                  bt: {},       // {market: backtest payload | null}, loaded lazily
+                  btTries: {},  // {market: failed backtest reads so far} (S9)
+                  gen: 0,       // load generation: a superseded reply is dropped (R4)
+                  ctrl: null }; // the running load's AbortController
+  // S9 (audit 2026-12-02): a backtest read that FAILED (a dropped request, a
+  // 5xx -- not a 404) is retried after this long, at most this many times,
+  // instead of being cached as "absent" for the page's life.
+  const BT_RETRY_MS = 60000;
+  const BT_MAX_TRIES = 3;
 
   const $ = (id) => document.getElementById(id);
 
@@ -65,21 +73,33 @@
   }
 
   async function load(market) {
+    // R4 (audit 2026-12-02): a switch used to keep the previous market's rows
+    // on screen under "MOMENTUM · loading…", their chart links already
+    // pointing at the new market (chart.html?s=BHP.AX&m=crypto). The rows go
+    // the moment the load starts; the old load's fetch is aborted, and its
+    // generation makes any late reply a no-op.
+    state.gen = (state.gen || 0) + 1;
+    const gen = state.gen;
+    if (state.ctrl) { try { state.ctrl.abort(); } catch (_) { /* already done */ } }
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    state.ctrl = ctrl;
+    const superseded = () => gen !== state.gen || market !== state.market;
     state.loading = true;
     state.err = null;
+    state.data = null;
     render();
     loadBacktest(market);   // rides beside the screen, never gates it
     let payload = null;
     try {
       // Scoped to the fetch and the parse. The renderer runs AFTER, outside.
       const res = await fetchTimeout(`data/momentum/${market}.json`,
-                                     { cache: "no-cache" });
+        ctrl ? { cache: "no-cache", signal: ctrl.signal } : { cache: "no-cache" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       payload = await res.json();
     } catch (err) {
       // A slow failure for the PREVIOUS market must not wipe the rows the
       // current one already loaded (REFINE200 #175): same guard as success.
-      if (market !== state.market) return;
+      if (superseded()) return;
       state.err = err;
       state.data = null;
       state.loading = false;
@@ -90,7 +110,7 @@
     // nothing if the answer changed underneath us, or ASX rows appear under
     // the NASDAQ heading — a page that is not merely stale but wrong about
     // which market it is showing, with nothing on screen saying so.
-    if (market !== state.market) return;
+    if (superseded()) return;
     state.data = payload;
     state.loading = false;
     render();
@@ -98,14 +118,28 @@
 
   // The market's replay, if one is published (only some markets have one).
   // Absent or broken reads as "no evidence", never as an error on the page.
+  //
+  // S9 (audit 2026-12-02): only a 404 (or a body that is not JSON) is
+  // "absent" for good. A dropped request or a 5xx used to be cached as
+  // absent too, so one bad moment hid the no-edge chips until a reload: the
+  // key is now released and the read retried (BT_RETRY_MS, BT_MAX_TRIES).
   async function loadBacktest(market) {
     if (Object.prototype.hasOwnProperty.call(state.bt, market)) return;
     state.bt[market] = null;
+    const retryLater = () => {
+      delete state.bt[market];
+      const n = (state.btTries[market] || 0) + 1;
+      state.btTries[market] = n;
+      if (n < BT_MAX_TRIES) {
+        setTimeout(() => { if (market === state.market) loadBacktest(market); }, BT_RETRY_MS);
+      }
+    };
+    let res;
     try {
-      const res = await fetchTimeout(`data/momentum/${market}_backtest.json`, { cache: "no-cache" });
-      if (!res.ok) return;
-      state.bt[market] = await res.json();
-    } catch (_) { return; }
+      res = await fetchTimeout(`data/momentum/${market}_backtest.json`, { cache: "no-cache" });
+    } catch (_) { retryLater(); return; }
+    if (!res.ok) { if (res.status !== 404) retryLater(); return; }
+    try { state.bt[market] = await res.json(); } catch (_) { return; }
     if (market === state.market && state.data) render();
   }
 
@@ -256,7 +290,7 @@
     if (state.loading || !state.data) { stamp.textContent = ""; stamp.title = ""; }
     if (state.loading) {
       title.textContent = "MOMENTUM · loading…";
-      dot.className = "deck-dot";
+      dot.className = "deck-dot sync";
       return;
     }
     if (!state.data) {
@@ -448,6 +482,12 @@
   }
 
   function render() {
+    // B27 (audit 2026-12-02): mode A hides the RULE A / RULE B pills, so a
+    // filter picked on a mode B/C market falls back to ALL on a mode-A one
+    // ("No name matches this filter." with no pill lit, otherwise).
+    if (state.data && String(state.data.mode || "A") === "A" && RULE_PILLS.includes(state.filter)) {
+      state.filter = "all";
+    }
     renderHead();
     renderMarkets();
     renderPills();

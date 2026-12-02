@@ -48,7 +48,8 @@ const LOCAL_IMPORTS = /^import\s*\{[^}]*\}\s*from\s*"\.\/_[a-z_]+\.js";\s*$/gm;
 // and the import line comes off, as for the endpoints.
 const DISPATCH_HELPER = STRIP_EXPORTS(SRC("_token_expiry.js")) + "\n" +
   STRIP_EXPORTS(SRC("_dispatch.js")).replace(LOCAL_IMPORTS, "");
-const GUARD_HELPERS = STRIP_EXPORTS(SRC("_secrets.js")) + "\n" + STRIP_EXPORTS(SRC("_same_origin.js"));
+const GUARD_HELPERS = STRIP_EXPORTS(SRC("_secrets.js")) + "\n" + STRIP_EXPORTS(SRC("_same_origin.js")) +
+  "\n" + STRIP_EXPORTS(SRC("_limits.js"));   // the shared limiter constants (audit H2)
 
 function loadModule(file, { strip = [], sandboxExtra = {} } = {}) {
   let source = SRC(file);
@@ -261,7 +262,8 @@ const req = (url, init, headers = {}) => new Request(url, {
     const store = new Map();
     const kv = {
       get: async (k) => (store.has(k) ? store.get(k) : null),
-      put: async (k) => { if (k.startsWith("alog:")) throw new Error("kv write down"); store.set(k, "1"); },
+      // Stores the VALUE written: close.js reads its cooldown nonce back (R13).
+      put: async (k, v) => { if (k.startsWith("alog:")) throw new Error("kv write down"); store.set(k, String(v)); },
       delete: async () => {},
     };
     const res = await closeCall({ JOURNAL_KV: kv, GH_DISPATCH_TOKEN: "tok" }, batchOf("BHP"));

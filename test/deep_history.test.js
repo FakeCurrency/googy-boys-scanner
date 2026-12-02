@@ -36,21 +36,23 @@ const PRICE = API("price.js");
 const CHART = fs.readFileSync(path.join(__dirname, "..", "public", "js", "chart.js"), "utf8");
 
 // Load the real module with its exports stripped, against injected fakes.
-function load({ fetchImpl, now = 1_780_000_000_000 } = {}) {
+// `now` may be a function (a clock the test advances); `timeouts` collects the
+// per-call timeout every fetch was given (audit A6's clipping).
+function load({ fetchImpl, now = 1_780_000_000_000, timeouts = null } = {}) {
   const src = PRICES
     .replace(/export\s+async\s+function/g, "async function")
     .replace(/export\s+function/g, "function")
     .replace(/export\s+const/g, "const");
   const sandbox = {
     JSON, Math, Number, String, Array, Object, Promise, Map, Set, isFinite, parseFloat,
-    console, AbortSignal: { timeout: () => null },
-    Date: class extends Date { static now() { return now; } },
+    console, AbortSignal: { timeout: (ms) => { if (timeouts) timeouts.push(ms); return null; } },
+    Date: class extends Date { static now() { return typeof now === "function" ? now() : now; } },
     encodeURIComponent,
     fetch: fetchImpl || (() => Promise.reject(new Error("no fetch stub"))),
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(src + "\n;globalThis.__api = { deepYears, fetchYahooDeep, fetchYahooWindow, targetBars, trimCandles, yahooCandles, fetchBinanceCandles, fetchBinancePrice, history, fetchEodhdCandles };", sandbox);
+  vm.runInContext(src + "\n;globalThis.__api = { deepYears, fetchYahooDeep, fetchYahooWindow, targetBars, trimCandles, yahooCandles, fetchBinanceCandles, fetchBinancePrice, history, fetchEodhdCandles, budgetMs, fetchYahooChart, livePrice };", sandbox);
   return sandbox.__api;
 }
 
@@ -219,6 +221,121 @@ test("an OLDER window failing is still skipped (a young ticker), and the newest 
   assert.ok(!w.calls.some((u) => /[?&]range=/.test(u)), "no single-range call when the stitch worked");
 });
 
+// ═══════════════ audit A1 — a hole is not a skip ══════════════════════════════
+// windowsWith(fail): fail(i, attempt) -> a status (number) or "throw" to fail
+// window i (0 = newest) on that attempt (1 or 2), or null to answer it.
+function windowsWith(fail) {
+  const seen = new Map();
+  const calls = [];
+  const impl = (u) => {
+    calls.push(u);
+    const m = /period1=(\d+)&period2=(\d+)/.exec(u);
+    if (!m) return okRes(result(NOW_S - 86400, 1200));
+    const p1 = +m[1], p2 = +m[2];
+    const i = Math.round((NOW_S + 86400 - p2) / (5 * 365 * 86400));
+    const host = /query1/.test(u) ? 1 : 2;
+    const key = i;
+    if (host === 1) seen.set(key, (seen.get(key) || 0) + 1);
+    const f = fail(i, seen.get(key));
+    if (f === "throw") return Promise.reject(new Error("timeout"));
+    if (f != null) return Promise.resolve({ ok: false, status: f, json: () => Promise.resolve({}) });
+    return okRes(result(p2 - 86400, Math.floor((p2 - p1) / 86400) - 1));
+  };
+  return { impl, calls, attempts: (i) => seen.get(i) || 0 };
+}
+
+test("a MIDDLE window that times out is retried once, and a recovered retry is not partial", async () => {
+  const w = windowsWith((i, att) => (i === 2 && att === 1 ? "throw" : null));
+  const out = await load({ fetchImpl: w.impl }).fetchYahooDeep("CBA.AX", { years: 25, chunkYears: 5 });
+  assert.equal(w.attempts(2), 2, "the failed window gets exactly one retry");
+  assert.equal(w.attempts(0), 1, "a healthy window is not refetched");
+  assert.equal(out.missing, 0);
+  assert.equal(out.chunks, 5);
+});
+
+test("a middle window still failing after its retry is a HOLE: served partial, never silently joined", async () => {
+  const w = windowsWith((i) => (i === 2 ? 503 : null));
+  const a = load({ fetchImpl: w.impl });
+  const out = await a.fetchYahooDeep("CBA.AX", { years: 25, chunkYears: 5 });
+  assert.equal(w.attempts(2), 2, "retried once, not forever");
+  assert.equal(out.missing, 1);
+  assert.ok(out.candles.length > 4000, "the rest of the chart still draws");
+  const h = await load({ fetchImpl: windowsWith((i) => (i === 2 ? "throw" : null)).impl })
+    .history("CBA.AX", "asx", { range: "25y", interval: "1d" });
+  assert.equal(h.source, "yahoo-deep");
+  assert.equal(h.partial, true);
+  assert.equal(h.missing_windows, 1);
+});
+
+test("a definitive 4xx on a middle window with older data behind it is a hole too", async () => {
+  const w = windowsWith((i) => (i === 1 ? 404 : null));
+  const out = await load({ fetchImpl: w.impl }).fetchYahooDeep("CBA.AX", { years: 25, chunkYears: 5 });
+  assert.equal(w.attempts(1), 1, "a 404 is not transient: no retry");
+  assert.equal(out.missing, 1);
+});
+
+test("a young ticker's pre-listing 400s are NOT partial (nothing older exists)", async () => {
+  const w = windowsWith((i) => (i >= 3 ? 400 : null));
+  const out = await load({ fetchImpl: w.impl }).fetchYahooDeep("GLBE", { years: 25, chunkYears: 5 });
+  assert.equal(out.missing, 0);
+  assert.equal(w.attempts(3) + w.attempts(4), 2, "no retry of a definitive 400");
+  const h = await load({ fetchImpl: windowsWith((i) => (i >= 3 ? 400 : null)).impl })
+    .history("GLBE", null, { range: "25y", interval: "1d" });
+  assert.equal(h.partial, false);
+});
+
+test("the single-range stand-in for a failed stitch is partial (it is the newest window only)", async () => {
+  const w = windowsWith((i) => (i === 0 ? 429 : null));
+  const h = await load({ fetchImpl: w.impl }).history("BHP.AX", "asx", { range: "25y", interval: "1d" });
+  assert.equal(h.source, "yahoo");
+  assert.equal(h.partial, true);
+  assert.equal(h.missing_windows, 4);
+  assert.equal(w.attempts(0), 2, "the newest window got its one retry first");
+});
+
+test("an ordinary 1y request is never partial", async () => {
+  const h = await load({ fetchImpl: () => okRes(result(NOW_S - 86400, 260)) })
+    .history("BHP.AX", "asx", { range: "1y", interval: "1d" });
+  assert.equal(h.partial, false);
+});
+
+// ═══════════════ audit A6 — one deadline across the chained legs ═════════════
+test("budgetMs clips a call to what is left, and refuses to start one past the deadline", () => {
+  const a = load({ now: 1000 });
+  assert.equal(a.budgetMs(9000, null), 9000, "no deadline = the old per-call timeout");
+  assert.equal(a.budgetMs(9000, 5000), 4000);
+  assert.equal(a.budgetMs(3000, 50000), 3000);
+  assert.throws(() => a.budgetMs(9000, 1000), /deadline/);
+  assert.throws(() => a.budgetMs(9000, 500), /deadline/);
+});
+
+test("a hanging Yahoo cannot hold a 25y chart past the deadline: later legs never start", async () => {
+  let t = 1_780_000_000_000;
+  const timeouts = [];
+  const calls = [];
+  // Every call "hangs" for its whole timeout, then fails.
+  const a = load({ now: () => t, timeouts,
+    fetchImpl: (u) => { calls.push(u); t += timeouts[timeouts.length - 1]; return Promise.reject(new Error("timeout")); } });
+  const start = t;
+  const h = await a.history("CBA.AX", "asx", { range: "25y", interval: "1d", deadline: start + 20000 });
+  assert.equal(h.candles.length, 0);
+  assert.ok(timeouts.every((ms) => ms <= 9000 && ms > 0), JSON.stringify(timeouts));
+  assert.ok(t - start <= 20000, "upstream time spent past the 20 s budget: " + (t - start));
+  assert.ok(!calls.some((u) => /[?&]range=5y/.test(u)), "the single-range fallback started after the deadline");
+});
+
+test("the live-price leg is clipped too, and a spent budget fetches nothing", async () => {
+  const timeouts = [];
+  let n = 0;
+  const a = load({ now: 1000, timeouts, fetchImpl: () => { n++; return okRes({ meta: { regularMarketPrice: 5 } }); } });
+  const live = await a.livePrice("BHP.AX", "asx", null, { deadline: 3500 });
+  assert.equal(live.price, 5);
+  assert.deepEqual([...timeouts], [2500]);
+  const spent = await a.livePrice("BHP.AX", "asx", null, { deadline: 1000 });
+  assert.equal(spent.price, null);
+  assert.equal(n, 1, "no upstream call may start once the budget is spent");
+});
+
 test("when every window fails it returns empty rather than throwing", async () => {
   const a = load({ fetchImpl: () => Promise.reject(new Error("network")) });
   const out = await a.fetchYahooDeep("NOPE", { years: 25, chunkYears: 5 });
@@ -356,6 +473,50 @@ test("the page count is bounded (Cloudflare subrequests)", async () => {
   const c = await load({ fetchImpl: b.impl }).fetchBinanceCandles("BTC-USD", { limit: 6600 });
   assert.equal(c.length, 4000);
   assert.equal(b.calls.length, 4);
+});
+
+// ═══════════════ audit A5 — a broken page walk is PARTIAL, not complete ═════════
+test("a 429 on page 2 keeps page 1 but marks it partial (it used to pose as the whole request)", async () => {
+  const END = 1_790_000_000_000;
+  const b = binance(2500, END);
+  const impl = (u) => (/endTime=/.test(u) ? Promise.resolve({ ok: false, status: 429 }) : b.impl(u));
+  const a = load({ fetchImpl: impl });
+  const c = await a.fetchBinanceCandles("QNT-USD", { interval: "1d", limit: 1900 });
+  assert.equal(c.length, 1000, "page 1 survives");
+  assert.equal(c.partial, true);
+  assert.equal(c.missingPages, 1);
+  const h = await a.history("QNT-USD", "crypto", { range: "5y", interval: "1d", tryBinance: true });
+  assert.equal(h.source, "binance");
+  assert.equal(h.partial, true);
+  assert.equal(h.missing_windows, 1);
+});
+
+test("a THROWN page-2 failure is the same partial (the two shapes used to differ)", async () => {
+  const b = binance(2500, 1_790_000_000_000);
+  const impl = (u) => (/endTime=/.test(u) ? Promise.reject(new Error("timeout")) : b.impl(u));
+  const c = await load({ fetchImpl: impl }).fetchBinanceCandles("QNT-USD", { limit: 1900 });
+  assert.equal(c.length, 1000);
+  assert.equal(c.partial, true);
+});
+
+test("a host that completes beats an earlier host's partial", async () => {
+  const b = binance(2500, 1_790_000_000_000);
+  const impl = (u) => (u.startsWith("https://data-api.binance.vision") && /endTime=/.test(u)
+    ? Promise.resolve({ ok: false, status: 429 }) : b.impl(u));
+  const c = await load({ fetchImpl: impl }).fetchBinanceCandles("QNT-USD", { limit: 1900 });
+  assert.equal(c.length, 1900);
+  assert.ok(!c.partial, "the main API answered every page");
+});
+
+test("a complete walk and a young coin are NOT partial", async () => {
+  const full = await load({ fetchImpl: binance(2500, 1_790_000_000_000).impl }).fetchBinanceCandles("X-USD", { limit: 1900 });
+  assert.ok(!full.partial);
+  const young = await load({ fetchImpl: binance(300, 1_790_000_000_000).impl }).fetchBinanceCandles("Y-USD", { limit: 1900 });
+  assert.ok(!young.partial);
+  const h = await load({ fetchImpl: binance(2500, 1_790_000_000_000).impl })
+    .history("QNT-USD", "crypto", { range: "5y", interval: "1d", tryBinance: true });
+  assert.equal(h.partial, false);
+  assert.equal(h.missing_windows, 0);
 });
 
 suite("the VIVEK crypto chart draws the venue the scan read");

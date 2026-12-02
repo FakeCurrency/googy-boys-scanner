@@ -60,26 +60,46 @@ const BLOCK = between("const CLOSE_ALL_MAX =", "\n  // \u2500\u2500 wire-up");
 /* A fresh sandbox per test: every handler mutates module state (closeAllBusy)
  * and the stubs record calls, so sharing one would let tests leak into each
  * other in exactly the direction that hides a double-send. */
-function load({ botOpen = [], confirmAnswer = true, fetchImpl } = {}) {
-  const log = { alerts: [], confirms: [], posts: [], painted: [] };
+// The shipped fetch-timeout helpers, lifted whole: closeAllBot posts through
+// fetchT and classifies a timeout with isTimeoutErr (audit 2026-12-02).
+const FETCH_HELPERS = between("const FETCH_TIMEOUT_MS =", "\n  // The same cap on a promise")
+  + between("const isTimeoutErr = (e) =>", ";\n") + ";\n";
+
+function load({ botOpen = [], confirmAnswer = true, fetchImpl, loadBotImpl } = {}) {
+  const log = { alerts: [], confirms: [], posts: [], painted: [], loads: 0 };
+  // Timers are QUEUED, never run on their own: a test steps the landing watch
+  // one poll at a time with flushTimer().
+  const timers = [];
+  const state = { bot: { open: botOpen, closed: [] } };
   const ctx = vm.createContext({
     console,
-    JSON, Date, Number, String, Object, Array, Promise, isFinite, parseFloat,
-    state: { bot: { open: botOpen, closed: [] } },
+    JSON, Date, Number, String, Object, Array, Promise, Set, isFinite, parseFloat, Error,
+    AbortSignal, AbortController,
+    state,
     alert: (m) => log.alerts.push(String(m)),
     confirm: (m) => { log.confirms.push(String(m)); return confirmAnswer; },
     paintOpen: (side) => log.painted.push(side),
     renderAll: () => {},
+    loadBot: (fresh) => { log.loads++; return loadBotImpl ? loadBotImpl(state, fresh) : Promise.resolve(); },
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout: () => {},
     fetch: fetchImpl || ((url, opts) => {
       log.posts.push({ url, body: JSON.parse(opts.body), method: opts.method });
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) });
     }),
   });
   vm.runInContext(
-    BLOCK + "\nthis.botMark = botMark; this.closeAllControl = closeAllControl;" +
-    "\nthis.closeAllBot = closeAllBot;" +
-    "\nthis.CLOSE_ALL_MAX = CLOSE_ALL_MAX;", ctx);
-  return { ctx, log };
+    FETCH_HELPERS + BLOCK + "\nthis.botMark = botMark; this.closeAllControl = closeAllControl;" +
+    "\nthis.closeAllBot = closeAllBot; this.busy = () => closeAllBusy;" +
+    "\nthis.CLOSE_ALL_MAX = CLOSE_ALL_MAX; this.POLL_TRIES = CLOSE_ALL_POLL_TRIES;", ctx);
+  const settle = () => new Promise((r) => setImmediate(r));
+  const flushTimer = async () => {
+    const t = timers.shift();
+    assert.ok(t, "no timer was scheduled");
+    t.fn();
+    for (let i = 0; i < 5; i++) await settle();
+  };
+  return { ctx, log, timers, flushTimer, state };
 }
 
 const botRow = (over) => Object.assign(
@@ -219,6 +239,96 @@ test("success says QUEUED, not closed — a 202 is a dispatch, not a landed clos
   await ctx.closeAllBot();
   assert.match(log.alerts[0], /queued/i);
   assert.ok(!/\bclosed\b/.test(log.alerts[0]), log.alerts[0]);
+});
+
+// ═══════════════════════════ the landing lock (audit R13) ═════════════════════
+suite("the lock holds until the book reflects the closes (audit R13, 2026-12-02)");
+
+test("an accepted dispatch keeps the button LOCKED while the book still lists the rows", async () => {
+  const { ctx, log, timers } = load({ botOpen: [botRow()] });
+  await ctx.closeAllBot();
+  assert.equal(ctx.busy(), "landing", "the lock lifted on the 202, before the run landed");
+  assert.equal(timers.length, 1, "no landing watch was scheduled");
+  // A second click while landing sends nothing.
+  await ctx.closeAllBot();
+  assert.equal(log.posts.length, 1, "a second Close-all raced the first");
+});
+
+test("it unlocks once the refreshed book no longer lists any row it sent", async () => {
+  let landed = false;
+  const { ctx, flushTimer, log } = load({
+    botOpen: [botRow({ symbol: "FPH" }), botRow({ symbol: "MDB", market: "nasdaq" })],
+    loadBotImpl: (st) => { if (landed) st.bot.open = []; return Promise.resolve(); },
+  });
+  await ctx.closeAllBot();
+  await flushTimer();
+  assert.equal(ctx.busy(), "landing", "unlocked while the rows were still open");
+  landed = true;
+  await flushTimer();
+  assert.equal(ctx.busy(), false, "still locked after the book dropped every row");
+  assert.ok(log.loads >= 2, "each poll must re-read the book fresh");
+});
+
+test("a row closed under the same symbol on ANOTHER market does not count as still open", async () => {
+  const { ctx, flushTimer } = load({
+    botOpen: [botRow({ symbol: "FPH", market: "asx" })],
+    loadBotImpl: (st) => { st.bot.open = [botRow({ symbol: "FPH", market: "nasdaq" })]; return Promise.resolve(); },
+  });
+  await ctx.closeAllBot();
+  await flushTimer();
+  assert.equal(ctx.busy(), false);
+});
+
+test("it unlocks after the window even if the run never lands, and a failed poll keeps watching", async () => {
+  let n = 0;
+  const { ctx, flushTimer } = load({
+    botOpen: [botRow()],
+    loadBotImpl: () => (++n % 2 ? Promise.reject(new Error("offline")) : Promise.resolve()),
+  });
+  await ctx.closeAllBot();
+  for (let i = 1; i < ctx.POLL_TRIES; i++) {
+    await flushTimer();
+    assert.equal(ctx.busy(), "landing", "released early at poll " + i);
+  }
+  await flushTimer();
+  assert.equal(ctx.busy(), false, "never released after the window");
+});
+
+test("a refused dispatch unlocks AT ONCE so the fix can be retried", async () => {
+  const { ctx, timers } = load({
+    botOpen: [botRow()],
+    fetchImpl: () => Promise.resolve({ ok: false, json: () => Promise.resolve({ message: "cooldown" }) }),
+  });
+  await ctx.closeAllBot();
+  assert.equal(ctx.busy(), false);
+  assert.equal(timers.length, 0, "a refused close must not start a landing watch");
+});
+
+test("a timed-out POST MAY have landed: it says so and stays locked, never 'NOT queued'", async () => {
+  const { ctx, log } = load({
+    botOpen: [botRow()],
+    fetchImpl: () => { const e = new Error("t"); e.name = "TimeoutError"; return Promise.reject(e); },
+  });
+  await ctx.closeAllBot();
+  assert.match(log.alerts[0], /MAY have been queued/);
+  assert.ok(!/NOT queued/.test(log.alerts[0]), log.alerts[0]);
+  assert.equal(ctx.busy(), "landing");
+});
+
+test("the POST carries a timeout signal", async () => {
+  let seen = null;
+  const { ctx } = load({ botOpen: [botRow()], fetchImpl: (url, opts) => {
+    seen = opts;
+    return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+  } });
+  await ctx.closeAllBot();
+  assert.ok(seen && seen.signal, "the /api/close POST has no abort signal");
+});
+
+test("paintOpen says Landing while the run is in flight", () => {
+  const paint = between("function paintOpen(side) {", "\n  function openRows(");
+  assert.match(paint, /closeAllBusy === "landing"/);
+  assert.match(paint, /Landing…/);
 });
 
 // ═══════════════════════════ wiring ══════════════════════════════════════════

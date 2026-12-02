@@ -667,6 +667,12 @@ counted exclusions).
   all 90 — check the cron-job.org jobs before raising one); 25-min heal window;
   **30 heals per market per UTC day**; 200 when it heals, 503 only when it
   cannot heal, 400 on an unknown market.
+- **Function limits and headers** live in `functions/api/_limits.js` (the one
+  home of the caps, cooldowns and the repo default) and `_middleware.js`
+  (nosniff, Referrer-Policy, HSTS on every Function reply; no script CSP).
+  A deep-history stitch with a window that failed after one retry answers
+  `partial: true, missing_windows: n`, `no-store`, never edge-cached; the
+  chart shows a muted "partial history" note.
 - **`/api/scan`, `/api/close`** — same-origin JSON POST only (415 non-JSON, 403
   cross-site; no Origin/Sec-Fetch-Site = non-browser, allowed to the limits).
   `/api/scan` needs `market` ∈ asx|nasdaq|crypto|all. `/api/close` takes
@@ -692,10 +698,16 @@ counted exclusions).
 
 ## Frontend rules
 
-- Tokens in `styles.css :root`. **Text uses the `-ink` tokens**
-  (`--blue-ink #4da3ff`, `--red-ink #ff6961`, `--purple-ink #da8fff`) — the base colours fail
-  WCAG AA as text; fills/borders/white-on-colour stay on the base tokens
-  (`test/contrast.test.js`).
+- Tokens in `styles.css :root` — the institutional dark palette (audit
+  2026-12-02): `--bg-app #090B10`, `--bg-panel #0F131A`, `--bg-elevated #151B24`,
+  text `#F1F5F9` / `#94A3B8` / `--text-muted #78889E` (`#64748B` is
+  `--text-faint`, decorative only: 3.9:1). The old names (`--bg`, `--panel`,
+  `--muted`, ...) alias the new ones. **Text uses the `-ink` tokens**
+  (`--blue-ink #60A5FA`, `--red-ink #FB7185`, `--green-ink #34D399`,
+  `--orange-ink #FBBF24`, `--purple-ink #C4B5FD`) — the base colours are for
+  fills/borders (`test/contrast.test.js`). Every price/%/R/score/time figure is
+  `tabular-nums lining-nums`. The chart reads `--chart-*` tokens (chart.js
+  `chartTheme()`, reapplied on a `vivek:theme` event); there is no light theme.
 - **Melbourne on screen**, market-local/UTC in tooltips (`PM.fmtMelb`); zone
   labels are the abbreviation at the instant (AEDT/AEST, EDT/EST).
 - Chart: daily+ stock bars re-stamped to their EXCHANGE date; intraday stock
@@ -719,7 +731,7 @@ counted exclusions).
   with its age, never as live.
 - PWA: `sw.js` network-first for `data/` + HTML (keyed by path, `/data/` capped
   at 40), cache-first for `?v=` assets, never `/api/`; bump `CACHE` (now
-  `vivek5-v9`) on scheme changes. `public/version.json` is the deploy stamp.
+  `vivek5-v10`; pages key by path, `?v=` assets by full URL) on scheme changes. `public/version.json` is the deploy stamp.
 - Preview: launch config "scanner" (`python serve.py 8765 public`); canvas pages
   time out on screenshots — verify by DOM. The `run-googy-boys-scanner` skill
   drives the site headless.

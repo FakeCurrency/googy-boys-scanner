@@ -40,7 +40,7 @@ const helper = (f) => fs
   .replace(/export\s+async\s+function/g, "async function")
   .replace(/export\s+function/g, "function")
   .replace(/export\s+const/g, "const");
-const source = ["_secrets.js", "_token_expiry.js", "_dispatch.js"].map(helper).join("\n") + "\n" + fs.readFileSync(SRC, "utf8")
+const source = ["_secrets.js", "_limits.js", "_token_expiry.js", "_dispatch.js"].map(helper).join("\n") + "\n" + fs.readFileSync(SRC, "utf8")
   .replace(/^import\s*\{[^}]*\}\s*from\s*"\.\/_[a-z_]+\.js";\s*$/gm, "")
   .replace(/export\s+const\s+onRequest/, "globalThis.onRequest");
 
@@ -213,6 +213,33 @@ function ghFetch(status = 204) {
     const f = ghFetch(204); const h = load(f);
     const r = await h({ request: req("?slot=asx&key=" + SECRET), env: envOf({ JOURNAL_KV: undefined }) });
     assert.equal(r.status, 202);
+  });
+
+  // Audit A10 (2026-12-02): URLSearchParams decodes "+" to a space, so a
+  // base64 secret pasted unencoded into the cron-job.org URL never matched.
+  await test("a secret with '+' authorises when pasted UNENCODED into ?key= (A10)", async () => {
+    const plus = "ab+cd/ef==";
+    for (const qs of ["?slot=asx&key=" + plus, "?slot=asx&key=" + encodeURIComponent(plus), "?key=" + plus + "&slot=asx"]) {
+      const f = ghFetch(204); const h = load(f);
+      const r = await h({ request: req(qs), env: envOf({ MORNING_PLAYS_TRIGGER_SECRET: plus }) });
+      assert.equal(r.status, 202, qs);
+    }
+    // ...but a space-for-plus is not a wildcard: a different secret still fails.
+    const f = ghFetch(204); const h = load(f);
+    const r = await h({ request: req("?slot=asx&key=ab+cd/ef=X"), env: envOf({ MORNING_PLAYS_TRIGGER_SECRET: plus }) });
+    assert.equal(r.status, 401);
+    assert.equal(f.seen.length, 0);
+  });
+
+  await test("the comparison is secretEquals (constant time), never === on the secret (A10)", async () => {
+    const src = fs.readFileSync(SRC, "utf8");
+    const fn = /function authorised[\s\S]*?\n\}/.exec(src)[0];
+    assert.ok(/secretEquals\(/.test(fn), "authorised() no longer uses the constant-time compare");
+    assert.ok(!/===\s*secret|secret\s*===/.test(fn), "a plain === on the secret leaks timing");
+    // A malformed %-escape in ?key= is a 401, never a crash.
+    const f = ghFetch(204); const h = load(f);
+    const r = await h({ request: req("?slot=asx&key=%E0%A4%A"), env: envOf() });
+    assert.equal(r.status, 401);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

@@ -27,8 +27,8 @@
 .sysdot[data-level="green"] .sysdot-lamp { color: var(--green); }
 .sysdot[data-level="amber"] .sysdot-lamp { color: var(--orange); }
 .sysdot[data-level="red"]   .sysdot-lamp { color: var(--red-ink); }
-.sysdot[data-level="amber"] { border-color: rgba(255,159,10,0.45); background: var(--orange-soft); color: var(--orange); }
-.sysdot[data-level="red"]   { border-color: rgba(255,69,58,0.5);  background: var(--red-soft);    color: var(--red-ink); }
+.sysdot[data-level="amber"] { border-color: rgba(245,158,11,0.45); background: var(--orange-soft); color: var(--orange); }
+.sysdot[data-level="red"]   { border-color: rgba(244,63,94,0.5);  background: var(--red-soft);    color: var(--red-ink); }
 /* RED pulses; amber does not. A pulse is a claim on attention and the loss
    guard firing is the machine working — see the states matrix in status.js. */
 .sysdot[data-level="red"] .sysdot-lamp { animation: sysPulse 1.4s ease-in-out infinite; }

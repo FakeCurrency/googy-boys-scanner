@@ -25,11 +25,15 @@ window.PM = (() => {
     return x.toFixed(2);
   };
   const fmtPct = (x) => (x == null ? "—" : (x * 100).toFixed(1) + "%");
+  // F4 (audit 2026-12-02): under $1k a day prints whole dollars, never
+  // "$0k" (a $320/day ILLIQUID name read "turnover $0k"); a non-number is a
+  // dash, never "$NaNk".
   const fmtTurnover = (x) => {
-    if (x == null) return "—";
+    if (x == null || typeof x !== "number" || !isFinite(x)) return "—";
     if (x >= 1e9) return "$" + (x / 1e9).toFixed(1) + "B";
     if (x >= 1e6) return "$" + (x / 1e6).toFixed(1) + "M";
-    return "$" + Math.round(x / 1e3) + "k";
+    if (x >= 999.5) return "$" + Math.round(x / 1e3) + "k";
+    return "$" + Math.round(x);
   };
   // Null-safe like the other nine copies. This one was `String(s)`, so
   // `esc(null)` rendered the literal word "null" into the page — which is why
@@ -313,24 +317,41 @@ window.PM = (() => {
   }
 
   /* read-aloud (Web Speech API) — degrades silently where unsupported */
+  // R14 (audit 2026-12-02): the utterance being spoken is remembered beside
+  // its button. A cancelled utterance fires onend/onerror ASYNCHRONOUSLY,
+  // after the next one has started: its handler may only clear the state it
+  // owns, or it wiped the NEW button's speaking mark and a second tap on that
+  // button restarted the reading instead of stopping it.
   let speakingBtn = null;
+  let speakingU = null;
   function toggleSpeak(btn, text) {
     const synth = window.speechSynthesis;
     if (!synth) return;
     if (speakingBtn === btn && synth.speaking) {
-      synth.cancel();
-      btn.classList.remove("is-speaking");
-      speakingBtn = null;
+      stopSpeak();
       return;
     }
     synth.cancel();
     if (speakingBtn) speakingBtn.classList.remove("is-speaking");
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "en-AU";
-    u.onend = u.onerror = () => { btn.classList.remove("is-speaking"); speakingBtn = null; };
+    u.onend = u.onerror = () => {
+      btn.classList.remove("is-speaking");
+      if (speakingU === u) { speakingBtn = null; speakingU = null; }
+    };
     btn.classList.add("is-speaking");
     speakingBtn = btn;
+    speakingU = u;
     synth.speak(u);
+  }
+  // Stops any reading in progress. A page that rebuilds its cards calls it
+  // first: the rebuilt list has no button that could stop the old audio.
+  function stopSpeak() {
+    const synth = window.speechSynthesis;
+    if (speakingBtn) speakingBtn.classList.remove("is-speaking");
+    speakingBtn = null;
+    speakingU = null;
+    if (synth && (synth.speaking || synth.pending)) synth.cancel();
   }
 
   /* ── Multi-lens confluence ──────────────────────────────────────────────
@@ -507,10 +528,38 @@ window.PM = (() => {
    * the two numbers to each other. */
   const DATA_FETCH_TIMEOUT_MS = 20000;
 
+  //
+  // Audit 2026-12-02 (S8 / market-switch races): a caller's own
+  // `opts.signal` (a page aborting the previous market's fetch on a switch)
+  // is KEPT and combined with the timeout -- it used to be overwritten -- and
+  // a browser without AbortSignal.timeout gets an AbortController + timer
+  // instead of no timeout at all.
+  function abortAfter(ctrl, t) {
+    const id = setTimeout(() => { try { ctrl.abort(); } catch (_) { /* already settled */ } }, t);
+    if (id && typeof id.unref === "function") id.unref();   // never holds a test runner open
+  }
   function fetchTimeout(url, opts, ms) {
     const t = ms || DATA_FETCH_TIMEOUT_MS;
+    const o = { ...(opts || {}) };
+    const outer = o.signal || null;
     const canTime = typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function";
-    return fetch(url, canTime ? { ...(opts || {}), signal: AbortSignal.timeout(t) } : (opts || {}));
+    const canCtl = typeof AbortController === "function";
+    if (!outer && canTime) {
+      o.signal = AbortSignal.timeout(t);
+    } else if (outer && canTime && typeof AbortSignal.any === "function") {
+      o.signal = AbortSignal.any([outer, AbortSignal.timeout(t)]);
+    } else if (canCtl) {
+      const c = new AbortController();
+      if (outer) {
+        if (outer.aborted) c.abort();
+        else if (typeof outer.addEventListener === "function") {
+          outer.addEventListener("abort", () => c.abort(), { once: true });
+        }
+      }
+      abortAfter(c, t);
+      o.signal = c.signal;
+    }
+    return fetch(url, o);
   }
 
   /* Cold-load failure classification (2026-07-29). Every lens page's
@@ -541,7 +590,7 @@ window.PM = (() => {
   return { fmtPrice, fmtTurnover, esc,
            ladderHTML, metricsHTML, headBadgesHTML, warnTagsHTML, identityHTML,
            stepperHTML, whyHTML, whyListHTML, glossaryHTML, stripDisclaimer,
-           isFundReit, toggleSpeak,
+           isFundReit, toggleSpeak, stopSpeak,
            loadConfluence, loadPhaseMapRows, CONFLUENCE_UNPROVEN,
            confluenceChipHTML, confluenceMarkHTML, confluenceBannerHTML,
            staleBadgeHTML, fmtMelb, loadFailKind, retryHTML,

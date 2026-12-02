@@ -57,7 +57,8 @@
  */
 
 import { dispatchWorkflow } from "./_dispatch.js";
-import { cleanSecret } from "./_secrets.js";
+import { cleanSecret, secretEquals } from "./_secrets.js";
+import { MORNING_PLAYS_COOLDOWN_SEC, ghRepo, ghRef } from "./_limits.js";
 
 const VALID_SLOTS = ["asx", "us"];
 
@@ -69,12 +70,38 @@ const json = (status, body) =>
 
 // The stored secret is read through cleanSecret (REFINE200 #164): pasted with a
 // trailing newline it used to fail the === below for every rung of the ladder.
+//
+// Audit A10 (2026-12-02):
+//   - CONSTANT TIME. Every candidate is compared with secretEquals
+//     (_secrets.js), which reads the whole of both strings whatever they hold,
+//     so the answer's timing says nothing about how much of a guess was right.
+//   - A "+" THAT ARRIVED AS A SPACE. URLSearchParams decodes "+" to " " (form
+//     encoding), so a base64 secret pasted unencoded into a cron-job.org URL
+//     never matched and every rung answered 401. The raw query value is also
+//     read with percent-decoding only, which keeps a literal "+".
+//   - NOTHING IS LOGGED: neither the stored secret nor what a caller sent.
+function rawQueryParam(url, name) {
+  for (const part of url.search.replace(/^\?/, "").split("&")) {
+    const eq = part.indexOf("=");
+    const k = eq < 0 ? part : part.slice(0, eq);
+    if (k !== name) continue;
+    try { return decodeURIComponent(eq < 0 ? "" : part.slice(eq + 1)); } catch (_) { return null; }
+  }
+  return null;
+}
+
 function authorised(request, secret) {
   const url = new URL(request.url);
-  const fromQuery = url.searchParams.get("key");
+  const candidates = [url.searchParams.get("key"), rawQueryParam(url, "key")];
   const header = request.headers.get("Authorization") || "";
-  const fromHeader = header.startsWith("Bearer ") ? header.slice(7) : "";
-  return fromQuery === secret || fromHeader === secret;
+  if (header.startsWith("Bearer ")) candidates.push(header.slice(7));
+  let ok = false;
+  // Every candidate is compared (no early exit), so the work done does not
+  // depend on which one matched.
+  for (const c of candidates) {
+    if (c != null && secretEquals(c, secret)) ok = true;
+  }
+  return ok;
 }
 
 async function slotOf(request) {
@@ -116,9 +143,9 @@ export const onRequest = async ({ request, env }) => {
       message: "GH_DISPATCH_TOKEN not configured in Cloudflare — cannot dispatch (see functions/api/scan.js).",
     });
   }
-  const repo = env.GH_REPO || "FakeCurrency/googy-boys-scanner";
+  const repo = ghRepo(env);
   const workflow = env.MORNING_PLAYS_WORKFLOW || "morning_plays.yml";
-  const ref = env.GH_REF || "main";
+  const ref = ghRef(env);
 
   // Abuse guard (scan.js pattern): one dispatch per slot per 5 minutes. The
   // workflow's own per-day marker already makes a repeat a no-op; this just
@@ -132,7 +159,7 @@ export const onRequest = async ({ request, env }) => {
         return json(429, { ok: false, configured: true, slot,
           message: "This slot was triggered in the last 5 minutes — it's already running." });
       }
-      await env.JOURNAL_KV.put(cdKey, "1", { expirationTtl: 300 });
+      await env.JOURNAL_KV.put(cdKey, "1", { expirationTtl: MORNING_PLAYS_COOLDOWN_SEC });
       refundGuard = async () => {
         try { await env.JOURNAL_KV.delete(cdKey); } catch (_) { /* best-effort */ }
       };

@@ -1,0 +1,870 @@
+/* The deck's races, timeouts, sorts and update prompts (audit 2026-12-02,
+ * Phase 1: zero trade impact). Every function is sliced out of the SHIPPED
+ * file and run — a re-typed copy drifts in step with the bug it should catch.
+ *
+ *   R1  the reload poller's target + baseline are captured BEFORE an await
+ *   R2  a stale detail-sidecar reply never writes, a stale failure never
+ *       nulls the new in-flight promise
+ *   R7  a cold market switch never repaints the previous market's rows;
+ *       load() generations: an older reply never paints
+ *   R8  the search lens index is tagged with the market it FETCHED
+ *   R9  VivekBook's memo only moves forward
+ *   B10 a blocked localStorage cannot kill the deck at boot
+ *   B16 junk prefs / ?dirf= fall back, "all" = both sides
+ *   B17 canonical null-last sort, both directions, "~" sector last
+ *   B19 the status lamp does not say OK before data, and re-polls GET-only
+ *   B20 one update prompt per deploy;  D2 the return-to-tab update check
+ *   B21 the SW marks an offline /data/ copy and the deck reads it as failed
+ *   L1  auto-refresh skips a hidden tab and survives blocked storage
+ *   L2  the system popover's outside-click listener never leaks
+ *   L3  the SW keys pages by path
+ *   H1  min_rr / tp_scale come from bot_rules.json
+ *   F1  no "-0.0%"
+ *   fetch timeouts in app.js / nav.js / status.js
+ */
+"use strict";
+const assert = require("assert").strict;
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.join(__dirname, "..");
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+const APP = read("public/js/app.js");
+const NAV = read("public/js/nav.js");
+const STATUS = read("public/js/status.js");
+const SW = read("public/sw.js");
+const SWREG = read("public/js/sw-register.js");
+const TELE = read("public/js/telemetry.js");
+// Code lines only: the reasoning beside a fix names the very thing it bans.
+const codeOnly = (src) => src.split("\n").filter((l) => { const t = l.trim(); return t && !t.startsWith("//") && !t.startsWith("*") && !t.startsWith("/*"); }).join("\n");
+
+let passed = 0, failed = 0;
+const Q = [];
+const test = (n, f) => Q.push([n, f]);
+
+function fnSrc(src, name) {
+  let at = src.search(new RegExp(`\\bfunction\\s+${name}\\s*\\(`));
+  assert.ok(at >= 0, `no declaration of function ${name}()`);
+  if (src.slice(Math.max(0, at - 6), at) === "async ") at -= 6;
+  for (let i = src.indexOf("}", at); i > 0 && i - at < 30000; i = src.indexOf("}", i + 1)) {
+    const cand = src.slice(at, i + 1);
+    try { new Function(`return (${cand});`); return cand + "\n"; } catch (_) { /* keep walking */ }
+  }
+  assert.fail(`could not slice ${name}()`);
+}
+function constSrc(src, name) {
+  const at = src.search(new RegExp(`\\bconst\\s+${name}\\s*=`));
+  assert.ok(at >= 0, `no const ${name}`);
+  const start = src.indexOf("=", at) + 1;
+  for (let i = src.indexOf(";", start); i > 0 && i - start < 12000; i = src.indexOf(";", i + 1)) {
+    const cand = src.slice(start, i).trim();
+    try { new Function(`return (${cand});`); return `const ${name} = ${cand};\n`; } catch (_) { /* keep walking */ }
+  }
+  assert.fail(`could not slice const ${name}`);
+}
+const tick = () => new Promise((r) => setImmediate(r));
+const deferred = () => { let res, rej; const p = new Promise((a, b) => { res = a; rej = b; }); return { p, res, rej }; };
+
+// ---------------------------------------------------------------------------
+// fetch timeouts
+// ---------------------------------------------------------------------------
+function fetchTHarness(fakeFetch, AbortSignalImpl) {
+  return new Function("fetch", "window", "AbortSignal", "AbortController", "DOMException", "setTimeout",
+    constSrc(APP, "FETCH_TIMEOUT_MS") + constSrc(APP, "fetchT") + "return { fetchT, FETCH_TIMEOUT_MS };")(
+    fakeFetch, { fetch: fakeFetch }, AbortSignalImpl, AbortController, DOMException, setTimeout);
+}
+
+test("fetchT: every request carries an abort signal, 12-15s by default", () => {
+  const seen = [];
+  const { fetchT, FETCH_TIMEOUT_MS } = fetchTHarness((u, o) => { seen.push(o); return new Promise(() => {}); }, AbortSignal);
+  assert.ok(FETCH_TIMEOUT_MS >= 12000 && FETCH_TIMEOUT_MS <= 15000, String(FETCH_TIMEOUT_MS));
+  fetchT("data/x.json", { cache: "no-cache" });
+  assert.ok(seen[0].signal instanceof AbortSignal, "no signal handed to fetch");
+  assert.equal(seen[0].cache, "no-cache", "caller opts must survive");
+});
+
+test("fetchT: a caller's own signal still aborts the request (the market-switch abort)", () => {
+  const seen = [];
+  const { fetchT } = fetchTHarness((u, o) => { seen.push(o); return new Promise(() => {}); }, AbortSignal);
+  const c = new AbortController();
+  fetchT("data/x.json", { signal: c.signal });
+  assert.ok(seen[0].signal && !seen[0].signal.aborted);
+  c.abort();
+  assert.ok(seen[0].signal.aborted, "aborting the caller's controller did not abort the fetch");
+});
+
+test("fetchT: no AbortSignal.timeout (older Safari) still times out via a controller", async () => {
+  const seen = [];
+  const { fetchT } = fetchTHarness((u, o) => { seen.push(o); return new Promise(() => {}); }, { });
+  fetchT("data/x.json", {}, 20);
+  assert.ok(seen[0].signal, "the fallback handed fetch no signal");
+  await new Promise((r) => setTimeout(r, 60));
+  assert.ok(seen[0].signal.aborted, "the fallback timer never aborted");
+});
+
+test("nav.js and status.js time every read; status.js stays GET-only", () => {
+  assert.ok(/function timedFetch\(/.test(NAV) && /AbortController/.test(fnSrc(NAV, "timedFetch")));
+  assert.ok(/timedFetch\(url, \{ cache \}, READ_TIMEOUT_MS\)/.test(NAV), "VivekBook reads are untimed again");
+  assert.ok(/timedFetch\(u, \{ cache: "no-cache" \}, CP_FETCH_TIMEOUT_MS\)/.test(NAV), "the palette index is untimed again");
+  assert.ok(/fetch\(url, timedInit\(opts\)\)/.test(STATUS), "status.js reads are untimed again");
+  const timed = new Function("AbortSignal", "AbortController", "setTimeout",
+    constSrc(STATUS, "FETCH_TIMEOUT_MS") + constSrc(STATUS, "timedInit") + "return timedInit;")(AbortSignal, AbortController, setTimeout);
+  const o = timed(undefined);
+  assert.equal(o.cache, "no-cache");
+  assert.ok(o.signal instanceof AbortSignal);
+  assert.ok(!("method" in o), "a status read set a method");
+});
+
+// ---------------------------------------------------------------------------
+// B17 — canonical null-last sort
+// ---------------------------------------------------------------------------
+function sortHarness(caps) {
+  return new Function("caps", `
+    const GRADE_RANK = { "A+": 0, "A": 1, "B+": 2, "B": 2, "WATCH": 3, "C": 3 };
+    const isFundReit = (r) => !!r.fund;
+    const mcapOf = (r) => caps[r.symbol] || 0;
+    ${constSrc(APP, "isMissingSortVal")}${fnSrc(APP, "cmpNullLast")}
+    ${constSrc(APP, "numKey")}${constSrc(APP, "sectorSortKey")}${constSrc(APP, "deckOrder")}
+    ${fnSrc(APP, "sortRows")}
+    return { sortRows, cmpNullLast };`)(caps || {});
+}
+const syms = (l) => l.map((r) => r.symbol);
+
+test("cmpNullLast is the canonical helper, verbatim", () => {
+  const f = fnSrc(APP, "cmpNullLast");
+  assert.ok(/if \(ma \|\| mb\) return ma === mb \? 0 : ma \? 1 : -1;/.test(f));
+  assert.ok(/numeric: true, sensitivity: "base"/.test(f));
+  assert.ok(/v == null \|\| v === "" \|\| \(typeof v === "number" && !Number\.isFinite\(v\)\)/.test(constSrc(APP, "isMissingSortVal")));
+});
+
+test("PRICE / R:R: null, NaN and blank sort LAST in BOTH directions", () => {
+  const { sortRows } = sortHarness();
+  const rows = () => [{ symbol: "N", price: null, rr: NaN }, { symbol: "B", price: 2, rr: 2 },
+    { symbol: "E", price: "", rr: "" }, { symbol: "A", price: 1, rr: 1 }, { symbol: "C", price: 3, rr: 3 }];
+  for (const col of ["price", "rr"]) {
+    assert.deepEqual(syms(sortRows(rows(), col, "desc")), ["C", "B", "A", "N", "E"], col + " desc");
+    assert.deepEqual(syms(sortRows(rows(), col, "asc")), ["A", "B", "C", "N", "E"], col + " asc");
+  }
+});
+
+test("M.C: an unknown cap is missing, never the smallest cap (the audit's ascending case)", () => {
+  const { sortRows } = sortHarness({ BIG: 5e9, MICRO: 2e7 });
+  const rows = () => [{ symbol: "UNK" }, { symbol: "MICRO" }, { symbol: "BIG" }];
+  assert.deepEqual(syms(sortRows(rows(), "mcap", "asc")), ["MICRO", "BIG", "UNK"]);
+  assert.deepEqual(syms(sortRows(rows(), "mcap", "desc")), ["BIG", "MICRO", "UNK"]);
+});
+
+test("SECTOR: blank, unmapped and the \"~\" placeholder sort LAST both ways (it collated FIRST)", () => {
+  const { sortRows } = sortHarness();
+  const rows = () => [{ symbol: "T", sector: "~", grade: "A+", score: 9 }, { symbol: "E", sector: "Energy", grade: "A+", score: 5 },
+    { symbol: "X", sector: "", grade: "A+", score: 9 }, { symbol: "M", sector: "Materials", grade: "A+", score: 7 },
+    { symbol: "D", sector: "—", grade: "A", score: 1 }, { symbol: "U", grade: "A+", score: 3 }];
+  const asc = syms(sortRows(rows(), "sector", "asc"));
+  assert.deepEqual(asc.slice(0, 2), ["E", "M"]);
+  const desc = syms(sortRows(rows(), "sector", "desc"));
+  assert.deepEqual(desc.slice(0, 2), ["M", "E"]);
+  for (const out of [asc, desc]) {
+    assert.deepEqual(out.slice(2).sort(), ["D", "T", "U", "X"], "sector-less rows must trail: " + out);
+  }
+});
+
+test("A-Z: numeric-aware and direction by argument", () => {
+  const { sortRows } = sortHarness();
+  const rows = () => [{ symbol: "A10" }, { symbol: "A2" }, { symbol: null }, { symbol: "B1" }];
+  assert.deepEqual(syms(sortRows(rows(), "az", "asc")), ["A2", "A10", "B1", null]);
+  assert.deepEqual(syms(sortRows(rows(), "az", "desc")), ["B1", "A10", "A2", null]);
+});
+
+test("SCORE: grade bucket and product tier stay first whatever the direction", () => {
+  const { sortRows } = sortHarness();
+  const rows = () => [{ symbol: "W", grade: "WATCH", score: 9 }, { symbol: "P", grade: "A+", score: 9, fund: true },
+    { symbol: "LO", grade: "A+", score: 3 }, { symbol: "HI", grade: "A+", score: 8 }, { symbol: "NS", grade: "A+", score: null }];
+  assert.deepEqual(syms(sortRows(rows(), "score", "desc")), ["HI", "LO", "NS", "P", "W"]);
+  assert.deepEqual(syms(sortRows(rows(), "score", "asc")), ["LO", "HI", "NS", "P", "W"]);
+});
+
+test("buildList sorts by argument — the whole-list reverse() is gone", () => {
+  const b = fnSrc(APP, "buildList");
+  assert.ok(/sortRows\(list\.slice\(\), state\.sort, sortDirOf\(\)\)/.test(b));
+  assert.ok(!/\.reverse\(\)/.test(b) && !/\.reverse\(\)/.test(fnSrc(APP, "sortRows")));
+  assert.ok(!/\|\| "~"/.test(APP), 'the "~" sector sentinel is back');
+});
+
+// ---------------------------------------------------------------------------
+// F1 — signed zero
+// ---------------------------------------------------------------------------
+test("F1: a change that rounds to zero is an unsigned 0.0% in the neutral tone", () => {
+  const { signedPct, pctTone } = new Function(constSrc(APP, "signedPct") + constSrc(APP, "pctTone") + "return { signedPct, pctTone };")();
+  assert.equal(signedPct(-0.04, 1), "0.0%");
+  assert.equal(signedPct(0.04, 1), "0.0%");
+  assert.equal(signedPct(-0, 2), "0.00%");
+  assert.equal(pctTone(-0.04, 1), "flat");
+  assert.equal(signedPct(-0.06, 1), "-0.1%");
+  assert.equal(signedPct(-0.06, 1, "−"), "−0.1%");
+  assert.equal(pctTone(-0.06, 1), "down");
+  assert.equal(signedPct(1.234, 2), "+1.23%");
+  assert.equal(pctTone(1.234, 2), "up");
+  assert.equal(signedPct(NaN, 1), "");
+  assert.ok(/\$\{signedPct\(dp\.v, 1\)\}/.test(APP) && /rday \$\{pctTone\(dp\.v, 1\)\}/.test(APP), "the row's day change bypasses signedPct");
+  assert.ok(/const sgn = \(v\) => signedPct\(v, 1, "−"\)/.test(APP), "the ladder's % bypasses signedPct");
+});
+
+// ---------------------------------------------------------------------------
+// B16 / B10 — prefs validation, blocked storage
+// ---------------------------------------------------------------------------
+function prefsHarness(stored, search) {
+  const state = { market: "asx", mode: "vivek", tab: "aplus", sort: "score", sortDir: null, vkDir: "LONG", vkEntry: new Set() };
+  const ls = { getItem: (k) => (k === "gbs:prefs" ? stored : null), setItem() {}, removeItem() {} };
+  const body = constSrc(APP, "PREFS_KEY") + constSrc(APP, "SORT_CYCLE") + constSrc(APP, "VALID_MARKETS") +
+    constSrc(APP, "VALID_TABS") + constSrc(APP, "VALID_ENTRY") + constSrc(APP, "isMarket") + constSrc(APP, "isTab") +
+    constSrc(APP, "isSort") + constSrc(APP, "isSortDir") + constSrc(APP, "normDir") +
+    fnSrc(APP, "loadPrefs") + fnSrc(APP, "consumeViewApply") + "loadPrefs(); consumeViewApply(); return state;";
+  return new Function("state", "localStorage", "location", body)(state, ls, { search: search || "" });
+}
+
+test("B16: a corrupt saved market / tab / sort / direction falls back to the defaults", () => {
+  const s = prefsHarness(JSON.stringify({ market: "us", tab: "zzz", sort: "bogus", sortDir: "sideways", dir: "UP" }));
+  assert.equal(s.market, "asx");
+  assert.equal(s.tab, "aplus");
+  assert.equal(s.sort, "score");
+  assert.equal(s.sortDir, null);
+  assert.equal(s.vkDir, "LONG");
+});
+
+test("B16: good saved values still restore", () => {
+  const s = prefsHarness(JSON.stringify({ market: "crypto", tab: "watch", sort: "rr", sortDir: "asc", dir: "SHORT" }));
+  assert.deepEqual([s.market, s.tab, s.sort, s.sortDir, s.vkDir], ["crypto", "watch", "rr", "asc", "SHORT"]);
+  assert.equal(prefsHarness(JSON.stringify({ dir: "all" })).vkDir, null, '"all" = both sides');
+});
+
+test("B16: ?dirf=all is BOTH sides, not an empty 'Shorts only' list; junk entry types drop", () => {
+  assert.equal(prefsHarness("{}", "?tab=a&dirf=all").vkDir, null);
+  assert.equal(prefsHarness("{}", "?tab=a&dirf=long").vkDir, "LONG");
+  assert.equal(prefsHarness("{}", "?tab=a&dirf=sideways").vkDir, null);
+  assert.equal(prefsHarness("{}", "?tab=nope&sort=bad").tab, "aplus");
+});
+
+test("B10: isDebug survives a localStorage that throws on read", () => {
+  const isDebug = new Function("localStorage", "location", constSrc(APP, "DEBUG_KEY") + constSrc(APP, "isDebug") + "return isDebug;")(
+    { getItem() { throw new Error("SecurityError"); } }, { search: "" });
+  assert.equal(isDebug(), false);
+  const sizeBody = fnSrc(APP, "detailHtmlVivek");
+  assert.ok(/try \{\s*acct = \+\(localStorage\.getItem\("gbs:mysize-acct"\)/.test(sizeBody), "the size line reads storage unguarded");
+  assert.ok(!/^\s*if \(isDebug\(\)\) document\.body/m.test(APP) || /const isDebug = \(\) => \{/.test(APP));
+});
+
+// ---------------------------------------------------------------------------
+// L1 — auto-refresh
+// ---------------------------------------------------------------------------
+function refreshHarness(hidden, lsThrows) {
+  const loads = [];
+  let intervalFn = null;
+  const clock = { t: 0 };
+  const state = { market: "asx", mode: "vivek", cache: { "asx:vivek": 1 }, cacheAt: { "asx:vivek": 1 } };
+  const doc = { hidden, addEventListener() {} };
+  const ls = { removeItem() { if (lsThrows) throw new Error("blocked"); } };
+  const h = new Function("state", "document", "localStorage", "load", "setInterval", "clearInterval", "Date",
+    constSrc(APP, "CACHE_PREFIX") + constSrc(APP, "AUTO_REFRESH_S") +
+    "let _refreshTimer = null; let _refreshAt = 0;" + fnSrc(APP, "refreshTick") + fnSrc(APP, "startAutoRefresh") +
+    fnSrc(APP, "catchUpRefresh") + "return { startAutoRefresh, catchUpRefresh, AUTO_REFRESH_S };")(
+    state, doc, ls, (s) => loads.push(s), (fn) => { intervalFn = fn; return 1; }, () => {}, { now: () => clock.t });
+  h.startAutoRefresh();
+  const period = h.AUTO_REFRESH_S * 1000;
+  return { fire: () => intervalFn(), loads, state, clock, doc, period, catchUp: h.catchUpRefresh };
+}
+
+test("L1: a hidden tab skips the tick; a shown tab re-reads", () => {
+  const hid = refreshHarness(true, false);
+  hid.fire();
+  assert.equal(hid.loads.length, 0, "a hidden tab re-read the scan");
+  const shown = refreshHarness(false, false);
+  shown.clock.t = shown.period;
+  shown.fire();
+  assert.deepEqual(shown.loads, [true]);
+  assert.ok(!shown.state.cache["asx:vivek"] && !shown.state.cacheAt["asx:vivek"]);
+});
+
+test("L1: blocked storage no longer stops the auto-refresh", () => {
+  const h = refreshHarness(false, true);
+  h.clock.t = h.period;
+  h.fire();
+  assert.deepEqual(h.loads, [true], "removeItem threw before load(true)");
+  assert.ok(/addEventListener\("visibilitychange", catchUpRefresh\)/.test(APP),
+    "the missed tick is not caught up on return to the tab");
+});
+
+test("L1: the return-to-tab catch-up re-reads ONCE and restarts the timer (no second read seconds later)", () => {
+  const h = refreshHarness(true, false);
+  h.clock.t = h.period;          // the tick lands while hidden: skipped
+  h.fire();
+  assert.equal(h.loads.length, 0);
+  h.clock.t = h.period + 10000;   // shown 10 s later: one catch-up read
+  h.doc.hidden = false;
+  h.catchUp();
+  assert.deepEqual(h.loads, [true], "the shown tab did not catch up");
+  h.clock.t = h.period * 2;       // the OLD phase's next tick: 10 s early for the new cycle
+  h.fire();
+  assert.equal(h.loads.length, 1, "a second full read fired seconds after the catch-up");
+  h.clock.t = h.period * 2 + 10000;
+  h.fire();
+  assert.equal(h.loads.length, 2, "the restarted cycle never re-read");
+  h.catchUp();                    // not overdue: nothing
+  assert.equal(h.loads.length, 2);
+});
+
+// ---------------------------------------------------------------------------
+// R7 — renderRows never paints another market's payload
+// ---------------------------------------------------------------------------
+test("R7: renderRows leaves #results alone when the payload is not the market on the buttons", () => {
+  const state = { market: "nasdaq", mode: "vivek", data: { results: [{ symbol: "BHP" }] }, dataKey: "asx:vivek" };
+  const touched = [];
+  const run = new Function("state", "$", "refreshAlertSyms", "buildList",
+    "const viewKey = () => `${state.market}:${state.mode}`; let _rowsToken = 0;" + fnSrc(APP, "renderRows") + "return renderRows;")(
+    state, (s) => { touched.push(s); return { innerHTML: "" }; }, () => touched.push("alerts"), () => { touched.push("build"); return []; });
+  run();
+  assert.deepEqual(touched, [], "renderRows painted the previous market's rows");
+  state.data = null; state.dataKey = null;
+  run();
+  assert.deepEqual(touched, []);
+});
+
+test("R7: a cold switch clears the old payload; the 30s title tick checks the key", () => {
+  const body = fnSrc(APP, "load");
+  assert.ok(/if \(state\.data && state\.dataKey !== key\) clearViewForSwitch\(\);/.test(body));
+  const clr = fnSrc(APP, "clearViewForSwitch");
+  assert.ok(/state\.data = null;/.test(clr) && /state\.dataKey = null;/.test(clr));
+  assert.ok(/!state\.data \|\| state\.dataKey !== viewKey\(\)\) return;   \/\/ R7/.test(APP), "the 30s tick repaints over Loading…");
+});
+
+// ---------------------------------------------------------------------------
+// load() generations (R1/R7) and B21
+// ---------------------------------------------------------------------------
+function loadHarness(win) {
+  const applied = [];
+  const calls = [];
+  const sets = [];
+  const els = { "#scan-title": { textContent: "" }, "#results": { innerHTML: "" } };
+  const state = { market: "asx", mode: "vivek", data: null, dataKey: null, cache: {}, cacheAt: {}, staleView: false };
+  const fetchT = (url, opts) => {
+    const d = deferred();
+    calls.push({ url, opts, d });
+    if (opts && opts.signal) opts.signal.addEventListener("abort", () => d.rej(Object.assign(new Error("aborted"), { name: "AbortError" })));
+    return d.p;
+  };
+  const body = `
+    const CACHE_TTL_MS = 300000;
+    const cacheIsFresh = () => false;
+    const cacheGet = () => null, cacheAgeMs = () => Infinity, cacheGetStale = () => null, cacheGetHead = () => null;
+    const cacheSet = (k, d) => sets.push(d.generated_at), cacheSetHead = () => {};
+    const dataFile = (m) => "data/" + m + "_vivek.json";
+    const skeleton = () => {};
+    const updateScanTitle = () => {};
+    const applyPayload = (d, stale = false) => { applied.push([d.m, stale]); state.data = d; state.dataKey = state.market + ":" + state.mode; state.staleView = stale; };
+    const $ = (s) => els[s] || { textContent: "", innerHTML: "" };
+    const viewKey = () => state.market + ":" + state.mode;
+    ${fnSrc(APP, "clearViewForSwitch")}
+    let _loadGen = 0;
+    let _loadCtrl = null;
+    ${constSrc(APP, "isSwFallback")}
+    ${fnSrc(APP, "load")}
+    return load;`;
+  const load = new Function("state", "fetchT", "applied", "els", "window", "document", "sets", body)(
+    state, fetchT, applied, els, win || {}, { getElementById: () => null }, sets);
+  const reply = (i, json, headers) => calls[i].d.res({ ok: true, status: 200, json: async () => json,
+    headers: { get: (k) => (headers || {})[k] || null } });
+  return { load, state, calls, applied, els, reply, sets };
+}
+
+test("R7/R1: an older market's reply landing LAST never paints, and its request is aborted", async () => {
+  const h = loadHarness();
+  const p1 = h.load();
+  h.state.market = "nasdaq";
+  const p2 = h.load();
+  assert.ok(h.calls[0].opts.signal.aborted, "switching market did not abort the ASX request");
+  h.reply(1, { m: "nasdaq", generated_at: "n" });
+  await p2;
+  h.reply(0, { m: "asx", generated_at: "a" });   // lands LAST (a no-op once aborted)
+  await p1;
+  assert.deepEqual(h.applied, [["nasdaq", false]]);
+  assert.equal(h.state.dataKey, "nasdaq:vivek");
+});
+
+test("R7: the head-start preload (which cannot be aborted) landing after a switch never paints", async () => {
+  const pre = deferred();
+  const win = { __scanPreload: { market: "asx", promise: pre.p } };
+  const h = loadHarness(win);
+  const p1 = h.load();
+  h.state.market = "nasdaq";
+  const p2 = h.load();
+  h.reply(0, { m: "nasdaq", generated_at: "n" });
+  await p2;
+  pre.res({ m: "asx", generated_at: "a" });
+  await p1;
+  assert.deepEqual(h.applied, [["nasdaq", false]], "the ASX preload painted under NASDAQ");
+});
+
+test("R7: an OLDER same-market reply (the unabortable preload) never overwrites a newer cached payload", async () => {
+  const pre = deferred();
+  const win = { __scanPreload: { market: "asx", promise: pre.p } };
+  const h = loadHarness(win);
+  const p1 = h.load();               // consumes the head-start preload
+  const p2 = h.load(true);           // a reload / refresh tick on the SAME market
+  h.reply(0, { m: "asx", generated_at: "new" });
+  await p2;
+  pre.res({ m: "asx", generated_at: "old" });
+  await p1;
+  assert.equal(h.state.cache["asx:vivek"].generated_at, "new", "the older preload overwrote the memory cache");
+  assert.deepEqual(h.sets, ["new"], "the older preload was written to localStorage");
+  assert.equal(h.state.data.generated_at, "new");
+});
+
+test("R7: a stale generation's FAILURE never writes the error panel over the new market", async () => {
+  const h = loadHarness();
+  const p1 = h.load();
+  h.state.market = "crypto";
+  h.load();
+  await p1;
+  assert.ok(!/Couldn't reach the ASX/.test(h.els["#results"].innerHTML), h.els["#results"].innerHTML);
+});
+
+test("B21: the service worker's offline copy paints as FAILED and is never cached fresh", async () => {
+  const h = loadHarness();
+  const p = h.load();
+  h.reply(0, { m: "asx", generated_at: "old" }, { "X-SW-Fallback": "1" });
+  await p;
+  assert.deepEqual(h.applied, [["asx", "failed"]]);
+  assert.deepEqual(h.state.cache, {}, "the offline copy was stamped into the memory cache");
+});
+
+test("R1: the reload handler pins market, mode and baseline BEFORE its first await", () => {
+  const at = APP.indexOf('$("#reload-btn").addEventListener("click"');
+  const handler = codeOnly(APP.slice(at, APP.indexOf("function flashScan", at)));
+  const pin = handler.indexOf("const market = state.market, mode = state.mode;");
+  const firstAwait = handler.indexOf("await ");
+  assert.ok(pin > 0 && pin < firstAwait, "the target is read after an await");
+  assert.ok(/state\.dataKey === scanKey/.test(handler), "the baseline may be another market's generated_at");
+  assert.ok(/pollForFreshScan\(oldGenAt, market, mode\)/.test(handler));
+  assert.ok(/delete state\.cache\[scanKey\]/.test(handler), "the eviction re-reads the live market");
+  assert.ok(/setMarketButtonsBusy\(true\)/.test(handler) && /setMarketButtonsBusy\(false\)/.test(handler));
+});
+
+function pollHarness(probeGen, fullGen) {
+  const out = { applied: [], flashes: [], full: 0, probes: 0 };
+  const state = { market: "asx", mode: "vivek", cache: {}, cacheAt: {} };
+  const resp = (json) => Promise.resolve({ ok: true, headers: { get: () => null }, json: async () => json });
+  const fetchT = (url) => {
+    if (/_prices\.json$/.test(url)) { out.probes++; return resp({ generated_at: probeGen }); }
+    out.full++; return resp({ generated_at: fullGen });
+  };
+  const body = constSrc(APP, "pollMayApply") + constSrc(APP, "isSwFallback") +
+    "let _pollToken = 0;" + constSrc(APP, "SCAN_POLL") + constSrc(APP, "scanPollDelays") +
+    fnSrc(APP, "pollForFreshScan") + "return pollForFreshScan;";
+  const poll = new Function("state", "fetchT", "setTimeout", "dataFile", "cacheSet", "cacheSetHead", "applyPayload",
+    "startAutoRefresh", "flashScan", "window", "fmtTime", body)(
+    state, fetchT, (f) => setImmediate(f), (m) => `data/${m}_vivek.json`, () => {}, () => {},
+    (d) => out.applied.push(d.generated_at), () => {}, (msg) => out.flashes.push(msg), {}, String);
+  return { poll, out, state };
+}
+
+test("R1: an UNKNOWN baseline takes the first probe as the baseline — an unchanged stamp is never 'Scan complete'", async () => {
+  const h = pollHarness("g1", "g1");
+  await h.poll(null, "asx", "vivek");
+  assert.ok(h.out.probes > 2, "the poller gave up early");
+  assert.deepEqual(h.out.applied, [], "an unchanged scan was applied as new");
+  assert.ok(!h.out.flashes.some((m) => /Scan complete/.test(m)), h.out.flashes.join(" | "));
+  assert.equal(h.out.full, 0, "the full payload was fetched though the stamp never moved");
+});
+
+test("R1: control — a stamp that moves past a KNOWN baseline is applied once", async () => {
+  const h = pollHarness("g1", "g2");
+  await h.poll("g0", "asx", "vivek");
+  assert.deepEqual(h.out.applied, ["g2"]);
+  assert.ok(h.out.flashes.some((m) => /Scan complete/.test(m)));
+});
+
+test("R1: setMarketButtonsBusy really disables, then re-enables, the market buttons", () => {
+  const btns = [0, 1, 2].map(() => ({ disabled: false, attrs: {},
+    setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } }));
+  const seen = [];
+  const doc = { querySelectorAll: (sel) => { seen.push(sel); return btns; } };
+  const busy = new Function("document", fnSrc(APP, "setMarketButtonsBusy") + "return setMarketButtonsBusy;")(doc);
+  busy(true);
+  assert.ok(btns.every((b) => b.disabled === true && b.attrs["aria-busy"] === "true"), "the buttons stayed live");
+  busy(false);
+  assert.ok(btns.every((b) => b.disabled === false && !("aria-busy" in b.attrs)), "the buttons stayed disabled");
+  assert.ok(/market-switch/.test(seen[0]));
+});
+
+// ---------------------------------------------------------------------------
+// R2 — the detail sidecar
+// ---------------------------------------------------------------------------
+function detailHarness() {
+  const calls = [];
+  const state = { market: "asx", data: { schema_version: 5, generated_at: "g1" }, detail: { gen: "", rows: null, promise: null } };
+  const fetchT = (url) => { const d = deferred(); calls.push({ url, d }); return d.p; };
+  const ensureDetail = new Function("state", "fetchT",
+    constSrc(APP, "needsDetail") + constSrc(APP, "detailKey") + fnSrc(APP, "ensureDetail") + "return ensureDetail;")(state, fetchT);
+  const ok = (i, rows) => calls[i].d.res({ ok: true, json: async () => ({ rows }) });
+  return { state, calls, ensureDetail, ok };
+}
+
+test("R2: a late reply from the OLD market never writes the new market's rows", async () => {
+  const h = detailHarness();
+  const pA = h.ensureDetail();
+  h.state.market = "nasdaq"; h.state.data = { schema_version: 5, generated_at: "g2" };
+  const pN = h.ensureDetail();
+  assert.equal(h.calls[1].url, "data/nasdaq_vivek_detail.json");
+  h.ok(1, { NVDA: { plans: 1 } });
+  await pN;
+  h.ok(0, { BHP: { plans: 1 } });
+  await pA;
+  assert.deepEqual(Object.keys(h.state.detail.rows), ["NVDA"], "the ASX reply overwrote NASDAQ's rows");
+  assert.equal(h.state.detail.gen, "nasdaq|g2");
+});
+
+test("R2: a stale FAILURE never nulls the new in-flight promise", async () => {
+  const h = detailHarness();
+  const pA = h.ensureDetail();
+  h.state.market = "nasdaq"; h.state.data = { schema_version: 5, generated_at: "g2" };
+  const pN = h.ensureDetail();
+  h.calls[0].d.rej(new Error("network"));
+  await pA.catch(() => {});
+  assert.equal(h.state.detail.promise, pN, "the old failure cleared the new promise");
+  assert.equal(h.ensureDetail(), pN, "a second ask started a duplicate fetch");
+  assert.equal(h.calls.length, 2);
+});
+
+function fillHarness(fail) {
+  const d = deferred();
+  const inner = { dataset: {}, innerHTML: "", querySelector: () => null };
+  const wrap = { isConnected: true, dataset: { sym: "BHP" }, querySelector: () => inner };
+  const state = { data: { results: [{ symbol: "BHP" }] }, detail: { gen: "", rows: null } };
+  let merges = 0;
+  const fill = new Function("state", "needsDetail", "mergeDetail", "detailKey", "ensureDetail", "detailHtml",
+    "isDebug", "debugDetailHtml", "esc", fnSrc(APP, "fillDetail") + "return fillDetail;")(
+    state, () => true, () => (++merges > 1 ? { symbol: "BHP" } : null), () => "k", () => d.p, () => "", () => false, () => "", String);
+  return { fill, wrap, inner, d, merges: () => merges, settle: () => (fail ? d.rej(new Error("x")) : d.res()) };
+}
+
+test("R2: fillDetail never refills a panel the list has since replaced (detached before the sidecar lands)", async () => {
+  const live = fillHarness(false);
+  live.fill(live.wrap);
+  live.settle(); await tick(); await tick();
+  assert.equal(live.merges(), 2, "control: a connected panel is refilled");
+  const gone = fillHarness(false);
+  gone.fill(gone.wrap);
+  gone.wrap.isConnected = false;
+  gone.settle(); await tick(); await tick();
+  assert.equal(gone.merges(), 1, "a detached panel was refilled from the payload on screen now");
+  const fail = fillHarness(true);
+  fail.fill(fail.wrap);
+  fail.wrap.isConnected = false;
+  fail.settle(); await tick(); await tick();
+  assert.ok(!/dp-retry/.test(fail.inner.innerHTML), "a detached panel got the retry chip");
+});
+
+// ---------------------------------------------------------------------------
+// R8 — the search lens index
+// ---------------------------------------------------------------------------
+test("R8: the lens index is filed under the market it FETCHED, not the one current at resolve", async () => {
+  const state = { market: "asx" };
+  const calls = [];
+  const fetchT = (url) => { const d = deferred(); calls.push({ url, d }); return d.p; };
+  const loadLensIndex = new Function("state", "fetchT",
+    constSrc(APP, "isSwFallback") + constSrc(APP, "LENS_IDX_TTL_MS") + "const lensIdx = {}; const lensIdxP = {};" +
+    fnSrc(APP, "loadLensIndex") + "return { loadLensIndex, lensIdx };")(state, fetchT);
+  const p = loadLensIndex.loadLensIndex("asx");
+  state.market = "nasdaq";
+  const ok = (i, results) => calls[i].d.res({ ok: true, headers: { get: () => null }, json: async () => ({ results }) });
+  ok(0, [{ ticker: "BHP" }]); ok(1, [{ symbol: "CBA" }]);
+  const idx = await p;
+  assert.equal(idx.market, "asx");
+  assert.ok(!loadLensIndex.lensIdx.nasdaq, "ASX rows were filed as NASDAQ");
+  assert.ok(/if \(market !== state\.market \|\| idx\.market !== market\) return;/.test(APP), "runSearch paints an index of another market");
+});
+
+test("R8: a failed lens read is retried on the next search (it was cached for the tab's life)", async () => {
+  const state = { market: "asx" };
+  const calls = [];
+  const fetchT = (url) => { calls.push(url); return Promise.reject(new Error("offline")); };
+  const h = new Function("state", "fetchT",
+    constSrc(APP, "isSwFallback") + constSrc(APP, "LENS_IDX_TTL_MS") + "const lensIdx = {}; const lensIdxP = {};" +
+    fnSrc(APP, "loadLensIndex") + "return { loadLensIndex };")(state, fetchT);
+  const a = await h.loadLensIndex("asx");
+  assert.equal(a.ok, false);
+  await h.loadLensIndex("asx");
+  assert.equal(calls.length, 4, "a failed index was served from memory instead of re-read");
+});
+
+test("R8: a failed re-read after the TTL never replaces the good index (its rows stay searchable)", async () => {
+  const state = { market: "asx" };
+  const clock = { t: 1000 };
+  let fail = false;
+  const fetchT = (url) => (fail ? Promise.reject(new Error("offline"))
+    : Promise.resolve({ ok: true, headers: { get: () => null }, json: async () => ({ results: [{ ticker: url.includes("spec") ? "SPC" : "BHP" }] }) }));
+  const h = new Function("state", "fetchT", "Date",
+    constSrc(APP, "isSwFallback") + constSrc(APP, "LENS_IDX_TTL_MS") + "const lensIdx = {}; const lensIdxP = {};" +
+    fnSrc(APP, "loadLensIndex") + "return { loadLensIndex, lensIdx, LENS_IDX_TTL_MS };")(state, fetchT, { now: () => clock.t });
+  const good = await h.loadLensIndex("asx");
+  assert.equal(good.ok, true);
+  clock.t += h.LENS_IDX_TTL_MS + 1;
+  fail = true;
+  const after = await h.loadLensIndex("asx");
+  assert.equal(after, good, "the failed read was returned instead of the good index");
+  assert.deepEqual(h.lensIdx.asx.phasemap.map((r) => r.ticker), ["BHP"], "the good rows were dropped");
+});
+
+// ---------------------------------------------------------------------------
+// R9 — VivekBook memo moves forward only
+// ---------------------------------------------------------------------------
+test("R9: overlapping fresh reads leave the memo on the NEWER book, whatever order they land", async () => {
+  const calls = [];
+  const fetchStub = (url) => { const d = deferred(); calls.push(d); return d.p; };
+  const seen = [];
+  const VB = new Function("timedFetch", "bookSeen", constSrc(NAV, "VivekBook") + "return VivekBook;")(
+    (u) => fetchStub(u), (j) => seen.push(j.v));
+  const first = VB.get();
+  calls[0].res({ ok: true, json: async () => ({ v: 1 }) });
+  await first; await tick();
+  const older = VB.get({ fresh: true });
+  const newer = VB.get({ fresh: true });
+  calls[2].res({ ok: true, json: async () => ({ v: 3 }) });
+  await newer; await tick();
+  calls[1].res({ ok: true, json: async () => ({ v: 2 }) });
+  await older; await tick();
+  assert.equal((await VB.get()).v, 3, "the memo went back to the older book");
+  assert.deepEqual(seen, [1, 3]);
+});
+
+// ---------------------------------------------------------------------------
+// S6 — palette index refresh
+// ---------------------------------------------------------------------------
+test("S6: the palette index rebuilds after a failed build and when old; keystrokes queue ONE render", () => {
+  const f = fnSrc(NAV, "cpLoadIndex");
+  assert.ok(/cpIndexOk && Date\.now\(\) - cpIndexAt < CP_INDEX_TTL_MS/.test(f));
+  assert.ok(/cpIndexOk = !!\(pa && pn && pc\)/.test(f));
+  assert.ok(/if \(cpIndexP === p\) cpIndexP = null/.test(f), "a settled build is kept as the promise for ever");
+  assert.ok(/if \(cpRenderQueued\) return;/.test(fnSrc(NAV, "cpQueueRender")));
+  assert.ok(/cpQueueRender\(\);/.test(fnSrc(NAV, "cpRender")));
+});
+
+// ---------------------------------------------------------------------------
+// B18 / H1 / S5 / B7
+// ---------------------------------------------------------------------------
+test("B18: HELD repaints when the held SET changes, not only its size", () => {
+  const body = APP.slice(APP.indexOf("async function loadBotActivity"), APP.indexOf("async function sessFetch"));
+  const m = /const heldSig = (\(h\) => [^;]+);/.exec(body);
+  assert.ok(m, "heldSig is gone");
+  const heldSig = eval(m[1]); // eslint-disable-line no-eval
+  const a = { asx: new Set(["BHP", "CBA"]) }, b = { asx: new Set(["BHP", "WES"]) };
+  assert.notEqual(heldSig(a), heldSig(b), "a one-in one-out swap reads unchanged");
+  assert.equal(heldSig({ asx: new Set(["CBA", "BHP"]) }), heldSig(a), "order must not matter");
+});
+
+test("B18: loadBotActivity repaints on a one-in, one-out book (same count), and not on an unchanged one", async () => {
+  const renders = [];
+  const state = { data: { results: [] }, heldSyms: { asx: new Set(["BHP", "CBA"]) } };
+  let book = { open: [{ market: "asx", symbol: "BHP" }, { market: "asx", symbol: "WES" }] };
+  // The rules read never settles: the run stops right after the HELD block.
+  const readShared = (k) => (k === "book" ? Promise.resolve(book) : new Promise(() => {}));
+  const run = new Function("state", "$", "readShared", "renderRows",
+    fnSrc(APP, "loadBotActivity") + "return loadBotActivity;")(
+    state, () => ({ innerHTML: "" }), readShared, () => renders.push(1));
+  run(true); await tick(); await tick();
+  assert.equal(renders.length, 1, "a one-in one-out swap left the stale HELD chips");
+  run(true); await tick(); await tick();
+  assert.equal(renders.length, 1, "an unchanged book repainted the list");
+});
+
+test("H1: min_rr and tp_scale come from bot_rules.json; the literals are only the fallback", () => {
+  const h = new Function(constSrc(APP, "MIN_RR_FALLBACK") + "const state = {};" + fnSrc(APP, "applyPublishedRules") +
+    constSrc(APP, "pubMinRR") + constSrc(APP, "pubScale") + "return { applyPublishedRules, pubMinRR, pubScale, state };")();
+  assert.equal(h.pubMinRR(), 1.5);
+  assert.equal(h.pubScale(true), null);
+  h.applyPublishedRules({ min_rr: 2, tp_scale: { long: [0.3, 0.4, 0.2], short: "junk" } });
+  assert.equal(h.pubMinRR(), 2);
+  assert.deepEqual(h.pubScale(true), [0.3, 0.4, 0.2]);
+  assert.equal(h.pubScale(false), null);
+  h.applyPublishedRules({ min_rr: "x" });
+  assert.equal(h.pubMinRR(), 2, "a junk value replaced a good one");
+  const d = fnSrc(APP, "detailHtmlVivek");
+  assert.ok(/const rrOk = \(r\.rr \|\| 0\) >= minRR;/.test(d) && /`R:R ≥ \$\{minRR\}`/.test(d), "the checklist retypes 1.5");
+  assert.ok(!/fetchT\("\/api\/health\?max_h=4"/.test(APP), "the health threshold is retyped in the request");
+});
+
+test("S5 / B7: the size line names its currency assumption; the close is not called 'Current'", () => {
+  const t = new Function("esc", fnSrc(APP, "sizeCalcText") + "return sizeCalcText;")((s) => String(s));
+  const out = t(10000, 1, 0.5, 10, "US$");
+  assert.ok(/as US\$ · no FX/.test(out), out);
+  assert.ok(!/of US\$10,000/.test(out), "the account is still presented as US$ money");
+  assert.ok(!/dp-lbl">Current</.test(APP), "a completed-bar close is labelled Current");
+  assert.ok(!/title="Now \$\{cur\}/.test(APP), "the plan axis calls the scan close 'Now'");
+});
+
+// ---------------------------------------------------------------------------
+// L2 — the system popover listener
+// ---------------------------------------------------------------------------
+test("L2: open/close via the pill N times leaves no document click listener behind", () => {
+  const listeners = new Set();
+  const body = { appendChild() {} };
+  const document = {
+    body,
+    addEventListener: (t, f) => listeners.add(f),
+    removeEventListener: (t, f) => listeners.delete(f),
+    createElement: () => ({ setAttribute() {}, style: {}, remove() {}, contains: () => false, set innerHTML(v) {} }),
+  };
+  const timers = [];
+  const pill = { _health: { ok: true }, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; },
+    getBoundingClientRect: () => ({ bottom: 0, left: 0 }) };
+  const h = new Function("document", "window", "setTimeout", "esc",
+    "let _sysPopover = null;" + "let _sysPopClose = null;" + fnSrc(APP, "closeSysPopover") + fnSrc(APP, "toggleSysPopover") +
+    "return { toggleSysPopover };")(document, { scrollY: 0, innerWidth: 1000 }, (f) => timers.push(f), String);
+  for (let i = 0; i < 5; i++) {
+    h.toggleSysPopover(pill);            // open
+    timers.splice(0).forEach((f) => f());
+    h.toggleSysPopover(pill);            // close via the pill
+  }
+  assert.equal(listeners.size, 0, `${listeners.size} click listener(s) leaked`);
+  assert.equal(pill.attrs["aria-expanded"], "false");
+});
+
+// ---------------------------------------------------------------------------
+// B19 — the status lamp
+// ---------------------------------------------------------------------------
+test("B19: the lamp's first paint is neutral, not OK, and it re-polls GET-only", () => {
+  const m = fnSrc(STATUS, "mount");
+  assert.ok(/lampHTML\("unknown", "reading…"\)/.test(m), "the lamp says OK before any data");
+  const lamp = new Function(constSrc(STATUS, "esc") + constSrc(STATUS, "LAMP") + constSrc(STATUS, "WORD") +
+    fnSrc(STATUS, "lampHTML") + "return lampHTML;")();
+  const html = lamp("unknown", "reading…");
+  assert.ok(!/OK/.test(html), html);
+  const re = fnSrc(STATUS, "relight") + fnSrc(STATUS, "startRepoll");
+  assert.ok(/setInterval\(relight, REPOLL_MS\)/.test(re));
+  assert.ok(/visibilitychange/.test(re) && /document\.hidden/.test(re), "the re-poll runs in hidden tabs");
+  assert.ok(/loadLight\(\)\.then\(paintLamp\)/.test(re), "the re-poll reads something other than the lamp's own GETs");
+  assert.ok(!/heartbeat|localStorage|sessionStorage|method/.test(re));
+});
+
+test("B19: the re-poll does nothing while the tab is hidden, one GET round once shown", async () => {
+  let reads = 0;
+  const doc = { hidden: true };
+  const relight = new Function("document", "loadLight", "paintLamp",
+    "let _repolling = false;" + fnSrc(STATUS, "relight") + "return relight;")(
+    doc, () => { reads++; return Promise.resolve({}); }, () => {});
+  relight();
+  assert.equal(reads, 0, "a hidden tab polled /api/health");
+  doc.hidden = false;
+  relight(); relight();              // overlapping: one round in flight
+  assert.equal(reads, 1);
+  await tick(); await tick();
+  relight();
+  assert.equal(reads, 2, "the in-flight latch never released");
+});
+
+// ---------------------------------------------------------------------------
+// B20 / D2 — update prompts
+// ---------------------------------------------------------------------------
+test("B20: sw-register's toast defers to telemetry's single nudge", () => {
+  let nudged = 0;
+  const made = [];
+  const doc = { getElementById: () => null, createElement: () => { const e = { style: {}, addEventListener() {} }; made.push(e); return e; },
+    body: { appendChild() {} } };
+  const show = new Function("window", "document", "setTimeout", "applyUpdate", fnSrc(SWREG, "showUpdateToast") + "return showUpdateToast;")(
+    { __gbsUpdateNudge: () => nudged++ }, doc, () => {}, () => {});
+  show();
+  assert.equal(nudged, 1);
+  assert.equal(made.length, 0, "a second toast was built beside telemetry's nudge");
+  assert.ok(/window\.__gbsUpdateNudge = nudge;/.test(TELE));
+  assert.ok(/getElementById\("sw-toast"\)/.test(fnSrc(TELE, "nudge")), "telemetry's nudge ignores an existing sw toast");
+});
+
+test("D2: the dead reg.waiting branch is gone; returning to the tab checks for a deploy", () => {
+  assert.ok(!/reg\.waiting/.test(codeOnly(SWREG)));
+  assert.ok(/if \(document\.hidden\) return;[\s\S]{0,200}reg\.update\(\)/.test(SWREG));
+});
+
+// ---------------------------------------------------------------------------
+// L3 / B21 — the service worker
+// ---------------------------------------------------------------------------
+function swHarness(online) {
+  const store = new Map();
+  const norm = (k) => (typeof k === "string" ? new URL(k, "https://x.test/").href : k.url);
+  const cache = {
+    put: async (k, res) => { store.set(norm(k), res); },
+    keys: async () => [...store.keys()].map((url) => ({ url })),
+    delete: async (k) => store.delete(norm(k)),
+    match: async (k) => store.get(norm(k)),
+  };
+  const caches = { open: async () => cache, match: (k) => cache.match(k) };
+  const fetch = async (req) => {
+    online.n = (online.n || 0) + 1;
+    if (!online.v) throw new TypeError("Failed to fetch");
+    return new Response("body:" + req.url, { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const self = { location: { origin: "https://x.test" }, addEventListener() {}, skipWaiting() {}, clients: { claim() {} } };
+  const api = new Function("self", "caches", "fetch", "URL", "Response", "Headers",
+    SW + "\nreturn { networkFirst, cacheFirst, keyOf };")(self, caches, fetch, URL, Response, Headers);
+  return { ...api, store };
+}
+const rq = (u, mode) => ({ url: "https://x.test" + u, method: "GET", mode });
+
+test("L3: page navigations key by PATH — one copy per page, whatever the query", async () => {
+  const online = { v: true };
+  const h = swHarness(online);
+  await h.networkFirst(rq("/chart.html?m=asx&s=BHP", "navigate"));
+  await h.networkFirst(rq("/chart.html?m=nasdaq&s=NVDA", "navigate"));
+  assert.deepEqual([...h.store.keys()], ["https://x.test/chart.html"]);
+  assert.equal(h.keyOf(rq("/js/app.js?v=9")).url, "https://x.test/js/app.js?v=9", "a ?v= asset lost its version key");
+  assert.ok(/const CACHE = "vivek5-v10"/.test(SW), "the scheme changed: the CACHE name must move");
+});
+
+test("B21: an offline /data/ answer is marked X-SW-Fallback; a navigation is served unmarked", async () => {
+  const online = { v: true };
+  const h = swHarness(online);
+  await h.networkFirst(rq("/data/asx_vivek.json?t=1"), true);
+  await h.networkFirst(rq("/index.html", "navigate"));
+  online.v = false;
+  const data = await h.networkFirst(rq("/data/asx_vivek.json?t=2"), true);
+  assert.equal(data.headers.get("X-SW-Fallback"), "1");
+  assert.equal(await data.text(), "body:https://x.test/data/asx_vivek.json?t=1");
+  const page = await h.networkFirst(rq("/index.html", "navigate"));
+  assert.equal(page.headers.get("X-SW-Fallback"), null);
+  assert.ok(/e\.respondWith\(networkFirst\(req, true\)\);/.test(SW), "the /data/ route does not ask for the mark");
+});
+
+test("L3: cacheFirst finds an unversioned asset under its PATH key, whatever its query", async () => {
+  const online = { v: true };
+  const h = swHarness(online);
+  await h.cacheFirst(rq("/icons/x.png?a=1"));
+  assert.equal(online.n, 1);
+  const hit = await h.cacheFirst(rq("/icons/x.png?a=2"));
+  assert.ok(hit, "no answer");
+  assert.equal(online.n, 1, "the cached icon missed and went to the network");
+  assert.equal(await hit.text(), "body:https://x.test/icons/x.png?a=1");
+});
+
+test("B21: index.html's head-start preload refuses the SW's offline copy (X-SW-Fallback)", () => {
+  const html = read("public/index.html");
+  const at = html.indexOf("window.__scanPreload = {");
+  assert.ok(at > 0, "the preload is gone");
+  const pre = html.slice(at, html.indexOf("};", at));
+  assert.ok(/r\.ok && r\.headers\.get\("X-SW-Fallback"\) !== "1" \? r\.json\(\) : null/.test(pre),
+    "the preload consumes an offline copy as a fresh scan");
+});
+
+// ---------------------------------------------------------------------------
+// A test awaiting a promise that never settles would let node exit 0 with the
+// queue half run — exactly what a broken abort produces. Unfinished = red.
+let finished = false;
+process.on("exit", () => {
+  if (!finished) { console.error("FAIL  the deck race tests did not finish (a promise never settled)"); process.exitCode = 1; }
+});
+(async () => {
+  for (const [n, f] of Q) {
+    try { await f(); passed++; console.log("PASS  " + n); }
+    catch (e) { failed++; console.error("FAIL  " + n + "\n      " + (e && e.stack || e)); }
+  }
+  finished = true;
+  if (failed) { console.error(`\n${failed} of ${passed + failed} deck race tests FAILED`); process.exit(1); }
+  console.log(`\nALL ${passed} deck race tests passed`);
+})();

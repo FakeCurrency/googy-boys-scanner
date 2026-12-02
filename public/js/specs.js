@@ -12,6 +12,11 @@
 
   const state = {
     data: null, grade: "all", q: "", sort: "default",
+    // Audit 2026-12-02 (R6): set from a market switch until that market's
+    // file lands; while it is set no row is drawn, so a grade, sort or
+    // search tap cannot redraw the previous market's names with links to the
+    // new market's chart. gen/ctrl drop and abort a superseded load.
+    loading: true, gen: 0, ctrl: null,
     confOnly: false,   // deck pill: only rows with 2+ lens alignment
     confl: null,
     market: (() => {
@@ -28,6 +33,16 @@
     if (x == null || !isFinite(x)) return "—";
     return x < 0.1 ? x.toFixed(4) : x < 2 ? x.toFixed(3) : x.toFixed(2);
   };
+  // CANONICAL NULL-LAST SORT (owner spec, audit 2026-12-02): a missing value
+  // (null, undefined, NaN, "") sorts LAST in both directions; the direction
+  // is an argument, never sort-then-reverse.
+  const isMissingSortVal = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
+  function cmpNullLast(a, b, dir) {
+    const ma = isMissingSortVal(a), mb = isMissingSortVal(b);
+    if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
+    if (typeof a === "number" && typeof b === "number") return dir * (a - b);
+    return dir * String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+  }
   const alignedOf = (r) => {
     const ci = state.confl ? state.confl.of(r.symbol) : null;
     return ci && ci.side === "long" ? ci : null;   // specs are long-only
@@ -94,9 +109,8 @@
       (state.grade === "all" || r.grade === state.grade) &&
       (!q || r.symbol.toUpperCase().includes(q)));
     if (state.confOnly) rows = rows.filter((r) => alignedOf(r));
-    const bynum = (fn, asc) => (a, b) => (asc ? 1 : -1) *
-      ((fn(a) ?? (asc ? Infinity : -Infinity)) - (fn(b) ?? (asc ? Infinity : -Infinity)))
-      || a.symbol.localeCompare(b.symbol);
+    const bynum = (fn, asc) => (a, b) => cmpNullLast(fn(a), fn(b), asc ? 1 : -1)
+      || String(a.symbol || "").localeCompare(String(b.symbol || ""));
     if (state.sort === "spike") return [...rows].sort(bynum((r) => r.spike_ratio));
     if (state.sort === "rr") return [...rows].sort(bynum((r) => r.rr));
     if (state.sort === "price") return [...rows].sort(bynum((r) => r.price, true));
@@ -109,8 +123,12 @@
     const box = $("#sp-pills");
     if (!box) return;
     const res = (state.data && state.data.results) || [];
-    const n = (g) => res.filter((r) => r.grade === g).length;
-    const nConf = state.confl ? res.filter((r) => alignedOf(r)).length : null;
+    // while a market loads the counts are "…", never the previous market's;
+    // after a FAILED load there is no count at all (a "…" would read as
+    // still loading under the retry line)
+    const n = (g) => (state.data ? res.filter((r) => r.grade === g).length : (state.loading ? "…" : null));
+    const nConf = state.confl && state.data ? res.filter((r) => alignedOf(r)).length
+      : (state.loading || state.data ? "…" : null);
     const pill = (attrs, cls, label, count, title, active) =>
       `<button class="fpill ${cls}${active ? " is-active" : ""}" ${attrs} aria-pressed="${active ? "true" : "false"}" title="${PM.esc(title)}">` +
       `${label}${count == null ? "" : ` <b>${count}</b>`}</button>`;
@@ -118,7 +136,7 @@
       pill(`data-g="A+"`, "g", "A+", n("A+"), "Filter to A+ specs", state.grade === "A+") +
       pill(`data-g="A"`, "", "A", n("A"), "Filter to A specs", state.grade === "A") +
       pill(`data-g="B"`, "", "B", n("B"), "Filter to B specs", state.grade === "B") +
-      pill(`data-pill="confl"`, "o", "⨂ Multi-lens", nConf ?? "…",
+      pill(`data-pill="confl"`, "o", "⨂ Multi-lens", nConf,
         "Specs that another lens agrees with right now — click to filter", state.confOnly);
     box.querySelectorAll("[data-g]").forEach((b) => b.addEventListener("click", () => {
       state.grade = state.grade === b.dataset.g ? "all" : b.dataset.g;
@@ -133,10 +151,13 @@
 
   function render() {
     const list = $("#sp-list");
-    // No scan loaded (a failed load): #sp-sub already says why and offers a
-    // retry, so do not ALSO claim "no setups / the gates are strict".
+    // No scan loaded. While a market loads: a loading line, never the old
+    // market's rows (R6). After a failed load #sp-sub already says why and
+    // offers a retry, so do not ALSO claim "no setups / the gates are strict".
     if (!state.data) {
-      list.innerHTML = "";
+      list.innerHTML = state.loading
+        ? `<div class="placeholder"><p>Loading the ${PM.esc(state.market.toUpperCase())} specs scan…</p></div>`
+        : "";
       return;
     }
     const rows = visibleRows();
@@ -242,14 +263,35 @@
     // heading and join NASDAQ confluence onto them (Tier 5 #79's app.js bug,
     // REFINE200 #175). Both the success and the failure path check it.
     const m = state.market;
+    state.gen = (state.gen || 0) + 1;
+    const gen = state.gen;
+    // D4: the status dot follows the load (sync / fresh / stale / failed).
+    const setDot = (cls, title) => {
+      const dot = typeof document !== "undefined" ? document.getElementById("sp-dot") : null;
+      if (!dot) return;
+      dot.className = "deck-dot " + cls;
+      dot.title = title || "";
+    };
+    if (state.ctrl) { try { state.ctrl.abort(); } catch (_) { /* already done */ } }
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    state.ctrl = ctrl;
+    const stale = () => gen !== state.gen || m !== state.market;
+    state.data = null;
+    state.loading = true;
+    state.confl = null;
     $("#sp-title").textContent = `SPECS · ${m.toUpperCase()} · loading…`;
+    setDot("sync", "Loading the latest scan");
+    renderPills();
+    render();
     loadGrads();   // graduation strip rides beside the scan, never gates it
     try {
-      const res = await PM.fetchTimeout(`data/${m}_spec.json`, { cache: "no-cache" });
+      const res = await PM.fetchTimeout(`data/${m}_spec.json`,
+        ctrl ? { cache: "no-cache", signal: ctrl.signal } : { cache: "no-cache" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      if (m !== state.market) return;
+      if (stale()) return;
       state.data = data;
+      state.loading = false;
       $("#sp-title").textContent =
         `SPECS · ${m.toUpperCase()} · ${state.data.results.length} setups`;
       const cov = coverageText(state.data);
@@ -257,17 +299,25 @@
         `${PM.fmtMelb(state.data.generated_at)} · ${cov ? cov + " · " : ""}` +
         `volume-spike breakouts · sub-$0.50 · the discovery lens`)
         + PM.staleBadgeHTML(state.data.generated_at);
+      // D4 (audit 2026-12-02): the dot was never set, so a stale file showed
+      // the default green "live" dot. Stale = the same rule as the badge.
+      const isStale = !!PM.staleBadgeHTML(state.data.generated_at);
+      setDot(isStale ? "is-stale warn" : "is-fresh",
+        isStale ? "The last scan is older than expected" : "Scan is current");
       state.confl = null;
       renderPills();
       PM.loadConfluence(m).then((c) => {
-        if (m !== state.market) return;
+        if (stale()) return;
         state.confl = c;
         renderPills();
         render();
       });
     } catch (err) {
-      if (m !== state.market) return;
+      if (stale()) return;
       state.data = null;
+      state.loading = false;
+      setDot("warn", "The scan could not be loaded");
+      renderPills();
       $("#sp-title").textContent = `SPECS · ${state.market.toUpperCase()}`;
       // Same split as the other lens pages (2026-07-29): only a 404 means the
       // scan is missing; a network/CDN failure gets the truth and a retry.

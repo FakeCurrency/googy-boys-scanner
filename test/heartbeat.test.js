@@ -43,7 +43,7 @@ const helper = (f) => fs
   .replace(/export\s+async\s+function/g, "async function")
   .replace(/export\s+function/g, "function")
   .replace(/export\s+const/g, "const");
-const HELPERS = ["_secrets.js", "_access_log.js", "_token_expiry.js", "_dispatch.js"].map(helper).join("\n");
+const HELPERS = ["_secrets.js", "_limits.js", "_access_log.js", "_token_expiry.js", "_dispatch.js"].map(helper).join("\n");
 const source = HELPERS + "\n" + fs.readFileSync(SRC, "utf8")
   .replace(/^import\s*\{[^}]*\}\s*from\s*"\.\/_[a-z_]+\.js";\s*$/gm, "")
   .replace(/export\s+async\s+function\s+onRequestGet/, "async function onRequestGet")

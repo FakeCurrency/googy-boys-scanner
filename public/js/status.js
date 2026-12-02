@@ -338,10 +338,29 @@
 
   const pct1 = (n) => (isFinite(n) ? (Math.round(n * 100) / 100).toFixed(2) : "—");
   const LAMP = { green: "●", amber: "●", red: "●" };
-  const WORD = { green: "OK", amber: "CHECK", red: "DOWN" };
+  // "unknown" is the lamp before its first answer (audit B19): it must not
+  // say OK about data it has not read yet.
+  const WORD = { green: "OK", amber: "CHECK", red: "DOWN", unknown: "…" };
 
   // ── data ──────────────────────────────────────────────────────────────────
-  const getJSON = (url, opts) => fetch(url, opts || { cache: "no-cache" })
+  // Every read is timed (2026-12-02 audit pass): a hung connection rejects
+  // after FETCH_TIMEOUT_MS and lands in the same "unreachable" answer as any
+  // failure, so the lamp never sits on "reading…". AbortController + timer
+  // where AbortSignal.timeout is missing. Still GET-only: no method is set.
+  const FETCH_TIMEOUT_MS = 15000;
+  const timedInit = (opts) => {
+    const o = Object.assign({}, opts || { cache: "no-cache" });
+    try {
+      if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) o.signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+      else if (typeof AbortController === "function") {
+        const c = new AbortController();
+        setTimeout(() => c.abort(), FETCH_TIMEOUT_MS);
+        o.signal = c.signal;
+      }
+    } catch (_) { /* untimed, as before */ }
+    return o;
+  };
+  const getJSON = (url, opts) => fetch(url, timedInit(opts))
     .then((r) => (r.ok ? r.json().then((j) => ({ ok: true, status: r.status, json: j }))
                        : r.json().then((j) => ({ ok: false, status: r.status, json: j }), () => ({ ok: false, status: r.status, json: null }))))
     .catch(() => null);
@@ -695,12 +714,35 @@
     btn.setAttribute("aria-haspopup", "dialog");
     btn.setAttribute("aria-expanded", "false");
     btn.dataset.level = "unknown";
-    btn.innerHTML = lampHTML("green", "reading…");
+    // B19: neutral until the first answer — it said "OK — reading…" before
+    // anything had loaded.
+    btn.innerHTML = lampHTML("unknown", "reading…");
+    btn.title = "System status — reading…";
     btn.addEventListener("click", openSheet);
     const right = header.querySelector(".deck-top-right");
     if (right) right.insertBefore(btn, right.firstChild);
     else { btn.classList.add("sysdot-solo"); header.appendChild(btn); }
     loadLight().then(paintLamp).catch(() => {});
+    startRepoll();
+  }
+
+  // B19 (2026-12-02): the lamp RE-READS on a cadence while the tab is shown,
+  // and once on return to a tab whose answer is older than the cadence — a
+  // tab opened at 09:00 showed the 09:00 verdict at 15:00. The same GET-only
+  // reads as the first paint (/api/health + the shared rules memo): never the
+  // healer, never a write, and nothing at all while the tab is hidden.
+  const REPOLL_MS = 5 * 60 * 1000;
+  let _repolling = false;
+  function relight() {
+    if (_repolling || document.hidden) return;
+    _repolling = true;
+    loadLight().then(paintLamp).catch(() => {}).then(() => { _repolling = false; });
+  }
+  function startRepoll() {
+    setInterval(relight, REPOLL_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && Date.now() - (STATE.loadedAt || 0) >= REPOLL_MS) relight();
+    });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);

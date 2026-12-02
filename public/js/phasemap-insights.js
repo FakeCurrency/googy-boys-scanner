@@ -5,7 +5,22 @@
 (() => {
   "use strict";
 
-  const grab = (url) => fetch(url, { cache: "no-cache" })
+  // S8 (audit 2026-12-02): a hung connection becomes a rejection after this
+  // long (the static fallback text then stays), instead of never settling.
+  // This page has no PM.fetchTimeout.
+  const FETCH_TIMEOUT_MS = 15000;
+  function fetchT(url, opts) {
+    const o = Object.assign({}, opts || {});
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      o.signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+    } else if (typeof AbortController === "function") {
+      const c = new AbortController();
+      o.signal = c.signal;
+      setTimeout(() => { try { c.abort(); } catch (_) { /* settled */ } }, FETCH_TIMEOUT_MS);
+    }
+    return fetch(url, o);
+  }
+  const grab = (url) => fetchT(url, { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const spct = (x) => (x == null ? "—" : (x >= 0 ? "+" : "") + (x * 100).toFixed(1) + "%");
   const hit = (c) => (c && c.t1_hit_pct != null ? c.t1_hit_pct + "%" : "—");
