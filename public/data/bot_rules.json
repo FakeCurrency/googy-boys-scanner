@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T05:25:36Z",
+  "generated_at": "2026-12-02T05:45:30Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -136,25 +136,25 @@
   "closed_total": 215,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
-    "generated_at": "2026-11-01T14:52:45Z",
+    "generated_at": "2026-12-02T05:34:22Z",
     "by_entry_type": {
       "reclaim": {
-        "n": 983,
-        "expectancy_r": 0.116,
-        "win_rate": 49.8,
-        "profit_factor": 1.21
+        "n": 974,
+        "expectancy_r": 0.05,
+        "win_rate": 47.0,
+        "profit_factor": 1.08
       },
       "retest": {
-        "n": 662,
-        "expectancy_r": -0.169,
-        "win_rate": 44.9,
-        "profit_factor": 0.72
+        "n": 645,
+        "expectancy_r": -0.015,
+        "win_rate": 45.7,
+        "profit_factor": 0.97
       },
       "break": {
-        "n": 231,
-        "expectancy_r": 0.012,
-        "win_rate": 51.9,
-        "profit_factor": 1.03
+        "n": 222,
+        "expectancy_r": -0.049,
+        "win_rate": 55.0,
+        "profit_factor": 0.88
       }
     }
   },
@@ -270,10 +270,10 @@
   "evidence_by_market": {
     "asx": {
       "backtest": {
-        "n": 128,
-        "avg_r": -0.031,
+        "n": 86,
+        "avg_r": 0.187,
         "period": "10y",
-        "generated_at": "2026-11-01T14:52:45Z"
+        "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
         "n": 62,
@@ -282,10 +282,10 @@
     },
     "nasdaq": {
       "backtest": {
-        "n": 303,
-        "avg_r": 0.219,
+        "n": 313,
+        "avg_r": 0.094,
         "period": "10y",
-        "generated_at": "2026-11-01T14:52:45Z"
+        "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
         "n": 71,
@@ -295,9 +295,9 @@
     "crypto": {
       "backtest": {
         "n": 115,
-        "avg_r": 0.627,
+        "avg_r": 0.123,
         "period": "10y",
-        "generated_at": "2026-11-01T14:52:45Z"
+        "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
         "n": 10,
