@@ -408,7 +408,11 @@ fields frozen and verified; CLOSED rows never touched; sized off
 weekly/3d gate) ENDED; its n=30 read is a KILL (−0.192R/trade). **hc4-1**
 (2026-09-21 → 2026-11-02) ENDED with PR-0, PR-1 and PR-6 TRIPPED (27-28 Oct);
 PR-1 now HOLDs under the replay veto (set 3 Nov, below).
-**hc4-2** (`VIVEK_BOT_CYCLE_TAG`) is live from 2 Nov; the journal's per-cell
+**hc4-2** is live from 2 Nov; **on this branch `VIVEK_BOT_CYCLE_TAG` is
+"hc4-3"** (the engine-accuracy pack, owner sign-off 2 Dec: live only when it
+merges at the cycle boundary; hc4-3 has no pre-registered lines yet, and
+`docs/DECISION_PACK_DIFF.md` reports every R with open marks in AND closed
+trades only); the journal's per-cell
 board reads `cycle_tag` + `entry_cells` from `bot_rules.json`.
 `docs/DECISIONS_2026-10-14.md` holds the OWNER items and a frozen register
 PR-0..PR-16, pinned to `PREREG` in `scripts/decision_pack.py`
