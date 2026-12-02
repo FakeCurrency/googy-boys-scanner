@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-02T09:26:04+00:00",
+  "generated_at": "2026-12-02T21:28:28+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-01",
@@ -69,21 +69,21 @@
       "lagging": 0,
       "screened": 168,
       "completed_dist": {
-        "2026-12-02": 18,
-        "2026-12-01": 150
+        "2026-12-02": 17,
+        "2026-12-01": 151
       },
       "raw_dist": {
-        "2026-12-03": 18,
-        "2026-12-02": 150
+        "2026-12-03": 16,
+        "2026-12-02": 152
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 115,
+        "binance_vision": 117,
         "yahoo": 35,
-        "coinbase": 18
+        "coinbase": 16
       },
       "dead": {
         "binance": "HTTP 451",
@@ -120,6 +120,7 @@
         "KAS",
         "KAU",
         "KCS",
+        "KNTQ",
         "KOGE",
         "LEO",
         "LIT",
@@ -149,8 +150,7 @@
         "RITUAL",
         "RLB",
         "SHFL",
-        "SN51",
-        "SOON"
+        "SN51"
       ],
       "yahoo_fallback": 35,
       "identity_rejected": {
@@ -186,9 +186,6 @@
         "LIT": [
           "binance_vision"
         ],
-        "PROS": [
-          "binance_vision"
-        ],
         "XMR": [
           "binance_vision"
         ]
@@ -215,8 +212,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 168,
-      "reused": 0,
+      "fresh": 167,
+      "reused": 1,
       "merged": 168,
       "universe": 201,
       "stale_dropped": 0,
@@ -226,7 +223,7 @@
       "rows": 1,
       "have": 1
     },
-    "elapsed_s": 113.0
+    "elapsed_s": 114.9
   },
   "results": [
     {
@@ -252,8 +249,8 @@
       "breakout_level": 20.38261414,
       "provisional": false,
       "last_bar": "2026-12-01",
-      "price": 14.03721809,
-      "mcap": 282718529.0,
+      "price": 13.83918571,
+      "mcap": 278140685.0,
       "mcap_asof": "2026-12-02",
       "mcap_src": "coingecko"
     }
