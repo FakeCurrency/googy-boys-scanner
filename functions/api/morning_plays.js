@@ -33,7 +33,8 @@
  * gap, never an open trigger); wrong/missing key → 401. Accepts the key as
  * `?key=` or `Authorization: Bearer` so any pinger can send it. A KV cooldown
  * (one dispatch per slot per 5 min, refunded on a definite failure, kept on a
- * timeout — scan.js's rule) bounds Actions-run spam if the secret ever leaks.
+ * timeout — scan.js's rule) bounds Actions-run spam if the secret ever leaks,
+ * and a KV error FAILS CLOSED (503, nothing dispatched; audit A11).
  *
  * Owner setup:
  *   1. Cloudflare Pages → googy-boys-scanner → Settings → Environment variables
@@ -151,19 +152,44 @@ export const onRequest = async ({ request, env }) => {
   // workflow's own per-day marker already makes a repeat a no-op; this just
   // bounds burned Actions runs. Written BEFORE the dispatch (closes the
   // double-fire race), refunded on a definite failure, kept on a timeout.
+  //
+  // The key is per SLOT (asx|us), so the two slots never share a mutable key
+  // (audit A2).
+  //
+  // FAILS CLOSED on a KV error (audit A11, owner ruling 2026-12-02). It used to
+  // let the request through, so with KV writes refused (the free daily quota
+  // spent) there was no throttle at all on a trigger that dispatches a
+  // workflow: a leaked secret could burn Actions minutes unbounded. A limiter
+  // that cannot record cannot limit, so this answers 503 with a reason and
+  // dispatches nothing -- scan.js / close.js's rule (REFINE200 #158). The
+  // cron-job.org ladder simply retries on its next 30-minute rung, and the
+  // GitHub backstop crons (morning_plays.yml) never read KV, so a KV outage
+  // delays the digest at worst; it never loses it. Only what THIS request took
+  // is undone. An ABSENT binding still means no limiting (a config choice,
+  // not something a caller can cause), as in scan.js. /api/heartbeat keeps
+  // failing open on purpose (its own staleness test bounds it).
   let refundGuard = null;
   if (env.JOURNAL_KV) {
+    const cdKey = `ratelimit:morning_plays:${slot}`;
+    let wrote = false;
     try {
-      const cdKey = `ratelimit:morning_plays:${slot}`;
       if (await env.JOURNAL_KV.get(cdKey)) {
         return json(429, { ok: false, configured: true, slot,
           message: "This slot was triggered in the last 5 minutes — it's already running." });
       }
       await env.JOURNAL_KV.put(cdKey, "1", { expirationTtl: MORNING_PLAYS_COOLDOWN_SEC });
-      refundGuard = async () => {
+      wrote = true;
+    } catch (_) {
+      if (wrote) {
         try { await env.JOURNAL_KV.delete(cdKey); } catch (_) { /* best-effort */ }
-      };
-    } catch (_) { /* KV hiccup → let the request through */ }
+      }
+      return json(503, { ok: false, configured: true, slot, kv_ok: false,
+        message: "The digest trigger's rate limiter is unavailable (Cloudflare KV refused a read or write), " +
+          "so nothing was dispatched. The next ladder rung retries; the GitHub backstop crons do not need KV." });
+    }
+    refundGuard = async () => {
+      try { await env.JOURNAL_KV.delete(cdKey); } catch (_) { /* best-effort */ }
+    };
   }
 
   // Transport + the cooldown refund rule live in _dispatch.js.

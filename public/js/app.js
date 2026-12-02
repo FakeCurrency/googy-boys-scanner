@@ -1885,13 +1885,13 @@
         riskP = +(localStorage.getItem("gbs:mysize-risk") || 1);
       } catch (_) { acct = 0; riskP = 1; }
       const set = acct > 0 && riskP > 0;
-      // S5: the account figure has no currency of its own (the chart's
-      // My-size box stores a bare number), so the input carries no "$" and
-      // the line says the row's currency is assumed — no FX is applied.
+      // S5 (owner ruling 2026-12-02): the account figure is A$ (the chart's
+      // My-size box stores the same number, labelled A$ there too); a US$ row
+      // converts it at the published AUD/USD with a caption (sizeCalcText).
       const inner = set
         ? `<span class="vk-size-out">${sizeCalcText(acct, riskP, Math.abs(r.entry - r.stop), r.entry, cur)}</span>`
         : `<span class="vk-size-hint">Your size:</span>` +
-          `<label>acct <input class="vk-size-in" data-k="acct" type="number" inputmode="decimal" min="0" step="100" placeholder="10000"></label>` +
+          `<label>acct A$<input class="vk-size-in" data-k="acct" type="number" inputmode="decimal" min="0" step="100" placeholder="10000"></label>` +
           `<label>risk <input class="vk-size-in" data-k="risk" type="number" inputmode="decimal" min="0.1" max="5" step="0.1" value="1">%</label>` +
           `<span class="vk-size-out"></span>`;
       return `<div class="vk-size" data-entry="${numAttr(r.entry)}" data-stop="${numAttr(r.stop)}" title="${set
@@ -4050,18 +4050,51 @@
   // ── Per-setup position sizing (UX-20 #12) ────────────────────────────────
   // Shared with the row-detail builder AND the delegated input handler: turn
   // (account, risk %, stop distance, entry) into a units/notional/1R line.
-  function sizeCalcText(acct, riskP, dist, entry, cur) {
-    const riskD = acct * riskP / 100;
+  //
+  // S5 (owner ruling 2026-12-02): the saved account is A$ (the owner's). On an
+  // A$ row it is used as is; on a US$ row (NASDAQ, crypto) it is converted at
+  // the published AUD/USD (public/js/fx.js) and the line captions the rate and
+  // its date. Every figure is labelled with the ROW's currency. FX never
+  // blocks: the rate is known synchronously (published, last-known-good or the
+  // config fallback, each captioned for what it is).
+  function sizeCalcText(acct, riskP, dist, entry, cur, fxApi) {
+    const FX = fxApi || window.VivekFx;
+    const rowIsAud = cur === "A$";
+    const ccy = FX ? FX.curLabel(cur) : (cur || "$");
+    const fx = FX ? FX.current() : null;
+    const conv = FX ? FX.audIn(acct, rowIsAud, fx) : { amount: acct, converted: false };
+    const acctRow = conv.amount;
+    const riskD = acctRow * riskP / 100;
     const sh = riskD / dist;
     const units = sh >= 100 ? Math.floor(sh) : +sh.toFixed(4);
     const notional = sh * entry;
-    const lev = notional > acct ? ` · ×${(notional / acct).toFixed(1)} lev` : "";
-    // S5: the account is read in THIS row's currency (no FX is applied — the
-    // saved figure has no currency), and the line says so rather than
-    // printing "1% of US$10,000" for an A$ account.
-    return `<b>${units.toLocaleString()}</b> units ≈ ${cur}${Math.round(notional).toLocaleString()} notional · ` +
-      `1R = ${cur}${riskD.toFixed(0)} <span class="vk-size-src" title="Your saved account figure is read in this market's currency (${esc(cur)}); no FX conversion is applied">(${riskP}% of ${acct.toLocaleString()} acct, as ${esc(cur)} · no FX)</span>${lev}`;
+    const lev = notional > acctRow ? ` · ×${(notional / acctRow).toFixed(1)} lev` : "";
+    const src = conv.converted
+      ? `(${riskP}% of A$${Math.round(acct).toLocaleString()} acct = ${esc(ccy)}${Math.round(acctRow).toLocaleString()} at ${esc(FX.fxCaption(fx))})`
+      : `(${riskP}% of A$${Math.round(acct).toLocaleString()} acct)`;
+    const tip = conv.converted
+      ? `Your saved account is A$; this row trades in ${ccy}, so it is converted at the scan's published AUD/USD (data/fx.json)`
+      : "Your saved account is A$, the same currency as this row";
+    return `<b>${units.toLocaleString()}</b> units ≈ ${esc(ccy)}${Math.round(notional).toLocaleString()} notional · ` +
+      `1R = ${esc(ccy)}${riskD.toFixed(0)} <span class="vk-size-src" title="${esc(tip)}">${src}</span>${lev}`;
   }
+  // Repaint every SET size line once the published rate lands (a row expanded
+  // before fx.json answered was sized at the last-known-good/fallback rate).
+  function repaintSizeLines() {
+    let acct = 0, riskP = 1;
+    try {
+      acct = +(localStorage.getItem("gbs:mysize-acct") || 0);
+      riskP = +(localStorage.getItem("gbs:mysize-risk") || 1);
+    } catch (_) { return; }
+    if (!(acct > 0 && riskP > 0)) return;
+    document.querySelectorAll(".vk-size").forEach((wrap) => {
+      const out = wrap.querySelector(".vk-size-out");
+      const entry = numAttrOf(wrap.dataset.entry), stop = numAttrOf(wrap.dataset.stop);
+      const dist = Math.abs(entry - stop);
+      if (out && out.innerHTML && dist > 0) out.innerHTML = sizeCalcText(acct, riskP, dist, entry, state.cur);
+    });
+  }
+  if (window.VivekFx) window.VivekFx.load().then(repaintSizeLines, () => {});
   // One listener for every expanded row's mini-form (rows render lazily).
   document.addEventListener("input", (e) => {
     const inp = e.target && e.target.closest && e.target.closest(".vk-size-in");

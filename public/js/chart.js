@@ -2411,6 +2411,23 @@
   // DELIBERATELY not a re-invocation of wireSizeCalc: that rebuilds host
   // innerHTML, which would blow away focus and caret position mid-keystroke on
   // every switch. Only the output line is recomputed.
+  // The A$ account in a chart's currency (audit S5 ruling, 2026-12-02):
+  // { amount, ccy, caption }. An A$ chart uses it as is (no caption); a US$
+  // chart converts at VivekFx's rate and captions "A$10,000 = US$6,637 at
+  // AUDUSD 0.6637 (3 Dec)". Without fx.js loaded nothing is converted and the
+  // caption says so -- never a silent mix.
+  function sizeAcctIn(acct, cur, fxApi) {
+    const FX = fxApi || (typeof window !== "undefined" ? window.VivekFx : null);
+    const rowIsAud = cur === "A$";
+    if (!FX) return { amount: acct, ccy: cur || "$", caption: rowIsAud ? "" : "(A$ acct, no FX rate loaded)" };
+    const ccy = FX.curLabel(cur);
+    const fx = FX.current();
+    const c = FX.audIn(acct, rowIsAud, fx);
+    return { amount: c.amount, ccy, caption: c.converted
+      ? `(A$${Math.round(acct).toLocaleString()} acct = ${ccy}${Math.round(c.amount).toLocaleString()} at ${FX.fxCaption(fx)})`
+      : "" };
+  }
+
   function wireSizeCalc(d) {
     const host = $("#cf-mysize");
     if (!host) return;
@@ -2428,7 +2445,7 @@
     host.hidden = false;
     host.innerHTML =
       `<span class="ms-label">💰 My size:</span>` +
-      `<label>acct $<input id="ms-acct" type="number" min="0" step="100" value="${acct || ""}" placeholder="10000"></label>` +
+      `<label>acct A$<input id="ms-acct" type="number" min="0" step="100" value="${acct || ""}" placeholder="10000"></label>` +
       `<label>risk <input id="ms-risk" type="number" min="0.1" max="5" step="0.1" value="${risk}">%</label>` +
       `<span class="ms-out" id="ms-out"></span>`;
     const out = $("#ms-out");
@@ -2453,7 +2470,11 @@
       const plan = planNow();
       const dist = Math.abs(plan.entry - plan.stop);
       if (!(acct > 0) || !(risk > 0) || !(dist > 0)) { out.textContent = ""; return; }
-      const riskD = acct * risk / 100;
+      // S5 (owner ruling 2026-12-02): the saved account is A$; a US$ chart
+      // converts it at the published AUD/USD (public/js/fx.js) and says so,
+      // with the rate and its date. Figures carry the chart's own currency.
+      const acctRow = sizeAcctIn(acct, cur);
+      const riskD = acctRow.amount * risk / 100;
       const shares = riskD / dist;
       const units = shares >= 100 ? Math.floor(shares) : +shares.toFixed(4);
       const notional = shares * plan.entry;
@@ -2461,9 +2482,13 @@
       // the whole defect above was that it silently belonged to a different one.
       const tf = d._activeTf ? ` <span class="ms-tf">${esc(d._activeTf)} plan</span>` : "";
       out.innerHTML = `→ <strong>${units.toLocaleString()}</strong> units ` +
-        `≈ ${cur}${Math.round(notional).toLocaleString()} notional · ` +
-        `1R = ${cur}${riskD.toFixed(0)}${notional > acct ? ` · ×${(notional / acct).toFixed(1)} leverage` : ""}${tf}`;
+        `≈ ${esc(acctRow.ccy)}${Math.round(notional).toLocaleString()} notional · ` +
+        `1R = ${esc(acctRow.ccy)}${riskD.toFixed(0)}${notional > acctRow.amount ? ` · ×${(notional / acctRow.amount).toFixed(1)} leverage` : ""}${tf}` +
+        (acctRow.caption ? ` <span class="ms-fx">${esc(acctRow.caption)}</span>` : "");
     };
+    // Re-size once the published rate lands (first paint used last-known-good).
+    const fxLoader = typeof window !== "undefined" ? window.VivekFx : null;
+    if (fxLoader) fxLoader.load().then(() => calc(), () => {});
     $("#ms-acct").addEventListener("input", calc);
     $("#ms-risk").addEventListener("input", calc);
     // Hung off `d` rather than a module-scoped variable because applyVivekLevels

@@ -36,7 +36,8 @@ import { dispatchWorkflow } from "./_dispatch.js";
 import { crossSiteRefusal } from "./_same_origin.js";
 import { cleanSecret } from "./_secrets.js";
 import { CLOSE_PRICE_BAND, CLOSE_DAILY_CAP, CLOSE_BATCH_MAX, CLOSE_COOLDOWN_SEC,
-         CLOSE_REPEAT_SEC, claimNonce, ghRepo, ghRef } from "./_limits.js";
+         CLOSE_REPEAT_SEC, BOOK_MARKETS, dayKey, readDayCounts, claimNonce,
+         ghRepo, ghRef } from "./_limits.js";
 
 // The limiter numbers live in _limits.js (audit H2): CLOSE_PRICE_BAND (an exit
 // more than 50% away from the row's last mark is refused; both callers send the
@@ -126,7 +127,7 @@ export const onRequestPost = withAccessLog("/api/close", async ({ request, env }
     exit_date: "",
     journal_type: "bot",
     batch: JSON.stringify(entries),
-  }, entries.length, batchFingerprint(entries));
+  }, entries.length, batchFingerprint(entries), perMarketCount(entries));
 });
 
 /* The exit price, strictly (audit A12): a finite positive JSON number, or a
@@ -140,6 +141,14 @@ function strictPrice(v) {
   if (typeof v === "number") px = v;
   else if (typeof v === "string" && /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(v.trim())) px = Number(v.trim());
   return Number.isFinite(px) && px > 0 ? px : null;
+}
+
+/* How many of the batch's closes fall in each market (audit A2): each market's
+ * day counter is incremented by its own share. */
+function perMarketCount(entries) {
+  const n = {};
+  for (const e of entries) n[e.market] = (n[e.market] || 0) + 1;
+  return n;
 }
 
 /* The batch's identity for the repeat guard (R13): its sorted market:symbol
@@ -212,7 +221,17 @@ async function priceBandRefusal(env, request, entries) {
 //      CLOSE_REPEAT_SEC after it was dispatched, so a second Close-all of the
 //      same rows no longer dispatches a run that fails red on "no open
 //      position matches". Refunded with the cooldown on a definite failure.
-async function dispatchClose(env, inputs, nCloses, fingerprint = "") {
+//
+// PER-MARKET DAY COUNTERS (audit A2, owner ruling 2026-12-02). The 60-closes
+// cap stays GLOBAL (one full-book close-all is one day's allowance), but it is
+// now the SUM of three per-market counters (ratelimit:close:day:<market>:<date>,
+// _limits.js dayKey/readDayCounts): a batch adds each market's share to that
+// market's own key, so no market's write overwrites another's count. The batch
+// cooldown and the repeat guard stay ONE key each on purpose: they are claims
+// (set, never incremented), "one batch a minute" is a book-wide rule, and a
+// batch can span markets, so a per-market cooldown would let a mixed batch and
+// a single-market batch dispatch two close runs into the same book mutex.
+async function dispatchClose(env, inputs, nCloses, fingerprint = "", byMarket = {}) {
   const token = cleanSecret(env.GH_DISPATCH_TOKEN);
   const repo  = ghRepo(env);
   const ref   = ghRef(env);
@@ -221,8 +240,10 @@ async function dispatchClose(env, inputs, nCloses, fingerprint = "") {
   if (env.JOURNAL_KV) {
     const cdKey = "ratelimit:close:batch";
     const repeatKey = "ratelimit:close:last";
-    const dayKey = `ratelimit:close:day:${new Date().toISOString().slice(0, 10)}`;
-    let used = 0;
+    const today = new Date().toISOString().slice(0, 10);
+    const markets = Object.keys(byMarket).filter((m) => BOOK_MARKETS.includes(m));
+    let per = {};
+    const wroteDay = [];
     let wroteCooldown = false;
     let wroteRepeat = false;
     try {
@@ -235,7 +256,9 @@ async function dispatchClose(env, inputs, nCloses, fingerprint = "") {
           message: "These exact closes were requested in the last few minutes and that run is still landing — " +
             "the book updates when it does. Nothing new was sent." });
       }
-      used = parseInt((await env.JOURNAL_KV.get(dayKey)) || "0", 10);
+      const counts = await readDayCounts(env.JOURNAL_KV, "ratelimit:close:day:", BOOK_MARKETS, today);
+      per = counts.per;
+      const used = counts.total;
       if (used + nCloses > CLOSE_DAILY_CAP) {
         return json(429, { ok: false,
           message: `Daily close limit: ${used} of ${CLOSE_DAILY_CAP} closes already requested today (UTC), ` +
@@ -259,7 +282,11 @@ async function dispatchClose(env, inputs, nCloses, fingerprint = "") {
         await env.JOURNAL_KV.put(repeatKey, fingerprint, { expirationTtl: CLOSE_REPEAT_SEC });
         wroteRepeat = true;
       }
-      await env.JOURNAL_KV.put(dayKey, String(used + nCloses), { expirationTtl: 172800 });
+      for (const m of markets) {
+        await env.JOURNAL_KV.put(dayKey("ratelimit:close:day:", m, today),
+          String(per[m] + byMarket[m]), { expirationTtl: 172800 });
+        wroteDay.push(m);
+      }
     } catch (_) {
       if (wroteCooldown) {
         try { await env.JOURNAL_KV.delete(cdKey); } catch (_) { /* best-effort */ }
@@ -267,7 +294,12 @@ async function dispatchClose(env, inputs, nCloses, fingerprint = "") {
       if (wroteRepeat) {
         try { await env.JOURNAL_KV.delete(repeatKey); } catch (_) { /* best-effort */ }
       }
-      return json(503, { ok: false,
+      for (const m of wroteDay) {
+        try {
+          await env.JOURNAL_KV.put(dayKey("ratelimit:close:day:", m, today), String(per[m]), { expirationTtl: 172800 });
+        } catch (_) { /* best-effort */ }
+      }
+      return json(503, { ok: false, kv_ok: false,
         message: "The close rate limiter is unavailable (Cloudflare KV refused a read or write), so nothing was closed. " +
           "Try again later, or close via close_position.yml (journal_type=bot)." });
     }
@@ -275,7 +307,9 @@ async function dispatchClose(env, inputs, nCloses, fingerprint = "") {
       try {
         await env.JOURNAL_KV.delete(cdKey);
         if (wroteRepeat) await env.JOURNAL_KV.delete(repeatKey);
-        await env.JOURNAL_KV.put(dayKey, String(used), { expirationTtl: 172800 });
+        for (const m of wroteDay) {
+          await env.JOURNAL_KV.put(dayKey("ratelimit:close:day:", m, today), String(per[m]), { expirationTtl: 172800 });
+        }
       } catch (_) { /* refund is best-effort */ }
     };
   }

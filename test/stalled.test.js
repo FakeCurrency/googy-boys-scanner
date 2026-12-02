@@ -184,13 +184,21 @@ const MIXED = { open: [
   row({ symbol: "AXON", market: "nasdaq", risk_usd: 200 }),
 ] };
 
-test("ASX risk is converted at the published AUD/USD before it is summed", () => {
-  const s = summarize(stalledRows(MIXED), MIXED, RULES, 0.7);
+test("ASX risk is converted at fx.js's AUD/USD before it is summed, with the rate + date caption ON SCREEN", () => {
+  const fx = { rate: 0.7, caption: "AUDUSD 0.7000 (2 Dec)" };
+  const s = summarize(stalledRows(MIXED), MIXED, RULES, fx);
   assert.ok(Math.abs(s.riskUsd - (200 + 300 * 0.7)) < 1e-9, String(s.riskUsd));
   assert.ok(Math.abs(s.riskPct - 100 * 410 / 150000) < 1e-9, String(s.riskPct));
   const c = riskClause(s);
   assert.ok(c.includes("US$410"), c);
-  assert.ok(c.includes("AUD/USD 0.7000"), "the rate used must be on the figure");
+  // Visible, not only a hover title: strip the tags and the caption is still there.
+  const visible = c.replace(/<[^>]*>/g, "");
+  assert.ok(visible.includes("A$ risk at AUDUSD 0.7000 (2 Dec)"), "the rate and its date must be on screen: " + visible);
+  const stale = riskClause(summarize(stalledRows(MIXED), MIXED, RULES,
+    { rate: 0.6637, caption: "AUDUSD 0.6637 (27 Nov, stale)" }));
+  assert.ok(stale.replace(/<[^>]*>/g, "").includes("(27 Nov, stale)"), "a stale rate must say so: " + stale);
+  const noAud = riskClause(summarize(stalledRows(BOOK), BOOK, RULES, fx));
+  assert.ok(!/A\$ risk at/.test(noAud), "no ASX row = nothing converted = no caption: " + noAud);
 });
 
 test("without a rate the two currencies are reported apart, and no equity share is claimed", () => {
@@ -207,9 +215,23 @@ test("a book with no ASX row needs no rate at all", () => {
   assert.ok(s.riskUsd > 0 && s.riskPct != null);
 });
 
-test("the strip reads data/fx.json, the rate the journal's US$ figures use", () => {
-  assert.ok(/get\("data\/fx\.json"\)/.test(CODE), "stalled.js no longer reads the published FX rate");
+test("the strip reads the rate through fx.js (window.VivekFx), the ONE reader the journal uses", () => {
+  assert.ok(/window\.VivekFx\.load\(\)/.test(CODE), "stalled.js no longer reads the rate through VivekFx.load()");
+  assert.ok(/window\.VivekFx\.fxCaption\(f\)/.test(CODE), "the caption is not fx.js's own");
+  assert.ok(!/data\/fx\.json/.test(CODE), "stalled.js fetches fx.json itself again (no sanity band, no last-good)");
   assert.ok(/render\(host, got\[0\], got\[1\], got\[2\]\)/.test(CODE), "the rate never reaches the render");
+});
+
+test("an insane rate never reaches the strip: fx.js's band rejects it and the caption says fallback", () => {
+  // The reviewer's case: fx.json {audusd: 5}. stalled.js used to convert A$
+  // risk at 5x; through fx.js it gets the band-checked pick instead.
+  const FXSRC = fs.readFileSync(path.join(__dirname, "..", "public", "js", "fx.js"), "utf8");
+  const win = {};
+  new Function("window", "localStorage", "fetch", FXSRC)(win, { getItem: () => null, setItem() {} }, () => Promise.reject(new Error("x")));
+  const pick = win.VivekFx.fxPick({ audusd: 5, generated_at: new Date().toISOString() }, null, Date.now());
+  const s = summarize(stalledRows(MIXED), MIXED, RULES, { rate: pick.rate, caption: win.VivekFx.fxCaption(pick) });
+  assert.ok(Math.abs(s.riskUsd - (200 + 300 * win.VivekFx.FX_AUDUSD_FALLBACK)) < 1e-9, String(s.riskUsd));
+  assert.ok(/fallback/.test(riskClause(s)), riskClause(s));
 });
 
 test("missing rules degrade the summary, never break it", () => {
@@ -351,9 +373,9 @@ test("no store writes and no second transport were smuggled in", () => {
   }
 });
 
-test("it still READS only published artifacts: the book, the rules and the FX rate", () => {
+test("it still READS only published artifacts: the book and the rules (the FX rate via fx.js)", () => {
   const urls = [...new Set([...CODE.matchAll(/"(data\/[^"?]+)/g)].map((m) => m[1]))].sort();
-  assert.deepEqual(urls, ["data/bot_rules.json", "data/fx.json", "data/vivek_bot_book.json"]);
+  assert.deepEqual(urls, ["data/bot_rules.json", "data/vivek_bot_book.json"]);
 });
 
 test("book and rules come from the page's ONE shared read (nav.js VivekBook, REFINE200 #68)", () => {

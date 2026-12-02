@@ -54,11 +54,54 @@ export const SCAN_MARKETS = ["asx", "nasdaq", "crypto", "all"];
 /* The cooldown keys a dispatch for `market` must find EMPTY (audit A3). The
  * keys are per market, so a manual SCAN of "all" and an ASX heal five minutes
  * later never saw each other and the ASX scan ran twice. A specific market now
- * also respects a pending "all"; "all" respects every market. Only the
- * caller's own key is WRITTEN. */
+ * also respects a pending "all"; "all" respects every market. What is
+ * WRITTEN is cooldownWriteKeys below. */
 export function cooldownKeys(prefix, market) {
   if (market === "all") return SCAN_MARKETS.map((m) => `${prefix}${m}`);
   return [`${prefix}${market}`, `${prefix}all`];
+}
+
+/* The cooldown keys a dispatch for `market` WRITES (audit A3, owner ruling
+ * 2026-12-02). A specific market writes only its own key. "all" also TAKES
+ * every market's key, so "all" and a single market see each other from both
+ * sides: a reader that looks only at its own market's key still finds a
+ * pending "all". */
+export function cooldownWriteKeys(prefix, market) {
+  if (market === "all") return SCAN_MARKETS.map((m) => `${prefix}${m}`);
+  return [`${prefix}${market}`];
+}
+
+// The three markets the book holds (the per-market close counters' scopes).
+export const BOOK_MARKETS = ["asx", "nasdaq", "crypto"];
+
+/* PER-MARKET DAY COUNTERS (audit A2, owner ruling 2026-12-02). Workers KV has
+ * no atomic increment, so every counter is a read-modify-write. ONE shared
+ * blob per UTC day (ratelimit:scan:day:<date>, ratelimit:close:day:<date>)
+ * let two markets' requests read the same value and one increment was lost.
+ * Each scope now counts in its OWN key and a cap that is global by design
+ * (SCAN_DAILY_CAP across all markets, CLOSE_DAILY_CAP closes a day) is checked
+ * against the SUM of the per-scope keys, so no market's write can overwrite
+ * another market's count. Two requests for the SAME market can still race
+ * (KV has no compare-and-set; a real lock is a Durable Object -- an owner
+ * call), which the job-scoped `scan` mutex downstream already serialises.
+ *
+ * Migration: the old shared keys are not read; they expire on their 48 h TTL,
+ * so on the deploy day each cap restarts its count from 0. */
+export function dayKey(prefix, scope, isoDay) {
+  return `${prefix}${scope}:${isoDay}`;
+}
+
+/* Every scope's counter for the day: { total, per: { scope: n } }. A KV error
+ * THROWS -- the callers fail closed on it. */
+export async function readDayCounts(kv, prefix, scopes, isoDay) {
+  const per = {};
+  let total = 0;
+  for (const s of scopes) {
+    const n = parseInt((await kv.get(dayKey(prefix, s, isoDay))) || "0", 10);
+    per[s] = Number.isFinite(n) && n > 0 ? n : 0;
+    total += per[s];
+  }
+  return { total, per };
 }
 
 /* A random nonce for the claim-then-confirm cooldown write (R13). Workers have

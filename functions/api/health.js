@@ -62,6 +62,15 @@
  *     token_expiring, token_warn_days): _dispatch.js notes the date GitHub
  *     states on each dispatch's answer (see _token_expiry.js). This endpoint
  *     never calls GitHub; nothing stored = nulls and token_expiring false.
+ *   - kv_read_ok (audit A11, 2026-12-02): whether that same KV READ answered
+ *     (true), threw (false) or had no binding (null). A READ probe only: a
+ *     spent daily WRITE quota leaves reads answering, and this endpoint spends
+ *     no write on a canary, so writes are not probed here -- a refused write
+ *     shows where it bites (/api/scan, /api/close, /api/morning_plays answer
+ *     503 kv_ok:false with a message the SCAN toast and close dialogs print).
+ *     READ-ONLY VIEWING FAILS OPEN: an unreadable KV never moves this
+ *     answer's 200/503 (the book's age still decides); the status lamp shows
+ *     an amber "KV unreadable" note.
  *
  * No secrets, read-only, never cached (a cached "ok" would defeat the point).
  */
