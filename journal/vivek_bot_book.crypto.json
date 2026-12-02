@@ -66,8 +66,8 @@
       "level_tf": "weekly",
       "signal_entry": 0.37731099,
       "fill_slip_bps": 0.0,
-      "last_mark": 0.37477478,
-      "last_mark_day": "2026-12-01",
+      "last_mark": 0.37482345,
+      "last_mark_day": "2026-12-02",
       "data_source": "yahoo",
       "anchor": [
         "2026-11-30",
@@ -84,10 +84,11 @@
       },
       "trigger_bar_forming": true,
       "day_marks": {
-        "2026-12-01": 0.37731099
+        "2026-12-01": 0.37731099,
+        "2026-12-02": 0.37477478
       },
-      "unreal_r": -0.035,
-      "unreal_usd": -16.8
+      "unreal_r": -0.034,
+      "unreal_usd": -16.48
     }
   ],
   "closed": [
@@ -1132,33 +1133,33 @@
   "guard": {
     "crypto": {
       "market": "crypto",
-      "day": "2026-12-01",
+      "day": "2026-12-02",
       "breached": false,
       "breach_kind": null,
       "limit_usd": 4500.0,
       "limit_pct": 3.0,
-      "week_usd": -148.02,
+      "week_usd": -109.76,
       "week_limit_usd": 9000.0,
       "week_limit_pct": 6.0,
       "week_measured": true,
       "week_unpriced_worst_usd": 0.0,
-      "worst_session_usd": -25.33,
-      "worst_week_usd": -148.02,
-      "realised_usd": -5.02,
-      "open_realised_usd": -3.5,
-      "unrealised_usd": -16.8,
-      "session_usd": -25.33,
+      "worst_session_usd": 0.32,
+      "worst_week_usd": -109.76,
+      "realised_usd": 0.0,
+      "open_realised_usd": 0.0,
+      "unrealised_usd": 0.32,
+      "session_usd": 0.32,
       "unpriced": [],
       "unpriced_worst_usd": 0.0,
       "open": 1,
-      "open_total_usd": -20.31,
+      "open_total_usd": -19.98,
       "notified": ""
     }
   },
   "summary": {
     "open": 1,
-    "unreal_usd": -16.8,
-    "updated_day": "2026-12-01"
+    "unreal_usd": -16.48,
+    "updated_day": "2026-12-02"
   },
-  "updated_at": "2026-12-01T23:25:35+00:00"
+  "updated_at": "2026-12-02T00:25:38+00:00"
 }
