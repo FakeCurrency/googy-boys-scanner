@@ -1433,18 +1433,32 @@ survivor-biased, adjusted prices, no significance test: it says what moves,
 not whether to approve. (A 40-name run takes about 3 minutes on 4 cores; the
 default 150 names about 9-12.)
 
-How fragile the book line is (2 Dec 2026, 150 names): a first run whose sample
-let in 180 ETFs absent from the ASX universe file (with only a ticker for a
-name, the bot's fund matcher missed them) read the pack at +0.19R a trade
-better than today; restricted to names the live scan actually covers, the same
-run reads it -0.10R a trade worse (135 -> 115 trades, -0.044R -> -0.148R; house
-fill -0.000R -> -0.098R). The sign flips with the sample, so the book line is
-not evidence for or against the pack. What does hold across both runs: the
-signal counts (each switch removes far more plans than it adds; 1W/3D arm on
-the completion day only), the intrabar re-mark sitting on the replay's
-house-fill R, and the seeding difference vanishing by bar ~300. Per-switch
-effects need one arm per switch and the replay's noise band
-(`scanner/replay_noise.py`) before any money decision.
+The 4-row ablation (owner ruling, 2 Dec 2026; full tables in
+`DECISION_PACK_DIFF.md`):
+- Rows 1-4 hold the live intrabar ruler and TV seeding constant: Row 1 is
+  the baseline, Row 2 adds fresh pivot, Row 3 adds completed HTF bins, Row 4
+  adds both. Row 0 is today's main, for reference.
+- Samples: every live-universe ASX name (541) and 286 NASDAQ names over 5
+  years (run in CI).
+- **No signal rule shows an edge:** every difference against Row 1 sits inside
+  a rough 90% band that spans zero.
+- HTF completed bins changes sign by market (ASX +0.057R, NASDAQ -0.070R a
+  trade) and removes 43-45% of armed plans.
+- Fresh pivot: +0.017R on ASX, +0.001R on NASDAQ.
+- The full pack does not beat Row 1 pooled across the two markets (+0.032R vs
+  +0.041R a trade).
+- On identical trades the live intrabar ruler is no harsher than close-only
+  marking (ASX -0.010R vs -0.039R; NASDAQ +0.108R vs +0.104R). The old
+  -0.04R vs -0.15R comparison had used the replay's OHLC book in both arms,
+  so it never measured the ruler.
+- Whole-bar vs post-fill entry-bar handling is identical on both samples:
+  next-open fills, and no fill-day low came within 2% of its stop.
+- Suggested, owner's call: adopt the four correctness switches
+  (INTRABAR_MARKS, TV_SEED, FORMING_UNTIL_BAR_FINAL with early closes,
+  HOLIDAY_GATE with the carry). Hold FRESH_PIVOT and HTF_COMPLETED_BINS off,
+  or run them as a shadow line.
+- (An earlier 150-name read flipped sign once 180 off-universe ETFs left
+  the sample; the sampler now takes live-universe names only.)
 
 **Deferred audit items** (not implemented; candidates for a later pack):
 
