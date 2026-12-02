@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-01T16:57:15+00:00",
+  "generated_at": "2026-12-02T03:13:16+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-01",
@@ -52,10 +52,10 @@
   "summary": {
     "universe": 2061,
     "downloaded": 1847,
-    "screened": 1772,
+    "screened": 1771,
     "skipped": {
-      "short history": 74,
-      "stale frame": 1
+      "short history": 72,
+      "stale frame": 4
     },
     "counts": {
       "IGNITING": 0,
@@ -67,18 +67,21 @@
     },
     "bars": {
       "completed_last": "2026-12-01",
-      "raw_last": "2026-12-01",
+      "raw_last": "2026-12-02",
       "expected_completed": "2026-12-01",
-      "lagging": 463,
-      "screened": 1846,
+      "lagging": 11,
+      "screened": 1843,
       "completed_dist": {
-        "2026-12-01": 1383,
-        "2026-11-30": 463,
-        "2026-11-12": 1
+        "2026-12-01": 1832,
+        "2026-11-30": 11,
+        "2026-11-24": 1,
+        "2026-11-20": 1,
+        "2026-11-17": 1
       },
       "raw_dist": {
-        "2026-12-01": 1383,
-        "2026-11-30": 463,
+        "2026-12-02": 1346,
+        "2026-12-01": 499,
+        "2026-11-30": 1,
         "2026-11-12": 1
       },
       "rows_lagging": 0
@@ -101,8 +104,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1847,
-      "reused": 0,
+      "fresh": 1845,
+      "reused": 2,
       "merged": 1847,
       "universe": 2061,
       "stale_dropped": 0,
@@ -112,7 +115,7 @@
       "rows": 8,
       "have": 8
     },
-    "elapsed_s": 388.4
+    "elapsed_s": 386.2
   },
   "results": [
     {
@@ -138,7 +141,7 @@
       "breakout_level": 0.70249999,
       "provisional": false,
       "last_bar": "2026-12-01",
-      "price": 0.64999998,
+      "price": 0.65499997,
       "mcap": 390770656.0,
       "mcap_asof": "2026-11-29",
       "mcap_src": "previous"
@@ -166,7 +169,7 @@
       "breakout_level": 0.12,
       "provisional": false,
       "last_bar": "2026-12-01",
-      "price": 0.11,
+      "price": 0.105,
       "mcap": 378655712.0,
       "mcap_asof": "2026-11-29",
       "mcap_src": "cache"
@@ -194,7 +197,7 @@
       "breakout_level": 5.30000019,
       "provisional": false,
       "last_bar": "2026-12-01",
-      "price": 4.30999994,
+      "price": 4.23999977,
       "mcap": 194682336.0,
       "mcap_asof": "2026-11-30",
       "mcap_src": "cache"
@@ -222,7 +225,7 @@
       "breakout_level": 0.115,
       "provisional": false,
       "last_bar": "2026-12-01",
-      "price": 0.097,
+      "price": 0.099,
       "mcap": 171238608.0,
       "mcap_asof": "2026-11-30",
       "mcap_src": "previous"
@@ -250,7 +253,7 @@
       "breakout_level": 18.21999931,
       "provisional": false,
       "last_bar": "2026-12-01",
-      "price": 13.71000004,
+      "price": 13.85000038,
       "mcap": 4576878080.0,
       "mcap_asof": "2026-11-30",
       "mcap_src": "previous"
@@ -280,8 +283,8 @@
       "last_bar": "2026-12-01",
       "price": 0.435,
       "mcap": 208873200.0,
-      "mcap_asof": "2026-11-27",
-      "mcap_src": "previous"
+      "mcap_asof": "2026-12-02",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "PNV",
@@ -306,7 +309,7 @@
       "breakout_level": 1.0625,
       "provisional": false,
       "last_bar": "2026-12-01",
-      "price": 0.85500002,
+      "price": 0.847,
       "mcap": 549219392.0,
       "mcap_asof": "2026-11-29",
       "mcap_src": "previous"
@@ -319,7 +322,7 @@
       "state": "COILED",
       "coil": {
         "ribbon_pct": 22.86,
-        "atr_pctl": 21.4,
+        "atr_pctl": 13.7,
         "vol_pctl": 38.3,
         "drawdown_pct": 76.8,
         "coiled": false,
@@ -334,10 +337,10 @@
       "breakout_level": 0.027,
       "provisional": false,
       "last_bar": "2026-12-01",
-      "price": 0.019,
+      "price": 0.02,
       "mcap": 190970144.0,
-      "mcap_asof": "2026-11-27",
-      "mcap_src": "previous"
+      "mcap_asof": "2026-12-02",
+      "mcap_src": "yahoo"
     }
   ],
   "errors": []
