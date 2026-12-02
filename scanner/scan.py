@@ -227,6 +227,12 @@ def _bar_is_forming(market_key: str, last_date, now: dt.datetime) -> bool:
             local = now.astimezone(ZoneInfo(tz_name)) if now.tzinfo else now
             if last_date != local.date():
                 return False               # a prior, completed day's bar
+            # Owner ruling 2026-12-02: the day's OWN bar-final (scheduled close
+            # + buffer, market_calendar) -- ASX 14:40 Sydney / US 13:30 New
+            # York on an early-close day; the normal table on any other day
+            # (a closed day's stray bar keeps the normal table too).
+            from .market_calendar import bar_final as _day_bar_final
+            fh, fm = _day_bar_final(market_key, local.date()) or (fh, fm)
             return (local.hour * 60 + local.minute) < (fh * 60 + fm)
     if last_date != now.date():
         return False                       # a prior, completed day's bar

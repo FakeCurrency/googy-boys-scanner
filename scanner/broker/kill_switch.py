@@ -333,6 +333,11 @@ def _book_market_journal(book: dict, market: str, market_day: str,
 
     from . import vivek_guard
     open_rows, marks, live_n = [], {}, 0
+    # Owner ruling 2026-12-02 (VIVEK_BOT_HOLIDAY_GATE): on the market's exchange
+    # holiday every row is valued at its flat carry mark, the window's own
+    # reference, so the holiday session is exactly $0 -- a stale quote on a
+    # shut market can never flatten anything.
+    holiday = vr._is_holiday_carry_day(market, market_day, False)
     for p in book.get("open", []):
         if p.get("market") != market:
             continue
@@ -341,7 +346,10 @@ def _book_market_journal(book: dict, market: str, market_day: str,
         open_rows.append(row)
         sym = row.get("symbol")
         q = (quotes or {}).get((sym, market))
-        if q is not None:
+        carry = (row.get("day_marks") or {}).get(market_day) if holiday else None
+        if carry is not None:
+            marks[sym] = carry
+        elif q is not None:
             marks[sym] = q
             live_n += 1
         else:

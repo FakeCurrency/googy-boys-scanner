@@ -173,7 +173,7 @@ them.
 
 ---
 
-## Workflows (25)
+## Workflows (26)
 
 | Workflow | Trigger | Does |
 |---|---|---|
@@ -193,6 +193,7 @@ them.
 | `lens_backtest.yml` | Sunday `0 8` | replays → `vivek_backtest.json` |
 | `vivek_backtest.yml` | 1st `0 8` | `vivek_backtest_longonly.json` |
 | `decision_replay.yml` | push `.github/replay-kick`; manual | READ-ONLY parity replay + V1–V11 + live-vs-replay → summary, the LOG + 90-day artifact; red if `public/data` moved. Its second job `commit-summary` (the only one with `contents: write`, own concurrency group, no WATCHDOG entry: it only follows a replay) commits `data/research/decision_replay/summary.json` + `inputs.json` (NEXT100 #14) |
+| `decision_pack_diff.yml` | push `.github/pack-diff-kick`; manual (`market` asx/nasdaq/both, `limit`, `period`, `rows`) | READ-ONLY four-row ablation of the 2026-12-02 pack (`scripts/decision_pack_diff.py`; exits from the live bot's own mark functions, the replay's OHLC book beside it) → the LOG, step summary + 90-day artifact; NASDAQ priced via `data.fetch`; commits nothing, own group, no WATCHDOG entry; red if `public/data` moved |
 | `dispatch_scan.yml` | push `.github/scan-kick` | a real `scan.yml` dispatch — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org + Cloudflare actions |
 | `test.yml` · `test_alerts.yml` | push (path-filtered)/PR · manual | the CI gate · alert-path self-test |
@@ -491,6 +492,18 @@ controls or calls-to-action).
   2027 and ASX 2027-12-28 to re-verify). REPORT ONLY (NEXT100 #4): the decision
   pack flags time stops due on a shut market and audits day_marks stamped on
   one; nothing in the trade path reads it yet (`tests/test_market_holidays.py`).
+  **On the pack branch** (`next-cycle/engine-accuracy-pack`, owner rulings
+  2026-12-02, behind `VIVEK_BOT_HOLIDAY_GATE` / `VIVEK_FORMING_UNTIL_BAR_FINAL`):
+  `market_open` is shut on a holiday; the bot still writes a FLAT carry
+  `day_marks[day]` (= prior `last_mark`, flagged `day_mark_flags[day].holiday_carry`),
+  freezes every mark/counter, and the guard + kill switch read the holiday as
+  $0; the time stop stays CALENDAR days and rolls to the next session.
+  `config.MARKET_EARLY_CLOSES` (ASX 24/31 Dec 14:10; US 27 Nov + 24 Dec 2026,
+  26 Nov 2027 13:00; US 31 Dec normal) + `BAR_FINAL_BUFFER_MIN` feed the
+  stdlib `scanner/market_calendar.py` (`session_close`, `bar_final`: early ASX
+  14:40, US 13:30; `BAR_FINAL` = its normal day, pinned), read by
+  `scan._bar_is_forming` and `market_open` (early close + 15 min).
+  Tests: `tests/test_holiday_carry.py`, `tests/test_market_calendar.py`.
 - **NaN discipline:** guard with `not (x > 0)`, never `x <= 0` (#63 — a NaN risk
   passed every gate and disarmed the guards; publish-time scrubbing never
   reached the in-memory rows the bot reads). Publish via `output.write_json`.

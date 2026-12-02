@@ -1381,10 +1381,47 @@ out, on its own.
 |---|---|---|---|---|
 | `VIVEK_HTF_COMPLETED_BINS` | True | 1W and 3D plans (level, trigger, SL/TPs) drop a still-forming final weekly / 3-day bin, so 1W/3D triggers arm on completed candles only. Completion is read from the bars, not the clock, so the live scan and the replay agree. Scoring levels are untouched. | item 5 / B1 | PR-5 (#137/#153); the 1W-reclaim and 3D-reclaim cells (PR-1, PR-10, PR-12) |
 | `VIVEK_BREAK_FRESH_PIVOT` | True | A "break" arms only on the FIRST close beyond the latest confirmed pivot; a pivot already closed through cannot re-arm weeks later with a stale entry. | item 4 / B3 | The break cells (PR-11 1W break, PR-13 1D break); #152 (break R:R re-checked at the fill) |
-| `VIVEK_BOT_INTRABAR_MARKS` | True | The paper bot tests stops and targets against each run's NEW High/Low of today's bar (`ohlc_seen`), stop-first, as the replay does: a gap through the stop fills at the open, a traded stop fills at the stop, targets book at their levels. The close mark, loss guard, day_marks and time stop are unchanged. | item 3 / S1 | #146 (house stop fill), the "stop fills past the stop" readout, live-vs-replay; it changes how live R is measured, so hc4-3 R is not like-for-like with hc4-1/hc4-2 R |
+| `VIVEK_BOT_INTRABAR_MARKS` | True | The paper bot tests stops and targets against each run's NEW High/Low of today's bar (`ohlc_seen`). **Ordering decided -- owner ruling 2026-12-02, "conservative institutional ordering":** (a) the open first: an open at/through the stop exits at the open (`stop_slip_r` records the gap), an open at/through a target fills it at the open; then the intrabar low/high, stop before target on a same-bar tie (a traded stop fills at the stop, an intrabar target at its level); (b) a stop moved by a target or by the close mark takes effect from the NEXT date -- every stop test on a date (intrabar, the prior-bar remainder, the close mark) uses the stop live at the start of that date's bar (`ohlc_seen.stop`); (c) the fill bar: `VIVEK_BOT_INTRABAR_ENTRY_BAR` "whole_bar" (the owner's choice: its low, pre-fill prints included, is tested against the stop at the next look; pre-fill highs never book a target) or "post_fill" (only prints after the fill count). The loss guard, day_marks and time stop are unchanged. | item 3 / S1 | #146 (house stop fill), the "stop fills past the stop" readout, live-vs-replay; it changes how live R is measured, so hc4-3 R is not like-for-like with hc4-1/hc4-2 R |
 | `INDICATOR_TV_SEED` | True | ATR, RSI and EMA in `scanner/indicators.py` are seeded TradingView's way (simple average of the first N values, blank before), not on the first value. Moves the first few dozen bars of every series; from bar ~300 on the difference is below 1e-9. Ignition's ruleset version follows it (1.0.0 -> 1.1.0). | item 6 / S4 | No PR line; PR-8 (Ignition forward bucket: a ruleset bump splits its forward record) |
 | `VIVEK_FORMING_UNTIL_BAR_FINAL` | True | "Is today's daily bar still forming?" in the VIVEK scan and the bot reads BAR_FINAL (ASX 16:40 Sydney, NASDAQ 16:30 New York) instead of the 16:00 bell, so a 16:00-16:40 scan never grades, triggers or fills on a pre-auction print. | B2 | The "ASX close is 16:40" ruling and the BAR_FINAL table; no PR line |
 | `VIVEK_BOT_HOLIDAY_GATE` | True | `market_open` is False on a MARKET_HOLIDAYS date, so no fill, mark, stop or time stop happens at a stale close on a shut market; the time-stop day rolls off a holiday as it does off a weekend. Past the table's end it fails open with one warning. | B4 | NEXT100 #4 (the holiday table, report only until now); the decision pack's holiday time-stop flag |
+
+**Owner rulings, Wed 2 Dec 2026 -- holiday carry marks and the early-close
+calendar (decided; on this branch, behind the switches above):**
+
+- **Holiday day marks** (`VIVEK_BOT_HOLIDAY_GATE`). On an exchange holiday
+  (`MARKET_HOLIDAYS`) the bot run still writes a FLAT carry-forward day mark --
+  `day_marks[day]` equal to the position's prior `last_mark`, zero P&L delta --
+  flagged in the sibling record `day_mark_flags[day] = {"holiday_carry": true}`
+  (trimmed with `day_marks`, whose `{day: price}` shape is unchanged for the
+  loss guard, the decision pack and the data layer). The holiday's quote moves
+  no `last_mark`, `unreal_*` or MAE/MFE, `unpriced_runs` and the mark-sanity
+  challenge counters stand still, and the loss guard and kill switch value the
+  day at the carry, so a holiday window is exactly $0 and no daily-loss,
+  heartbeat or watchdog monitor false-alarms. The book and its `updated_at`
+  still save. Order fills, stop/target triggers and the time stop never run on
+  a holiday (`market_open` is False). **The 28-day time stop stays counted in
+  CALENDAR days** (the pinned rule): "no time stop on a holiday" means it is
+  never evaluated or fired there and rolls to the next session
+  (`time_stop.time_stop_due`), so a 26 Nov 2026 ASX entry's day 29 (Fri 25 Dec)
+  books on Tue 29 Dec. The gap from the last pre-holiday mark is charged to
+  that first session's window. The decision pack's "day_marks on a holiday"
+  audit skips flagged carries. Tests: `tests/test_holiday_carry.py` (the ASX
+  24 -> 25 -> 28 -> 29 Dec 2026 stretch, NASDAQ Thanksgiving + the 27 Nov early
+  close, NASDAQ Christmas, all through real `run_market` calls).
+- **Early closes** (`MARKET_EARLY_CLOSES` + `BAR_FINAL_BUFFER_MIN`, read
+  through the stdlib helper `scanner/market_calendar.py`). ASX 24 and 31 Dec
+  close 14:10 Sydney (2027 rows to re-verify); US (Nasdaq on the NYSE calendar)
+  Fri 27 Nov 2026, Thu 24 Dec 2026 and Fri 26 Nov 2027 close 13:00 New York; US
+  31 Dec is a normal session. The day's bar is final at its scheduled close
+  plus a buffer: ASX 16:00 + 40 = 16:40 normally, 14:10 + 30 = 14:40 on an
+  early close; US 16:30 normally, 13:30 early. `BAR_FINAL` stays the normal-day
+  table, pinned equal to the helper. Readers: the VIVEK forming-bar test
+  (`scan._bar_is_forming`, under `VIVEK_FORMING_UNTIL_BAR_FINAL`) and
+  `market_open` (the session ends at the early close + the 15-min feed delay,
+  14:25 Sydney / 13:15 New York, under `VIVEK_BOT_HOLIDAY_GATE`). The digest,
+  Momentum and Ignition gates keep the fixed normal-day times: on an early-close
+  day they are late, never early. Tests: `tests/test_market_calendar.py`.
 
 **The measured effect** is in `DECISION_PACK_DIFF.md` at the repo root,
 written by `python scripts/decision_pack_diff.py` (offline, read-only): the

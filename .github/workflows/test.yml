@@ -111,6 +111,11 @@ on:
       # and a push touching it is exactly the push that restates the open book
       # (resize_book.yml) - the one edit that must never ship unchecked.
       - ".github/resize-kick"
+      # .github/pack-diff-kick and .github/replay-kick (2026-12-02), same rule:
+      # tests/test_decision_pack_diff.py and tests/test_decision_replay_workflow.py
+      # read them (each must exist), so deleting or renaming one alone must still run the gate.
+      - ".github/pack-diff-kick"
+      - ".github/replay-kick"
       # .claude/skills/** and CLAUDE.md (2026-10-08), same rule:
       # tests/test_vivek5_checkin.py runs the check-in skill's status script,
       # reads its SKILL.md and references, and checks every cron-job.org id the

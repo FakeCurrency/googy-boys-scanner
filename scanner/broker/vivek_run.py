@@ -51,7 +51,7 @@ from zoneinfo import ZoneInfo
 from .. import config, output
 from . import vivek_bot, vivek_guard
 from ..vivek_journal import (_close_remaining, _current_price, _excursion, _mark,
-                             _mark_intrabar, _snapshot, costs_for, init_ohlc_seen,
+                             _mark_intrabar, _snapshot, bar_start_stop, costs_for, init_ohlc_seen,
                              intrabar_bar, intrabar_prior_bar, market_open)
 from ..journal_common import atomic_write
 
@@ -765,6 +765,61 @@ def _stamp_day_ref(pos: dict, day: str, price: float | None) -> None:
         for stale in sorted(marks)[:-_DAY_MARK_KEEP]:
             marks.pop(stale, None)
     pos["day_marks"] = marks
+    flags = pos.get("day_mark_flags")
+    if isinstance(flags, dict):               # holiday carry flags trim with their marks
+        pos["day_mark_flags"] = {d: v for d, v in flags.items() if d in marks}
+        if not pos["day_mark_flags"]:
+            pos.pop("day_mark_flags")
+
+
+def _is_holiday_carry_day(market: str, day: str, is_open: bool) -> bool:
+    """Is this run on a stock market's exchange HOLIDAY (owner ruling,
+    2026-12-02; config.VIVEK_BOT_HOLIDAY_GATE)? Then the run writes flat
+    carry-forward day marks and freezes every mark (see run_market). Only on a
+    MARKET_HOLIDAYS date inside MARKET_HOLIDAYS_COVERED_THROUGH on which
+    market_open() said shut; weekends, crypto and the flag off are untouched."""
+    if not config.VIVEK_BOT_HOLIDAY_GATE or is_open:
+        return False
+    if not config.VIVEK_JOURNAL_SESSION.get(market):
+        return False                                     # 24/7 (crypto)
+    if str(day) > str(config.MARKET_HOLIDAYS_COVERED_THROUGH):
+        return False
+    from ..market_calendar import is_holiday
+    return is_holiday(market, day)
+
+
+def _stamp_holiday_carry(pos: dict, day: str) -> None:
+    """Flag `day_marks[day]` as a holiday carry-forward (owner ruling,
+    2026-12-02). day_marks keeps its {day: float} schema (vivek_guard.ref_price,
+    scripts/decision_pack.py and data.py read it); the flag lives in the
+    sibling `day_mark_flags` {day: {"holiday_carry": true}}, trimmed to the
+    days day_marks still holds. No day mark (a row with no last_mark and no
+    price) -> no flag."""
+    marks = pos.get("day_marks")
+    if not isinstance(marks, dict) or str(day) not in marks:
+        return
+    flags = pos.get("day_mark_flags")
+    if not isinstance(flags, dict):
+        flags = {}
+    flags[str(day)] = {"holiday_carry": True}
+    pos["day_mark_flags"] = {d: v for d, v in flags.items() if d in marks}
+
+
+def _holiday_price_of(book: dict, market: str, day: str, price_of):
+    """The loss guard's price_of on a holiday: each held row at its carry mark
+    (day_marks[day], the window's own reference), so the holiday's window is
+    exactly zero; a row with no carry falls back to `price_of`."""
+    carry = {}
+    for p in book.get("open") or []:
+        if p.get("market") == market:
+            v = (p.get("day_marks") or {}).get(str(day))
+            if v is not None:
+                carry[p.get("symbol")] = v
+
+    def _of(sym):
+        v = carry.get(sym)
+        return v if v is not None else price_of(sym)
+    return _of
 
 
 def _mark_sanity(pos: dict, price: float, market: str,
@@ -1018,7 +1073,7 @@ def _apply_split(pos: dict, ratio: float, day: str | None, ref: float,
             e["price"] = round(float(e["price"]) * k, 8)
     seen = pos.get("ohlc_seen")                       # audit S1 state, if any
     if isinstance(seen, dict):
-        for f in ("low", "high"):
+        for f in ("low", "high", "stop"):
             if isinstance(seen.get(f), num) and not isinstance(seen.get(f), bool):
                 seen[f] = round(float(seen[f]) * k, 8)
     pos.setdefault("splits", []).append(
@@ -1456,7 +1511,8 @@ def _intrabar_mark(pos: dict, frame, price: float, market: str, day: str,
     when the frame's previous row is the date `ohlc_seen` was stamped for, that
     now-complete bar's extremes beyond the seen ones (printed after the last
     in-session look) run through steps 2-3 dated THAT date, before today's
-    open is tested -- the replay's whole-bar test. Fully unseen bars between
+    open is tested -- the replay's whole-bar test -- against `ohlc_seen.stop`,
+    THAT date's bar-start stop (owner ruling 2026-12-02 (b)). Fully unseen bars between
     the two dates (a session with no accepted mark) are still not read: a
     known gap, named in config. A prior-leg close is dated the prior date, so
     it lands in that day's guard window (the weekly guard sees it; today's
@@ -1488,7 +1544,13 @@ def _intrabar_mark(pos: dict, frame, price: float, market: str, day: str,
         return None
     seen = pos.get("ohlc_seen")
     if (isinstance(seen, dict) and seen.get("date") and str(seen.get("date")) != str(day)
-            and seen.get("low") is not None and seen.get("high") is not None):
+            and ((seen.get("low") is not None and seen.get("high") is not None)
+                 or seen.get("fill") is not None)):
+        # A "whole_bar" fill stamped with no bar (a `fill` key, no extremes):
+        # the fill bar is this prior bar, and _mark_intrabar seeds it from the
+        # fill (owner ruling (c), repair 2026-12-02). A stamp with no extremes
+        # and no `fill` (post_fill, _reset_seen_after_close_move) is skipped:
+        # prints before it are missed, never invented.
         prior_day = str(seen["date"])
         prior = intrabar_prior_bar(frame, day, prior_day)
         if prior is not None and _outside(prior):
@@ -1523,25 +1585,36 @@ def _intrabar_mark(pos: dict, frame, price: float, market: str, day: str,
 
 
 def _reset_seen_after_close_move(pos: dict, day: str, stop_before) -> None:
-    """Audit S1 repair (final review, 2026-12-02): when the CLOSE mark moved
-    the stop (a TP booked off the close) on a run whose intrabar pass did not
-    leave `ohlc_seen` current for `day` (no bar dated today, a reused cache
-    frame, a bar outside the sanity band), the extremes beyond the stale
-    `ohlc_seen` printed partly BEFORE the move. Testing them later against
-    the moved stop would trail a trade out on a low the ORIGINAL stop never
-    saw (and date that exit before the TP). Re-stamp `ohlc_seen` for `day`
-    with no extremes: the next look on `day` only initialises from its bar,
-    a later date starts afresh from its open -- prints before the move are
-    never charged against the moved stop (conservative: such a print is
-    missed, never invented). Only called with VIVEK_BOT_INTRABAR_MARKS on.
+    """When the CLOSE mark moved the stop (a TP booked off the close) on a run
+    whose intrabar pass did not leave `ohlc_seen` current for `day` (no bar
+    dated today, a reused cache frame, a bar outside the sanity band), stamp
+    `ohlc_seen` for `day` with no extremes and `stop` = `stop_before`, the
+    bar-start stop. Two guarantees ride on it (audit S1 final review,
+    2026-12-02, kept under the owner's bar-start-stop ruling of the same day):
+      * the move takes effect from the NEXT date (ruling (b)): without the
+        stamp, today's first intrabar look would see a "new date" and take
+        the moved stop as today's bar-start stop;
+      * no exit is dated BEFORE the TP that moved the stop: the stale
+        `ohlc_seen`'s date (its prior-bar remainder) is dropped, so a print
+        on that earlier date cannot stop the trade after a TP booked today.
+        (Prior-bar lows are tested against `ohlc_seen.stop`, that date's own
+        bar-start stop, so they are never charged to a later-moved stop
+        either way.)
+    The next look on `day` only initialises from its bar (tests nothing); a
+    later date starts afresh from its open -- prints before the move are
+    missed, never invented. Only called with VIVEK_BOT_INTRABAR_MARKS on.
     """
     if pos.get("status") != "open" or pos.get("stop") == stop_before:
         return
     seen = pos.get("ohlc_seen")
     if (isinstance(seen, dict) and str(seen.get("date")) == str(day)
             and seen.get("low") is not None and seen.get("high") is not None):
-        return                          # intrabar is current: the close sits inside it
-    pos["ohlc_seen"] = {"date": str(day), "low": None, "high": None}
+        return                          # intrabar is current: seen.stop holds the bar start
+    start = stop_before
+    if (isinstance(seen, dict) and str(seen.get("date")) == str(day)
+            and isinstance(seen.get("stop"), (int, float)) and seen.get("stop") > 0):
+        start = seen["stop"]            # an earlier move today already stamped the bar start
+    pos["ohlc_seen"] = {"date": str(day), "low": None, "high": None, "stop": start}
 
 
 def _held_days(pos: dict, day: str) -> int | None:
@@ -2059,6 +2132,7 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         now = dt.datetime.now(ZoneInfo(mkt.timezone))
     day = now.strftime("%Y-%m-%d")
     is_open = market_open(market, now)
+    holiday_carry = _is_holiday_carry_day(market, day, is_open)
     yf_map = {u["symbol"]: u["yf"] for u in universe}
     from ..data import anchor_of, mark_age_h, venue_of  # deferred, like fetch below
     costs = costs_for(market)                         # fees + slippage R-drag (None = off)
@@ -2165,7 +2239,10 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         # stopped out. Count consecutive unpriced runs on the position itself
         # so the book (and anyone reading it) SEES the freeze instead of a
         # silently stale mark.
-        if price is None:
+        if holiday_carry:
+            pass        # a holiday is not a run that could have priced/acted:
+                        # unpriced_runs neither counts nor resets (owner 2026-12-02)
+        elif price is None:
             if pos["symbol"] in stale_marks:
                 log.warning("vivek_run [%s]: %s [stale_cache] only a cached frame "
                             "%.1fh old (limit %.1fh) - treated as UNPRICED, its stop "
@@ -2182,6 +2259,12 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         # guard, which overwrites last_mark. See _stamp_day_ref: the reference
         # must be the PREVIOUS run's mark or an overnight gap escapes the guard.
         _stamp_day_ref(pos, day, price)
+        if holiday_carry:
+            # Owner ruling 2026-12-02: the day mark above IS the flat carry
+            # (the prior last_mark); flag it, then freeze -- the quote moves
+            # no last_mark / unreal_* / MAE-MFE and spends no sanity budget.
+            _stamp_holiday_carry(pos, day)
+            price = None
         # Mark-sanity guard (2026-07-21, Phase 6 P1): an impossible one-interval
         # move (split / bad print) must not book fake exits into the track
         # record. None -> skip managing this run, exactly like unpriced.
@@ -2210,9 +2293,14 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         if is_open and price is not None:
             if pos.get("status") != "closed":
                 stop_before = pos.get("stop")
-                _mark(pos, price, day, costs)
                 if intrabar_first:
+                    # Owner ruling 2026-12-02 (b): the close is tested against
+                    # the stop live at the START of today's bar; a stop moved
+                    # earlier today (a target) applies from the next date.
+                    _mark(pos, price, day, costs, stop=bar_start_stop(pos, day))
                     _reset_seen_after_close_move(pos, day, stop_before)
+                else:
+                    _mark(pos, price, day, costs)
             # Day-14 stamp (hc4-2 item 4) -- REPORT ONLY, before any exit below.
             _stamp_d14(pos, price, day)
             # Time stop: hasn't reached TP1 after MAX_HOLD_DAYS → it's going
@@ -2251,7 +2339,12 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
     # The previous run's ping memory has to be read BEFORE the new guard dict
     # replaces it on the next line, or every scan re-announces the same breach.
     _prev_notified = ((book.get("guard") or {}).get(market) or {}).get("notified") or ""
-    guard = vivek_guard.check(book, market, day, equity, price_of)
+    # Owner ruling 2026-12-02: on a holiday the guard values each held row at
+    # its flagged carry mark, so the holiday's window is exactly $0 (the week
+    # window still telescopes to the last session's whole-life figure).
+    guard = vivek_guard.check(book, market, day, equity,
+                              _holiday_price_of(book, market, day, price_of)
+                              if holiday_carry else price_of)
     guard["notified"] = _prev_notified          # carried forward, stamped below
     book.setdefault("guard", {})[market] = guard
     if guard["breached"]:
@@ -2528,8 +2621,9 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                     _stamp_identity(pos, frames.get(yf_map.get(sym)),
                                     venue_of(frames, yf_map.get(sym)), anchor_of)
                 if config.VIVEK_BOT_INTRABAR_MARKS:
-                    # Audit S1: the fill bar's extremes are already "seen" --
-                    # a pre-fill print can never stop the trade.
+                    # Audit S1: stamp the fill bar's seen extremes and its
+                    # bar-start stop; how much of the fill bar is "seen" is
+                    # config.VIVEK_BOT_INTRABAR_ENTRY_BAR (owner ruling (c)).
                     init_ohlc_seen(pos, frames.get(yf_map.get(sym)), day)
                 # guard against a duplicate already in the persistent book
                 if any(p["symbol"] == sym and p.get("market") == market for p in book["open"]):

@@ -77,6 +77,7 @@ its closing scan). Each completed morning_plays run also wakes `momentum.yml`.
 | `lens_backtest.yml` | Sunday `0 8` UTC | PhaseMap/Specs/VIVEK replays → Insights (`vivek_backtest.json`) |
 | `vivek_backtest.yml` | 1st of the month `0 8` UTC | long-only evidence `vivek_backtest_longonly.json` |
 | `decision_replay.yml` | push touching `.github/replay-kick`; manual | READ-ONLY replay of the live rules + decision variants; artifact + step summary |
+| `decision_pack_diff.yml` | push touching `.github/pack-diff-kick`; manual | READ-ONLY four-row ablation of the 2026-12-02 audit pack (ASX archive + NASDAQ fetched); report in the log, step summary and a 90-day artifact; commits nothing |
 | `dispatch_scan.yml` | push touching `.github/scan-kick` | dispatches `scan.yml` (market=all) — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org / Cloudflare actions for a Claude session (a failed action is a green run; read the `OPS RESULT` line) |
 | `test.yml` | push to main (path-filtered) / PR | the CI gate (pytest, JS suites, e2e) |
