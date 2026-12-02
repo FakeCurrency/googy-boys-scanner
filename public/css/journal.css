@@ -457,7 +457,7 @@
   font: 800 10.5px/1 var(--sans); letter-spacing: 0.05em;
   padding: 5px 10px; border-radius: 999px; white-space: nowrap;
 }
-.dir-s { background: var(--red);   color: #1a0606; }
+.dir-s { background: var(--red);   color: var(--on-fill); }
 /* UI100 #60: a small amber outline, not a pulsing filled pill — still the one
    coloured flag on the row, because the chart turned against the position.
    UI100 review (2026-10-20): line-height 1 and no vertical padding, so the
@@ -727,12 +727,12 @@ details.jr-fold.jr-fold-quiet > summary {
   display: inline-block; padding: 2px 7px; border-radius: 6px;
   font: 700 11.5px/1.35 var(--mono); font-variant-numeric: tabular-nums lining-nums;
 }
-.jr-rchip.rc-p3   { background: color-mix(in srgb, var(--green) 34%, transparent); color: #8affc0; }
+.jr-rchip.rc-p3   { background: color-mix(in srgb, var(--green) 34%, transparent); color: var(--green-ink); }
 .jr-rchip.rc-p2   { background: color-mix(in srgb, var(--green) 22%, transparent); color: var(--green); }
 .jr-rchip.rc-p1   { background: color-mix(in srgb, var(--green) 12%, transparent); color: var(--green); }
 .jr-rchip.rc-flat { background: var(--fill); color: var(--muted); }
 .jr-rchip.rc-n1   { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red-ink); }
-.jr-rchip.rc-n2   { background: color-mix(in srgb, var(--red) 28%, transparent); color: #FDA4AF; }
+.jr-rchip.rc-n2   { background: color-mix(in srgb, var(--red) 28%, transparent); color: var(--red-ink); }
 .jr-rchip.rc-na   { color: var(--muted); }
 
 /* #79: in the deck header keep the right group from overflowing narrow screens.
@@ -899,7 +899,7 @@ details.jr-fold.jr-fold-quiet > summary {
   display: block; width: 100%; margin: 10px 0 0; padding: 10px 12px;
   min-height: 40px;                      /* the standing mobile tap floor */
   font: 700 12.5px/1 var(--sans); letter-spacing: .3px;
-  color: var(--text-2); background: rgba(255,255,255,.03);
+  color: var(--text-2); background: var(--fill-2);
   border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
 }
 .jr-more-btn:hover { color: var(--text); border-color: var(--blue); }

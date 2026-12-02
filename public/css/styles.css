@@ -52,15 +52,31 @@
      text) to #78889E, the nearest slate step that clears 4.5:1 on
      --bg-elevated (4.79:1) AND on --bg-row-hover (4.54:1). #64748B survives as
      --text-faint for decorative / large-text / non-text marks only. ═══ */
+  /* ═══ MATTE GRAPHITE + DAYLIGHT (2026-12-03, owner: the #090B10 near-black
+     with stark #F1F5F9 text haloed, and per-row saturated colour strained the
+     eye). The dark theme lifts to a neutral matte charcoal (surfaces #17191E
+     / #1F2229 / #262A33, text #E4E7EC / #9EA6B5); a second "Daylight" theme
+     (the :root[data-theme="daylight"] block below, set by js/theme.js before
+     first paint) re-values the SAME tokens for a bright room. Rules never
+     branch on the theme: they read tokens. Previous values (for a revert):
+     bg #090B10 · panel #0F131A · elevated #151B24 · hover #18202C · selected
+     #1B2838 · text #F1F5F9/#94A3B8/#78889E/#64748B · text-2 #E2E8F0.
+     CONTRAST: the owner's --text-muted #737C8E is 3.4:1 on --bg-elevated
+     (FAILS AA as text), so, as with #64748B before it, --text-muted is the
+     nearest step that clears 4.5:1 there (#8D95A5, 4.77:1) and #737C8E is
+     --text-faint (decorative only). Daylight does the same: #616B7C for
+     text, the owner's #6E7889 as --text-faint; its accents (#157F54 /
+     #BE3445 / #2563EB / #B4690E) are the fills and each -ink twin is one
+     step darker so text clears 4.5:1 on all three light surfaces. ═══ */
 
   /* surfaces */
-  --bg-app: #090B10;
-  --bg-panel: #0F131A;
-  --bg-card: #0F131A;
-  --bg-elevated: #151B24;     /* drawers, modals, dropdowns, sticky headers */
-  --bg-sidecar: #151B24;
-  --bg-row-hover: #18202C;
-  --bg-row-selected: #1B2838;
+  --bg-app: #17191E;
+  --bg-panel: #1F2229;
+  --bg-card: #1F2229;
+  --bg-elevated: #262A33;     /* drawers, modals, dropdowns, sticky headers */
+  --bg-sidecar: #262A33;
+  --bg-row-hover: #252932;
+  --bg-row-selected: #283040;
 
   /* borders + focus */
   --border-subtle: rgba(255,255,255,0.06);
@@ -69,10 +85,10 @@
   --focus-glow: rgba(59,130,246,0.25);
 
   /* text */
-  --text-primary: #F1F5F9;
-  --text-secondary: #94A3B8;
-  --text-muted: #78889E;      /* lifted from #64748B for AA, see above */
-  --text-faint: #64748B;      /* decorative / large text / non-text only */
+  --text-primary: #E4E7EC;
+  --text-secondary: #9EA6B5;
+  --text-muted: #8D95A5;      /* lifted from #737C8E for AA, see above */
+  --text-faint: #737C8E;      /* decorative / large text / non-text only */
 
   /* semantics: base = fills, strokes, candles; -ink = text + lines */
   --bull: #10B981;  --bull-ink: #34D399;
@@ -83,13 +99,33 @@
   --warn-pill-bg: rgba(245,158,11,0.12);  --warn-pill-border: rgba(245,158,11,0.28);
   --brand: #3B82F6; --brand-hover: #60A5FA;
 
+  /* LOW-GLARE "ON" STATES (2026-12-03): an active pill / nav tab / primary
+     button is a TINTED surface (16% fill + 35% hairline + a soft light ink),
+     never a full-bleed bright fill with white text. */
+  --tint-brand-bg: rgba(59,130,246,0.16); --tint-brand-border: rgba(59,130,246,0.35); --tint-brand-ink: #93B8F8;
+  --tint-bull-bg: rgba(16,185,129,0.16);  --tint-bull-border: rgba(16,185,129,0.35);  --tint-bull-ink: #7EC8A5;
+  --tint-bear-bg: rgba(244,63,94,0.16);   --tint-bear-border: rgba(244,63,94,0.35);   --tint-bear-ink: #E99AA4;
+  --tint-warn-bg: rgba(245,158,11,0.16);  --tint-warn-border: rgba(245,158,11,0.35);  --tint-warn-ink: #E3B266;
+  /* deck row plan cells: neutral figures, a quiet tint on the label only */
+  --plan-num: #CFD5DF; --plan-in: #85A5E0; --plan-sl: #D9828B; --plan-tp: #72B896;
+  /* deck row chips: neutral setup pill, soft sage "triggered", soft amber "proxy" */
+  --chip-bg: rgba(255,255,255,0.05); --chip-ink: #A3ACBC; --chip-border: rgba(255,255,255,0.09);
+  --chip-sage-ink: #78BE9C;  --chip-sage-bg: rgba(120,190,156,0.10);  --chip-sage-border: rgba(120,190,156,0.22);
+  --chip-amber-ink: #D6A354; --chip-amber-bg: rgba(214,163,84,0.10);  --chip-amber-border: rgba(214,163,84,0.24);
+  /* overlays + segmented tracks (were white-alpha / near-black literals) */
+  --seg-track: rgba(255,255,255,0.07);
+  --scrim: rgba(0,0,0,0.55);
+  --hover-wash: rgba(100,116,139,0.16);
+  --on-fill: #0B0F14;          /* text on a solid green / amber / red fill */
+  --clock-alt: #E58FA8;        /* the New York clock (was neon #ff5c8a) */
+
   /* chart (chart.js CHART_TOKENS reads these; its fallbacks equal them,
      test/chart_tokens.test.js) */
-  --chart-bg: #0F131A;
+  --chart-bg: #1F2229;
   --chart-grid: rgba(255,255,255,0.04);
-  --chart-crosshair: #64748B;
+  --chart-crosshair: #737C8E;
   --chart-border: rgba(255,255,255,0.11);
-  --chart-text: #94A3B8;
+  --chart-text: #9EA6B5;
   --chart-up: #10B981;
   --chart-down: #F43F5E;
   --chart-vol-up: rgba(16,185,129,0.35);
@@ -127,7 +163,7 @@
   --chart-entry: #E2E8F0;
   --chart-trail: #FB923C;
   --chart-zone: #2DD4BF;
-  --chart-neutral: #94A3B8;
+  --chart-neutral: #9EA6B5;
   --chart-marker: #A78BFA;
   --chart-draw: #60A5FA;
   --chart-alert: #38BDF8;
@@ -151,7 +187,7 @@
   --elevated: var(--bg-elevated);
 
   --text: var(--text-primary);
-  --text-2: #E2E8F0;
+  --text-2: #CFD5DF;
   --muted: var(--text-secondary);
   --muted-2: var(--text-muted);
 
@@ -176,7 +212,7 @@
   --ema-8: #F472B6;  --ema-13: #FB923C; --ema-21: #FACC15; --ema-34: #34D399;
   --ema-55: #2DD4BF; --ema-89: #60A5FA; --ema-144: #A78BFA;
 
-  --grade-aplus: var(--bull-ink); --grade-a: var(--brand-hover); --grade-b: var(--warn-ink); --grade-c: #8391A7;
+  --grade-aplus: var(--bull-ink); --grade-a: var(--brand-hover); --grade-b: var(--warn-ink); --grade-c: #8C98AC;
 
   --accent: var(--brand);
   --radius: 18px; --radius-md: 14px; --radius-sm: 10px;
@@ -220,9 +256,135 @@
   --accent-blue: var(--blue);
 }
 
+/* ═══ DAYLIGHT ("Warm Paper", 2026-12-03). The same token names, re-valued for
+   a bright room: soft cool-stone paper, never a stark #FFFFFF page. js/theme.js
+   sets <html data-theme="daylight"> before first paint (localStorage key
+   vivek_theme; absent / "graphite" = the dark default above). Only LITERAL
+   tokens are re-valued; the legacy aliases follow through var(). The -ink
+   twins are darker than their base so text clears AA on paper
+   (test/contrast.test.js runs every pair on BOTH themes). ═══ */
+:root[data-theme="daylight"] {
+  --bg-app: #EEF0F4;
+  --bg-panel: #F8F9FB;
+  --bg-card: #F8F9FB;
+  --bg-elevated: #FFFFFF;
+  --bg-sidecar: #FFFFFF;
+  --bg-row-hover: #F1F3F7;
+  --bg-row-selected: #E4EBF8;
+
+  --border-subtle: rgba(15,23,42,0.09);
+  --border-default: rgba(15,23,42,0.14);
+  --border-strong: #2563EB;
+  --focus-glow: rgba(37,99,235,0.22);
+
+  --text-primary: #1E2430;
+  --text-secondary: #525D6F;
+  --text-muted: #616B7C;      /* darkened from #6E7889 for AA on --bg-app */
+  --text-faint: #6E7889;      /* decorative / large text / non-text only */
+
+  --bull: #157F54;  --bull-ink: #116F48;
+  --bull-pill-bg: rgba(21,127,84,0.10);  --bull-pill-border: rgba(21,127,84,0.30);
+  --bear: #BE3445;  --bear-ink: #B02A3B;
+  --bear-pill-bg: rgba(190,52,69,0.09);  --bear-pill-border: rgba(190,52,69,0.30);
+  --warn-base: #B4690E; --warn-ink: #925408;
+  --warn-pill-bg: rgba(180,105,14,0.10); --warn-pill-border: rgba(180,105,14,0.30);
+  --brand: #2563EB; --brand-hover: #1D55D0;
+
+  --tint-brand-bg: rgba(37,99,235,0.12); --tint-brand-border: rgba(37,99,235,0.35); --tint-brand-ink: #1D55D0;
+  --tint-bull-bg: rgba(21,127,84,0.12);  --tint-bull-border: rgba(21,127,84,0.35);  --tint-bull-ink: #116F48;
+  --tint-bear-bg: rgba(190,52,69,0.11);  --tint-bear-border: rgba(190,52,69,0.35);  --tint-bear-ink: #B02A3B;
+  --tint-warn-bg: rgba(180,105,14,0.12); --tint-warn-border: rgba(180,105,14,0.35); --tint-warn-ink: #925408;
+  --plan-num: #1E2430; --plan-in: #1D55D0; --plan-sl: #B02A3B; --plan-tp: #116F48;
+  --chip-bg: rgba(15,23,42,0.045); --chip-ink: #525D6F; --chip-border: rgba(15,23,42,0.11);
+  --chip-sage-ink: #116F48;  --chip-sage-bg: rgba(21,127,84,0.09);   --chip-sage-border: rgba(21,127,84,0.22);
+  --chip-amber-ink: #925408; --chip-amber-bg: rgba(180,105,14,0.10); --chip-amber-border: rgba(180,105,14,0.24);
+  --seg-track: rgba(15,23,42,0.06);
+  --scrim: rgba(15,23,42,0.38);
+  --hover-wash: rgba(15,23,42,0.06);
+  --on-fill: #FFFFFF;
+  --clock-alt: #B0305C;
+
+  --chart-bg: #F8F9FB;
+  --chart-grid: rgba(15,23,42,0.06);
+  --chart-crosshair: #788293;
+  --chart-border: rgba(15,23,42,0.14);
+  --chart-text: #525D6F;
+  --chart-up: #157F54;
+  --chart-down: #BE3445;
+  --chart-vol-up: rgba(21,127,84,0.35);
+  --chart-vol-down: rgba(190,52,69,0.35);
+  --chart-vol-spike: rgba(3,105,161,0.85);
+  --chart-accent: #2563EB;
+  --chart-warn: #B4690E;
+  --chart-ind-sma10: #475569;
+  --chart-ind-sma20: #A16207;
+  --chart-ind-sma43: #7C3AED;
+  --chart-ind-sma200: #B4690E;
+  --chart-ind-ema34: #157F54;
+  --chart-ind-ema55: #2563EB;
+  --chart-ind-ema89: #7C3AED;
+  --chart-ind-bb: #4C6FB0;
+  --chart-ind-bb-mid: #6E7889;
+  --chart-ind-kc: #A8641A;
+  --chart-ind-ema9: #A16207;
+  --chart-ind-ema21: #157F54;
+  --chart-ind-mom-fast: #2563EB;
+  --chart-ind-mom-mid: #C2540A;
+  --chart-ind-mom-slow: #0F766E;
+  --chart-ind-macd: #2563EB;
+  --chart-ind-macd-signal: #C2540A;
+  --chart-ind-macd-up: rgba(21,127,84,0.7);
+  --chart-ind-macd-down: rgba(190,52,69,0.7);
+  --chart-ind-rsi: #475569;
+  --chart-ind-rsi-signal: #B4690E;
+  --chart-ind-compare: #BE185D;
+  --chart-bull-ink: #116F48;
+  --chart-bear-ink: #B02A3B;
+  --chart-warn-ink: #925408;
+  --chart-entry: #1E2430;
+  --chart-trail: #C2540A;
+  --chart-zone: #0F766E;
+  --chart-neutral: #525D6F;
+  --chart-marker: #7C3AED;
+  --chart-draw: #2563EB;
+  --chart-alert: #0369A1;
+  --chart-bull-fill: rgba(21,127,84,0.12);
+  --chart-bear-fill: rgba(190,52,69,0.12);
+  --chart-warn-fill: rgba(180,105,14,0.14);
+  --chart-zone-fill: rgba(15,118,110,0.10);
+  --chart-neutral-fill: rgba(82,93,111,0.10);
+  --chart-accent-fill: rgba(37,99,235,0.12);
+  --chart-shade: rgba(15,23,42,0.06);
+  --chart-shade-alt: rgba(15,23,42,0.03);
+  --chart-rsi-high: rgba(37,99,235,0.55);
+  --chart-rsi-mid: rgba(82,93,111,0.30);
+  --chart-rsi-low: rgba(190,52,69,0.55);
+
+  --text-2: #2F3848;
+  --border-2: rgba(15,23,42,0.22);
+  --fill: rgba(15,23,42,0.055);
+  --fill-2: rgba(15,23,42,0.035);
+  --blue-soft: rgba(37,99,235,0.10);
+  --teal: #0F766E;
+  --purple: #7C3AED;
+  --purple-ink: #6D36D0;
+  --ema-8: #BE185D;  --ema-13: #C2540A; --ema-21: #A16207; --ema-34: #157F54;
+  --ema-55: #0F766E; --ema-89: #2563EB; --ema-144: #7C3AED;
+  --grade-c: #5F697A;
+
+  --shadow: 0 1px 1px rgba(15,23,42,0.04), 0 4px 14px rgba(15,23,42,0.06),
+            0 0 0 1px var(--border-subtle);
+  --shadow-hover: 0 2px 3px rgba(15,23,42,0.05), 0 10px 24px rgba(15,23,42,0.10),
+                  0 0 0 1px var(--border-default);
+  --shadow-open: 0 2px 3px rgba(15,23,42,0.05), 0 10px 24px rgba(15,23,42,0.10),
+                 0 0 0 1px var(--border-default);
+  --shadow-pill: 0 1px 4px rgba(15,23,42,0.10);
+}
+
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 html { color-scheme: dark; }
+html[data-theme="daylight"] { color-scheme: light; }
 body {
   font-family: var(--sans);
   background: var(--bg);
@@ -233,7 +395,7 @@ body {
   -webkit-font-smoothing: antialiased;
   letter-spacing: -0.01em;
 }
-::selection { background: rgba(59,130,246,0.30); }
+::selection { background: var(--tint-brand-border); }
 /* #92: one visible keyboard-focus ring for EVERY interactive element — a blue
    (--border-strong) outline plus a soft halo so it reads on busy/dark cards too. Applies to
    links, buttons, inputs, custom [role]/[tabindex] widgets, summary folds and
@@ -510,8 +672,9 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 .vkf-chip:hover { border-color: var(--blue); color: var(--text); }
 .vkf-chip { touch-action: manipulation; }   /* remove tap delay / scroll-eats-tap on mobile */
 .vkf-chip b { font-weight: 800; font-variant-numeric: tabular-nums lining-nums; color: var(--muted); }
-.vkf-chip.is-active { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: var(--shadow-pill); }
-.vkf-chip.is-active b { color: rgba(255,255,255,0.85); }
+/* 2026-12-03: ON = a tinted surface, never a full-bleed fill with white text */
+.vkf-chip.is-active { background: var(--tint-brand-bg); border-color: var(--tint-brand-border); color: var(--tint-brand-ink); }
+.vkf-chip.is-active b { color: inherit; }
 /* Backtest quality on the entry-type chips: a small left dot (the data).
    UI100 #28 (2026-10-20): every chip is NEUTRAL until active — no tinted
    borders or text (five colour families sat in one strip); a chip takes its
@@ -520,13 +683,13 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
   content: ""; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
 }
 .vkf-chip.q-green::before { background: var(--green); }
-.vkf-chip.q-amber::before { background: #F59E0B; }
+.vkf-chip.q-amber::before { background: var(--orange); }
 .vkf-chip.q-red::before { background: var(--red); }
-.vkf-chip.is-active::before { background: #fff; }
+.vkf-chip.is-active::before { background: currentColor; }
 .vkf-legend { font: 600 11px/1 var(--sans); color: var(--muted); margin: 0 2px; white-space: nowrap; }
 /* thin divider between the entry-type chips and the toggles */
 .vkf-sep { width: 1px; align-self: stretch; background: var(--border); margin: 2px 4px; }
-.vkf-recent.is-active { background: var(--green); border-color: var(--green); }
+.vkf-recent.is-active { background: var(--tint-bull-bg); border-color: var(--tint-bull-border); color: var(--tint-bull-ink); }
 /* (.vkf-highconv's gold active state went with PR-6, 2026-11-02: the "Bot
    cells" filter is on like any other chip -- the default blue .is-active.) */
 @media (max-width: 560px) { .vkf-legend { display: none; } }
@@ -647,9 +810,10 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 /* VIVEK screening badges on the row */
 .rbadge { font: 600 9.5px/1 var(--mono); letter-spacing: 0.05em; padding: 4px 7px; border-radius: 3px;
   white-space: nowrap; border: 1px solid transparent; }
-.rbadge.fresh  { color: var(--green);  background: var(--green-soft);
-  border-color: color-mix(in srgb, var(--green) 32%, transparent); }
-.rbadge.trig   { color: var(--blue-ink);   background: var(--blue-soft); }
+.rbadge.fresh  { color: var(--chip-sage-ink);  background: var(--chip-sage-bg);
+  border-color: var(--chip-sage-border); }
+/* 2026-12-03: the setup type is on every row, so it is a quiet neutral pill */
+.rbadge.trig   { color: var(--chip-ink); background: var(--chip-bg); border-color: var(--chip-border); }
 .rbadge.wk     { color: var(--orange); background: var(--orange-soft); }
 .rbadge.struct { color: var(--text-2); background: var(--fill); }
 /* PR-6 (owner, 2026-11-02): the bot-cell tag is plain -- it was a gold
@@ -658,12 +822,12 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 .rbadge.fundwarn { color: var(--red-ink); background: var(--red-soft); font-weight: 800;
   border-color: color-mix(in srgb, var(--red) 40%, transparent); }
 /* REFINE200 #51: the "200-SMA" was measured on fewer than 200 bars */
-.rbadge.proxywarn { color: var(--orange); background: var(--orange-soft);
-  border-color: color-mix(in srgb, var(--orange) 40%, transparent); }
+.rbadge.proxywarn { color: var(--chip-amber-ink); background: var(--chip-amber-bg);
+  border-color: var(--chip-amber-border); }
 /* Longs / Shorts direction filter chips — neutral until on (UI100 #28) */
-.vkf-long.is-active  { background: var(--green); border-color: var(--green); color: #fff; }
-.vkf-short.is-active { background: var(--red);   border-color: var(--red);   color: #fff; }
-.vkf-long.is-active b, .vkf-short.is-active b { color: rgba(255,255,255,0.85); }
+.vkf-long.is-active  { background: var(--tint-bull-bg); border-color: var(--tint-bull-border); color: var(--tint-bull-ink); }
+.vkf-short.is-active { background: var(--tint-bear-bg); border-color: var(--tint-bear-border); color: var(--tint-bear-ink); }
+.vkf-long.is-active b, .vkf-short.is-active b { color: inherit; }
 /* a direction with nothing to show in the current view — dimmed + not clickable */
 .vkf-chip.vkf-off, .vkf-chip:disabled { opacity: 0.38; cursor: default; }
 .vkf-chip.vkf-off:hover { border-color: currentColor; }
@@ -1133,7 +1297,7 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
 .debug-panel { display: none; }
 body.debug-mode .debug-panel {
   display: block; margin: 0 18px 14px; padding: 12px 14px;
-  background: rgba(255,255,255,0.03); border: 1px dashed var(--border-2);
+  background: var(--fill-2); border: 1px dashed var(--border-2);
   border-radius: var(--radius-sm);
   font-family: var(--mono);
 }
@@ -1306,7 +1470,7 @@ body.debug-mode .debug-panel {
   white-space: nowrap;
 }
 .pm-conf-3 {
-  color: #140c00; background: var(--orange); border-color: var(--orange);
+  color: var(--on-fill); background: var(--orange); border-color: var(--orange);
   animation: pm-conf-pulse 1.6s ease-in-out infinite;
 }
 @keyframes pm-conf-pulse {
@@ -1373,7 +1537,7 @@ body.debug-mode .debug-panel {
 
 /* ---- iOS segmented controls (market switch · scan types · sorts) ---- */
 .market-switch, .seg {
-  background: rgba(255,255,255,0.07); border: 0; border-radius: 12px; padding: 3px;
+  background: var(--seg-track); border: 0; border-radius: 12px; padding: 3px;
 }
 .market-btn, .scan-btn, .seg-btn {
   font-family: var(--sans); font-weight: 700; letter-spacing: 0;
@@ -1381,25 +1545,25 @@ body.debug-mode .debug-panel {
 }
 .market-btn { font-size: 13.5px; padding: 8px 17px; }
 .market-btn.is-active {
-  background: var(--green); color: #04140a;
-  box-shadow: 0 2px 8px rgba(16,185,129,0.35);
+  background: var(--tint-bull-bg); color: var(--tint-bull-ink);
+  box-shadow: inset 0 0 0 1px var(--tint-bull-border);
 }
 .scan-btn { font-size: 12.5px; }
 .scan-btn.is-active {
-  background: var(--orange); color: #191001;
-  box-shadow: 0 2px 8px rgba(245,158,11,0.30);
+  background: var(--tint-warn-bg); color: var(--tint-warn-ink);
+  box-shadow: inset 0 0 0 1px var(--tint-warn-border);
 }
 .seg-btn { font-size: 13px; }
 .seg-btn.is-active {
   background: var(--panel-3); color: var(--text);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.38), 0 0 0 1px rgba(255,255,255,0.08);
+  box-shadow: var(--shadow-pill), 0 0 0 1px var(--border-subtle);
 }
 .seg-count { border-radius: 999px; font-family: var(--sans); }
 
 /* ---- nav pills: rounded-full, bold SF-style ---- */
 .nav-pills .howto-link {
   border-radius: 999px; padding: 8px 14px;
-  background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.09);
+  background: var(--seg-track); border: 1px solid var(--chip-border);
   font-family: var(--sans); font-weight: 700; font-size: 12.5px; letter-spacing: 0.02em;
   color: var(--text-2);
 }
@@ -1411,16 +1575,16 @@ body.debug-mode .debug-panel {
 /* ---- row-2 controls: filled pill buttons (iOS prominent / tinted) ---- */
 .reload-btn {
   border: 0; border-radius: 999px; height: 36px; padding: 0 18px;
-  background: var(--green); color: #04140a;
-  box-shadow: 0 2px 10px rgba(16,185,129,0.35);
+  background: var(--tint-bull-bg); color: var(--tint-bull-ink);
+  box-shadow: inset 0 0 0 1px var(--tint-bull-border);
 }
-.reload-btn:hover { background: #3ddb64; }
+.reload-btn:hover { background: var(--tint-bull-border); }
 .reload-label { font-family: var(--sans); font-weight: 800; letter-spacing: 0.06em; }
 .search-trigger {
-  background: rgba(255,255,255,0.08); border-radius: 999px; padding: 9px;
+  background: var(--seg-track); border-radius: 999px; padding: 9px;
   color: var(--text-2);
 }
-.search-trigger:hover { background: rgba(255,255,255,0.14); color: var(--text); }
+.search-trigger:hover { background: var(--border-default); color: var(--text); }
 
 /* ---- stat cards: separate rounded widgets (iOS home-screen grid) ---- */
 .stats { gap: 12px; background: transparent; box-shadow: none; overflow: visible; }
@@ -1470,7 +1634,7 @@ body { letter-spacing: -0.012em; }
 /* Active-page pill — clearly "you are here" in the pill row. */
 .nav-pills .howto-link.is-here,
 .howto-link.is-here {
-  background: var(--blue); border-color: var(--blue); color: #fff;
+  background: var(--tint-brand-bg); border-color: var(--tint-brand-border); color: var(--tint-brand-ink);
 }
 
 /* MORE ▾ dropdown */
@@ -1558,7 +1722,7 @@ body { letter-spacing: -0.012em; }
   /* Restore the hidden attribute (CSS display overrides it) — else the scrim
      covers the screen and eats the MORE tap even while "closed". */
   .more-sheet-scrim[hidden] { display: none; }
-  .more-sheet-scrim.is-open { background: rgba(0,0,0,0.55); }
+  .more-sheet-scrim.is-open { background: var(--scrim); }
   .more-sheet {
     width: 100%; background: var(--elevated, var(--panel));
     border-radius: 20px 20px 0 0; border-top: 0.5px solid var(--separator);
@@ -1705,7 +1869,7 @@ body { letter-spacing: -0.012em; }
    width (15 mono chars) so the first paint doesn't nudge the right group. */
 .microclock .mc-major { display: inline-block; min-width: 15.5ch; }
 #clk-mel-time    { color: var(--blue-ink); }     /* Melbourne — blue */
-#clk-ny-time     { color: #ff5c8a; }         /* New York — pink */
+#clk-ny-time     { color: var(--clock-alt); }         /* New York — pink */
 
 /* (UI100 #6, 2026-10-20: the "← BACK" pill and its rules are gone.) */
 
@@ -2011,7 +2175,8 @@ body { letter-spacing: -0.012em; }
 .vk-chart-btn:hover { filter: brightness(1.12); }
 
 /* ── Wave 5 #47: FUND/REIT dimming (default on, the deck's ⊘ products chip toggles) ── */
-.row-wrap.row-dim { opacity: 0.45; }
+/* 2026-12-03: 0.45 made the name and price a squint; 0.62 still reads as set aside */
+.row-wrap.row-dim { opacity: 0.62; }
 .row-wrap.row-dim:hover, .row-wrap.row-dim.open { opacity: 1; }
 
 /* ── Wave 4 core (#27+#28+#33): phone rows + touch targets ──────────────────
@@ -2088,7 +2253,7 @@ body { letter-spacing: -0.012em; }
   background: rgba(0,0,0,0); transition: background .2s ease;
 }
 .qa-scrim[hidden] { display: none; }        /* CSS display overrides hidden — restore it */
-.qa-scrim.is-open { background: rgba(0,0,0,0.55); }
+.qa-scrim.is-open { background: var(--scrim); }
 .qa-sheet {
   width: 100%; background: var(--elevated, var(--panel));
   border-radius: 20px 20px 0 0; border-top: 0.5px solid var(--separator);
@@ -2215,7 +2380,7 @@ body { letter-spacing: -0.012em; }
 /* ── UX top-10 #3: first-visit onboarding ────────────────────────────────── */
 .ob-scrim {
   position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;
-  background: rgba(9,11,16, 0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  background: color-mix(in srgb, var(--bg-app) 72%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   padding: 20px;
 }
 .ob-card {
@@ -2237,7 +2402,7 @@ body { letter-spacing: -0.012em; }
 .ob-skip:hover { color: var(--text); }
 .ob-next {
   appearance: none; cursor: pointer; border: none; border-radius: 999px;
-  background: var(--green); color: #06240f; font: 800 13px/1 var(--sans);
+  background: var(--green); color: var(--on-fill); font: 800 13px/1 var(--sans);
   padding: 11px 22px; letter-spacing: .01em;
 }
 .ob-next:hover { filter: brightness(1.08); }
@@ -2365,14 +2530,14 @@ body { letter-spacing: -0.012em; }
 .vk-size label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
 .vk-size input {
   width: 76px; padding: 4px 7px; border-radius: 8px; border: 1px solid var(--border-2);
-  background: rgba(0,0,0,.25); color: var(--text); font: 600 12px/1 var(--mono);
+  background: var(--fill); color: var(--text); font: 600 12px/1 var(--mono);
 }
 .vk-size input:focus { border-color: var(--blue); }   /* the ring is input:focus-visible's (#94) */
 .vk-size input[data-k="risk"] { width: 52px; }
 
 /* ── UX-20 #15+#16: ⌘K command palette (nav.js, every page) ──────────────── */
 .cp-overlay {
-  position: fixed; inset: 0; z-index: 120; background: rgba(5,7,10,.6);
+  position: fixed; inset: 0; z-index: 120; background: var(--scrim);
   backdrop-filter: blur(3px); display: flex; justify-content: center;
   align-items: flex-start; padding: max(9vh, 46px) 14px 20px;
 }
@@ -2396,7 +2561,7 @@ body { letter-spacing: -0.012em; }
   padding: 9px 10px; border: none; border-radius: 10px; background: none;
   color: var(--text); font: 600 13px/1.3 var(--sans); cursor: pointer;
 }
-.cp-item:hover, .cp-item.is-sel { background: rgba(100,116,139,.16); }
+.cp-item:hover, .cp-item.is-sel { background: var(--hover-wash); }
 .cp-item.is-sel { outline: 1px solid var(--border-2); }
 .cp-ico { flex: 0 0 22px; text-align: center; font-size: 13px; }
 .cp-ico.cp-long { color: var(--green); }
@@ -2453,7 +2618,7 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
   border: 1px solid var(--border); background: var(--panel);
 }
 .pa-mg-hd { font: 700 13px/1.4 var(--sans); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.pa-mg-hd b { font-family: var(--mono); color: #38BDF8; }
+.pa-mg-hd b { font-family: var(--mono); color: var(--chart-alert); }
 .pa-mg-sub { font: 500 11px/1.5 var(--sans); color: var(--muted); }
 .pa-mg-rows { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
 .pa-mg-row {
@@ -2466,7 +2631,7 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
 .pa-mg-mkt { font: 600 9.5px/1 var(--mono); letter-spacing: .06em; color: var(--muted);
   border: 1px solid var(--border-2); border-radius: 4px; padding: 3px 5px; }
 .pa-mg-px { color: var(--muted); flex: 1 1 auto; }
-.pa-mg-px b { font-family: var(--mono); color: #38BDF8; }
+.pa-mg-px b { font-family: var(--mono); color: var(--chart-alert); }
 .pa-mg-ago { font: 500 11px/1 var(--sans); color: var(--muted); }
 .pa-mg-del {
   border: none; background: none; color: var(--muted); cursor: pointer;
@@ -2478,7 +2643,7 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
 .nav-count {
   display: inline-block; min-width: 15px; text-align: center; margin-left: 2px;
   padding: 2px 5px; border-radius: 999px; font: 700 9.5px/1 var(--mono);
-  background: rgba(56,189,248,.18); color: #38BDF8;
+  background: rgba(56,189,248,.18); color: var(--chart-alert);
 }
 /* HELD (2026-08-15) — the bot already holds this name in this market. Muted
    blue outline, deliberately quieter than the grade block: it is a fact about
@@ -2510,7 +2675,7 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
 .cp-ico.cp-mine { color: var(--amber, #ffb020); }
 
 /* #4: copy-plan button in the row detail */
-.vk-copy-btn { cursor: pointer; background: none; }
+.vk-copy-btn { cursor: pointer; background: none; color: var(--blue-ink) !important; }
 
 /* ── TOOLBAR GROUPING (UI pass 2026-08-18) ────────────────────────────────
    The filter row is one undifferentiated line of chips - grades, entry
@@ -2887,9 +3052,13 @@ body.has-site-tabs #gbs-update-nudge { bottom: calc(76px + env(safe-area-inset-b
     font: 600 12.5px/1.3 var(--mono); font-variant-numeric: tabular-nums lining-nums;
   }
   #results .rp-k { color: var(--muted); font-size: 11px; letter-spacing: .04em; }
-  #results .rp-in { color: var(--blue-ink); }
-  #results .rp-sl { color: var(--red-ink); }
-  #results .rp-tp { color: var(--green); }
+  /* 2026-12-03: three saturated figures on every row (blue / red / green side
+     by side) is what strained the eye. The PRICES are neutral; only the tiny
+     IN / SL / TP1 label carries a desaturated tint. */
+  #results .rp-v { color: var(--plan-num); }
+  #results .rp-k:has(+ .rp-in) { color: var(--plan-in); }
+  #results .rp-k:has(+ .rp-sl) { color: var(--plan-sl); }
+  #results .rp-k:has(+ .rp-tp) { color: var(--plan-tp); }
 }
 @media (max-width: 680px) { .site-tab { position: relative; } }
 
@@ -2925,3 +3094,21 @@ body.has-site-tabs #gbs-update-nudge { bottom: calc(76px + env(safe-area-inset-b
   .scan-fresh, .seg-count, .nav-count, .tf-sub) {
   font-variant-numeric: tabular-nums lining-nums;
 }
+
+/* ── Graphite / Daylight switch (js/theme.js, 2026-12-03) ───────────────────
+   One round icon button in the header's action group, the search button's
+   size and voice. .theme-toggle-solo = a header with no .deck-top-right (the
+   chart page's strip, the plain topbars): it sits at the row's end. */
+.theme-toggle {
+  appearance: none; border: 0; cursor: pointer; flex: 0 0 auto;
+  display: inline-grid; place-items: center; width: 33px; height: 33px; padding: 0;
+  border-radius: 999px; background: var(--seg-track); color: var(--text-2);
+  transition: color .15s, background .15s, transform .08s ease;
+}
+.theme-toggle:hover { background: var(--border-default); color: var(--text); }
+.theme-toggle:active { transform: scale(0.94); }
+.theme-toggle-solo { margin-left: auto; }
+.topbar > .sysdot-solo + .theme-toggle-solo, .topbar > .theme-toggle-solo + .sysdot-solo { margin-left: 8px; }
+@media (max-width: 560px) { .theme-toggle { width: 30px; height: 30px; } }
+/* Daylight: sparklines are drawn with a dark-theme blue attribute */
+:root[data-theme="daylight"] .row-spark polyline { stroke: var(--brand); }

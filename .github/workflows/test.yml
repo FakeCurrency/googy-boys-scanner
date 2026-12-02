@@ -659,7 +659,13 @@ jobs:
           # v28 -> v29 (2026-12-02): INTENTIONAL -- the institutional dark
           # terminal palette (styles.css :root repointed at the new tokens:
           # every surface, border, text and accent colour moves at once).
-          key: screenshot-baselines-v29-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
+          #
+          # v29 -> v30 (2026-12-03): INTENTIONAL -- the eye-comfort pass: the
+          # dark theme lifts to matte graphite (#17191E / #1F2229 / #262A33,
+          # text #E4E7EC), the deck's plan prices go neutral, chips and the
+          # "on" pills become tinted surfaces, and a theme switch joins the
+          # header. Every surface and text colour moves at once.
+          key: screenshot-baselines-v30-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
       - name: Screenshot-diff (desktop + 390px, <2% drift)
         if: (success() || failure()) && steps.toolchain.outcome == 'success'
         run: |

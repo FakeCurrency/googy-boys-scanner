@@ -16,17 +16,34 @@ const path = require("path");
 const css = fs.readFileSync(path.join(__dirname, "..", "public", "css", "styles.css"), "utf8");
 
 // ---- pull `--name: #hex;` tokens from the :root block ------------------------
+// TWO THEMES (2026-12-03): :root is Graphite (the dark default); the
+// :root[data-theme="daylight"] block re-values the same LITERAL tokens for
+// paper. Every pair below is measured on BOTH, so neither can slip.
 const root = (css.match(/:root\s*\{([\s\S]*?)\n\}/) || [, ""])[1];
-const tokens = {};
-for (const m of root.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{3,8})\b/g)) tokens[m[1]] = m[2];
+const dayRoot = (css.match(/:root\[data-theme="daylight"\]\s*\{([\s\S]*?)\n\}/) || [, ""])[1];
+assert.ok(root && dayRoot, "styles.css must carry :root (Graphite) and :root[data-theme=\"daylight\"]");
+const hexOf = (block) => {
+  const out = {};
+  for (const m of block.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{3,8})\b/g)) out[m[1]] = m[2];
+  return out;
+};
 // 2026-12-02 theme: the legacy names (--bg, --panel, --muted, --green, the
 // -ink twins, --grade-*) are REPOINTED at the new tokens with var(); follow
 // each alias to its hex so the gate measures what actually paints.
 const aliases = {};
 for (const m of root.matchAll(/--([\w-]+):\s*var\(--([\w-]+)\)\s*;/g)) aliases[m[1]] = m[2];
-for (let pass = 0; pass < 5; pass++) {
-  for (const [k, v] of Object.entries(aliases)) if (!tokens[k] && tokens[v]) tokens[k] = tokens[v];
-}
+const resolve = (literals) => {
+  const t = Object.assign({}, literals);
+  for (let pass = 0; pass < 5; pass++) {
+    for (const [k, v] of Object.entries(aliases)) if (!t[k] && t[v]) t[k] = t[v];
+  }
+  return t;
+};
+const THEMES = {
+  graphite: { block: root, tokens: resolve(hexOf(root)) },
+  daylight: { block: dayRoot, tokens: resolve(Object.assign({}, hexOf(root), hexOf(dayRoot))) },
+};
+let tokens = THEMES.graphite.tokens;
 
 function rgb(hex) {
   let h = hex.replace("#", "");
@@ -81,46 +98,165 @@ const check = (name, min) => {
   }
 };
 
-console.log("Text tokens (AA normal text, >=4.5:1):");
-for (const [n, min] of TEXT) check(n, min);
-console.log("\nAccent / UI-glyph tokens (AA large-text / UI, >=3:1):");
-for (const [n, min] of UI) check(n, min);
+const realCheck = check;
+for (const theme of Object.keys(THEMES)) {
+  tokens = THEMES[theme].tokens;
+  console.log(`\n[${theme}] Text tokens (AA normal text, >=4.5:1):`);
+  for (const [n, min] of TEXT) realCheck(n, min);
+  console.log(`\n[${theme}] Accent / UI-glyph tokens (AA large-text / UI, >=3:1):`);
+  for (const [n, min] of UI) realCheck(n, min);
+  // the deck's own inks (2026-12-03): plan labels, chips and the tinted "on"
+  // states are text, on the card and on the hovered / selected row
+  for (const n of ["plan-num", "plan-in", "plan-sl", "plan-tp", "chip-ink", "chip-sage-ink", "chip-amber-ink",
+    "tint-brand-ink", "tint-bull-ink", "tint-bear-ink", "tint-warn-ink", "text-2", "clock-alt"]) {
+    for (const surf of ["bg-app", "bg-panel", "bg-elevated", "bg-row-hover", "bg-row-selected"]) {
+      const r = ratio(T(n), T(surf));
+      try {
+        assert.ok(r >= 4.5, `[${theme}] --${n} on --${surf} = ${r.toFixed(2)}:1 (needs >=4.5:1)`);
+        passed++;
+      } catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
+    }
+  }
+}
+tokens = THEMES.graphite.tokens;
 
-// ---- the institutional palette's exact values (2026-12-02 theme pass) ----
-// Pinned so a stray edit cannot drift the palette silently; a deliberate
+// ---- each theme's exact values (Graphite + Daylight, 2026-12-03) ----------
+// Pinned so a stray edit cannot drift a palette silently; a deliberate
 // change edits this table with it.
 const PALETTE = {
-  "bg-app": "#090B10", "bg-panel": "#0F131A", "bg-card": "#0F131A",
-  "bg-elevated": "#151B24", "bg-sidecar": "#151B24",
-  "bg-row-hover": "#18202C", "bg-row-selected": "#1B2838",
-  "border-strong": "#3B82F6",
-  "text-primary": "#F1F5F9", "text-secondary": "#94A3B8", "text-muted": "#78889E", "text-faint": "#64748B",
-  "bull": "#10B981", "bull-ink": "#34D399", "bear": "#F43F5E", "bear-ink": "#FB7185",
-  "warn-base": "#F59E0B", "warn-ink": "#FBBF24", "brand": "#3B82F6", "brand-hover": "#60A5FA",
-  "chart-bg": "#0F131A", "chart-crosshair": "#64748B", "chart-up": "#10B981", "chart-down": "#F43F5E",
-  "chart-text": "#94A3B8",
+  graphite: {
+    "bg-app": "#17191E", "bg-panel": "#1F2229", "bg-card": "#1F2229",
+    "bg-elevated": "#262A33", "bg-sidecar": "#262A33",
+    "bg-row-hover": "#252932", "bg-row-selected": "#283040",
+    "border-strong": "#3B82F6",
+    "text-primary": "#E4E7EC", "text-secondary": "#9EA6B5", "text-muted": "#8D95A5", "text-faint": "#737C8E",
+    "bull": "#10B981", "bull-ink": "#34D399", "bear": "#F43F5E", "bear-ink": "#FB7185",
+    "warn-base": "#F59E0B", "warn-ink": "#FBBF24", "brand": "#3B82F6", "brand-hover": "#60A5FA",
+    "chart-bg": "#1F2229", "chart-crosshair": "#737C8E", "chart-up": "#10B981", "chart-down": "#F43F5E",
+    "chart-text": "#9EA6B5",
+    "plan-num": "#CFD5DF", "plan-in": "#85A5E0", "plan-sl": "#D9828B", "plan-tp": "#72B896",
+    "chip-ink": "#A3ACBC", "chip-sage-ink": "#78BE9C", "chip-amber-ink": "#D6A354",
+    "tint-brand-ink": "#93B8F8", "tint-bull-ink": "#7EC8A5",
+  },
+  daylight: {
+    "bg-app": "#EEF0F4", "bg-panel": "#F8F9FB", "bg-card": "#F8F9FB",
+    "bg-elevated": "#FFFFFF", "bg-sidecar": "#FFFFFF",
+    "text-primary": "#1E2430", "text-secondary": "#525D6F", "text-muted": "#616B7C", "text-faint": "#6E7889",
+    "bull": "#157F54", "bear": "#BE3445", "brand": "#2563EB", "warn-base": "#B4690E",
+    "border-strong": "#2563EB", "chart-bg": "#F8F9FB", "chart-up": "#157F54", "chart-down": "#BE3445",
+    "chart-text": "#525D6F", "plan-num": "#1E2430",
+  },
 };
-for (const [k, v] of Object.entries(PALETTE)) {
-  try {
-    assert.equal(String(T(k)).toUpperCase(), v.toUpperCase(), `--${k} drifted`);
-    passed++;
-  } catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
-}
 const RGBA = {
-  "border-subtle": "rgba(255,255,255,0.06)", "border-default": "rgba(255,255,255,0.11)",
-  "focus-glow": "rgba(59,130,246,0.25)", "chart-grid": "rgba(255,255,255,0.04)",
-  "chart-border": "rgba(255,255,255,0.11)",
-  "bull-pill-bg": "rgba(16,185,129,0.12)", "bull-pill-border": "rgba(16,185,129,0.28)",
-  "bear-pill-bg": "rgba(244,63,94,0.12)", "bear-pill-border": "rgba(244,63,94,0.28)",
-  "warn-pill-bg": "rgba(245,158,11,0.12)",
+  graphite: {
+    "border-subtle": "rgba(255,255,255,0.06)", "border-default": "rgba(255,255,255,0.11)",
+    "focus-glow": "rgba(59,130,246,0.25)", "chart-grid": "rgba(255,255,255,0.04)",
+    "chart-border": "rgba(255,255,255,0.11)",
+    "bull-pill-bg": "rgba(16,185,129,0.12)", "bull-pill-border": "rgba(16,185,129,0.28)",
+    "bear-pill-bg": "rgba(244,63,94,0.12)", "bear-pill-border": "rgba(244,63,94,0.28)",
+    "warn-pill-bg": "rgba(245,158,11,0.12)",
+    // the low-glare "on" state: 16% fill + 35% hairline
+    "tint-brand-bg": "rgba(59,130,246,0.16)", "tint-brand-border": "rgba(59,130,246,0.35)",
+    "tint-bull-bg": "rgba(16,185,129,0.16)", "tint-bull-border": "rgba(16,185,129,0.35)",
+    "chip-bg": "rgba(255,255,255,0.05)", "chip-border": "rgba(255,255,255,0.09)",
+    "chip-sage-bg": "rgba(120,190,156,0.10)", "chip-amber-bg": "rgba(214,163,84,0.10)",
+  },
+  daylight: {
+    "border-subtle": "rgba(15,23,42,0.09)", "chart-grid": "rgba(15,23,42,0.06)",
+  },
 };
-for (const [k, v] of Object.entries(RGBA)) {
-  const m = root.match(new RegExp(`--${k}:\\s*([^;]+);`));
-  try {
-    assert.ok(m && m[1].replace(/\s+/g, "") === v, `--${k} should be ${v}, got ${m && m[1]}`);
-    passed++;
-  } catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
+for (const theme of Object.keys(THEMES)) {
+  tokens = THEMES[theme].tokens;
+  for (const [k, v] of Object.entries(PALETTE[theme])) {
+    try {
+      assert.equal(String(T(k)).toUpperCase(), v.toUpperCase(), `[${theme}] --${k} drifted`);
+      passed++;
+    } catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
+  }
+  for (const [k, v] of Object.entries(RGBA[theme])) {
+    const m = THEMES[theme].block.match(new RegExp(`--${k}:\\s*([^;]+);`));
+    try {
+      assert.ok(m && m[1].replace(/\s+/g, "") === v, `[${theme}] --${k} should be ${v}, got ${m && m[1]}`);
+      passed++;
+    } catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
+  }
 }
+tokens = THEMES.graphite.tokens;
+
+// ---- Daylight re-values tokens that exist, and ALL of the chart's ----------
+try {
+  const lit = (block) => {
+    const out = {};
+    for (const m of block.matchAll(/--([\w-]+):\s*([^;]+);/g)) out[m[1]] = m[2].trim();
+    return out;
+  };
+  const base = lit(root), day = lit(dayRoot);
+  for (const k of Object.keys(day)) {
+    assert.ok(k in base, `Daylight sets --${k}, which :root never defines`);
+    assert.ok(!/^var\(/.test(base[k]), `Daylight re-values --${k}, an ALIAS in :root: re-value its target`);
+  }
+  for (const k of Object.keys(base)) {
+    if (k.startsWith("chart-")) assert.ok(k in day, `Daylight leaves --${k} at its dark value (the chart would mix themes)`);
+  }
+  // a light page on a dark-only literal is unreadable: no white-alpha token survives
+  for (const [k, v] of Object.entries(day)) {
+    assert.ok(!/rgba\(255,\s*255,\s*255/.test(v), `Daylight --${k} is a white-alpha value (invisible on paper)`);
+  }
+  for (const k of ["fill", "fill-2", "border-2", "seg-track", "chip-bg", "chip-border", "border-subtle", "border-default"]) {
+    assert.ok(k in day, `Daylight must re-value the white-alpha token --${k}`);
+  }
+  assert.match(css, /html\[data-theme="daylight"\]\s*\{\s*color-scheme:\s*light;/, "Daylight flips color-scheme");
+  passed++;
+} catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
+
+// ---- the deck's low-glare rules (2026-12-03) --------------------------------
+try {
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  // plan cells: neutral figures; only the IN / SL / TP1 label is tinted
+  assert.match(code, /#results \.rp-v\s*\{\s*color:\s*var\(--plan-num\);/, "plan prices are neutral");
+  assert.ok(!/#results \.rp-(in|sl|tp)\s*\{\s*color:/.test(code), "a plan PRICE is coloured again");
+  for (const k of ["in", "sl", "tp"]) {
+    assert.match(code, new RegExp(`#results \\.rp-k:has\\(\\+ \\.rp-${k}\\)\\s*\\{\\s*color:\\s*var\\(--plan-${k}\\);`), `the ${k} label tint`);
+  }
+  assert.match(code, /\.rbadge\.trig\s*\{\s*color:\s*var\(--chip-ink\);\s*background:\s*var\(--chip-bg\);/, "setup chips are neutral pills");
+  assert.match(code, /\.rbadge\.fresh\s*\{\s*color:\s*var\(--chip-sage-ink\);/, "Triggered recently is soft sage");
+  assert.match(code, /\.rbadge\.proxywarn\s*\{\s*color:\s*var\(--chip-amber-ink\);/, "SMA proxy is soft amber");
+  // an "on" pill / nav tab / market tab is a tinted surface, never a solid fill + white text
+  for (const sel of ["\\.vkf-chip\\.is-active", "\\.vkf-long\\.is-active", "\\.vkf-short\\.is-active",
+    "\\.howto-link\\.is-here", "\\.market-btn\\.is-active", "\\.scan-btn\\.is-active"]) {
+    const rules = [...code.matchAll(new RegExp(`${sel}\\s*\\{([^}]*)\\}`, "g"))].map((m) => m[1]);
+    assert.ok(rules.length, `no rule for ${sel}`);
+    const last = rules[rules.length - 1];
+    assert.match(last, /background:\s*var\(--tint-(brand|bull|bear|warn)-bg\)/, `${sel} must be a tinted surface`);
+    for (const r of rules) {
+      assert.ok(!/color:\s*#fff\b/i.test(r), `${sel} sets white text`);
+      assert.ok(!/background:\s*var\(--(blue|green|red|brand|bull|bear)\)/.test(r) || r !== last, `${sel} is a full-bleed fill`);
+    }
+  }
+  const dim = code.match(/\.row-wrap\.row-dim\s*\{\s*opacity:\s*([\d.]+)/);
+  assert.ok(dim && parseFloat(dim[1]) >= 0.62, "a dimmed deck row must stay readable (opacity >= 0.62)");
+  passed++;
+} catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
+
+// ---- js/theme.js: before first paint, on every page -------------------------
+try {
+  const pub = path.join(__dirname, "..", "public");
+  const themeJs = fs.readFileSync(path.join(pub, "js", "theme.js"), "utf8");
+  assert.match(themeJs, /var KEY = "vivek_theme";/, "the localStorage key is vivek_theme");
+  assert.match(themeJs, /setAttribute\("data-theme", t\)/, "the theme goes on <html data-theme>");
+  assert.match(themeJs, /new CustomEvent\("vivek:theme"/, "a switch fires vivek:theme (chart.js re-reads its tokens on it)");
+  const tc = themeJs.match(/THEME_COLOR = \{ graphite: "(#[0-9A-Fa-f]{6})", daylight: "(#[0-9A-Fa-f]{6})" \}/);
+  assert.ok(tc, "theme.js THEME_COLOR not found");
+  assert.equal(tc[1].toUpperCase(), THEMES.graphite.tokens["bg-app"].toUpperCase(), "theme.js graphite chrome colour = --bg-app");
+  assert.equal(tc[2].toUpperCase(), THEMES.daylight.tokens["bg-app"].toUpperCase(), "theme.js daylight chrome colour = Daylight --bg-app");
+  for (const f of fs.readdirSync(pub).filter((n) => n.endsWith(".html") && n !== "offline.html")) {
+    const html = fs.readFileSync(path.join(pub, f), "utf8");
+    const at = html.search(/<script src="js\/theme\.js\?v=\d+"><\/script>/);
+    assert.ok(at > 0, `${f} must load js/theme.js, blocking (no defer/async)`);
+    assert.ok(at < html.indexOf('rel="stylesheet"'), `${f}: js/theme.js must come before the first stylesheet (no dark flash)`);
+  }
+  passed++;
+} catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
 
 // ---- legacy names inherit the new palette (no blind rewrite of the rules) --
 const REPOINT = { bg: "bg-app", panel: "bg-panel", "panel-2": "bg-elevated", text: "text-primary",
@@ -134,9 +270,12 @@ for (const [legacy, target] of Object.entries(REPOINT)) {
   } catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
 }
 
-// ---- #64748B is decorative only: it fails AA as normal text ---------------
+// ---- --text-faint (the owner's muted grey) is decorative only: it fails AA as text ---------------
 try {
-  assert.ok(ratio(T("text-faint"), T("bg-panel")) < 4.5, "the spec's #64748B is documented as failing AA as text");
+  for (const theme of Object.keys(THEMES)) {
+    const t = THEMES[theme].tokens;
+    assert.ok(ratio(t["text-faint"], t["bg-panel"]) < 4.5, `[${theme}] --text-faint is documented as failing AA as text`);
+  }
   for (const f of fs.readdirSync(path.join(__dirname, "..", "public", "css"))) {
     const src = fs.readFileSync(path.join(__dirname, "..", "public", "css", f), "utf8");
     assert.ok(!/(^|[;{\s])color:\s*var\(--text-faint\)/.test(src), `${f} sets TEXT in --text-faint (fails AA); use --text-muted`);
