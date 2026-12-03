@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T23:25:53Z",
+  "generated_at": "2026-12-03T00:15:43Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -240,13 +240,15 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-02T04:15:17Z",
+      "at": "2026-12-03T00:15:40Z",
       "reasons": {
-        "DPM": "global_cap",
-        "HCH": "dup_symbol",
+        "360": "global_cap",
+        "ILU": "global_cap",
         "JMS": "global_cap",
         "NXG": "global_cap",
         "SMR": "global_cap",
+        "SYL": "global_cap",
+        "TGN": "global_cap",
         "YAL": "global_cap"
       }
     },
