@@ -277,7 +277,7 @@ test("#74 a new ?v= copy evicts the old one; other assets are untouched", async 
   await h.put(req("/js/nav.js?v=28"), { body: "n", clone() { return this; } });
   await h.put(req("/js/app.js?v=145"), { body: "b", clone() { return this; } });
   assert.deepEqual([...h.store.keys()].sort(), ["https://x.test/js/app.js?v=145", "https://x.test/js/nav.js?v=28"]);
-  assert.ok(/const CACHE = "vivek5-v12"/.test(SW), "the CACHE name must move with the change");
+  assert.ok(/const CACHE = "vivek5-v13"/.test(SW), "the CACHE name must move with the change");
 });
 
 // ---------------------------------------------------------------------------

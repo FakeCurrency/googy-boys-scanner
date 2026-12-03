@@ -709,7 +709,9 @@ counted exclusions).
 ## Frontend rules
 
 - Tokens in `styles.css :root` — TWO themes (eye-comfort pass, 2026-12-03),
-  one set of token names. **Graphite** (the dark default, `:root`): matte
+  one set of token names. **Daylight is the DEFAULT** (owner, 2026-12-03:
+  nothing saved in `vivek_theme` = Daylight; do not change its colours or
+  layout). **Graphite** (dark, one tap away; `:root`): matte
   charcoal `--bg-app #17191E`, `--bg-panel #1F2229`, `--bg-elevated #262A33`,
   text `#E4E7EC` / `#9EA6B5` / `--text-muted #8D95A5` (the owner's `#737C8E` is
   `--text-faint`, decorative only: 3.4:1 on elevated). **Daylight**
@@ -717,7 +719,7 @@ counted exclusions).
   `#FFFFFF`, text `#1E2430` / `#525D6F` / `--text-muted #616B7C` (`#6E7889` is
   its `--text-faint`), accents `#157F54` / `#BE3445` / `#2563EB` / `#B4690E`
   with darker `-ink` twins. Daylight re-values LITERAL tokens only (never an
-  alias, never a rule that branches on the theme) and every `--chart-*` token.
+  alias) and every `--chart-*` token; it has no theme-scoped rules.
   The old names (`--bg`, `--panel`, `--muted`, ...) alias the new ones.
   **Text uses the `-ink` tokens** (`--blue-ink`, `--red-ink`, `--green-ink`,
   `--orange-ink`, `--purple-ink`) — the base colours are for fills/borders.
@@ -731,6 +733,17 @@ counted exclusions).
   (`--chip-*`), "Triggered" soft sage, "SMA proxy" soft amber; a dimmed row is
   never under 0.62 opacity. Text on a solid accent fill is `--on-fill`. All
   pinned in `test/contrast.test.js`.
+- **Graphite clean list** (owner, 2026-12-03): the ONE theme-scoped block, at
+  the end of `styles.css`, every rule under `:root[data-theme="graphite"]` and
+  every colour a `--dk-*` token (no literal, no translucent wash; pinned). In
+  the dark theme a chip (row badges, deck pills, the lamp, the multi-lens
+  strip) is one neutral surface (`#20242D`, text `#D6DCE5`) with colour only on
+  its leading dot (`::before`) or glyph (`::first-letter`); an "on" filter pill
+  is a neutral elevated surface (`#282E3A`, 28% border); the deck is one
+  hairline list (no gap, no per-row shadow, row `#161920`) with a compact
+  neutral grade badge (`#93C5FD`) instead of the tinted slab; a dimmed row is
+  opaque on `#12151B` with `#9BA3B2` text, never `opacity`. Do not add a
+  Graphite-only rule anywhere else, and never let one match Daylight.
 - **`public/js/theme.js` (`window.VivekTheme`)** is the theme switch: loaded
   NON-deferred before the first stylesheet on every page but `offline.html`
   (pinned), it sets `<html data-theme="graphite|daylight">` from localStorage
@@ -777,7 +790,7 @@ counted exclusions).
   with its age, never as live.
 - PWA: `sw.js` network-first for `data/` + HTML (keyed by path, `/data/` capped
   at 40), cache-first for `?v=` assets, never `/api/`; bump `CACHE` (now
-  `vivek5-v12`; pages key by path, `?v=` assets by full URL) on scheme changes. `public/version.json` is the deploy stamp.
+  `vivek5-v13`; pages key by path, `?v=` assets by full URL) on scheme changes. `public/version.json` is the deploy stamp.
 - Preview: launch config "scanner" (`python serve.py 8765 public`); canvas pages
   time out on screenshots — verify by DOM. The `run-googy-boys-scanner` skill
   drives the site headless.
@@ -800,7 +813,7 @@ counted exclusions).
   `public/js/*.js` (`new Function(body)()`, one realm; `fnSrc()` lets the parser
   find a function's end). Mutation-verify new pins.
 - **Screenshot gate**: clock frozen to the fixtures' `FROZEN_MS`; the key
-  digests the fixtures + Playwright version (`screenshot-baselines-v30`); a
+  digests the fixtures + Playwright version (`screenshot-baselines-v31`); a
   `.clock` sentinel discards (never fails) a foreign baseline; NO
   `restore-keys`; > 2% drift on a deliberate change → bump the key, record it.
 - **Lighthouse gate** serves a STAGED root on the fixtures: 1.7 MB transfer,
