@@ -1,9 +1,10 @@
-/* Vivek 5.0 theme switch: Graphite (dark, the default) / Daylight (2026-12-03).
+/* Vivek 5.0 theme switch: Daylight (the default) / Graphite (dark) (2026-12-03).
  *
  * Loaded NON-deferred in <head>, before the stylesheets, so the saved theme is
  * on <html data-theme="..."> before the first paint (no dark flash on a
  * Daylight reload). The palettes themselves live in css/styles.css: :root is
- * Graphite, :root[data-theme="daylight"] re-values the same tokens. Nothing
+ * Graphite, :root[data-theme="daylight"] re-values the same tokens, and a
+ * :root[data-theme="graphite"] block holds the dark-only list rules. Nothing
  * here knows a colour except THEME_COLOR, the browser-chrome tint, which
  * test/contrast.test.js holds equal to each theme's --bg-app.
  *
@@ -25,9 +26,11 @@
     daylight: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>',
   };
 
-  function norm(v) { return v === "daylight" ? "daylight" : "graphite"; }
+  // Daylight is the DEFAULT (owner, 2026-12-03): nothing saved, or anything
+  // unrecognised, is Daylight; Graphite is one tap away on the header toggle.
+  function norm(v) { return v === "graphite" ? "graphite" : "daylight"; }
   function saved() {
-    try { return norm(localStorage.getItem(KEY)); } catch (_) { return "graphite"; }
+    try { return norm(localStorage.getItem(KEY)); } catch (_) { return "daylight"; }
   }
   function current() { return norm(document.documentElement.getAttribute("data-theme")); }
   function other(t) { return t === "daylight" ? "graphite" : "daylight"; }

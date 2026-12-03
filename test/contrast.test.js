@@ -238,11 +238,65 @@ try {
   passed++;
 } catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
 
+// ---- GRAPHITE CLEAN LIST (2026-12-03): neutral chips, hairline list ---------
+// Scoped to :root[data-theme="graphite"], so Daylight (the default) matches
+// none of it. No colour wash may come back inside the block.
+try {
+  const at = css.indexOf("GRAPHITE CLEAN LIST (2026-12-03, owner");
+  assert.ok(at > 0, "the graphite clean-list block is gone from styles.css");
+  const block = css.slice(css.lastIndexOf("/*", at)).replace(/\/\*[\s\S]*?\*\//g, "");
+  // every rule in the block is graphite-scoped (media queries wrap scoped rules)
+  const sels = [...block.matchAll(/(^|\})\s*([^{}@]+)\{/g)].map((m) => m[2].trim()).filter(Boolean);
+  assert.ok(sels.length >= 25, `the block shrank to ${sels.length} rules`);
+  for (const sel of sels) {
+    // split on top-level commas only (an :is(...) list may wrap lines)
+    const parts = []; let depth = 0, cur = "";
+    for (const ch of sel) {
+      if (ch === "(") depth++; else if (ch === ")") depth--;
+      if (ch === "," && depth === 0) { parts.push(cur); cur = ""; } else cur += ch;
+    }
+    parts.push(cur);
+    for (const part of parts) {
+      assert.match(part.trim(), /^(:root|html)\[data-theme="graphite"\]/, `not graphite-scoped: ${part.trim().slice(0, 70)}`);
+    }
+  }
+  // colours come from the --dk-* tokens only: no literal, no translucent wash
+  assert.deepEqual(block.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|color-mix\([^)]*\)/g) || [], [], "a colour literal / wash is back in the graphite block");
+  for (const m of block.matchAll(/background:\s*([^;]+);/g)) {
+    assert.match(m[1].trim(), /^(var\(--dk-[\w-]+\)|transparent)$/, `graphite background must be a --dk-* surface, got ${m[1]}`);
+  }
+  assert.match(block, /html\[data-theme="graphite"\]\s*\{\s*-webkit-font-smoothing:\s*antialiased;\s*-moz-osx-font-smoothing:\s*grayscale;/, "graphite font smoothing");
+  assert.match(block, /#results\.rows[\s\S]*?\{\s*gap:\s*0;/, "graphite deck rows have no gap");
+  assert.match(block, /\.row-wrap:is\(\.row-dim, \.row-capdim\)\s*\{\s*opacity:\s*1;\s*background:\s*var\(--dk-row-dim\);/, "a dimmed graphite row is opaque and recessed");
+  const g = THEMES.graphite.tokens;
+  const want = { "dk-chip-bg": "#20242D", "dk-chip-ink": "#D6DCE5", "dk-on-bg": "#282E3A", "dk-on-ink": "#F3F5F8",
+    "dk-dot-amber": "#FBBF24", "dk-dot-green": "#34D399", "dk-dot-blue": "#60A5FA", "dk-dot-red": "#F87171",
+    "dk-row": "#161920", "dk-row-hover": "#1C2029", "dk-row-dim": "#12151B",
+    "dk-grade-bg": "#202530", "dk-grade-ink": "#93C5FD", "dk-dim-ink": "#9BA3B2" };
+  for (const [k, v] of Object.entries(want)) assert.equal(String(g[k]).toUpperCase(), v, `--${k} drifted`);
+  for (const k of Object.keys(want)) assert.ok(!new RegExp(`--${k}:`).test(dayRoot), `Daylight must not carry --${k}`);
+  const pairs = [["dk-chip-ink", "dk-chip-bg"], ["dk-on-ink", "dk-on-bg"], ["dk-grade-ink", "dk-grade-bg"],
+    ["dk-dim-ink", "dk-row-dim"], ["text-primary", "dk-row"], ["text-primary", "dk-row-hover"],
+    ["text-secondary", "dk-row"], ["text-muted", "dk-row-hover"], ["plan-in", "dk-row-hover"], ["plan-sl", "dk-row-hover"],
+    ["plan-tp", "dk-row-hover"], ["dk-chip-ink", "dk-row-hover"]];
+  for (const [fg, bg] of pairs) {
+    const r = ratio(g[fg], g[bg]);
+    assert.ok(r >= 4.5, `[graphite] --${fg} on --${bg} = ${r.toFixed(2)}:1 (needs >=4.5:1)`);
+  }
+  for (const d of ["dk-dot-amber", "dk-dot-green", "dk-dot-blue", "dk-dot-red"]) {
+    for (const bg of ["dk-chip-bg", "dk-on-bg"]) assert.ok(ratio(g[d], g[bg]) >= 3, `--${d} on --${bg} under 3:1`);
+  }
+  passed++;
+} catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
+
 // ---- js/theme.js: before first paint, on every page -------------------------
 try {
   const pub = path.join(__dirname, "..", "public");
   const themeJs = fs.readFileSync(path.join(pub, "js", "theme.js"), "utf8");
   assert.match(themeJs, /var KEY = "vivek_theme";/, "the localStorage key is vivek_theme");
+  // Daylight is the default (owner, 2026-12-03): only a saved "graphite" is dark
+  assert.match(themeJs, /function norm\(v\) \{ return v === "graphite" \? "graphite" : "daylight"; \}/, "nothing saved = Daylight");
+  assert.match(themeJs, /catch \(_\) \{ return "daylight"; \}/, "storage refused = Daylight");
   assert.match(themeJs, /setAttribute\("data-theme", t\)/, "the theme goes on <html data-theme>");
   assert.match(themeJs, /new CustomEvent\("vivek:theme"/, "a switch fires vivek:theme (chart.js re-reads its tokens on it)");
   const tc = themeJs.match(/THEME_COLOR = \{ graphite: "(#[0-9A-Fa-f]{6})", daylight: "(#[0-9A-Fa-f]{6})" \}/);

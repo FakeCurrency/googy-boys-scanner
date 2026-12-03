@@ -665,7 +665,11 @@ jobs:
           # text #E4E7EC), the deck's plan prices go neutral, chips and the
           # "on" pills become tinted surfaces, and a theme switch joins the
           # header. Every surface and text colour moves at once.
-          key: screenshot-baselines-v30-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
+          #
+          # v30 -> v31 (2026-12-03): INTENTIONAL -- Daylight is now the default
+          # theme (nothing saved = the light palette), so every baseline moves
+          # from Graphite to Daylight at once.
+          key: screenshot-baselines-v31-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
       - name: Screenshot-diff (desktop + 390px, <2% drift)
         if: (success() || failure()) && steps.toolchain.outcome == 'success'
         run: |

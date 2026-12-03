@@ -118,6 +118,16 @@
   --hover-wash: rgba(100,116,139,0.16);
   --on-fill: #0B0F14;          /* text on a solid green / amber / red fill */
   --clock-alt: #E58FA8;        /* the New York clock (was neon #ff5c8a) */
+  /* GRAPHITE CLEAN LIST (2026-12-03, second pass; read ONLY by the
+     :root[data-theme="graphite"] block at the end of this file, so Daylight
+     never sees them). Translucent amber / green / teal washes went brown on
+     charcoal: a dark chip is ONE neutral surface and the semantic colour
+     lives on its leading dot or glyph alone. */
+  --dk-chip-bg: #20242D; --dk-chip-border: rgba(255,255,255,0.10); --dk-chip-ink: #D6DCE5;
+  --dk-on-bg: #282E3A;   --dk-on-border: rgba(255,255,255,0.28);   --dk-on-ink: #F3F5F8;
+  --dk-dot-amber: #FBBF24; --dk-dot-green: #34D399; --dk-dot-blue: #60A5FA; --dk-dot-red: #F87171;
+  --dk-row: #161920; --dk-row-hover: #1C2029; --dk-row-dim: #12151B; --dk-row-line: rgba(255,255,255,0.07);
+  --dk-grade-bg: #202530; --dk-grade-ink: #93C5FD; --dk-dim-ink: #9BA3B2;
 
   /* chart (chart.js CHART_TOKENS reads these; its fallbacks equal them,
      test/chart_tokens.test.js) */
@@ -3112,3 +3122,102 @@ body.has-site-tabs #gbs-update-nudge { bottom: calc(76px + env(safe-area-inset-b
 @media (max-width: 560px) { .theme-toggle { width: 30px; height: 30px; } }
 /* Daylight: sparklines are drawn with a dark-theme blue attribute */
 :root[data-theme="daylight"] .row-spark polyline { stroke: var(--brand); }
+
+/* ═══ GRAPHITE CLEAN LIST (2026-12-03, owner: dark mode was still muddy).
+   Everything below is scoped to :root[data-theme="graphite"]; Daylight (the
+   default since this pass) matches none of it and is untouched.
+   1. CHIPS: one neutral charcoal surface; colour only on a leading dot (added
+      here as ::before) or on the chip's own leading glyph (::first-letter).
+   2. "ON" pills: a neutral elevated surface, no colour wash.
+   3. DECK ROWS: one hairline list (no gaps, no per-row shadow), a compact
+      neutral grade badge instead of the full-height tinted slab.
+   4. DIMMED ROWS: full opacity on a recessed row with secondary text; whole-
+      element opacity blurred light text into the card. ═══ */
+html[data-theme="graphite"] { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+/* ── 1. chips ── */
+:root[data-theme="graphite"] :is(.rbadge, .pm-conf, .row-held, .badge.mcap, .badge.mcap-small, .badge.mcap-hot,
+    .badge.sector, .fpill, .scan-fresh, .seg-count, .sysdot[data-level], .row-group-n) {
+  background: var(--dk-chip-bg); border: 1px solid var(--dk-chip-border); color: var(--dk-chip-ink);
+  box-shadow: none; outline: 0;
+}
+:root[data-theme="graphite"] .fpill:hover { background: var(--dk-on-bg); }
+/* the leading dot, for chips with no glyph of their own */
+:root[data-theme="graphite"] :is(.rbadge.wk, .rbadge.proxywarn, .rbadge.hiconv, .row-held,
+    .badge.mcap-small, .badge.mcap-hot, .fpill.g)::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  margin-right: 5px; vertical-align: 0.06em; background: var(--dk-dot-amber);
+}
+:root[data-theme="graphite"] :is(.rbadge.hiconv, .row-held)::before { background: var(--dk-dot-blue); }
+:root[data-theme="graphite"] .badge.mcap-hot::before { background: var(--dk-dot-red); }
+:root[data-theme="graphite"] .fpill.g::before { background: var(--dk-dot-green); margin-right: 0; }
+/* chips that lead with a glyph: tint the glyph, not the chip. (::first-letter
+   needs a block container, so the two inline-flex pills become inline-block
+   here; a browser that skips it just shows a neutral glyph.) */
+:root[data-theme="graphite"] :is(.fpill.o, .fpill.t, .vkf-long, .vkf-short) { display: inline-block; }
+:root[data-theme="graphite"] #deck-pills :is(.fpill.o, .fpill.t) { display: inline-block; }
+:root[data-theme="graphite"] :is(.fpill.o, .fpill.t, .vkf-long, .vkf-short) b { margin-left: 4px; }
+:root[data-theme="graphite"] :is(.pm-conf, .fpill.o, .scan-fresh.warn)::first-letter { color: var(--dk-dot-amber); }
+:root[data-theme="graphite"] .fpill.t::first-letter { color: var(--dk-dot-blue); }
+:root[data-theme="graphite"] .rbadge.fundwarn::first-letter { color: var(--dk-dot-red); }
+:root[data-theme="graphite"] .vkf-long::first-letter { color: var(--dk-dot-green); }
+:root[data-theme="graphite"] .vkf-short::first-letter { color: var(--dk-dot-red); }
+/* the status lamp: the dot keeps its colour, the pill does not */
+:root[data-theme="graphite"] .sysdot[data-level="green"] .sysdot-lamp { color: var(--dk-dot-green); }
+:root[data-theme="graphite"] .sysdot[data-level="amber"] .sysdot-lamp { color: var(--dk-dot-amber); }
+:root[data-theme="graphite"] .sysdot[data-level="red"] .sysdot-lamp { color: var(--dk-dot-red); }
+
+/* ── 2. "on" filter pills ── */
+:root[data-theme="graphite"] :is(.vkf-chip.is-active, .fpill.is-active, .seg-btn.is-active .seg-count) {
+  background: var(--dk-on-bg); border: 1px solid var(--dk-on-border); color: var(--dk-on-ink);
+  box-shadow: none; outline: 0;
+}
+:root[data-theme="graphite"] .vkf-chip.is-active b { color: inherit; }
+/* a quality dot keeps its own colour when its chip is on... */
+:root[data-theme="graphite"] .vkf-chip.q-green.is-active::before { background: var(--dk-dot-green); }
+:root[data-theme="graphite"] .vkf-chip.q-amber.is-active::before { background: var(--dk-dot-amber); }
+:root[data-theme="graphite"] .vkf-chip.q-red.is-active::before { background: var(--dk-dot-red); }
+/* ...and an "on" chip with no dot or glyph of its own (All, Bot cells) gets one */
+:root[data-theme="graphite"] .vkf-chip.is-active:not(.q-green, .q-amber, .q-red, .vkf-long, .vkf-short, .vkf-recent)::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--dk-dot-blue);
+}
+
+/* ── 3. the deck as one hairline list ── */
+:root[data-theme="graphite"] #results.rows,
+:root[data-theme="graphite"] body.density-compact #results.rows { gap: 0; }
+:root[data-theme="graphite"] #results .row-wrap {
+  background: var(--dk-row); border-radius: 0; box-shadow: none;
+  border-bottom: 1px solid var(--dk-row-line);
+}
+:root[data-theme="graphite"] #results .row-wrap > .row:hover { background: var(--dk-row-hover); }
+:root[data-theme="graphite"] #results .row-wrap.open { background: var(--dk-row-hover); box-shadow: none; }
+:root[data-theme="graphite"] #results .row-group { margin-top: 14px; border-radius: 10px 10px 0 0; }
+:root[data-theme="graphite"] #results .row-group:first-child { margin-top: 0; }
+:root[data-theme="graphite"] #results .row-wrap:first-child { border-radius: 10px 10px 0 0; }
+:root[data-theme="graphite"] #results .row-wrap:is(:last-child, :has(+ .row-group)) {
+  border-radius: 0 0 10px 10px; border-bottom: 0;
+}
+:root[data-theme="graphite"] #results .row-wrap:only-child { border-radius: 10px; }
+/* the grade: a compact neutral badge, centred in its column */
+@media (min-width: 681px) {
+  :root[data-theme="graphite"] #results .row-grade,
+  :root[data-theme="graphite"] #results .row-wrap:hover .row-grade {
+    align-self: center; justify-self: center; min-width: 38px; height: 28px; padding: 0 8px;
+    background: var(--dk-grade-bg); border: 1px solid var(--dk-chip-border); border-radius: 8px;
+    color: var(--dk-grade-ink);
+  }
+}
+@media (max-width: 680px) {
+  /* the phone's 4px colour edge goes; the grade letters by the score stay */
+  :root[data-theme="graphite"] #results .row-wrap:not(.sp-row) .row-grade { background: transparent; }
+  :root[data-theme="graphite"] #results .row-wrap:not(.sp-row) .rk-grade { color: var(--dk-grade-ink); }
+}
+
+/* ── 4. dimmed rows: recessed and secondary, never translucent ── */
+:root[data-theme="graphite"] #results .row-wrap:is(.row-dim, .row-capdim) { opacity: 1; background: var(--dk-row-dim); }
+:root[data-theme="graphite"] #results .row-wrap:is(.row-dim, .row-capdim):not(:hover, .open)
+    :is(.tkr, .rprice, .cname, .rk-score, .rk-rr, .rp-v) { color: var(--dk-dim-ink); }
+/* the same chip rule on the lens pages' summary strip and the journal's flip tag */
+:root[data-theme="graphite"] :is(.conf-banner, .jr-flip) {
+  background: var(--dk-chip-bg); border: 1px solid var(--dk-chip-border); color: var(--dk-chip-ink); box-shadow: none;
+}
