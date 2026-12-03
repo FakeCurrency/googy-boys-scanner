@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T00:25:29Z",
+  "generated_at": "2026-12-03T01:16:23Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -177,10 +177,6 @@
         1
       ],
       [
-        "2026-12-10",
-        1
-      ],
-      [
         "2026-12-11",
         3
       ],
@@ -207,6 +203,10 @@
       [
         "2026-12-22",
         5
+      ],
+      [
+        "2026-12-23",
+        1
       ]
     ],
     "sector_load": {
@@ -240,7 +240,7 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-03T00:15:40Z",
+      "at": "2026-12-03T01:16:21Z",
       "reasons": {
         "360": "global_cap",
         "ILU": "global_cap",
