@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T20:14:21Z",
+  "generated_at": "2026-12-03T21:14:20Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -257,18 +257,14 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-03T20:14:18Z",
+      "at": "2026-12-03T21:14:17Z",
       "reasons": {
-        "ARLP": "global_cap",
         "BCRX": "global_cap",
-        "EPRX": "global_cap",
-        "GOOG": "dup_company",
-        "GPRE": "global_cap",
-        "HBANP": "dup_symbol",
-        "HLIT": "global_cap",
-        "ODFL": "global_cap",
-        "SAIA": "global_cap",
-        "TPG": "global_cap"
+        "CHRW": "global_cap",
+        "DAKT": "global_cap",
+        "HTLD": "global_cap",
+        "ICFI": "global_cap",
+        "ODFL": "global_cap"
       }
     }
   },
