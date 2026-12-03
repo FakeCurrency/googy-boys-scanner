@@ -79,8 +79,11 @@ const TEXT = [
   ["blue-ink", 4.5], ["red-ink", 4.5], ["purple-ink", 4.5], ["green-ink", 4.5], ["orange-ink", 4.5],
   ["grade-aplus", 4.5], ["grade-a", 4.5], ["grade-b", 4.5], ["grade-c", 4.5],
 ];
+// --blue (= --brand, TradingView #2962FF) is a FILL under white text and the
+// A badge, not a glyph on the page: it is held to white-on-fill >= 4.5 below,
+// and --blue-ink (#6699FF / #1E53E5) carries blue TEXT on every surface.
 const UI = [
-  ["green", 3.0], ["blue", 3.0], ["red", 3.0], ["orange", 3.0],
+  ["green", 3.0], ["red", 3.0], ["orange", 3.0],
   ["teal", 3.0], ["purple", 3.0], ["grade-c", 3.0], ["text-faint", 3.0],
   ["chart-crosshair", 3.0], ["border-strong", 3.0],
 ];
@@ -120,49 +123,52 @@ for (const theme of Object.keys(THEMES)) {
 }
 tokens = THEMES.graphite.tokens;
 
-// ---- each theme's exact values (Graphite + Daylight, 2026-12-03) ----------
+// ---- each theme's exact values (TradingView Dark + Light, 2026-12-03) ----
 // Pinned so a stray edit cannot drift a palette silently; a deliberate
 // change edits this table with it.
 const PALETTE = {
   graphite: {
-    "bg-app": "#17191E", "bg-panel": "#1F2229", "bg-card": "#1F2229",
-    "bg-elevated": "#262A33", "bg-sidecar": "#262A33",
-    "bg-row-hover": "#252932", "bg-row-selected": "#283040",
-    "border-strong": "#3B82F6",
-    "text-primary": "#E4E7EC", "text-secondary": "#9EA6B5", "text-muted": "#8D95A5", "text-faint": "#737C8E",
-    "bull": "#10B981", "bull-ink": "#34D399", "bear": "#F43F5E", "bear-ink": "#FB7185",
-    "warn-base": "#F59E0B", "warn-ink": "#FBBF24", "brand": "#3B82F6", "brand-hover": "#60A5FA",
-    "chart-bg": "#1F2229", "chart-crosshair": "#737C8E", "chart-up": "#10B981", "chart-down": "#F43F5E",
-    "chart-text": "#9EA6B5",
-    "plan-num": "#CFD5DF", "plan-in": "#85A5E0", "plan-sl": "#D9828B", "plan-tp": "#72B896",
-    "chip-ink": "#A3ACBC", "chip-sage-ink": "#78BE9C", "chip-amber-ink": "#D6A354",
-    "tint-brand-ink": "#93B8F8", "tint-bull-ink": "#7EC8A5",
+    "bg-app": "#131722", "bg-panel": "#1E222D", "bg-card": "#1E222D",
+    "bg-elevated": "#2A2E39", "bg-sidecar": "#2A2E39",
+    "bg-row-hover": "#242936", "bg-row-selected": "#252B3B",
+    "border-default": "#363A45", "border-strong": "#6699FF", "card-border": "#2A2E39",
+    "text-primary": "#D1D4DC", "text-secondary": "#9598A1", "text-muted": "#9598A1", "text-faint": "#787B86",
+    "bull": "#089981", "bull-ink": "#2CC99A", "bear": "#F23645", "bear-ink": "#FF6B78",
+    "warn-base": "#FF9800", "warn-ink": "#FFB74D", "brand": "#2962FF", "brand-hover": "#6699FF",
+    "chart-bg": "#131722", "chart-grid": "#1E222D", "chart-crosshair": "#787B86",
+    "chart-up": "#089981", "chart-down": "#F23645", "chart-text": "#B2B5BE",
+    "plan-num": "#D1D4DC", "plan-in": "#6699FF", "plan-sl": "#FF6B78", "plan-tp": "#2CC99A",
+    "chip-bg": "#2A2E39", "chip-ink": "#9598A1", "chip-sage-ink": "#2CC99A",
+    "tint-brand-ink": "#6699FF", "tint-bull-ink": "#2CC99A",
+    "grade-on": "#FFFFFF", "grade-aplus-bg": "#06806C", "grade-a-bg": "#2962FF", "grade-aminus-bg": "#0E7490",
+    "grade-quiet-bg": "#2A2E39", "grade-quiet-ink": "#D1D4DC", "aplus-edge": "#089981",
+    "spark-up": "#26A69A", "spark-down": "#FF6B78", "spark-flat": "#787B86", "rr-hi": "#2CC99A",
   },
   daylight: {
-    "bg-app": "#EEF0F4", "bg-panel": "#F8F9FB", "bg-card": "#F8F9FB",
-    "bg-elevated": "#FFFFFF", "bg-sidecar": "#FFFFFF",
-    "text-primary": "#1E2430", "text-secondary": "#525D6F", "text-muted": "#616B7C", "text-faint": "#6E7889",
-    "bull": "#157F54", "bear": "#BE3445", "brand": "#2563EB", "warn-base": "#B4690E",
-    "border-strong": "#2563EB", "chart-bg": "#F8F9FB", "chart-up": "#157F54", "chart-down": "#BE3445",
-    "chart-text": "#525D6F", "plan-num": "#1E2430",
+    "bg-app": "#F0F3FA", "bg-panel": "#FFFFFF", "bg-card": "#FFFFFF",
+    "bg-elevated": "#F8FAFD", "bg-sidecar": "#F8FAFD", "border-default": "#E0E3EB", "card-border": "#E0E3EB",
+    "text-primary": "#131722", "text-secondary": "#5D606B", "text-muted": "#5D606B", "text-faint": "#787B86",
+    "bull": "#089981", "bull-ink": "#067865", "bear": "#F23645", "bear-ink": "#CC2234",
+    "brand": "#2962FF", "brand-hover": "#1E53E5", "warn-base": "#E65100",
+    "border-strong": "#2962FF", "chart-bg": "#FFFFFF", "chart-grid": "#F0F3FA", "chart-up": "#089981", "chart-down": "#F23645",
+    "chart-text": "#131722", "plan-num": "#131722", "chip-bg": "#F0F3FA", "chip-ink": "#5D606B",
+    "grade-aplus-bg": "#06806C", "grade-a-bg": "#2962FF", "grade-quiet-bg": "#E0E3EB", "grade-quiet-ink": "#363A45",
+    "spark-up": "#089981", "spark-down": "#F23645", "spark-flat": "#787B86", "rr-hi": "#067865",
   },
 };
 const RGBA = {
   graphite: {
-    "border-subtle": "rgba(255,255,255,0.06)", "border-default": "rgba(255,255,255,0.11)",
-    "focus-glow": "rgba(59,130,246,0.25)", "chart-grid": "rgba(255,255,255,0.04)",
-    "chart-border": "rgba(255,255,255,0.11)",
-    "bull-pill-bg": "rgba(16,185,129,0.12)", "bull-pill-border": "rgba(16,185,129,0.28)",
-    "bear-pill-bg": "rgba(244,63,94,0.12)", "bear-pill-border": "rgba(244,63,94,0.28)",
-    "warn-pill-bg": "rgba(245,158,11,0.12)",
-    // the low-glare "on" state: 16% fill + 35% hairline
-    "tint-brand-bg": "rgba(59,130,246,0.16)", "tint-brand-border": "rgba(59,130,246,0.35)",
-    "tint-bull-bg": "rgba(16,185,129,0.16)", "tint-bull-border": "rgba(16,185,129,0.35)",
-    "chip-bg": "rgba(255,255,255,0.05)", "chip-border": "rgba(255,255,255,0.09)",
-    "chip-sage-bg": "rgba(120,190,156,0.10)", "chip-amber-bg": "rgba(214,163,84,0.10)",
+    "focus-glow": "rgba(102,153,255,0.28)",
+    "bull-pill-bg": "rgba(8,153,129,0.14)", "bull-pill-border": "rgba(8,153,129,0.35)",
+    "bear-pill-bg": "rgba(242,54,69,0.14)", "bear-pill-border": "rgba(242,54,69,0.35)",
+    "warn-pill-bg": "rgba(255,152,0,0.14)",
+    // the low-glare "on" state: 16% fill + a 45% hairline
+    "tint-brand-bg": "rgba(41,98,255,0.16)", "tint-brand-border": "rgba(41,98,255,0.45)",
+    "tint-bull-bg": "rgba(8,153,129,0.16)", "tint-bull-border": "rgba(8,153,129,0.45)",
+    "chip-sage-bg": "rgba(8,153,129,0.14)", "chart-vol-up": "rgba(8,153,129,0.50)",
   },
   daylight: {
-    "border-subtle": "rgba(15,23,42,0.09)", "chart-grid": "rgba(15,23,42,0.06)",
+    "border-subtle": "rgba(19,23,34,0.08)", "chart-vol-down": "rgba(242,54,69,0.50)",
   },
 };
 for (const theme of Object.keys(THEMES)) {
@@ -238,54 +244,58 @@ try {
   passed++;
 } catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
 
-// ---- GRAPHITE CLEAN LIST (2026-12-03): neutral chips, hairline list ---------
-// Scoped to :root[data-theme="graphite"], so Daylight (the default) matches
-// none of it. No colour wash may come back inside the block.
+// ---- TRADINGVIEW HIERARCHY (2026-12-03): one job per colour, both themes ----
+// Solid grade badges (A+ green, A blue, A- teal-slate, the rest neutral),
+// spaced cards, neutral chips, directional sparklines. Rules never branch on
+// the theme: the old Graphite-only clean-list block must not come back.
 try {
-  const at = css.indexOf("GRAPHITE CLEAN LIST (2026-12-03, owner");
-  assert.ok(at > 0, "the graphite clean-list block is gone from styles.css");
-  const block = css.slice(css.lastIndexOf("/*", at)).replace(/\/\*[\s\S]*?\*\//g, "");
-  // every rule in the block is graphite-scoped (media queries wrap scoped rules)
-  const sels = [...block.matchAll(/(^|\})\s*([^{}@]+)\{/g)].map((m) => m[2].trim()).filter(Boolean);
-  assert.ok(sels.length >= 25, `the block shrank to ${sels.length} rules`);
-  for (const sel of sels) {
-    // split on top-level commas only (an :is(...) list may wrap lines)
-    const parts = []; let depth = 0, cur = "";
-    for (const ch of sel) {
-      if (ch === "(") depth++; else if (ch === ")") depth--;
-      if (ch === "," && depth === 0) { parts.push(cur); cur = ""; } else cur += ch;
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.ok(!/\[data-theme="graphite"\]\s[^{]*\{/.test(code.replace(/html\[data-theme="graphite"\]\s*\{[^}]*\}/g, "")),
+    "a Graphite-only rule is back: both themes share one set of rules and differ by token only");
+  assert.ok(!/--dk-[\w-]+:/.test(root), "the --dk-* clean-list tokens are gone");
+  for (const theme of Object.keys(THEMES)) {
+    const t = THEMES[theme].tokens;
+    // white text on every solid grade fill + on the brand fill clears AA
+    for (const bg of ["grade-aplus-bg", "grade-a-bg", "grade-aminus-bg", "brand"]) {
+      const r = ratio(t["grade-on"], t[bg]);
+      assert.ok(r >= 4.5, `[${theme}] --grade-on on --${bg} = ${r.toFixed(2)}:1`);
     }
-    parts.push(cur);
-    for (const part of parts) {
-      assert.match(part.trim(), /^(:root|html)\[data-theme="graphite"\]/, `not graphite-scoped: ${part.trim().slice(0, 70)}`);
+    const q = ratio(t["grade-quiet-ink"], t["grade-quiet-bg"]);
+    assert.ok(q >= 4.5, `[${theme}] quiet grade pill = ${q.toFixed(2)}:1`);
+    // the two top grades are told apart by hue, not only by letter
+    assert.notEqual(t["grade-aplus-bg"], t["grade-a-bg"], `[${theme}] A+ and A share a fill`);
+    for (const surf of ["bg-app", "bg-panel", "bg-elevated", "bg-row-hover", "bg-row-selected"]) {
+      assert.ok(ratio(t["rr-hi"], t[surf]) >= 4.5, `[${theme}] --rr-hi on --${surf} under 4.5:1`);
+      for (const sp of ["spark-up", "spark-down", "spark-flat", "aplus-edge"]) {
+        if (surf === "bg-row-selected") continue;
+        assert.ok(ratio(t[sp], t[surf]) >= 3, `[${theme}] --${sp} on --${surf} under 3:1 (a line / edge)`);
+      }
     }
   }
-  // colours come from the --dk-* tokens only: no literal, no translucent wash
-  assert.deepEqual(block.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|color-mix\([^)]*\)/g) || [], [], "a colour literal / wash is back in the graphite block");
-  for (const m of block.matchAll(/background:\s*([^;]+);/g)) {
-    assert.match(m[1].trim(), /^(var\(--dk-[\w-]+\)|transparent)$/, `graphite background must be a --dk-* surface, got ${m[1]}`);
-  }
-  assert.match(block, /html\[data-theme="graphite"\]\s*\{\s*-webkit-font-smoothing:\s*antialiased;\s*-moz-osx-font-smoothing:\s*grayscale;/, "graphite font smoothing");
-  assert.match(block, /#results\.rows[\s\S]*?\{\s*gap:\s*0;/, "graphite deck rows have no gap");
-  assert.match(block, /\.row-wrap:is\(\.row-dim, \.row-capdim\)\s*\{\s*opacity:\s*1;\s*background:\s*var\(--dk-row-dim\);/, "a dimmed graphite row is opaque and recessed");
-  const g = THEMES.graphite.tokens;
-  const want = { "dk-chip-bg": "#20242D", "dk-chip-ink": "#D6DCE5", "dk-on-bg": "#282E3A", "dk-on-ink": "#F3F5F8",
-    "dk-dot-amber": "#FBBF24", "dk-dot-green": "#34D399", "dk-dot-blue": "#60A5FA", "dk-dot-red": "#F87171",
-    "dk-row": "#161920", "dk-row-hover": "#1C2029", "dk-row-dim": "#12151B",
-    "dk-grade-bg": "#202530", "dk-grade-ink": "#93C5FD", "dk-dim-ink": "#9BA3B2" };
-  for (const [k, v] of Object.entries(want)) assert.equal(String(g[k]).toUpperCase(), v, `--${k} drifted`);
-  for (const k of Object.keys(want)) assert.ok(!new RegExp(`--${k}:`).test(dayRoot), `Daylight must not carry --${k}`);
-  const pairs = [["dk-chip-ink", "dk-chip-bg"], ["dk-on-ink", "dk-on-bg"], ["dk-grade-ink", "dk-grade-bg"],
-    ["dk-dim-ink", "dk-row-dim"], ["text-primary", "dk-row"], ["text-primary", "dk-row-hover"],
-    ["text-secondary", "dk-row"], ["text-muted", "dk-row-hover"], ["plan-in", "dk-row-hover"], ["plan-sl", "dk-row-hover"],
-    ["plan-tp", "dk-row-hover"], ["dk-chip-ink", "dk-row-hover"]];
-  for (const [fg, bg] of pairs) {
-    const r = ratio(g[fg], g[bg]);
-    assert.ok(r >= 4.5, `[graphite] --${fg} on --${bg} = ${r.toFixed(2)}:1 (needs >=4.5:1)`);
-  }
-  for (const d of ["dk-dot-amber", "dk-dot-green", "dk-dot-blue", "dk-dot-red"]) {
-    for (const bg of ["dk-chip-bg", "dk-on-bg"]) assert.ok(ratio(g[d], g[bg]) >= 3, `--${d} on --${bg} under 3:1`);
-  }
+  // 1. the badge: 44x32, 8px radius, 14px / 800, solid fill per grade
+  assert.match(code, /#results \.row-wrap\[data-grade="A\+"\]\s*\{\s*--grade-bg:\s*var\(--grade-aplus-bg\);\s*--grade-fg:\s*var\(--grade-on\);/, "A+ badge = solid green");
+  assert.match(code, /#results \.row-wrap\[data-grade="A"\]\s*\{\s*--grade-bg:\s*var\(--grade-a-bg\);\s*--grade-fg:\s*var\(--grade-on\);/, "A badge = solid blue");
+  assert.match(code, /#results \.row-wrap\[data-grade="A-"\]\s*\{\s*--grade-bg:\s*var\(--grade-aminus-bg\);/, "A- badge = teal-slate");
+  assert.match(code, /#results \.row-wrap\[data-grade\]\s*\{\s*--grade-bg:\s*var\(--grade-quiet-bg\);\s*--grade-fg:\s*var\(--grade-quiet-ink\);/, "lower grades are a quiet pill");
+  const badge = code.match(/#results \.row-wrap\[data-grade\]:hover \.row-grade\s*\{([^}]*)\}/);
+  assert.ok(badge, "the grade badge rule is gone");
+  for (const d of [/min-width:\s*44px/, /height:\s*32px/, /border-radius:\s*8px/, /background:\s*var\(--grade-bg\)/,
+    /color:\s*var\(--grade-fg\)/, /font:\s*800 14px/]) assert.match(badge[1], d, `grade badge lost ${d}`);
+  assert.match(code, /#results \.row-wrap\[data-grade="A\+"\]::before\s*\{[^}]*width:\s*3px;[^}]*background:\s*var\(--aplus-edge\);/, "the A+ card's 3px green edge");
+  assert.match(code, /\.seg-btn\[data-tab="a"\]::before\s*\{\s*background:\s*var\(--grade-a-bg\);/, "the A tab's blue dot");
+  // 2. spaced cards
+  assert.match(code, /#results\.rows, body\.density-compact #results\.rows\s*\{\s*gap:\s*6px;/, "cards 6px apart");
+  assert.match(code, /#results \.row-wrap\s*\{\s*background:\s*var\(--bg-card\);\s*border:\s*1px solid var\(--card-border\);\s*border-radius:\s*10px;/, "10px bordered cards");
+  // 3. neutral chips: only Triggered recently (green) and the risk warnings carry colour
+  const neutral = code.match(/:is\(([^{]*)\)\s*\{\s*color:\s*var\(--chip-ink\);\s*background:\s*var\(--chip-bg\);\s*border:\s*1px solid var\(--chip-border\);/);
+  assert.ok(neutral, "the neutral-chip rule is gone");
+  for (const sel of [".rbadge.trig", ".rbadge.wk", ".rbadge.struct", ".rbadge.hiconv", ".rbadge.proxywarn",
+    ".badge.sector", ".row-held", ".row-secfull"]) assert.ok(neutral[1].includes(sel), `${sel} must be a neutral chip`);
+  // 5. directional sparklines
+  assert.match(code, /\.row-spark\.spark-up\s*\{\s*color:\s*var\(--spark-up\);/, "a rising sparkline is green");
+  assert.match(code, /\.row-spark\.spark-down\s*\{\s*color:\s*var\(--spark-down\);/, "a falling sparkline is red");
+  assert.ok(!/\.row-spark polyline\s*\{\s*stroke:/.test(code), "a theme rule repaints every sparkline one colour");
+  assert.match(code, /\.rk-rr\.hi\s*\{\s*color:\s*var\(--rr-hi\);\s*font-weight:\s*700;/, "2.5R+ reads green + bold");
   passed++;
 } catch (e) { console.error("FAIL  " + e.message); process.exitCode = 1; }
 

@@ -535,16 +535,17 @@ const themeApi = (vars) => new Function("getComputedStyle", "document",
 
 test("fallbacks are the spec's values; a defined token wins", () => {
   const t = themeApi({}).chartTheme();
-  const want = { bg: "#1F2229", text: "#9EA6B5", grid: "rgba(255,255,255,0.04)", crosshair: "#737C8E",
-    border: "rgba(255,255,255,0.11)", up: "#10B981", down: "#F43F5E", volUp: "rgba(16,185,129,0.35)",
-    volDown: "rgba(244,63,94,0.35)", accent: "#3B82F6", warn: "#F59E0B" };
+  // TradingView Dark (2026-12-03): #131722 pane, #089981 / #F23645 candles.
+  const want = { bg: "#131722", text: "#B2B5BE", grid: "#1E222D", crosshair: "#787B86",
+    border: "#2A2E39", up: "#089981", down: "#F23645", volUp: "rgba(8,153,129,0.50)",
+    volDown: "rgba(242,54,69,0.50)", accent: "#2962FF", warn: "#FF9800" };
   for (const k of Object.keys(want)) assert.equal(t[k], want[k], k);
   // Indicators keep today's colours as their fallbacks.
   // Indicator and overlay fallbacks equal styles.css too (every one of them
   // is checked against the stylesheet in test/chart_tokens.test.js).
   assert.equal(t.sma10, "#CBD5E1"); assert.equal(t.sma200, "#F59E0B");
   assert.equal(t.momFast, "#60A5FA"); assert.equal(t.rsiSignal, "#F59E0B"); assert.equal(t.compare, "#F472B6");
-  assert.equal(t.bullInk, "#34D399"); assert.equal(t.bearInk, "#FB7185");
+  assert.equal(t.bullInk, "#2CC99A"); assert.equal(t.bearInk, "#FF6B78");
   const t2 = themeApi({ "--chart-up": "#00ff00", "--chart-ind-sma10": "#111111" }).chartTheme();
   assert.equal(t2.up, "#00ff00", "trimmed token value");
   assert.equal(t2.sma10, "#111111");
