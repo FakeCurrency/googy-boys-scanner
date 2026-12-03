@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-02T21:28:28+00:00",
+  "generated_at": "2026-12-03T13:51:41+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-01",
+  "last_closed_bar": "2026-12-02",
   "report_only": true,
   "regime": {
-    "btc_close": 59696.32,
-    "btc_sma200": 71464.37,
+    "btc_close": 58934.83,
+    "btc_sma200": 71368.3,
     "btc_above_200": false,
-    "btc_vs_200_pct": -16.5,
-    "as_of": "2026-12-01"
+    "btc_vs_200_pct": -17.4,
+    "as_of": "2026-12-02"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -49,8 +49,8 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 168,
-    "screened": 140,
+    "downloaded": 167,
+    "screened": 139,
     "skipped": {
       "short history": 28
     },
@@ -63,18 +63,18 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-02",
-      "raw_last": "2026-12-03",
-      "expected_completed": "2026-12-01",
+      "completed_last": "2026-12-03",
+      "raw_last": "2026-12-04",
+      "expected_completed": "2026-12-02",
       "lagging": 0,
-      "screened": 168,
+      "screened": 167,
       "completed_dist": {
-        "2026-12-02": 17,
-        "2026-12-01": 151
+        "2026-12-03": 17,
+        "2026-12-02": 150
       },
       "raw_dist": {
-        "2026-12-03": 16,
-        "2026-12-02": 152
+        "2026-12-04": 17,
+        "2026-12-03": 150
       },
       "rows_lagging": 0
     },
@@ -82,8 +82,8 @@
       "mode": "exchange",
       "by_source": {
         "binance_vision": 117,
-        "yahoo": 35,
-        "coinbase": 16
+        "yahoo": 33,
+        "coinbase": 17
       },
       "dead": {
         "binance": "HTTP 451",
@@ -92,7 +92,6 @@
       "errors": {},
       "no_exchange": [
         "ALFW",
-        "ANVL",
         "APEPE",
         "AUTO",
         "B",
@@ -107,10 +106,10 @@
         "BTW",
         "CARDS",
         "CC",
+        "CHFAU",
         "COCO",
         "CRCLX",
         "DGAI",
-        "EVAA",
         "FLASH",
         "GOMINING",
         "GT",
@@ -120,14 +119,12 @@
         "KAS",
         "KAU",
         "KCS",
-        "KNTQ",
         "KOGE",
         "LEO",
         "LIT",
         "M",
         "MGLO",
         "MNT",
-        "MSTRX",
         "MX",
         "NES",
         "NFT",
@@ -146,13 +143,16 @@
         "PI",
         "PIEVERSE",
         "Q",
+        "QRL",
         "RAIN",
         "RITUAL",
         "RLB",
         "SHFL",
-        "SN51"
+        "SN51",
+        "SOON",
+        "SOSO"
       ],
-      "yahoo_fallback": 35,
+      "yahoo_fallback": 33,
       "identity_rejected": {
         "AUTO": [
           "yahoo"
@@ -213,8 +213,8 @@
     "errors": 0,
     "cache": {
       "fresh": 167,
-      "reused": 1,
-      "merged": 168,
+      "reused": 0,
+      "merged": 167,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 7
@@ -223,7 +223,7 @@
       "rows": 1,
       "have": 1
     },
-    "elapsed_s": 114.9
+    "elapsed_s": 133.1
   },
   "results": [
     {
@@ -233,25 +233,25 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 11.81,
-        "atr_pctl": 8.2,
-        "vol_pctl": 7.9,
-        "drawdown_pct": 88.9,
+        "ribbon_pct": 11.51,
+        "atr_pctl": 11.8,
+        "vol_pctl": 7.4,
+        "drawdown_pct": 89.3,
         "coiled": true,
-        "coiled_bars": 1,
-        "last_coiled": "2026-12-01"
+        "coiled_bars": 2,
+        "last_coiled": "2026-12-02"
       },
       "base": {
-        "high": 20.47958374,
+        "high": 20.38261414,
         "low": 13.49006462,
         "bars": 60
       },
       "breakout_level": 20.38261414,
       "provisional": false,
-      "last_bar": "2026-12-01",
-      "price": 13.83918571,
-      "mcap": 278140685.0,
-      "mcap_asof": "2026-12-02",
+      "last_bar": "2026-12-02",
+      "price": 13.43535042,
+      "mcap": 270345745.0,
+      "mcap_asof": "2026-12-03",
       "mcap_src": "coingecko"
     }
   ],
