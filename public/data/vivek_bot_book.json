@@ -5421,7 +5421,7 @@
       "level_tf": "weekly",
       "signal_entry": 0.37731099,
       "fill_slip_bps": 0.0,
-      "last_mark": 0.37390628,
+      "last_mark": 0.37413609,
       "last_mark_day": "2026-12-03",
       "data_source": "yahoo",
       "anchor": [
@@ -5443,8 +5443,8 @@
         "2026-12-02": 0.37477478,
         "2026-12-03": 0.37406963
       },
-      "unreal_r": -0.047,
-      "unreal_usd": -22.56
+      "unreal_r": -0.044,
+      "unreal_usd": -21.04
     }
   ],
   "closed": [
@@ -24146,28 +24146,28 @@
       "breach_kind": null,
       "limit_usd": 4500.0,
       "limit_pct": 3.0,
-      "week_usd": -117.45,
+      "week_usd": -115.93,
       "week_limit_usd": 9000.0,
       "week_limit_pct": 6.0,
       "week_measured": true,
       "week_unpriced_worst_usd": 0.0,
-      "worst_session_usd": -1.08,
-      "worst_week_usd": -117.45,
+      "worst_session_usd": 0.44,
+      "worst_week_usd": -115.93,
       "realised_usd": 0.0,
       "open_realised_usd": 0.0,
-      "unrealised_usd": -1.08,
-      "session_usd": -1.08,
+      "unrealised_usd": 0.44,
+      "session_usd": 0.44,
       "unpriced": [],
       "unpriced_worst_usd": 0.0,
       "open": 1,
-      "open_total_usd": -26.06,
+      "open_total_usd": -24.54,
       "notified": ""
     }
   },
   "summary": {
     "open": 60,
-    "unreal_usd": 2353.47,
+    "unreal_usd": 2354.99,
     "updated_day": "2026-12-03"
   },
-  "updated_at": "2026-12-03T05:16:24+00:00"
+  "updated_at": "2026-12-03T05:25:33+00:00"
 }
