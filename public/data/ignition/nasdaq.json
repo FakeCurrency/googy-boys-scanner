@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-03T21:06:57+00:00",
+  "generated_at": "2026-12-03T21:47:15+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-02",
+  "last_closed_bar": "2026-12-03",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 24689.01,
-    "sma200": 25204.19,
+    "close": 24773.02,
+    "sma200": 25214.29,
     "above_200": false,
-    "vs_200_pct": -2.0,
-    "as_of": "2026-12-02"
+    "vs_200_pct": -1.8,
+    "as_of": "2026-12-03"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -61,24 +61,24 @@
       "IGNITING": 0,
       "RUNNING": 0,
       "CLOSED": 1,
-      "COILED": 1,
+      "COILED": 0,
       "provisional": 0,
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-02",
+      "completed_last": "2026-12-03",
       "raw_last": "2026-12-03",
-      "expected_completed": "2026-12-02",
-      "lagging": 9,
+      "expected_completed": "2026-12-03",
+      "lagging": 5,
       "screened": 1413,
       "completed_dist": {
-        "2026-12-02": 1404,
-        "2026-12-01": 9,
+        "2026-12-03": 1408,
+        "2026-12-02": 5,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-03": 1404,
-        "2026-12-02": 9,
+        "2026-12-03": 1408,
+        "2026-12-02": 5,
         "2026-11-20": 1
       },
       "rows_lagging": 0
@@ -101,18 +101,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1403,
-      "reused": 11,
+      "fresh": 1414,
+      "reused": 0,
       "merged": 1414,
       "universe": 1414,
       "stale_dropped": 0,
       "refused": 0
     },
     "mcap": {
-      "rows": 2,
-      "have": 2
+      "rows": 1,
+      "have": 1
     },
-    "elapsed_s": 126.2
+    "elapsed_s": 169.9
   },
   "results": [
     {
@@ -125,7 +125,7 @@
       "entry": 11.68237581,
       "entry_basis": "next_open",
       "entry_date": "2026-11-13",
-      "bars_since": 13,
+      "bars_since": 14,
       "rvol": 3.76,
       "ext_pct": 7.1,
       "turnover_trigger": 28365488.0,
@@ -158,42 +158,14 @@
       "exit_pending": false,
       "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-12-02",
+      "last_bar": "2026-12-03",
       "price": 13.0,
       "change_pct": 11.3,
       "r_now": 1.48,
-      "trail": 11.30508264,
+      "trail": 11.46000014,
       "mcap": 2439863040.0,
       "mcap_asof": "2026-12-02",
       "mcap_src": "cache"
-    },
-    {
-      "symbol": "PTON",
-      "name": "Peloton Interactive, Inc. - Common Stock",
-      "yf": "PTON",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 4.82,
-        "atr_pctl": 20.8,
-        "vol_pctl": 47.2,
-        "drawdown_pct": 46.6,
-        "coiled": false,
-        "coiled_bars": 0,
-        "last_coiled": "2026-11-18"
-      },
-      "base": {
-        "high": 6.0,
-        "low": 4.69000006,
-        "bars": 60
-      },
-      "breakout_level": 6.0,
-      "provisional": false,
-      "last_bar": "2026-12-02",
-      "price": 5.80499983,
-      "mcap": 2583703296.0,
-      "mcap_asof": "2026-12-03",
-      "mcap_src": "previous"
     }
   ],
   "errors": []
