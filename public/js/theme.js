@@ -17,7 +17,7 @@
 (function () {
   "use strict";
   var KEY = "vivek_theme";
-  var THEME_COLOR = { graphite: "#17191E", daylight: "#EEF0F4" };
+  var THEME_COLOR = { graphite: "#131722", daylight: "#F0F3FA" };
   var LABEL = { graphite: "Graphite", daylight: "Daylight" };
   var ICON = {
     // shown while Graphite is on: a sun (tap for Daylight)

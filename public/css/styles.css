@@ -68,81 +68,98 @@
      text, the owner's #6E7889 as --text-faint; its accents (#157F54 /
      #BE3445 / #2563EB / #B4690E) are the fills and each -ink twin is one
      step darker so text clears 4.5:1 on all three light surfaces. ═══ */
+  /* ═══ TRADINGVIEW DARK + LIGHT (2026-12-03, second owner pass: A+ and A
+     looked the same, every sparkline was blue, dark mode read as a flat grey
+     spreadsheet). Graphite takes TradingView's midnight slate (#131722 /
+     #1E222D / #2A2E39, text #D1D4DC / #9598A1), Daylight TradingView's light
+     (#F0F3FA page, #FFFFFF cards, text #131722 / #5D606B). Fills and candles
+     are TradingView's #089981 / #F23645 / #2962FF in both; text uses the -ink
+     twins. Two light inks are one step darker than the owner's spec so they
+     clear AA on the #F0F3FA page as well as on white (#06806C -> #067865,
+     #D92638 -> #CC2234); #06806C stays the A+ badge fill. The old Graphite
+     "clean list" block (theme-scoped neutral chips, a hairline list) is gone:
+     both themes share one set of rules and differ by token only.
+     Previous Graphite: #17191E / #1F2229 / #262A33, text #E4E7EC / #9EA6B5.
+     Previous Daylight: #EEF0F4 / #F8F9FB / #FFFFFF, text #1E2430 / #525D6F. ═══ */
 
   /* surfaces */
-  --bg-app: #17191E;
-  --bg-panel: #1F2229;
-  --bg-card: #1F2229;
-  --bg-elevated: #262A33;     /* drawers, modals, dropdowns, sticky headers */
-  --bg-sidecar: #262A33;
-  --bg-row-hover: #252932;
-  --bg-row-selected: #283040;
+  --bg-app: #131722;
+  --bg-panel: #1E222D;
+  --bg-card: #1E222D;
+  --bg-elevated: #2A2E39;     /* drawers, modals, dropdowns, sticky headers */
+  --bg-sidecar: #2A2E39;
+  --bg-row-hover: #242936;
+  --bg-row-selected: #252B3B;
 
   /* borders + focus */
-  --border-subtle: rgba(255,255,255,0.06);
-  --border-default: rgba(255,255,255,0.11);
-  --border-strong: #3B82F6;
-  --focus-glow: rgba(59,130,246,0.25);
+  --border-subtle: #2A2E39;
+  --border-default: #363A45;
+  --border-strong: #6699FF;
+  --focus-glow: rgba(102,153,255,0.28);
 
   /* text */
-  --text-primary: #E4E7EC;
-  --text-secondary: #9EA6B5;
-  --text-muted: #8D95A5;      /* lifted from #737C8E for AA, see above */
-  --text-faint: #737C8E;      /* decorative / large text / non-text only */
+  --text-primary: #D1D4DC;
+  --text-secondary: #9598A1;
+  --text-muted: #9598A1;      /* = secondary: 4.70:1 on --bg-elevated */
+  --text-faint: #787B86;      /* decorative / large text / non-text only */
 
   /* semantics: base = fills, strokes, candles; -ink = text + lines */
-  --bull: #10B981;  --bull-ink: #34D399;
-  --bull-pill-bg: rgba(16,185,129,0.12);  --bull-pill-border: rgba(16,185,129,0.28);
-  --bear: #F43F5E;  --bear-ink: #FB7185;
-  --bear-pill-bg: rgba(244,63,94,0.12);   --bear-pill-border: rgba(244,63,94,0.28);
-  --warn-base: #F59E0B; --warn-ink: #FBBF24;
-  --warn-pill-bg: rgba(245,158,11,0.12);  --warn-pill-border: rgba(245,158,11,0.28);
-  --brand: #3B82F6; --brand-hover: #60A5FA;
+  --bull: #089981;  --bull-ink: #2CC99A;
+  --bull-pill-bg: rgba(8,153,129,0.14);  --bull-pill-border: rgba(8,153,129,0.35);
+  --bear: #F23645;  --bear-ink: #FF6B78;
+  --bear-pill-bg: rgba(242,54,69,0.14);   --bear-pill-border: rgba(242,54,69,0.35);
+  --warn-base: #FF9800; --warn-ink: #FFB74D;
+  --warn-pill-bg: rgba(255,152,0,0.14);  --warn-pill-border: rgba(255,152,0,0.35);
+  --brand: #2962FF; --brand-hover: #6699FF;
 
   /* LOW-GLARE "ON" STATES (2026-12-03): an active pill / nav tab / primary
      button is a TINTED surface (16% fill + 35% hairline + a soft light ink),
      never a full-bleed bright fill with white text. */
-  --tint-brand-bg: rgba(59,130,246,0.16); --tint-brand-border: rgba(59,130,246,0.35); --tint-brand-ink: #93B8F8;
-  --tint-bull-bg: rgba(16,185,129,0.16);  --tint-bull-border: rgba(16,185,129,0.35);  --tint-bull-ink: #7EC8A5;
-  --tint-bear-bg: rgba(244,63,94,0.16);   --tint-bear-border: rgba(244,63,94,0.35);   --tint-bear-ink: #E99AA4;
-  --tint-warn-bg: rgba(245,158,11,0.16);  --tint-warn-border: rgba(245,158,11,0.35);  --tint-warn-ink: #E3B266;
+  --tint-brand-bg: rgba(41,98,255,0.16); --tint-brand-border: rgba(41,98,255,0.45); --tint-brand-ink: #6699FF;
+  --tint-bull-bg: rgba(8,153,129,0.16);  --tint-bull-border: rgba(8,153,129,0.45);  --tint-bull-ink: #2CC99A;
+  --tint-bear-bg: rgba(242,54,69,0.16);   --tint-bear-border: rgba(242,54,69,0.45);   --tint-bear-ink: #FF6B78;
+  --tint-warn-bg: rgba(255,152,0,0.16);  --tint-warn-border: rgba(255,152,0,0.45);  --tint-warn-ink: #FFB74D;
   /* deck row plan cells: neutral figures, a quiet tint on the label only */
-  --plan-num: #CFD5DF; --plan-in: #85A5E0; --plan-sl: #D9828B; --plan-tp: #72B896;
+  --plan-num: #D1D4DC; --plan-in: #6699FF; --plan-sl: #FF6B78; --plan-tp: #2CC99A;
   /* deck row chips: neutral setup pill, soft sage "triggered", soft amber "proxy" */
-  --chip-bg: rgba(255,255,255,0.05); --chip-ink: #A3ACBC; --chip-border: rgba(255,255,255,0.09);
-  --chip-sage-ink: #78BE9C;  --chip-sage-bg: rgba(120,190,156,0.10);  --chip-sage-border: rgba(120,190,156,0.22);
-  --chip-amber-ink: #D6A354; --chip-amber-bg: rgba(214,163,84,0.10);  --chip-amber-border: rgba(214,163,84,0.24);
+  --chip-bg: #2A2E39; --chip-ink: #9598A1; --chip-border: #363A45;
+  --chip-sage-ink: #2CC99A;  --chip-sage-bg: rgba(8,153,129,0.14);  --chip-sage-border: rgba(8,153,129,0.40);
+  --chip-amber-ink: #FFB74D; --chip-amber-bg: rgba(255,152,0,0.12);  --chip-amber-border: rgba(255,152,0,0.35);
   /* overlays + segmented tracks (were white-alpha / near-black literals) */
   --seg-track: rgba(255,255,255,0.07);
   --scrim: rgba(0,0,0,0.55);
   --hover-wash: rgba(100,116,139,0.16);
-  --on-fill: #0B0F14;          /* text on a solid green / amber / red fill */
-  --clock-alt: #E58FA8;        /* the New York clock (was neon #ff5c8a) */
-  /* GRAPHITE CLEAN LIST (2026-12-03, second pass; read ONLY by the
-     :root[data-theme="graphite"] block at the end of this file, so Daylight
-     never sees them). Translucent amber / green / teal washes went brown on
-     charcoal: a dark chip is ONE neutral surface and the semantic colour
-     lives on its leading dot or glyph alone. */
-  --dk-chip-bg: #20242D; --dk-chip-border: rgba(255,255,255,0.10); --dk-chip-ink: #D6DCE5;
-  --dk-on-bg: #282E3A;   --dk-on-border: rgba(255,255,255,0.28);   --dk-on-ink: #F3F5F8;
-  --dk-dot-amber: #FBBF24; --dk-dot-green: #34D399; --dk-dot-blue: #60A5FA; --dk-dot-red: #F87171;
-  --dk-row: #161920; --dk-row-hover: #1C2029; --dk-row-dim: #12151B; --dk-row-line: rgba(255,255,255,0.07);
-  --dk-grade-bg: #202530; --dk-grade-ink: #93C5FD; --dk-dim-ink: #9BA3B2;
+  --on-fill: #131722;          /* text on a solid green / amber / red fill */
+  --clock-alt: #F48FB1;        /* the New York clock (was neon #ff5c8a) */
+
+  /* TRADINGVIEW HIERARCHY (2026-12-03, owner: "every colour has ONE job").
+     The deck's grade badge is a SOLID fill, the same in both themes, so an
+     A+ and an A read apart from across the room: A+ TradingView green, A
+     royal blue, A- teal-slate (white text clears 4.5:1 on all three); every
+     lower grade is a quiet neutral pill. Sparklines follow the row's own %
+     move (up / down / flat), never one blue. */
+  --grade-on: #FFFFFF;
+  --grade-aplus-bg: #06806C; --grade-a-bg: #2962FF; --grade-aminus-bg: #0E7490;
+  --grade-quiet-bg: #2A2E39; --grade-quiet-ink: #D1D4DC;
+  --aplus-edge: #089981;
+  --card-border: #2A2E39;
+  --spark-up: #26A69A; --spark-down: #FF6B78; --spark-flat: #787B86;
+  --rr-hi: #2CC99A;
 
   /* chart (chart.js CHART_TOKENS reads these; its fallbacks equal them,
      test/chart_tokens.test.js) */
-  --chart-bg: #1F2229;
-  --chart-grid: rgba(255,255,255,0.04);
-  --chart-crosshair: #737C8E;
-  --chart-border: rgba(255,255,255,0.11);
-  --chart-text: #9EA6B5;
-  --chart-up: #10B981;
-  --chart-down: #F43F5E;
-  --chart-vol-up: rgba(16,185,129,0.35);
-  --chart-vol-down: rgba(244,63,94,0.35);
+  --chart-bg: #131722;
+  --chart-grid: #1E222D;
+  --chart-crosshair: #787B86;
+  --chart-border: #2A2E39;
+  --chart-text: #B2B5BE;
+  --chart-up: #089981;
+  --chart-down: #F23645;
+  --chart-vol-up: rgba(8,153,129,0.50);
+  --chart-vol-down: rgba(242,54,69,0.50);
   --chart-vol-spike: rgba(56,189,248,0.85);
-  --chart-accent: #3B82F6;
-  --chart-warn: #F59E0B;
+  --chart-accent: #2962FF;
+  --chart-warn: #FF9800;
   /* indicator lines: distinct, non-neon, calibrated (Tailwind 300/400 steps) */
   --chart-ind-sma10: #CBD5E1;
   --chart-ind-sma20: #FACC15;
@@ -161,33 +178,33 @@
   --chart-ind-mom-slow: #2DD4BF;
   --chart-ind-macd: #60A5FA;
   --chart-ind-macd-signal: #FB923C;
-  --chart-ind-macd-up: rgba(16,185,129,0.7);
-  --chart-ind-macd-down: rgba(244,63,94,0.7);
+  --chart-ind-macd-up: rgba(8,153,129,0.7);
+  --chart-ind-macd-down: rgba(242,54,69,0.7);
   --chart-ind-rsi: #CBD5E1;
   --chart-ind-rsi-signal: #F59E0B;
   --chart-ind-compare: #F472B6;
   /* overlays: plan lines, markers, zones, drawings (chart.js CHART_TOKENS) */
-  --chart-bull-ink: #34D399;
-  --chart-bear-ink: #FB7185;
-  --chart-warn-ink: #FBBF24;
-  --chart-entry: #E2E8F0;
+  --chart-bull-ink: #2CC99A;
+  --chart-bear-ink: #FF6B78;
+  --chart-warn-ink: #FFB74D;
+  --chart-entry: #D1D4DC;
   --chart-trail: #FB923C;
   --chart-zone: #2DD4BF;
-  --chart-neutral: #9EA6B5;
+  --chart-neutral: #9598A1;
   --chart-marker: #A78BFA;
-  --chart-draw: #60A5FA;
+  --chart-draw: #6699FF;
   --chart-alert: #38BDF8;
-  --chart-bull-fill: rgba(16,185,129,0.14);
-  --chart-bear-fill: rgba(244,63,94,0.14);
+  --chart-bull-fill: rgba(8,153,129,0.14);
+  --chart-bear-fill: rgba(242,54,69,0.14);
   --chart-warn-fill: rgba(245,158,11,0.16);
   --chart-zone-fill: rgba(45,212,191,0.12);
   --chart-neutral-fill: rgba(100,116,139,0.10);
-  --chart-accent-fill: rgba(59,130,246,0.14);
+  --chart-accent-fill: rgba(41,98,255,0.14);
   --chart-shade: rgba(148,163,184,0.10);
   --chart-shade-alt: rgba(148,163,184,0.05);
-  --chart-rsi-high: rgba(59,130,246,0.55);
+  --chart-rsi-high: rgba(41,98,255,0.55);
   --chart-rsi-mid: rgba(148,163,184,0.30);
-  --chart-rsi-low: rgba(244,63,94,0.55);
+  --chart-rsi-low: rgba(242,54,69,0.55);
 
   /* ── legacy names, repointed ── */
   --bg: var(--bg-app);
@@ -197,7 +214,7 @@
   --elevated: var(--bg-elevated);
 
   --text: var(--text-primary);
-  --text-2: #CFD5DF;
+  --text-2: #B2B5BE;
   --muted: var(--text-secondary);
   --muted-2: var(--text-muted);
 
@@ -222,7 +239,7 @@
   --ema-8: #F472B6;  --ema-13: #FB923C; --ema-21: #FACC15; --ema-34: #34D399;
   --ema-55: #2DD4BF; --ema-89: #60A5FA; --ema-144: #A78BFA;
 
-  --grade-aplus: var(--bull-ink); --grade-a: var(--brand-hover); --grade-b: var(--warn-ink); --grade-c: #8C98AC;
+  --grade-aplus: var(--bull-ink); --grade-a: var(--brand-hover); --grade-b: var(--warn-ink); --grade-c: #9598A1;
 
   --accent: var(--brand);
   --radius: 18px; --radius-md: 14px; --radius-sm: 10px;
@@ -274,58 +291,63 @@
    twins are darker than their base so text clears AA on paper
    (test/contrast.test.js runs every pair on BOTH themes). ═══ */
 :root[data-theme="daylight"] {
-  --bg-app: #EEF0F4;
-  --bg-panel: #F8F9FB;
-  --bg-card: #F8F9FB;
-  --bg-elevated: #FFFFFF;
-  --bg-sidecar: #FFFFFF;
-  --bg-row-hover: #F1F3F7;
-  --bg-row-selected: #E4EBF8;
+  --bg-app: #F0F3FA;
+  --bg-panel: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #F8FAFD;
+  --bg-sidecar: #F8FAFD;
+  --bg-row-hover: #F0F3FA;
+  --bg-row-selected: #E6ECFA;
 
-  --border-subtle: rgba(15,23,42,0.09);
-  --border-default: rgba(15,23,42,0.14);
-  --border-strong: #2563EB;
-  --focus-glow: rgba(37,99,235,0.22);
+  --border-subtle: rgba(19,23,34,0.08);
+  --border-default: #E0E3EB;
+  --border-strong: #2962FF;
+  --focus-glow: rgba(41,98,255,0.22);
 
-  --text-primary: #1E2430;
-  --text-secondary: #525D6F;
-  --text-muted: #616B7C;      /* darkened from #6E7889 for AA on --bg-app */
-  --text-faint: #6E7889;      /* decorative / large text / non-text only */
+  --text-primary: #131722;
+  --text-secondary: #5D606B;
+  --text-muted: #5D606B;      /* darkened from #6E7889 for AA on --bg-app */
+  --text-faint: #787B86;      /* decorative / large text / non-text only */
 
-  --bull: #157F54;  --bull-ink: #116F48;
-  --bull-pill-bg: rgba(21,127,84,0.10);  --bull-pill-border: rgba(21,127,84,0.30);
-  --bear: #BE3445;  --bear-ink: #B02A3B;
-  --bear-pill-bg: rgba(190,52,69,0.09);  --bear-pill-border: rgba(190,52,69,0.30);
-  --warn-base: #B4690E; --warn-ink: #925408;
-  --warn-pill-bg: rgba(180,105,14,0.10); --warn-pill-border: rgba(180,105,14,0.30);
-  --brand: #2563EB; --brand-hover: #1D55D0;
+  --bull: #089981;  --bull-ink: #067865;
+  --bull-pill-bg: rgba(8,153,129,0.10);  --bull-pill-border: rgba(8,153,129,0.32);
+  --bear: #F23645;  --bear-ink: #CC2234;
+  --bear-pill-bg: rgba(242,54,69,0.08);  --bear-pill-border: rgba(242,54,69,0.32);
+  --warn-base: #E65100; --warn-ink: #A84B05;
+  --warn-pill-bg: rgba(230,81,0,0.08); --warn-pill-border: rgba(230,81,0,0.30);
+  --brand: #2962FF; --brand-hover: #1E53E5;
 
-  --tint-brand-bg: rgba(37,99,235,0.12); --tint-brand-border: rgba(37,99,235,0.35); --tint-brand-ink: #1D55D0;
-  --tint-bull-bg: rgba(21,127,84,0.12);  --tint-bull-border: rgba(21,127,84,0.35);  --tint-bull-ink: #116F48;
-  --tint-bear-bg: rgba(190,52,69,0.11);  --tint-bear-border: rgba(190,52,69,0.35);  --tint-bear-ink: #B02A3B;
-  --tint-warn-bg: rgba(180,105,14,0.12); --tint-warn-border: rgba(180,105,14,0.35); --tint-warn-ink: #925408;
-  --plan-num: #1E2430; --plan-in: #1D55D0; --plan-sl: #B02A3B; --plan-tp: #116F48;
-  --chip-bg: rgba(15,23,42,0.045); --chip-ink: #525D6F; --chip-border: rgba(15,23,42,0.11);
-  --chip-sage-ink: #116F48;  --chip-sage-bg: rgba(21,127,84,0.09);   --chip-sage-border: rgba(21,127,84,0.22);
-  --chip-amber-ink: #925408; --chip-amber-bg: rgba(180,105,14,0.10); --chip-amber-border: rgba(180,105,14,0.24);
+  --tint-brand-bg: rgba(41,98,255,0.10); --tint-brand-border: rgba(41,98,255,0.40); --tint-brand-ink: #1E53E5;
+  --tint-bull-bg: rgba(8,153,129,0.10);  --tint-bull-border: rgba(8,153,129,0.40);  --tint-bull-ink: #067865;
+  --tint-bear-bg: rgba(242,54,69,0.08);  --tint-bear-border: rgba(242,54,69,0.40);  --tint-bear-ink: #CC2234;
+  --tint-warn-bg: rgba(230,81,0,0.08); --tint-warn-border: rgba(230,81,0,0.35); --tint-warn-ink: #A84B05;
+  --plan-num: #131722; --plan-in: #1E53E5; --plan-sl: #CC2234; --plan-tp: #067865;
+  --chip-bg: #F0F3FA; --chip-ink: #5D606B; --chip-border: #E0E3EB;
+  --chip-sage-ink: #067865;  --chip-sage-bg: rgba(8,153,129,0.10);   --chip-sage-border: rgba(8,153,129,0.32);
+  --chip-amber-ink: #A84B05; --chip-amber-bg: rgba(230,81,0,0.08); --chip-amber-border: rgba(230,81,0,0.28);
   --seg-track: rgba(15,23,42,0.06);
-  --scrim: rgba(15,23,42,0.38);
-  --hover-wash: rgba(15,23,42,0.06);
+  --scrim: rgba(19,23,34,0.38);
+  --hover-wash: rgba(19,23,34,0.05);
   --on-fill: #FFFFFF;
-  --clock-alt: #B0305C;
+  --clock-alt: #A8396B;
 
-  --chart-bg: #F8F9FB;
-  --chart-grid: rgba(15,23,42,0.06);
-  --chart-crosshair: #788293;
-  --chart-border: rgba(15,23,42,0.14);
-  --chart-text: #525D6F;
-  --chart-up: #157F54;
-  --chart-down: #BE3445;
-  --chart-vol-up: rgba(21,127,84,0.35);
-  --chart-vol-down: rgba(190,52,69,0.35);
+  --grade-quiet-bg: #E0E3EB; --grade-quiet-ink: #363A45;
+  --card-border: #E0E3EB;
+  --spark-up: #089981; --spark-down: #F23645;
+  --rr-hi: #067865;
+
+  --chart-bg: #FFFFFF;
+  --chart-grid: #F0F3FA;
+  --chart-crosshair: #787B86;
+  --chart-border: #E0E3EB;
+  --chart-text: #131722;
+  --chart-up: #089981;
+  --chart-down: #F23645;
+  --chart-vol-up: rgba(8,153,129,0.50);
+  --chart-vol-down: rgba(242,54,69,0.50);
   --chart-vol-spike: rgba(3,105,161,0.85);
-  --chart-accent: #2563EB;
-  --chart-warn: #B4690E;
+  --chart-accent: #2962FF;
+  --chart-warn: #E65100;
   --chart-ind-sma10: #475569;
   --chart-ind-sma20: #A16207;
   --chart-ind-sma43: #7C3AED;
@@ -343,44 +365,44 @@
   --chart-ind-mom-slow: #0F766E;
   --chart-ind-macd: #2563EB;
   --chart-ind-macd-signal: #C2540A;
-  --chart-ind-macd-up: rgba(21,127,84,0.7);
-  --chart-ind-macd-down: rgba(190,52,69,0.7);
+  --chart-ind-macd-up: rgba(8,153,129,0.7);
+  --chart-ind-macd-down: rgba(242,54,69,0.7);
   --chart-ind-rsi: #475569;
   --chart-ind-rsi-signal: #B4690E;
   --chart-ind-compare: #BE185D;
-  --chart-bull-ink: #116F48;
-  --chart-bear-ink: #B02A3B;
-  --chart-warn-ink: #925408;
-  --chart-entry: #1E2430;
+  --chart-bull-ink: #067865;
+  --chart-bear-ink: #CC2234;
+  --chart-warn-ink: #A84B05;
+  --chart-entry: #131722;
   --chart-trail: #C2540A;
   --chart-zone: #0F766E;
-  --chart-neutral: #525D6F;
+  --chart-neutral: #5D606B;
   --chart-marker: #7C3AED;
-  --chart-draw: #2563EB;
+  --chart-draw: #2962FF;
   --chart-alert: #0369A1;
-  --chart-bull-fill: rgba(21,127,84,0.12);
-  --chart-bear-fill: rgba(190,52,69,0.12);
+  --chart-bull-fill: rgba(8,153,129,0.12);
+  --chart-bear-fill: rgba(242,54,69,0.10);
   --chart-warn-fill: rgba(180,105,14,0.14);
   --chart-zone-fill: rgba(15,118,110,0.10);
   --chart-neutral-fill: rgba(82,93,111,0.10);
-  --chart-accent-fill: rgba(37,99,235,0.12);
+  --chart-accent-fill: rgba(41,98,255,0.10);
   --chart-shade: rgba(15,23,42,0.06);
   --chart-shade-alt: rgba(15,23,42,0.03);
-  --chart-rsi-high: rgba(37,99,235,0.55);
+  --chart-rsi-high: rgba(41,98,255,0.55);
   --chart-rsi-mid: rgba(82,93,111,0.30);
-  --chart-rsi-low: rgba(190,52,69,0.55);
+  --chart-rsi-low: rgba(242,54,69,0.55);
 
-  --text-2: #2F3848;
+  --text-2: #363A45;
   --border-2: rgba(15,23,42,0.22);
   --fill: rgba(15,23,42,0.055);
   --fill-2: rgba(15,23,42,0.035);
-  --blue-soft: rgba(37,99,235,0.10);
+  --blue-soft: rgba(41,98,255,0.08);
   --teal: #0F766E;
   --purple: #7C3AED;
   --purple-ink: #6D36D0;
   --ema-8: #BE185D;  --ema-13: #C2540A; --ema-21: #A16207; --ema-34: #157F54;
   --ema-55: #0F766E; --ema-89: #2563EB; --ema-144: #7C3AED;
-  --grade-c: #5F697A;
+  --grade-c: #5D606B;
 
   --shadow: 0 1px 1px rgba(15,23,42,0.04), 0 4px 14px rgba(15,23,42,0.06),
             0 0 0 1px var(--border-subtle);
@@ -3120,104 +3142,92 @@ body.has-site-tabs #gbs-update-nudge { bottom: calc(76px + env(safe-area-inset-b
 .theme-toggle-solo { margin-left: auto; }
 .topbar > .sysdot-solo + .theme-toggle-solo, .topbar > .theme-toggle-solo + .sysdot-solo { margin-left: 8px; }
 @media (max-width: 560px) { .theme-toggle { width: 30px; height: 30px; } }
-/* Daylight: sparklines are drawn with a dark-theme blue attribute */
-:root[data-theme="daylight"] .row-spark polyline { stroke: var(--brand); }
 
-/* ═══ GRAPHITE CLEAN LIST (2026-12-03, owner: dark mode was still muddy).
-   Everything below is scoped to :root[data-theme="graphite"]; Daylight (the
-   default since this pass) matches none of it and is untouched.
-   1. CHIPS: one neutral charcoal surface; colour only on a leading dot (added
-      here as ::before) or on the chip's own leading glyph (::first-letter).
-   2. "ON" pills: a neutral elevated surface, no colour wash.
-   3. DECK ROWS: one hairline list (no gaps, no per-row shadow), a compact
-      neutral grade badge instead of the full-height tinted slab.
-   4. DIMMED ROWS: full opacity on a recessed row with secondary text; whole-
-      element opacity blurred light text into the card. ═══ */
-html[data-theme="graphite"] { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+/* ═══ TRADINGVIEW HIERARCHY (2026-12-03, owner): every colour has ONE job.
+   Both themes, token-driven (rules never branch on the theme).
+   1. GRADE BADGE: a solid 44x32 badge -- A+ green, A blue, A- teal-slate,
+      everything else a quiet neutral pill; an A+ card carries a 3px green
+      edge. The grade tabs carry the same key as a dot.
+   2. CARDS: spaced cards (6px gap, 10px radius, 1px border), no shadow.
+   3. CHIPS: setup / sector / proxy / structure / bot-cell / HELD / cap are
+      one neutral chip; only "Triggered recently" (green) and the risk
+      warnings (red) carry colour.
+   4. PLAN: IN / SL / TP1 are small tinted label pills; the prices neutral.
+      An R:R of 2.5R or more reads green and bold.
+   5. SPARKLINE: green up, red down, grey flat (app.js sets the class off the
+      row's own % change). ═══ */
 
-/* ── 1. chips ── */
-:root[data-theme="graphite"] :is(.rbadge, .pm-conf, .row-held, .badge.mcap, .badge.mcap-small, .badge.mcap-hot,
-    .badge.sector, .fpill, .scan-fresh, .seg-count, .sysdot[data-level], .row-group-n) {
-  background: var(--dk-chip-bg); border: 1px solid var(--dk-chip-border); color: var(--dk-chip-ink);
-  box-shadow: none; outline: 0;
-}
-:root[data-theme="graphite"] .fpill:hover { background: var(--dk-on-bg); }
-/* the leading dot, for chips with no glyph of their own */
-:root[data-theme="graphite"] :is(.rbadge.wk, .rbadge.proxywarn, .rbadge.hiconv, .row-held,
-    .badge.mcap-small, .badge.mcap-hot, .fpill.g)::before {
-  content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
-  margin-right: 5px; vertical-align: 0.06em; background: var(--dk-dot-amber);
-}
-:root[data-theme="graphite"] :is(.rbadge.hiconv, .row-held)::before { background: var(--dk-dot-blue); }
-:root[data-theme="graphite"] .badge.mcap-hot::before { background: var(--dk-dot-red); }
-:root[data-theme="graphite"] .fpill.g::before { background: var(--dk-dot-green); margin-right: 0; }
-/* chips that lead with a glyph: tint the glyph, not the chip. (::first-letter
-   needs a block container, so the two inline-flex pills become inline-block
-   here; a browser that skips it just shows a neutral glyph.) */
-:root[data-theme="graphite"] :is(.fpill.o, .fpill.t, .vkf-long, .vkf-short) { display: inline-block; }
-:root[data-theme="graphite"] #deck-pills :is(.fpill.o, .fpill.t) { display: inline-block; }
-:root[data-theme="graphite"] :is(.fpill.o, .fpill.t, .vkf-long, .vkf-short) b { margin-left: 4px; }
-:root[data-theme="graphite"] :is(.pm-conf, .fpill.o, .scan-fresh.warn)::first-letter { color: var(--dk-dot-amber); }
-:root[data-theme="graphite"] .fpill.t::first-letter { color: var(--dk-dot-blue); }
-:root[data-theme="graphite"] .rbadge.fundwarn::first-letter { color: var(--dk-dot-red); }
-:root[data-theme="graphite"] .vkf-long::first-letter { color: var(--dk-dot-green); }
-:root[data-theme="graphite"] .vkf-short::first-letter { color: var(--dk-dot-red); }
-/* the status lamp: the dot keeps its colour, the pill does not */
-:root[data-theme="graphite"] .sysdot[data-level="green"] .sysdot-lamp { color: var(--dk-dot-green); }
-:root[data-theme="graphite"] .sysdot[data-level="amber"] .sysdot-lamp { color: var(--dk-dot-amber); }
-:root[data-theme="graphite"] .sysdot[data-level="red"] .sysdot-lamp { color: var(--dk-dot-red); }
-
-/* ── 2. "on" filter pills ── */
-:root[data-theme="graphite"] :is(.vkf-chip.is-active, .fpill.is-active, .seg-btn.is-active .seg-count) {
-  background: var(--dk-on-bg); border: 1px solid var(--dk-on-border); color: var(--dk-on-ink);
-  box-shadow: none; outline: 0;
-}
-:root[data-theme="graphite"] .vkf-chip.is-active b { color: inherit; }
-/* a quality dot keeps its own colour when its chip is on... */
-:root[data-theme="graphite"] .vkf-chip.q-green.is-active::before { background: var(--dk-dot-green); }
-:root[data-theme="graphite"] .vkf-chip.q-amber.is-active::before { background: var(--dk-dot-amber); }
-:root[data-theme="graphite"] .vkf-chip.q-red.is-active::before { background: var(--dk-dot-red); }
-/* ...and an "on" chip with no dot or glyph of its own (All, Bot cells) gets one */
-:root[data-theme="graphite"] .vkf-chip.is-active:not(.q-green, .q-amber, .q-red, .vkf-long, .vkf-short, .vkf-recent)::before {
-  content: ""; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--dk-dot-blue);
-}
-
-/* ── 3. the deck as one hairline list ── */
-:root[data-theme="graphite"] #results.rows,
-:root[data-theme="graphite"] body.density-compact #results.rows { gap: 0; }
-:root[data-theme="graphite"] #results .row-wrap {
-  background: var(--dk-row); border-radius: 0; box-shadow: none;
-  border-bottom: 1px solid var(--dk-row-line);
-}
-:root[data-theme="graphite"] #results .row-wrap > .row:hover { background: var(--dk-row-hover); }
-:root[data-theme="graphite"] #results .row-wrap.open { background: var(--dk-row-hover); box-shadow: none; }
-:root[data-theme="graphite"] #results .row-group { margin-top: 14px; border-radius: 10px 10px 0 0; }
-:root[data-theme="graphite"] #results .row-group:first-child { margin-top: 0; }
-:root[data-theme="graphite"] #results .row-wrap:first-child { border-radius: 10px 10px 0 0; }
-:root[data-theme="graphite"] #results .row-wrap:is(:last-child, :has(+ .row-group)) {
-  border-radius: 0 0 10px 10px; border-bottom: 0;
-}
-:root[data-theme="graphite"] #results .row-wrap:only-child { border-radius: 10px; }
-/* the grade: a compact neutral badge, centred in its column */
+/* ── 1. grade badge ── */
+#results .row-wrap[data-grade] { --grade-bg: var(--grade-quiet-bg); --grade-fg: var(--grade-quiet-ink); }
+#results .row-wrap[data-grade="A+"] { --grade-bg: var(--grade-aplus-bg); --grade-fg: var(--grade-on); }
+#results .row-wrap[data-grade="A"]  { --grade-bg: var(--grade-a-bg);     --grade-fg: var(--grade-on); }
+#results .row-wrap[data-grade="A-"] { --grade-bg: var(--grade-aminus-bg); --grade-fg: var(--grade-on); }
 @media (min-width: 681px) {
-  :root[data-theme="graphite"] #results .row-grade,
-  :root[data-theme="graphite"] #results .row-wrap:hover .row-grade {
-    align-self: center; justify-self: center; min-width: 38px; height: 28px; padding: 0 8px;
-    background: var(--dk-grade-bg); border: 1px solid var(--dk-chip-border); border-radius: 8px;
-    color: var(--dk-grade-ink);
+  #results .row-wrap[data-grade] .row-grade,
+  #results .row-wrap[data-grade]:hover .row-grade {
+    align-self: center; justify-self: center; min-width: 44px; height: 32px; padding: 0 8px;
+    border: 0; border-radius: 8px; background: var(--grade-bg); color: var(--grade-fg);
+    font: 800 14px/1 var(--sans); letter-spacing: 0.01em; text-align: center;
   }
 }
 @media (max-width: 680px) {
-  /* the phone's 4px colour edge goes; the grade letters by the score stay */
-  :root[data-theme="graphite"] #results .row-wrap:not(.sp-row) .row-grade { background: transparent; }
-  :root[data-theme="graphite"] #results .row-wrap:not(.sp-row) .rk-grade { color: var(--dk-grade-ink); }
+  /* the phone's 4px edge takes the badge colour; the letters ride the score */
+  #results .row-wrap[data-grade]:not(.sp-row) .row-grade { background: var(--grade-bg); }
+}
+#results .row-wrap[data-grade="A+"] { position: relative; }
+#results .row-wrap[data-grade="A+"]::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; z-index: 1;
+  background: var(--aplus-edge); pointer-events: none;
+}
+/* the grade tabs: A+ = a green dot, A = a blue dot, the count tinted to match */
+.seg-btn[data-tab="aplus"]::before, .seg-btn[data-tab="a"]::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  background: var(--grade-aplus-bg);
+}
+.seg-btn[data-tab="a"]::before { background: var(--grade-a-bg); }
+.seg-btn[data-tab="aplus"].is-active .seg-count {
+  background: var(--tint-bull-bg); border-color: var(--tint-bull-border); color: var(--tint-bull-ink);
+}
+.seg-btn[data-tab="a"].is-active .seg-count {
+  background: var(--tint-brand-bg); border-color: var(--tint-brand-border); color: var(--tint-brand-ink);
+}
+.seg-btn[data-tab="watch"].is-active .seg-count {
+  background: var(--chip-bg); border-color: var(--chip-border); color: var(--text-secondary);
 }
 
-/* ── 4. dimmed rows: recessed and secondary, never translucent ── */
-:root[data-theme="graphite"] #results .row-wrap:is(.row-dim, .row-capdim) { opacity: 1; background: var(--dk-row-dim); }
-:root[data-theme="graphite"] #results .row-wrap:is(.row-dim, .row-capdim):not(:hover, .open)
-    :is(.tkr, .rprice, .cname, .rk-score, .rk-rr, .rp-v) { color: var(--dk-dim-ink); }
-/* the same chip rule on the lens pages' summary strip and the journal's flip tag */
-:root[data-theme="graphite"] :is(.conf-banner, .jr-flip) {
-  background: var(--dk-chip-bg); border: 1px solid var(--dk-chip-border); color: var(--dk-chip-ink); box-shadow: none;
+/* ── 2. spaced cards ── */
+#results.rows, body.density-compact #results.rows { gap: 6px; }
+#results .row-wrap {
+  background: var(--bg-card); border: 1px solid var(--card-border); border-radius: 10px; box-shadow: none;
 }
+@media (hover: hover) { #results .row-wrap > .row:hover { background: var(--bg-row-hover); } }
+#results .row-wrap.open { box-shadow: none; border-color: var(--border-default); }
+#results .row-group { margin-top: 10px; }
+#results .row-group:first-child { margin-top: 0; }
+
+/* ── 3. one neutral chip; colour only for a real signal ── */
+:is(.rbadge.trig, .rbadge.wk, .rbadge.struct, .rbadge.hiconv, .rbadge.proxywarn,
+    .badge.sector, .badge.mcap, .badge.mcap-small, .badge.mcap-hot, .row-held, .row-secfull, .chip.info) {
+  color: var(--chip-ink); background: var(--chip-bg); border: 1px solid var(--chip-border);
+}
+.rbadge.fresh { color: var(--chip-sage-ink); background: var(--chip-sage-bg); border-color: var(--chip-sage-border); }
+.rbadge.fresh::first-letter { color: var(--bull); }
+
+/* ── 4. plan labels + R:R ── */
+@media (min-width: 1100px) {
+  #results .row-plan { font-size: 13px; gap: 0 6px; }
+  #results .rp-k {
+    font: 700 10.5px/1 var(--sans); letter-spacing: .04em; padding: 3px 6px; border-radius: 5px;
+    border: 1px solid transparent; justify-self: end;
+  }
+  #results .rp-k:has(+ .rp-in) { color: var(--plan-in); background: var(--tint-brand-bg); border-color: var(--tint-brand-border); }
+  #results .rp-k:has(+ .rp-sl) { color: var(--plan-sl); background: var(--tint-bear-bg); border-color: var(--tint-bear-border); }
+  #results .rp-k:has(+ .rp-tp) { color: var(--plan-tp); background: var(--tint-bull-bg); border-color: var(--tint-bull-border); }
+  #results .rp-v { color: var(--plan-num); font-weight: 600; }
+}
+.rk-rr.hi { color: var(--rr-hi); font-weight: 700; }
+
+/* ── 5. directional sparklines ── */
+.row-spark { color: var(--spark-flat); }
+.row-spark.spark-up { color: var(--spark-up); }
+.row-spark.spark-down { color: var(--spark-down); }

@@ -73,8 +73,8 @@ window.ChartIndicators = (() => {
       const on = isFinite(bbU[i]) && bbU[i] < kcU[i] && bbL[i] > kcL[i];
       if (prevOn !== null && on !== prevOn)
         markers.push(on
-          ? { time: t(i), position: "belowBar", color: "#FB7185", shape: "circle", size: 1 }
-          : { time: t(i), position: "belowBar", color: "#34D399", shape: "arrowUp", size: 1, text: "fire" });
+          ? { time: t(i), position: "belowBar", color: "#FF6B78", shape: "circle", size: 1 }
+          : { time: t(i), position: "belowBar", color: "#2CC99A", shape: "arrowUp", size: 1, text: "fire" });
       prevOn = on;
     }
     return { lineData, hist, markers };
@@ -389,7 +389,7 @@ window.ChartIndicators = (() => {
       macd: at(m.line), macdSignal: at(m.signal),
       macdHist: bars.map((b, i) => (isFinite(m.hist[i])
         ? { time: b.time, value: m.hist[i],
-            color: m.hist[i] >= 0 ? "rgba(16,185,129,0.7)" : "rgba(244,63,94,0.7)" } : { time: b.time })),
+            color: m.hist[i] >= 0 ? "rgba(8,153,129,0.7)" : "rgba(242,54,69,0.7)" } : { time: b.time })),
       rsi: at(rsi),
       // RSI+ draws the RSI and its MA together with a fill between them; the
       // MA is an SMA(14) of the RSI by default (maType "SMA"), the Python's

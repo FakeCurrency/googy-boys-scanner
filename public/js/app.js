@@ -26,7 +26,6 @@
   const AUTO_REFRESH_S = 5 * 60;           // auto-refresh interval in seconds
   const DEBUG_KEY      = "gbs:debug";
 
-  const COLOR = { green: "#34D399", blue: "#60A5FA", red: "#FB7185" };
   const EMA_COLOR = {
     8: "#F472B6", 13: "#FB923C", 21: "#FACC15", 34: "#34D399",
     55: "#2DD4BF", 89: "#60A5FA", 144: "#A78BFA",
@@ -1103,6 +1102,16 @@
     return null;
   }
 
+  // Directional sparkline (TradingView pass, 2026-12-03): the line takes the
+  // row's own % move as shown (one decimal): up green, down red, 0.0% grey.
+  // CSS owns the colours (.row-spark.spark-up / .spark-down, currentColor).
+  const RR_HI = 2.5;
+  function sparkTone(dp) {
+    if (!dp || !isFinite(dp.v)) return "spark-flat";
+    const v = Math.round(dp.v * 10) / 10;
+    return v > 0 ? "spark-up" : v < 0 ? "spark-down" : "spark-flat";
+  }
+
   function rowChips(r, extras) {
     const all = [...vkBadges(r), ...extras].filter(Boolean);
     const isWarn = (h) => /fundwarn|proxywarn|chip warn/.test(h);
@@ -1399,7 +1408,8 @@
       ? `<span class="badge ${mcapCls || "mcap"}${capOld ? " mcap-old" : ""}" title="Market cap${capOld ? ` · cap as of ${esc(capOld.date)} (${capOld.days} days old)` : ""}">${mcapTxt}</span>`
       : "";
     const rrStar = r.target_2r ? "*" : "";
-    const rrCls = r.low_rr ? "low" : "";
+    // TradingView pass (2026-12-03): a 2.5R-or-better plan reads green + bold.
+    const rrCls = r.low_rr ? "low" : (r.rr != null && r.rr >= RR_HI) ? "hi" : "";
 
     // Day change (backlog #7): the price block shows today's % beneath the
     // price. Scan-provided fields win when the publisher ships them; until
@@ -1431,7 +1441,7 @@
     // no group headers. So a phone row also PRINTS its grade, small, over the
     // score (.rk-grade; hidden on a PC, where the grade block says it).
     const heldGrade = r.grade_raw && r.grade !== r.grade_raw;
-    return `<div class="row-wrap${dimCls}${capCls}${enter}" data-sym="${esc(r.symbol)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(r.symbol)} ${esc(r.grade)} ${isShort ? "short" : "long"} — Enter for details" style="--grade-color:${GRADE_VAR[r.grade] || "var(--grade-c)"}${enter ? `;--row-i:${stagger}` : ""}">
+    return `<div class="row-wrap${dimCls}${capCls}${enter}" data-sym="${esc(r.symbol)}" data-grade="${esc(r.grade)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(r.symbol)} ${esc(r.grade)} ${isShort ? "short" : "long"} — Enter for details" style="--grade-color:${GRADE_VAR[r.grade] || "var(--grade-c)"}${enter ? `;--row-i:${stagger}` : ""}">
      <div class="row">
       <div class="row-grade">${esc(r.grade)}${r.grade_raw && r.grade !== r.grade_raw ? `<span class="rg-held" title="Displayed grade is HELD by hysteresis (smoothing) — the grade this scan actually earned is ${esc(r.grade_raw)}, and the bot buys grade_raw, not the badge.">°</span>` : ""}</div>
       <div class="row-main">
@@ -1449,8 +1459,8 @@
         ${dayHTML}
       </div>
       <div class="row-right">
-        <a class="row-spark" href="${chartHref}" title="Open chart">
-          ${spark(r.spark, 64, 28, COLOR[r.trend] || COLOR.blue)}
+        <a class="row-spark ${sparkTone(dp)}" href="${chartHref}" title="Open chart">
+          ${spark(r.spark, 64, 28, "currentColor")}
         </a>
         <div class="row-kpis">
           <span class="rk-grade">${esc(r.grade)}</span>
