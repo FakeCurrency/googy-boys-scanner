@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-02T22:21:09+00:00",
+  "generated_at": "2026-12-03T07:56:24+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-02",
+  "last_closed_bar": "2026-12-03",
   "report_only": true,
   "regime": {
     "index": "^AXJO",
     "label": "ASX 200",
-    "close": 9066.1,
-    "sma200": 8829.2,
+    "close": 9121.6,
+    "sma200": 8829.68,
     "above_200": true,
-    "vs_200_pct": 2.7,
-    "as_of": "2026-12-02"
+    "vs_200_pct": 3.3,
+    "as_of": "2026-12-03"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -51,44 +51,46 @@
   },
   "summary": {
     "universe": 2062,
-    "downloaded": 1843,
-    "screened": 1769,
+    "downloaded": 1848,
+    "screened": 1770,
     "skipped": {
-      "short history": 73,
-      "stale frame": 1
+      "short history": 76,
+      "stale frame": 2
     },
     "counts": {
       "IGNITING": 0,
       "RUNNING": 0,
       "CLOSED": 0,
-      "COILED": 8,
+      "COILED": 6,
       "provisional": 0,
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-02",
-      "raw_last": "2026-12-02",
-      "expected_completed": "2026-12-02",
-      "lagging": 360,
-      "screened": 1842,
+      "completed_last": "2026-12-03",
+      "raw_last": "2026-12-03",
+      "expected_completed": "2026-12-03",
+      "lagging": 390,
+      "screened": 1846,
       "completed_dist": {
-        "2026-12-02": 1482,
-        "2026-12-01": 357,
-        "2026-11-30": 3,
-        "2026-11-12": 1
+        "2026-12-03": 1456,
+        "2026-12-02": 389,
+        "2026-11-30": 1,
+        "2026-11-12": 1,
+        "2026-11-03": 1
       },
       "raw_dist": {
-        "2026-12-02": 1482,
-        "2026-12-01": 357,
-        "2026-11-30": 3,
-        "2026-11-12": 1
+        "2026-12-03": 1456,
+        "2026-12-02": 389,
+        "2026-11-30": 1,
+        "2026-11-12": 1,
+        "2026-11-03": 1
       },
-      "rows_lagging": 2
+      "rows_lagging": 0
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1483
+        "yahoo": 1848
       },
       "dead": {},
       "errors": {},
@@ -103,18 +105,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1483,
-      "reused": 360,
-      "merged": 1843,
+      "fresh": 1848,
+      "reused": 0,
+      "merged": 1848,
       "universe": 2062,
-      "stale_dropped": 1,
+      "stale_dropped": 0,
       "refused": 0
     },
     "mcap": {
-      "rows": 8,
-      "have": 8
+      "rows": 6,
+      "have": 6
     },
-    "elapsed_s": 436.2
+    "elapsed_s": 259.1
   },
   "results": [
     {
@@ -124,22 +126,22 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 6.32,
+        "ribbon_pct": 6.18,
         "atr_pctl": 0.2,
         "vol_pctl": 2.2,
         "drawdown_pct": 73.4,
         "coiled": true,
-        "coiled_bars": 48,
-        "last_coiled": "2026-12-02"
+        "coiled_bars": 49,
+        "last_coiled": "2026-12-03"
       },
       "base": {
-        "high": 0.70249999,
+        "high": 0.69499999,
         "low": 0.64999998,
         "bars": 60
       },
       "breakout_level": 0.69499999,
       "provisional": false,
-      "last_bar": "2026-12-02",
+      "last_bar": "2026-12-03",
       "price": 0.64999998,
       "mcap": 390770656.0,
       "mcap_asof": "2026-11-29",
@@ -152,53 +154,25 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 4.09,
-        "atr_pctl": 5.2,
-        "vol_pctl": 8.3,
-        "drawdown_pct": 68.4,
+        "ribbon_pct": 3.65,
+        "atr_pctl": 6.2,
+        "vol_pctl": 12.7,
+        "drawdown_pct": 68.9,
         "coiled": true,
-        "coiled_bars": 23,
-        "last_coiled": "2026-12-02"
+        "coiled_bars": 24,
+        "last_coiled": "2026-12-03"
       },
       "base": {
         "high": 5.30000019,
         "low": 4.09000015,
         "bars": 60
       },
-      "breakout_level": 5.30000019,
+      "breakout_level": 5.09000015,
       "provisional": false,
-      "last_bar": "2026-12-02",
-      "price": 4.30000019,
+      "last_bar": "2026-12-03",
+      "price": 4.23000002,
       "mcap": 194682336.0,
       "mcap_asof": "2026-11-30",
-      "mcap_src": "cache"
-    },
-    {
-      "symbol": "STX",
-      "name": "Strike Energy Limited",
-      "yf": "STX.AX",
-      "source": "cache",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 7.0,
-        "atr_pctl": 15.3,
-        "vol_pctl": 28.0,
-        "drawdown_pct": 78.2,
-        "coiled": true,
-        "coiled_bars": 23,
-        "last_coiled": "2026-12-01"
-      },
-      "base": {
-        "high": 0.12,
-        "low": 0.094,
-        "bars": 60
-      },
-      "breakout_level": 0.12,
-      "provisional": false,
-      "last_bar": "2026-12-01",
-      "price": 0.11,
-      "mcap": 378655712.0,
-      "mcap_asof": "2026-11-29",
       "mcap_src": "cache"
     },
     {
@@ -208,23 +182,23 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 9.03,
-        "atr_pctl": 19.8,
-        "vol_pctl": 19.6,
-        "drawdown_pct": 56.5,
+        "ribbon_pct": 8.67,
+        "atr_pctl": 23.8,
+        "vol_pctl": 34.1,
+        "drawdown_pct": 57.4,
         "coiled": true,
-        "coiled_bars": 10,
-        "last_coiled": "2026-12-02"
+        "coiled_bars": 11,
+        "last_coiled": "2026-12-03"
       },
       "base": {
         "high": 0.115,
         "low": 0.091,
         "bars": 60
       },
-      "breakout_level": 0.115,
+      "breakout_level": 0.11,
       "provisional": false,
-      "last_bar": "2026-12-02",
-      "price": 0.1,
+      "last_bar": "2026-12-03",
+      "price": 0.098,
       "mcap": 178373552.0,
       "mcap_asof": "2026-12-02",
       "mcap_src": "cache"
@@ -233,16 +207,16 @@
       "symbol": "TLX",
       "name": "Telix Pharmaceuticals Limited",
       "yf": "TLX.AX",
-      "source": "cache",
+      "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 8.47,
-        "atr_pctl": 13.5,
-        "vol_pctl": 20.6,
-        "drawdown_pct": 57.1,
+        "ribbon_pct": 7.23,
+        "atr_pctl": 11.3,
+        "vol_pctl": 18.3,
+        "drawdown_pct": 55.6,
         "coiled": true,
-        "coiled_bars": 3,
-        "last_coiled": "2026-12-01"
+        "coiled_bars": 5,
+        "last_coiled": "2026-12-03"
       },
       "base": {
         "high": 18.21999931,
@@ -251,39 +225,39 @@
       },
       "breakout_level": 18.21999931,
       "provisional": false,
-      "last_bar": "2026-12-01",
-      "price": 13.71000004,
-      "mcap": 4576878080.0,
-      "mcap_asof": "2026-11-30",
-      "mcap_src": "previous"
+      "last_bar": "2026-12-03",
+      "price": 14.19999981,
+      "mcap": 4827573248.0,
+      "mcap_asof": "2026-12-03",
+      "mcap_src": "cache"
     },
     {
-      "symbol": "AMA",
-      "name": "Ama Group Limited",
-      "yf": "AMA.AX",
+      "symbol": "STX",
+      "name": "Strike Energy Limited",
+      "yf": "STX.AX",
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 14.15,
-        "atr_pctl": 10.5,
-        "vol_pctl": 32.1,
-        "drawdown_pct": 59.2,
+        "ribbon_pct": 6.83,
+        "atr_pctl": 35.5,
+        "vol_pctl": 24.2,
+        "drawdown_pct": 80.2,
         "coiled": false,
         "coiled_bars": 0,
-        "last_coiled": "2026-11-19"
+        "last_coiled": "2026-12-02"
       },
       "base": {
-        "high": 0.59500003,
-        "low": 0.41499999,
+        "high": 0.12,
+        "low": 0.094,
         "bars": 60
       },
-      "breakout_level": 0.59500003,
+      "breakout_level": 0.12,
       "provisional": false,
-      "last_bar": "2026-12-02",
-      "price": 0.44499999,
-      "mcap": 208873200.0,
-      "mcap_asof": "2026-12-02",
-      "mcap_src": "previous"
+      "last_bar": "2026-12-03",
+      "price": 0.1,
+      "mcap": 378655712.0,
+      "mcap_asof": "2026-11-29",
+      "mcap_src": "cache"
     },
     {
       "symbol": "PNV",
@@ -292,53 +266,25 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 16.54,
-        "atr_pctl": 22.4,
-        "vol_pctl": 21.6,
-        "drawdown_pct": 69.4,
+        "ribbon_pct": 15.36,
+        "atr_pctl": 23.2,
+        "vol_pctl": 24.6,
+        "drawdown_pct": 68.2,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-11-20"
       },
       "base": {
-        "high": 1.0625,
+        "high": 1.04999995,
         "low": 0.75999999,
         "bars": 60
       },
-      "breakout_level": 1.04999995,
+      "breakout_level": 1.0,
       "provisional": false,
-      "last_bar": "2026-12-02",
-      "price": 0.85000002,
+      "last_bar": "2026-12-03",
+      "price": 0.88499999,
       "mcap": 549219392.0,
       "mcap_asof": "2026-11-29",
-      "mcap_src": "previous"
-    },
-    {
-      "symbol": "NTU",
-      "name": "Northern Minerals Limited",
-      "yf": "NTU.AX",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 26.0,
-        "atr_pctl": 27.6,
-        "vol_pctl": 39.7,
-        "drawdown_pct": 76.8,
-        "coiled": false,
-        "coiled_bars": 0,
-        "last_coiled": "2026-11-19"
-      },
-      "base": {
-        "high": 0.027,
-        "low": 0.0185,
-        "bars": 60
-      },
-      "breakout_level": 0.027,
-      "provisional": false,
-      "last_bar": "2026-12-02",
-      "price": 0.019,
-      "mcap": 190970144.0,
-      "mcap_asof": "2026-12-02",
       "mcap_src": "previous"
     }
   ],
