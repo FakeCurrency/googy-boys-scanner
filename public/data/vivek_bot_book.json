@@ -13,7 +13,7 @@
       "entry_type": "reclaim",
       "timeframe": "3D",
       "entry": 13.67000008,
-      "stop": 13.67000008,
+      "stop": 14.54730805,
       "tp1": 14.54730805,
       "tp2": 15.88599822,
       "tp3": 17.16973447,
@@ -29,24 +29,30 @@
       "opened_at": "2026-09-22T01:09:59+00:00",
       "status": "open",
       "tp1_hit": true,
-      "tp2_hit": false,
+      "tp2_hit": true,
       "tp3_hit": false,
-      "booked_pct": 0.25,
-      "realized_r": 0.1533,
-      "gross_r": 0.1609,
-      "cost_r": 0.0076,
+      "booked_pct": 0.75,
+      "realized_r": 0.9651,
+      "gross_r": 0.9738,
+      "cost_r": 0.0087,
       "exits": [
         {
           "reason": "tp1",
           "price": 14.54730805,
           "pct": 0.25,
           "date": "2026-10-09"
+        },
+        {
+          "reason": "tp2",
+          "price": 15.88599822,
+          "pct": 0.5,
+          "date": "2026-12-04"
         }
       ],
       "mae": 13.65999985,
-      "mfe": 15.89999962,
+      "mfe": 15.90499973,
       "mae_r": -0.007,
-      "mfe_r": 1.636,
+      "mfe_r": 1.64,
       "entry_type_label": "Close back above the 200 SMA after rejection",
       "units": 185.73551208,
       "notional": 2500.0,
@@ -62,7 +68,7 @@
       "level_tf": "3d",
       "signal_entry": 13.46000004,
       "fill_slip_bps": 156.0,
-      "last_mark": 15.85999966,
+      "last_mark": 15.90499973,
       "day_marks": {
         "2026-11-24": 15.19999981,
         "2026-11-25": 15.34000015,
@@ -74,8 +80,8 @@
         "2026-12-03": 15.46000004,
         "2026-12-04": 15.61999989
       },
-      "unreal_r": 1.205,
-      "unreal_usd": 258.07,
+      "unreal_r": 0.41,
+      "unreal_usd": 87.79,
       "review_before": [],
       "notional_before": 5000.0,
       "units_before": 371.47102416,
@@ -95,7 +101,8 @@
         "r": 1.072,
         "booked": 0.1533,
         "tp1_hit": true
-      }
+      },
+      "stale_pinged": "2026-12-04"
     },
     {
       "id": "ORG:long:3D:2026-09-29",
@@ -151,9 +158,9 @@
         }
       ],
       "mae": 10.82999992,
-      "mfe": 12.80000019,
+      "mfe": 12.82499981,
       "mae_r": -0.096,
-      "mfe_r": 4.654,
+      "mfe_r": 4.714,
       "entry_type_label": "Close back above the 200 SMA after rejection",
       "units": 228.31050624,
       "notional": 2500.0,
@@ -169,7 +176,7 @@
       "level_tf": "3d",
       "signal_entry": 10.94999981,
       "fill_slip_bps": -73.1,
-      "last_mark": 12.77499962,
+      "last_mark": 12.82499981,
       "day_marks": {
         "2026-11-24": 12.40999985,
         "2026-11-25": 12.47999954,
@@ -181,8 +188,8 @@
         "2026-12-03": 12.75,
         "2026-12-04": 12.63000011
       },
-      "unreal_r": 0.459,
-      "unreal_usd": 51.88,
+      "unreal_r": 0.471,
+      "unreal_usd": 53.25,
       "last_mark_day": "2026-12-04",
       "stale_pinged": "2026-12-04",
       "d14": {
@@ -269,7 +276,7 @@
       "level_tf": "weekly",
       "signal_entry": 57.90999985,
       "fill_slip_bps": 43.2,
-      "last_mark": 69.13999939,
+      "last_mark": 69.16000366,
       "day_marks": {
         "2026-11-24": 65.16999817,
         "2026-11-25": 67.41999817,
@@ -281,8 +288,8 @@
         "2026-12-03": 68.43000031,
         "2026-12-04": 68.76000214
       },
-      "unreal_r": 0.935,
-      "unreal_usd": 345.42,
+      "unreal_r": 0.937,
+      "unreal_usd": 346.05,
       "last_mark_day": "2026-12-04",
       "d14": {
         "day": "2026-11-03",
@@ -441,9 +448,9 @@
         }
       ],
       "mae": 6.65999985,
-      "mfe": 7.4000001,
+      "mfe": 7.41499996,
       "mae_r": -0.149,
-      "mfe_r": 1.011,
+      "mfe_r": 1.035,
       "entry_type_label": "Close back above the 200 SMA after rejection",
       "units": 374.25150653,
       "notional": 2500.0,
@@ -460,7 +467,7 @@
       "level_tf": "3d",
       "signal_entry": 6.67999983,
       "fill_slip_bps": 112.3,
-      "last_mark": 7.4000001,
+      "last_mark": 7.41499996,
       "last_mark_day": "2026-12-04",
       "adv": 6452417.88,
       "adv_share": 0.00038745,
@@ -483,8 +490,8 @@
         "2026-12-03": 7.26999998,
         "2026-12-04": 7.26000023
       },
-      "unreal_r": 0.758,
-      "unreal_usd": 181.05,
+      "unreal_r": 0.776,
+      "unreal_usd": 185.26,
       "d14": {
         "day": "2026-11-19",
         "held": 14,
@@ -561,7 +568,7 @@
       "level_tf": "3d",
       "signal_entry": 7.23000002,
       "fill_slip_bps": 20.7,
-      "last_mark": 8.07499981,
+      "last_mark": 8.02499962,
       "last_mark_day": "2026-12-04",
       "adv": 34737942.34,
       "adv_share": 7.197e-05,
@@ -584,8 +591,8 @@
         "2026-12-03": 7.82000017,
         "2026-12-04": 7.92999983
       },
-      "unreal_r": 0.955,
-      "unreal_usd": 215.24,
+      "unreal_r": 0.898,
+      "unreal_usd": 202.28,
       "d14": {
         "day": "2026-11-25",
         "held": 14,
@@ -657,7 +664,7 @@
       "level_tf": "weekly",
       "signal_entry": 42.18000031,
       "fill_slip_bps": -158.8,
-      "last_mark": 42.97999954,
+      "last_mark": 42.90999985,
       "last_mark_day": "2026-12-04",
       "adv": 70674146.07,
       "adv_share": 3.537e-05,
@@ -680,8 +687,8 @@
         "2026-12-03": 43.43000031,
         "2026-12-04": 42.95000076
       },
-      "unreal_r": 0.153,
-      "unreal_usd": 87.13,
+      "unreal_r": 0.145,
+      "unreal_usd": 82.98,
       "d14": {
         "day": "2026-11-26",
         "held": 14,
@@ -754,7 +761,7 @@
       "level_tf": "weekly",
       "signal_entry": 27.57999992,
       "fill_slip_bps": -116.0,
-      "last_mark": 26.85499954,
+      "last_mark": 27.09000015,
       "last_mark_day": "2026-12-04",
       "adv": 9996130.46,
       "adv_share": 0.0002501,
@@ -777,8 +784,8 @@
         "2026-12-03": 27.0,
         "2026-12-04": 26.90999985
       },
-      "unreal_r": -0.072,
-      "unreal_usd": -36.71,
+      "unreal_r": -0.03,
+      "unreal_usd": -15.41,
       "d14": {
         "day": "2026-11-30",
         "held": 14,
@@ -851,7 +858,7 @@
       "level_tf": "weekly",
       "signal_entry": 6.92500019,
       "fill_slip_bps": 0.0,
-      "last_mark": 6.80499983,
+      "last_mark": 6.83500004,
       "last_mark_day": "2026-12-04",
       "adv": 5451999.71,
       "adv_share": 0.00045855,
@@ -870,8 +877,8 @@
         "2026-12-03": 6.78000021,
         "2026-12-04": 6.78000021
       },
-      "unreal_r": -0.084,
-      "unreal_usd": -43.32,
+      "unreal_r": -0.063,
+      "unreal_usd": -32.49,
       "d14": {
         "day": "2026-11-30",
         "held": 14,
@@ -944,7 +951,7 @@
       "level_tf": "3d",
       "signal_entry": 1.79499996,
       "fill_slip_bps": 55.7,
-      "last_mark": 1.74199998,
+      "last_mark": 1.75,
       "last_mark_day": "2026-12-04",
       "adv": 2361423.09,
       "adv_share": 0.00105868,
@@ -963,8 +970,8 @@
         "2026-12-03": 1.73500001,
         "2026-12-04": 1.745
       },
-      "unreal_r": -0.165,
-      "unreal_usd": -87.74,
+      "unreal_r": -0.144,
+      "unreal_usd": -76.6,
       "d14": {
         "day": "2026-12-01",
         "held": 14,
@@ -1028,7 +1035,7 @@
       "level_tf": "3d",
       "signal_entry": 35.59000015,
       "fill_slip_bps": -21.1,
-      "last_mark": 35.56999969,
+      "last_mark": 35.59500122,
       "last_mark_day": "2026-12-04",
       "adv": 71543601.92,
       "adv_share": 3.494e-05,
@@ -1047,8 +1054,8 @@
         "2026-12-03": 35.59999847,
         "2026-12-04": 35.43999863
       },
-      "unreal_r": 0.013,
-      "unreal_usd": 3.86,
+      "unreal_r": 0.019,
+      "unreal_usd": 5.62,
       "d14": {
         "day": "2026-12-02",
         "held": 14,
@@ -1121,7 +1128,7 @@
       "level_tf": "3d",
       "signal_entry": 1.21000004,
       "fill_slip_bps": 0.0,
-      "last_mark": 1.19000006,
+      "last_mark": 1.17499995,
       "last_mark_day": "2026-12-04",
       "adv": 329444.16,
       "adv_share": 0.00758854,
@@ -1140,8 +1147,8 @@
         "2026-12-03": 1.21000004,
         "2026-12-04": 1.26499999
       },
-      "unreal_r": -0.109,
-      "unreal_usd": -41.32,
+      "unreal_r": -0.192,
+      "unreal_usd": -72.31,
       "d14": {
         "day": "2026-12-02",
         "held": 14,
@@ -1214,7 +1221,7 @@
       "level_tf": "3d",
       "signal_entry": 21.64999962,
       "fill_slip_bps": 13.9,
-      "last_mark": 22.10000038,
+      "last_mark": 22.17000008,
       "last_mark_day": "2026-12-04",
       "adv": 32241181.3,
       "adv_share": 7.754e-05,
@@ -1233,8 +1240,8 @@
         "2026-12-03": 22.13999939,
         "2026-12-04": 21.89999962
       },
-      "unreal_r": 0.105,
-      "unreal_usd": 48.5
+      "unreal_r": 0.122,
+      "unreal_usd": 56.58
     },
     {
       "id": "AMC:long:1W:2026-11-23",
@@ -1299,7 +1306,7 @@
       "level_tf": "weekly",
       "signal_entry": 64.73000336,
       "fill_slip_bps": 0.0,
-      "last_mark": 68.01000214,
+      "last_mark": 68.03500366,
       "last_mark_day": "2026-12-04",
       "adv": 40969414.26,
       "adv_share": 6.102e-05,
@@ -1318,8 +1325,8 @@
         "2026-12-03": 68.19000244,
         "2026-12-04": 67.41999817
       },
-      "unreal_r": 0.363,
-      "unreal_usd": 126.68
+      "unreal_r": 0.365,
+      "unreal_usd": 127.64
     },
     {
       "id": "EHL:long:3D:2026-11-23",
@@ -1375,7 +1382,7 @@
       "level_tf": "3d",
       "signal_entry": 1.10000002,
       "fill_slip_bps": 0.0,
-      "last_mark": 1.21500003,
+      "last_mark": 1.20500004,
       "last_mark_day": "2026-12-04",
       "adv": 1133998.04,
       "adv_share": 0.00220459,
@@ -1394,8 +1401,8 @@
         "2026-12-03": 1.16999996,
         "2026-12-04": 1.20000005
       },
-      "unreal_r": 0.925,
-      "unreal_usd": 261.37
+      "unreal_r": 0.844,
+      "unreal_usd": 238.64
     },
     {
       "id": "AUE:long:1W:2026-11-23",
@@ -1536,7 +1543,7 @@
       "level_tf": "3d",
       "signal_entry": 32.79000092,
       "fill_slip_bps": 18.3,
-      "last_mark": 31.55500031,
+      "last_mark": 31.5,
       "last_mark_day": "2026-12-04",
       "adv": 44338639.18,
       "adv_share": 5.638e-05,
@@ -1558,8 +1565,8 @@
         "2026-12-03": 30.97999954,
         "2026-12-04": 31.37999916
       },
-      "unreal_r": -0.327,
-      "unreal_usd": -98.74
+      "unreal_r": -0.341,
+      "unreal_usd": -102.93
     },
     {
       "id": "LFG:long:3D:2026-11-26",
@@ -1615,7 +1622,7 @@
       "level_tf": "3d",
       "signal_entry": 3.17000008,
       "fill_slip_bps": 0.0,
-      "last_mark": 3.21000004,
+      "last_mark": 3.19000006,
       "last_mark_day": "2026-12-04",
       "adv": 366034.27,
       "adv_share": 0.00682996,
@@ -1636,8 +1643,8 @@
         "2026-12-03": 3.1500001,
         "2026-12-04": 3.21000004
       },
-      "unreal_r": 0.223,
-      "unreal_usd": 31.55
+      "unreal_r": 0.112,
+      "unreal_usd": 15.77
     },
     {
       "id": "PPT:long:1W:2026-11-30",
@@ -1702,7 +1709,7 @@
       "level_tf": "weekly",
       "signal_entry": 18.37000084,
       "fill_slip_bps": 130.6,
-      "last_mark": 18.58499908,
+      "last_mark": 18.56999969,
       "last_mark_day": "2026-12-04",
       "adv": 5736026.89,
       "adv_share": 0.00043584,
@@ -1721,8 +1728,8 @@
         "2026-12-03": 18.45000076,
         "2026-12-04": 18.45000076
       },
-      "unreal_r": -0.008,
-      "unreal_usd": -3.4
+      "unreal_r": -0.012,
+      "unreal_usd": -5.44
     },
     {
       "id": "SUL:long:1W:2026-11-30",
@@ -1778,7 +1785,7 @@
       "level_tf": "weekly",
       "signal_entry": 12.75,
       "fill_slip_bps": 54.9,
-      "last_mark": 12.89999962,
+      "last_mark": 12.92500019,
       "last_mark_day": "2026-12-04",
       "adv": 7092002.67,
       "adv_share": 0.00035251,
@@ -1797,8 +1804,8 @@
         "2026-12-03": 12.97999954,
         "2026-12-04": 12.85999966
       },
-      "unreal_r": 0.05,
-      "unreal_usd": 15.69
+      "unreal_r": 0.066,
+      "unreal_usd": 20.59
     },
     {
       "id": "TWE:long:3D:2026-11-30",
@@ -1835,9 +1842,9 @@
       "cost_r": 0.0074,
       "exits": [],
       "mae": 6.07000017,
-      "mfe": 6.44000006,
+      "mfe": 6.44999981,
       "mae_r": 0.0,
-      "mfe_r": 0.648,
+      "mfe_r": 0.666,
       "entry_type_label": "Close back above the 200 SMA after rejection",
       "units": 411.18421594,
       "notional": 2500.0,
@@ -1854,7 +1861,7 @@
       "level_tf": "3d",
       "signal_entry": 6.07999992,
       "fill_slip_bps": -16.4,
-      "last_mark": 6.44000006,
+      "last_mark": 6.44999981,
       "last_mark_day": "2026-12-04",
       "adv": 20173413.75,
       "adv_share": 0.00012393,
@@ -1873,8 +1880,8 @@
         "2026-12-03": 6.32999992,
         "2026-12-04": 6.38000011
       },
-      "unreal_r": 0.648,
-      "unreal_usd": 152.14
+      "unreal_r": 0.666,
+      "unreal_usd": 156.25
     },
     {
       "id": "OBL:long:1W:2026-12-01",
@@ -1939,7 +1946,7 @@
       "level_tf": "weekly",
       "signal_entry": 1.62,
       "fill_slip_bps": -111.1,
-      "last_mark": 1.61000001,
+      "last_mark": 1.60000002,
       "last_mark_day": "2026-12-04",
       "adv": 762648.97,
       "adv_share": 0.00327805,
@@ -1957,8 +1964,8 @@
         "2026-12-03": 1.61500001,
         "2026-12-04": 1.60500002
       },
-      "unreal_r": 0.025,
-      "unreal_usd": 12.35
+      "unreal_r": -0.006,
+      "unreal_usd": -3.09
     },
     {
       "id": "LOV:long:3D:2026-12-04",
@@ -2023,7 +2030,7 @@
       "level_tf": "3d",
       "signal_entry": 27.76000023,
       "fill_slip_bps": 79.3,
-      "last_mark": 27.95000076,
+      "last_mark": 27.96500015,
       "last_mark_day": "2026-12-04",
       "adv": 9571825.26,
       "adv_share": 0.00026118,
@@ -2038,8 +2045,8 @@
       "day_marks": {
         "2026-12-04": 27.97999954
       },
-      "unreal_r": -0.005,
-      "unreal_usd": -2.7
+      "unreal_r": -0.003,
+      "unreal_usd": -1.35
     },
     {
       "id": "WMT:long:3D:2026-09-22",
@@ -24321,21 +24328,21 @@
       "breach_kind": null,
       "limit_usd": 4500.0,
       "limit_pct": 3.0,
-      "week_usd": 617.71,
+      "week_usd": 583.36,
       "week_limit_usd": 9000.0,
       "week_limit_pct": 6.0,
       "week_measured": true,
       "week_unpriced_worst_usd": 0.0,
-      "worst_session_usd": 98.18,
-      "worst_week_usd": 617.71,
+      "worst_session_usd": 63.83,
+      "worst_week_usd": 583.36,
       "realised_usd": -17.89,
-      "open_realised_usd": -1.75,
-      "unrealised_usd": 117.82,
-      "session_usd": 98.18,
+      "open_realised_usd": 18.61,
+      "unrealised_usd": 63.11,
+      "session_usd": 63.83,
       "unpriced": [],
       "unpriced_worst_usd": 0.0,
       "open": 23,
-      "open_total_usd": 2434.29,
+      "open_total_usd": 2400.24,
       "notified": ""
     },
     "nasdaq": {
@@ -24389,8 +24396,8 @@
   },
   "summary": {
     "open": 60,
-    "unreal_usd": 1865.38,
+    "unreal_usd": 1657.46,
     "updated_day": "2026-12-04"
   },
-  "updated_at": "2026-12-04T03:25:38+00:00"
+  "updated_at": "2026-12-04T04:16:11+00:00"
 }
