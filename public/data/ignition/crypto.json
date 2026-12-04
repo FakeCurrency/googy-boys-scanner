@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-04T09:19:42+00:00",
+  "generated_at": "2026-12-04T19:55:17+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-03",
@@ -50,9 +50,9 @@
   "summary": {
     "universe": 201,
     "downloaded": 167,
-    "screened": 140,
+    "screened": 138,
     "skipped": {
-      "short history": 27
+      "short history": 29
     },
     "counts": {
       "IGNITING": 0,
@@ -69,21 +69,21 @@
       "lagging": 0,
       "screened": 167,
       "completed_dist": {
-        "2026-12-04": 16,
-        "2026-12-03": 151
+        "2026-12-04": 17,
+        "2026-12-03": 150
       },
       "raw_dist": {
-        "2026-12-05": 16,
-        "2026-12-04": 151
+        "2026-12-05": 17,
+        "2026-12-04": 150
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 117,
+        "binance_vision": 116,
         "yahoo": 34,
-        "coinbase": 16
+        "coinbase": 17
       },
       "dead": {
         "binance": "HTTP 451",
@@ -125,7 +125,6 @@
         "M",
         "MGLO",
         "MNT",
-        "MSTRX",
         "MX",
         "NFT",
         "NOPAL",
@@ -150,7 +149,8 @@
         "SHFL",
         "SN51",
         "SOON",
-        "SOSO"
+        "SOSO",
+        "SPYX"
       ],
       "yahoo_fallback": 34,
       "identity_rejected": {
@@ -184,6 +184,9 @@
           "binance_vision"
         ],
         "LIT": [
+          "binance_vision"
+        ],
+        "PROS": [
           "binance_vision"
         ],
         "XMR": [
@@ -223,7 +226,7 @@
       "rows": 1,
       "have": 1
     },
-    "elapsed_s": 126.2
+    "elapsed_s": 122.5
   },
   "results": [
     {
@@ -249,8 +252,8 @@
       "breakout_level": 20.38261414,
       "provisional": false,
       "last_bar": "2026-12-03",
-      "price": 12.61775017,
-      "mcap": 253122858.0,
+      "price": 12.41750908,
+      "mcap": 249379221.0,
       "mcap_asof": "2026-12-04",
       "mcap_src": "coingecko"
     }
