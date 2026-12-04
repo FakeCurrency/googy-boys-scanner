@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T00:25:46Z",
+  "generated_at": "2026-12-04T01:04:04Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -240,10 +240,11 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-04T00:15:11Z",
+      "at": "2026-12-04T01:04:01Z",
       "reasons": {
         "DRR": "global_cap",
         "IMD": "global_cap",
+        "LOV": "dup_symbol",
         "MMS": "global_cap",
         "NAB": "global_cap"
       }
