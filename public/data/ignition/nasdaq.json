@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-04T10:46:55+00:00",
+  "generated_at": "2026-12-05T03:00:26+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-03",
+  "last_closed_bar": "2026-12-04",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 24773.02,
-    "sma200": 25214.29,
+    "close": 24186.78,
+    "sma200": 25221.81,
     "above_200": false,
-    "vs_200_pct": -1.8,
-    "as_of": "2026-12-03"
+    "vs_200_pct": -4.1,
+    "as_of": "2026-12-04"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -52,10 +52,10 @@
   "summary": {
     "universe": 1412,
     "downloaded": 1412,
-    "screened": 1312,
+    "screened": 1314,
     "skipped": {
-      "short history": 98,
-      "stale frame": 2
+      "short history": 97,
+      "stale frame": 1
     },
     "counts": {
       "IGNITING": 0,
@@ -66,22 +66,20 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-03",
-      "raw_last": "2026-12-03",
-      "expected_completed": "2026-12-03",
+      "completed_last": "2026-12-04",
+      "raw_last": "2026-12-04",
+      "expected_completed": "2026-12-04",
       "lagging": 1,
-      "screened": 1410,
+      "screened": 1411,
       "completed_dist": {
-        "2026-12-03": 1409,
-        "2026-12-02": 1,
-        "2026-11-20": 1,
-        "2026-11-19": 1
+        "2026-12-04": 1410,
+        "2026-12-03": 1,
+        "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-03": 1409,
-        "2026-12-02": 1,
-        "2026-11-20": 1,
-        "2026-11-19": 1
+        "2026-12-04": 1410,
+        "2026-12-03": 1,
+        "2026-11-20": 1
       },
       "rows_lagging": 0
     },
@@ -114,7 +112,7 @@
       "rows": 1,
       "have": 1
     },
-    "elapsed_s": 159.8
+    "elapsed_s": 161.3
   },
   "results": [
     {
@@ -127,7 +125,7 @@
       "entry": 11.68237581,
       "entry_basis": "next_open",
       "entry_date": "2026-11-13",
-      "bars_since": 14,
+      "bars_since": 15,
       "rvol": 3.76,
       "ext_pct": 7.1,
       "turnover_trigger": 28365488.0,
@@ -160,11 +158,11 @@
       "exit_pending": false,
       "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-12-03",
-      "price": 13.0,
-      "change_pct": 11.3,
-      "r_now": 1.48,
-      "trail": 11.46000014,
+      "last_bar": "2026-12-04",
+      "price": 13.25,
+      "change_pct": 13.4,
+      "r_now": 1.76,
+      "trail": 11.69000011,
       "mcap": 2439863040.0,
       "mcap_asof": "2026-12-02",
       "mcap_src": "cache"
