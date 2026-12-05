@@ -5413,9 +5413,9 @@
       "gross_r": 0.0,
       "cost_r": 0.0073,
       "exits": [],
-      "mae": 0.34206474,
+      "mae": 0.34189016,
       "mfe": 0.37803963,
-      "mae_r": -0.487,
+      "mae_r": -0.489,
       "mfe_r": 0.01,
       "entry_type_label": "Close back above the 200 SMA after rejection",
       "units": 6625.8340368,
@@ -5442,7 +5442,7 @@
       "level_tf": "weekly",
       "signal_entry": 0.37731099,
       "fill_slip_bps": 0.0,
-      "last_mark": 0.34252048,
+      "last_mark": 0.34189016,
       "last_mark_day": "2026-12-05",
       "data_source": "yahoo",
       "anchor": [
@@ -5466,8 +5466,8 @@
         "2026-12-04": 0.35968378,
         "2026-12-05": 0.35225236
       },
-      "unreal_r": -0.48,
-      "unreal_usd": -230.52
+      "unreal_r": -0.489,
+      "unreal_usd": -234.69
     }
   ],
   "closed": [
@@ -24493,28 +24493,28 @@
       "breach_kind": null,
       "limit_usd": 4500.0,
       "limit_pct": 3.0,
-      "week_usd": -290.7,
+      "week_usd": -294.88,
       "week_limit_usd": 9000.0,
       "week_limit_pct": 6.0,
       "week_measured": true,
       "week_unpriced_worst_usd": 0.0,
-      "worst_session_usd": -64.48,
-      "worst_week_usd": -290.7,
+      "worst_session_usd": -68.66,
+      "worst_week_usd": -294.88,
       "realised_usd": 0.0,
       "open_realised_usd": 0.0,
-      "unrealised_usd": -64.48,
-      "session_usd": -64.48,
+      "unrealised_usd": -68.66,
+      "session_usd": -68.66,
       "unpriced": [],
       "unpriced_worst_usd": 0.0,
       "open": 1,
-      "open_total_usd": -234.02,
+      "open_total_usd": -238.2,
       "notified": ""
     }
   },
   "summary": {
     "open": 60,
-    "unreal_usd": 1737.99,
+    "unreal_usd": 1733.82,
     "updated_day": "2026-12-05"
   },
-  "updated_at": "2026-12-05T15:25:29+00:00"
+  "updated_at": "2026-12-05T16:25:37+00:00"
 }
