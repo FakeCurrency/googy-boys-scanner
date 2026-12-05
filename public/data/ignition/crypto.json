@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-04T19:55:17+00:00",
+  "generated_at": "2026-12-05T01:30:28+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-03",
   "report_only": true,
   "regime": {
-    "btc_close": 52853.16,
-    "btc_sma200": 71245.28,
+    "btc_close": 45500.0,
+    "btc_sma200": 71087.77,
     "btc_above_200": false,
-    "btc_vs_200_pct": -25.8,
-    "as_of": "2026-12-03"
+    "btc_vs_200_pct": -36.0,
+    "as_of": "2026-12-04"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -63,26 +63,27 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-04",
-      "raw_last": "2026-12-05",
-      "expected_completed": "2026-12-03",
-      "lagging": 0,
+      "completed_last": "2026-12-05",
+      "raw_last": "2026-12-06",
+      "expected_completed": "2026-12-04",
+      "lagging": 37,
       "screened": 167,
       "completed_dist": {
-        "2026-12-04": 17,
-        "2026-12-03": 150
+        "2026-12-05": 17,
+        "2026-12-04": 113,
+        "2026-12-03": 37
       },
       "raw_dist": {
-        "2026-12-05": 17,
-        "2026-12-04": 150
+        "2026-12-06": 17,
+        "2026-12-05": 150
       },
-      "rows_lagging": 0
+      "rows_lagging": 1
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 116,
-        "yahoo": 34,
+        "binance_vision": 113,
+        "yahoo": 37,
         "coinbase": 17
       },
       "dead": {
@@ -99,7 +100,6 @@
         "BGB",
         "BORG",
         "BP",
-        "BR",
         "BSV",
         "BTSE",
         "BTT",
@@ -111,6 +111,7 @@
         "CRCLX",
         "DGAI",
         "FLASH",
+        "GGBR",
         "GOMINING",
         "GT",
         "HASH",
@@ -134,32 +135,26 @@
         "ONYC",
         "OZO",
         "PC0000015",
+        "PC0000019",
         "PC0000023",
         "PC0000033",
         "PC0000077",
         "PC0000085",
         "PC0000097",
+        "PC0000101",
         "PI",
         "PIEVERSE",
         "Q",
+        "QQQX",
         "QRL",
         "RAIN",
         "RITUAL",
         "RLB",
         "SHFL",
-        "SN51",
-        "SOON",
-        "SOSO",
-        "SPYX"
+        "SN51"
       ],
-      "yahoo_fallback": 34,
+      "yahoo_fallback": 37,
       "identity_rejected": {
-        "AUTO": [
-          "yahoo"
-        ],
-        "BR": [
-          "yahoo"
-        ],
         "LIT": [
           "coinbase"
         ],
@@ -186,9 +181,6 @@
         "LIT": [
           "binance_vision"
         ],
-        "PROS": [
-          "binance_vision"
-        ],
         "XMR": [
           "binance_vision"
         ]
@@ -202,8 +194,6 @@
         ]
       },
       "refused": [
-        "AUTO-USD",
-        "BR-USD",
         "BTT-USD",
         "HTX-USD",
         "LIT-USD",
@@ -220,13 +210,13 @@
       "merged": 167,
       "universe": 201,
       "stale_dropped": 0,
-      "refused": 7
+      "refused": 5
     },
     "mcap": {
       "rows": 1,
       "have": 1
     },
-    "elapsed_s": 122.5
+    "elapsed_s": 129.9
   },
   "results": [
     {
@@ -252,9 +242,9 @@
       "breakout_level": 20.38261414,
       "provisional": false,
       "last_bar": "2026-12-03",
-      "price": 12.41750908,
-      "mcap": 249379221.0,
-      "mcap_asof": "2026-12-04",
+      "price": 11.41901302,
+      "mcap": 228217380.0,
+      "mcap_asof": "2026-12-05",
       "mcap_src": "coingecko"
     }
   ],
