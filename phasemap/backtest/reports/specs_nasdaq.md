@@ -1,6 +1,6 @@
 # Specs backtest — NASDAQ
 
-Generated 2026-11-29 · engine scanner/spec.py (restored 2026-07-02) · universe 1420 · period 5y · zero-lookahead slice replay, one signal per fire-streak.
+Generated 2026-12-06 · engine scanner/spec.py (restored 2026-07-02) · universe 1412 · period 5y · zero-lookahead slice replay, one signal per fire-streak.
 
 > **LIMITATION — SURVIVORSHIP BIAS:** yfinance has no delisted history. Sub-$0.50 specs delist *constantly* — this cohort is missing its casualties and every number below is optimistic. Directional use only.
 
@@ -8,9 +8,8 @@ A **signal** = the first day a fire-streak passes every mandatory gate (3× volu
 
 | cohort | n | fwd 5 | fwd 10 | fwd 20 | target first | stopped | still open | MAE |
 |---|---|---|---|---|---|---|---|---|
-| ALL SIGNALS | 5 | +4.7% | +1.3% | +11.3% | 40.0% | 20.0% | 40.0% | -17.8% |
-| grade A+ | 3 | +5.2% | +11.4% | +32.8% | 33.3% | 0.0% | 66.7% | -12.0% |
-| grade B | 2 | +3.9% | -13.8% | -21.0% | 50.0% | 50.0% | 0.0% | -26.6% |
+| ALL SIGNALS | 1 | +12.5% | -10.4% | -18.8% | 100.0% | 0.0% | 0.0% | -23.6% |
+| grade B | 1 | +12.5% | -10.4% | -18.8% | 100.0% | 0.0% | 0.0% | -23.6% |
 
 ## R model — what trading the signals earned
 
@@ -18,12 +17,11 @@ Entry at the signal close, the engine's stop, its one target booked in full (res
 
 | cohort | trades | win | R won | R lost | net R | per trade | net $ |
 |---|---|---|---|---|---|---|---|
-| ALL SIGNALS | 5 | 80.0% | +4.7R | -1.0R | **+3.7R** | +0.734R | $+1,134 |
-| ALL SIGNALS, stop at the worst print | 5 | 80.0% | +4.7R | -1.1R | **+3.6R** | +0.714R | $+1,114 |
-| grade A+ | 3 | 100.0% | +3.9R | 0.0R | **+3.9R** | +1.305R | $+1,158 |
-| grade B | 2 | 50.0% | +0.8R | -1.0R | **-0.2R** | -0.122R | $-24 |
+| ALL SIGNALS | 1 | 100.0% | +0.8R | 0.0R | **+0.8R** | +0.760R | $+180 |
+| ALL SIGNALS, stop at the worst print | 1 | 100.0% | +0.8R | 0.0R | **+0.8R** | +0.760R | $+180 |
+| grade B | 1 | 100.0% | +0.8R | 0.0R | **+0.8R** | +0.760R | $+180 |
 
 ## Baseline
-- Random entry on the same sub-$0.50 universe (200 samples, seeded): fwd 5: +4.4% · fwd 10: +10.2% · fwd 20: +26.9%
+- Random entry on the same sub-$0.50 universe (200 samples, seeded): fwd 5: +13.9% · fwd 10: +31.1% · fwd 20: +81.1%
 
 Analysis only — not financial advice.

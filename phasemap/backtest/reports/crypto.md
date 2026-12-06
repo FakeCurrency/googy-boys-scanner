@@ -1,26 +1,26 @@
 # PhaseMap backtest — CRYPTO
 
-Generated 2026-11-29 · ruleset v1.3.1 · universe 201 tickers · history period 5y · zero-lookahead replay through the production SetupEngine.
+Generated 2026-12-06 · ruleset v1.3.1 · universe 201 tickers · history period 5y · zero-lookahead replay through the production SetupEngine.
 
 > **LIMITATION — SURVIVORSHIP BIAS:** this run used the yfinance prototype feed, which has NO delisted-stock history. Every statistic below is computed on survivors only and is therefore optimistic. Do not publish these numbers; re-run on a provider with delisted data (Norgate/EODHD) first.
 
 A **signal** is a displacement confirmation (state DISPLACED). Forward returns are measured from the FILL, counted from the session it filled: the entry-zone midpoint when price traded back through it within 20 sessions, otherwise the signal-bar close (a gapper nobody could buy at the mid). "T1 hit" means the first target zone was CONSUMED within 20 sessions before any hard invalidation.
 
-Tier = the tier a card wears from its first RUNNING session. Anchor context (the A+ condition) is evaluated from the bar after displacement, so the displacement-day card shows A or Watch: 0 of 259 A+ signals showed A+ on that day's card.
+Tier = the tier a card wears from its first RUNNING session. Anchor context (the A+ condition) is evaluated from the bar after displacement, so the displacement-day card shows A or Watch: 0 of 253 A+ signals showed A+ on that day's card.
 
 | cohort | n | fwd 5 | fwd 10 | fwd 20 | T1 hit | bars→T1 | MAE |
 |---|---|---|---|---|---|---|---|
-| ALL SIGNALS | 1878 | -77.8% | -49.2% | +41.7% | 44.3% | 8.6 | -113.5% |
-| tier A+ | 259 | +2.0% | +6.9% | +63.4% | 47.1% | 7.9 | -25.1% |
-| tier A | 1180 | -124.5% | -125.4% | +7.9% | 44.9% | 8.8 | -168.9% |
-| long | 1020 | +2.4% | +55.8% | +222.8% | 47.0% | 7.3 | -13.4% |
-| short | 858 | -172.8% | -173.9% | -173.0% | 41.1% | 10.3 | -232.4% |
-| liquid | 1610 | +2.3% | +2.4% | +3.6% | 45.3% | 8.5 | -14.4% |
-| illiquid | 268 | -560.0% | -359.4% | +269.6% | 38.4% | 9.3 | -708.3% |
-| price >= $1 | 866 | +2.4% | +2.5% | +3.9% | 46.2% | 8.5 | -12.9% |
-| cents (<$1) | 1012 | -146.5% | -93.6% | +74.1% | 42.7% | 8.7 | -199.5% |
-| in-sample | 1213 | -121.8% | -77.8% | +61.6% | 44.7% | 8.9 | -156.5% |
-| out-of-sample | 665 | +2.9% | +3.4% | +4.6% | 43.6% | 8.0 | -34.9% |
+| ALL SIGNALS | 1813 | -81.2% | -50.9% | +43.5% | 44.5% | 8.7 | -116.8% |
+| tier A+ | 253 | +1.1% | +5.6% | +62.9% | 46.2% | 8.2 | -25.2% |
+| tier A | 1139 | -129.6% | -129.6% | +8.5% | 45.6% | 8.9 | -174.4% |
+| long | 981 | +2.2% | +59.0% | +232.2% | 47.1% | 7.4 | -13.3% |
+| short | 832 | -179.9% | -180.8% | -180.1% | 41.3% | 10.4 | -238.5% |
+| liquid | 1553 | +2.1% | +2.2% | +3.3% | 45.7% | 8.6 | -14.2% |
+| illiquid | 260 | -579.6% | -371.0% | +284.7% | 37.3% | 9.9 | -731.1% |
+| price >= $1 | 875 | +2.1% | +2.3% | +3.2% | 45.8% | 8.3 | -12.8% |
+| cents (<$1) | 938 | -159.6% | -101.1% | +81.5% | 43.2% | 9.1 | -213.9% |
+| in-sample | 1153 | -128.3% | -81.1% | +65.2% | 44.8% | 9.1 | -163.5% |
+| out-of-sample | 660 | +2.6% | +3.1% | +4.3% | 43.8% | 8.0 | -34.8% |
 
 ## R model — what trading the signals earned
 
@@ -28,32 +28,34 @@ Entry = signal close; risk = entry to the INVALIDATION_HARD floor; house fill: t
 
 | cohort | trades | win | R won | R lost | net R | per trade | PF | net $ |
 |---|---|---|---|---|---|---|---|---|
-| **long A+/A (headline)** | 759 | 56.3% | +619.0R | -289.2R | **+329.9R** | +0.435R | 2.14 | $+154,849 |
-| long A+/A, stop at the worst print | 759 | 56.3% | +619.0R | -355.0R | **+264.1R** | +0.348R | 1.74 | $+146,140 |
-| long A+/A, engine-native close exits | 759 | 58.1% | +632.7R | -310.4R | **+322.3R** | +0.425R | 2.04 | $+154,786 |
-| long A+/A, liquid only | 638 | 57.1% | +309.8R | -240.7R | **+69.0R** | +0.108R | 1.29 | $+8,971 |
-| short A+/A | 680 | 55.3% | +259.4R | -276.1R | **-16.7R** | -0.025R | 0.94 | $-729,186 |
-| bullish A+ | 134 | 58.2% | +293.0R | -50.5R | **+242.4R** | +1.809R | 5.8 | $+145,998 |
-| bullish A | 625 | 55.8% | +326.1R | -238.6R | **+87.4R** | +0.140R | 1.37 | $+8,851 |
-| bullish Watch | 261 | 45.6% | +2882.4R | -120.5R | **+2761.9R** | +10.582R | 23.93 | $+422,980 |
-| bearish A+ | 125 | 57.6% | +51.2R | -46.3R | **+4.9R** | +0.039R | 1.11 | $+9 |
-| bearish A | 555 | 54.8% | +208.3R | -229.8R | **-21.5R** | -0.039R | 0.91 | $-729,195 |
-| bearish Watch | 178 | 59.6% | +78.6R | -62.1R | **+16.5R** | +0.093R | 1.27 | $+797 |
-| exit: t1 | 871 | 100.0% | +3768.0R | 0.0R | **+3768.0R** | +4.326R | — | $+696,805 |
-| exit: stop | 647 | 0.0% | +0.0R | -664.3R | **-664.3R** | -1.027R | 0.0 | $-838,247 |
-| exit: engine_end | 350 | 42.6% | +68.7R | -82.5R | **-13.8R** | -0.039R | 0.83 | $-10,361 |
-| exit: eod | 10 | 80.0% | +2.7R | -1.0R | **+1.8R** | +0.176R | 2.82 | $+1,243 |
+| **long A+/A (headline)** | 732 | 56.3% | +628.3R | -278.1R | **+350.1R** | +0.478R | 2.26 | $+164,216 |
+| long A+/A, stop at the worst print | 732 | 56.3% | +628.3R | -342.6R | **+285.7R** | +0.390R | 1.83 | $+155,841 |
+| long A+/A, engine-native close exits | 732 | 58.3% | +642.0R | -297.1R | **+344.8R** | +0.471R | 2.16 | $+164,452 |
+| long A+/A, liquid only | 613 | 57.3% | +304.1R | -228.7R | **+75.4R** | +0.123R | 1.33 | $+10,253 |
+| short A+/A | 659 | 55.7% | +255.4R | -265.2R | **-9.8R** | -0.015R | 0.96 | $-728,668 |
+| bullish A+ | 130 | 53.1% | +283.5R | -55.0R | **+228.4R** | +1.757R | 5.15 | $+144,142 |
+| bullish A | 602 | 57.0% | +344.8R | -223.1R | **+121.7R** | +0.202R | 1.55 | $+20,074 |
+| bullish Watch | 247 | 45.3% | +2875.1R | -116.8R | **+2758.3R** | +11.167R | 24.63 | $+422,964 |
+| bearish A+ | 123 | 57.7% | +50.0R | -44.8R | **+5.2R** | +0.042R | 1.12 | $+25 |
+| bearish A | 536 | 55.2% | +205.4R | -220.4R | **-15.1R** | -0.028R | 0.93 | $-728,693 |
+| bearish Watch | 173 | 60.7% | +73.5R | -58.0R | **+15.5R** | +0.089R | 1.27 | $+423 |
+| exit: t1 | 844 | 100.0% | +3763.1R | 0.0R | **+3763.1R** | +4.459R | — | $+700,990 |
+| exit: stop | 620 | 0.0% | +0.0R | -637.4R | **-637.4R** | -1.028R | 0.0 | $-833,706 |
+| exit: engine_end | 336 | 43.8% | +68.7R | -78.7R | **-10.0R** | -0.030R | 0.87 | $-9,022 |
+| exit: eod | 11 | 45.5% | +0.4R | -2.0R | **-1.6R** | -0.148R | 0.2 | $+672 |
+
+Not traded: signal on the last bar 2
 
 ## Baselines (same tickers, same window)
-- Random entry, LONG only (1748 samples, seeded) — compare with the **long** cohort: fwd 5: +17.3% · fwd 10: +15.2% · fwd 20: +14.6%
-- Random entry, signed to the signals' own mix (890 long / 858 short) — compare with **ALL SIGNALS**, which pools longs with direction-signed shorts: fwd 5: +15.4% · fwd 10: +12.9% · fwd 20: +10.6%
-- Buy & hold (136 tickers): +2972.9% mean total return over the replay window
+- Random entry, LONG only (1676 samples, seeded) — compare with the **long** cohort: fwd 5: +5.8% · fwd 10: +1.9% · fwd 20: +573.7%
+- Random entry, signed to the signals' own mix (844 long / 832 short) — compare with **ALL SIGNALS**, which pools longs with direction-signed shorts: fwd 5: -5.4% · fwd 10: -1.3% · fwd 20: +564.6%
+- Buy & hold (133 tickers): +2535.8% mean total return over the replay window
 
 ## The 50% rule, measured
-- Signals that stalled (momentum zone touched): 1743
-- Saved capital (hard floor broke first after the stall): 524
-- Cut a winner (T1 was still consumed first): 792
-- Neither within the tracking window: 427
+- Signals that stalled (momentum zone touched): 1681
+- Saved capital (hard floor broke first after the stall): 497
+- Cut a winner (T1 was still consumed first): 769
+- Neither within the tracking window: 415
 
 In-sample = signals before 2025-07-01; out-of-sample = after. If a cohort doesn't beat the baselines out-of-sample, the spec says cut it and note it here.
 
