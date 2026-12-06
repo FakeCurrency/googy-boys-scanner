@@ -81,7 +81,7 @@ if ("serviceWorker" in navigator) {
       "position:fixed;left:50%;transform:translateX(-50%);z-index:9999;" +
       "bottom:calc(72px + env(safe-area-inset-bottom, 0px));cursor:pointer;" +
       "font:700 13px/1 -apple-system,'Inter',sans-serif;color:#fff;" +
-      "background:#3B82F6;border:none;border-radius:999px;padding:11px 18px;" +
+      "background:#0a84ff;border:none;border-radius:999px;padding:11px 18px;" +
       "box-shadow:0 6px 24px rgba(0,0,0,.45)";
     el.addEventListener("click", applyUpdate);
     document.body.appendChild(el);

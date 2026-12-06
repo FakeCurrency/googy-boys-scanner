@@ -12,7 +12,8 @@
                              cache fallback offline
    Bump CACHE below to force-refresh every cached asset on a breaking change. */
 
-const CACHE = "vivek5-v14";  // v14 2026-12-03: the TradingView Dark / Light palettes + solid grade badges, so no shell paints the old charcoal
+const CACHE = "vivek5-v15";  // v15 2026-12-06: the pre-2-Dec iOS dark palette is back and js/theme.js is gone, so no shell paints a TradingView page
+// v14 2026-12-03: the TradingView Dark / Light palettes + solid grade badges, so no shell paints the old charcoal
 // v13 2026-12-03: Daylight is the default theme and Graphite gets its clean-list rules, so no shell paints the old dark default
 // v12 2026-12-03: the Graphite / Daylight palettes + js/theme.js on every page, so no shell paints the old near-black
 // v11 2026-12-02: js/util.js (the shared comparator + timed fetch) joins every page, so start clean

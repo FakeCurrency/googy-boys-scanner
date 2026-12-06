@@ -35,223 +35,56 @@
      text #f8fafe/#e6edf6/#bcc6d6/#9aa4b6 · borders #2d3646/#3c4761/#222a38 ·
      accents #4da3ff/#2fd07f/#ff5b5b/#ffb224 · radius 10/8/6 ·
      shadow = 0 0 0 1px var(--border). ═══ */
-  /* ═══ INSTITUTIONAL TERMINAL (2026-12-02, audit theme pass). The iOS look's
-     layout, radii and spacing stay; the PALETTE moves to a calibrated dark
-     terminal: near-black slate surfaces, hairline white borders, slate text,
-     emerald / rose / amber semantics and one blue for everything interactive.
-     The NEW tokens below are the source of truth; every older token name
-     (--bg, --panel*, --text*, --muted*, --border*, --blue/--green/--red/
-     --orange + -soft/-ink, --grade-*, --accent, shadows) is REPOINTED at them,
-     so the thousands of existing rules inherit the look with no blind sweep.
-     iOS values (for a revert): bg #10141b · panel #1c222d/#232a38/#2c3546 ·
-     text #fff/#ecf1f9 · muted #cdd6e4/#adb9cd · border #313b4c/#445373/#273040
-     · blue #0a84ff green #30d158 red #ff453a orange #ff9f0a · inks #4da3ff/
-     #ff6961/#da8fff · grades #30d158/#4da3ff/#ff9f0a/#8e97a8 · nav #141922.
-     CONTRAST (WCAG AA, test/contrast.test.js): --text-muted is lifted from the
-     spec's #64748B (3.9:1 on --bg-panel, 3.6:1 on --bg-elevated: FAILS AA as
-     text) to #78889E, the nearest slate step that clears 4.5:1 on
-     --bg-elevated (4.79:1) AND on --bg-row-hover (4.54:1). #64748B survives as
-     --text-faint for decorative / large-text / non-text marks only. ═══ */
-  /* ═══ MATTE GRAPHITE + DAYLIGHT (2026-12-03, owner: the #090B10 near-black
-     with stark #F1F5F9 text haloed, and per-row saturated colour strained the
-     eye). The dark theme lifts to a neutral matte charcoal (surfaces #17191E
-     / #1F2229 / #262A33, text #E4E7EC / #9EA6B5); a second "Daylight" theme
-     (the :root[data-theme="daylight"] block below, set by js/theme.js before
-     first paint) re-values the SAME tokens for a bright room. Rules never
-     branch on the theme: they read tokens. Previous values (for a revert):
-     bg #090B10 · panel #0F131A · elevated #151B24 · hover #18202C · selected
-     #1B2838 · text #F1F5F9/#94A3B8/#78889E/#64748B · text-2 #E2E8F0.
-     CONTRAST: the owner's --text-muted #737C8E is 3.4:1 on --bg-elevated
-     (FAILS AA as text), so, as with #64748B before it, --text-muted is the
-     nearest step that clears 4.5:1 there (#8D95A5, 4.77:1) and #737C8E is
-     --text-faint (decorative only). Daylight does the same: #616B7C for
-     text, the owner's #6E7889 as --text-faint; its accents (#157F54 /
-     #BE3445 / #2563EB / #B4690E) are the fills and each -ink twin is one
-     step darker so text clears 4.5:1 on all three light surfaces. ═══ */
-  /* ═══ TRADINGVIEW DARK + LIGHT (2026-12-03, second owner pass: A+ and A
-     looked the same, every sparkline was blue, dark mode read as a flat grey
-     spreadsheet). Graphite takes TradingView's midnight slate (#131722 /
-     #1E222D / #2A2E39, text #D1D4DC / #9598A1), Daylight TradingView's light
-     (#F0F3FA page, #FFFFFF cards, text #131722 / #5D606B). Fills and candles
-     are TradingView's #089981 / #F23645 / #2962FF in both; text uses the -ink
-     twins. Two light inks are one step darker than the owner's spec so they
-     clear AA on the #F0F3FA page as well as on white (#06806C -> #067865,
-     #D92638 -> #CC2234); #06806C stays the A+ badge fill. The old Graphite
-     "clean list" block (theme-scoped neutral chips, a hairline list) is gone:
-     both themes share one set of rules and differ by token only.
-     Previous Graphite: #17191E / #1F2229 / #262A33, text #E4E7EC / #9EA6B5.
-     Previous Daylight: #EEF0F4 / #F8F9FB / #FFFFFF, text #1E2430 / #525D6F. ═══ */
+  --bg: #10141b;
+  --panel: #1c222d;
+  --panel-2: #232a38;
+  --panel-3: #2c3546;
+  --elevated: #232a38;
 
-  /* surfaces */
-  --bg-app: #131722;
-  --bg-panel: #1E222D;
-  --bg-card: #1E222D;
-  --bg-elevated: #2A2E39;     /* drawers, modals, dropdowns, sticky headers */
-  --bg-sidecar: #2A2E39;
-  --bg-row-hover: #242936;
-  --bg-row-selected: #252B3B;
+  --text: #ffffff;
+  --text-2: #ecf1f9;
+  /* UI Wave 1 (2026-07-22): lifted from #c3cddd / #9fabbf — both already met
+     WCAG AA, but muted-2 sat at 5.3:1 on --panel-3; now ≥6.2:1 everywhere
+     (muted ≥8.4:1), so secondary text reads cleanly on every surface. */
+  --muted: #cdd6e4;
+  --muted-2: #adb9cd;
 
-  /* borders + focus */
-  --border-subtle: #2A2E39;
-  --border-default: #363A45;
-  --border-strong: #6699FF;
-  --focus-glow: rgba(102,153,255,0.28);
+  --separator: #313b4c;
+  --border: #313b4c;
+  --border-2: #445373;
+  --border-soft: #273040;
+  --fill: rgba(255,255,255,0.07);
+  --fill-2: rgba(255,255,255,0.05);
 
-  /* text */
-  --text-primary: #D1D4DC;
-  --text-secondary: #9598A1;
-  --text-muted: #9598A1;      /* = secondary: 4.70:1 on --bg-elevated */
-  --text-faint: #787B86;      /* decorative / large text / non-text only */
+  /* iOS system palette (dark), soft tints at iOS "tinted button" strength */
+  --blue: #0a84ff;   --blue-soft: rgba(10,132,255,0.16);
+  --green: #30d158;  --green-soft: rgba(48,209,88,0.16);
+  --red: #ff453a;    --red-soft: rgba(255,69,58,0.16);
+  --orange: #ff9f0a; --orange-soft: rgba(255,159,10,0.16);
+  --teal: #64d2ff;
+  --purple: #bf5af2;
+  /* TEXT inks (UI review 2026-10-13): the system blue/red/purple fail WCAG AA as
+     TEXT on the dark panels (blue 4.37:1 on --panel, 3.57 on its own tint; red 3.95
+     on its tint). Text uses the -ink twin; fills, borders and white-on-colour
+     buttons stay on the base token (white on a lighter blue would fail instead). */
+  --blue-ink: #4da3ff; --red-ink: #ff6961; --purple-ink: #da8fff;
 
-  /* semantics: base = fills, strokes, candles; -ink = text + lines */
-  --bull: #089981;  --bull-ink: #2CC99A;
-  --bull-pill-bg: rgba(8,153,129,0.14);  --bull-pill-border: rgba(8,153,129,0.35);
-  --bear: #F23645;  --bear-ink: #FF6B78;
-  --bear-pill-bg: rgba(242,54,69,0.14);   --bear-pill-border: rgba(242,54,69,0.35);
-  --warn-base: #FF9800; --warn-ink: #FFB74D;
-  --warn-pill-bg: rgba(255,152,0,0.14);  --warn-pill-border: rgba(255,152,0,0.35);
-  --brand: #2962FF; --brand-hover: #6699FF;
+  --ema-8: #ff5c8a;  --ema-13: #ff9f43; --ema-21: #ffd23f; --ema-34: #30d158;
+  --ema-55: #64d2ff; --ema-89: #0a84ff; --ema-144: #bf5af2;
 
-  /* LOW-GLARE "ON" STATES (2026-12-03): an active pill / nav tab / primary
-     button is a TINTED surface (16% fill + 35% hairline + a soft light ink),
-     never a full-bleed bright fill with white text. */
-  --tint-brand-bg: rgba(41,98,255,0.16); --tint-brand-border: rgba(41,98,255,0.45); --tint-brand-ink: #6699FF;
-  --tint-bull-bg: rgba(8,153,129,0.16);  --tint-bull-border: rgba(8,153,129,0.45);  --tint-bull-ink: #2CC99A;
-  --tint-bear-bg: rgba(242,54,69,0.16);   --tint-bear-border: rgba(242,54,69,0.45);   --tint-bear-ink: #FF6B78;
-  --tint-warn-bg: rgba(255,152,0,0.16);  --tint-warn-border: rgba(255,152,0,0.45);  --tint-warn-ink: #FFB74D;
-  /* deck row plan cells: neutral figures, a quiet tint on the label only */
-  --plan-num: #D1D4DC; --plan-in: #6699FF; --plan-sl: #FF6B78; --plan-tp: #2CC99A;
-  /* deck row chips: neutral setup pill, soft sage "triggered", soft amber "proxy" */
-  --chip-bg: #2A2E39; --chip-ink: #9598A1; --chip-border: #363A45;
-  --chip-sage-ink: #2CC99A;  --chip-sage-bg: rgba(8,153,129,0.14);  --chip-sage-border: rgba(8,153,129,0.40);
-  --chip-amber-ink: #FFB74D; --chip-amber-bg: rgba(255,152,0,0.12);  --chip-amber-border: rgba(255,152,0,0.35);
-  /* overlays + segmented tracks (were white-alpha / near-black literals) */
-  --seg-track: rgba(255,255,255,0.07);
-  --scrim: rgba(0,0,0,0.55);
-  --hover-wash: rgba(100,116,139,0.16);
-  --on-fill: #131722;          /* text on a solid green / amber / red fill */
-  --clock-alt: #F48FB1;        /* the New York clock (was neon #ff5c8a) */
+  --grade-aplus: #30d158; --grade-a: #4da3ff; --grade-b: #ff9f0a; --grade-c: #8e97a8;
 
-  /* TRADINGVIEW HIERARCHY (2026-12-03, owner: "every colour has ONE job").
-     The deck's grade badge is a SOLID fill, the same in both themes, so an
-     A+ and an A read apart from across the room: A+ TradingView green, A
-     royal blue, A- teal-slate (white text clears 4.5:1 on all three); every
-     lower grade is a quiet neutral pill. Sparklines follow the row's own %
-     move (up / down / flat), never one blue. */
-  --grade-on: #FFFFFF;
-  --grade-aplus-bg: #06806C; --grade-a-bg: #2962FF; --grade-aminus-bg: #0E7490;
-  --grade-quiet-bg: #2A2E39; --grade-quiet-ink: #D1D4DC;
-  --aplus-edge: #089981;
-  --card-border: #2A2E39;
-  --spark-up: #26A69A; --spark-down: #FF6B78; --spark-flat: #787B86;
-  --rr-hi: #2CC99A;
-
-  /* chart (chart.js CHART_TOKENS reads these; its fallbacks equal them,
-     test/chart_tokens.test.js) */
-  --chart-bg: #131722;
-  --chart-grid: #1E222D;
-  --chart-crosshair: #787B86;
-  --chart-border: #2A2E39;
-  --chart-text: #B2B5BE;
-  --chart-up: #089981;
-  --chart-down: #F23645;
-  --chart-vol-up: rgba(8,153,129,0.50);
-  --chart-vol-down: rgba(242,54,69,0.50);
-  --chart-vol-spike: rgba(56,189,248,0.85);
-  --chart-accent: #2962FF;
-  --chart-warn: #FF9800;
-  /* indicator lines: distinct, non-neon, calibrated (Tailwind 300/400 steps) */
-  --chart-ind-sma10: #CBD5E1;
-  --chart-ind-sma20: #FACC15;
-  --chart-ind-sma43: #A78BFA;
-  --chart-ind-sma200: #F59E0B;
-  --chart-ind-ema34: #34D399;
-  --chart-ind-ema55: #60A5FA;
-  --chart-ind-ema89: #A78BFA;
-  --chart-ind-bb: #6B8FC9;
-  --chart-ind-bb-mid: #7B8797;
-  --chart-ind-kc: #C98A3A;
-  --chart-ind-ema9: #FACC15;
-  --chart-ind-ema21: #34D399;
-  --chart-ind-mom-fast: #60A5FA;
-  --chart-ind-mom-mid: #FB923C;
-  --chart-ind-mom-slow: #2DD4BF;
-  --chart-ind-macd: #60A5FA;
-  --chart-ind-macd-signal: #FB923C;
-  --chart-ind-macd-up: rgba(8,153,129,0.7);
-  --chart-ind-macd-down: rgba(242,54,69,0.7);
-  --chart-ind-rsi: #CBD5E1;
-  --chart-ind-rsi-signal: #F59E0B;
-  --chart-ind-compare: #F472B6;
-  /* overlays: plan lines, markers, zones, drawings (chart.js CHART_TOKENS) */
-  --chart-bull-ink: #2CC99A;
-  --chart-bear-ink: #FF6B78;
-  --chart-warn-ink: #FFB74D;
-  --chart-entry: #D1D4DC;
-  --chart-trail: #FB923C;
-  --chart-zone: #2DD4BF;
-  --chart-neutral: #9598A1;
-  --chart-marker: #A78BFA;
-  --chart-draw: #6699FF;
-  --chart-alert: #38BDF8;
-  --chart-bull-fill: rgba(8,153,129,0.14);
-  --chart-bear-fill: rgba(242,54,69,0.14);
-  --chart-warn-fill: rgba(245,158,11,0.16);
-  --chart-zone-fill: rgba(45,212,191,0.12);
-  --chart-neutral-fill: rgba(100,116,139,0.10);
-  --chart-accent-fill: rgba(41,98,255,0.14);
-  --chart-shade: rgba(148,163,184,0.10);
-  --chart-shade-alt: rgba(148,163,184,0.05);
-  --chart-rsi-high: rgba(41,98,255,0.55);
-  --chart-rsi-mid: rgba(148,163,184,0.30);
-  --chart-rsi-low: rgba(242,54,69,0.55);
-
-  /* ── legacy names, repointed ── */
-  --bg: var(--bg-app);
-  --panel: var(--bg-panel);
-  --panel-2: var(--bg-elevated);
-  --panel-3: var(--bg-row-hover);
-  --elevated: var(--bg-elevated);
-
-  --text: var(--text-primary);
-  --text-2: #B2B5BE;
-  --muted: var(--text-secondary);
-  --muted-2: var(--text-muted);
-
-  --separator: var(--border-default);
-  --border: var(--border-default);
-  --border-2: rgba(255,255,255,0.18);
-  --border-soft: var(--border-subtle);
-  --fill: rgba(255,255,255,0.06);
-  --fill-2: rgba(255,255,255,0.04);
-
-  --blue: var(--brand);       --blue-soft: rgba(59,130,246,0.12);
-  --green: var(--bull);       --green-soft: var(--bull-pill-bg);
-  --red: var(--bear);         --red-soft: var(--bear-pill-bg);
-  --orange: var(--warn-base); --orange-soft: var(--warn-pill-bg);
-  --teal: #2DD4BF;
-  --purple: #A78BFA;
-  /* TEXT inks (UI review 2026-10-13; recalibrated 2026-12-02): text uses the
-     -ink twin; fills, borders and white-on-colour buttons stay on the base. */
-  --blue-ink: var(--brand-hover); --red-ink: var(--bear-ink); --purple-ink: #C4B5FD;
-  --green-ink: var(--bull-ink);   --orange-ink: var(--warn-ink);
-
-  --ema-8: #F472B6;  --ema-13: #FB923C; --ema-21: #FACC15; --ema-34: #34D399;
-  --ema-55: #2DD4BF; --ema-89: #60A5FA; --ema-144: #A78BFA;
-
-  --grade-aplus: var(--bull-ink); --grade-a: var(--brand-hover); --grade-b: var(--warn-ink); --grade-c: #9598A1;
-
-  --accent: var(--brand);
+  --accent: var(--green);
   --radius: 18px; --radius-md: 14px; --radius-sm: 10px;
-  /* elevation: quiet drop shadows + a hairline key-line (no glow) */
-  --shadow: 0 1px 1px rgba(0,0,0,0.30), 0 6px 18px rgba(0,0,0,0.35),
-            0 0 0 1px var(--border-subtle);
-  --shadow-hover: 0 2px 3px rgba(0,0,0,0.32), 0 12px 28px rgba(0,0,0,0.45),
-                  0 0 0 1px var(--border-default);
-  --shadow-open: 0 2px 3px rgba(0,0,0,0.32), 0 12px 28px rgba(0,0,0,0.45),
-                 0 0 0 1px var(--border-default);
-  --shadow-pill: 0 2px 8px rgba(0,0,0,0.40);
-  --nav: var(--bg-elevated);
+  /* iOS elevation: soft layered drop shadows + a faint white key-line */
+  --shadow: 0 1px 1px rgba(0,0,0,0.20), 0 8px 22px rgba(0,0,0,0.30),
+            0 0 0 1px rgba(255,255,255,0.055);
+  --shadow-hover: 0 2px 3px rgba(0,0,0,0.22), 0 14px 34px rgba(0,0,0,0.38),
+                  0 0 0 1px rgba(255,255,255,0.10);
+  --shadow-open: 0 2px 3px rgba(0,0,0,0.22), 0 14px 34px rgba(0,0,0,0.38),
+                 0 0 0 1px rgba(255,255,255,0.10);
+  --shadow-pill: 0 2px 8px rgba(0,0,0,0.32);
+  --nav: #141922;
   /* CLS #1: "Inter-fallback"/"JBMono-fallback" are metric-matched local
      fallbacks (fonts.css) — they paint with (near-)Inter geometry while the
      real files load, so the swap doesn't re-flow the page. */
@@ -281,142 +114,70 @@
   --radius-lg: var(--radius);
   --bg-2: var(--panel-2);
   --accent-blue: var(--blue);
-}
 
-/* ═══ DAYLIGHT ("Warm Paper", 2026-12-03). The same token names, re-valued for
-   a bright room: soft cool-stone paper, never a stark #FFFFFF page. js/theme.js
-   sets <html data-theme="daylight"> before first paint (localStorage key
-   vivek_theme; absent / "graphite" = the dark default above). Only LITERAL
-   tokens are re-valued; the legacy aliases follow through var(). The -ink
-   twins are darker than their base so text clears AA on paper
-   (test/contrast.test.js runs every pair on BOTH themes). ═══ */
-:root[data-theme="daylight"] {
-  --bg-app: #F0F3FA;
-  --bg-panel: #FFFFFF;
-  --bg-card: #FFFFFF;
-  --bg-elevated: #F8FAFD;
-  --bg-sidecar: #F8FAFD;
-  --bg-row-hover: #F0F3FA;
-  --bg-row-selected: #E6ECFA;
-
-  --border-subtle: rgba(19,23,34,0.08);
-  --border-default: #E0E3EB;
-  --border-strong: #2962FF;
-  --focus-glow: rgba(41,98,255,0.22);
-
-  --text-primary: #131722;
-  --text-secondary: #5D606B;
-  --text-muted: #5D606B;      /* darkened from #6E7889 for AA on --bg-app */
-  --text-faint: #787B86;      /* decorative / large text / non-text only */
-
-  --bull: #089981;  --bull-ink: #067865;
-  --bull-pill-bg: rgba(8,153,129,0.10);  --bull-pill-border: rgba(8,153,129,0.32);
-  --bear: #F23645;  --bear-ink: #CC2234;
-  --bear-pill-bg: rgba(242,54,69,0.08);  --bear-pill-border: rgba(242,54,69,0.32);
-  --warn-base: #E65100; --warn-ink: #A84B05;
-  --warn-pill-bg: rgba(230,81,0,0.08); --warn-pill-border: rgba(230,81,0,0.30);
-  --brand: #2962FF; --brand-hover: #1E53E5;
-
-  --tint-brand-bg: rgba(41,98,255,0.10); --tint-brand-border: rgba(41,98,255,0.40); --tint-brand-ink: #1E53E5;
-  --tint-bull-bg: rgba(8,153,129,0.10);  --tint-bull-border: rgba(8,153,129,0.40);  --tint-bull-ink: #067865;
-  --tint-bear-bg: rgba(242,54,69,0.08);  --tint-bear-border: rgba(242,54,69,0.40);  --tint-bear-ink: #CC2234;
-  --tint-warn-bg: rgba(230,81,0,0.08); --tint-warn-border: rgba(230,81,0,0.35); --tint-warn-ink: #A84B05;
-  --plan-num: #131722; --plan-in: #1E53E5; --plan-sl: #CC2234; --plan-tp: #067865;
-  --chip-bg: #F0F3FA; --chip-ink: #5D606B; --chip-border: #E0E3EB;
-  --chip-sage-ink: #067865;  --chip-sage-bg: rgba(8,153,129,0.10);   --chip-sage-border: rgba(8,153,129,0.32);
-  --chip-amber-ink: #A84B05; --chip-amber-bg: rgba(230,81,0,0.08); --chip-amber-border: rgba(230,81,0,0.28);
-  --seg-track: rgba(15,23,42,0.06);
-  --scrim: rgba(19,23,34,0.38);
-  --hover-wash: rgba(19,23,34,0.05);
-  --on-fill: #FFFFFF;
-  --clock-alt: #A8396B;
-
-  --grade-quiet-bg: #E0E3EB; --grade-quiet-ink: #363A45;
-  --card-border: #E0E3EB;
-  --spark-up: #089981; --spark-down: #F23645;
-  --rr-hi: #067865;
-
-  --chart-bg: #FFFFFF;
-  --chart-grid: #F0F3FA;
-  --chart-crosshair: #787B86;
-  --chart-border: #E0E3EB;
-  --chart-text: #131722;
-  --chart-up: #089981;
-  --chart-down: #F23645;
-  --chart-vol-up: rgba(8,153,129,0.50);
-  --chart-vol-down: rgba(242,54,69,0.50);
-  --chart-vol-spike: rgba(3,105,161,0.85);
-  --chart-accent: #2962FF;
-  --chart-warn: #E65100;
-  --chart-ind-sma10: #475569;
-  --chart-ind-sma20: #A16207;
-  --chart-ind-sma43: #7C3AED;
-  --chart-ind-sma200: #B4690E;
-  --chart-ind-ema34: #157F54;
-  --chart-ind-ema55: #2563EB;
-  --chart-ind-ema89: #7C3AED;
-  --chart-ind-bb: #4C6FB0;
-  --chart-ind-bb-mid: #6E7889;
-  --chart-ind-kc: #A8641A;
-  --chart-ind-ema9: #A16207;
-  --chart-ind-ema21: #157F54;
-  --chart-ind-mom-fast: #2563EB;
-  --chart-ind-mom-mid: #C2540A;
-  --chart-ind-mom-slow: #0F766E;
-  --chart-ind-macd: #2563EB;
-  --chart-ind-macd-signal: #C2540A;
-  --chart-ind-macd-up: rgba(8,153,129,0.7);
-  --chart-ind-macd-down: rgba(242,54,69,0.7);
-  --chart-ind-rsi: #475569;
-  --chart-ind-rsi-signal: #B4690E;
-  --chart-ind-compare: #BE185D;
-  --chart-bull-ink: #067865;
-  --chart-bear-ink: #CC2234;
-  --chart-warn-ink: #A84B05;
-  --chart-entry: #131722;
-  --chart-trail: #C2540A;
-  --chart-zone: #0F766E;
-  --chart-neutral: #5D606B;
-  --chart-marker: #7C3AED;
-  --chart-draw: #2962FF;
-  --chart-alert: #0369A1;
-  --chart-bull-fill: rgba(8,153,129,0.12);
-  --chart-bear-fill: rgba(242,54,69,0.10);
-  --chart-warn-fill: rgba(180,105,14,0.14);
-  --chart-zone-fill: rgba(15,118,110,0.10);
-  --chart-neutral-fill: rgba(82,93,111,0.10);
-  --chart-accent-fill: rgba(41,98,255,0.10);
-  --chart-shade: rgba(15,23,42,0.06);
-  --chart-shade-alt: rgba(15,23,42,0.03);
-  --chart-rsi-high: rgba(41,98,255,0.55);
-  --chart-rsi-mid: rgba(82,93,111,0.30);
-  --chart-rsi-low: rgba(242,54,69,0.55);
-
-  --text-2: #363A45;
-  --border-2: rgba(15,23,42,0.22);
-  --fill: rgba(15,23,42,0.055);
-  --fill-2: rgba(15,23,42,0.035);
-  --blue-soft: rgba(41,98,255,0.08);
-  --teal: #0F766E;
-  --purple: #7C3AED;
-  --purple-ink: #6D36D0;
-  --ema-8: #BE185D;  --ema-13: #C2540A; --ema-21: #A16207; --ema-34: #157F54;
-  --ema-55: #0F766E; --ema-89: #2563EB; --ema-144: #7C3AED;
-  --grade-c: #5D606B;
-
-  --shadow: 0 1px 1px rgba(15,23,42,0.04), 0 4px 14px rgba(15,23,42,0.06),
-            0 0 0 1px var(--border-subtle);
-  --shadow-hover: 0 2px 3px rgba(15,23,42,0.05), 0 10px 24px rgba(15,23,42,0.10),
-                  0 0 0 1px var(--border-default);
-  --shadow-open: 0 2px 3px rgba(15,23,42,0.05), 0 10px 24px rgba(15,23,42,0.10),
-                 0 0 0 1px var(--border-default);
-  --shadow-pill: 0 1px 4px rgba(15,23,42,0.10);
+  /* chart (chart.js CHART_TOKENS reads these; its fallbacks equal them,
+     test/chart_tokens.test.js). Restored 2026-12-06 to the pre-2-Dec chart
+     colours (owner: "the color scheme back to where it was"). */
+  --chart-bg: transparent;
+  --chart-text: #aab4c5;
+  --chart-grid: rgba(110,125,150,0.10);
+  --chart-crosshair: #758696;
+  --chart-border: rgba(110,125,150,0.22);
+  --chart-up: #2fd07f;
+  --chart-down: #ff5b5b;
+  --chart-vol-up: rgba(47,208,127,0.5);
+  --chart-vol-down: rgba(255,91,91,0.42);
+  --chart-vol-spike: rgba(0,210,255,0.9);
+  --chart-accent: #3b82f6;
+  --chart-warn: #ffb020;
+  --chart-ind-sma10: #e5e9f0;
+  --chart-ind-sma20: #ffd23f;
+  --chart-ind-sma43: #a78bfa;
+  --chart-ind-sma200: #ffb020;
+  --chart-ind-ema34: #2fd07f;
+  --chart-ind-ema55: #4d9fff;
+  --chart-ind-ema89: #a78bfa;
+  --chart-ind-bb: #4477cc;
+  --chart-ind-bb-mid: #888888;
+  --chart-ind-kc: #cc7700;
+  --chart-ind-ema9: #ffd23f;
+  --chart-ind-ema21: #2fd07f;
+  --chart-ind-mom-fast: #2196f3;
+  --chart-ind-mom-mid: #ff9800;
+  --chart-ind-mom-slow: #26a69a;
+  --chart-ind-macd: #2196f3;
+  --chart-ind-macd-signal: #ff9800;
+  --chart-ind-macd-up: rgba(47,208,127,0.7);
+  --chart-ind-macd-down: rgba(255,91,91,0.7);
+  --chart-ind-rsi: #dbe4ff;
+  --chart-ind-rsi-signal: #f59e0b;
+  --chart-ind-compare: #ff6ad5;
+  --chart-bull-ink: #2fd07f;
+  --chart-bear-ink: #ff5b5b;
+  --chart-warn-ink: #ffb224;
+  --chart-entry: #e5e9f0;
+  --chart-trail: #ff9f43;
+  --chart-zone: #37d0c4;
+  --chart-neutral: #6d7889;
+  --chart-marker: #a78bfa;
+  --chart-draw: #4d9fff;
+  --chart-alert: #00d2ff;
+  --chart-bull-fill: rgba(47,208,127,0.14);
+  --chart-bear-fill: rgba(255,91,91,0.14);
+  --chart-warn-fill: rgba(255,178,36,0.16);
+  --chart-zone-fill: rgba(55,208,196,0.12);
+  --chart-neutral-fill: rgba(109,120,137,0.10);
+  --chart-accent-fill: rgba(77,163,255,0.10);
+  --chart-shade: rgba(120,140,190,0.10);
+  --chart-shade-alt: rgba(110,125,150,0.05);
+  --chart-rsi-high: rgba(59,130,246,0.55);
+  --chart-rsi-mid: rgba(140,155,180,0.30);
+  --chart-rsi-low: rgba(239,68,68,0.55);
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 html { color-scheme: dark; }
-html[data-theme="daylight"] { color-scheme: light; }
 body {
   font-family: var(--sans);
   background: var(--bg);
@@ -427,28 +188,19 @@ body {
   -webkit-font-smoothing: antialiased;
   letter-spacing: -0.01em;
 }
-::selection { background: var(--tint-brand-border); }
-/* #92: one visible keyboard-focus ring for EVERY interactive element — a blue
-   (--border-strong) outline plus a soft halo so it reads on busy/dark cards too. Applies to
+::selection { background: rgba(47,208,127,0.25); }
+/* #92: one visible keyboard-focus ring for EVERY interactive element — a green
+   outline plus a soft halo so it reads on busy/dark cards too. Applies to
    links, buttons, inputs, custom [role]/[tabindex] widgets, summary folds and
    the clickable result rows alike (the universal :focus-visible selector). */
 :focus-visible {
-  outline: 2px solid var(--border-strong); outline-offset: 2px; border-radius: 4px;
-  box-shadow: 0 0 0 4px var(--focus-glow);
+  outline: 2px solid var(--green); outline-offset: 2px; border-radius: 4px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 22%, transparent);
 }
 /* Keep the ring on form controls that drop the default outline for mouse use:
    restore it specifically for keyboard focus. */
 input:focus-visible, textarea:focus-visible, select:focus-visible {
-  outline: 2px solid var(--border-strong); outline-offset: 1px;
-  box-shadow: 0 0 0 4px var(--focus-glow);
-}
-/* 2026-12-02 theme: every button, pill and input shares the ONE focus ring
-   (--border-strong + its glow); the older per-component blue/green/red
-   outlines below inherit it through this override. */
-button:focus-visible, [role="button"]:focus-visible, [role="tab"]:focus-visible,
-a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
-  outline-color: var(--border-strong);
-  box-shadow: 0 0 0 4px var(--focus-glow);
+  outline: 2px solid var(--green); outline-offset: 1px;
 }
 
 /* ================================================================= nav bar */
@@ -461,14 +213,14 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 /* signature accent hairline across the very top */
 .topbar::before {
   content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
-  background: linear-gradient(90deg, var(--brand), rgba(59,130,246,0.35) 40%, transparent 80%);
+  background: linear-gradient(90deg, var(--green), var(--teal) 40%, transparent 80%);
   pointer-events: none;
 }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand-mark {
   display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm);
   color: var(--green); background: var(--green-soft);
-  border: 1px solid rgba(16,185,129,0.35); flex-shrink: 0;
+  border: 1px solid rgba(47,208,127,0.35); flex-shrink: 0;
 }
 .brand-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1; }
 .brand h1 { margin: 0; font: 700 14px/1 var(--mono); letter-spacing: 0.05em; color: var(--text); }
@@ -481,7 +233,7 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 }
 .market-btn.is-active {
   background: var(--green-soft); color: var(--green);
-  box-shadow: inset 0 0 0 1px rgba(16,185,129,0.4);
+  box-shadow: inset 0 0 0 1px rgba(47,208,127,0.4);
 }
 .market-btn:not(.is-active):hover { color: var(--text-2); }
 .scan-btn {
@@ -492,7 +244,7 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 }
 .scan-btn.is-active {
   background: var(--orange-soft); color: var(--orange);
-  box-shadow: inset 0 0 0 1px rgba(245,158,11,0.4);
+  box-shadow: inset 0 0 0 1px rgba(255,178,36,0.4);
 }
 .scan-btn:not(.is-active):hover { color: var(--text-2); }
 
@@ -512,7 +264,7 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 .vk-dir.dir-long  { background: var(--green-soft); color: var(--green); }
 .vk-dir.dir-short { background: var(--red-soft); color: var(--red-ink); }
 .vk-tf-chip { font: 600 10px/1 var(--mono); letter-spacing: 0.05em; color: var(--text-2); background: var(--fill-2); border: 1px solid var(--border); padding: 5px 9px; border-radius: 3px; }
-.vk-rr { margin-left: auto; font: 700 16px/1 var(--mono); color: var(--blue-ink); font-variant-numeric: tabular-nums lining-nums; }
+.vk-rr { margin-left: auto; font: 700 16px/1 var(--mono); color: var(--blue-ink); font-variant-numeric: tabular-nums; }
 .vk-rr-sub { font: 600 10px/1 var(--sans); color: var(--muted); letter-spacing: 0.02em; }
 .vk-chart-btn { font: 700 11px/1 var(--sans); color: var(--blue-ink); text-decoration: none; padding: 6px 10px; border-radius: 8px; background: var(--blue-soft); }
 .vk-chart-btn:hover { filter: brightness(0.96); }
@@ -567,15 +319,15 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
   background: var(--fill-2); border: 1px solid var(--border);
   color: var(--muted); font: 600 10px/1 var(--mono); letter-spacing: 0.08em; transition: all .15s;
 }
-.nav-pills .howto-link:hover { color: var(--green); border-color: rgba(16,185,129,0.4); background: var(--green-soft); }
+.nav-pills .howto-link:hover { color: var(--green); border-color: rgba(47,208,127,0.4); background: var(--green-soft); }
 
 .reload-btn {
   appearance: none; cursor: pointer;
   display: inline-flex; align-items: center; gap: 7px; height: 33px; padding: 0 15px;
-  border: 1px solid rgba(16,185,129,0.5); border-radius: var(--radius-sm);
+  border: 1px solid rgba(47,208,127,0.5); border-radius: var(--radius-sm);
   background: var(--green-soft); color: var(--green); transition: background .15s, opacity .15s;
 }
-.reload-btn:hover { background: rgba(16,185,129,0.22); }
+.reload-btn:hover { background: rgba(47,208,127,0.22); }
 .reload-btn:disabled { opacity: .55; cursor: default; }
 .reload-label { font: 700 11.5px/1 var(--mono); letter-spacing: 0.1em; }
 .reload-btn.spinning svg { animation: spin .8s linear infinite; transform-origin: 50% 50%; }
@@ -586,14 +338,14 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
   position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 14px);
   z-index: 999; max-width: min(92vw, 460px);
   background: var(--panel-2); color: var(--text);
-  border: 1px solid rgba(16,185,129,0.5); border-left: 3px solid var(--green);
+  border: 1px solid rgba(47,208,127,0.5); border-left: 3px solid var(--green);
   font: 500 12.5px/1.5 var(--mono); padding: 12px 16px; border-radius: var(--radius-sm);
   box-shadow: 0 12px 36px rgba(0,0,0,.4);
   opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
 }
 .scan-toast.show { opacity: 1; transform: translate(-50%, 0); }
-.scan-toast.warn { border-color: rgba(245,158,11,0.5); border-left-color: var(--orange); }
-.scan-toast.info { border-color: rgba(96,165,250,0.5); border-left-color: var(--blue); }
+.scan-toast.warn { border-color: rgba(255,178,36,0.5); border-left-color: var(--orange); }
+.scan-toast.info { border-color: rgba(77,163,255,0.5); border-left-color: var(--blue); }
 
 /* UI100 #10/#11 (2026-10-20): the shared page width; the bottom padding was
    64px of blank before a footer that adds its own 16px. */
@@ -690,7 +442,7 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 .seg-btn.is-active { background: var(--panel-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-2); }
 .seg-btn:not(.is-active):hover { color: var(--text-2); }
 .seg-count { font: 600 9.5px/1 var(--mono); background: var(--fill-2); border: 1px solid var(--border); color: var(--muted); padding: 2px 5px; border-radius: 3px; }
-.seg-btn.is-active .seg-count { background: var(--green-soft); border-color: rgba(16,185,129,0.35); color: var(--green); }
+.seg-btn.is-active .seg-count { background: var(--green-soft); border-color: rgba(47,208,127,0.35); color: var(--green); }
 
 /* (UI100 #25, 2026-10-20: the deck's SMA colour legend and its rules went.) */
 
@@ -703,10 +455,9 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 }
 .vkf-chip:hover { border-color: var(--blue); color: var(--text); }
 .vkf-chip { touch-action: manipulation; }   /* remove tap delay / scroll-eats-tap on mobile */
-.vkf-chip b { font-weight: 800; font-variant-numeric: tabular-nums lining-nums; color: var(--muted); }
-/* 2026-12-03: ON = a tinted surface, never a full-bleed fill with white text */
-.vkf-chip.is-active { background: var(--tint-brand-bg); border-color: var(--tint-brand-border); color: var(--tint-brand-ink); }
-.vkf-chip.is-active b { color: inherit; }
+.vkf-chip b { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); }
+.vkf-chip.is-active { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: var(--shadow-pill); }
+.vkf-chip.is-active b { color: rgba(255,255,255,0.85); }
 /* Backtest quality on the entry-type chips: a small left dot (the data).
    UI100 #28 (2026-10-20): every chip is NEUTRAL until active — no tinted
    borders or text (five colour families sat in one strip); a chip takes its
@@ -715,13 +466,13 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
   content: ""; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
 }
 .vkf-chip.q-green::before { background: var(--green); }
-.vkf-chip.q-amber::before { background: var(--orange); }
+.vkf-chip.q-amber::before { background: #ffb020; }
 .vkf-chip.q-red::before { background: var(--red); }
-.vkf-chip.is-active::before { background: currentColor; }
+.vkf-chip.is-active::before { background: #fff; }
 .vkf-legend { font: 600 11px/1 var(--sans); color: var(--muted); margin: 0 2px; white-space: nowrap; }
 /* thin divider between the entry-type chips and the toggles */
 .vkf-sep { width: 1px; align-self: stretch; background: var(--border); margin: 2px 4px; }
-.vkf-recent.is-active { background: var(--tint-bull-bg); border-color: var(--tint-bull-border); color: var(--tint-bull-ink); }
+.vkf-recent.is-active { background: var(--green); border-color: var(--green); }
 /* (.vkf-highconv's gold active state went with PR-6, 2026-11-02: the "Bot
    cells" filter is on like any other chip -- the default blue .is-active.) */
 @media (max-width: 560px) { .vkf-legend { display: none; } }
@@ -820,8 +571,8 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 .badge { font: 600 9px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 7px; border-radius: 3px; white-space: nowrap; border: 1px solid transparent; }
 /* Direction tag — prominent and explicitly colour-coded: LONG green, SHORT red */
 .badge.dir { font: 700 10px/1 var(--mono); letter-spacing: 0.08em; padding: 5px 9px; }
-.badge.dir.long  { border-color: rgba(16,185,129,0.3); }
-.badge.dir.short { border-color: rgba(244,63,94,0.3); }
+.badge.dir.long  { border-color: rgba(47,208,127,0.3); }
+.badge.dir.short { border-color: rgba(255,91,91,0.3); }
 .badge.dir.long  { color: var(--green); background: var(--green-soft); }
 .badge.dir.short { color: var(--red-ink);   background: var(--red-soft); }
 .badge.sector { color: var(--text-2); background: var(--fill); }
@@ -842,10 +593,9 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 /* VIVEK screening badges on the row */
 .rbadge { font: 600 9.5px/1 var(--mono); letter-spacing: 0.05em; padding: 4px 7px; border-radius: 3px;
   white-space: nowrap; border: 1px solid transparent; }
-.rbadge.fresh  { color: var(--chip-sage-ink);  background: var(--chip-sage-bg);
-  border-color: var(--chip-sage-border); }
-/* 2026-12-03: the setup type is on every row, so it is a quiet neutral pill */
-.rbadge.trig   { color: var(--chip-ink); background: var(--chip-bg); border-color: var(--chip-border); }
+.rbadge.fresh  { color: var(--green);  background: var(--green-soft);
+  border-color: color-mix(in srgb, var(--green) 32%, transparent); }
+.rbadge.trig   { color: var(--blue-ink);   background: var(--blue-soft); }
 .rbadge.wk     { color: var(--orange); background: var(--orange-soft); }
 .rbadge.struct { color: var(--text-2); background: var(--fill); }
 /* PR-6 (owner, 2026-11-02): the bot-cell tag is plain -- it was a gold
@@ -854,19 +604,19 @@ a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
 .rbadge.fundwarn { color: var(--red-ink); background: var(--red-soft); font-weight: 800;
   border-color: color-mix(in srgb, var(--red) 40%, transparent); }
 /* REFINE200 #51: the "200-SMA" was measured on fewer than 200 bars */
-.rbadge.proxywarn { color: var(--chip-amber-ink); background: var(--chip-amber-bg);
-  border-color: var(--chip-amber-border); }
+.rbadge.proxywarn { color: var(--orange); background: var(--orange-soft);
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent); }
 /* Longs / Shorts direction filter chips — neutral until on (UI100 #28) */
-.vkf-long.is-active  { background: var(--tint-bull-bg); border-color: var(--tint-bull-border); color: var(--tint-bull-ink); }
-.vkf-short.is-active { background: var(--tint-bear-bg); border-color: var(--tint-bear-border); color: var(--tint-bear-ink); }
-.vkf-long.is-active b, .vkf-short.is-active b { color: inherit; }
+.vkf-long.is-active  { background: var(--green); border-color: var(--green); color: #fff; }
+.vkf-short.is-active { background: var(--red);   border-color: var(--red);   color: #fff; }
+.vkf-long.is-active b, .vkf-short.is-active b { color: rgba(255,255,255,0.85); }
 /* a direction with nothing to show in the current view — dimmed + not clickable */
 .vkf-chip.vkf-off, .vkf-chip:disabled { opacity: 0.38; cursor: default; }
 .vkf-chip.vkf-off:hover { border-color: currentColor; }
-.chip { font: 500 9.5px/1 var(--mono); letter-spacing: 0.05em; color: var(--blue-ink); background: var(--blue-soft); border: 1px solid rgba(96,165,250,0.25); padding: 4px 7px; border-radius: 3px; white-space: nowrap; }
-.chip.weekly { color: var(--green); background: var(--green-soft); border-color: rgba(16,185,129,0.25); }
-.chip.warn { color: var(--red-ink); background: var(--red-soft); border-color: rgba(244,63,94,0.3); }
-.chip.info { color: var(--orange); background: var(--orange-soft); border-color: rgba(245,158,11,0.3); }
+.chip { font: 500 9.5px/1 var(--mono); letter-spacing: 0.05em; color: var(--blue-ink); background: var(--blue-soft); border: 1px solid rgba(77,163,255,0.25); padding: 4px 7px; border-radius: 3px; white-space: nowrap; }
+.chip.weekly { color: var(--green); background: var(--green-soft); border-color: rgba(47,208,127,0.25); }
+.chip.warn { color: var(--red-ink); background: var(--red-soft); border-color: rgba(255,91,91,0.3); }
+.chip.info { color: var(--orange); background: var(--orange-soft); border-color: rgba(255,178,36,0.3); }
 
 /* Right: sparkline + score/rr + actions */
 .row-right {
@@ -1012,7 +762,7 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
   border: 1px solid color-mix(in srgb, var(--gc, var(--grade-c)) 40%, transparent);
   padding: 4px 8px;
   border-radius: 3px;
-  font-variant-numeric: tabular-nums lining-nums;
+  font-variant-numeric: tabular-nums;
 }
 /* Right: Entry · Stop · Target · R:R — neutral cells, colour on the value only */
 .dh-metrics {
@@ -1039,14 +789,14 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
   font: 700 22px/1 var(--mono);
   letter-spacing: -0.02em;
   color: var(--text);
-  font-variant-numeric: tabular-nums lining-nums;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .dh-val.low { color: var(--red-ink); }
 .dh-unit { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 1px; }
-.dh-sub { font: 600 12px/1 var(--sans); font-variant-numeric: tabular-nums lining-nums; }
+.dh-sub { font: 600 12px/1 var(--sans); font-variant-numeric: tabular-nums; }
 .dh-sub.pos { color: var(--green); }
 .dh-sub.neg { color: var(--red-ink); }
 /* Meaning is carried by the coloured value + sub-%, not a tinted background. */
@@ -1114,7 +864,7 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
 .dp-val {
   font: 500 13px/1.1 var(--mono);
   color: var(--text);
-  font-variant-numeric: tabular-nums lining-nums;
+  font-variant-numeric: tabular-nums;
 }
 .dp-val .pcell-pct { font-size: 11px; font-weight: 600; margin-left: 3px; }
 .dp-val.pct-up { color: var(--green); }
@@ -1168,8 +918,8 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
 .dl-label { font: 500 13px/1 var(--mono); color: var(--text-2); }
 .dl-label.red { color: var(--red-ink); }
 .dl-label.green { color: var(--green); }
-.dl-val { font: 600 16px/1 var(--mono); color: var(--text); font-variant-numeric: tabular-nums lining-nums; }
-.dl-pct { font: 600 12px/1 var(--mono); text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+.dl-val { font: 600 16px/1 var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
+.dl-pct { font: 600 12px/1 var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
 
 /* trailing stop — quiet accent row */
 .rd-trail {
@@ -1182,7 +932,7 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
   border-top: 0.5px solid var(--separator);
 }
 .rd-trail-label { font: 600 13px/1 var(--sans); color: var(--orange); flex-shrink: 0; }
-.rd-trail-val { font: 700 17px/1 var(--sans); color: var(--orange); font-variant-numeric: tabular-nums lining-nums; }
+.rd-trail-val { font: 700 17px/1 var(--sans); color: var(--orange); font-variant-numeric: tabular-nums; }
 .rd-trail-note { font: 500 12px/1 var(--sans); color: var(--muted); margin-left: auto; }
 
 /* volume / rsi info rows */
@@ -1214,8 +964,8 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
 .fl-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 16px; }
 .fl-label { font: 500 13px/1 var(--sans); color: var(--text-2); }
 .fl-ema { font: 700 11px/1 var(--sans); }
-.fl-val { font: 600 15px/1 var(--sans); color: var(--text); font-variant-numeric: tabular-nums lining-nums; }
-.fl-pct { font: 600 13px/1 var(--sans); font-variant-numeric: tabular-nums lining-nums; }
+.fl-val { font: 600 15px/1 var(--sans); color: var(--text); font-variant-numeric: tabular-nums; }
+.fl-pct { font: 600 13px/1 var(--sans); font-variant-numeric: tabular-nums; }
 
 /* structure */
 .rd-structure { padding: 16px 0 4px; }
@@ -1329,7 +1079,7 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
 .debug-panel { display: none; }
 body.debug-mode .debug-panel {
   display: block; margin: 0 18px 14px; padding: 12px 14px;
-  background: var(--fill-2); border: 1px dashed var(--border-2);
+  background: rgba(255,255,255,0.03); border: 1px dashed var(--border-2);
   border-radius: var(--radius-sm);
   font-family: var(--mono);
 }
@@ -1498,23 +1248,23 @@ body.debug-mode .debug-panel {
 .pm-conf {
   font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em;
   color: var(--orange); background: var(--orange-soft);
-  border: 1px solid rgba(245,158,11,0.5); padding: 2px 8px; border-radius: 4px;
+  border: 1px solid rgba(255,178,36,0.5); padding: 2px 8px; border-radius: 4px;
   white-space: nowrap;
 }
 .pm-conf-3 {
-  color: var(--on-fill); background: var(--orange); border-color: var(--orange);
+  color: #140c00; background: var(--orange); border-color: var(--orange);
   animation: pm-conf-pulse 1.6s ease-in-out infinite;
 }
 @keyframes pm-conf-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.65); }
-  50%      { box-shadow: 0 0 0 7px rgba(245,158,11,0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255,178,36,0.65); }
+  50%      { box-shadow: 0 0 0 7px rgba(255,178,36,0); }
 }
-.pm-card-triple { box-shadow: 0 0 0 1px var(--orange), 0 0 18px rgba(245,158,11,0.18) !important; }
+.pm-card-triple { box-shadow: 0 0 0 1px var(--orange), 0 0 18px rgba(255,178,36,0.18) !important; }
 
 .conf-banner {
   display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
   margin: 12px 0; padding: 11px 14px; border-radius: 10px;
-  border: 1px solid rgba(245,158,11,0.55); background: var(--orange-soft);
+  border: 1px solid rgba(255,178,36,0.55); background: var(--orange-soft);
   font-family: var(--mono); font-size: 12px; color: var(--text);
 }
 .conf-banner-label { color: var(--orange); font-weight: 700; letter-spacing: 0.08em; }
@@ -1554,22 +1304,22 @@ body.debug-mode .debug-panel {
    78% bar let every row ghost through the header and re-blurred the page on
    each scroll frame — the costliest paint on a phone. Page bg, no filter. */
 .topbar {
-  background: var(--bg-elevated);   /* sticky header = elevated surface (2026-12-02) */
-  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg);
+  border-bottom: 1px solid rgba(255,255,255,0.07);
 }
 
 /* app-icon style brand tile: gradient superellipse, white glyph */
 .brand-mark {
-  background: linear-gradient(140deg, #10B981 0%, #0E9F9A 55%, #3B82F6 120%);
+  background: linear-gradient(140deg, #34d15e 0%, #0aa9b8 55%, #0a84ff 120%);
   color: #fff; border: 0; border-radius: 27%;
-  box-shadow: 0 3px 10px rgba(59,130,246,0.25), 0 1px 2px rgba(0,0,0,0.4);
+  box-shadow: 0 3px 10px rgba(10,132,255,0.30), 0 1px 2px rgba(0,0,0,0.4);
 }
 .brand h1 { font-family: var(--sans); font-weight: 800; letter-spacing: -0.02em; }
 .brand-sub { font-family: var(--sans); }
 
 /* ---- iOS segmented controls (market switch · scan types · sorts) ---- */
 .market-switch, .seg {
-  background: var(--seg-track); border: 0; border-radius: 12px; padding: 3px;
+  background: rgba(255,255,255,0.07); border: 0; border-radius: 12px; padding: 3px;
 }
 .market-btn, .scan-btn, .seg-btn {
   font-family: var(--sans); font-weight: 700; letter-spacing: 0;
@@ -1577,46 +1327,46 @@ body.debug-mode .debug-panel {
 }
 .market-btn { font-size: 13.5px; padding: 8px 17px; }
 .market-btn.is-active {
-  background: var(--tint-bull-bg); color: var(--tint-bull-ink);
-  box-shadow: inset 0 0 0 1px var(--tint-bull-border);
+  background: var(--green); color: #04140a;
+  box-shadow: 0 2px 8px rgba(48,209,88,0.35);
 }
 .scan-btn { font-size: 12.5px; }
 .scan-btn.is-active {
-  background: var(--tint-warn-bg); color: var(--tint-warn-ink);
-  box-shadow: inset 0 0 0 1px var(--tint-warn-border);
+  background: var(--orange); color: #191001;
+  box-shadow: 0 2px 8px rgba(255,159,10,0.30);
 }
 .seg-btn { font-size: 13px; }
 .seg-btn.is-active {
   background: var(--panel-3); color: var(--text);
-  box-shadow: var(--shadow-pill), 0 0 0 1px var(--border-subtle);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.38), 0 0 0 1px rgba(255,255,255,0.08);
 }
 .seg-count { border-radius: 999px; font-family: var(--sans); }
 
 /* ---- nav pills: rounded-full, bold SF-style ---- */
 .nav-pills .howto-link {
   border-radius: 999px; padding: 8px 14px;
-  background: var(--seg-track); border: 1px solid var(--chip-border);
+  background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.09);
   font-family: var(--sans); font-weight: 700; font-size: 12.5px; letter-spacing: 0.02em;
   color: var(--text-2);
 }
 .nav-pills .howto-link:hover {
-  color: var(--green); border-color: rgba(16,185,129,0.45); background: var(--green-soft);
+  color: var(--green); border-color: rgba(48,209,88,0.45); background: var(--green-soft);
 }
 .howto-link { font-family: var(--sans); letter-spacing: 0.02em; }
 
 /* ---- row-2 controls: filled pill buttons (iOS prominent / tinted) ---- */
 .reload-btn {
   border: 0; border-radius: 999px; height: 36px; padding: 0 18px;
-  background: var(--tint-bull-bg); color: var(--tint-bull-ink);
-  box-shadow: inset 0 0 0 1px var(--tint-bull-border);
+  background: var(--green); color: #04140a;
+  box-shadow: 0 2px 10px rgba(48,209,88,0.35);
 }
-.reload-btn:hover { background: var(--tint-bull-border); }
+.reload-btn:hover { background: #3ddb64; }
 .reload-label { font-family: var(--sans); font-weight: 800; letter-spacing: 0.06em; }
 .search-trigger {
-  background: var(--seg-track); border-radius: 999px; padding: 9px;
+  background: rgba(255,255,255,0.08); border-radius: 999px; padding: 9px;
   color: var(--text-2);
 }
-.search-trigger:hover { background: var(--border-default); color: var(--text); }
+.search-trigger:hover { background: rgba(255,255,255,0.14); color: var(--text); }
 
 /* ---- stat cards: separate rounded widgets (iOS home-screen grid) ---- */
 .stats { gap: 12px; background: transparent; box-shadow: none; overflow: visible; }
@@ -1666,7 +1416,7 @@ body { letter-spacing: -0.012em; }
 /* Active-page pill — clearly "you are here" in the pill row. */
 .nav-pills .howto-link.is-here,
 .howto-link.is-here {
-  background: var(--tint-brand-bg); border-color: var(--tint-brand-border); color: var(--tint-brand-ink);
+  background: var(--blue); border-color: var(--blue); color: #fff;
 }
 
 /* MORE ▾ dropdown */
@@ -1754,7 +1504,7 @@ body { letter-spacing: -0.012em; }
   /* Restore the hidden attribute (CSS display overrides it) — else the scrim
      covers the screen and eats the MORE tap even while "closed". */
   .more-sheet-scrim[hidden] { display: none; }
-  .more-sheet-scrim.is-open { background: var(--scrim); }
+  .more-sheet-scrim.is-open { background: rgba(0,0,0,0.55); }
   .more-sheet {
     width: 100%; background: var(--elevated, var(--panel));
     border-radius: 20px 20px 0 0; border-top: 0.5px solid var(--separator);
@@ -1818,7 +1568,7 @@ body { letter-spacing: -0.012em; }
    rules resets the body-level tabular-nums, so re-assert it where numbers
    must not wiggle as they change: prices, scores, R multiples, stat values. */
 .rprice, .rk-score, .rk-rr, .dp-val, .dh-val, .stat-value {
-  font-variant-numeric: tabular-nums lining-nums;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Rows hold 2 visual lines max: line 1 (ticker · price) already clips; the
@@ -1894,14 +1644,14 @@ body { letter-spacing: -0.012em; }
      the seconds. Weekday + date in the tooltip. */
   font: 800 14px/1.5 var(--mono); cursor: default;
   display: grid; grid-template-columns: auto; gap: 1px;
-  white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; text-align: left;
+  white-space: nowrap; font-variant-numeric: tabular-nums; text-align: left;
   letter-spacing: 0.01em;
 }
 /* CLS #1: the cells boot as "—" then become "MELBOURNE 18:51" — reserve the
    width (15 mono chars) so the first paint doesn't nudge the right group. */
 .microclock .mc-major { display: inline-block; min-width: 15.5ch; }
 #clk-mel-time    { color: var(--blue-ink); }     /* Melbourne — blue */
-#clk-ny-time     { color: var(--clock-alt); }         /* New York — pink */
+#clk-ny-time     { color: #ff5c8a; }         /* New York — pink */
 
 /* (UI100 #6, 2026-10-20: the "← BACK" pill and its rules are gone.) */
 
@@ -1997,9 +1747,9 @@ body { letter-spacing: -0.012em; }
 }
 .fpill b { font: 800 13px/1 var(--mono); }
 .fpill:hover { background: var(--fill); }
-.fpill.g { color: var(--green); background: var(--green-soft); border-color: rgba(16,185,129,0.3); }
-.fpill.o { color: var(--orange); background: var(--orange-soft); border-color: rgba(245,158,11,0.3); }
-.fpill.t { color: var(--teal); background: rgba(56,189,248,0.12); border-color: rgba(56,189,248,0.3); }
+.fpill.g { color: var(--green); background: var(--green-soft); border-color: rgba(48,209,88,0.3); }
+.fpill.o { color: var(--orange); background: var(--orange-soft); border-color: rgba(255,159,10,0.3); }
+.fpill.t { color: var(--teal); background: rgba(100,210,255,0.12); border-color: rgba(100,210,255,0.3); }
 .fpill.is-active { outline: 2px solid currentColor; outline-offset: -1px; font-weight: 800; }
 /* Products set aside from the grade counts (2026-08-13). Quiet on purpose:
    it explains a subtraction, it is not a target. A real toggle (it dims /
@@ -2092,7 +1842,7 @@ body { letter-spacing: -0.012em; }
   border-radius: var(--radius-sm); overflow: hidden; background: var(--fill-2); }
 .tb-sort-label, .tb-sort-dir { appearance: none; border: 0; background: transparent;
   color: var(--text-2); font: inherit; font-weight: 700; font-size: 13px;
-  padding: 7px 10px; cursor: pointer; font-variant-numeric: tabular-nums lining-nums; }
+  padding: 7px 10px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .tb-sort-label { border-right: 1px solid var(--border); min-width: 60px; text-align: center; }
 .tb-sort-dir { font-size: 14px; padding: 7px 11px; color: var(--text); }
 .tb-sort-label:hover, .tb-sort-dir:hover { color: var(--text); background: var(--panel-3); }
@@ -2145,7 +1895,7 @@ body { letter-spacing: -0.012em; }
   display: flex; flex-direction: column; align-items: flex-end;
   justify-content: center; gap: 3px; min-width: 84px; padding: 0 4px;
 }
-.rday { font: 600 11.5px/1 var(--mono); font-variant-numeric: tabular-nums lining-nums; letter-spacing: 0.01em; }
+.rday { font: 600 11.5px/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
 .rday.up { color: var(--green); }
 .rday.down { color: var(--red-ink); }
 .rday.est { opacity: 0.9; }   /* an estimate (its title says so; UI100 #33 dropped the "~") */
@@ -2174,7 +1924,7 @@ body { letter-spacing: -0.012em; }
 .vk-cell-key { font: 700 10.5px/1 var(--mono); letter-spacing: 0.08em; color: var(--muted-2); }
 .vk-cell-key::after { content: " →"; opacity: 0.45; }
 .vk-cell:last-child .vk-cell-key::after { content: ""; }
-.vk-cell-price { font: 700 15px/1 var(--mono); font-variant-numeric: tabular-nums lining-nums; color: var(--text); white-space: nowrap; }
+.vk-cell-price { font: 700 15px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
 .vk-cell-sub { font: 500 10.5px/1.35 var(--sans); color: var(--muted-2); }
 .vk-sl .vk-cell-key, .vk-sl .vk-cell-price { color: var(--red-ink); }
 .vk-sl { box-shadow: inset 0 2px 0 var(--red); }
@@ -2197,8 +1947,8 @@ body { letter-spacing: -0.012em; }
   border: 1px solid var(--border-2); color: var(--text-2); background: var(--panel);
 }
 .vk-chk b { font-weight: 800; }
-.vk-chk.ok { color: var(--green); border-color: rgba(16,185,129, 0.35); background: var(--green-soft); }
-.vk-chk.no { color: var(--red-ink); border-color: rgba(244,63,94, 0.3); background: rgba(244,63,94, 0.08); }
+.vk-chk.ok { color: var(--green); border-color: rgba(47, 208, 127, 0.35); background: var(--green-soft); }
+.vk-chk.no { color: var(--red-ink); border-color: rgba(255, 92, 92, 0.3); background: rgba(255, 92, 92, 0.08); }
 /* #6: View chart → is the panel's primary CTA */
 .vk-chart-btn {
   background: var(--blue); border-color: var(--blue); color: #fff !important;
@@ -2207,8 +1957,7 @@ body { letter-spacing: -0.012em; }
 .vk-chart-btn:hover { filter: brightness(1.12); }
 
 /* ── Wave 5 #47: FUND/REIT dimming (default on, the deck's ⊘ products chip toggles) ── */
-/* 2026-12-03: 0.45 made the name and price a squint; 0.62 still reads as set aside */
-.row-wrap.row-dim { opacity: 0.62; }
+.row-wrap.row-dim { opacity: 0.45; }
 .row-wrap.row-dim:hover, .row-wrap.row-dim.open { opacity: 1; }
 
 /* ── Wave 4 core (#27+#28+#33): phone rows + touch targets ──────────────────
@@ -2285,7 +2034,7 @@ body { letter-spacing: -0.012em; }
   background: rgba(0,0,0,0); transition: background .2s ease;
 }
 .qa-scrim[hidden] { display: none; }        /* CSS display overrides hidden — restore it */
-.qa-scrim.is-open { background: var(--scrim); }
+.qa-scrim.is-open { background: rgba(0,0,0,0.55); }
 .qa-sheet {
   width: 100%; background: var(--elevated, var(--panel));
   border-radius: 20px 20px 0 0; border-top: 0.5px solid var(--separator);
@@ -2412,7 +2161,7 @@ body { letter-spacing: -0.012em; }
 /* ── UX top-10 #3: first-visit onboarding ────────────────────────────────── */
 .ob-scrim {
   position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;
-  background: color-mix(in srgb, var(--bg-app) 72%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  background: rgba(6, 9, 14, 0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   padding: 20px;
 }
 .ob-card {
@@ -2434,7 +2183,7 @@ body { letter-spacing: -0.012em; }
 .ob-skip:hover { color: var(--text); }
 .ob-next {
   appearance: none; cursor: pointer; border: none; border-radius: 999px;
-  background: var(--green); color: var(--on-fill); font: 800 13px/1 var(--sans);
+  background: var(--green); color: #06240f; font: 800 13px/1 var(--sans);
   padding: 11px 22px; letter-spacing: .01em;
 }
 .ob-next:hover { filter: brightness(1.08); }
@@ -2562,14 +2311,14 @@ body { letter-spacing: -0.012em; }
 .vk-size label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
 .vk-size input {
   width: 76px; padding: 4px 7px; border-radius: 8px; border: 1px solid var(--border-2);
-  background: var(--fill); color: var(--text); font: 600 12px/1 var(--mono);
+  background: rgba(0,0,0,.25); color: var(--text); font: 600 12px/1 var(--mono);
 }
 .vk-size input:focus { border-color: var(--blue); }   /* the ring is input:focus-visible's (#94) */
 .vk-size input[data-k="risk"] { width: 52px; }
 
 /* ── UX-20 #15+#16: ⌘K command palette (nav.js, every page) ──────────────── */
 .cp-overlay {
-  position: fixed; inset: 0; z-index: 120; background: var(--scrim);
+  position: fixed; inset: 0; z-index: 120; background: rgba(4,7,12,.6);
   backdrop-filter: blur(3px); display: flex; justify-content: center;
   align-items: flex-start; padding: max(9vh, 46px) 14px 20px;
 }
@@ -2593,7 +2342,7 @@ body { letter-spacing: -0.012em; }
   padding: 9px 10px; border: none; border-radius: 10px; background: none;
   color: var(--text); font: 600 13px/1.3 var(--sans); cursor: pointer;
 }
-.cp-item:hover, .cp-item.is-sel { background: var(--hover-wash); }
+.cp-item:hover, .cp-item.is-sel { background: rgba(120,120,128,.16); }
 .cp-item.is-sel { outline: 1px solid var(--border-2); }
 .cp-ico { flex: 0 0 22px; text-align: center; font-size: 13px; }
 .cp-ico.cp-long { color: var(--green); }
@@ -2601,7 +2350,7 @@ body { letter-spacing: -0.012em; }
 .cp-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-item .cp-lbl { font-family: var(--sans); }
 .cp-meta { flex: 0 0 auto; color: var(--muted); font: 600 11px/1 var(--mono); }
-.cp-grade { color: var(--grade-aplus); }
+.cp-grade { color: var(--grade-aplus, #2fd07f); }
 .cp-note { padding: 12px 10px; color: var(--muted); font: 500 12px/1.5 var(--sans); }
 
 /* the MORE sheet's search row is a <button> among <a> rows */
@@ -2624,8 +2373,8 @@ body.density-compact .badge { padding: 2.5px 5px; }
 /* degraded-universe tripwire (2026-07-26) */
 .scan-degraded {
   color: var(--orange, #ffb020); font: 700 11px/1 var(--sans);
-  padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(245,158,11,.4);
-  background: rgba(245,158,11,.1); white-space: nowrap; cursor: help;
+  padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,176,32,.4);
+  background: rgba(255,176,32,.1); white-space: nowrap; cursor: help;
 }
 
 /* ── Fix-10 batch A ──────────────────────────────────────────────────────── */
@@ -2650,32 +2399,32 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
   border: 1px solid var(--border); background: var(--panel);
 }
 .pa-mg-hd { font: 700 13px/1.4 var(--sans); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.pa-mg-hd b { font-family: var(--mono); color: var(--chart-alert); }
+.pa-mg-hd b { font-family: var(--mono); color: #00d2ff; }
 .pa-mg-sub { font: 500 11px/1.5 var(--sans); color: var(--muted); }
 .pa-mg-rows { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
 .pa-mg-row {
   display: flex; align-items: center; gap: 10px; padding: 7px 8px;
   border-radius: 9px; font: 600 12.5px/1.4 var(--sans);
 }
-.pa-mg-row:hover { background: rgba(100,116,139,.1); }
+.pa-mg-row:hover { background: rgba(120,120,128,.1); }
 .pa-mg-sym { font: 700 13px/1 var(--mono); color: var(--text); text-decoration: none; min-width: 52px; }
 .pa-mg-sym:hover { color: var(--blue-ink); }
 .pa-mg-mkt { font: 600 9.5px/1 var(--mono); letter-spacing: .06em; color: var(--muted);
   border: 1px solid var(--border-2); border-radius: 4px; padding: 3px 5px; }
 .pa-mg-px { color: var(--muted); flex: 1 1 auto; }
-.pa-mg-px b { font-family: var(--mono); color: var(--chart-alert); }
+.pa-mg-px b { font-family: var(--mono); color: #00d2ff; }
 .pa-mg-ago { font: 500 11px/1 var(--sans); color: var(--muted); }
 .pa-mg-del {
   border: none; background: none; color: var(--muted); cursor: pointer;
   font: 700 13px/1 var(--mono); padding: 5px 8px; border-radius: 7px;
 }
-.pa-mg-del:hover { color: var(--red-ink); background: rgba(244,63,94,.14); }
+.pa-mg-del:hover { color: var(--red-ink); background: rgba(255,91,91,.14); }
 
 /* #6: alert count on the ALERTS nav pill / sheet row + row ⏰ chip */
 .nav-count {
   display: inline-block; min-width: 15px; text-align: center; margin-left: 2px;
   padding: 2px 5px; border-radius: 999px; font: 700 9.5px/1 var(--mono);
-  background: rgba(56,189,248,.18); color: var(--chart-alert);
+  background: rgba(0,210,255,.18); color: #00d2ff;
 }
 /* HELD (2026-08-15) — the bot already holds this name in this market. Muted
    blue outline, deliberately quieter than the grade block: it is a fact about
@@ -2707,7 +2456,7 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
 .cp-ico.cp-mine { color: var(--amber, #ffb020); }
 
 /* #4: copy-plan button in the row detail */
-.vk-copy-btn { cursor: pointer; background: none; color: var(--blue-ink) !important; }
+.vk-copy-btn { cursor: pointer; background: none; }
 
 /* ── TOOLBAR GROUPING (UI pass 2026-08-18) ────────────────────────────────
    The filter row is one undifferentiated line of chips - grades, entry
@@ -2746,7 +2495,7 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
 .bt-warn {
   margin: 8px 0 14px; padding: 8px 12px; font-size: .84rem;
   color: var(--text-2); border-left: 3px solid var(--amber, #ff9f0a);
-  background: rgba(245,158,11,.07); border-radius: 0 8px 8px 0;
+  background: rgba(255,159,10,.07); border-radius: 0 8px 8px 0;
 }
 .bt-t { margin-bottom: 14px; }
 .bt-t td:nth-child(n+2), .bt-t th:nth-child(n+2) { text-align: right; white-space: nowrap; }
@@ -2921,7 +2670,7 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
 body:has(.pm-retry) .deck-dot { background: var(--orange); box-shadow: 0 0 7px var(--orange); animation: none; }
 .market-btn.pm-retry {
   min-height: 36px; padding: 9px 16px; border-radius: 999px;
-  background: var(--blue-soft); color: var(--blue-ink); border: 1px solid rgba(59,130,246,0.35);
+  background: var(--blue-soft); color: var(--blue-ink); border: 1px solid rgba(10,132,255,0.35);
 }
 
 /* ---- row cards, phones --------------------------------------------------- */
@@ -3081,16 +2830,12 @@ body.has-site-tabs #gbs-update-nudge { bottom: calc(76px + env(safe-area-inset-b
     display: grid; grid-template-columns: repeat(3, auto minmax(78px, auto));
     gap: 0 8px; align-items: center; align-self: center;
     padding: 0 18px; border-left: 1px solid var(--border);
-    font: 600 12.5px/1.3 var(--mono); font-variant-numeric: tabular-nums lining-nums;
+    font: 600 12.5px/1.3 var(--mono); font-variant-numeric: tabular-nums;
   }
   #results .rp-k { color: var(--muted); font-size: 11px; letter-spacing: .04em; }
-  /* 2026-12-03: three saturated figures on every row (blue / red / green side
-     by side) is what strained the eye. The PRICES are neutral; only the tiny
-     IN / SL / TP1 label carries a desaturated tint. */
-  #results .rp-v { color: var(--plan-num); }
-  #results .rp-k:has(+ .rp-in) { color: var(--plan-in); }
-  #results .rp-k:has(+ .rp-sl) { color: var(--plan-sl); }
-  #results .rp-k:has(+ .rp-tp) { color: var(--plan-tp); }
+  #results .rp-in { color: var(--blue-ink); }
+  #results .rp-sl { color: var(--red-ink); }
+  #results .rp-tp { color: var(--green); }
 }
 @media (max-width: 680px) { .site-tab { position: relative; } }
 
@@ -3126,108 +2871,3 @@ body.has-site-tabs #gbs-update-nudge { bottom: calc(76px + env(safe-area-inset-b
   .scan-fresh, .seg-count, .nav-count, .tf-sub) {
   font-variant-numeric: tabular-nums lining-nums;
 }
-
-/* ── Graphite / Daylight switch (js/theme.js, 2026-12-03) ───────────────────
-   One round icon button in the header's action group, the search button's
-   size and voice. .theme-toggle-solo = a header with no .deck-top-right (the
-   chart page's strip, the plain topbars): it sits at the row's end. */
-.theme-toggle {
-  appearance: none; border: 0; cursor: pointer; flex: 0 0 auto;
-  display: inline-grid; place-items: center; width: 33px; height: 33px; padding: 0;
-  border-radius: 999px; background: var(--seg-track); color: var(--text-2);
-  transition: color .15s, background .15s, transform .08s ease;
-}
-.theme-toggle:hover { background: var(--border-default); color: var(--text); }
-.theme-toggle:active { transform: scale(0.94); }
-.theme-toggle-solo { margin-left: auto; }
-.topbar > .sysdot-solo + .theme-toggle-solo, .topbar > .theme-toggle-solo + .sysdot-solo { margin-left: 8px; }
-@media (max-width: 560px) { .theme-toggle { width: 30px; height: 30px; } }
-
-/* ═══ TRADINGVIEW HIERARCHY (2026-12-03, owner): every colour has ONE job.
-   Both themes, token-driven (rules never branch on the theme).
-   1. GRADE BADGE: a solid 44x32 badge -- A+ green, A blue, A- teal-slate,
-      everything else a quiet neutral pill; an A+ card carries a 3px green
-      edge. The grade tabs carry the same key as a dot.
-   2. CARDS: spaced cards (6px gap, 10px radius, 1px border), no shadow.
-   3. CHIPS: setup / sector / proxy / structure / bot-cell / HELD / cap are
-      one neutral chip; only "Triggered recently" (green) and the risk
-      warnings (red) carry colour.
-   4. PLAN: IN / SL / TP1 are small tinted label pills; the prices neutral.
-      An R:R of 2.5R or more reads green and bold.
-   5. SPARKLINE: green up, red down, grey flat (app.js sets the class off the
-      row's own % change). ═══ */
-
-/* ── 1. grade badge ── */
-#results .row-wrap[data-grade] { --grade-bg: var(--grade-quiet-bg); --grade-fg: var(--grade-quiet-ink); }
-#results .row-wrap[data-grade="A+"] { --grade-bg: var(--grade-aplus-bg); --grade-fg: var(--grade-on); }
-#results .row-wrap[data-grade="A"]  { --grade-bg: var(--grade-a-bg);     --grade-fg: var(--grade-on); }
-#results .row-wrap[data-grade="A-"] { --grade-bg: var(--grade-aminus-bg); --grade-fg: var(--grade-on); }
-@media (min-width: 681px) {
-  #results .row-wrap[data-grade] .row-grade,
-  #results .row-wrap[data-grade]:hover .row-grade {
-    align-self: center; justify-self: center; min-width: 44px; height: 32px; padding: 0 8px;
-    border: 0; border-radius: 8px; background: var(--grade-bg); color: var(--grade-fg);
-    font: 800 14px/1 var(--sans); letter-spacing: 0.01em; text-align: center;
-  }
-}
-@media (max-width: 680px) {
-  /* the phone's 4px edge takes the badge colour; the letters ride the score */
-  #results .row-wrap[data-grade]:not(.sp-row) .row-grade { background: var(--grade-bg); }
-}
-#results .row-wrap[data-grade="A+"] { position: relative; }
-#results .row-wrap[data-grade="A+"]::before {
-  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; z-index: 1;
-  background: var(--aplus-edge); pointer-events: none;
-}
-/* the grade tabs: A+ = a green dot, A = a blue dot, the count tinted to match */
-.seg-btn[data-tab="aplus"]::before, .seg-btn[data-tab="a"]::before {
-  content: ""; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
-  background: var(--grade-aplus-bg);
-}
-.seg-btn[data-tab="a"]::before { background: var(--grade-a-bg); }
-.seg-btn[data-tab="aplus"].is-active .seg-count {
-  background: var(--tint-bull-bg); border-color: var(--tint-bull-border); color: var(--tint-bull-ink);
-}
-.seg-btn[data-tab="a"].is-active .seg-count {
-  background: var(--tint-brand-bg); border-color: var(--tint-brand-border); color: var(--tint-brand-ink);
-}
-.seg-btn[data-tab="watch"].is-active .seg-count {
-  background: var(--chip-bg); border-color: var(--chip-border); color: var(--text-secondary);
-}
-
-/* ── 2. spaced cards ── */
-#results.rows, body.density-compact #results.rows { gap: 6px; }
-#results .row-wrap {
-  background: var(--bg-card); border: 1px solid var(--card-border); border-radius: 10px; box-shadow: none;
-}
-@media (hover: hover) { #results .row-wrap > .row:hover { background: var(--bg-row-hover); } }
-#results .row-wrap.open { box-shadow: none; border-color: var(--border-default); }
-#results .row-group { margin-top: 10px; }
-#results .row-group:first-child { margin-top: 0; }
-
-/* ── 3. one neutral chip; colour only for a real signal ── */
-:is(.rbadge.trig, .rbadge.wk, .rbadge.struct, .rbadge.hiconv, .rbadge.proxywarn,
-    .badge.sector, .badge.mcap, .badge.mcap-small, .badge.mcap-hot, .row-held, .row-secfull, .chip.info) {
-  color: var(--chip-ink); background: var(--chip-bg); border: 1px solid var(--chip-border);
-}
-.rbadge.fresh { color: var(--chip-sage-ink); background: var(--chip-sage-bg); border-color: var(--chip-sage-border); }
-.rbadge.fresh::first-letter { color: var(--bull); }
-
-/* ── 4. plan labels + R:R ── */
-@media (min-width: 1100px) {
-  #results .row-plan { font-size: 13px; gap: 0 6px; }
-  #results .rp-k {
-    font: 700 10.5px/1 var(--sans); letter-spacing: .04em; padding: 3px 6px; border-radius: 5px;
-    border: 1px solid transparent; justify-self: end;
-  }
-  #results .rp-k:has(+ .rp-in) { color: var(--plan-in); background: var(--tint-brand-bg); border-color: var(--tint-brand-border); }
-  #results .rp-k:has(+ .rp-sl) { color: var(--plan-sl); background: var(--tint-bear-bg); border-color: var(--tint-bear-border); }
-  #results .rp-k:has(+ .rp-tp) { color: var(--plan-tp); background: var(--tint-bull-bg); border-color: var(--tint-bull-border); }
-  #results .rp-v { color: var(--plan-num); font-weight: 600; }
-}
-.rk-rr.hi { color: var(--rr-hi); font-weight: 700; }
-
-/* ── 5. directional sparklines ── */
-.row-spark { color: var(--spark-flat); }
-.row-spark.spark-up { color: var(--spark-up); }
-.row-spark.spark-down { color: var(--spark-down); }

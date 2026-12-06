@@ -59,7 +59,7 @@
     el.id = "gbs-update-nudge";
     el.setAttribute("role", "status");
     el.style.cssText = "position:fixed;bottom:14px;left:50%;transform:translateX(-50%);" +
-      "z-index:9999;background:#3B82F6;color:#fff;padding:9px 15px;border-radius:10px;" +
+      "z-index:9999;background:#0a84ff;color:#fff;padding:9px 15px;border-radius:10px;" +
       "font:600 12.5px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4);cursor:pointer";
     el.textContent = "A new version is available — tap to refresh";
     el.addEventListener("click", function () { location.reload(); });

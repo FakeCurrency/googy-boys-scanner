@@ -13,8 +13,8 @@
 
 .fpill.ig, .ig-panel {
   --ig: var(--ema-21, #ffd23f);
-  --ig-soft: rgba(250,204,21, 0.12);
-  --ig-line: rgba(250,204,21, 0.32);
+  --ig-soft: rgba(255, 210, 63, 0.12);
+  --ig-line: rgba(255, 210, 63, 0.32);
 }
 @supports (color: color-mix(in srgb, red 50%, transparent)) {
   .fpill.ig, .ig-panel {
@@ -222,7 +222,7 @@ details.ig-coiled > summary:focus-visible { outline: 2px solid var(--blue); outl
   font: 600 12.5px/1.3 var(--sans); color: var(--muted-2); border-bottom: 1px solid var(--border);
 }
 .ig-tbl td { padding: 8px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border-soft); }
-.ig-tbl td:not(.c-sym) { font-variant-numeric: tabular-nums lining-nums; }
+.ig-tbl td:not(.c-sym) { font-variant-numeric: tabular-nums; }
 .ig-tbl tbody tr:nth-child(even) { background: var(--fill-2); }
 .ig-tbl tbody tr:hover { background: var(--fill); }
 /* The name column takes the slack; max-width:0 lets the name ellipsise
@@ -254,8 +254,8 @@ details.ig-coiled > summary:focus-visible { outline: 2px solid var(--blue); outl
 a.ig-chart:hover { box-shadow: inset 0 0 0 1px var(--ig-line); }
 .ig-ch { display: block; width: 100%; height: 100%; }
 .ig-ch path { fill: none; }
-.ig-ch .ch-wu, .ig-ch .ch-bu, .ig-ch .ch-vu { stroke: var(--green); }      /* = the chart candles */
-.ig-ch .ch-wd, .ig-ch .ch-bd, .ig-ch .ch-vd { stroke: var(--red); }        /* = the chart candles */
+.ig-ch .ch-wu, .ig-ch .ch-bu, .ig-ch .ch-vu { stroke: var(--green); }      /* chart.js #2fd07f */
+.ig-ch .ch-wd, .ig-ch .ch-bd, .ig-ch .ch-vd { stroke: var(--red); }        /* chart.js #ff5b5b */
 .ig-ch .ch-vu, .ig-ch .ch-vd { stroke-opacity: 0.5; }
 .ig-ch .ch-form { opacity: 0.45; }
 .ig-ch .ch-s0 { stroke: var(--text-2); }                                   /* 9:   chart.js slot #e5e9f0 */

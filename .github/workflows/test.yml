@@ -673,7 +673,11 @@ jobs:
           # v31 -> v32 (2026-12-03): INTENTIONAL -- the TradingView Dark /
           # Light palettes, solid A+ (green) / A (blue) grade badges, spaced
           # 10px cards, neutral chips and directional sparklines.
-          key: screenshot-baselines-v32-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
+          #
+          # v32 -> v33 (2026-12-06): INTENTIONAL -- the owner asked for the
+          # colour scheme of 3-4 weeks ago back: the pre-2-Dec iOS dark
+          # palette, one theme (js/theme.js and the Daylight switch removed).
+          key: screenshot-baselines-v33-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
       - name: Screenshot-diff (desktop + 390px, <2% drift)
         if: (success() || failure()) && steps.toolchain.outcome == 'success'
         run: |

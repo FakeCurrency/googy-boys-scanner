@@ -708,54 +708,27 @@ counted exclusions).
 
 ## Frontend rules
 
-- Tokens in `styles.css :root` — TWO themes, one set of token names, both
-  TradingView (owner, 2026-12-03 second pass: "every colour has ONE job").
-  **Daylight is the DEFAULT** (nothing saved in `vivek_theme` = Daylight).
-  **Graphite** = TradingView Dark (`:root`): `--bg-app #131722`, `--bg-panel`
-  /`--bg-card #1E222D`, `--bg-elevated #2A2E39`, `--border-default #363A45`,
-  text `#D1D4DC` / `#9598A1` (`#787B86` is `--text-faint`, decorative only).
-  **Daylight** = TradingView Light (`:root[data-theme="daylight"]`): `#F0F3FA`
-  page, `#FFFFFF` cards, `#F8FAFD` elevated, `#E0E3EB` borders, text `#131722`
-  / `#5D606B`. Fills and candles are `#089981` / `#F23645` / `#2962FF` in both;
-  text inks: dark `#2CC99A` / `#FF6B78` / `#6699FF` / `#FFB74D`, light
-  `#067865` / `#CC2234` / `#1E53E5` (one step darker than the owner's
-  `#06806C` / `#D92638` so they clear AA on the `#F0F3FA` page too).
-  Daylight re-values LITERAL tokens only (never an alias) and every
-  `--chart-*` token. The old names (`--bg`, `--panel`, `--muted`, ...) alias
-  the new ones. **Text uses the `-ink` tokens** — the base colours are for
-  fills/borders (`--blue`/`--brand` is a fill under white text, held to 4.5:1
-  as such). **Rules never branch on the theme**: there is no Graphite-only
-  block (the 2026-12-03 "clean list" went in the TradingView pass; pinned).
-  `test/contrast.test.js` runs every pair on BOTH themes and pins both
-  palettes. Every price/%/R/score/time figure is `tabular-nums lining-nums`.
-- **TradingView hierarchy** (owner, 2026-12-03; the block at the end of
-  `styles.css`, pinned in `test/contrast.test.js`): the deck's grade is a
-  SOLID 44×32 badge (8px radius, 14px/800) keyed off the row's `data-grade`
-  — A+ `#06806C`, A `#2962FF`, A- `#0E7490` (white text), everything else a
-  quiet neutral pill (`--grade-quiet-*`); an A+ card has a 3px `#089981`
-  left edge; the A+ / A grade tabs carry the same green / blue dot. Rows are
-  spaced cards (6px gap, 10px radius, 1px `--card-border`, no shadow). Setup
-  / sector / SMA-proxy / structure / Weekly / Bot-cell / HELD / SECTOR-cap /
-  market-cap chips are ONE neutral chip (`--chip-*`); only "Triggered
-  recently" (green), Longs/Shorts and the risk warnings (FUND/REIT, LOW R:R,
-  WIDE STOP) carry colour. IN / SL / TP1 are tinted label pills with neutral
-  prices (`--plan-num`); an R:R ≥ 2.5 (`RR_HI` in app.js) is `--rr-hi` bold.
-  Row sparklines follow the row's shown % change (`sparkTone`: up
-  `--spark-up`, down `--spark-down`, 0.0% `--spark-flat`). An "on" pill /
-  nav tab / market tab / SCAN stays a TINTED surface
-  (`--tint-<brand|bull|bear|warn>-*`), never a full-bleed fill with white
-  text; a dimmed row is never under 0.62 opacity. Text on a solid accent fill
-  is `--on-fill`.
-- **`public/js/theme.js` (`window.VivekTheme`)** is the theme switch: loaded
-  NON-deferred before the first stylesheet on every page but `offline.html`
-  (pinned), it sets `<html data-theme="graphite|daylight">` from localStorage
-  `vivek_theme` before first paint, mounts the header's round toggle
-  (`.deck-top-right`, before SCAN; the chart page's `.ct-extra`), keeps the
-  `theme-color` meta in step and fires `vivek:theme` on document. The chart
-  reads `--chart-*` tokens (chart.js `chartTheme()`, re-applied to
-  LightweightCharts on that event). Every chart colour is a `CHART_TOKENS`
-  entry whose fallback equals its Graphite `styles.css` value; no colour
-  literal below that table, no legacy neon (`test/chart_tokens.test.js`).
+- **One theme: the iOS dark palette** (owner, 2026-12-06: "i want the color
+  scheme back to where it was as of 3-4 weeks ago"). Every stylesheet in
+  `public/css/` is the pre-2-Dec version (`--bg #10141b`, panels `#1c222d` /
+  `#232a38` / `#2c3546`, iOS accents `#30d158` / `#ff453a` / `#0a84ff` /
+  `#ff9f0a`, `-ink` text twins, full-height tinted grade column, coloured
+  chips, plan prices and filled "on" pills) plus three non-colour fixes kept
+  on top: the 1200px filter-chip breakpoint, the PhaseMap band wrap (U1) and
+  the NUMERIC PRECISION tabular-digits block. The four palette passes of 2-3
+  Dec (institutional terminal, matte graphite, Daylight default, TradingView)
+  were reverted, and with them `js/theme.js`, the Graphite/Daylight switch
+  and every `data-theme` rule (`test/contrast.test.js` pins their absence;
+  re-proposing a light theme or a new palette is the owner's call).
+  **Text uses the `-ink` tokens** (`--blue-ink`, `--red-ink`, `--purple-ink`)
+  — the base colours are for fills/borders. `test/contrast.test.js` checks
+  the text and UI tokens on `--bg` / `--panel` / `--panel-2`. Every
+  price/%/R/score/time figure is `tabular-nums lining-nums`.
+- **Chart colours** are chart.js `CHART_TOKENS`: each names a `--chart-*`
+  token in `styles.css :root` and a fallback equal to it (pinned by
+  `test/chart_tokens.test.js`; no colour literal below the table). The
+  values are the pre-2-Dec chart literals: a transparent pane, `#aab4c5`
+  axis text, `#2fd07f` / `#ff5b5b` candles, the cyan volume spike.
 - **`public/js/util.js` (`VivekUtil`)** is the ONE null-last comparator
   (`cmpNullLast`) and the ONE timed-fetch helper: a page calls its own
   `fetch(url, VivekUtil.timedInit(opts, ms))`, which composes the caller's
@@ -792,7 +765,7 @@ counted exclusions).
   with its age, never as live.
 - PWA: `sw.js` network-first for `data/` + HTML (keyed by path, `/data/` capped
   at 40), cache-first for `?v=` assets, never `/api/`; bump `CACHE` (now
-  `vivek5-v14`; pages key by path, `?v=` assets by full URL) on scheme changes. `public/version.json` is the deploy stamp.
+  `vivek5-v15`; pages key by path, `?v=` assets by full URL) on scheme changes. `public/version.json` is the deploy stamp.
 - Preview: launch config "scanner" (`python serve.py 8765 public`); canvas pages
   time out on screenshots — verify by DOM. The `run-googy-boys-scanner` skill
   drives the site headless.
@@ -815,7 +788,7 @@ counted exclusions).
   `public/js/*.js` (`new Function(body)()`, one realm; `fnSrc()` lets the parser
   find a function's end). Mutation-verify new pins.
 - **Screenshot gate**: clock frozen to the fixtures' `FROZEN_MS`; the key
-  digests the fixtures + Playwright version (`screenshot-baselines-v32`); a
+  digests the fixtures + Playwright version (`screenshot-baselines-v33`); a
   `.clock` sentinel discards (never fails) a foreign baseline; NO
   `restore-keys`; > 2% drift on a deliberate change → bump the key, record it.
 - **Lighthouse gate** serves a STAGED root on the fixtures: 1.7 MB transfer,

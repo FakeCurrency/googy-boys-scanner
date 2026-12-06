@@ -26,11 +26,12 @@
   const AUTO_REFRESH_S = 5 * 60;           // auto-refresh interval in seconds
   const DEBUG_KEY      = "gbs:debug";
 
+  const COLOR = { green: "#2fd07f", blue: "#4d9fff", red: "#ff5b5b" };
   const EMA_COLOR = {
-    8: "#F472B6", 13: "#FB923C", 21: "#FACC15", 34: "#34D399",
-    55: "#2DD4BF", 89: "#60A5FA", 144: "#A78BFA",
+    8: "#ff5c8a", 13: "#ff9f43", 21: "#ffd23f", 34: "#2fd07f",
+    55: "#2fd0c4", 89: "#4d9fff", 144: "#a78bfa",
   };
-  const SMA_COLOR = { 9: "#CBD5E1", 26: "#FACC15", 43: "#A78BFA", 200: "#FB7185" };
+  const SMA_COLOR = { 9: "#e5e9f0", 26: "#ffd23f", 43: "#a78bfa", 200: "#ff5b5b" };
   const GRADE_VAR = { "A+": "var(--grade-aplus)", "A": "var(--grade-a)", "B+": "var(--grade-b)", "B": "var(--grade-b)", "WATCH": "var(--grade-c)", "C": "var(--grade-c)" };
   const GRADE_RANK = { "A+": 0, "A": 1, "B+": 2, "B": 2, "WATCH": 3, "C": 3 };
 
@@ -718,7 +719,7 @@
       el = document.createElement("div");
       el.id = "gbs-offline-banner";
       el.style.cssText = "position:fixed;bottom:14px;left:50%;transform:translateX(-50%);"
-        + "z-index:9999;background:#F59E0B;color:#000;padding:8px 16px;border-radius:10px;"
+        + "z-index:9999;background:#ff9500;color:#000;padding:8px 16px;border-radius:10px;"
         + "font-weight:600;font-size:12.5px;box-shadow:0 6px 24px rgba(0,0,0,.4)";
       el.textContent = "OFFLINE — showing the last cached scan, not live data.";
       document.body.appendChild(el);
@@ -1102,16 +1103,6 @@
     return null;
   }
 
-  // Directional sparkline (TradingView pass, 2026-12-03): the line takes the
-  // row's own % move as shown (one decimal): up green, down red, 0.0% grey.
-  // CSS owns the colours (.row-spark.spark-up / .spark-down, currentColor).
-  const RR_HI = 2.5;
-  function sparkTone(dp) {
-    if (!dp || !isFinite(dp.v)) return "spark-flat";
-    const v = Math.round(dp.v * 10) / 10;
-    return v > 0 ? "spark-up" : v < 0 ? "spark-down" : "spark-flat";
-  }
-
   function rowChips(r, extras) {
     const all = [...vkBadges(r), ...extras].filter(Boolean);
     const isWarn = (h) => /fundwarn|proxywarn|chip warn/.test(h);
@@ -1408,8 +1399,7 @@
       ? `<span class="badge ${mcapCls || "mcap"}${capOld ? " mcap-old" : ""}" title="Market cap${capOld ? ` · cap as of ${esc(capOld.date)} (${capOld.days} days old)` : ""}">${mcapTxt}</span>`
       : "";
     const rrStar = r.target_2r ? "*" : "";
-    // TradingView pass (2026-12-03): a 2.5R-or-better plan reads green + bold.
-    const rrCls = r.low_rr ? "low" : (r.rr != null && r.rr >= RR_HI) ? "hi" : "";
+    const rrCls = r.low_rr ? "low" : "";
 
     // Day change (backlog #7): the price block shows today's % beneath the
     // price. Scan-provided fields win when the publisher ships them; until
@@ -1441,7 +1431,7 @@
     // no group headers. So a phone row also PRINTS its grade, small, over the
     // score (.rk-grade; hidden on a PC, where the grade block says it).
     const heldGrade = r.grade_raw && r.grade !== r.grade_raw;
-    return `<div class="row-wrap${dimCls}${capCls}${enter}" data-sym="${esc(r.symbol)}" data-grade="${esc(r.grade)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(r.symbol)} ${esc(r.grade)} ${isShort ? "short" : "long"} — Enter for details" style="--grade-color:${GRADE_VAR[r.grade] || "var(--grade-c)"}${enter ? `;--row-i:${stagger}` : ""}">
+    return `<div class="row-wrap${dimCls}${capCls}${enter}" data-sym="${esc(r.symbol)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(r.symbol)} ${esc(r.grade)} ${isShort ? "short" : "long"} — Enter for details" style="--grade-color:${GRADE_VAR[r.grade] || "var(--grade-c)"}${enter ? `;--row-i:${stagger}` : ""}">
      <div class="row">
       <div class="row-grade">${esc(r.grade)}${r.grade_raw && r.grade !== r.grade_raw ? `<span class="rg-held" title="Displayed grade is HELD by hysteresis (smoothing) — the grade this scan actually earned is ${esc(r.grade_raw)}, and the bot buys grade_raw, not the badge.">°</span>` : ""}</div>
       <div class="row-main">
@@ -1459,8 +1449,8 @@
         ${dayHTML}
       </div>
       <div class="row-right">
-        <a class="row-spark ${sparkTone(dp)}" href="${chartHref}" title="Open chart">
-          ${spark(r.spark, 64, 28, "currentColor")}
+        <a class="row-spark" href="${chartHref}" title="Open chart">
+          ${spark(r.spark, 64, 28, COLOR[r.trend] || COLOR.blue)}
         </a>
         <div class="row-kpis">
           <span class="rk-grade">${esc(r.grade)}</span>
@@ -2103,8 +2093,8 @@
       <div class="rd-group">
         <div class="rd-section">Moving averages</div>
         <div class="rd-levels">
-          ${smRow(20, d.sma20, d.sma20_pct, "#60A5FA")}
-          ${smRow(50, d.sma50, d.sma50_pct, "#A78BFA")}
+          ${smRow(20, d.sma20, d.sma20_pct, "#4d9fff")}
+          ${smRow(50, d.sma50, d.sma50_pct, "#a78bfa")}
         </div>
       </div>
 

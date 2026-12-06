@@ -14,7 +14,7 @@
   font: 600 11px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase;
   transition: color .15s, border-color .15s;
 }
-.back-link:hover { color: var(--green); border-color: rgba(16,185,129,0.4); }
+.back-link:hover { color: var(--green); border-color: rgba(47,208,127,0.4); }
 
 /* Prev / next navigation through the scanner result list */
 .ct-nav { display: inline-flex; align-items: center; gap: 6px; }
@@ -30,7 +30,7 @@
   color: var(--text); font: 700 16px/1 var(--mono); cursor: pointer;
   transition: border-color .15s, opacity .15s;
 }
-.ct-nav-btn:hover:not(:disabled) { border-color: rgba(16,185,129,0.4); color: var(--green); }
+.ct-nav-btn:hover:not(:disabled) { border-color: rgba(47,208,127,0.4); color: var(--green); }
 .ct-nav-btn:disabled { opacity: .35; cursor: default; }
 .ct-nav-pos {
   min-width: 46px; text-align: center;
@@ -72,14 +72,14 @@
 .chart-canvas { position: relative; }
 .ct-forecast {
   position: absolute; z-index: 6; pointer-events: none; transform: translateX(-50%);
-  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent); border: 1px solid var(--border-2);
+  background: rgba(16,20,28,0.92); border: 1px solid rgba(120,140,170,0.35);
   border-radius: 9px; padding: 5px 10px; text-align: center;
   box-shadow: 0 6px 20px rgba(0,0,0,0.45);
   -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
 }
 .ct-forecast[hidden] { display: none; }
-.ct-forecast .fc-date { display: block; font: 700 12.5px/1.2 var(--mono, ui-monospace, monospace); color: var(--text); white-space: nowrap; }
-.ct-forecast .fc-in   { display: block; font: 600 10px/1.3 var(--sans); color: var(--muted); margin-top: 2px; white-space: nowrap; }
+.ct-forecast .fc-date { display: block; font: 700 12.5px/1.2 var(--mono, ui-monospace, monospace); color: #eef2f7; white-space: nowrap; }
+.ct-forecast .fc-in   { display: block; font: 600 10px/1.3 var(--sans); color: #8fa6c4; margin-top: 2px; white-space: nowrap; }
 /* UI100 #86 (2026-10-20): the rule chips sit in the plan block under the
    chart (chart.html), between the numbers and the analysis. */
 .ct-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: -2px 0 14px; }
@@ -94,7 +94,7 @@
   border-radius: 8px; transition: all .15s;
 }
 .tf-btn:hover { color: var(--text); }
-.tf-btn.is-active { background: var(--tint-brand-bg); color: var(--tint-brand-ink); box-shadow: inset 0 0 0 1px var(--tint-brand-border); }
+.tf-btn.is-active { background: var(--blue); color: #fff; }
 
 .chart-main { flex: 1; position: relative; min-height: 420px; padding: 12px 16px 0; }
 .chart-canvas { width: 100%; height: 62vh; min-height: 420px; }
@@ -103,7 +103,7 @@
 .draw-tools {
   position: absolute; top: 18px; right: 26px; z-index: 8;
   display: inline-flex; gap: 2px; padding: 2px;
-  background: color-mix(in srgb, var(--bg-elevated) 78%, transparent); border: 1px solid var(--border); border-radius: 9px;
+  background: rgba(8,11,17,.78); border: 1px solid var(--border); border-radius: 9px;
   backdrop-filter: blur(7px);
 }
 .draw-btn {
@@ -111,8 +111,8 @@
   color: var(--text-2); font: 700 14px/1 var(--sans); min-width: 28px; height: 26px;
   border-radius: 7px; transition: background .15s, color .15s;
 }
-.draw-btn:hover { color: var(--text); background: rgba(100,116,139,.18); }
-.draw-btn.is-active { background: var(--tint-brand-bg); color: var(--tint-brand-ink); box-shadow: inset 0 0 0 1px var(--tint-brand-border); }
+.draw-btn:hover { color: var(--text); background: rgba(120,120,128,.18); }
+.draw-btn.is-active { background: var(--blue); color: #fff; }
 .draw-btn.draw-clear { color: var(--muted); }
 .draw-btn.draw-clear:hover { color: var(--red-ink); }
 /* Touch screens wider than a phone (tablets keep the tools in the timeframe
@@ -136,7 +136,7 @@
 .tf-notice {
   position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
   z-index: 9; max-width: calc(100% - 28px); text-align: center;
-  background: rgba(245,158,11,.16); border: 1px solid var(--orange); color: var(--orange-ink);
+  background: rgba(255,176,32,.16); border: 1px solid #ffb020; color: #ffd486;
   font: 600 12.5px/1.35 var(--sans); padding: 8px 14px; border-radius: 10px;
   box-shadow: 0 6px 20px rgba(0,0,0,.4); backdrop-filter: blur(7px); pointer-events: none;
 }
@@ -148,7 +148,7 @@
    from the 200-SMA line when not. ── */
 .tf-sub { margin-left: 5px; font: 600 10.5px/1 var(--mono); color: var(--muted); }
 .tf-btn.s-armed .tf-sub { color: var(--green); }
-.tf-btn.s-weak .tf-sub { color: var(--orange-ink); }
+.tf-btn.s-weak .tf-sub { color: #ffb020; }
 .tf-btn.s-near .tf-sub { color: var(--blue-ink); }
 
 /* ── The setup line (UI100 #80, 2026-10-20): Claude's position + the
@@ -163,12 +163,12 @@
 .csl-pos.short .csl-dir { color: var(--red-ink); }
 .csl-flip {
   display: inline-block; margin-left: 4px; padding: 2px 8px; border-radius: 999px;
-  font: 800 11px/1.3 var(--sans); color: var(--on-fill); background: var(--orange);
+  font: 800 11px/1.3 var(--sans); color: #1a1205; background: var(--orange);
 }
 .csl-short { display: none; }
 .csl-mtf { color: var(--muted); }
 .csl-mtf.s-strong, .csl-mtf.s-armed { color: var(--green); }
-.csl-mtf.s-weak { color: var(--orange-ink); }
+.csl-mtf.s-weak { color: #ffb020; }
 .csl-mtf.s-near { color: var(--blue-ink); }
 
 .cf-tvnote { color: var(--muted); font-size: 11.5px; margin: 10px 0 0; max-width: 760px; }
@@ -179,7 +179,7 @@
   /* A backdrop so the readout stays legible over candles and level lines,
      and a measure that stops it short of the price axis (~64px) on the
      right: it used to run under the axis labels. */
-  background: color-mix(in srgb, var(--bg-elevated) 72%, transparent); padding: 4px 8px; border-radius: 8px;
+  background: rgba(16,20,27,.72); padding: 4px 8px; border-radius: 8px;
   max-width: calc(100% - 28px - 84px);
 }
 .chart-legend:empty { display: none; }
@@ -192,8 +192,8 @@
 /* Hovered-candle OHLC + day move readout */
 .cl-ohlc { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .cl-ohlc:empty { display: none; }
-.cl-ohlc .ohlc-v { color: var(--text-2); font-variant-numeric: tabular-nums lining-nums; }
-.cl-ohlc .ohlc-chg { font-weight: 800; font-variant-numeric: tabular-nums lining-nums; }
+.cl-ohlc .ohlc-v { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cl-ohlc .ohlc-chg { font-weight: 800; font-variant-numeric: tabular-nums; }
 .cl-ohlc .ohlc-chg.up { color: var(--green); }
 .cl-ohlc .ohlc-chg.down { color: var(--red-ink); }
 /* small key explaining the VIVEK swing arrows, reaction dot and volume colours */
@@ -249,14 +249,14 @@
 }
 
 /* ── measure tool (TradingView-style: % move + bar/time span) ── */
-.draw-btn.draw-measure.is-active { background: var(--tint-brand-bg); color: var(--tint-brand-ink); box-shadow: inset 0 0 0 1px var(--tint-brand-border); }
+.draw-btn.draw-measure.is-active { background: var(--blue); color: #fff; }
 .draw-btn.draw-erase { color: var(--muted); }
-.draw-btn.draw-erase:hover { color: var(--red-ink); background: rgba(244,63,94,.16); }
-.draw-btn.draw-erase.is-active { background: var(--tint-bear-bg); color: var(--tint-bear-ink); box-shadow: inset 0 0 0 1px var(--tint-bear-border); }
+.draw-btn.draw-erase:hover { color: var(--red-ink); background: rgba(255,91,91,.16); }
+.draw-btn.draw-erase.is-active { background: var(--red); color: #fff; }
 .measure-label {
   display: none; position: absolute; pointer-events: none; z-index: 20;
   white-space: nowrap; text-align: center;
-  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent); border: 1px solid; border-radius: 7px;
+  background: rgba(8,11,17,.92); border: 1px solid; border-radius: 7px;
   padding: 5px 10px; box-shadow: 0 6px 18px rgba(0,0,0,.45);
 }
 .measure-label .ml-price { font: 800 13px/1.25 var(--mono); }
@@ -268,7 +268,7 @@
 .draw-del-btn {
   position: absolute; z-index: 21; display: none; align-items: center; justify-content: center;
   width: 24px; height: 24px; padding: 0; cursor: pointer; transform: translateY(-100%);
-  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent); border: 1px solid var(--red); border-radius: 7px;
+  background: rgba(8,11,17,.92); border: 1px solid var(--red); border-radius: 7px;
   font-size: 12px; line-height: 1; box-shadow: 0 4px 14px rgba(0,0,0,.45);
 }
 .draw-del-btn:hover { background: var(--red); }
@@ -291,36 +291,36 @@
    with the styles.css revamp: frosted sticky bar, pill buttons, capsule
    badges, segmented timeframe control, SF-style bold labels. ═══ */
 .chart-top {
-  background: color-mix(in srgb, var(--bg-elevated) 78%, transparent);
+  background: rgba(18,22,30,0.78);
   -webkit-backdrop-filter: blur(22px) saturate(1.8);
   backdrop-filter: blur(22px) saturate(1.8);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid rgba(255,255,255,0.07);
 }
 .back-link {
-  border-radius: 999px; border: 1px solid var(--chip-border);
-  background: var(--seg-track); height: 32px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid rgba(255,255,255,0.09);
+  background: rgba(255,255,255,0.07); height: 32px; padding: 0 14px;
   font: 700 12px/1 var(--sans); letter-spacing: 0.02em; text-transform: none;
   color: var(--text-2);
 }
 .ct-nav-btn {
-  border-radius: 999px; border: 0; background: var(--seg-track);
+  border-radius: 999px; border: 0; background: rgba(255,255,255,0.08);
   width: 32px; height: 32px; font: 700 16px/1 var(--sans);
 }
 .ct-nav-btn:hover:not(:disabled) { background: var(--green-soft); }
 .ct-nav-pos { font: 700 12px/1 var(--sans); }
 .ct-sym { font: 800 19px/1 var(--sans); letter-spacing: -0.02em; }
-.ct-price { font: 700 17px/1 var(--sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums lining-nums; }
+.ct-price { font: 700 17px/1 var(--sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .ct-grade { font: 800 14px/1 var(--sans); }
 .ct-hiconv, .ct-fundwarn, .ct-live, .ct-delayed, .ct-fallback-note {
   border-radius: 999px;
 }
-.tf-toggle { background: var(--seg-track); border-radius: 12px; padding: 3px; }
+.tf-toggle { background: rgba(255,255,255,0.07); border-radius: 12px; padding: 3px; }
 .tf-btn { font-weight: 700; border-radius: 9px; }
 .tf-btn.is-active {
   background: var(--panel-3); color: var(--text);
-  box-shadow: var(--shadow-pill), 0 0 0 1px var(--border-subtle);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.38), 0 0 0 1px rgba(255,255,255,0.08);
 }
-.draw-tools { background: color-mix(in srgb, var(--bg-elevated) 82%, transparent); border-radius: 11px; border-color: var(--chip-border); }
+.draw-tools { background: rgba(18,22,30,0.82); border-radius: 11px; border-color: rgba(255,255,255,0.09); }
 .draw-btn { border-radius: 8px; }
 .tv-btn{ border-radius: 999px; font-weight: 700; }
 .cf-metric .cfm-label { font-weight: 700; }
@@ -328,12 +328,12 @@
 /* PhaseMap zone hover tooltip (2026-07-21) — bounds · mid · status · sources */
 .pm-zone-tip {
   position: absolute; z-index: 30; pointer-events: none; max-width: 340px;
-  background: color-mix(in srgb, var(--bg-elevated) 95%, transparent); border: 1px solid var(--border-default); border-radius: 8px;
+  background: rgba(16,19,26,0.95); border: 1px solid #2a3242; border-radius: 8px;
   padding: 7px 10px; font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10.5px; line-height: 1.55; color: var(--muted);
+  font-size: 10.5px; line-height: 1.55; color: #aab4c5;
   box-shadow: 0 6px 20px rgba(0,0,0,0.5);
 }
-.pm-zone-tip-row + .pm-zone-tip-row { margin-top: 4px; border-top: 1px solid var(--border-subtle); padding-top: 4px; }
+.pm-zone-tip-row + .pm-zone-tip-row { margin-top: 4px; border-top: 1px solid #1c2230; padding-top: 4px; }
 .pm-zone-tip-src { display: block; color: var(--muted-2); font-size: 9.5px; }
 
 /* ── Wave 7: market chip (#71), loading skeleton (#77), offline states (#78) ── */
@@ -344,7 +344,7 @@
 }
 .ct-market[data-mk="asx"]    { color: var(--green); background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 34%, transparent); }
 .ct-market[data-mk="nasdaq"] { color: var(--blue-ink);  background: var(--blue-soft);  border-color: color-mix(in srgb, var(--blue) 34%, transparent); }
-.ct-market[data-mk="crypto"] { color: var(--orange-ink); background: color-mix(in srgb, var(--orange) 12%, transparent); border-color: color-mix(in srgb, var(--orange) 34%, transparent); }
+.ct-market[data-mk="crypto"] { color: #ffb020; background: color-mix(in srgb, #ffb020 12%, transparent); border-color: color-mix(in srgb, #ffb020 34%, transparent); }
 .ct-market[hidden] { display: none; }
 
 .chart-skeleton {
@@ -387,14 +387,14 @@ body:has(#chart-skeleton) .chart-foot { visibility: hidden; }
 .offline-banner {
   display: flex; align-items: center; gap: 8px;
   margin: 10px 16px 0; padding: 8px 12px; border-radius: 10px;
-  background: color-mix(in srgb, var(--orange) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--orange) 40%, transparent);
+  background: color-mix(in srgb, #ffb020 12%, transparent);
+  border: 1px solid color-mix(in srgb, #ffb020 40%, transparent);
   color: var(--text-2); font: 600 12.5px/1.35 var(--sans);
 }
 .offline-banner[hidden] { display: none; }
-.offline-banner .ob-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); flex: none; }
+.offline-banner .ob-dot { width: 8px; height: 8px; border-radius: 50%; background: #ffb020; flex: none; }
 
-.chart-error.is-offline h2 { color: var(--orange-ink); }
+.chart-error.is-offline h2 { color: #ffb020; }
 
 @media (prefers-reduced-motion: reduce) {
   .chart-skeleton .sk-bars span { animation: none; }
@@ -407,7 +407,7 @@ body:has(#chart-skeleton) .chart-foot { visibility: hidden; }
   appearance: none; border: none; background: none; padding: 2px 3px; margin: -2px 0; border-radius: 5px;
   font: inherit; letter-spacing: inherit; cursor: pointer; pointer-events: auto;
 }
-.chart-legend .cl-name:hover { background: rgba(100,116,139,.16); }
+.chart-legend .cl-name:hover { background: rgba(120,120,128,.16); }
 .chart-legend .cl-item { align-items: center; }
 .chart-legend .cl-item.is-off { opacity: .42; }
 .chart-legend .cl-item.is-off .cl-name { text-decoration: line-through; }
@@ -498,7 +498,7 @@ body:has(#chart-skeleton) .chart-foot { visibility: hidden; }
 /* Replay is driven from its own bar (its ✕ ends it) and already closes the
    sheet, so the button has nothing to do until it ends. */
 body.is-replay #ct-fab { display: none; }
-#ct-sheet-scrim { position: fixed; inset: 0; z-index: 61; background: var(--scrim); }
+#ct-sheet-scrim { position: fixed; inset: 0; z-index: 61; background: rgba(4,7,12,.55); }
 #ct-sheet-scrim[hidden] { display: none; }
 #ct-sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 62;
@@ -520,7 +520,7 @@ body.is-replay #ct-fab { display: none; }
   width: auto; min-width: 0; height: 52px; font-size: 16px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
 }
-#ct-sheet .draw-btn:not(.is-active) { background: rgba(100,116,139,.10); }
+#ct-sheet .draw-btn:not(.is-active) { background: rgba(120,120,128,.10); }
 #ct-sheet .draw-btn::after {
   content: attr(data-label);
   font: 600 11px/1 var(--sans); letter-spacing: 0; color: var(--muted);
@@ -542,14 +542,14 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
 
 /* ── UX-20 batch 2: alerts · replay · relative strength · shading ────────── */
 /* #4 price-alert tool button */
-.draw-btn.draw-alert.is-active { background: color-mix(in srgb, var(--chart-alert) 18%, transparent); color: var(--chart-alert); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chart-alert) 40%, transparent); }
+.draw-btn.draw-alert.is-active { background: #00d2ff; color: #04121a; }
 
 /* in-chart toast (alert set / fired, replay + compare feedback) */
 .pa-toast {
   position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
   z-index: 32; max-width: min(92%, 480px); padding: 8px 14px;
-  border: 1px solid rgba(56,189,248,.45); border-radius: 10px;
-  background: var(--bg-elevated); color: var(--text);
+  border: 1px solid rgba(0,210,255,.45); border-radius: 10px;
+  background: rgba(10,16,24,.94); color: var(--text);
   font: 600 12px/1.45 var(--sans); text-align: center;
   box-shadow: 0 10px 30px rgba(0,0,0,.5);
   animation: pa-in .22s ease; pointer-events: none;
@@ -559,34 +559,34 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
 
 /* #7 replay scrub bar */
 .replay-btn { color: var(--muted); }
-.replay-btn.is-active { background: var(--amber, #ffb020); color: var(--on-fill); }
+.replay-btn.is-active { background: var(--amber, #ffb020); color: #1a1206; }
 .replay-bar {
   position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 30;
   display: flex; align-items: center; gap: 6px; padding: 7px 9px;
   border: 1px solid var(--border-2); border-radius: 12px;
-  background: color-mix(in srgb, var(--bg-elevated) 94%, transparent); backdrop-filter: blur(8px);
+  background: rgba(10,15,23,.92); backdrop-filter: blur(8px);
   box-shadow: 0 10px 30px rgba(0,0,0,.45);
 }
 .replay-bar[hidden] { display: none; }
 .rp-btn {
   width: 34px; height: 32px; flex: 0 0 auto; border-radius: 8px;
-  border: none; background: rgba(100,116,139,.14); color: var(--text);
+  border: none; background: rgba(120,120,128,.14); color: var(--text);
   font: 700 13px/1 var(--mono); cursor: pointer;
 }
-.rp-btn:hover { background: rgba(100,116,139,.26); }
+.rp-btn:hover { background: rgba(120,120,128,.26); }
 .rp-btn.rp-play { background: var(--blue); color: #fff; }
 .rp-btn.rp-exit { color: var(--muted); }
-.rp-btn.rp-exit:hover { color: var(--red-ink); background: rgba(244,63,94,.16); }
+.rp-btn.rp-exit:hover { color: var(--red-ink); background: rgba(255,91,91,.16); }
 .rp-slider { flex: 1 1 auto; min-width: 60px; accent-color: var(--blue); height: 26px; }
 .rp-pos { flex: 0 0 auto; font: 600 10.5px/1 var(--mono); color: var(--muted); white-space: nowrap; }
 @media (max-width: 560px) { .rp-pos { display: none; } .replay-bar { gap: 4px; } }
 
 /* #8 relative-strength (VS) overlay */
 .rs-btn { color: var(--muted); }
-.rs-btn.is-active { background: color-mix(in srgb, var(--chart-ind-compare) 18%, transparent); color: var(--chart-ind-compare); }
-.rs-chip { color: var(--chart-ind-compare); background: color-mix(in srgb, var(--chart-ind-compare) 12%, transparent); font-weight: 700; }
-.rs-chip.lead { color: var(--green); background: rgba(16,185,129,.12); }
-.rs-chip.lag { color: var(--red-ink); background: rgba(244,63,94,.12); }
+.rs-btn.is-active { background: rgba(255,106,213,.2); color: #ff6ad5; }
+.rs-chip { color: #ff6ad5; background: rgba(255,106,213,.12); font-weight: 700; }
+.rs-chip.lead { color: var(--green); background: rgba(47,208,127,.12); }
+.rs-chip.lag { color: var(--red-ink); background: rgba(255,91,91,.12); }
 .rs-menu {
   position: fixed; z-index: 70; width: 228px; padding: 6px;
   border: 1px solid var(--border-2); border-radius: 12px;
@@ -598,13 +598,13 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
   text-align: left; padding: 8px 10px; border: none; border-radius: 8px;
   background: none; color: var(--text); font: 600 12px/1.2 var(--sans); cursor: pointer;
 }
-.rsm-opt:hover { background: rgba(100,116,139,.16); }
+.rsm-opt:hover { background: rgba(120,120,128,.16); }
 .rsm-opt.rsm-off { color: var(--muted); }
 .rsm-opt.rsm-off:hover { color: var(--red-ink); }
 .rsm-custom { display: flex; gap: 6px; padding: 4px 6px 6px; }
 .rsm-in {
   flex: 1 1 auto; min-width: 0; padding: 7px 9px; border-radius: 8px;
-  border: 1px solid var(--border-2); background: var(--fill); color: var(--text);
+  border: 1px solid var(--border-2); background: rgba(0,0,0,.25); color: var(--text);
   font: 600 12px/1 var(--mono); text-transform: uppercase;
 }
 .rsm-in:focus { border-color: var(--blue); }
@@ -617,8 +617,8 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
 }
 
 /* Fix-10 #9: REPLAY/VS live in the sheet's ANALYZE row on phones */
-#ct-sheet .cts-actions .tf-btn { padding: 11px 16px; font-size: 13px; border-radius: 10px; background: rgba(100,116,139,.14); }
-#ct-sheet .cts-actions .tf-btn.is-active { background: var(--tint-brand-bg); color: var(--tint-brand-ink); box-shadow: inset 0 0 0 1px var(--tint-brand-border); }
+#ct-sheet .cts-actions .tf-btn { padding: 11px 16px; font-size: 13px; border-radius: 10px; background: rgba(120,120,128,.14); }
+#ct-sheet .cts-actions .tf-btn.is-active { background: var(--blue); color: #fff; }
 
 /* ── MOMENTUM caption (2026-09-22) ──────────────────────────────────────────
    A chip in the header strip (.ct-chips -- see P6 below), because it is
@@ -632,7 +632,7 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
      the volume strip in turn; neither is where a statement about the PAGE
      belongs. Purple to match the lens pill. */
   display: inline-flex; align-items: center; white-space: nowrap;
-  background: color-mix(in srgb, var(--purple) 16%, transparent); border: 1px solid var(--purple); color: var(--purple-ink);
+  background: rgba(167,139,250,.16); border: 1px solid #a78bfa; color: #d8ccff;
   font: 600 11px/1 var(--sans); padding: 4px 9px; border-radius: 999px;
 }
 @media (max-width: 560px) { .mom-caption { font-size: 10px; padding: 3px 7px; } }
@@ -650,7 +650,7 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
      the seam reads as a PANE BOUNDARY. At gridline weight the MACD histogram
      below it looked like negative-price candles continuing off the price
      pane -- which is exactly the confusion the split was meant to end. */
-  border-top: 2px solid rgba(148,163,184,0.38);
+  border-top: 2px solid rgba(140,158,190,0.38);
   margin-top: 2px;
 }
 @media (max-width: 560px) { .mom-pane { min-height: 74px; } }
@@ -661,8 +661,8 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
    claim. */
 .mom-bars {
   display: inline-flex; align-items: center; white-space: nowrap;
-  background: rgba(148,163,184,.10); border: 1px solid rgba(148,163,184,.28);
-  color: var(--muted); font: 600 11px/1 var(--sans); padding: 4px 9px; border-radius: 999px;
+  background: rgba(140,158,190,.10); border: 1px solid rgba(140,158,190,.28);
+  color: #9fb0c9; font: 600 11px/1 var(--sans); padding: 4px 9px; border-radius: 999px;
 }
 .mom-bars[hidden] { display: none; }
 
@@ -696,7 +696,7 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
   .ct-more {
     display: inline-flex; align-items: center; justify-content: center; position: relative; flex: none;
     width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
-    background: var(--seg-track); color: var(--text-2); font: 800 15px/1 var(--sans);
+    background: rgba(255,255,255,0.08); color: var(--text-2); font: 800 15px/1 var(--sans);
   }
   .chart-top.is-open .ct-more { background: var(--blue-soft); color: var(--blue-ink); }
   .ct-more.has-warn::after {

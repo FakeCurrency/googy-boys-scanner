@@ -8,9 +8,8 @@
  *   1. every CHART_TOKENS fallback equals its token's value in styles.css;
  *   2. every token the table names is defined in :root;
  *   3. chart.js holds NO colour literal outside that table;
- *   4. the retired neon literals are gone from the chart files and
- *      stalled.css, and chart-indicators.js (pure, no DOM) only bakes
- *      colours that exist in the stylesheet's palette.
+ *   4. chart-indicators.js (pure, no DOM) only bakes colours that exist in
+ *      the stylesheet's palette.
  */
 "use strict";
 const assert = require("assert");
@@ -67,13 +66,8 @@ test("chart.js holds no colour literal outside CHART_TOKENS", () => {
   assert.deepEqual(hits, [], `colour literals outside the table: ${hits.slice(0, 8).join(", ")}`);
 });
 
-test("the retired neon palette is gone from the chart files and stalled.css", () => {
-  const banned = /#2fd07f|#ff5b5b|#ffb224|47,\s*208,\s*127|255,\s*91,\s*91|255,\s*178,\s*36/i;
-  for (const f of ["js/chart.js", "js/chart-indicators.js", "css/stalled.css", "css/chart.css", "css/ignition.css"]) {
-    const m = read(f).match(banned);
-    assert.ok(!m, `${f} still carries ${m && m[0]}`);
-  }
-});
+// (2026-12-06: the "retired neon palette" ban went -- the owner restored the
+// pre-2-Dec colour scheme, so #2fd07f / #ff5b5b / #ffb224 are the palette again.)
 
 test("chart-indicators.js marker and MACD colours come from the stylesheet's palette", () => {
   const palette = new Set(Object.values(cssTokens).filter((v) => !/var\(/.test(v)).map(norm));
