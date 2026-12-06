@@ -27,8 +27,8 @@
 .sysdot[data-level="green"] .sysdot-lamp { color: var(--green); }
 .sysdot[data-level="amber"] .sysdot-lamp { color: var(--orange); }
 .sysdot[data-level="red"]   .sysdot-lamp { color: var(--red-ink); }
-.sysdot[data-level="amber"] { border-color: rgba(245,158,11,0.45); background: var(--orange-soft); color: var(--orange); }
-.sysdot[data-level="red"]   { border-color: rgba(244,63,94,0.5);  background: var(--red-soft);    color: var(--red-ink); }
+.sysdot[data-level="amber"] { border-color: rgba(255,159,10,0.45); background: var(--orange-soft); color: var(--orange); }
+.sysdot[data-level="red"]   { border-color: rgba(255,69,58,0.5);  background: var(--red-soft);    color: var(--red-ink); }
 /* RED pulses; amber does not. A pulse is a claim on attention and the loss
    guard firing is the machine working — see the states matrix in status.js. */
 .sysdot[data-level="red"] .sysdot-lamp { animation: sysPulse 1.4s ease-in-out infinite; }
@@ -68,7 +68,7 @@
   display: flex; align-items: flex-end; justify-content: center;
 }
 .sys-scrim[hidden] { display: none; }
-.sys-scrim.is-open { background: var(--scrim); }
+.sys-scrim.is-open { background: rgba(0,0,0,0.55); }
 /* THE BODY SCROLLS, NOT THE SHEET. With the sheet as the scroller the grip
    and the close button scrolled away with the content, so a reader at the
    bottom of a 1,500px sheet had no way out but Escape or the scrim. The sheet

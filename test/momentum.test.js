@@ -139,22 +139,16 @@ ok(!/\.(howto-link|nav-pills|more-sheet-row|site-tab)\b[^{}]*\{/.test(MOCSS.repl
  * line, PhaseMap's fund tag, a journal exit chip and the SPECS label. */
 (() => {
   const defs = CSS.match(/--purple:\s*[^;]+;/g) || [];
-  // 2026-12-03: once in :root (Graphite) and once in the Daylight block, which
-  // re-values every literal token for paper; nowhere else.
-  eq(defs.length, 2, "--purple is declared once per theme (Graphite :root, then Daylight)");
-  ok(CSS.indexOf(defs[1]) > CSS.indexOf(':root[data-theme="daylight"]'), "the second --purple is the Daylight one");
-  // 2026-12-02 theme pass: deliberately recalibrated #bf5af2 -> #A78BFA
-  // (violet-400) together with --ema-144, which it stays byte-identical to.
-  ok(/#A78BFA/i.test(defs[0]), "--purple must keep its shipped value");
-  const ema144 = (CSS.match(/--ema-144:\s*([^;]+);/) || [])[1] || "";
-  ok(ema144.trim().toUpperCase() === "#A78BFA", "--purple stays byte-identical to --ema-144");
+  // 2026-12-06: the pre-2-Dec iOS palette is back (one theme, #bf5af2).
+  eq(defs.length, 1, "--purple must be declared exactly once");
+  ok(/#bf5af2/.test(defs[0]), "--purple must keep its shipped value");
   ok(!/--purple\s*:/.test(MOCSS), "momentum.css must not redefine --purple");
 })();
 
 /* The page's own tint is an rgba at the house strength, not a new :root hex —
  * a hex token here would slip past contrast.test.js, whose regex requires #. */
-ok(/rgba\(167,\s*139,\s*250,\s*0\.12\)/.test(MOCSS),
-   "the soft tint must use the house 0.12 pill strength (2026-12-02 palette)");
+ok(/rgba\(191,\s*90,\s*242,\s*0\.16\)/.test(MOCSS),
+   "the soft tint must use the house 0.16 strength");
 
 /* ── the page ───────────────────────────────────────────────────────────── */
 

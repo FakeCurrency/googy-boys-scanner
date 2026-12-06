@@ -6,8 +6,8 @@
   --pm-trap: var(--orange);      --pm-trap-soft: var(--orange-soft);
   --pm-kill: var(--red-ink);         --pm-kill-soft: var(--red-soft);
   --pm-target: var(--green);     --pm-target-soft: var(--green-soft);
-  --pm-neutral: var(--muted);    --pm-neutral-soft: rgba(100,116,139,0.12);
-  --pm-entry: var(--teal);       --pm-entry-soft: rgba(45,212,191,0.12);
+  --pm-neutral: var(--muted);    --pm-neutral-soft: rgba(109,120,137,0.12);
+  --pm-entry: var(--teal);       --pm-entry-soft: rgba(55,208,196,0.12);
   --pm-price: var(--blue-ink);
 }
 .pm-legend-link { color: var(--teal); }
@@ -38,7 +38,7 @@
 }
 .pm-tab.is-active { background: var(--panel-3); color: var(--text); border-color: var(--border-2); }
 .pm-count { color: var(--muted); margin-left: 4px; }
-.pm-tab.is-active .pm-count { color: var(--blue-ink); }
+.pm-tab.is-active .pm-count { color: var(--accent); }
 
 .pm-filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
 .pm-filter-group { display: flex; gap: 4px; }
@@ -74,15 +74,15 @@
 .pm-state-COMPLETE  { color: var(--pm-entry); background: var(--pm-entry-soft); }
 .pm-state-DEAD      { color: var(--pm-kill); background: var(--pm-kill-soft); }
 .pm-tier { font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
-.pm-tier-aplus { color: var(--on-fill); background: var(--grade-aplus); }
-.pm-tier-a     { color: var(--on-fill); background: var(--grade-a); }
-.pm-tier-watch { color: var(--on-fill); background: var(--grade-b); }
+.pm-tier-aplus { color: #04110a; background: var(--grade-aplus); }
+.pm-tier-a     { color: #041020; background: var(--grade-a); }
+.pm-tier-watch { color: #140e02; background: var(--grade-b); }
 .pm-tag {
   font-family: var(--mono); font-size: 9.5px; color: var(--text-2);
   border: 1px solid var(--border-2); padding: 1px 6px; border-radius: 3px; letter-spacing: 0.05em;
 }
-.pm-tag-illiquid { color: var(--orange); border-color: rgba(245,158,11,0.45); }
-.pm-tag-halt     { color: var(--red-ink); border-color: rgba(244,63,94,0.45); }
+.pm-tag-illiquid { color: var(--orange); border-color: rgba(255,178,36,0.45); }
+.pm-tag-halt     { color: var(--red-ink); border-color: rgba(255,91,91,0.45); }
 .pm-speak {
   margin-left: auto; cursor: pointer; border: 1px solid var(--border);
   background: var(--fill); color: var(--text-2); border-radius: var(--radius-sm);
@@ -105,9 +105,8 @@
 .pm-ladder { margin: 12px 0 10px; display: flex; flex-direction: column; gap: 3px; }
 .pm-rung { display: grid; grid-template-columns: 132px 1fr; gap: 8px; align-items: stretch; }
 /* U1 (audit 2026-12-02): a band too long for the column (a sub-0.001 crypto
-   zone, "0.00001234–0.00001290") breaks after its en dash onto a second line
-   instead of spilling LEFT past the column start (flex-end + nowrap did). A
-   band that fits stays on one line; min-width: 0 lets the grid cell shrink. */
+   zone) breaks after its en dash onto a second line instead of spilling LEFT
+   past the column start; a band that fits stays on one line. */
 .pm-rung-prices {
   font-family: var(--mono); font-size: 12px; color: var(--text-2);
   display: flex; align-items: center; justify-content: flex-end;
@@ -141,7 +140,7 @@
 .pm-price-line span { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em; }
 
 /* SPECS page accents */
-.sp-spike { color: var(--orange); border-color: rgba(245,158,11,0.45); font-weight: 700; }
+.sp-spike { color: var(--orange); border-color: rgba(255,178,36,0.45); font-weight: 700; }
 .pm-tag-stale { color: var(--muted); border-style: dashed; }
 
 /* SPECS dense rows (dashboard-style) */
@@ -252,24 +251,24 @@
 /* nightly-data staleness alarm */
 .pm-stale-badge {
   font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
-  color: var(--on-fill); background: var(--orange); padding: 2px 8px; border-radius: 4px;
+  color: #140c00; background: var(--orange); padding: 2px 8px; border-radius: 4px;
   margin-left: 8px; white-space: nowrap;
 }
 
 /* ═══ iOS REVAMP pass (owner 2026-07-05) — matches the styles.css revamp:
    bold SF-style sans labels, rounded-full capsules, segmented tabs. The
    palette/radii/shadows come from the :root tokens. ═══ */
-.pm-tabs { background: var(--seg-track); border-radius: 13px; padding: 3px; gap: 3px; display: inline-flex; }
+.pm-tabs { background: rgba(255,255,255,0.07); border-radius: 13px; padding: 3px; gap: 3px; display: inline-flex; }
 .pm-tab {
   font-family: var(--sans); font-weight: 700; font-size: 13px; letter-spacing: 0.02em;
   background: transparent; border: 0; border-radius: 10px; padding: 8px 15px;
 }
 .pm-tab.is-active {
   background: var(--panel-3); color: var(--text);
-  box-shadow: var(--shadow-pill), 0 0 0 1px var(--border-subtle);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.38), 0 0 0 1px rgba(255,255,255,0.08);
 }
 .pm-chip { font-family: var(--sans); font-weight: 600; font-size: 12.5px; padding: 6px 12px; }
-.pm-chip.is-active { background: var(--panel-3); border-color: transparent; box-shadow: 0 0 0 1px var(--border-default); }
+.pm-chip.is-active { background: var(--panel-3); border-color: transparent; box-shadow: 0 0 0 1px rgba(255,255,255,0.10); }
 .pm-search { font-family: var(--sans); border-radius: 999px; padding: 7px 13px; width: 130px; }
 .pm-ticker { font-family: var(--sans); font-weight: 800; font-size: 17px; letter-spacing: -0.015em; }
 .pm-dir, .pm-state, .pm-tier, .pm-tag, .sp-spike,
@@ -359,7 +358,7 @@
   padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-2);
   background: var(--fill); color: var(--text-2);
 }
-.pm-active-clear { color: var(--red-ink); border-color: rgba(244,63,94,0.4); background: transparent; }
+.pm-active-clear { color: var(--red-ink); border-color: rgba(255,69,58,0.4); background: transparent; }
 
 /* density modes. UI100 #68 (2026-10-20): COMPACT renders the head line
    only (phasemap.js builds nothing else), one line that never wraps — the
@@ -414,12 +413,12 @@
   display: flex; align-items: center; gap: 10px; margin: 0 0 12px;
   padding: 10px 14px; border-radius: var(--radius-md); font-family: var(--sans);
   font-size: 12.5px; font-weight: 600; color: var(--text-2);
-  background: var(--blue-soft); border: 1px solid rgba(59,130,246,0.35);
+  background: var(--blue-soft); border: 1px solid rgba(10,132,255,0.35);
 }
 .pm-since b { color: var(--text); }
 .pm-since-x { margin-left: auto; background: none; border: 0; cursor: pointer;
   color: var(--muted); font-size: 13px; padding: 2px 6px; }
-.pm-tag-new { color: var(--blue-ink); border-color: rgba(59,130,246,0.5); font-weight: 700; }
+.pm-tag-new { color: var(--blue-ink); border-color: rgba(10,132,255,0.5); font-weight: 700; }
 
 /* keyboard focus — a visible ring the mouse never shows */
 .pm-card-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
@@ -433,7 +432,7 @@
 }
 /* z 90: above the phone tab bar (.site-tabs, z 80), so the drawer's last
    entries are not hidden under it */
-.pm-gloss { position: fixed; inset: 0; z-index: 90; background: var(--scrim); }
+.pm-gloss { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.45); }
 .pm-gloss-panel {
   position: absolute; top: 0; right: 0; bottom: 0; width: min(400px, 92vw);
   background: var(--panel); box-shadow: -8px 0 30px rgba(0,0,0,0.5);
@@ -470,7 +469,7 @@ body.pm-gloss-open { overflow: hidden; }
 .pm-tab:hover { color: var(--text-2); }
 .pm-tab.is-active {
   color: var(--text); background: var(--panel-3);
-  box-shadow: var(--shadow-pill), 0 0 0 1px var(--border-subtle);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.38), 0 0 0 1px rgba(255,255,255,0.08);
 }
 .pm-count { border-radius: 999px; font-family: var(--sans); }
 .pm-chip {
@@ -480,9 +479,8 @@ body.pm-gloss-open { overflow: hidden; }
 }
 .pm-chip:hover { color: var(--text-2); background: var(--fill); }
 .pm-chip.is-active {
-  /* 2026-12-03: a tinted "on" state, as on the deck (no full-bleed green) */
-  background: var(--tint-bull-bg); border-color: var(--tint-bull-border);
-  color: var(--tint-bull-ink); font-weight: 800;
+  background: var(--green); border-color: var(--green);
+  color: #04140a; font-weight: 800;
 }
 .pm-search {
   border-radius: 999px; background: var(--fill-2);
@@ -525,12 +523,12 @@ body.pm-gloss-open { overflow: hidden; }
   color: var(--muted-2); overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; max-width: 34ch;
 }
-.spg-path { color: var(--teal); font-variant-numeric: tabular-nums lining-nums; }
+.spg-path { color: var(--teal); font-variant-numeric: tabular-nums; }
 .spg-grade {
   font: 800 10.5px/1 var(--sans); color: var(--green);
   border: 1px solid var(--green); border-radius: 999px; padding: 2.5px 7px;
 }
-.spg-days { margin-left: auto; color: var(--muted-2); font-variant-numeric: tabular-nums lining-nums; }
+.spg-days { margin-left: auto; color: var(--muted-2); font-variant-numeric: tabular-nums; }
 
 /* ═══ UI review fixes (2026-10-13) — layout and legibility only. Nothing
    here changes what a page shows or computes. ═══ */

@@ -896,7 +896,7 @@ test("L3: page navigations key by PATH — one copy per page, whatever the query
   await h.networkFirst(rq("/chart.html?m=nasdaq&s=NVDA", "navigate"));
   assert.deepEqual([...h.store.keys()], ["https://x.test/chart.html"]);
   assert.equal(h.keyOf(rq("/js/app.js?v=9")).url, "https://x.test/js/app.js?v=9", "a ?v= asset lost its version key");
-  assert.ok(/const CACHE = "vivek5-v14"/.test(SW), "the scheme changed: the CACHE name must move");
+  assert.ok(/const CACHE = "vivek5-v15"/.test(SW), "the scheme changed: the CACHE name must move");
 });
 
 test("B21: an offline /data/ answer is marked X-SW-Fallback; a navigation is served unmarked", async () => {

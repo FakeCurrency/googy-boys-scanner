@@ -507,7 +507,7 @@
     const area = `${pad},${yD(0).toFixed(1)} ${lineD} ${xs(pts.length - 1).toFixed(1)},${yD(0).toFixed(1)}`;
     const endD = ds[ds.length - 1], endR = rs[rs.length - 1];
     // Softer, muted up/down colours + a fade-to-transparent gradient fill.
-    const col = endD >= 0 ? "#10B981" : "#F43F5E";
+    const col = endD >= 0 ? "#3fb784" : "#d07070";
     const gid = elId + "-g";
     const dated = pts.filter((p) => p.date);
     const dlabel = (s) => s ? new Date(s + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
@@ -517,10 +517,10 @@
       <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="${col}" stop-opacity="0.16"/><stop offset="1" stop-color="${col}" stop-opacity="0"/>
       </linearGradient></defs>
-      <line x1="0" y1="${yD(0).toFixed(1)}" x2="${w}" y2="${yD(0).toFixed(1)}" stroke="#1E293B" stroke-width="1" stroke-dasharray="2 4"/>
+      <line x1="0" y1="${yD(0).toFixed(1)}" x2="${w}" y2="${yD(0).toFixed(1)}" stroke="#222a38" stroke-width="1" stroke-dasharray="2 4"/>
       <polygon points="${area}" fill="url(#${gid})"/>
       <polyline points="${lineD}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>
-      <polyline points="${lineR}" fill="none" stroke="#60A5FA" stroke-width="1.1" stroke-dasharray="4 5" opacity="0.5"/>
+      <polyline points="${lineR}" fill="none" stroke="#7aa7e6" stroke-width="1.1" stroke-dasharray="4 5" opacity="0.5"/>
     </svg>
     <div class="jr-eqaxis"><span>${first}</span><span>${last}</span></div>
     <div class="jr-eqtags"><span class="${pcls(endD)}">${dfmt(endD)}</span><span class="lg-r">${rfmt(endR)}</span></div>`;
@@ -1396,11 +1396,11 @@
     const x = cv.getContext("2d");
     x.scale(dpr, dpr);
     const r = t.realized_r, win = r > 0;
-    const col = win ? "#34D399" : r < 0 ? "#FB7185" : "#94A3B8";
+    const col = win ? "#2fd07f" : r < 0 ? "#ff5b5b" : "#aab4c5";
     // backdrop: near-black with a soft tinted glow from the result side
-    x.fillStyle = "#090B10"; x.fillRect(0, 0, W, H);
+    x.fillStyle = "#0b0f16"; x.fillRect(0, 0, W, H);
     const glow = x.createRadialGradient(W - 190, H / 2, 40, W - 190, H / 2, 430);
-    glow.addColorStop(0, win ? "rgba(52,211,153,0.16)" : r < 0 ? "rgba(251,113,133,0.14)" : "rgba(120,130,150,0.10)");
+    glow.addColorStop(0, win ? "rgba(47,208,127,0.16)" : r < 0 ? "rgba(255,91,91,0.14)" : "rgba(120,130,150,0.10)");
     glow.addColorStop(1, "rgba(0,0,0,0)");
     x.fillStyle = glow; x.fillRect(0, 0, W, H);
     x.strokeStyle = "rgba(110,125,150,0.28)"; x.lineWidth = 2;
@@ -1408,33 +1408,33 @@
     const mono = "'JetBrains Mono', ui-monospace, monospace";
     const sans = "Inter, system-ui, sans-serif";
     // header: brand + book + paper tag
-    x.fillStyle = "#78889E"; x.font = `800 20px ${sans}`;
+    x.fillStyle = "#5b6577"; x.font = `800 20px ${sans}`;
     x.fillText("VIVEK 5.0", 48, 62);
     x.font = `600 15px ${sans}`;
     x.fillText(`${side === "bot" ? "🤖 CLAUDE'S BOT" : "✏️ MANUAL BOOK"} · PAPER TRADE`, 158, 61);
     // symbol + direction + grade
     const sym = up(t.symbol);
-    x.fillStyle = "#F1F5F9"; x.font = `800 58px ${sans}`;
+    x.fillStyle = "#e5e9f0"; x.font = `800 58px ${sans}`;
     x.fillText(sym, 46, 148);
     const symW = x.measureText(sym).width;
     const dirShort = (t.direction || "long") === "short";
-    x.fillStyle = dirShort ? "#FB7185" : "#34D399"; x.font = `800 24px ${sans}`;
+    x.fillStyle = dirShort ? "#ff5b5b" : "#2fd07f"; x.font = `800 24px ${sans}`;
     x.fillText(dirShort ? "▼ SHORT" : "▲ LONG", 58 + symW, 146);
     const g = gradeOf(t);
-    if (g) { x.fillStyle = "#FBBF24"; x.font = `700 22px ${mono}`; x.fillText(g, 62 + symW + (dirShort ? 118 : 108), 146); }
-    x.fillStyle = "#94A3B8"; x.font = `600 17px ${sans}`;
+    if (g) { x.fillStyle = "#ffb020"; x.font = `700 22px ${mono}`; x.fillText(g, 62 + symW + (dirShort ? 118 : 108), 146); }
+    x.fillStyle = "#8b96a9"; x.font = `600 17px ${sans}`;
     x.fillText(`${(marketOf(t) || "").toUpperCase()}${t.entry_type ? " · " + String(t.entry_type_label || t.entry_type).toLowerCase() : ""}${t.timeframe ? " · " + (TF_NAME[t.timeframe] || t.timeframe) : ""}`, 48, 182);
     // entry → exit (magnitude-scaled precision — no float noise on the card)
     const exit = t.exit_price ?? t.exit;
     const fp = (v) => v == null || !isFinite(v) ? "—"
       : Math.abs(v) >= 100 ? (+v).toFixed(2) : Math.abs(v) >= 1 ? (+v).toFixed(3)
       : Math.abs(v) >= 0.01 ? (+v).toFixed(4) : (+v).toFixed(6);
-    x.fillStyle = "#94A3B8"; x.font = `600 21px ${mono}`;
+    x.fillStyle = "#aab4c5"; x.font = `600 21px ${mono}`;
     x.fillText(`${fp(t.entry)}  →  ${fp(exit)}`, 48, 262);
-    x.fillStyle = "#78889E"; x.font = `600 15px ${sans}`;
+    x.fillStyle = "#5b6577"; x.font = `600 15px ${sans}`;
     x.fillText("entry → exit", 48, 288);
     // dates + duration + reason
-    x.fillStyle = "#94A3B8"; x.font = `600 16px ${mono}`;
+    x.fillStyle = "#8b96a9"; x.font = `600 16px ${mono}`;
     x.fillText(`${stamp(openedMs(t))} → ${closeStamp(t)}  ·  ${holdText(t)}  ·  ${t.exit_reason || "manual"}`, 48, 344);
     // the hero number: realised R (+ $ underneath when known)
     x.textAlign = "right";
@@ -1445,7 +1445,7 @@
     x.textAlign = "left";
     // footer rule + caption
     x.strokeStyle = "rgba(110,125,150,0.22)"; x.beginPath(); x.moveTo(48, H - 92); x.lineTo(W - 48, H - 92); x.stroke();
-    x.fillStyle = "#78889E"; x.font = `600 14px ${sans}`;
+    x.fillStyle = "#5b6577"; x.font = `600 14px ${sans}`;
     x.fillText("Three-lens 200-SMA scanner · paper journal — every trade logged, wins and losses alike.", 48, H - 58);
     cv.toBlob(async (blob) => {
       if (!blob) return;
