@@ -1,11 +1,51 @@
 {
   "schema_version": 1,
   "market": "nasdaq",
-  "generated_at": "2026-12-07T15:13:06-05:00",
+  "generated_at": "2026-12-07T16:13:20-05:00",
   "rule": {
     "floor": 1000000,
     "min_rvol": 3.0,
     "note": "today's turnover alone >= floor AND today's volume >= min_rvol x own 20d avg; report-only, never traded"
   },
-  "results": []
+  "results": [
+    {
+      "symbol": "BHFAL",
+      "name": "Brighthouse Financial, Inc. - Junior Subordinated Debentures due 2058",
+      "sector": "",
+      "dir": "LONG",
+      "price": 15.35000038,
+      "turnover_avg20": 541051,
+      "turnover_today": 2122352,
+      "rvol": 3.7,
+      "adv_usd": 541051.47,
+      "fund": false,
+      "is_product": true
+    },
+    {
+      "symbol": "BOLD",
+      "name": "Boundless Bio, Inc. - Common Stock",
+      "sector": "",
+      "dir": "SHORT",
+      "price": 2.74000001,
+      "turnover_avg20": 386288,
+      "turnover_today": 1675123,
+      "rvol": 4.1,
+      "adv_usd": 386288.69,
+      "fund": false,
+      "is_product": false
+    },
+    {
+      "symbol": "REGCO",
+      "name": "Regency Centers Corporation - 5.875% Series B Cumulative Redeemable Preferred Stock",
+      "sector": "",
+      "dir": "LONG",
+      "price": 20.36000061,
+      "turnover_avg20": 282880,
+      "turnover_today": 1086429,
+      "rvol": 3.8,
+      "adv_usd": 282880.27,
+      "fund": false,
+      "is_product": true
+    }
+  ]
 }
