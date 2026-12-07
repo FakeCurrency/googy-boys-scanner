@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-07T09:17:15+00:00",
+  "generated_at": "2026-12-07T20:00:05+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-07",
@@ -50,9 +50,9 @@
     }
   },
   "summary": {
-    "universe": 2061,
-    "downloaded": 1847,
-    "screened": 1777,
+    "universe": 2062,
+    "downloaded": 1846,
+    "screened": 1776,
     "skipped": {
       "short history": 69,
       "stale frame": 1
@@ -69,26 +69,26 @@
       "completed_last": "2026-12-07",
       "raw_last": "2026-12-07",
       "expected_completed": "2026-12-07",
-      "lagging": 795,
-      "screened": 1846,
+      "lagging": 459,
+      "screened": 1845,
       "completed_dist": {
-        "2026-12-07": 1051,
-        "2026-12-04": 716,
-        "2026-12-03": 79,
+        "2026-12-07": 1386,
+        "2026-12-04": 390,
+        "2026-12-03": 69,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-07": 1051,
-        "2026-12-04": 716,
-        "2026-12-03": 79,
+        "2026-12-07": 1386,
+        "2026-12-04": 390,
+        "2026-12-03": 69,
         "2026-11-12": 1
       },
-      "rows_lagging": 2
+      "rows_lagging": 1
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1310
+        "yahoo": 1332
       },
       "dead": {},
       "errors": {},
@@ -103,10 +103,10 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1310,
-      "reused": 537,
-      "merged": 1847,
-      "universe": 2061,
+      "fresh": 1332,
+      "reused": 514,
+      "merged": 1846,
+      "universe": 2062,
       "stale_dropped": 0,
       "refused": 0
     },
@@ -114,7 +114,7 @@
       "rows": 6,
       "have": 6
     },
-    "elapsed_s": 266.3
+    "elapsed_s": 267.1
   },
   "results": [
     {
@@ -233,16 +233,16 @@
       "symbol": "STX",
       "name": "Strike Energy Limited",
       "yf": "STX.AX",
-      "source": "cache",
+      "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 6.65,
-        "atr_pctl": 32.3,
-        "vol_pctl": 15.9,
+        "ribbon_pct": 6.41,
+        "atr_pctl": 22.0,
+        "vol_pctl": 9.7,
         "drawdown_pct": 79.2,
-        "coiled": false,
-        "coiled_bars": 0,
-        "last_coiled": "2026-12-02"
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-07"
       },
       "base": {
         "high": 0.12,
@@ -251,7 +251,7 @@
       },
       "breakout_level": 0.12,
       "provisional": false,
-      "last_bar": "2026-12-04",
+      "last_bar": "2026-12-07",
       "price": 0.105,
       "mcap": 378655712.0,
       "mcap_asof": "2026-12-04",
