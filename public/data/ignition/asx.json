@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-06T10:36:03+00:00",
+  "generated_at": "2026-12-07T09:17:15+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-04",
+  "last_closed_bar": "2026-12-07",
   "report_only": true,
   "regime": {
     "index": "^AXJO",
     "label": "ASX 200",
-    "close": 9161.9,
-    "sma200": 8830.38,
+    "close": 9142.1,
+    "sma200": 8830.45,
     "above_200": true,
-    "vs_200_pct": 3.8,
-    "as_of": "2026-12-04"
+    "vs_200_pct": 3.5,
+    "as_of": "2026-12-07"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -51,42 +51,44 @@
   },
   "summary": {
     "universe": 2061,
-    "downloaded": 1846,
+    "downloaded": 1847,
     "screened": 1777,
     "skipped": {
-      "short history": 68,
+      "short history": 69,
       "stale frame": 1
     },
     "counts": {
       "IGNITING": 0,
       "RUNNING": 0,
       "CLOSED": 0,
-      "COILED": 5,
+      "COILED": 6,
       "provisional": 0,
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-04",
-      "raw_last": "2026-12-04",
-      "expected_completed": "2026-12-04",
-      "lagging": 106,
-      "screened": 1845,
+      "completed_last": "2026-12-07",
+      "raw_last": "2026-12-07",
+      "expected_completed": "2026-12-07",
+      "lagging": 795,
+      "screened": 1846,
       "completed_dist": {
-        "2026-12-04": 1739,
-        "2026-12-03": 106,
+        "2026-12-07": 1051,
+        "2026-12-04": 716,
+        "2026-12-03": 79,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-04": 1739,
-        "2026-12-03": 106,
+        "2026-12-07": 1051,
+        "2026-12-04": 716,
+        "2026-12-03": 79,
         "2026-11-12": 1
       },
-      "rows_lagging": 0
+      "rows_lagging": 2
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1468
+        "yahoo": 1310
       },
       "dead": {},
       "errors": {},
@@ -101,18 +103,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1468,
-      "reused": 378,
-      "merged": 1846,
+      "fresh": 1310,
+      "reused": 537,
+      "merged": 1847,
       "universe": 2061,
       "stale_dropped": 0,
       "refused": 0
     },
     "mcap": {
-      "rows": 5,
-      "have": 5
+      "rows": 6,
+      "have": 6
     },
-    "elapsed_s": 381.1
+    "elapsed_s": 266.3
   },
   "results": [
     {
@@ -122,13 +124,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 6.07,
+        "ribbon_pct": 5.84,
         "atr_pctl": 0.2,
-        "vol_pctl": 14.1,
+        "vol_pctl": 9.5,
         "drawdown_pct": 73.4,
         "coiled": true,
-        "coiled_bars": 50,
-        "last_coiled": "2026-12-04"
+        "coiled_bars": 51,
+        "last_coiled": "2026-12-07"
       },
       "base": {
         "high": 0.69499999,
@@ -137,7 +139,7 @@
       },
       "breakout_level": 0.69499999,
       "provisional": false,
-      "last_bar": "2026-12-04",
+      "last_bar": "2026-12-07",
       "price": 0.64999998,
       "mcap": 390770656.0,
       "mcap_asof": "2026-12-04",
@@ -150,13 +152,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 3.39,
-        "atr_pctl": 6.9,
-        "vol_pctl": 12.9,
+        "ribbon_pct": 3.33,
+        "atr_pctl": 5.6,
+        "vol_pctl": 9.9,
         "drawdown_pct": 69.7,
         "coiled": true,
-        "coiled_bars": 25,
-        "last_coiled": "2026-12-04"
+        "coiled_bars": 26,
+        "last_coiled": "2026-12-07"
       },
       "base": {
         "high": 5.09000015,
@@ -165,11 +167,11 @@
       },
       "breakout_level": 5.09000015,
       "provisional": false,
-      "last_bar": "2026-12-04",
+      "last_bar": "2026-12-07",
       "price": 4.11999989,
       "mcap": 186532832.0,
       "mcap_asof": "2026-12-06",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "TLX",
@@ -200,10 +202,38 @@
       "mcap_src": "cache"
     },
     {
+      "symbol": "BOE",
+      "name": "Boss Energy Ltd",
+      "yf": "BOE.AX",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 2.65,
+        "atr_pctl": 21.0,
+        "vol_pctl": 9.3,
+        "drawdown_pct": 75.8,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-07"
+      },
+      "base": {
+        "high": 1.76999998,
+        "low": 1.1875,
+        "bars": 60
+      },
+      "breakout_level": 1.76999998,
+      "provisional": false,
+      "last_bar": "2026-12-07",
+      "price": 1.48000002,
+      "mcap": 597890432.0,
+      "mcap_asof": "2026-12-05",
+      "mcap_src": "cache"
+    },
+    {
       "symbol": "STX",
       "name": "Strike Energy Limited",
       "yf": "STX.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 6.65,
@@ -234,10 +264,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 8.07,
-        "atr_pctl": 26.4,
-        "vol_pctl": 32.5,
-        "drawdown_pct": 57.4,
+        "ribbon_pct": 7.35,
+        "atr_pctl": 26.6,
+        "vol_pctl": 39.7,
+        "drawdown_pct": 57.0,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-03"
@@ -249,10 +279,10 @@
       },
       "breakout_level": 0.11,
       "provisional": false,
-      "last_bar": "2026-12-04",
-      "price": 0.098,
-      "mcap": 178373552.0,
-      "mcap_asof": "2026-12-02",
+      "last_bar": "2026-12-07",
+      "price": 0.099,
+      "mcap": 176589808.0,
+      "mcap_asof": "2026-12-07",
       "mcap_src": "cache"
     }
   ],
