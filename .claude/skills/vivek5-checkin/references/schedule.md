@@ -13,11 +13,11 @@ Written for **New York + 16 h = Melbourne**: New York on EST (UTC-5) since Sun 1
 - 16:15 New York (08:15 Melbourne) US digest (NASDAQ + crypto) from the first ladder rung after the close. The ladder runs every 30 min from 15:15 to 18:45 New York (07:15 to 10:45 Melbourne), so the 07:15 and 07:45 rungs come before the close and print "waiting for a post-close nasdaq scan": normal. If the post-close scan lands at 16:16 New York, an 08:15 refusal then an 08:45 send is normal.
 - About 16:49 New York (08:49 Melbourne) Momentum NASDAQ. It is due from the 16:30 New York bar-final, and the 08:45 digest rung's run wakes it.
 - About 16:35 to 17:30 New York (08:35 to 09:30 Melbourne) Ignition NASDAQ. Its bar is final from 16:30 New York (08:30 Melbourne) and its GitHub cron is 21:34 UTC, four minutes later; later still when GitHub is slow.
+- About 08:36 to 09:30 the nightly bot-book backup (`backups/`): the first scan to finish after 21:35 UTC (08:35 Melbourne) takes it, usually the :22 crypto heal's scan at about 09:25. GitHub's 21:35 and 23:35 UTC crons take it only when no scan did (they land 5 to 23 hours late).
 
 **Daytime: the ASX session**
 - 11:10 to 16:10 hourly pings (8587588). Scans land about :15 past.
 - 11:30 Momentum crypto due (00:30 UTC). It usually lands 11:30 to 12:15, but on Sundays and Mondays about 16:30 to 17:15 (only GitHub's crons wake it then).
-- About 12:15 the nightly bot-book backup (GitHub's 21:35 UTC cron, landing late).
 - 11:45 to 13:25 the edge ledgers (22:20 UTC cron, landing late).
 - 16:40 ASX close ping (8587590). The close counts from 16:40 Sydney, because Yahoo shows the auction about 20 min late. Scan stamped about 16:45, saved by about 16:50.
 - 16:45 to 17:00 Ignition crypto publishes the new UTC bar.
@@ -37,7 +37,7 @@ Written for **New York + 16 h = Melbourne**: New York on EST (UTC-5) since Sun 1
 ## Things that look broken but are normal
 
 - **GitHub's crons run late or never.** Backstops land 3 to 8 hours late, the 00:14 UTC Ignition crypto cron has not fired in days, and the kill switch runs about every 4 to 7 hours. In the week to 5 Oct GitHub ran 5 of 35 ASX scans. cron-job.org is the real clock. Judge by the data stamps and the first ladder runs.
-- **Most runs are no-ops.** About 20 Momentum runs a day print "nothing due", digest rungs print "already went out today" (or, before the close, "waiting for a post-close ... scan"), and backstop scans print "-> skip". All correct.
+- **Most runs are no-ops.** About 20 Momentum runs a day print "nothing due", digest rungs print "already went out today" (or, before the close, "waiting for a post-close ... scan"), backstop scans print "-> skip", and about 40 "Backup bot book" runs a day (one per finished scan, since 8 Dec) print "Skipping" because only the first after 21:35 UTC snapshots. All correct.
 - **Almost every scan is a heartbeat (`h`).** cron-job.org started them, as designed since 6 Oct. The status lamp's old "self-heal" amber wording predates this.
 - **Stale-looking prices.** ASX shows hundreds of names with a day-old price intraday, and around 1,000 at 11:15: thin names that have not traded yet. The close scan drops to about 300.
 - **Cache numbers.** ASX "from cache" in the hundreds intraday is normal and falls to about 0 at the close. About 30 crypto coins come from Yahoo because no exchange lists them.
@@ -56,7 +56,7 @@ Written for **New York + 16 h = Melbourne**: New York on EST (UTC-5) since Sun 1
 Jobs set in New York time keep their New York time and move in Melbourne; jobs set in UTC (the US digest ladder, GitHub's crons) keep their UTC time and move in New York, and in Melbourne only when Melbourne changes.
 
 - **US summer time (EDT) from Sun 14 Mar 2027: New York + 15 h.** Every NASDAQ time is an hour earlier in Melbourne: open ping 01:40, hourly pings 02:10 to 07:10, close gate 07:05, post-close scan about 07:10 to 07:16. The US digest ladder stays at 07:15 to 10:45 Melbourne (16:15 to 19:45 New York in this season: the last rung is 19:45 New York, still 10:45 Melbourne), so its 07:15 rung can send; a 07:15 refusal then a 07:45 send is normal. Momentum NASDAQ about 07:49. Ignition NASDAQ's bar is final at 07:30 and its cron still runs at 08:34. The NASDAQ health 503 starts about 11:15.
-- **Melbourne on AEST from Sun 4 Apr 2027: New York + 14 h.** NASDAQ moves another hour earlier in Melbourne (open ping 00:40, close gate 06:05), and so does everything set in UTC: US digest ladder 06:15 to 09:45, Ignition NASDAQ's cron 07:34, PhaseMap from about 23:30. The US ladder's 06:15 rung is before the US slot's 06:30 Melbourne floor and prints "is before its target time", so the first US send is 06:45. ASX times stay the same in Melbourne. The ASX digest's 06:15 UTC rung becomes 16:15, before its 16:30 floor, so the digest goes at 16:45 or 17:15. Ignition ASX's 06:24 UTC primary (16:24) runs before the close; its 07:24 backstop re-screens.
+- **Melbourne on AEST from Sun 4 Apr 2027: New York + 14 h.** NASDAQ moves another hour earlier in Melbourne (open ping 00:40, close gate 06:05), and so does everything set in UTC: US digest ladder 06:15 to 09:45, Ignition NASDAQ's cron 07:34, the bot-book backup about 07:36 to 08:30, PhaseMap from about 23:30. The US ladder's 06:15 rung is before the US slot's 06:30 Melbourne floor and prints "is before its target time", so the first US send is 06:45. ASX times stay the same in Melbourne. The ASX digest's 06:15 UTC rung becomes 16:15, before its 16:30 floor, so the digest goes at 16:45 or 17:15. Ignition ASX's 06:24 UTC primary (16:24) runs before the close; its 07:24 backstop re-screens.
 - **Back to this page's times:** Melbourne's AEDT from Sun 3 Oct 2027 makes it New York + 15 h again (as in March), and US EST from Sun 7 Nov 2027 makes it New York + 16 h, the times above.
 
 ## cron-job.org jobs

@@ -189,7 +189,7 @@ them.
 | `morning_plays.yml` | cron-job.org ladders via `/api/morning_plays`; backstops `58 5,6`, `50 7,8`, `50 21,22` Mon–Fri | HIGH CONVICTION digest to Discord |
 | `alert_returns.yml` | `20 22` + `50 23` backstop | the edge pipeline |
 | `evidence_brief.yml` | `0 21` | read-only brief → step summary |
-| `backup_book.yml` | `35 21` + `35 23` backstop | `backups/<stamp>/` (keep 30) + 90-day artifact |
+| `backup_book.yml` | woken by every completed `scan.yml`/`crypto_bot.yml` run (`workflow_run`: cron-job.org's clock, 2026-12-08) + `35 21`/`35 23` fallbacks; ONE gate for all of them (the slot opens 21:35Z; skip once a snapshot from that night's 21:00Z exists; manual always runs) | `backups/<stamp>/` (keep 30) + 90-day artifact |
 | `lens_backtest.yml` | Sunday `0 8` | replays → `vivek_backtest.json` |
 | `vivek_backtest.yml` | 1st `0 8` | `vivek_backtest_longonly.json` |
 | `decision_replay.yml` | push `.github/replay-kick`; manual | READ-ONLY parity replay + V1–V11 + live-vs-replay → summary, the LOG + 90-day artifact; red if `public/data` moved. Its second job `commit-summary` (the only one with `contents: write`, own concurrency group, no WATCHDOG entry: it only follows a replay) commits `data/research/decision_replay/summary.json` + `inputs.json` (NEXT100 #14) |

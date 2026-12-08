@@ -1630,6 +1630,10 @@ WATCHDOG_RUNS = {
     "scan.yml":        {"max_age_h": 12.0, "severity": "WARNING", "session_aware": True,
                         "job": "scan"},
     "phasemap.yml":    {"max_age_h": 26.0, "severity": "WARNING"},
+    # Since 2026-12-08 every finished scan wakes backup_book.yml and most of
+    # those runs skip (tonight's snapshot already taken), so this probe only
+    # says the workflow is alive. The snapshot itself is measured by the
+    # content probe, backup_stale (WATCHDOG_BACKUP_MAX_AGE_H).
     "backup_book.yml": {"max_age_h": 26.0, "severity": "CRITICAL"},
     "confluence.yml":  {"max_age_h": 26.0, "severity": "WARNING"},
     "alert_returns.yml": {"max_age_h": 26.0, "severity": "WARNING"},  # confluence forward returns (2026-08-20)
