@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-08T11:32:16+00:00",
+  "generated_at": "2026-12-08T18:54:02+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-08",
@@ -50,12 +50,12 @@
     }
   },
   "summary": {
-    "universe": 2062,
+    "universe": 2063,
     "downloaded": 1847,
-    "screened": 1776,
+    "screened": 1740,
     "skipped": {
-      "short history": 70,
-      "stale frame": 1
+      "short history": 69,
+      "stale frame": 38
     },
     "counts": {
       "IGNITING": 0,
@@ -69,20 +69,20 @@
       "completed_last": "2026-12-08",
       "raw_last": "2026-12-08",
       "expected_completed": "2026-12-08",
-      "lagging": 581,
-      "screened": 1846,
+      "lagging": 174,
+      "screened": 1809,
       "completed_dist": {
-        "2026-12-08": 1265,
-        "2026-12-07": 417,
-        "2026-12-04": 117,
-        "2026-12-03": 47,
+        "2026-12-08": 1635,
+        "2026-12-07": 82,
+        "2026-12-04": 92,
+        "2026-12-03": 37,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-08": 1265,
-        "2026-12-07": 417,
-        "2026-12-04": 117,
-        "2026-12-03": 47,
+        "2026-12-08": 1635,
+        "2026-12-07": 82,
+        "2026-12-04": 92,
+        "2026-12-03": 37,
         "2026-11-12": 1
       },
       "rows_lagging": 1
@@ -90,7 +90,7 @@
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1620
+        "yahoo": 1504
       },
       "dead": {},
       "errors": {},
@@ -105,10 +105,10 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1620,
-      "reused": 227,
+      "fresh": 1504,
+      "reused": 343,
       "merged": 1847,
-      "universe": 2062,
+      "universe": 2063,
       "stale_dropped": 0,
       "refused": 0
     },
@@ -116,7 +116,7 @@
       "rows": 8,
       "have": 8
     },
-    "elapsed_s": 215.8
+    "elapsed_s": 329.4
   },
   "results": [
     {
@@ -179,7 +179,7 @@
       "symbol": "TLX",
       "name": "Telix Pharmaceuticals Limited",
       "yf": "TLX.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 7.36,
@@ -201,7 +201,7 @@
       "price": 13.42000008,
       "mcap": 4546387968.0,
       "mcap_asof": "2026-12-08",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "BOE",
@@ -283,9 +283,9 @@
       "provisional": false,
       "last_bar": "2026-12-08",
       "price": 0.46000001,
-      "mcap": 279574336.0,
-      "mcap_asof": "2026-09-17",
-      "mcap_src": "cache"
+      "mcap": 220793344.0,
+      "mcap_asof": "2026-12-08",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "MCP",
@@ -324,7 +324,7 @@
       "coil": {
         "ribbon_pct": 6.92,
         "atr_pctl": 31.3,
-        "vol_pctl": 40.9,
+        "vol_pctl": 40.3,
         "drawdown_pct": 56.5,
         "coiled": false,
         "coiled_bars": 0,
