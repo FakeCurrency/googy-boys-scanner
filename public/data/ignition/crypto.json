@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-08T05:49:35+00:00",
+  "generated_at": "2026-12-08T10:53:48+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-07",
@@ -66,18 +66,17 @@
       "completed_last": "2026-12-08",
       "raw_last": "2026-12-09",
       "expected_completed": "2026-12-07",
-      "lagging": 35,
+      "lagging": 0,
       "screened": 167,
       "completed_dist": {
         "2026-12-08": 18,
-        "2026-12-07": 114,
-        "2026-12-06": 35
+        "2026-12-07": 149
       },
       "raw_dist": {
         "2026-12-09": 18,
         "2026-12-08": 149
       },
-      "rows_lagging": 1
+      "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
@@ -216,7 +215,7 @@
       "rows": 2,
       "have": 2
     },
-    "elapsed_s": 131.6
+    "elapsed_s": 138.2
   },
   "results": [
     {
@@ -226,24 +225,24 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 13.69,
-        "atr_pctl": 69.0,
-        "vol_pctl": 17.8,
-        "drawdown_pct": 89.2,
+        "ribbon_pct": 13.84,
+        "atr_pctl": 68.6,
+        "vol_pctl": 18.1,
+        "drawdown_pct": 89.3,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-03"
       },
       "base": {
-        "high": 20.17353439,
+        "high": 19.86169815,
         "low": 11.069561,
         "bars": 60
       },
       "breakout_level": 19.86169815,
       "provisional": false,
-      "last_bar": "2026-12-06",
-      "price": 14.20584488,
-      "mcap": 285524221.0,
+      "last_bar": "2026-12-07",
+      "price": 14.18229103,
+      "mcap": 285809326.0,
       "mcap_asof": "2026-12-08",
       "mcap_src": "coingecko"
     },
@@ -270,8 +269,8 @@
       "breakout_level": 29.3,
       "provisional": false,
       "last_bar": "2026-12-07",
-      "price": 11.35,
-      "mcap": 113498423.0,
+      "price": 11.3,
+      "mcap": 112845436.0,
       "mcap_asof": "2026-12-08",
       "mcap_src": "coingecko"
     }
