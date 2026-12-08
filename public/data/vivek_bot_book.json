@@ -5450,9 +5450,9 @@
       "gross_r": 0.0,
       "cost_r": 0.0073,
       "exits": [],
-      "mae": 0.32817748,
+      "mae": 0.32802191,
       "mfe": 0.37803963,
-      "mae_r": -0.679,
+      "mae_r": -0.681,
       "mfe_r": 0.01,
       "entry_type_label": "Close back above the 200 SMA after rejection",
       "units": 6625.8340368,
@@ -5479,8 +5479,8 @@
       "level_tf": "weekly",
       "signal_entry": 0.37731099,
       "fill_slip_bps": 0.0,
-      "last_mark": 0.33001742,
-      "last_mark_day": "2026-12-07",
+      "last_mark": 0.32802191,
+      "last_mark_day": "2026-12-08",
       "data_source": "yahoo",
       "anchor": [
         "2026-12-06",
@@ -5503,10 +5503,11 @@
         "2026-12-04": 0.35968378,
         "2026-12-05": 0.35225236,
         "2026-12-06": 0.34120128,
-        "2026-12-07": 0.33623117
+        "2026-12-07": 0.33623117,
+        "2026-12-08": 0.33001742
       },
-      "unreal_r": -0.653,
-      "unreal_usd": -313.36
+      "unreal_r": -0.681,
+      "unreal_usd": -326.58
     }
   ],
   "closed": [
@@ -24637,33 +24638,33 @@
     },
     "crypto": {
       "market": "crypto",
-      "day": "2026-12-07",
+      "day": "2026-12-08",
       "breached": false,
       "breach_kind": null,
       "limit_usd": 4500.0,
       "limit_pct": 3.0,
-      "week_usd": -321.88,
+      "week_usd": -309.78,
       "week_limit_usd": 9000.0,
       "week_limit_pct": 6.0,
       "week_measured": true,
       "week_unpriced_worst_usd": 0.0,
-      "worst_session_usd": -41.17,
-      "worst_week_usd": -321.88,
+      "worst_session_usd": -13.22,
+      "worst_week_usd": -309.78,
       "realised_usd": 0.0,
       "open_realised_usd": 0.0,
-      "unrealised_usd": -41.17,
-      "session_usd": -41.17,
+      "unrealised_usd": -13.22,
+      "session_usd": -13.22,
       "unpriced": [],
       "unpriced_worst_usd": 0.0,
       "open": 1,
-      "open_total_usd": -316.86,
+      "open_total_usd": -330.08,
       "notified": ""
     }
   },
   "summary": {
     "open": 60,
-    "unreal_usd": 861.86,
+    "unreal_usd": 848.64,
     "updated_day": "2026-12-08"
   },
-  "updated_at": "2026-12-08T00:16:24+00:00"
+  "updated_at": "2026-12-08T00:25:15+00:00"
 }
