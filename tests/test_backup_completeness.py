@@ -323,10 +323,10 @@ def test_a_declined_restore_writes_nothing(live):
 # 2026-12-08: the gate now answers for EVERY automated trigger - both crons and
 # the workflow_run wake-ups on each completed scan - with one rule: the slot
 # OPENS at 21:35Z (the primary's minute) and is TAKEN once a snapshot stamped
-# at/after that night's 21:00Z exists. Only a manual dispatch bypasses it. Why:
-# GitHub fired the 21:35 cron 5 to 23.5h late every night of 30 Nov - 7 Dec,
-# three of the week's seven snapshot gaps passed the watchdog's 26h, and the
-# kill-switch run went red twice (2 and 8 Dec) about a late scheduler.
+# at/after that opening exists. Only a manual dispatch or a re-run bypasses it.
+# Why: GitHub fired the 21:35 cron 5 to 23.5h late every night of 30 Nov -
+# 7 Dec, three of the week's seven snapshot gaps passed the watchdog's 26h,
+# and the kill-switch run went red twice (2 and 8 Dec) about a late scheduler.
 
 _WF_DOC = yaml.safe_load(
     (_ROOT / ".github" / "workflows" / "backup_book.yml").read_text(encoding="utf-8"))
@@ -367,10 +367,13 @@ def _env(tmp_path, now: _dt.datetime, **extra) -> dict:
 
 
 def _run_gate(tmp_path, now: str, snapshots=(), schedule=BACKSTOP,
-              shell=_SHELLS[0], make_dir=True, event="schedule") -> str:
+              shell=_SHELLS[0], make_dir=True, event="schedule",
+              attempt="1") -> str:
     """Run the shipped gate in a fresh checkout dir; return its `run` value.
     `event` is github.event_name; `schedule` is github.event.schedule, which
-    GitHub leaves empty for every event but a cron's."""
+    GitHub leaves empty for every event but a cron's; `attempt` is
+    github.run_attempt (1, then 2, 3... for each re-run). Always passed, so a
+    re-run of CI itself (GITHUB_RUN_ATTEMPT=2 in os.environ) changes nothing."""
     if event != "schedule":
         schedule = ""
     work = pathlib.Path(tempfile.mkdtemp(dir=tmp_path))
@@ -384,7 +387,7 @@ def _run_gate(tmp_path, now: str, snapshots=(), schedule=BACKSTOP,
     p = subprocess.run(
         [*shell, "gate.sh"], cwd=work, capture_output=True, text=True,
         env=_env(tmp_path, _utc(now), EVENT=event, SCHEDULE=schedule,
-                 GITHUB_OUTPUT=str(out)))
+                 ATTEMPT=attempt, GITHUB_OUTPUT=str(out)))
     assert p.returncode == 0, f"the gate must never fail the job:\n{p.stderr}"
     runs = re.findall(r"^run=(\w+)$", out.read_text(), re.M)
     assert len(runs) == 1, f"exactly one run= line expected, got {runs}"
@@ -405,6 +408,8 @@ def test_the_gate_keys_on_the_event_not_on_one_cron():
     read off github.event_name through env (never `${{ }}` inside run:)."""
     assert _GATE["env"]["EVENT"] == "${{ github.event_name }}"
     assert _GATE["env"]["SCHEDULE"] == "${{ github.event.schedule }}"
+    assert _GATE["env"]["ATTEMPT"] == "${{ github.run_attempt }}", (
+        "a re-run must be told apart from its first attempt")
     assert PRIMARY in _CRONS and BACKSTOP in _CRONS
     assert re.search(r"^\s*schedule\|workflow_run\)", _GATE["run"], re.M), (
         "both crons and the wake-ups must take the slot check")
@@ -456,10 +461,12 @@ def test_a_late_backstop_after_a_dropped_primary_runs(tmp_path):
 
 
 def test_the_slot_boundary_is_inclusive(tmp_path):
+    """Taken from the opening itself (21:35:00), not from 21:00 (until the
+    2026-12-08 review) - see the catch-up test below for why."""
     assert _run_gate(tmp_path, "2026-10-05T23:35:00Z",
-                     ["2026-10-05T21-00-00"]) == "false"
+                     ["2026-10-05T21-35-00"]) == "false"
     assert _run_gate(tmp_path, "2026-10-05T23:35:00Z",
-                     ["2026-10-05T20-59-59"]) == "true"
+                     ["2026-10-05T21-34-59"]) == "true"
 
 
 @pytest.mark.parametrize("shell", _SHELLS)
@@ -483,6 +490,28 @@ def test_a_manual_run_always_snapshots(tmp_path):
     restore drill, say), whether or not tonight's exists."""
     assert _run_gate(tmp_path, "2026-10-05T23:35:00Z", ["2026-10-05T22-00-00"],
                      event="workflow_dispatch") == "true"
+
+
+@pytest.mark.parametrize("shell", _SHELLS)
+def test_a_re_run_always_snapshots(tmp_path, shell):
+    """A re-run keeps its first attempt's event, and the checkout reads main's
+    tip. So re-running a run that took tonight's snapshot and then went red
+    (verify) would find its own snapshot, skip every step - verify included -
+    and turn green having checked nothing. github.run_attempt > 1 is a person
+    asking for it again: snapshot main now and verify that, like a dispatch."""
+    taken = ["2026-12-07T22-25-40", "2026-12-08T22-25-55"]
+    for event, sched in (("workflow_run", ""), ("schedule", PRIMARY),
+                         ("schedule", BACKSTOP)):
+        assert _run_gate(tmp_path, "2026-12-08T23:10:00Z", taken, event=event,
+                         schedule=sched, shell=shell) == "false", event
+        for attempt in ("2", "3"):
+            assert _run_gate(tmp_path, "2026-12-08T23:10:00Z", taken,
+                             event=event, schedule=sched, shell=shell,
+                             attempt=attempt) == "true", (event, attempt)
+        for odd in ("", "0", "x"):   # never a re-run: the first attempt's verdict
+            assert _run_gate(tmp_path, "2026-12-08T23:10:00Z", taken,
+                             event=event, schedule=sched, shell=shell,
+                             attempt=odd) == "false", (event, odd)
 
 
 def test_the_primary_cron_is_gated_like_every_automated_trigger(tmp_path):
@@ -536,6 +565,10 @@ def test_the_wake_ups_ride_the_scans_which_run_on_cron_job_orgs_clock():
     cron works (and the heartbeat then has no crypto heal to send)."""
     wr = _ON["workflow_run"]
     assert wr["types"] == ["completed"], "a failed scan is still a clock tick"
+    assert "if" not in _WF_DOC["jobs"]["backup"], (
+        "a job-level if (say, only successful scans) leaves runs that skip the "
+        "job but still take the concurrency group's PENDING place - a wake-up "
+        "off a failed scan would cancel a pending one that runs the gate")
     assert wr["branches"] == ["main"], "a branch's scan says nothing about main's backups"
     names = _workflow_names()
     assert sorted(names.get(w) for w in wr["workflows"]) == ["crypto_bot.yml", "scan.yml"]
@@ -600,6 +633,32 @@ def test_the_slot_opens_at_2135_not_2100(tmp_path):
                       ("2026-12-08T21:34:59Z", "false"),
                       ("2026-12-08T21:35:00Z", "true")):
         assert _run_gate(tmp_path, now, last_night, event="workflow_run") == want, now
+
+
+@pytest.mark.parametrize("shell", _SHELLS)
+def test_a_snapshot_before_the_opening_is_last_nights_not_tonights(tmp_path, shell):
+    """2026-12-08 review. 8 Dec's slot missed (both clocks dead overnight); a
+    scan finishing at 21:06Z on 9 Dec wakes a catch-up for it. Tonight's slot
+    is still due from 21:35 - when the gate read "taken" from 21:00Z, that
+    21:06 snapshot filled both slots, the NASDAQ post-close book (~21:14Z)
+    went unsnapshotted, and the next snapshot was ~25h on. Same for a manual
+    run at 08:10 Melbourne (21:10Z)."""
+    stale = ["2026-12-07T22-25-40"]
+    assert _run_gate(tmp_path, "2026-12-09T21:06:00Z", stale,
+                     event="workflow_run", shell=shell) == "true", "the catch-up"
+    for early in ("2026-12-09T21-06-30", "2026-12-09T21-10-25", "2026-12-09T21-34-59"):
+        snaps = stale + [early]
+        assert _run_gate(tmp_path, "2026-12-09T21:20:00Z", snaps,
+                         event="workflow_run", shell=shell) == "false", (
+            f"{early}: the 8 Dec slot is taken now")
+        assert _run_gate(tmp_path, "2026-12-09T21:36:10Z", snaps,
+                         event="workflow_run", shell=shell) == "true", (
+            f"{early} filled 9 Dec's slot too")
+        assert _run_gate(tmp_path, "2026-12-10T00:00:00Z", snaps,
+                         schedule=BACKSTOP, shell=shell) == "true", early
+    done = stale + ["2026-12-09T21-06-30", "2026-12-09T21-36-40"]
+    assert _run_gate(tmp_path, "2026-12-09T22:25:00Z", done,
+                     event="workflow_run", shell=shell) == "false"
 
 
 def test_a_missed_night_is_caught_up_by_the_next_wake(tmp_path):

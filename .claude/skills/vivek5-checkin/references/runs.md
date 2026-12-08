@@ -6,7 +6,7 @@ All tools take owner `FakeCurrency`, repo `googy-boys-scanner`. Every log line s
 
 ## 1. Listing runs
 
-- `mcp__github__actions_list` method `list_workflow_runs`, no `resource_id`, perPage 100, page 1 (then page 2 if page 1's oldest `created_at` is still inside the window). Newest first. 100 runs is about 19 hours today.
+- `mcp__github__actions_list` method `list_workflow_runs`, no `resource_id`, perPage 100, page 1 (then page 2 if page 1's oldest `created_at` is still inside the window). Newest first. 100 runs is about 14 hours on a weekday since 8 Dec (about 45 a day are "Backup bot book" wake-ups, almost all printing "Skipping"), so a 24h check-in needs page 2.
 - No server-side failure filter exists: keep `conclusion == "failure"` yourself. Do not pass a branch filter (it has returned old runs out of order); check `head_branch` yourself.
 - One workflow: `resource_id` = the file name, e.g. `morning_plays.yml`.
 - Jobs: `list_workflow_jobs` with the run id. Logs: `mcp__github__get_job_logs` with `job_id`, `return_content: true`, `tail_lines` 60 to 150. A log returns 404 until the job finishes, and forever for an outage-starved job.

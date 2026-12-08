@@ -111,7 +111,7 @@ through `/api/heartbeat` that dispatches `scan.yml`.
 | Confluence ping | `workflow_run` when PhaseMap completes | GitHub `45 8` UTC | no new nightly alignments on the ALERTS page; watchdog WARNING at 26h |
 | Edge pipeline | GitHub `alert_returns.yml` `20 22` UTC | `50 23` (skips when the ledgers are already updated) | `edge_summary.json` older than a day; watchdog WARNING at 26h |
 | Evidence brief | GitHub `evidence_brief.yml` `0 21` UTC | none | no brief in that day's run summary (nothing else depends on it) |
-| Nightly backup | the first `scan.yml` / `crypto_bot.yml` run to FINISH after 21:35 UTC wakes `backup_book.yml` (workflow_run; scan.yml is cron-job.org's hourly clock, so it lands ~21:36–22:30 UTC) | GitHub `35 21` and `35 23` UTC (5–23.5h late in Dec 2026); every automated run skips once a snapshot is at/after that night's 21:00Z | newest `backups/<stamp>` over 26h → watchdog CRITICAL → a red "Watchdog CRITICAL" run in kill_switch.yml |
+| Nightly backup | the first `scan.yml` / `crypto_bot.yml` run to FINISH after 21:35 UTC wakes `backup_book.yml` (workflow_run; scan.yml is cron-job.org's hourly clock, so it lands ~21:36–22:30 UTC) | GitHub `35 21` and `35 23` UTC (5–23.5h late in Dec 2026); every automated run skips once a snapshot is stamped at/after that night's 21:35Z opening | newest `backups/<stamp>` over 26h → watchdog CRITICAL → a red "Watchdog CRITICAL" run in kill_switch.yml |
 | Weekly lens backtest | GitHub `lens_backtest.yml` Sunday `0 8` UTC | none | Insights numbers a week stale; watchdog WARNING after 8 days |
 | Monthly long-only backtest | GitHub `vivek_backtest.yml` 1st `0 8` UTC | none | watchdog WARNING after 32 days |
 
@@ -197,6 +197,13 @@ and the watchdog stays quiet about it. Thresholds: `WATCHDOG_*` in config.
   cron-job.org heartbeat) and that the "Backup bot book" runs they woke did
   not fail. Before 2026-12-08 this fired on GitHub's late crons alone (2 and
   8 Dec).
+- *A red "Backup bot book" run on (nearly) every scan* (GitHub's own email,
+  not the watchdog) — the snapshot path itself is failing before its push,
+  so every wake-up retries it: read the failing step. Fix the cause, then
+  dispatch once ("Run workflow" or "Re-run": both snapshot and verify). If
+  the fix waits, disable the workflow meanwhile (Actions → "Backup bot
+  book" → ⋯ → Disable) and re-enable it after; the watchdog's backup_stale
+  still counts the hours.
 - *"PhaseMap latest.json is N days behind"* — dispatch "PhaseMap nightly scan".
 - *"<MARKET> book last saved by a scan ... hours of its own trading session
   ago"* (CRITICAL `scan_stale_asx` / `scan_stale_nasdaq`, NEXT100 #13) — that
@@ -396,7 +403,12 @@ book, its public twin AND `public/data/bot_rules.json`.
 completed scan (`scan.yml`, dispatched hourly by the cron-job.org heartbeat,
 and `crypto_bot.yml`) wakes it, as do GitHub's 21:35 and 23:35 UTC crons; one
 gate lets the first wake-up after 21:35 take the snapshot and makes every later
-one skip (a manual dispatch always snapshots). It
+one skip (a manual dispatch or a re-run always snapshots). A snapshot stamped
+before 21:35 (a catch-up for a missed night, a manual run) counts for the
+night before, so that night's post-close snapshot is still taken. A run that
+fails BEFORE its push leaves the slot open, so the next wake-up retries: a
+passing fault heals within the hour, a lasting one is a red run on each
+wake-up until fixed (see the watchdog list above). It
 snapshots the canonical books, the legacy journals, the confluence state and
 alert history, the sector map and the funnel history into `backups/<timestamp>/`
 (keep 30); the big ledgers (`alert_forward_returns`, `edge_rosters`,
@@ -431,9 +443,17 @@ is a fault in the snapshot itself. `--no-head` (a loud NOTICE,
 and the OK line says what it did not check) is for a human checking a restore;
 no workflow passes it (`tests/test_book_integrity.py`).
 
-**Restore (artifact copy, if the tree itself is damaged):** Actions → "Backup
-bot book" → a run → download `book-backups-*` → unzip into `backups/` → the same
-commands.
+**Restore (artifact copy, if the tree itself is damaged):** download a
+`book-backups-<run_id>` artifact → unzip into `backups/` → the same commands.
+Only a run that TOOK a snapshot has one, about one "Backup bot book" run in 45
+since 2026-12-08 (its gate logs "Running."; the skip-runs upload nothing), so
+list them (newest first; the number in the name is the run id) rather than
+clicking through runs:
+```bash
+gh api "repos/FakeCurrency/googy-boys-scanner/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name | startswith("book-backups-")) | [.name, .created_at] | @tsv'
+```
+then Actions → "Backup bot book" → that run → its artifact (or `gh run
+download <run_id> -n book-backups-<run_id>` from a machine with the GitHub CLI).
 
 **Drill (every ~3 months):** in a scratch clone (a full `git clone`, not
 `--depth`), copy the snapshot out of `backups/` (it is committed AFTER the
