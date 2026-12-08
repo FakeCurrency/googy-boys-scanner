@@ -197,6 +197,28 @@ def test_the_book_delta_reads_the_snapshot_before_the_briefs_own_slot():
     assert "backups[-1]" not in SRC, "the newest-snapshot baseline is back"
 
 
+def test_an_extra_daytime_snapshot_does_not_hide_the_closes_before_it():
+    """A manual dispatch or a re-run (both always snapshot) at 09:00Z on 7 Dec,
+    after the 6 Dec-slot brief went out: "the newest before the slot" would
+    be that one, and a close between the last brief and 09:00Z (an ASX time
+    stop at ~00:16Z) would reach no brief. The baseline is the FIRST snapshot
+    in the day before the slot - the night's own; with none in that day, the
+    newest before it."""
+    import datetime as dt
+    eb = _mod()
+    U = dt.timezone.utc
+    late = dt.datetime(2026, 12, 8, 6, 55, tzinfo=U)           # the 7 Dec slot's brief
+    nightly = [_bk("2026-12-05T22-25-10"), _bk("2026-12-06T22-25-05")]
+    for extra in ("2026-12-07T09-00-00", "2026-12-07T20-59-59", "2026-12-06T21-10-00"):
+        got = eb._baseline(nightly + [_bk(extra)], late)
+        want = _bk(min("2026-12-06T22-25-05", extra))
+        assert got == want, (extra, got)
+    # no snapshot in the day before the slot (the night was missed): the newest before it
+    assert eb._baseline(nightly[:1], late) == _bk("2026-12-05T22-25-10")
+    assert eb._baseline(nightly[:1] + [_bk("2026-12-06T20-59-59")], late) == \
+        _bk("2026-12-06T20-59-59")
+
+
 def test_the_briefs_slot_hour_is_its_crons():
     import yaml
     doc = yaml.safe_load((ROOT / ".github" / "workflows" / "evidence_brief.yml")

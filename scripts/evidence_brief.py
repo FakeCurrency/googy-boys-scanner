@@ -4,11 +4,11 @@
 
 Report-only, read-only, on demand: reads the COMMITTED artifacts (scan
 payloads, funnel history, arriving lists, graduation registry, bot book and
-the newest daily backup taken before the brief's own 21:00Z slot) and prints
-a short brief. It writes NOTHING, imports nothing from scanner/ or broker/,
-and holds no opinions the artifacts do not already contain. The 15-line
-budget is enforced at the end — a brief that grows stops being one, so
-overflow is a hard error rather than a drift.
+the night's backup from before the brief's own 21:00Z slot - see _baseline)
+and prints a short brief. It writes NOTHING, imports nothing from scanner/
+or broker/, and holds no opinions the artifacts do not already contain. The
+15-line budget is enforced at the end — a brief that grows stops being one,
+so overflow is a hard error rather than a drift.
 
 Covers exactly the ruled set: pipeline health (real issues only), funnel
 snapshot + direction, arriving names (or zero), graduation events (or zero),
@@ -89,31 +89,42 @@ def _stalled(book):
     return {p.get("symbol") for p in (book or {}).get("open") or [] if p.get("stale_pinged")}
 
 
-# The book delta's baseline is the newest snapshot stamped BEFORE this brief's
-# own slot, its 21:00Z cron (evidence_brief.yml) - the snapshot an on-time run
-# reads. It was simply the newest snapshot. Since 2026-12-08 the nightly one
-# lands within about an hour of 21:35Z (backup_book.yml's wake-ups) while this
-# cron still fires 2 to 24h late, so the newest was usually taken a few hours
-# before the brief, and "closes since" / "new stalls" covered those hours
-# alone: never the day's NASDAQ closes (~21:14Z). A late brief now overlaps
-# the next one's window by its lateness instead of leaving a hole.
+# The book delta's baseline is the first snapshot taken in the 24h before this
+# brief's own slot, its 21:00Z cron (evidence_brief.yml): normally the
+# previous night's, the one an on-time run reads. With none in that day, the
+# newest before it. It used to be simply the newest snapshot. Since 2026-12-08
+# the nightly one lands within about an hour of 21:35Z (backup_book.yml's
+# wake-ups) while this cron still fires 2 to 24h late, so the newest was
+# usually taken a few hours before the brief, and "closes since" / "new
+# stalls" covered those hours alone: never the day's NASDAQ closes (booked
+# from its first scan, ~15:40Z under EST, to its post-close scan, ~21:15Z).
+# The FIRST in the day, not the newest before the slot: an extra daytime
+# snapshot (a manual run, a re-run) would otherwise hide the closes between
+# the last brief and it. A late brief overlaps the next one's window by its
+# lateness instead of leaving a hole.
 BRIEF_SLOT_H = 21
 _STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}")
 
 
 def _baseline(paths, now):
-    """The path in `paths` (backups/<stamp>/journal/vivek_bot_book.json) whose
-    stamp is the newest before the latest BRIEF_SLOT_H:00Z at or before `now`;
-    None when there is none. Only fixed-width UTC stamp dirs count."""
+    """The path in `paths` (backups/<stamp>/journal/vivek_bot_book.json) to
+    measure the book against: the EARLIEST stamp in the 24h before the brief's
+    slot (the latest BRIEF_SLOT_H:00Z at or before `now`), else the newest
+    stamp before that day; None when there is none. Only fixed-width UTC
+    stamp dirs count."""
     slot = now.replace(hour=BRIEF_SLOT_H, minute=0, second=0, microsecond=0)
     if slot > now:
         slot -= datetime.timedelta(days=1)
     cutoff = slot.strftime("%Y-%m-%dT%H-%M-%S")
+    day = (slot - datetime.timedelta(days=1)).strftime("%Y-%m-%dT%H-%M-%S")
     stamped = []
     for p in paths:
         stamp = os.path.basename(os.path.dirname(os.path.dirname(p)))
         if _STAMP.fullmatch(stamp) and stamp < cutoff:
             stamped.append((stamp, p))
+    inside = [t for t in stamped if t[0] >= day]
+    if inside:
+        return min(inside)[1]
     return max(stamped)[1] if stamped else None
 
 
@@ -206,7 +217,7 @@ def main() -> int:
     lines.append(f"graduation: {gtot} lifetime (zero new is the default read) | "
                  f"watching {', '.join(f'{m} {n}' for m, n in sorted(watch.items())) or 'none'}")
 
-    # -- paper book delta vs newest backup -----------------------------------
+    # -- paper book delta vs the night's backup before this brief's slot -----
     book = _load(os.path.join(ROOT, "journal", "vivek_bot_book.json")) or {}
     op = book.get("open") or []
     # The book cap is READ, never typed here: it was a literal "/30" until the
