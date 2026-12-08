@@ -319,12 +319,21 @@ def test_a_declined_restore_writes_nothing(live):
 # skipped and left a ~48h hole (watchdog backup_stale is 26h). And a primary
 # landing BEFORE midnight was invisible to a backstop after it, so every night
 # 09-05..09-28 took two snapshots.
+#
+# 2026-12-08: the gate now answers for EVERY automated trigger - both crons and
+# the workflow_run wake-ups on each completed scan - with one rule: the slot
+# OPENS at 21:35Z (the primary's minute) and is TAKEN once a snapshot stamped
+# at/after that night's 21:00Z exists. Only a manual dispatch bypasses it. Why:
+# GitHub fired the 21:35 cron 5 to 23.5h late every night of 30 Nov - 7 Dec,
+# three of the week's seven snapshot gaps passed the watchdog's 26h, and the
+# kill-switch run went red twice (2 and 8 Dec) about a late scheduler.
 
 _WF_DOC = yaml.safe_load(
     (_ROOT / ".github" / "workflows" / "backup_book.yml").read_text(encoding="utf-8"))
-_GATE = next(s for s in _WF_DOC["jobs"]["backup"]["steps"]
-             if s.get("name") == "Backstop freshness gate")
-_CRONS = [c["cron"] for c in (_WF_DOC.get("on") or _WF_DOC[True])["schedule"]]
+_ON = _WF_DOC.get("on") or _WF_DOC[True]
+_STEPS = _WF_DOC["jobs"]["backup"]["steps"]
+_GATE = next(s for s in _STEPS if s.get("name") == "Backstop freshness gate")
+_CRONS = [c["cron"] for c in _ON["schedule"]]
 PRIMARY, BACKSTOP = "35 21 * * *", "35 23 * * *"
 _SHELLS = [("bash", "-e"), ("bash", "-eo", "pipefail")]   # GitHub's default; and stricter
 
@@ -358,8 +367,12 @@ def _env(tmp_path, now: _dt.datetime, **extra) -> dict:
 
 
 def _run_gate(tmp_path, now: str, snapshots=(), schedule=BACKSTOP,
-              shell=_SHELLS[0], make_dir=True) -> str:
-    """Run the shipped gate in a fresh checkout dir; return its `run` value."""
+              shell=_SHELLS[0], make_dir=True, event="schedule") -> str:
+    """Run the shipped gate in a fresh checkout dir; return its `run` value.
+    `event` is github.event_name; `schedule` is github.event.schedule, which
+    GitHub leaves empty for every event but a cron's."""
+    if event != "schedule":
+        schedule = ""
     work = pathlib.Path(tempfile.mkdtemp(dir=tmp_path))
     if make_dir:
         (work / "backups").mkdir()
@@ -370,7 +383,8 @@ def _run_gate(tmp_path, now: str, snapshots=(), schedule=BACKSTOP,
     out.write_text("")
     p = subprocess.run(
         [*shell, "gate.sh"], cwd=work, capture_output=True, text=True,
-        env=_env(tmp_path, _utc(now), SCHEDULE=schedule, GITHUB_OUTPUT=str(out)))
+        env=_env(tmp_path, _utc(now), EVENT=event, SCHEDULE=schedule,
+                 GITHUB_OUTPUT=str(out)))
     assert p.returncode == 0, f"the gate must never fail the job:\n{p.stderr}"
     runs = re.findall(r"^run=(\w+)$", out.read_text(), re.M)
     assert len(runs) == 1, f"exactly one run= line expected, got {runs}"
@@ -385,18 +399,26 @@ def test_the_shim_really_fakes_the_clock(tmp_path):
     assert p.stdout.strip() == "2020-01-02T03:04:05Z"
 
 
-def test_the_gate_keys_on_the_backstop_cron_it_is_written_for():
+def test_the_gate_keys_on_the_event_not_on_one_cron():
+    """It used to gate the 23:35 backstop alone (`"$SCHEDULE" = "35 23 * * *"`).
+    Every automated event goes through it now - both crons and the wake-ups -
+    read off github.event_name through env (never `${{ }}` inside run:)."""
+    assert _GATE["env"]["EVENT"] == "${{ github.event_name }}"
     assert _GATE["env"]["SCHEDULE"] == "${{ github.event.schedule }}"
     assert PRIMARY in _CRONS and BACKSTOP in _CRONS
-    assert f'"$SCHEDULE" = "{BACKSTOP}"' in _GATE["run"]
+    assert re.search(r"^\s*schedule\|workflow_run\)", _GATE["run"], re.M), (
+        "both crons and the wake-ups must take the slot check")
+    assert "${{" not in _GATE["run"]
 
 
-def test_the_slot_hour_is_the_primary_crons_hour():
-    """SLOT_H ties the gate to the 21:35 cron. Move the cron without it and
-    the gate measures a slot nothing fires in."""
-    m = re.search(r"^SLOT_H=(\d+)", _GATE["run"], re.M)
-    assert m, "the gate lost its SLOT_H"
-    assert m.group(1) == PRIMARY.split()[1]
+def test_the_slot_opens_at_the_primary_crons_hour_and_minute():
+    """SLOT_H/SLOT_M tie the gate to the 21:35 cron. Move the cron without them
+    and the gate measures a slot nothing fires in."""
+    h = re.search(r"^SLOT_H=(\d+)", _GATE["run"], re.M)
+    m = re.search(r"^SLOT_M=(\d+)", _GATE["run"], re.M)
+    assert h and m, "the gate lost its SLOT_H/SLOT_M"
+    minute, hour = PRIMARY.split()[:2]
+    assert (h.group(1), m.group(1)) == (hour, minute)
 
 
 @pytest.mark.parametrize("shell", _SHELLS)
@@ -456,10 +478,25 @@ def test_stray_entries_are_not_snapshots(tmp_path):
                       "2026-10-04T00-00-10"]) == "true"
 
 
-@pytest.mark.parametrize("schedule", [PRIMARY, ""])
-def test_the_gate_never_holds_back_the_primary_or_a_manual_run(tmp_path, schedule):
+def test_a_manual_run_always_snapshots(tmp_path):
+    """A person who dispatches "Backup bot book" wants a snapshot NOW (before a
+    restore drill, say), whether or not tonight's exists."""
     assert _run_gate(tmp_path, "2026-10-05T23:35:00Z", ["2026-10-05T22-00-00"],
-                     schedule=schedule) == "true"
+                     event="workflow_dispatch") == "true"
+
+
+def test_the_primary_cron_is_gated_like_every_automated_trigger(tmp_path):
+    """It used to always run. With a wake-up taking tonight's snapshot first,
+    an ungated 21:35 landing hours late (07:14Z on 8 Dec) would take a second
+    one every night - halving BACKUP_KEEP's depth, the 09-05..09-28 bug."""
+    taken = ["2026-12-07T02-50-23", "2026-12-07T22-25-40"]
+    assert _run_gate(tmp_path, "2026-12-08T07:14:34Z", taken,
+                     schedule=PRIMARY) == "false"
+    assert _run_gate(tmp_path, "2026-12-08T09:02:00Z", taken,
+                     schedule=BACKSTOP) == "false"
+    assert _run_gate(tmp_path, "2026-12-08T07:14:34Z", taken[:1],
+                     schedule=PRIMARY) == "true", (
+        "no wake-up took 7 Dec's slot: the late primary still heals it")
 
 
 def test_the_gate_recognises_what_backup_journal_actually_writes(live, tmp_path):
@@ -471,3 +508,132 @@ def test_the_gate_recognises_what_backup_journal_actually_writes(live, tmp_path)
     taken = _dt.datetime.strptime(dest.name, "%Y-%m-%dT%H-%M-%S")
     assert _run_gate(tmp_path, taken.strftime("%Y-%m-%dT%H:%M:%SZ"),
                      [dest.name]) == "false"
+
+
+# --------------------------------------------------------------------------
+# the wake-ups (2026-12-08): the snapshot rides cron-job.org's clock
+# --------------------------------------------------------------------------
+# GitHub fired the 21:35 cron 5 to 23.5h late every night of 30 Nov - 7 Dec,
+# while scan.yml - dispatched by /api/heartbeat, which cron-job.org pings -
+# finished a run at least every 1.64h (402 completions, 28 Nov - 8 Dec), the
+# first after 21:35 landing 1 to 51 minutes after it every night. So every
+# completed scan wakes the backup, and the gate decides.
+
+def _workflow_names() -> dict:
+    out = {}
+    for path in (_ROOT / ".github" / "workflows").glob("*.yml"):
+        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+        out[doc.get("name")] = path.name
+    return out
+
+
+def test_the_wake_ups_ride_the_scans_which_run_on_cron_job_orgs_clock():
+    """workflow_run matches the other workflow's `name:`: a typo or a rename
+    there is a wake-up that silently never fires, and the backup falls back to
+    GitHub's late crons without a word. scan.yml is the one that matters:
+    /api/heartbeat dispatches it, so its runs arrive when GitHub's scheduler's
+    do not. crypto_bot.yml is the other clock, hourly whenever GitHub's own
+    cron works (and the heartbeat then has no crypto heal to send)."""
+    wr = _ON["workflow_run"]
+    assert wr["types"] == ["completed"], "a failed scan is still a clock tick"
+    assert wr["branches"] == ["main"], "a branch's scan says nothing about main's backups"
+    names = _workflow_names()
+    assert sorted(names.get(w) for w in wr["workflows"]) == ["crypto_bot.yml", "scan.yml"]
+    scan = yaml.safe_load((_ROOT / ".github" / "workflows" / "scan.yml").read_text(encoding="utf-8"))
+    assert "workflow_dispatch" in (scan.get("on") or scan[True])
+    hb = (_ROOT / "functions" / "api" / "heartbeat.js").read_text(encoding="utf-8")
+    assert 'env.GH_WORKFLOW || "scan.yml"' in hb, (
+        "the heartbeat no longer dispatches scan.yml: the wake-ups lost the real clock")
+    assert set(_CRONS) == {PRIMARY, BACKSTOP}, "GitHub's crons stay, as the fallback"
+    assert "workflow_dispatch" in _ON
+
+
+def test_the_backup_checks_out_mains_tip():
+    """Without a branch ref, checkout reads github.sha - the commit the run was
+    CREATED on. A wake-up queued behind the run that just took tonight's
+    snapshot would not see it, and the gate would take a second one. `main`,
+    not github.ref: the snapshot is of main and is pushed to main."""
+    cos = [s for s in _STEPS if str(s.get("uses", "")).startswith("actions/checkout")]
+    assert len(cos) == 1
+    assert (cos[0].get("with") or {}).get("ref") == "main"
+    assert _STEPS.index(cos[0]) < _STEPS.index(_GATE), "the gate reads the checkout"
+
+
+def test_after_the_gate_every_step_waits_for_a_due_slot():
+    """~40 wake-ups a day find tonight's snapshot taken. None of them may
+    snapshot, upload or commit - or VERIFY: re-verifying one incomplete
+    snapshot on every wake-up would be a red run, and an email, an hour."""
+    at = _STEPS.index(_GATE)
+    after = _STEPS[at + 1:]
+    assert after, "nothing after the gate?"
+    for s in after:
+        assert s.get("if") == "steps.gate.outputs.run == 'true'", (
+            f"{s.get('name') or s.get('uses')} runs on a wake-up that found the slot taken")
+    assert any("backup_journal.py verify" in (s.get("run") or "") for s in after)
+    assert any(str(s.get("uses", "")).startswith("actions/setup-python") for s in after)
+    assert not any(re.search(r"\bpython3?\b", s.get("run") or "") for s in _STEPS[:at + 1]), (
+        "the gate runs before setup-python: keep it shell")
+
+
+@pytest.mark.parametrize("shell", _SHELLS)
+def test_the_first_wake_after_2135_takes_tonights_snapshot(tmp_path, shell):
+    """The everyday path: last night's snapshot at 22:25Z; a scan finishes at
+    22:25Z tonight."""
+    assert _run_gate(tmp_path, "2026-12-08T22:25:40Z", ["2026-12-07T22-25-40"],
+                     event="workflow_run", shell=shell) == "true"
+
+
+@pytest.mark.parametrize("shell", _SHELLS)
+def test_every_later_wake_finds_the_slot_taken(tmp_path, shell):
+    snaps = ["2026-12-07T22-25-40", "2026-12-08T22-25-55"]
+    for now in ("2026-12-08T23:25:00Z", "2026-12-09T05:40:00Z", "2026-12-09T21:34:59Z"):
+        assert _run_gate(tmp_path, now, snaps, event="workflow_run",
+                         shell=shell) == "false", now
+
+
+def test_the_slot_opens_at_2135_not_2100(tmp_path):
+    """A wake-up between 21:00 and 21:35 still belongs to LAST night's slot:
+    tonight's waits for the 21:35 opening (after the NASDAQ closing scan, which
+    lands about 21:20Z under EST), then the first wake-up takes it."""
+    last_night = ["2026-12-07T22-25-40"]
+    for now, want in (("2026-12-08T21:06:00Z", "false"),
+                      ("2026-12-08T21:34:59Z", "false"),
+                      ("2026-12-08T21:35:00Z", "true")):
+        assert _run_gate(tmp_path, now, last_night, event="workflow_run") == want, now
+
+
+def test_a_missed_night_is_caught_up_by_the_next_wake(tmp_path):
+    """Nothing since the night before last (both clocks dead overnight): the
+    first wake-up takes the overdue slot at once; it does not wait for 21:35."""
+    for now in ("2026-12-09T03:25:00Z", "2026-12-09T21:20:00Z"):
+        assert _run_gate(tmp_path, now, ["2026-12-07T22-25-40"],
+                         event="workflow_run") == "true", now
+
+
+def test_a_week_of_hourly_wake_ups_takes_one_snapshot_a_night_inside_the_limit(tmp_path):
+    """A week as it now runs: a scan finishing at :25 every hour (the crypto
+    heal), an early NASDAQ close-scan at 21:06, and GitHub's crons landing 9-12h
+    late. One snapshot per slot, each at the first wake-up after 21:35, and no
+    gap the watchdog's backup_stale limit would call stale."""
+    from scanner import config
+    start = _dt.datetime(2026, 12, 1, 0, 0)
+    events = []
+    for h in range(24 * 7):
+        t = start + _dt.timedelta(hours=h)
+        events.append((t + _dt.timedelta(minutes=25), "workflow_run", ""))
+        if t.hour == 21:
+            events.append((t + _dt.timedelta(minutes=6), "workflow_run", ""))
+        if t.hour == 7:
+            events.append((t + _dt.timedelta(minutes=14), "schedule", PRIMARY))
+        if t.hour == 9:
+            events.append((t + _dt.timedelta(minutes=2), "schedule", BACKSTOP))
+    snaps = ["2026-11-30T22-25-00"]
+    for when, event, sched in sorted(events):
+        if _run_gate(tmp_path, when.strftime("%Y-%m-%dT%H:%M:%SZ"), snaps,
+                     event=event, schedule=sched) == "true":
+            snaps.append(when.strftime("%Y-%m-%dT%H-%M-%S"))
+    taken = [_dt.datetime.strptime(s, "%Y-%m-%dT%H-%M-%S") for s in snaps]
+    assert [t.strftime("%m-%d %H:%M") for t in taken[1:]] == [
+        f"12-{d:02d} 22:25" for d in range(1, 8)]
+    gaps = [(b - a).total_seconds() / 3600 for a, b in zip(taken, taken[1:])]
+    assert max(gaps) <= config.WATCHDOG_BACKUP_MAX_AGE_H

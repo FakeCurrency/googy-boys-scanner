@@ -7,6 +7,24 @@ name: Backup bot book
 # so it cannot clobber a concurrent scan's outputs. Restore path:
 #   python scripts/backup_journal.py list
 #   python scripts/backup_journal.py restore <backup-dir>
+#
+# ONE SNAPSHOT PER NIGHT, TAKEN BY WHICHEVER WAKE-UP COMES FIRST (2026-12-08).
+# The slot opens at 21:35 UTC (SLOT_H:SLOT_M in the gate below). Three things
+# wake this workflow, and the gate asks every one of them the same question -
+# "is there a snapshot from this slot yet?" - so a late or duplicate wake-up
+# costs one `ls`, never a second snapshot:
+#   * every completed "Scheduled scan" / "Crypto bot" run (workflow_run below):
+#     the REAL clock. cron-job.org's heartbeat dispatches scan.yml about every
+#     hour, every day (the crypto heal alone is hourly while GitHub drops
+#     crypto_bot's crons), so the snapshot lands within about an hour of 21:35;
+#   * the 21:35 and 23:35 UTC crons, now the fallback for a dead heartbeat;
+#   * a manual dispatch, which always snapshots.
+# Why: GitHub fired the 21:35 cron 5 to 23.5 HOURS late every night of
+# 30 Nov - 7 Dec (2 Dec's ran at 21:07 on 3 Dec), so 3 of that week's 7 gaps
+# between snapshots passed 26h (up to 30.9h) and the watchdog's backup_stale
+# CRITICAL went red twice (kill_switch.yml, 2 and 8 Dec) - about a scheduler
+# delay, not an outage. Over 28 Nov - 7 Dec the wake-ups' first completion
+# after 21:35 landed 1 to 51 minutes after it, every night.
 
 on:
   # SCHEDULE RE-REGISTRATION (2026-07-30): the scheduler stopped creating runs
@@ -16,7 +34,10 @@ on:
   schedule:
     # Daily 21:35 UTC — right after the 21:00 NASDAQ-close scan has committed,
     # so each night's snapshot captures that day's final book. Runs weekends
-    # too (the crypto book updates 24/7).
+    # too (the crypto book updates 24/7). This minute is the slot's OPENING
+    # (SLOT_M below). Since 2026-12-08 the cron is a FALLBACK, gated like
+    # every other automated trigger: the first scan to finish after 21:35
+    # usually takes the snapshot hours before GitHub fires this.
     - cron: "35 21 * * *"
     # BACKSTOP (2026-08-27): on 2026-08-26 the scheduler dropped the 21:35
     # firing ENTIRELY — no run of any conclusion — in the same 21:00–23:00
@@ -27,6 +48,19 @@ on:
     # healthy scheduler costs zero extra snapshots and a ghosted 21:35 is
     # healed within two hours instead of aging into a silent hole.
     - cron: "35 23 * * *"
+  # THE WAKE-UPS (2026-12-08): every completed scan is a tick of cron-job.org's
+  # clock (scan.yml is dispatched by /api/heartbeat) or, while GitHub's
+  # scheduler works, of crypto_bot.yml's hourly cron - so between them one
+  # lands about every hour, every day (1.64h was the widest gap in 402
+  # completions, 28 Nov - 8 Dec). workflow_run matches the other workflow's
+  # `name:`, so a rename there is a wake-up that silently never fires (pinned
+  # in tests/test_backup_completeness.py). `completed`, not success: a failed
+  # scan is still a clock tick. `branches: [main]`: only main's runs - a scan
+  # dispatched on a feature branch has nothing to do with main's backups.
+  workflow_run:
+    workflows: ["Scheduled scan", "Crypto bot (24/7 paper)"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -35,6 +69,9 @@ permissions:
 # Own group (not "scan"): a queued backup must never be displaced from the
 # shared scan queue and silently skipped. Push races are handled below —
 # this workflow only ADDS files under backups/, so a rebase is always clean.
+# Wake-ups CAN replace each other here (GitHub keeps one PENDING run per
+# group and cancels the older one): harmless, every automated run asks the
+# gate the same question at its own start, off main's tip (the checkout).
 concurrency:
   group: backup-book
   cancel-in-progress: false
@@ -44,20 +81,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # main's TIP when the job starts (2026-12-08), not github.sha - the
+      # commit the run was created on. A wake-up queued behind the run that
+      # just took tonight's snapshot must SEE that snapshot, or the gate reads
+      # the slot as empty and takes a second one (two a night halves
+      # BACKUP_KEEP's depth, as 09-05..09-28 did). A literal `main`, not
+      # `${{ github.ref }}`: the snapshot is of main's track record and is
+      # pushed to main, so a dispatch from another branch still backs up main
+      # (resize_book.yml's choice). Pinned in tests/test_backup_completeness.py.
       - uses: actions/checkout@v5
-
-      # The repo's interpreter, not the runner image's (REFINE200 #85): the
-      # system python3 moves whenever ubuntu-latest does, every other job runs
-      # 3.12. Before the gate because the verify step at the end always runs.
-      - uses: actions/setup-python@v6
         with:
-          python-version: "3.12"
+          ref: main
 
-      # The backstop cron's freshness gate — LOCAL, off the fresh checkout:
-      # snapshots are committed in-tree as backups/<UTC-timestamp>/, so
-      # "did the 21:35 slot land" is one ls. Fail-open: an unreadable dir
-      # reads as no-snapshot and the backstop runs (an extra snapshot is
-      # cheap; a missing one is the failure this cron exists to prevent).
+      # The freshness gate — LOCAL, off the fresh checkout: snapshots are
+      # committed in-tree as backups/<UTC-timestamp>/, so "has tonight's slot
+      # been taken" is one ls. Fail-open: an unreadable dir reads as
+      # no-snapshot and the run snapshots (an extra snapshot is cheap; a
+      # missing one is the failure this workflow exists to prevent).
       #
       # It asks about the CRON SLOT, not the UTC calendar day (2026-10-05).
       # Both crons fire hours late, so the 21:35 primary now usually lands
@@ -65,34 +105,60 @@ jobs:
       # snapshot as tonight's (a dropped primary + an on-time backstop would
       # have skipped, leaving a ~48h hole), and a primary landing before
       # midnight was missed by a backstop after it (two snapshots a night,
-      # 09-05..09-28, halving BACKUP_KEEP's depth). SLOT is the most recent
-      # SLOT_H:00Z at or before now (Unix days are exact UTC days); skip only
-      # when the newest snapshot is at or after it. The names are fixed-width
-      # UTC stamps, so byte order (LC_ALL=C sort) is time order.
+      # 09-05..09-28, halving BACKUP_KEEP's depth). OPEN is the most recent
+      # SLOT_H:SLOT_M Z at or before now (Unix days are exact UTC days) and
+      # SLOT is that night's SLOT_H:00Z: skip when the newest snapshot is at
+      # or after SLOT. So a wake-up before 21:35 still belongs to LAST night
+      # (already taken - skip), and from 21:35 tonight's slot is due until a
+      # snapshot lands. The names are fixed-width UTC stamps, so byte order
+      # (LC_ALL=C sort) is time order.
+      #
+      # EVERY AUTOMATED TRIGGER IS GATED (2026-12-08): the wake-ups AND both
+      # crons. The primary used to always run; with the wake-ups taking the
+      # snapshot first, an ungated primary landing hours late would take a
+      # second one every night. Only a manual dispatch always snapshots.
       # Executed against a faked clock in tests/test_backup_completeness.py.
       - id: gate
         name: Backstop freshness gate
         env:
+          EVENT: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
         run: |
           SLOT_H=21   # the primary cron's UTC hour: "35 21 * * *" above
+          SLOT_M=35   # ...and its minute: the slot OPENS at 21:35Z
           run=true
-          if [ "$SCHEDULE" = "35 23 * * *" ]; then
-            NOW=$(date -u +%s)
-            SLOT=$(( (NOW - SLOT_H * 3600) / 86400 * 86400 + SLOT_H * 3600 ))
-            ANCHOR=$(date -u -d "@$SLOT" +%Y-%m-%dT%H-%M-%S)
-            NEWEST=$(ls backups 2>/dev/null \
-              | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}$' \
-              | LC_ALL=C sort | tail -n 1) || NEWEST=""
-            LATER=$(printf '%s\n' "$ANCHOR" "$NEWEST" | LC_ALL=C sort | tail -n 1)
-            if [ -n "$NEWEST" ] && [ "$LATER" = "$NEWEST" ]; then
-              echo "Backstop - snapshot $NEWEST is at/after the $ANCHOR slot. Skipping."
-              run=false
-            else
-              echo "Backstop - newest snapshot (${NEWEST:-none}) predates the $ANCHOR slot. Running."
-            fi
-          fi
+          case "$EVENT" in
+            schedule|workflow_run)
+              NOW=$(date -u +%s)
+              OPENS=$(( SLOT_H * 3600 + SLOT_M * 60 ))
+              OPEN=$(( (NOW - OPENS) / 86400 * 86400 + OPENS ))
+              SLOT=$(( OPEN - SLOT_M * 60 ))
+              ANCHOR=$(date -u -d "@$SLOT" +%Y-%m-%dT%H-%M-%S)
+              NEWEST=$(ls backups 2>/dev/null \
+                | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}$' \
+                | LC_ALL=C sort | tail -n 1) || NEWEST=""
+              LATER=$(printf '%s\n' "$ANCHOR" "$NEWEST" | LC_ALL=C sort | tail -n 1)
+              if [ -n "$NEWEST" ] && [ "$LATER" = "$NEWEST" ]; then
+                echo "Gate ($EVENT${SCHEDULE:+ $SCHEDULE}) - snapshot $NEWEST is at/after the $ANCHOR slot. Skipping."
+                run=false
+              else
+                echo "Gate ($EVENT${SCHEDULE:+ $SCHEDULE}) - newest snapshot (${NEWEST:-none}) predates the $ANCHOR slot. Running."
+              fi
+              ;;
+            *)
+              echo "Gate ($EVENT) - a manual run always snapshots."
+              ;;
+          esac
           echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      # The repo's interpreter, not the runner image's (REFINE200 #85): the
+      # system python3 moves whenever ubuntu-latest does, every other job runs
+      # 3.12. After the gate since 2026-12-08: a wake-up that finds tonight's
+      # snapshot taken (most of the ~40 runs a day) needs no Python at all.
+      - uses: actions/setup-python@v6
+        if: steps.gate.outputs.run == 'true'
+        with:
+          python-version: "3.12"
 
       # backup_journal.py is stdlib-only — no pip install needed.
       - name: Create timestamped backup
@@ -153,6 +219,13 @@ jobs:
       # the response to "tonight's backup is incomplete" would be to also not
       # keep the incomplete one. An incomplete backup still beats none. The
       # job goes red either way (GitHub's red-run email is the alarm).
+      #
+      # ONLY ON THE RUN THAT TOOK THE SNAPSHOT (2026-12-08). It used to run on
+      # every run, skips included - one or two a night. With a wake-up on
+      # every completed scan (~40 a day), re-verifying one incomplete snapshot
+      # on each would send a red-run email every hour until the next night's
+      # snapshot; checked once, by the run that took it, a bad night is one
+      # email, as before.
       - name: Verify the snapshot contains the track record
+        if: steps.gate.outputs.run == 'true'
         run: python3 scripts/backup_journal.py verify
-

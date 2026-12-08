@@ -73,7 +73,7 @@ its closing scan). Each completed morning_plays run also wakes `momentum.yml`.
 | `morning_plays.yml` | dispatched by the cron-job.org ladders; backstop crons `58 5,6`, `50 7,8` (ASX) and `50 21,22` (US), Mon–Fri | the HIGH CONVICTION digest to Discord |
 | `alert_returns.yml` | `20 22` UTC + `50 23` backstop | the edge pipeline: forward returns, rosters, book stress, report, `edge_summary.json` |
 | `evidence_brief.yml` | `0 21` UTC | read-only evidence brief into the run's step summary |
-| `backup_book.yml` | `35 21` UTC + `35 23` backstop | nightly `backups/<stamp>/` + 90-day artifact |
+| `backup_book.yml` | every completed `scan.yml` / `crypto_bot.yml` run (workflow_run) + `35 21` / `35 23` UTC fallbacks, all through one slot gate | nightly `backups/<stamp>/` + 90-day artifact |
 | `lens_backtest.yml` | Sunday `0 8` UTC | PhaseMap/Specs/VIVEK replays → Insights (`vivek_backtest.json`) |
 | `vivek_backtest.yml` | 1st of the month `0 8` UTC | long-only evidence `vivek_backtest_longonly.json` |
 | `decision_replay.yml` | push touching `.github/replay-kick`; manual | READ-ONLY replay of the live rules + decision variants; artifact + step summary |
@@ -111,7 +111,7 @@ through `/api/heartbeat` that dispatches `scan.yml`.
 | Confluence ping | `workflow_run` when PhaseMap completes | GitHub `45 8` UTC | no new nightly alignments on the ALERTS page; watchdog WARNING at 26h |
 | Edge pipeline | GitHub `alert_returns.yml` `20 22` UTC | `50 23` (skips when the ledgers are already updated) | `edge_summary.json` older than a day; watchdog WARNING at 26h |
 | Evidence brief | GitHub `evidence_brief.yml` `0 21` UTC | none | no brief in that day's run summary (nothing else depends on it) |
-| Nightly backup | GitHub `backup_book.yml` `35 21` UTC | `35 23` (skips when the newest snapshot is at/after the 21:00Z slot) | newest `backups/<stamp>` over 26h → watchdog CRITICAL → a red "Watchdog CRITICAL" run in kill_switch.yml |
+| Nightly backup | the first `scan.yml` / `crypto_bot.yml` run to FINISH after 21:35 UTC wakes `backup_book.yml` (workflow_run; scan.yml is cron-job.org's hourly clock, so it lands ~21:36–22:30 UTC) | GitHub `35 21` and `35 23` UTC (5–23.5h late in Dec 2026); every automated run skips once a snapshot is at/after that night's 21:00Z | newest `backups/<stamp>` over 26h → watchdog CRITICAL → a red "Watchdog CRITICAL" run in kill_switch.yml |
 | Weekly lens backtest | GitHub `lens_backtest.yml` Sunday `0 8` UTC | none | Insights numbers a week stale; watchdog WARNING after 8 days |
 | Monthly long-only backtest | GitHub `vivek_backtest.yml` 1st `0 8` UTC | none | watchdog WARNING after 32 days |
 
@@ -191,8 +191,12 @@ and the watchdog stays quiet about it. Thresholds: `WATCHDOG_*` in config.
   or the work is being skipped. Check "Who triggers what" for that job's
   primary clock (for scans: is cron-job.org firing? `ops.yml cronjob-history`)
   and dispatch it by hand.
-- *"newest backup is Nh old"* (CRITICAL) — dispatch "Backup bot book" today,
-  then investigate.
+- *"newest backup is Nh old"* (CRITICAL) — dispatch "Backup bot book" today
+  (a manual run always snapshots), then investigate: the snapshot rides the
+  first scan to finish after 21:35 UTC, so check that scans are landing (the
+  cron-job.org heartbeat) and that the "Backup bot book" runs they woke did
+  not fail. Before 2026-12-08 this fired on GitHub's late crons alone (2 and
+  8 Dec).
 - *"PhaseMap latest.json is N days behind"* — dispatch "PhaseMap nightly scan".
 - *"<MARKET> book last saved by a scan ... hours of its own trading session
   ago"* (CRITICAL `scan_stale_asx` / `scan_stale_nasdaq`, NEXT100 #13) — that
@@ -388,7 +392,11 @@ book, its public twin AND `public/data/bot_rules.json`.
 
 ## Backup and restore
 
-**What runs:** `backup_book.yml`, nightly 21:35 UTC (23:35 backstop). It
+**What runs:** `backup_book.yml`, once a night from 21:35 UTC. Every
+completed scan (`scan.yml`, dispatched hourly by the cron-job.org heartbeat,
+and `crypto_bot.yml`) wakes it, as do GitHub's 21:35 and 23:35 UTC crons; one
+gate lets the first wake-up after 21:35 take the snapshot and makes every later
+one skip (a manual dispatch always snapshots). It
 snapshots the canonical books, the legacy journals, the confluence state and
 alert history, the sector map and the funnel history into `backups/<timestamp>/`
 (keep 30); the big ledgers (`alert_forward_returns`, `edge_rosters`,

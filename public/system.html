@@ -166,7 +166,7 @@
         <tr><td>Ignition (report-only)</td><td>Crypto 00:14 UTC; ASX after the Sydney close; NASDAQ after 16:30 New York — each with backstops and intraday refreshes</td><td>Coil → breakout screen per market (<code>data/ignition/</code>)</td></tr>
         <tr><td>Momentum (report-only)</td><td>After each market’s close</td><td>EMA + RSI-divergence screen per market (<code>data/momentum/</code>)</td></tr>
         <tr><td>Edge pipeline</td><td>22:20 UTC daily (+23:50 backstop)</td><td>Forward returns for every alignment and the plain-A+ baseline, book stress, edge summary</td></tr>
-        <tr><td>Book backup</td><td>21:35 UTC daily (+23:35 backstop)</td><td>Snapshots the bot book and journal state into <code>backups/</code></td></tr>
+        <tr><td>Book backup</td><td>Nightly from 21:35 UTC: the first scan to finish after it takes the snapshot (GitHub’s 21:35 and 23:35 UTC crons as the fallback)</td><td>Snapshots the bot book and journal state into <code>backups/</code></td></tr>
         <tr><td>Weekly lens backtests</td><td>Sun 08:00 UTC</td><td>Refreshes <code>vivek_backtest.json</code> (canonical, both directions)</td></tr>
         <tr><td>VIVEK long-only backtest</td><td>1st of month, 08:00 UTC</td><td>Refreshes <code>vivek_backtest_longonly.json</code> — the bot-relevant evidence</td></tr>
         <tr><td>Tests</td><td>Every push</td><td>The pytest suite + every JS suite in <code>test.yml</code> gate all code</td></tr>
