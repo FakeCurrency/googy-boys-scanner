@@ -134,8 +134,9 @@ jobs:
       # A FAILURE BEFORE THE PUSH (the backup, the upload, the commit) leaves
       # the slot empty on main, so every later wake-up tries again: a
       # transient fault heals within the hour, and a lasting one is a red run
-      # (an email) on each wake-up - about one an hour - until it is fixed,
-      # like a failing scan. OPERATIONS.md "Backup and restore" has the fix.
+      # (an email) on each wake-up - one per finished scan, about two an hour
+      # on a weekday - until it is fixed, like a failing scan. OPERATIONS.md
+      # ("Watchdog findings" and "Backup and restore") has the fix.
       # Executed against a faked clock in tests/test_backup_completeness.py.
       - id: gate
         name: Backstop freshness gate
@@ -166,7 +167,7 @@ jobs:
               fi
               ;;
             *)
-              echo "Gate ($EVENT) - a manual run or a re-run always snapshots."
+              echo "Gate ($EVENT) - a manual run or a re-run always snapshots. Running."
               ;;
           esac
           echo "run=$run" >> "$GITHUB_OUTPUT"
@@ -191,8 +192,9 @@ jobs:
       # backups/ set as a run artifact (90-day retention) so a copy always
       # exists OUTSIDE the git tree. Restore: download the artifact of a run
       # that TOOK a snapshot - since 2026-12-08 about one run in 45 does (its
-      # gate logs "Running."; the skip-runs upload nothing). OPERATIONS.md
-      # "Backup and restore" lists them in one command. Unzip, then
+      # gate logs "Running."; the skip-runs log "Skipping." and upload
+      # nothing). OPERATIONS.md "Backup and restore" lists them in one
+      # command. Unzip, then
       #   python scripts/backup_journal.py restore <backup-dir>
       - name: Upload snapshots as run artifact (off-tree copy)
         if: steps.gate.outputs.run == 'true'
@@ -202,6 +204,12 @@ jobs:
           path: backups/
           retention-days: 90
           if-no-files-found: error
+          # A re-run keeps its run id, so without this its upload collides
+          # with the first attempt's artifact of the same name (names are
+          # unique per run since artifacts v4) and fails BEFORE the commit -
+          # the re-run could never snapshot. Replacing it loses nothing: the
+          # new set is the whole backups/ dir of main's tip plus tonight's.
+          overwrite: true
 
       - name: Commit backup (surgical — only the new backups/ dir)
         if: steps.gate.outputs.run == 'true'
@@ -245,11 +253,14 @@ jobs:
       # ONLY ON THE RUN THAT TOOK THE SNAPSHOT (2026-12-08). It used to run on
       # every run, skips included - one or two a night. With a wake-up on
       # every completed scan (~40 a day), re-verifying one incomplete snapshot
-      # on each would send a red-run email every hour until the next night's
-      # snapshot; checked once, by the run that took it, an incomplete
+      # on each would send a red-run email on every wake-up until the next
+      # night's snapshot; checked once, by the run that took it, an incomplete
       # snapshot is one email, as before (it DID land, so later wake-ups skip;
       # a failure before the push is different - see the gate). Re-running
-      # the red run takes a fresh snapshot of main and verifies that.
+      # the red run takes a fresh snapshot of main and verifies that: it
+      # proves a fix to a script or to the tree (the checkout reads main),
+      # never one to THIS file - a re-run replays the run's own copy of it,
+      # so after a workflow fix use "Run workflow".
       - name: Verify the snapshot contains the track record
         if: steps.gate.outputs.run == 'true'
         run: python3 scripts/backup_journal.py verify

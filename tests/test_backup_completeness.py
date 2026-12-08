@@ -391,6 +391,11 @@ def _run_gate(tmp_path, now: str, snapshots=(), schedule=BACKSTOP,
     assert p.returncode == 0, f"the gate must never fail the job:\n{p.stderr}"
     runs = re.findall(r"^run=(\w+)$", out.read_text(), re.M)
     assert len(runs) == 1, f"exactly one run= line expected, got {runs}"
+    # The log says which, in the words OPERATIONS.md and the upload step's
+    # comment send a restorer looking for: "Running." on every run that
+    # snapshots (a manual run and a re-run too), "Skipping." on the rest.
+    assert ("Running." in p.stdout) == (runs[0] == "true"), p.stdout
+    assert ("Skipping." in p.stdout) == (runs[0] == "false"), p.stdout
     return runs[0]
 
 
@@ -590,6 +595,16 @@ def test_the_backup_checks_out_mains_tip():
     assert len(cos) == 1
     assert (cos[0].get("with") or {}).get("ref") == "main"
     assert _STEPS.index(cos[0]) < _STEPS.index(_GATE), "the gate reads the checkout"
+
+
+def test_a_re_run_can_replace_its_first_attempts_artifact():
+    """A re-run keeps its run id, so book-backups-<run_id> already exists from
+    the first attempt (artifact names are unique per run since v4). Without
+    overwrite the upload fails BEFORE the commit: the re-run that is meant
+    to snapshot and verify could never get there."""
+    up = next(s for s in _STEPS if str(s.get("uses", "")).startswith("actions/upload-artifact"))
+    assert up["with"]["name"] == "book-backups-${{ github.run_id }}"
+    assert up["with"].get("overwrite") is True
 
 
 def test_after_the_gate_every_step_waits_for_a_due_slot():

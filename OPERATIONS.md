@@ -200,10 +200,12 @@ and the watchdog stays quiet about it. Thresholds: `WATCHDOG_*` in config.
 - *A red "Backup bot book" run on (nearly) every scan* (GitHub's own email,
   not the watchdog) — the snapshot path itself is failing before its push,
   so every wake-up retries it: read the failing step. Fix the cause, then
-  dispatch once ("Run workflow" or "Re-run": both snapshot and verify). If
-  the fix waits, disable the workflow meanwhile (Actions → "Backup bot
-  book" → ⋯ → Disable) and re-enable it after; the watchdog's backup_stale
-  still counts the hours.
+  "Run workflow" once (it snapshots and verifies). Not "Re-run": that
+  replays the red run's own copy of `backup_book.yml` from its old commit
+  (only its checkout reads main), so it proves a fix to a script, never one
+  to the workflow file. If the fix waits, disable the workflow meanwhile
+  (Actions → "Backup bot book" → ⋯ → Disable workflow) and re-enable it
+  after; the watchdog's backup_stale still counts the hours.
 - *"PhaseMap latest.json is N days behind"* — dispatch "PhaseMap nightly scan".
 - *"<MARKET> book last saved by a scan ... hours of its own trading session
   ago"* (CRITICAL `scan_stale_asx` / `scan_stale_nasdaq`, NEXT100 #13) — that
