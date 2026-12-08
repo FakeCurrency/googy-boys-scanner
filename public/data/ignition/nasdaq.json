@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-06T14:00:30+00:00",
+  "generated_at": "2026-12-08T07:14:46+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-04",
+  "last_closed_bar": "2026-12-07",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 24186.78,
-    "sma200": 25221.81,
+    "close": 23826.04,
+    "sma200": 25226.51,
     "above_200": false,
-    "vs_200_pct": -4.1,
-    "as_of": "2026-12-04"
+    "vs_200_pct": -5.6,
+    "as_of": "2026-12-07"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -50,11 +50,11 @@
     }
   },
   "summary": {
-    "universe": 1412,
-    "downloaded": 1412,
+    "universe": 1411,
+    "downloaded": 1411,
     "screened": 1314,
     "skipped": {
-      "short history": 97,
+      "short history": 96,
       "stale frame": 1
     },
     "counts": {
@@ -66,19 +66,19 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-04",
-      "raw_last": "2026-12-04",
-      "expected_completed": "2026-12-04",
+      "completed_last": "2026-12-07",
+      "raw_last": "2026-12-07",
+      "expected_completed": "2026-12-07",
       "lagging": 1,
-      "screened": 1411,
+      "screened": 1410,
       "completed_dist": {
-        "2026-12-04": 1410,
-        "2026-12-03": 1,
+        "2026-12-07": 1409,
+        "2026-12-04": 1,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-04": 1410,
-        "2026-12-03": 1,
+        "2026-12-07": 1409,
+        "2026-12-04": 1,
         "2026-11-20": 1
       },
       "rows_lagging": 0
@@ -86,7 +86,7 @@
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1412
+        "yahoo": 1411
       },
       "dead": {},
       "errors": {},
@@ -101,10 +101,10 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1412,
+      "fresh": 1411,
       "reused": 0,
-      "merged": 1412,
-      "universe": 1412,
+      "merged": 1411,
+      "universe": 1411,
       "stale_dropped": 0,
       "refused": 0
     },
@@ -112,7 +112,7 @@
       "rows": 1,
       "have": 1
     },
-    "elapsed_s": 163.1
+    "elapsed_s": 167.4
   },
   "results": [
     {
@@ -125,7 +125,7 @@
       "entry": 11.68237581,
       "entry_basis": "next_open",
       "entry_date": "2026-11-13",
-      "bars_since": 15,
+      "bars_since": 16,
       "rvol": 3.76,
       "ext_pct": 7.1,
       "turnover_trigger": 28365488.0,
@@ -158,13 +158,13 @@
       "exit_pending": false,
       "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-12-04",
-      "price": 13.25,
-      "change_pct": 13.4,
-      "r_now": 1.76,
-      "trail": 11.69000011,
-      "mcap": 2439863040.0,
-      "mcap_asof": "2026-12-02",
+      "last_bar": "2026-12-07",
+      "price": 12.92000008,
+      "change_pct": 10.6,
+      "r_now": 1.39,
+      "trail": 11.89666674,
+      "mcap": 2527614208.0,
+      "mcap_asof": "2026-12-06",
       "mcap_src": "cache"
     }
   ],
