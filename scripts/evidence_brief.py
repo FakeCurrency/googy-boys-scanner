@@ -4,14 +4,15 @@
 
 Report-only, read-only, on demand: reads the COMMITTED artifacts (scan
 payloads, funnel history, arriving lists, graduation registry, bot book and
-the newest daily backup) and prints a short brief. It writes NOTHING, imports
-nothing from scanner/ or broker/, and holds no opinions the artifacts do not
-already contain. The 15-line budget is enforced at the end — a brief that
-grows stops being one, so overflow is a hard error rather than a drift.
+the newest daily backup taken before the brief's own 21:00Z slot) and prints
+a short brief. It writes NOTHING, imports nothing from scanner/ or broker/,
+and holds no opinions the artifacts do not already contain. The 15-line
+budget is enforced at the end — a brief that grows stops being one, so
+overflow is a hard error rather than a drift.
 
 Covers exactly the ruled set: pipeline health (real issues only), funnel
 snapshot + direction, arriving names (or zero), graduation events (or zero),
-paper book delta vs the newest backup (closes, new stalls, R change), the
+paper book delta vs that backup (closes, new stalls, R change), the
 cycle w3-1 clock (added at enablement, owner-signed 2026-08-02 - see
 docs/archive/RESEARCH-LEDGER.md) and, once it reached n=30, its frozen-protocol VERDICT,
 the LIVE cycle's own line (its tag read from bot_rules.json), and one "what
@@ -19,7 +20,7 @@ needs human eyes" line whose default answer is nothing.
 
 "New stalls" are the ENGINE's stale_pinged stamps (vivek_run's stale probe:
 held >= VIVEK_BOT_STALE_PROBE_DAYS and |unreal_r| below its band), current
-book vs the newest backup -- the one definition the journal's STALLED strip
+book vs that backup -- the one definition the journal's STALLED strip
 and the status lamp read. The brief used to recompute its own rule (14 days
 and no TP1), which named a different cohort (45 vs 35 on 2026-10-14).
 """
@@ -29,6 +30,7 @@ import datetime
 import glob
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -85,6 +87,34 @@ def _stalled(book):
     """Symbols the engine's stale probe has stamped (`stale_pinged`). Read,
     never recomputed: the probe owns the definition."""
     return {p.get("symbol") for p in (book or {}).get("open") or [] if p.get("stale_pinged")}
+
+
+# The book delta's baseline is the newest snapshot stamped BEFORE this brief's
+# own slot, its 21:00Z cron (evidence_brief.yml) - the snapshot an on-time run
+# reads. It was simply the newest snapshot. Since 2026-12-08 the nightly one
+# lands within about an hour of 21:35Z (backup_book.yml's wake-ups) while this
+# cron still fires 2 to 24h late, so the newest was usually taken a few hours
+# before the brief, and "closes since" / "new stalls" covered those hours
+# alone: never the day's NASDAQ closes (~21:14Z). A late brief now overlaps
+# the next one's window by its lateness instead of leaving a hole.
+BRIEF_SLOT_H = 21
+_STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}")
+
+
+def _baseline(paths, now):
+    """The path in `paths` (backups/<stamp>/journal/vivek_bot_book.json) whose
+    stamp is the newest before the latest BRIEF_SLOT_H:00Z at or before `now`;
+    None when there is none. Only fixed-width UTC stamp dirs count."""
+    slot = now.replace(hour=BRIEF_SLOT_H, minute=0, second=0, microsecond=0)
+    if slot > now:
+        slot -= datetime.timedelta(days=1)
+    cutoff = slot.strftime("%Y-%m-%dT%H-%M-%S")
+    stamped = []
+    for p in paths:
+        stamp = os.path.basename(os.path.dirname(os.path.dirname(p)))
+        if _STAMP.fullmatch(stamp) and stamp < cutoff:
+            stamped.append((stamp, p))
+    return max(stamped)[1] if stamped else None
 
 
 def _cycle_stats(rows):
@@ -188,10 +218,10 @@ def main() -> int:
     cap = rules.get("max_open_total")
     cap_txt = f"/{cap}" if isinstance(cap, int) and cap > 0 else ""
     open_r = sum(p.get("unreal_r") or 0 for p in op)
-    backups = sorted(glob.glob(os.path.join(ROOT, "backups", "*", "journal", "vivek_bot_book.json")))
-    prev_book = _load(backups[-1]) if backups else None
+    base = _baseline(glob.glob(os.path.join(ROOT, "backups", "*", "journal", "vivek_bot_book.json")), NOW)
+    prev_book = _load(base) if base else None
     if prev_book:
-        bstamp = os.path.basename(os.path.dirname(os.path.dirname(backups[-1])))[:10]
+        bstamp = os.path.basename(os.path.dirname(os.path.dirname(base)))[:10]
         seen = {f"{t.get('symbol')}|{t.get('exit_date')}" for t in prev_book.get("closed") or []}
         closes = [t for t in book.get("closed") or []
                   if f"{t.get('symbol')}|{t.get('exit_date')}" not in seen]

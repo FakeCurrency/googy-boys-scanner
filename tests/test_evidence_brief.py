@@ -166,3 +166,72 @@ def test_the_live_cycle_gets_its_own_line_and_the_ended_kill_is_not_an_issue():
         assert f"cycle {tag} (live):" in p.stdout, p.stdout
         eyes = next(l for l in p.stdout.splitlines() if l.startswith("human eyes today:"))
         assert "w3-1" not in eyes, "an ENDED cycle's verdict is history, not a daily alarm"
+
+
+# ── 2026-12-08: the book delta's baseline is the snapshot BEFORE the slot ────
+
+def _bk(stamp):
+    return str(ROOT / "backups" / stamp / "journal" / "vivek_bot_book.json")
+
+
+def test_the_book_delta_reads_the_snapshot_before_the_briefs_own_slot():
+    """The nightly snapshot now lands within about an hour of 21:35Z (the
+    backup's wake-ups) while this 21:00Z cron fires 2 to 24h late. "The newest
+    backup" was then usually a few hours old, and the 8 Dec 06:55Z brief would
+    have printed "closes since: none | new stalls: none" over REYN's close and
+    HON's stall. The baseline is the snapshot an ON-TIME brief reads."""
+    import datetime as dt
+    eb = _mod()
+    U = dt.timezone.utc
+    paths = [_bk("2026-12-05T22-25-10"), _bk("2026-12-06T22-25-05"),
+             _bk("2026-12-07T22-26-15"), _bk("README"), _bk("2026-12-07T23-00-00-hand")]
+    for now in (dt.datetime(2026, 12, 7, 21, 0, tzinfo=U),      # on time
+                dt.datetime(2026, 12, 7, 23, 40, tzinfo=U),     # late, after tonight's snapshot
+                dt.datetime(2026, 12, 8, 6, 55, tzinfo=U),      # the real 8 Dec brief
+                dt.datetime(2026, 12, 8, 20, 59, 59, tzinfo=U)):
+        assert eb._baseline(paths, now) == _bk("2026-12-06T22-25-05"), now
+    assert eb._baseline(paths, dt.datetime(2026, 12, 8, 21, 0, tzinfo=U)) == \
+        _bk("2026-12-07T22-26-15"), "the next slot reads the next snapshot"
+    assert eb._baseline(paths, dt.datetime(2026, 12, 5, 21, 30, tzinfo=U)) is None
+    assert eb._baseline([], dt.datetime(2026, 12, 8, 6, 55, tzinfo=U)) is None
+    assert "backups[-1]" not in SRC, "the newest-snapshot baseline is back"
+
+
+def test_the_briefs_slot_hour_is_its_crons():
+    import yaml
+    doc = yaml.safe_load((ROOT / ".github" / "workflows" / "evidence_brief.yml")
+                         .read_text(encoding="utf-8"))
+    crons = [c["cron"] for c in (doc.get("on") or doc[True])["schedule"]]
+    assert crons == ["0 21 * * *"], "the brief moved: re-check BRIEF_SLOT_H"
+    assert _mod().BRIEF_SLOT_H == int(crons[0].split()[1])
+
+
+def test_a_late_brief_still_reports_the_days_closes_and_stalls(tmp_path, capsys):
+    """End to end through main(): the 8 Dec 06:55Z brief, with the snapshot
+    the wake-ups would have taken at 7 Dec 22:26Z (after REYN's close and
+    HON's stall) in the tree. Against that snapshot the line reads "none";
+    against the one before the 7 Dec 21:00Z slot it names both."""
+    import datetime as dt
+    import json
+    eb = _mod()
+
+    def book(closed, opn):
+        return {"open": opn, "closed": closed}
+
+    old = [{"symbol": "OLD", "exit_date": "2026-12-05", "realized_r": -1.0}]
+    reyn = [{"symbol": "REYN", "exit_date": "2026-12-07", "realized_r": 0.41}]
+    hon = [{"symbol": "HON", "stale_pinged": "2026-12-07", "unreal_r": 0.1}]
+    (tmp_path / "journal").mkdir()
+    (tmp_path / "public" / "data").mkdir(parents=True)
+    (tmp_path / "journal" / "vivek_bot_book.json").write_text(json.dumps(book(old + reyn, hon)))
+    for stamp, b in (("2026-12-06T22-25-05", book(old, [{"symbol": "HON", "unreal_r": 0.2}])),
+                     ("2026-12-07T22-26-15", book(old + reyn, hon))):
+        d = tmp_path / "backups" / stamp / "journal"
+        d.mkdir(parents=True)
+        (d / "vivek_bot_book.json").write_text(json.dumps(b))
+    eb.ROOT, eb.DATA = str(tmp_path), str(tmp_path / "public" / "data")
+    eb.NOW = dt.datetime(2026, 12, 8, 6, 55, tzinfo=dt.timezone.utc)
+    eb.main()
+    line = next(ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("book:"))
+    assert "vs 2026-12-06 backup" in line, line
+    assert "closes since: REYN +0.41R" in line and "new stalls: HON" in line, line
