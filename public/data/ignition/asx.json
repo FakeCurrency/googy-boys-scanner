@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-08T18:54:02+00:00",
+  "generated_at": "2026-12-09T12:13:32+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-08",
+  "last_closed_bar": "2026-12-09",
   "report_only": true,
   "regime": {
     "index": "^AXJO",
     "label": "ASX 200",
-    "close": 9135.8,
-    "sma200": 8830.25,
+    "close": 9084.4,
+    "sma200": 8829.68,
     "above_200": true,
-    "vs_200_pct": 3.5,
-    "as_of": "2026-12-08"
+    "vs_200_pct": 2.9,
+    "as_of": "2026-12-09"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -52,10 +52,10 @@
   "summary": {
     "universe": 2063,
     "downloaded": 1847,
-    "screened": 1740,
+    "screened": 1742,
     "skipped": {
-      "short history": 69,
-      "stale frame": 38
+      "short history": 70,
+      "stale frame": 35
     },
     "counts": {
       "IGNITING": 0,
@@ -66,31 +66,31 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-08",
-      "raw_last": "2026-12-08",
-      "expected_completed": "2026-12-08",
-      "lagging": 174,
-      "screened": 1809,
+      "completed_last": "2026-12-09",
+      "raw_last": "2026-12-09",
+      "expected_completed": "2026-12-09",
+      "lagging": 811,
+      "screened": 1812,
       "completed_dist": {
-        "2026-12-08": 1635,
-        "2026-12-07": 82,
-        "2026-12-04": 92,
-        "2026-12-03": 37,
-        "2026-11-12": 1
+        "2026-12-09": 1001,
+        "2026-12-08": 651,
+        "2026-12-07": 78,
+        "2026-12-04": 82,
+        "2026-12-03": 34
       },
       "raw_dist": {
-        "2026-12-08": 1635,
-        "2026-12-07": 82,
-        "2026-12-04": 92,
-        "2026-12-03": 37,
-        "2026-11-12": 1
+        "2026-12-09": 1001,
+        "2026-12-08": 651,
+        "2026-12-07": 78,
+        "2026-12-04": 82,
+        "2026-12-03": 34
       },
-      "rows_lagging": 1
+      "rows_lagging": 2
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1504
+        "yahoo": 1260
       },
       "dead": {},
       "errors": {},
@@ -105,8 +105,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1504,
-      "reused": 343,
+      "fresh": 1260,
+      "reused": 587,
       "merged": 1847,
       "universe": 2063,
       "stale_dropped": 0,
@@ -116,7 +116,7 @@
       "rows": 8,
       "have": 8
     },
-    "elapsed_s": 329.4
+    "elapsed_s": 240.3
   },
   "results": [
     {
@@ -126,13 +126,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 5.48,
+        "ribbon_pct": 5.13,
         "atr_pctl": 0.2,
-        "vol_pctl": 7.1,
+        "vol_pctl": 7.9,
         "drawdown_pct": 73.4,
         "coiled": true,
-        "coiled_bars": 52,
-        "last_coiled": "2026-12-08"
+        "coiled_bars": 53,
+        "last_coiled": "2026-12-09"
       },
       "base": {
         "high": 0.69499999,
@@ -141,11 +141,11 @@
       },
       "breakout_level": 0.69499999,
       "provisional": false,
-      "last_bar": "2026-12-08",
+      "last_bar": "2026-12-09",
       "price": 0.64999998,
       "mcap": 390770656.0,
-      "mcap_asof": "2026-12-04",
-      "mcap_src": "previous"
+      "mcap_asof": "2026-12-09",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "KPG",
@@ -154,23 +154,23 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 3.61,
-        "atr_pctl": 7.7,
-        "vol_pctl": 8.5,
-        "drawdown_pct": 70.7,
+        "ribbon_pct": 4.49,
+        "atr_pctl": 6.9,
+        "vol_pctl": 4.4,
+        "drawdown_pct": 70.4,
         "coiled": true,
-        "coiled_bars": 27,
-        "last_coiled": "2026-12-08"
+        "coiled_bars": 28,
+        "last_coiled": "2026-12-09"
       },
       "base": {
         "high": 5.09000015,
-        "low": 4.09000015,
+        "low": 3.98000002,
         "bars": 60
       },
       "breakout_level": 5.09000015,
       "provisional": false,
-      "last_bar": "2026-12-08",
-      "price": 3.99000001,
+      "last_bar": "2026-12-09",
+      "price": 4.01999998,
       "mcap": 186532832.0,
       "mcap_asof": "2026-12-06",
       "mcap_src": "previous"
@@ -210,13 +210,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 3.15,
-        "atr_pctl": 18.3,
-        "vol_pctl": 7.9,
-        "drawdown_pct": 76.0,
+        "ribbon_pct": 4.06,
+        "atr_pctl": 15.1,
+        "vol_pctl": 5.6,
+        "drawdown_pct": 75.5,
         "coiled": true,
-        "coiled_bars": 2,
-        "last_coiled": "2026-12-08"
+        "coiled_bars": 3,
+        "last_coiled": "2026-12-09"
       },
       "base": {
         "high": 1.76999998,
@@ -225,11 +225,39 @@
       },
       "breakout_level": 1.76999998,
       "provisional": false,
-      "last_bar": "2026-12-08",
-      "price": 1.47000003,
+      "last_bar": "2026-12-09",
+      "price": 1.5,
       "mcap": 597890432.0,
       "mcap_asof": "2026-12-05",
       "mcap_src": "cache"
+    },
+    {
+      "symbol": "AMA",
+      "name": "Ama Group Limited",
+      "yf": "AMA.AX",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 11.21,
+        "atr_pctl": 13.1,
+        "vol_pctl": 26.4,
+        "drawdown_pct": 59.2,
+        "coiled": true,
+        "coiled_bars": 2,
+        "last_coiled": "2026-12-09"
+      },
+      "base": {
+        "high": 0.58499998,
+        "low": 0.41499999,
+        "bars": 60
+      },
+      "breakout_level": 0.57999998,
+      "provisional": false,
+      "last_bar": "2026-12-09",
+      "price": 0.44499999,
+      "mcap": 220793344.0,
+      "mcap_asof": "2026-12-08",
+      "mcap_src": "previous"
     },
     {
       "symbol": "STX",
@@ -255,36 +283,8 @@
       "provisional": false,
       "last_bar": "2026-12-07",
       "price": 0.105,
-      "mcap": 378655712.0,
-      "mcap_asof": "2026-12-04",
-      "mcap_src": "cache"
-    },
-    {
-      "symbol": "AMA",
-      "name": "Ama Group Limited",
-      "yf": "AMA.AX",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 11.74,
-        "atr_pctl": 10.5,
-        "vol_pctl": 24.4,
-        "drawdown_pct": 57.8,
-        "coiled": true,
-        "coiled_bars": 1,
-        "last_coiled": "2026-12-08"
-      },
-      "base": {
-        "high": 0.58499998,
-        "low": 0.41499999,
-        "bars": 60
-      },
-      "breakout_level": 0.58499998,
-      "provisional": false,
-      "last_bar": "2026-12-08",
-      "price": 0.46000001,
-      "mcap": 220793344.0,
-      "mcap_asof": "2026-12-08",
+      "mcap": 346199520.0,
+      "mcap_asof": "2026-12-09",
       "mcap_src": "yahoo"
     },
     {
@@ -294,8 +294,8 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 4.7,
-        "atr_pctl": 2.4,
+        "ribbon_pct": 5.42,
+        "atr_pctl": 2.0,
         "vol_pctl": 100.0,
         "drawdown_pct": 76.7,
         "coiled": false,
@@ -309,7 +309,7 @@
       },
       "breakout_level": 0.155,
       "provisional": false,
-      "last_bar": "2026-12-08",
+      "last_bar": "2026-12-09",
       "price": 0.15000001,
       "mcap": 21592372.0,
       "mcap_asof": "2026-12-08",
@@ -322,9 +322,9 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 6.92,
-        "atr_pctl": 31.3,
-        "vol_pctl": 40.3,
+        "ribbon_pct": 6.57,
+        "atr_pctl": 25.6,
+        "vol_pctl": 41.3,
         "drawdown_pct": 56.5,
         "coiled": false,
         "coiled_bars": 0,
@@ -337,7 +337,7 @@
       },
       "breakout_level": 0.11,
       "provisional": false,
-      "last_bar": "2026-12-08",
+      "last_bar": "2026-12-09",
       "price": 0.1,
       "mcap": 176589808.0,
       "mcap_asof": "2026-12-07",
