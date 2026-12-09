@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T15:25:44Z",
+  "generated_at": "2026-12-09T15:44:57Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -133,7 +133,7 @@
     ]
   },
   "open_total": 60,
-  "closed_total": 219,
+  "closed_total": 220,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
     "generated_at": "2026-12-02T05:34:22Z",
@@ -160,10 +160,6 @@
   },
   "capacity": {
     "time_stops_due": [
-      [
-        "2026-12-09",
-        1
-      ],
       [
         "2026-12-11",
         3
@@ -207,6 +203,10 @@
       [
         "2026-12-28",
         2
+      ],
+      [
+        "2026-12-29",
+        3
       ]
     ],
     "sector_load": {
@@ -226,10 +226,10 @@
         "information technology": 6,
         "consumer staples": 5,
         "health care": 5,
-        "industrials": 5,
+        "consumer discretionary": 4,
         "financials": 4,
+        "industrials": 4,
         "utilities": 4,
-        "consumer discretionary": 3,
         "energy": 3,
         "communication services": 1
       },
@@ -253,10 +253,9 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-08T21:13:58Z",
+      "at": "2026-12-09T15:44:54Z",
       "reasons": {
         "BLKB": "global_cap",
-        "CARG": "global_cap",
         "CMCSA": "global_cap",
         "DSGX": "global_cap",
         "IMMR": "dup_symbol",
@@ -288,8 +287,8 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 74,
-        "avg_r": -0.234
+        "n": 75,
+        "avg_r": -0.24
       }
     },
     "crypto": {
