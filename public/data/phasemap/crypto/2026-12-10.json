@@ -1,0 +1,5613 @@
+{
+  "run_date": "2026-12-10",
+  "ruleset_version": "1.3.1",
+  "universe_size": 201,
+  "as_of": "2026-12-08",
+  "fetched": 142,
+  "results": [
+    {
+      "ticker": "AUTO",
+      "direction": "bearish",
+      "state": "RUNNING",
+      "tier": "A+",
+      "tags": [
+        "FAST_FLIP",
+        "ANCHOR_CONTEXT",
+        "ILLIQUID"
+      ],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 252.6392,
+          "high": 256.7408,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2025-08-19"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 256.7408,
+          "high": 287.0833,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2025-08-19"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 129.0038,
+          "high": 129.0221,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2025-08-19"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 61.5586,
+          "high": 98.8578,
+          "status": "UNTESTED",
+          "created_date": "2025-08-19"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": -80.2294,
+          "high": 36.6739,
+          "status": "RESPECTED",
+          "confluence": 4,
+          "sources": [
+            "fib_ext_10",
+            "quarterly_open",
+            "equal_lows",
+            "box_low"
+          ],
+          "created_date": "2025-08-19"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": -264.4037,
+          "high": -137.4202,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_1618"
+          ],
+          "created_date": "2025-08-19"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.0004,
+        "dist_to_yearly_open_pct": -0.5857,
+        "avg_turnover_20d": 64,
+        "close": 1.37459,
+        "sweep_date": "2025-08-19",
+        "sweep_depth_pct": 0.0162,
+        "displacement_date": "2025-08-19"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Hastra AUTO",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2025-08-19. First draw is the -80.2294–36.67 zone (the 1.0–1.272 extension of the leg + the quarterly open + a shelf of equal lows + the bottom of the range); beyond that, -264.4037–-137.4202 (the 1.618–2.0 extension of the leg). The continuation thesis stays valid while bounces hold below the 129.00–129.02 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close above 287.08. Historically this pattern reached its first target zone within 20 sessions 46% of the time in crypto. Analysis only — not financial advice.",
+      "next": "bounces staying below 129.00–129.02; next objective the -80.2294–36.67 zone (T1)"
+    },
+    {
+      "ticker": "OZO",
+      "direction": "bullish",
+      "state": "RUNNING",
+      "tier": "A+",
+      "tags": [
+        "ANCHOR_CONTEXT"
+      ],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.130104,
+          "high": 0.130165,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-11-11"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.127442,
+          "high": 0.130104,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-11-11"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.199151,
+          "high": 0.201067,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-11-11"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.217814,
+          "high": 0.238535,
+          "status": "UNTESTED",
+          "created_date": "2026-11-11"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.221707,
+          "high": 0.249647,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_10"
+          ],
+          "created_date": "2026-11-11"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.27914,
+          "high": 0.317303,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_1618"
+          ],
+          "created_date": "2026-11-11"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.4352,
+        "dist_to_yearly_open_pct": 0.6012,
+        "avg_turnover_20d": 468447,
+        "close": 0.210262,
+        "sweep_date": "2026-11-11",
+        "sweep_depth_pct": 0.0005,
+        "displacement_date": "2026-11-11"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Ozone Chain",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2026-11-11. First draw is the 0.222–0.250 zone (the 1.0–1.272 extension of the leg); beyond that, 0.279–0.317 (the 1.618–2.0 extension of the leg). The continuation thesis stays valid while pullbacks hold above the 0.199–0.201 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close below 0.127. Historically this pattern reached its first target zone within 20 sessions 46% of the time in crypto. Analysis only — not financial advice.",
+      "next": "pullbacks staying above 0.199–0.201; next objective the 0.222–0.250 zone (T1)"
+    },
+    {
+      "ticker": "PYTH",
+      "direction": "bearish",
+      "state": "RUNNING",
+      "tier": "A+",
+      "tags": [
+        "ANCHOR_CONTEXT"
+      ],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.067767,
+          "high": 0.070102,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-11-11"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.070102,
+          "high": 0.0727221,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-11-11"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.052789,
+          "high": 0.0538924,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-11-14"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.0436477,
+          "high": 0.0487031,
+          "status": "UNTESTED",
+          "created_date": "2026-11-14"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.0446773,
+          "high": 0.0533907,
+          "status": "CONSUMED",
+          "confluence": 2,
+          "sources": [
+            "equal_lows",
+            "fib_ext_10"
+          ],
+          "created_date": "2026-11-14"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.0324833,
+          "high": 0.0421987,
+          "status": "TESTED",
+          "confluence": 3,
+          "sources": [
+            "fib_ext_1618",
+            "box_low",
+            "equal_lows"
+          ],
+          "created_date": "2026-11-14"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1542,
+        "dist_to_yearly_open_pct": -0.2683,
+        "avg_turnover_20d": 17773113,
+        "close": 0.040816,
+        "sweep_date": "2026-11-11",
+        "sweep_depth_pct": 0.0345,
+        "displacement_date": "2026-11-14"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Pyth Network",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2026-11-14. T1 is already consumed; the next draw is the 0.0325–0.0422 zone (the 1.618–2.0 extension of the leg + the bottom of the range + a shelf of equal lows). The continuation thesis stays valid while bounces hold below the 0.0528–0.0539 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close above 0.0727. Analysis only — not financial advice.",
+      "next": "bounces staying below 0.0528–0.0539; next objective the 0.0325–0.0422 zone (T2)"
+    },
+    {
+      "ticker": "AXS",
+      "direction": "bearish",
+      "state": "RUNNING",
+      "tier": "A",
+      "tags": [
+        "FAST_FLIP"
+      ],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.658599,
+          "high": 0.662917,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-01"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.662917,
+          "high": 0.682229,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-12-01"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.557651,
+          "high": 0.567581,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.50207,
+          "high": 0.532808,
+          "status": "UNTESTED",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.411801,
+          "high": 0.483109,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_10"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.273724,
+          "high": 0.365895,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_1618"
+          ],
+          "created_date": "2026-12-04"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3274,
+        "dist_to_yearly_open_pct": -0.3512,
+        "avg_turnover_20d": 14091959,
+        "close": 0.521318,
+        "sweep_date": "2026-12-01",
+        "sweep_depth_pct": 0.0066,
+        "displacement_date": "2026-12-04"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Axie Infinity",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2026-12-04. First draw is the 0.412–0.483 zone (the 1.0–1.272 extension of the leg); beyond that, 0.274–0.366 (the 1.618–2.0 extension of the leg). The continuation thesis stays valid while bounces hold below the 0.558–0.568 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close above 0.682. Historically this pattern reached its first target zone within 20 sessions 46% of the time in crypto. Analysis only — not financial advice.",
+      "next": "bounces staying below 0.558–0.568; next objective the 0.412–0.483 zone (T1)"
+    },
+    {
+      "ticker": "BDX",
+      "direction": "bullish",
+      "state": "RUNNING",
+      "tier": "A",
+      "tags": [],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.052193,
+          "high": 0.06011,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-11-28"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0499457,
+          "high": 0.052193,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-11-28"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.0622953,
+          "high": 0.063831,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.0665776,
+          "high": 0.0699759,
+          "status": "UNTESTED",
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.0723995,
+          "high": 0.0848968,
+          "status": "RESPECTED",
+          "confluence": 4,
+          "sources": [
+            "quarterly_open",
+            "fib_ext_10",
+            "equal_highs",
+            "box_high"
+          ],
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.0859341,
+          "high": 0.0991095,
+          "status": "UNTESTED",
+          "confluence": 4,
+          "sources": [
+            "fib_ext_1618",
+            "equal_highs",
+            "yearly_open",
+            "prior_yearly_close"
+          ],
+          "created_date": "2026-12-03"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2494,
+        "dist_to_yearly_open_pct": -0.2776,
+        "avg_turnover_20d": 7618383,
+        "close": 0.069665,
+        "sweep_date": "2026-11-28",
+        "sweep_depth_pct": 0.1317,
+        "displacement_date": "2026-12-03"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Beldex",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2026-12-03. First draw is the 0.0724–0.0849 zone (the quarterly open + the 1.0–1.272 extension of the leg + a shelf of equal highs + the top of the range); beyond that, 0.0859–0.0991 (the 1.618–2.0 extension of the leg + a shelf of equal highs + the yearly open + the prior yearly close). The continuation thesis stays valid while pullbacks hold above the 0.0623–0.0638 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close below 0.0499. Historically this pattern reached its first target zone within 20 sessions 46% of the time in crypto. Analysis only — not financial advice.",
+      "next": "pullbacks staying above 0.0623–0.0638; next objective the 0.0724–0.0849 zone (T1)"
+    },
+    {
+      "ticker": "DOGE",
+      "direction": "bearish",
+      "state": "RUNNING",
+      "tier": "A",
+      "tags": [
+        "FAST_FLIP"
+      ],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.058983,
+          "high": 0.060643,
+          "status": "RESPECTED",
+          "confluence": 2,
+          "sources": [
+            "sweep_wick",
+            "monthly_open"
+          ],
+          "created_date": "2026-12-01"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.060643,
+          "high": 0.0623143,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-12-01"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.0512315,
+          "high": 0.052162,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.0462622,
+          "high": 0.0490104,
+          "status": "UNTESTED",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.0397156,
+          "high": 0.045791,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_10"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.0282511,
+          "high": 0.0360587,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_1618"
+          ],
+          "created_date": "2026-12-04"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3565,
+        "dist_to_yearly_open_pct": -0.5862,
+        "avg_turnover_20d": 641739220,
+        "close": 0.04853,
+        "sweep_date": "2026-12-01",
+        "sweep_depth_pct": 0.0281,
+        "displacement_date": "2026-12-04"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Dogecoin",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2026-12-04. First draw is the 0.0397–0.0458 zone (the 1.0–1.272 extension of the leg); beyond that, 0.0283–0.0361 (the 1.618–2.0 extension of the leg). The continuation thesis stays valid while bounces hold below the 0.0512–0.0522 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close above 0.0623. Historically this pattern reached its first target zone within 20 sessions 46% of the time in crypto. Analysis only — not financial advice.",
+      "next": "bounces staying below 0.0512–0.0522; next objective the 0.0397–0.0458 zone (T1)"
+    },
+    {
+      "ticker": "KAS",
+      "direction": "bullish",
+      "state": "RUNNING",
+      "tier": "A",
+      "tags": [],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.019769,
+          "high": 0.020727,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.018967,
+          "high": 0.019769,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.0240087,
+          "high": 0.0244845,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.0255974,
+          "high": 0.0269743,
+          "status": "UNTESTED",
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.0260078,
+          "high": 0.0286867,
+          "status": "TESTED",
+          "confluence": 2,
+          "sources": [
+            "fib_ext_10",
+            "equal_highs"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.0287678,
+          "high": 0.0335432,
+          "status": "RESPECTED",
+          "confluence": 4,
+          "sources": [
+            "equal_highs",
+            "fib_ext_1618",
+            "prior_high",
+            "box_high"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t3",
+          "type": "TARGET",
+          "low": 0.0369948,
+          "high": 0.0378712,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "equal_highs"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t4",
+          "type": "TARGET",
+          "low": 0.0388378,
+          "high": 0.0398262,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "equal_highs"
+          ],
+          "created_date": "2026-12-06"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2628,
+        "dist_to_yearly_open_pct": -0.3773,
+        "avg_turnover_20d": 10389100,
+        "close": 0.026722,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0462,
+        "displacement_date": "2026-12-06"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Kaspa",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2026-12-06. First draw is the 0.0260–0.0287 zone (the 1.0–1.272 extension of the leg + a shelf of equal highs); beyond that, 0.0288–0.0335 (a shelf of equal highs + the 1.618–2.0 extension of the leg + a prior swing high + the top of the range). The continuation thesis stays valid while pullbacks hold above the 0.0240–0.0245 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close below 0.0190. Historically this pattern reached its first target zone within 20 sessions 46% of the time in crypto. Analysis only — not financial advice.",
+      "next": "pullbacks staying above 0.0240–0.0245; next objective the 0.0260–0.0287 zone (T1)"
+    },
+    {
+      "ticker": "MX",
+      "direction": "bullish",
+      "state": "RUNNING",
+      "tier": "A",
+      "tags": [],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 1.39755,
+          "high": 1.4025,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 1.39044,
+          "high": 1.39755,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 1.41333,
+          "high": 1.4169,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 1.42146,
+          "high": 1.42711,
+          "status": "UNTESTED",
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 1.42035,
+          "high": 1.43462,
+          "status": "TESTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_10"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 1.43663,
+          "high": 1.45381,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_1618"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t3",
+          "type": "TARGET",
+          "low": 1.60293,
+          "high": 1.61004,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "prior_high"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t4",
+          "type": "TARGET",
+          "low": 1.61488,
+          "high": 1.62199,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "prior_high"
+          ],
+          "created_date": "2026-12-06"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2052,
+        "dist_to_yearly_open_pct": -0.2979,
+        "avg_turnover_20d": 6335444,
+        "close": 1.4283,
+        "sweep_date": "2026-12-06",
+        "sweep_depth_pct": 0.0035,
+        "displacement_date": "2026-12-06"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "MX",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2026-12-06. First draw is the 1.420–1.435 zone (the 1.0–1.272 extension of the leg); beyond that, 1.437–1.454 (the 1.618–2.0 extension of the leg). The continuation thesis stays valid while pullbacks hold above the 1.413–1.417 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close below 1.390. Historically this pattern reached its first target zone within 20 sessions 46% of the time in crypto. Analysis only — not financial advice.",
+      "next": "pullbacks staying above 1.413–1.417; next objective the 1.420–1.435 zone (T1)"
+    },
+    {
+      "ticker": "RAY",
+      "direction": "bullish",
+      "state": "RUNNING",
+      "tier": "A",
+      "tags": [],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.993846,
+          "high": 1.00792,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.939629,
+          "high": 0.993846,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 1.11185,
+          "high": 1.14046,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 1.17506,
+          "high": 1.21787,
+          "status": "UNTESTED",
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 1.25777,
+          "high": 1.60958,
+          "status": "UNTESTED",
+          "confluence": 3,
+          "sources": [
+            "fib_ext_10",
+            "equal_highs",
+            "fib_ext_1618"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 1.70566,
+          "high": 1.76425,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "prior_high"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t3",
+          "type": "TARGET",
+          "low": 1.83065,
+          "high": 2.00161,
+          "status": "UNTESTED",
+          "confluence": 2,
+          "sources": [
+            "equal_highs",
+            "quarterly_open"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t4",
+          "type": "TARGET",
+          "low": 2.05121,
+          "high": 2.1098,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "prior_high"
+          ],
+          "created_date": "2026-12-06"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3227,
+        "dist_to_yearly_open_pct": 0.3476,
+        "avg_turnover_20d": 27420240,
+        "close": 1.19246,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.014,
+        "displacement_date": "2026-12-06"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Raydium",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2026-12-06. First draw is the 1.258–1.610 zone (the 1.0–1.272 extension of the leg + a shelf of equal highs + the 1.618–2.0 extension of the leg); beyond that, 1.706–1.764 (a prior swing high). The continuation thesis stays valid while pullbacks hold above the 1.112–1.140 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close below 0.940. Historically this pattern reached its first target zone within 20 sessions 46% of the time in crypto. Analysis only — not financial advice.",
+      "next": "pullbacks staying above 1.112–1.140; next objective the 1.258–1.610 zone (T1)"
+    },
+    {
+      "ticker": "STRK",
+      "direction": "bullish",
+      "state": "RUNNING",
+      "tier": "A",
+      "tags": [
+        "ANCHOR_CONTEXT",
+        "ILLIQUID"
+      ],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.024301,
+          "high": 0.024736,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0224902,
+          "high": 0.024301,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.0455944,
+          "high": 0.0473655,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.0528087,
+          "high": 0.0595436,
+          "status": "UNTESTED",
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.0618044,
+          "high": 0.0748716,
+          "status": "RESPECTED",
+          "confluence": 2,
+          "sources": [
+            "fib_ext_10",
+            "prior_high"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.0857612,
+          "high": 0.103093,
+          "status": "UNTESTED",
+          "confluence": 2,
+          "sources": [
+            "fib_ext_1618",
+            "prior_high"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "t3",
+          "type": "TARGET",
+          "low": 0.12333,
+          "high": 0.125854,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "prior_high"
+          ],
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.4648,
+        "dist_to_yearly_open_pct": 5.8615,
+        "avg_turnover_20d": 0,
+        "close": 0.048991,
+        "sweep_date": "2026-12-03",
+        "sweep_depth_pct": 0.0176,
+        "displacement_date": "2026-12-05"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Starknet",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2026-12-05. First draw is the 0.0618–0.0749 zone (the 1.0–1.272 extension of the leg + a prior swing high); beyond that, 0.0858–0.103 (the 1.618–2.0 extension of the leg + a prior swing high). The continuation thesis stays valid while pullbacks hold above the 0.0456–0.0474 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close below 0.0225. Historically this pattern reached its first target zone within 20 sessions 46% of the time in crypto. Analysis only — not financial advice.",
+      "next": "pullbacks staying above 0.0456–0.0474; next objective the 0.0618–0.0749 zone (T1)"
+    },
+    {
+      "ticker": "TRX",
+      "direction": "bearish",
+      "state": "RUNNING",
+      "tier": "A",
+      "tags": [
+        "ANCHOR_CONTEXT"
+      ],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.336748,
+          "high": 0.361556,
+          "status": "UNTESTED",
+          "confluence": 3,
+          "sources": [
+            "sweep_wick",
+            "quarterly_open",
+            "monthly_open"
+          ],
+          "created_date": "2026-10-30"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.361556,
+          "high": 0.364833,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-10-30"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.307932,
+          "high": 0.309638,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-10-31"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.279619,
+          "high": 0.295277,
+          "status": "UNTESTED",
+          "created_date": "2026-10-31"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.280531,
+          "high": 0.303614,
+          "status": "CONSUMED",
+          "confluence": 3,
+          "sources": [
+            "yearly_open",
+            "prior_yearly_close",
+            "fib_ext_10"
+          ],
+          "created_date": "2026-10-31"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.240062,
+          "high": 0.26665,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_1618"
+          ],
+          "created_date": "2026-10-31"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1382,
+        "dist_to_yearly_open_pct": -0.0533,
+        "avg_turnover_20d": 420598085,
+        "close": 0.269131,
+        "sweep_date": "2026-10-30",
+        "sweep_depth_pct": 0.0737,
+        "displacement_date": "2026-10-31"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "TRON",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2026-10-31. T1 is already consumed; the next draw is the 0.240–0.267 zone (the 1.618–2.0 extension of the leg). The continuation thesis stays valid while bounces hold below the 0.308–0.310 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close above 0.365. Analysis only — not financial advice.",
+      "next": "bounces staying below 0.308–0.310; next objective the 0.240–0.267 zone (T2)"
+    },
+    {
+      "ticker": "YZY",
+      "direction": "bearish",
+      "state": "RUNNING",
+      "tier": "A",
+      "tags": [
+        "ANCHOR_CONTEXT",
+        "ILLIQUID"
+      ],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.435433,
+          "high": 0.43969,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-11-27"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.43969,
+          "high": 0.448745,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-11-27"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.359197,
+          "high": 0.366417,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-11-29"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.316697,
+          "high": 0.340201,
+          "status": "UNTESTED",
+          "created_date": "2026-11-29"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.309908,
+          "high": 0.369457,
+          "status": "CONSUMED",
+          "confluence": 3,
+          "sources": [
+            "fib_ext_10",
+            "yearly_open",
+            "prior_yearly_close"
+          ],
+          "created_date": "2026-11-29"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.239023,
+          "high": 0.300097,
+          "status": "RESPECTED",
+          "confluence": 4,
+          "sources": [
+            "fib_ext_1618",
+            "quarterly_open",
+            "box_low",
+            "equal_lows"
+          ],
+          "created_date": "2026-11-29"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.0662,
+        "dist_to_yearly_open_pct": -0.1908,
+        "avg_turnover_20d": 2426,
+        "close": 0.28936,
+        "sweep_date": "2026-11-27",
+        "sweep_depth_pct": 0.0098,
+        "displacement_date": "2026-11-29"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "YZY",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2026-11-29. T1 is already consumed; the next draw is the 0.239–0.300 zone (the 1.618–2.0 extension of the leg + the quarterly open + the bottom of the range + a shelf of equal lows). The continuation thesis stays valid while bounces hold below the 0.359–0.366 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close above 0.449. Analysis only — not financial advice.",
+      "next": "bounces staying below 0.359–0.366; next objective the 0.239–0.300 zone (T2)"
+    },
+    {
+      "ticker": "ENA",
+      "direction": "bullish",
+      "state": "DISPLACED",
+      "tier": "A",
+      "tags": [],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.080256,
+          "high": 0.08059,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0756325,
+          "high": 0.080256,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.0935218,
+          "high": 0.0959955,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-12-08"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.09971,
+          "high": 0.104306,
+          "status": "UNTESTED",
+          "created_date": "2026-12-08"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.10825,
+          "high": 0.122771,
+          "status": "UNTESTED",
+          "confluence": 2,
+          "sources": [
+            "equal_highs",
+            "fib_ext_10"
+          ],
+          "created_date": "2026-12-08"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.128715,
+          "high": 0.145688,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_1618"
+          ],
+          "created_date": "2026-12-08"
+        },
+        {
+          "id": "t3",
+          "type": "TARGET",
+          "low": 0.17718,
+          "high": 0.182707,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "equal_highs"
+          ],
+          "created_date": "2026-12-08"
+        },
+        {
+          "id": "t4",
+          "type": "TARGET",
+          "low": 0.185812,
+          "high": 0.191735,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "equal_highs"
+          ],
+          "created_date": "2026-12-08"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.0679,
+        "dist_to_yearly_open_pct": -0.451,
+        "avg_turnover_20d": 308444779,
+        "close": 0.109597,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0041,
+        "displacement_date": "2026-12-08"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Ethena",
+      "sector": "Crypto",
+      "narration": "ENA printed a displacement candle on its latest session, 2026-12-08 — oversized range with a close near its high — after sweeping the 0.0803–0.0806 lows. First draw is the 0.108–0.123 zone (a shelf of equal highs + the 1.0–1.272 extension of the leg); beyond that, 0.129–0.146 (the 1.618–2.0 extension of the leg). The continuation thesis stays valid while pullbacks hold above the 0.0935–0.0960 area; structural invalidation only on a daily close below 0.0756. Historically this pattern reached its first target zone within 20 sessions 46% of the time in crypto. Analysis only — not financial advice.",
+      "next": "shallow pullbacks holding above the 0.0935–0.0960 area, drawing toward the 0.108–0.123 zone (T1)"
+    },
+    {
+      "ticker": "SHFL",
+      "direction": "bearish",
+      "state": "RUNNING",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "EXPANSION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.345315,
+          "high": 0.349762,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.349762,
+          "high": 0.356595,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.309961,
+          "high": 0.313844,
+          "status": "UNTESTED",
+          "rule": "touch",
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.288947,
+          "high": 0.300569,
+          "status": "UNTESTED",
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.252353,
+          "high": 0.307276,
+          "status": "TESTED",
+          "confluence": 7,
+          "sources": [
+            "fib_ext_1618",
+            "yearly_open",
+            "prior_yearly_close",
+            "box_low",
+            "prior_low",
+            "equal_lows",
+            "fib_ext_10"
+          ],
+          "created_date": "2026-12-03"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2266,
+        "dist_to_yearly_open_pct": 0.0634,
+        "avg_turnover_20d": 592226,
+        "close": 0.288202,
+        "sweep_date": "2026-12-03",
+        "sweep_depth_pct": 0.0129,
+        "displacement_date": "2026-12-03"
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Shuffle",
+      "sector": "Crypto",
+      "narration": "Displacement confirmed on 2026-12-03. First draw is the 0.252–0.307 zone (the 1.618–2.0 extension of the leg + the yearly open + the prior yearly close + the bottom of the range + a prior swing low + a shelf of equal lows + the 1.0–1.272 extension of the leg). The continuation thesis stays valid while bounces hold below the 0.310–0.314 area — one touch of that zone and this becomes a rotation candidate instead. Structural invalidation only on a daily close above 0.357. Analysis only — not financial advice.",
+      "next": "bounces staying below 0.310–0.314; next objective the 0.252–0.307 zone (T1)"
+    },
+    {
+      "ticker": "AAVE",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 71.4204,
+          "high": 73.4888,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 67.9175,
+          "high": 71.4204,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2487,
+        "dist_to_yearly_open_pct": -0.3938,
+        "avg_turnover_20d": 212501707,
+        "close": 88.5681,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0281,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Aave",
+      "sector": "Crypto",
+      "narration": "AAVE ran the 71.42–73.49 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "ADA",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.113738,
+          "high": 0.115708,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.109247,
+          "high": 0.113738,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2479,
+        "dist_to_yearly_open_pct": -0.6167,
+        "avg_turnover_20d": 293245439,
+        "close": 0.127564,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.017,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Cardano",
+      "sector": "Crypto",
+      "narration": "ADA ran the 0.114–0.116 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "AKT",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.357819,
+          "high": 0.374042,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.339217,
+          "high": 0.357819,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3005,
+        "dist_to_yearly_open_pct": 0.183,
+        "avg_turnover_20d": 3386914,
+        "close": 0.418503,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0434,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Akash Network",
+      "sector": "Crypto",
+      "narration": "AKT ran the 0.358–0.374 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "ALGO",
+      "direction": "bearish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.135535,
+          "high": 0.139944,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.139944,
+          "high": 0.14453,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-12-06"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.0119,
+        "dist_to_yearly_open_pct": -0.1184,
+        "avg_turnover_20d": 128540455,
+        "close": 0.097217,
+        "sweep_date": "2026-12-06",
+        "sweep_depth_pct": 0.0325,
+        "bars_remaining": 3
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Algorand",
+      "sector": "Crypto",
+      "narration": "ALGO ran the 0.136–0.140 highs on 2026-12-06 and closed back inside the range. The trap has been sprung. The market now has 3 sessions to prove it with a displacement candle — range at least 1.75× normal, small upper wick, close near its low. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small upper wick, close near its low — within 3 sessions, or the setup expires"
+    },
+    {
+      "ticker": "AR",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 1.67575,
+          "high": 1.73466,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 1.58653,
+          "high": 1.67575,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2148,
+        "dist_to_yearly_open_pct": -0.4482,
+        "avg_turnover_20d": 8976860,
+        "close": 1.89198,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.034,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Arweave",
+      "sector": "Crypto",
+      "narration": "AR ran the 1.676–1.735 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "AUTO",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [
+        "ILLIQUID"
+      ],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 1.26678,
+          "high": 1.28437,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 1.23332,
+          "high": 1.26678,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3223,
+        "dist_to_yearly_open_pct": -0.5857,
+        "avg_turnover_20d": 64,
+        "close": 1.37459,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0137,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Hastra AUTO",
+      "sector": "Crypto",
+      "narration": "AUTO ran the 1.267–1.284 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "AVAX",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 5.04378,
+          "high": 5.11744,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 4.84037,
+          "high": 5.04378,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1954,
+        "dist_to_yearly_open_pct": -0.5382,
+        "avg_turnover_20d": 252899265,
+        "close": 5.68186,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0144,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Avalanche",
+      "sector": "Crypto",
+      "narration": "AVAX ran the 5.04–5.12 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "AXS",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.452384,
+          "high": 0.47325,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.432616,
+          "high": 0.452384,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1664,
+        "dist_to_yearly_open_pct": -0.3512,
+        "avg_turnover_20d": 14091959,
+        "close": 0.521318,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0441,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Axie Infinity",
+      "sector": "Crypto",
+      "narration": "AXS ran the 0.452–0.473 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "BAT",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.055359,
+          "high": 0.057,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0523066,
+          "high": 0.055359,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.7761,
+        "dist_to_yearly_open_pct": -0.721,
+        "avg_turnover_20d": 9527362,
+        "close": 0.057585,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0288,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Basic Attention",
+      "sector": "Crypto",
+      "narration": "BAT ran the 0.0554–0.0570 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "BNB",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 407.5902,
+          "high": 416.6255,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 392.9523,
+          "high": 407.5902,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3632,
+        "dist_to_yearly_open_pct": -0.4833,
+        "avg_turnover_20d": 1187611214,
+        "close": 446.0193,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0217,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "BNB",
+      "sector": "Crypto",
+      "narration": "BNB ran the 407.59–416.63 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "BORG",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.09627,
+          "high": 0.099558,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0921476,
+          "high": 0.09627,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2177,
+        "dist_to_yearly_open_pct": -0.5164,
+        "avg_turnover_20d": 266832,
+        "close": 0.117467,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.033,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "SwissBorg",
+      "sector": "Crypto",
+      "narration": "BORG ran the 0.0963–0.0996 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "BSV",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 13.4298,
+          "high": 13.7285,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-07"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 13.0807,
+          "high": 13.4298,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-07"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2453,
+        "dist_to_yearly_open_pct": -0.0975,
+        "avg_turnover_20d": 13193279,
+        "close": 15.6204,
+        "sweep_date": "2026-12-07",
+        "sweep_depth_pct": 0.0218,
+        "bars_remaining": 4
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Bitcoin SV",
+      "sector": "Crypto",
+      "narration": "BSV ran the 13.43–13.73 lows on 2026-12-07 and closed back inside the range. The trap has been sprung. The market now has 4 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 4 sessions, or the setup expires"
+    },
+    {
+      "ticker": "BTC",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 40863.9297,
+          "high": 41949.0352,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 39020.3818,
+          "high": 40863.9297,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1811,
+        "dist_to_yearly_open_pct": -0.4595,
+        "avg_turnover_20d": 45168751424,
+        "close": 47297.5195,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0259,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Bitcoin",
+      "sector": "Crypto",
+      "narration": "BTC ran the 40863.93–41949.04 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "BTSE",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 1.04906,
+          "high": 1.05745,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 1.02952,
+          "high": 1.04906,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.0289,
+        "dist_to_yearly_open_pct": -0.2235,
+        "avg_turnover_20d": 419239,
+        "close": 1.24265,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0079,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "BTSE Token",
+      "sector": "Crypto",
+      "narration": "BTSE ran the 1.049–1.057 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "CAKE",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 1.18448,
+          "high": 1.18719,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 1.13862,
+          "high": 1.18448,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2987,
+        "dist_to_yearly_open_pct": -0.2998,
+        "avg_turnover_20d": 25020233,
+        "close": 1.319,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0023,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "PancakeSwap",
+      "sector": "Crypto",
+      "narration": "CAKE ran the 1.184–1.187 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "CRO",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.029656,
+          "high": 0.03097,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0285004,
+          "high": 0.029656,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1448,
+        "dist_to_yearly_open_pct": -0.6165,
+        "avg_turnover_20d": 5693341,
+        "close": 0.034755,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0424,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Cronos",
+      "sector": "Crypto",
+      "narration": "CRO ran the 0.0297–0.0310 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "CRV",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.119519,
+          "high": 0.121901,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.112634,
+          "high": 0.119519,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.4053,
+        "dist_to_yearly_open_pct": -0.6408,
+        "avg_turnover_20d": 32907192,
+        "close": 0.12887,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0195,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Curve DAO",
+      "sector": "Crypto",
+      "narration": "CRV ran the 0.120–0.122 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "DASH",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 25.6987,
+          "high": 27.2183,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 24.4383,
+          "high": 25.6987,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3717,
+        "dist_to_yearly_open_pct": -0.3066,
+        "avg_turnover_20d": 46494130,
+        "close": 28.846,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0558,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Dash",
+      "sector": "Crypto",
+      "narration": "DASH ran the 25.70–27.22 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "DCR",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 8.58787,
+          "high": 8.90754,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 8.37046,
+          "high": 8.58787,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1443,
+        "dist_to_yearly_open_pct": -0.4326,
+        "avg_turnover_20d": 583595,
+        "close": 9.47831,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0359,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Decred",
+      "sector": "Crypto",
+      "narration": "DCR ran the 8.59–8.91 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "DOT",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.463363,
+          "high": 0.485527,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.440707,
+          "high": 0.463363,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2326,
+        "dist_to_yearly_open_pct": -0.7065,
+        "avg_turnover_20d": 82645226,
+        "close": 0.525097,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0456,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Polkadot",
+      "sector": "Crypto",
+      "narration": "DOT ran the 0.463–0.486 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "ENS",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 2.50856,
+          "high": 2.62085,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 2.3971,
+          "high": 2.50856,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2359,
+        "dist_to_yearly_open_pct": -0.6996,
+        "avg_turnover_20d": 11586159,
+        "close": 2.83563,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0428,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Ethereum Name Service",
+      "sector": "Crypto",
+      "narration": "ENS ran the 2.51–2.62 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "ETC",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 3.99852,
+          "high": 4.29935,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 3.83435,
+          "high": 3.99852,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2261,
+        "dist_to_yearly_open_pct": -0.5935,
+        "avg_turnover_20d": 29546604,
+        "close": 4.65878,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.07,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Ethereum Classic",
+      "sector": "Crypto",
+      "narration": "ETC ran the 4.00–4.30 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "FET",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.089185,
+          "high": 0.092603,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0843902,
+          "high": 0.089185,
+          "status": "TESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 1.0926,
+        "dist_to_yearly_open_pct": -0.556,
+        "avg_turnover_20d": 155286740,
+        "close": 0.088174,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0369,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Artificial Superintelligence Alliance",
+      "sector": "Crypto",
+      "narration": "FET ran the 0.0892–0.0926 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "FIL",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.371793,
+          "high": 0.373706,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.350519,
+          "high": 0.371793,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.612,
+        "dist_to_yearly_open_pct": -0.6972,
+        "avg_turnover_20d": 78442226,
+        "close": 0.392236,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0051,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Filecoin",
+      "sector": "Crypto",
+      "narration": "FIL ran the 0.372–0.374 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "FLUID",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.951452,
+          "high": 0.956339,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.887108,
+          "high": 0.951452,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-06"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1522,
+        "dist_to_yearly_open_pct": -0.5722,
+        "avg_turnover_20d": 1786988,
+        "close": 1.11936,
+        "sweep_date": "2026-12-06",
+        "sweep_depth_pct": 0.0051,
+        "bars_remaining": 3
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Fluid",
+      "sector": "Crypto",
+      "narration": "FLUID ran the 0.951–0.956 lows on 2026-12-06 and closed back inside the range. The trap has been sprung. The market now has 3 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 3 sessions, or the setup expires"
+    },
+    {
+      "ticker": "GEOD",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.172524,
+          "high": 0.173122,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.162754,
+          "high": 0.172524,
+          "status": "RESPECTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-04"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.6632,
+        "dist_to_yearly_open_pct": 0.2502,
+        "avg_turnover_20d": 3956039,
+        "close": 0.178009,
+        "sweep_date": "2026-12-04",
+        "sweep_depth_pct": 0.0035,
+        "bars_remaining": 1
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Geodnet",
+      "sector": "Crypto",
+      "narration": "GEOD ran the 0.173–0.173 lows on 2026-12-04 and closed back inside the range. The trap has been sprung. The market now has 1 session to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 1 session, or the setup expires"
+    },
+    {
+      "ticker": "ICP",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 1.38401,
+          "high": 1.47011,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 1.30201,
+          "high": 1.38401,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3917,
+        "dist_to_yearly_open_pct": -0.4482,
+        "avg_turnover_20d": 45798290,
+        "close": 1.56622,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0586,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Internet Computer",
+      "sector": "Crypto",
+      "narration": "ICP ran the 1.384–1.470 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "IOTA",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.02301,
+          "high": 0.023761,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.021896,
+          "high": 0.02301,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.5204,
+        "dist_to_yearly_open_pct": -0.6759,
+        "avg_turnover_20d": 6498934,
+        "close": 0.026171,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0316,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "IOTA",
+      "sector": "Crypto",
+      "narration": "IOTA ran the 0.0230–0.0238 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "JST",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.133042,
+          "high": 0.135049,
+          "status": "UNTESTED",
+          "confluence": 2,
+          "sources": [
+            "sweep_wick",
+            "quarterly_open"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.129462,
+          "high": 0.133042,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.064,
+        "dist_to_yearly_open_pct": 2.5235,
+        "avg_turnover_20d": 34187517,
+        "close": 0.147141,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0149,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "JUST",
+      "sector": "Crypto",
+      "narration": "JST ran the 0.133–0.135 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "JTO",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.14775,
+          "high": 0.152403,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.137728,
+          "high": 0.14775,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.6374,
+        "dist_to_yearly_open_pct": -0.6035,
+        "avg_turnover_20d": 17941084,
+        "close": 0.154914,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0305,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Jito",
+      "sector": "Crypto",
+      "narration": "JTO ran the 0.148–0.152 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "KAG",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 39.2803,
+          "high": 42.4806,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-08"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 37.1229,
+          "high": 39.2803,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-08"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.031,
+        "dist_to_yearly_open_pct": -0.3921,
+        "avg_turnover_20d": 372193,
+        "close": 45.3311,
+        "sweep_date": "2026-12-08",
+        "sweep_depth_pct": 0.0753,
+        "bars_remaining": 5
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Kinesis Silver",
+      "sector": "Crypto",
+      "narration": "KAG ran the 39.28–42.48 lows on 2026-12-08 and closed back inside the range. The trap has been sprung. The market now has 5 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 5 sessions, or the setup expires"
+    },
+    {
+      "ticker": "KAS",
+      "direction": "bearish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.026876,
+          "high": 0.027937,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-07"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.027937,
+          "high": 0.0288407,
+          "status": "RESPECTED",
+          "rule": "close_above_high",
+          "created_date": "2026-12-07"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.5217,
+        "dist_to_yearly_open_pct": -0.3773,
+        "avg_turnover_20d": 10389100,
+        "close": 0.026722,
+        "sweep_date": "2026-12-07",
+        "sweep_depth_pct": 0.0395,
+        "bars_remaining": 4
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Kaspa",
+      "sector": "Crypto",
+      "narration": "KAS ran the 0.0269–0.0279 highs on 2026-12-07 and closed back inside the range. The trap has been sprung. The market now has 4 sessions to prove it with a displacement candle — range at least 1.75× normal, small upper wick, close near its low. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small upper wick, close near its low — within 4 sessions, or the setup expires"
+    },
+    {
+      "ticker": "KITE",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.08799,
+          "high": 0.092243,
+          "status": "RESPECTED",
+          "confluence": 3,
+          "sources": [
+            "sweep_wick",
+            "yearly_open",
+            "prior_yearly_close"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.083023,
+          "high": 0.08799,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1216,
+        "dist_to_yearly_open_pct": 0.101,
+        "avg_turnover_20d": 19660678,
+        "close": 0.09864,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0461,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Kite",
+      "sector": "Crypto",
+      "narration": "KITE ran the 0.0880–0.0922 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "KMNO",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.018503,
+          "high": 0.018528,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-07"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0177882,
+          "high": 0.018503,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-07"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.5128,
+        "dist_to_yearly_open_pct": -0.6628,
+        "avg_turnover_20d": 6646963,
+        "close": 0.019038,
+        "sweep_date": "2026-12-07",
+        "sweep_depth_pct": 0.0013,
+        "bars_remaining": 4
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Kamino",
+      "sector": "Crypto",
+      "narration": "KMNO ran the 0.0185–0.0185 lows on 2026-12-07 and closed back inside the range. The trap has been sprung. The market now has 4 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 4 sessions, or the setup expires"
+    },
+    {
+      "ticker": "LDO",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.169407,
+          "high": 0.175241,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.160911,
+          "high": 0.169407,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3896,
+        "dist_to_yearly_open_pct": -0.6665,
+        "avg_turnover_20d": 40072168,
+        "close": 0.192143,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0333,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Lido DAO",
+      "sector": "Crypto",
+      "narration": "LDO ran the 0.169–0.175 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "LEO",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 8.60888,
+          "high": 8.62995,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 8.51974,
+          "high": 8.60888,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2763,
+        "dist_to_yearly_open_pct": -0.0537,
+        "avg_turnover_20d": 953416,
+        "close": 9.09242,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0024,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "LEO Token",
+      "sector": "Crypto",
+      "narration": "LEO ran the 8.61–8.63 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "LINK",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 6.91838,
+          "high": 7.1055,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 6.64805,
+          "high": 6.91838,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.5768,
+        "dist_to_yearly_open_pct": -0.4036,
+        "avg_turnover_20d": 330880093,
+        "close": 7.26886,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0263,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Chainlink",
+      "sector": "Crypto",
+      "narration": "LINK ran the 6.92–7.11 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "MANA",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.043445,
+          "high": 0.044631,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0418788,
+          "high": 0.043445,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2476,
+        "dist_to_yearly_open_pct": -0.5827,
+        "avg_turnover_20d": 8997416,
+        "close": 0.050627,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0266,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Decentraland",
+      "sector": "Crypto",
+      "narration": "MANA ran the 0.0434–0.0446 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "MET",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [
+        "ILLIQUID"
+      ],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.271587,
+          "high": 0.281484,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.264542,
+          "high": 0.271587,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1652,
+        "dist_to_yearly_open_pct": -0.3786,
+        "avg_turnover_20d": 605,
+        "close": 0.296002,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0352,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Meteora",
+      "sector": "Crypto",
+      "narration": "MET ran the 0.272–0.281 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "NEAR",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 2.52238,
+          "high": 2.57103,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 2.36949,
+          "high": 2.52238,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1951,
+        "dist_to_yearly_open_pct": 0.9407,
+        "avg_turnover_20d": 743581290,
+        "close": 2.93451,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0189,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "NEAR Protocol",
+      "sector": "Crypto",
+      "narration": "NEAR ran the 2.52–2.57 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "NEO",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 1.15446,
+          "high": 1.15833,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 1.10792,
+          "high": 1.15446,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1342,
+        "dist_to_yearly_open_pct": -0.6057,
+        "avg_turnover_20d": 4664182,
+        "close": 1.38202,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0033,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "NEO",
+      "sector": "Crypto",
+      "narration": "NEO ran the 1.154–1.158 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "NEXO",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.437184,
+          "high": 0.461254,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.418717,
+          "high": 0.437184,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2453,
+        "dist_to_yearly_open_pct": -0.4097,
+        "avg_turnover_20d": 7686122,
+        "close": 0.521148,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0522,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "NEXO",
+      "sector": "Crypto",
+      "narration": "NEXO ran the 0.437–0.461 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "ONDO",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.205126,
+          "high": 0.212886,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.194909,
+          "high": 0.205126,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.4079,
+        "dist_to_yearly_open_pct": -0.3735,
+        "avg_turnover_20d": 105774665,
+        "close": 0.224674,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0365,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Ondo",
+      "sector": "Crypto",
+      "narration": "ONDO ran the 0.205–0.213 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "OP",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.055518,
+          "high": 0.0599,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0527494,
+          "high": 0.055518,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.309,
+        "dist_to_yearly_open_pct": -0.7616,
+        "avg_turnover_20d": 39085009,
+        "close": 0.063809,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0732,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Optimism",
+      "sector": "Crypto",
+      "narration": "OP ran the 0.0555–0.0599 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "PENDLE",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.867077,
+          "high": 0.905495,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.821383,
+          "high": 0.867077,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.353,
+        "dist_to_yearly_open_pct": -0.4927,
+        "avg_turnover_20d": 31596927,
+        "close": 0.954757,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0424,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Pendle",
+      "sector": "Crypto",
+      "narration": "PENDLE ran the 0.867–0.905 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "PIEVERSE",
+      "direction": "bearish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 4.30377,
+          "high": 4.40128,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-08"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 4.40128,
+          "high": 4.80431,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-12-08"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.5711,
+        "dist_to_yearly_open_pct": 6.9772,
+        "avg_turnover_20d": 190007195,
+        "close": 4.18237,
+        "sweep_date": "2026-12-08",
+        "sweep_depth_pct": 0.0227,
+        "bars_remaining": 5
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Pieverse",
+      "sector": "Crypto",
+      "narration": "PIEVERSE ran the 4.30–4.40 highs on 2026-12-08 and closed back inside the range. The trap has been sprung. The market now has 5 sessions to prove it with a displacement candle — range at least 1.75× normal, small upper wick, close near its low. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small upper wick, close near its low — within 5 sessions, or the setup expires"
+    },
+    {
+      "ticker": "PROM",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 3.51175,
+          "high": 3.60939,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 3.19333,
+          "high": 3.51175,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.222,
+        "dist_to_yearly_open_pct": -0.4444,
+        "avg_turnover_20d": 18349946,
+        "close": 4.86428,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0271,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Prom",
+      "sector": "Crypto",
+      "narration": "PROM ran the 3.51–3.61 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "RENDER",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.960252,
+          "high": 0.983552,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.91195,
+          "high": 0.960252,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.253,
+        "dist_to_yearly_open_pct": -0.1643,
+        "avg_turnover_20d": 25529194,
+        "close": 1.0732,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0237,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Render",
+      "sector": "Crypto",
+      "narration": "RENDER ran the 0.960–0.984 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "RUNE",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.382844,
+          "high": 0.390296,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.363413,
+          "high": 0.382844,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2951,
+        "dist_to_yearly_open_pct": -0.1817,
+        "avg_turnover_20d": 4629005,
+        "close": 0.456236,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0191,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "THORChain",
+      "sector": "Crypto",
+      "narration": "RUNE ran the 0.383–0.390 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "SAND",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.024927,
+          "high": 0.025659,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0237928,
+          "high": 0.024927,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1555,
+        "dist_to_yearly_open_pct": -0.7346,
+        "avg_turnover_20d": 15773625,
+        "close": 0.028831,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0285,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "The Sandbox",
+      "sector": "Crypto",
+      "narration": "SAND ran the 0.0249–0.0257 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "SEI",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.026727,
+          "high": 0.02693,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0252919,
+          "high": 0.026727,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.217,
+        "dist_to_yearly_open_pct": -0.7177,
+        "avg_turnover_20d": 29601639,
+        "close": 0.031295,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0075,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Sei",
+      "sector": "Crypto",
+      "narration": "SEI ran the 0.0267–0.0269 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "SHFL",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.270161,
+          "high": 0.289815,
+          "status": "TESTED",
+          "confluence": 3,
+          "sources": [
+            "sweep_wick",
+            "yearly_open",
+            "prior_yearly_close"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.262385,
+          "high": 0.270161,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.4483,
+        "dist_to_yearly_open_pct": 0.0634,
+        "avg_turnover_20d": 592226,
+        "close": 0.288202,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0678,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Shuffle",
+      "sector": "Crypto",
+      "narration": "SHFL ran the 0.270–0.290 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "SOL",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 53.3275,
+          "high": 54.1066,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 51.0272,
+          "high": 53.3275,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3371,
+        "dist_to_yearly_open_pct": -0.5208,
+        "avg_turnover_20d": 3644510897,
+        "close": 59.6503,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0144,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Solana",
+      "sector": "Crypto",
+      "narration": "SOL ran the 53.33–54.11 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "SOSO",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.238263,
+          "high": 0.239368,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.225506,
+          "high": 0.238263,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3053,
+        "dist_to_yearly_open_pct": -0.4967,
+        "avg_turnover_20d": 4761231,
+        "close": 0.27433,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0046,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "SoSoValue",
+      "sector": "Crypto",
+      "narration": "SOSO ran the 0.238–0.239 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "STRK",
+      "direction": "bearish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [
+        "ILLIQUID"
+      ],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.063066,
+          "high": 0.07043,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.07043,
+          "high": 0.0732786,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-12-06"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.0382,
+        "dist_to_yearly_open_pct": 5.8615,
+        "avg_turnover_20d": 0,
+        "close": 0.048991,
+        "sweep_date": "2026-12-06",
+        "sweep_depth_pct": 0.1168,
+        "bars_remaining": 3
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Starknet",
+      "sector": "Crypto",
+      "narration": "STRK ran the 0.0631–0.0704 highs on 2026-12-06 and closed back inside the range. The trap has been sprung. The market now has 3 sessions to prove it with a displacement candle — range at least 1.75× normal, small upper wick, close near its low. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small upper wick, close near its low — within 3 sessions, or the setup expires"
+    },
+    {
+      "ticker": "SYRUP",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.062334,
+          "high": 0.064319,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-07"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0578521,
+          "high": 0.062334,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-07"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.0612,
+        "dist_to_yearly_open_pct": -0.7673,
+        "avg_turnover_20d": 10163192,
+        "close": 0.074792,
+        "sweep_date": "2026-12-07",
+        "sweep_depth_pct": 0.0309,
+        "bars_remaining": 4
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Maple Finance",
+      "sector": "Crypto",
+      "narration": "SYRUP ran the 0.0623–0.0643 lows on 2026-12-07 and closed back inside the range. The trap has been sprung. The market now has 4 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 4 sessions, or the setup expires"
+    },
+    {
+      "ticker": "THETA",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.100209,
+          "high": 0.10159,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0961298,
+          "high": 0.100209,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1928,
+        "dist_to_yearly_open_pct": -0.558,
+        "avg_turnover_20d": 4534457,
+        "close": 0.116562,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0136,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Theta Network",
+      "sector": "Crypto",
+      "narration": "THETA ran the 0.100–0.102 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "TIA",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.216695,
+          "high": 0.223954,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.203389,
+          "high": 0.216695,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.374,
+        "dist_to_yearly_open_pct": -0.4591,
+        "avg_turnover_20d": 28889270,
+        "close": 0.246252,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0324,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Celestia",
+      "sector": "Crypto",
+      "narration": "TIA ran the 0.217–0.224 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "TWT",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.200071,
+          "high": 0.203574,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.189277,
+          "high": 0.200071,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1647,
+        "dist_to_yearly_open_pct": -0.7259,
+        "avg_turnover_20d": 4054052,
+        "close": 0.237593,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0172,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Trust Wallet",
+      "sector": "Crypto",
+      "narration": "TWT ran the 0.200–0.204 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "VET",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.00345,
+          "high": 0.003555,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.00330062,
+          "high": 0.00345,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2614,
+        "dist_to_yearly_open_pct": -0.6078,
+        "avg_turnover_20d": 9411921,
+        "close": 0.004083,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0295,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "VeChain",
+      "sector": "Crypto",
+      "narration": "VET ran the 0.00345–0.00356 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "VIRTUAL",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.24081,
+          "high": 0.253053,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.226333,
+          "high": 0.24081,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.377,
+        "dist_to_yearly_open_pct": -0.5933,
+        "avg_turnover_20d": 36021188,
+        "close": 0.262402,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0484,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Virtuals Protocol",
+      "sector": "Crypto",
+      "narration": "VIRTUAL ran the 0.241–0.253 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "WBT",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 42.9323,
+          "high": 44.2591,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 41.2058,
+          "high": 42.9323,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2271,
+        "dist_to_yearly_open_pct": -0.1277,
+        "avg_turnover_20d": 266496678,
+        "close": 49.0086,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.03,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "WhiteBIT Coin",
+      "sector": "Crypto",
+      "narration": "WBT ran the 42.93–44.26 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "WIF",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.110649,
+          "high": 0.112462,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.10565,
+          "high": 0.110649,
+          "status": "RESPECTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-04"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.7003,
+        "dist_to_yearly_open_pct": -0.557,
+        "avg_turnover_20d": 50005468,
+        "close": 0.119479,
+        "sweep_date": "2026-12-04",
+        "sweep_depth_pct": 0.0161,
+        "bars_remaining": 1
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "dogwifhat",
+      "sector": "Crypto",
+      "narration": "WIF ran the 0.111–0.112 lows on 2026-12-04 and closed back inside the range. The trap has been sprung. The market now has 1 session to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 1 session, or the setup expires"
+    },
+    {
+      "ticker": "WLD",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.176113,
+          "high": 0.178399,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.166877,
+          "high": 0.176113,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.1892,
+        "dist_to_yearly_open_pct": -0.5732,
+        "avg_turnover_20d": 236255040,
+        "close": 0.20519,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0128,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Worldcoin",
+      "sector": "Crypto",
+      "narration": "WLD ran the 0.176–0.178 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "XDC",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.022389,
+          "high": 0.023693,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0216691,
+          "high": 0.022389,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2572,
+        "dist_to_yearly_open_pct": -0.5033,
+        "avg_turnover_20d": 10376306,
+        "close": 0.025337,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.055,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "XDC Network",
+      "sector": "Crypto",
+      "narration": "XDC ran the 0.0224–0.0237 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "XLM",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.117994,
+          "high": 0.120338,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-07"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.113945,
+          "high": 0.117994,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-07"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.5786,
+        "dist_to_yearly_open_pct": -0.3952,
+        "avg_turnover_20d": 143833130,
+        "close": 0.121356,
+        "sweep_date": "2026-12-07",
+        "sweep_depth_pct": 0.0195,
+        "bars_remaining": 4
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Stellar",
+      "sector": "Crypto",
+      "narration": "XLM ran the 0.118–0.120 lows on 2026-12-07 and closed back inside the range. The trap has been sprung. The market now has 4 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 4 sessions, or the setup expires"
+    },
+    {
+      "ticker": "XPL",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.022915,
+          "high": 0.023131,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-07"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.020954,
+          "high": 0.022915,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-07"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.5635,
+        "dist_to_yearly_open_pct": -0.8478,
+        "avg_turnover_20d": 55682918,
+        "close": 0.024579,
+        "sweep_date": "2026-12-07",
+        "sweep_depth_pct": 0.0093,
+        "bars_remaining": 4
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Plasma",
+      "sector": "Crypto",
+      "narration": "XPL ran the 0.0229–0.0231 lows on 2026-12-07 and closed back inside the range. The trap has been sprung. The market now has 4 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 4 sessions, or the setup expires"
+    },
+    {
+      "ticker": "XTZ",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.173824,
+          "high": 0.179481,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.167791,
+          "high": 0.173824,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.2043,
+        "dist_to_yearly_open_pct": -0.5977,
+        "avg_turnover_20d": 6365295,
+        "close": 0.198858,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0315,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Tezos",
+      "sector": "Crypto",
+      "narration": "XTZ ran the 0.174–0.179 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "ZAMA",
+      "direction": "bullish",
+      "state": "SWEPT",
+      "tier": "Watch",
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.041179,
+          "high": 0.043105,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.038826,
+          "high": 0.041179,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.6061,
+        "dist_to_yearly_open_pct": -0.721,
+        "avg_turnover_20d": 16903375,
+        "close": 0.044225,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.0447,
+        "bars_remaining": 2
+      },
+      "smt": null,
+      "route_to": null,
+      "name": "Zama",
+      "sector": "Crypto",
+      "narration": "ZAMA ran the 0.0412–0.0431 lows on 2026-12-05 and closed back inside the range. The trap has been sprung. The market now has 2 sessions to prove it with a displacement candle — range at least 1.75× normal, small lower wick, close near its high. No displacement, no setup. Analysis only — not financial advice.",
+      "next": "a displacement candle — range at least 1.75× normal, small lower wick, close near its high — within 2 sessions, or the setup expires"
+    },
+    {
+      "ticker": "ALGO",
+      "direction": "bullish",
+      "state": "STALLED",
+      "tier": null,
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.078115,
+          "high": 0.09033,
+          "status": "RESPECTED",
+          "confluence": 2,
+          "sources": [
+            "sweep_wick",
+            "monthly_open"
+          ],
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0751213,
+          "high": 0.078115,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.10641,
+          "high": 0.10903,
+          "status": "VIOLATED",
+          "rule": "touch",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.116325,
+          "high": 0.125352,
+          "status": "UNTESTED",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.10707,
+          "high": 0.119922,
+          "status": "CONSUMED",
+          "confluence": 4,
+          "sources": [
+            "yearly_open",
+            "prior_yearly_close",
+            "fib_ext_10",
+            "equal_highs"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.120751,
+          "high": 0.127155,
+          "status": "CONSUMED",
+          "confluence": 1,
+          "sources": [
+            "quarterly_open"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t3",
+          "type": "TARGET",
+          "low": 0.127658,
+          "high": 0.144178,
+          "status": "RESPECTED",
+          "confluence": 2,
+          "sources": [
+            "fib_ext_1618",
+            "equal_highs"
+          ],
+          "created_date": "2026-12-04"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.6911,
+        "dist_to_yearly_open_pct": -0.1184,
+        "avg_turnover_20d": 128540455,
+        "close": 0.097217,
+        "sweep_date": "2026-12-03",
+        "sweep_depth_pct": 0.1352,
+        "displacement_date": "2026-12-04"
+      },
+      "smt": null,
+      "route_to": "fib_reversal",
+      "name": "Algorand",
+      "sector": "Crypto",
+      "narration": "ALGO touched the 50% area at 0.106–0.109. The expansion thesis is finished — this is no longer a continuation setup. Structure is still intact above 0.0751: it stays on the rotation list until a daily close below that floor kills it, or drops off after 20 sessions. Analysis only — not financial advice.",
+      "next": "nothing revives it — the continuation thesis is finished; it drops off after 20 sessions, or dies on a daily close below 0.0751"
+    },
+    {
+      "ticker": "BDX",
+      "direction": "bearish",
+      "state": "STALLED",
+      "tier": null,
+      "tags": [
+        "FAST_FLIP",
+        "ANCHOR_CONTEXT"
+      ],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.08938,
+          "high": 0.092509,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-10-13"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.092509,
+          "high": 0.0942294,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-10-13"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.072351,
+          "high": 0.0738867,
+          "status": "VIOLATED",
+          "rule": "touch",
+          "created_date": "2026-10-15"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.0617076,
+          "high": 0.0675937,
+          "status": "UNTESTED",
+          "created_date": "2026-10-15"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.0665662,
+          "high": 0.0737843,
+          "status": "CONSUMED",
+          "confluence": 3,
+          "sources": [
+            "fib_ext_10",
+            "box_low",
+            "equal_lows"
+          ],
+          "created_date": "2026-10-15"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.0522537,
+          "high": 0.0616344,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_1618"
+          ],
+          "created_date": "2026-10-15"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.4334,
+        "dist_to_yearly_open_pct": -0.2776,
+        "avg_turnover_20d": 7618383,
+        "close": 0.069665,
+        "sweep_date": "2026-10-13",
+        "sweep_depth_pct": 0.035,
+        "displacement_date": "2026-10-15"
+      },
+      "smt": null,
+      "route_to": "fib_reversal",
+      "name": "Beldex",
+      "sector": "Crypto",
+      "narration": "BDX touched the 50% area at 0.0724–0.0739. The expansion thesis is finished — this is no longer a continuation setup. Structure is still intact below 0.0942: it stays on the rotation list until a daily close above that ceiling kills it, or drops off after 20 sessions. Analysis only — not financial advice.",
+      "next": "nothing revives it — the continuation thesis is finished; it drops off after 20 sessions, or dies on a daily close above 0.0942"
+    },
+    {
+      "ticker": "DBR",
+      "direction": "bullish",
+      "state": "STALLED",
+      "tier": null,
+      "tags": [
+        "FAST_FLIP",
+        "ILLIQUID"
+      ],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.036069,
+          "high": 0.036352,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-11-23"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0353355,
+          "high": 0.036069,
+          "status": "RESPECTED",
+          "rule": "close_below_low",
+          "created_date": "2026-11-23"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.038081,
+          "high": 0.0384675,
+          "status": "VIOLATED",
+          "rule": "touch",
+          "created_date": "2026-11-25"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.0390335,
+          "high": 0.0397339,
+          "status": "UNTESTED",
+          "created_date": "2026-11-25"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.0404622,
+          "high": 0.0425746,
+          "status": "RESPECTED",
+          "confluence": 2,
+          "sources": [
+            "fib_ext_10",
+            "equal_highs"
+          ],
+          "created_date": "2026-11-25"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.0434268,
+          "high": 0.0493748,
+          "status": "UNTESTED",
+          "confluence": 5,
+          "sources": [
+            "fib_ext_1618",
+            "prior_high",
+            "quarterly_open",
+            "equal_highs",
+            "box_high"
+          ],
+          "created_date": "2026-11-25"
+        },
+        {
+          "id": "t3",
+          "type": "TARGET",
+          "low": 0.0497582,
+          "high": 0.0505658,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "prior_high"
+          ],
+          "created_date": "2026-11-25"
+        },
+        {
+          "id": "t4",
+          "type": "TARGET",
+          "low": 0.0610964,
+          "high": 0.0627116,
+          "status": "UNTESTED",
+          "confluence": 2,
+          "sources": [
+            "yearly_open",
+            "prior_yearly_close"
+          ],
+          "created_date": "2026-11-25"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.4613,
+        "dist_to_yearly_open_pct": -0.3756,
+        "avg_turnover_20d": 12879,
+        "close": 0.038653,
+        "sweep_date": "2026-11-23",
+        "sweep_depth_pct": 0.0078,
+        "displacement_date": "2026-11-25"
+      },
+      "smt": null,
+      "route_to": "fib_reversal",
+      "name": "deBridge",
+      "sector": "Crypto",
+      "narration": "DBR touched the 50% area at 0.0381–0.0385. The expansion thesis is finished — this is no longer a continuation setup. Structure is still intact above 0.0353: it stays on the rotation list until a daily close below that floor kills it, or drops off after 20 sessions. Analysis only — not financial advice.",
+      "next": "nothing revives it — the continuation thesis is finished; it drops off after 20 sessions, or dies on a daily close below 0.0353"
+    },
+    {
+      "ticker": "HBAR",
+      "direction": "bullish",
+      "state": "STALLED",
+      "tier": null,
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 0.041959,
+          "high": 0.0486,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.0399922,
+          "high": 0.041959,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.0473859,
+          "high": 0.048407,
+          "status": "VIOLATED",
+          "rule": "touch",
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.0499287,
+          "high": 0.0518115,
+          "status": "UNTESTED",
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.0524466,
+          "high": 0.0576264,
+          "status": "RESPECTED",
+          "confluence": 3,
+          "sources": [
+            "prior_high",
+            "fib_ext_10",
+            "equal_highs"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.0596538,
+          "high": 0.0660304,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_1618"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "t3",
+          "type": "TARGET",
+          "low": 0.0677646,
+          "high": 0.0709444,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "equal_highs"
+          ],
+          "created_date": "2026-12-05"
+        },
+        {
+          "id": "t4",
+          "type": "TARGET",
+          "low": 0.0728476,
+          "high": 0.0748144,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "prior_high"
+          ],
+          "created_date": "2026-12-05"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.5641,
+        "dist_to_yearly_open_pct": -0.552,
+        "avg_turnover_20d": 85304376,
+        "close": 0.04758,
+        "sweep_date": "2026-12-05",
+        "sweep_depth_pct": 0.1366,
+        "displacement_date": "2026-12-05"
+      },
+      "smt": null,
+      "route_to": "fib_reversal",
+      "name": "Hedera",
+      "sector": "Crypto",
+      "narration": "HBAR touched the 50% area at 0.0474–0.0484. The expansion thesis is finished — this is no longer a continuation setup. Structure is still intact above 0.0400: it stays on the rotation list until a daily close below that floor kills it, or drops off after 20 sessions. Analysis only — not financial advice.",
+      "next": "nothing revives it — the continuation thesis is finished; it drops off after 20 sessions, or dies on a daily close below 0.0400"
+    },
+    {
+      "ticker": "JST",
+      "direction": "bearish",
+      "state": "STALLED",
+      "tier": null,
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.142512,
+          "high": 0.151789,
+          "status": "TESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.151789,
+          "high": 0.155318,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.142415,
+          "high": 0.144275,
+          "status": "VIOLATED",
+          "rule": "touch",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.137466,
+          "high": 0.140203,
+          "status": "UNTESTED",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.124444,
+          "high": 0.140942,
+          "status": "RESPECTED",
+          "confluence": 6,
+          "sources": [
+            "fib_ext_1618",
+            "prior_low",
+            "quarterly_open",
+            "equal_lows",
+            "box_low",
+            "fib_ext_10"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.10793,
+          "high": 0.11315,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "equal_lows"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t3",
+          "type": "TARGET",
+          "low": 0.10015,
+          "high": 0.104463,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "equal_lows"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t4",
+          "type": "TARGET",
+          "low": 0.0919805,
+          "high": 0.0986705,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "equal_lows"
+          ],
+          "created_date": "2026-12-04"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.7521,
+        "dist_to_yearly_open_pct": 2.5235,
+        "avg_turnover_20d": 34187517,
+        "close": 0.147141,
+        "sweep_date": "2026-12-04",
+        "sweep_depth_pct": 0.0651,
+        "displacement_date": "2026-12-04"
+      },
+      "smt": null,
+      "route_to": "fib_reversal",
+      "name": "JUST",
+      "sector": "Crypto",
+      "narration": "JST touched the 50% area at 0.142–0.144. The expansion thesis is finished — this is no longer a continuation setup. Structure is still intact below 0.155: it stays on the rotation list until a daily close above that ceiling kills it, or drops off after 20 sessions. Analysis only — not financial advice.",
+      "next": "nothing revives it — the continuation thesis is finished; it drops off after 20 sessions, or dies on a daily close above 0.155"
+    },
+    {
+      "ticker": "LEO",
+      "direction": "bearish",
+      "state": "STALLED",
+      "tier": null,
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 9.29447,
+          "high": 9.38788,
+          "status": "UNTESTED",
+          "confluence": 2,
+          "sources": [
+            "sweep_wick",
+            "monthly_open"
+          ],
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 9.38788,
+          "high": 9.46426,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-12-03"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 8.99838,
+          "high": 9.04565,
+          "status": "VIOLATED",
+          "rule": "touch",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 8.79272,
+          "high": 8.90646,
+          "status": "UNTESTED",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 8.38208,
+          "high": 8.67167,
+          "status": "RESPECTED",
+          "confluence": 2,
+          "sources": [
+            "fib_ext_10",
+            "prior_low"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 7.83031,
+          "high": 8.20327,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_1618"
+          ],
+          "created_date": "2026-12-04"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.6207,
+        "dist_to_yearly_open_pct": -0.0537,
+        "avg_turnover_20d": 953416,
+        "close": 9.09242,
+        "sweep_date": "2026-12-03",
+        "sweep_depth_pct": 0.0101,
+        "displacement_date": "2026-12-04"
+      },
+      "smt": null,
+      "route_to": "fib_reversal",
+      "name": "LEO Token",
+      "sector": "Crypto",
+      "narration": "LEO touched the 50% area at 9.00–9.05. The expansion thesis is finished — this is no longer a continuation setup. Structure is still intact below 9.46: it stays on the rotation list until a daily close above that ceiling kills it, or drops off after 20 sessions. Analysis only — not financial advice.",
+      "next": "nothing revives it — the continuation thesis is finished; it drops off after 20 sessions, or dies on a daily close above 9.46"
+    },
+    {
+      "ticker": "OHM",
+      "direction": "bullish",
+      "state": "STALLED",
+      "tier": null,
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 13.4152,
+          "high": 14.0966,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-11-29"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 13.1719,
+          "high": 13.4152,
+          "status": "RESPECTED",
+          "rule": "close_below_low",
+          "created_date": "2026-11-29"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 14.3097,
+          "high": 14.461,
+          "status": "VIOLATED",
+          "rule": "touch",
+          "created_date": "2026-11-30"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 14.7078,
+          "high": 15.0131,
+          "status": "UNTESTED",
+          "created_date": "2026-11-30"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 14.9502,
+          "high": 16.8696,
+          "status": "RESPECTED",
+          "confluence": 3,
+          "sources": [
+            "fib_ext_10",
+            "equal_highs",
+            "fib_ext_1618"
+          ],
+          "created_date": "2026-11-30"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 18.7248,
+          "high": 19.2264,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "equal_highs"
+          ],
+          "created_date": "2026-11-30"
+        },
+        {
+          "id": "t3",
+          "type": "TARGET",
+          "low": 19.829,
+          "high": 20.8257,
+          "status": "UNTESTED",
+          "confluence": 4,
+          "sources": [
+            "prior_high",
+            "quarterly_open",
+            "equal_highs",
+            "box_high"
+          ],
+          "created_date": "2026-11-30"
+        },
+        {
+          "id": "t4",
+          "type": "TARGET",
+          "low": 21.3967,
+          "high": 21.9093,
+          "status": "UNTESTED",
+          "confluence": 3,
+          "sources": [
+            "yearly_open",
+            "prior_yearly_close",
+            "prior_high"
+          ],
+          "created_date": "2026-11-30"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.5807,
+        "dist_to_yearly_open_pct": -0.3399,
+        "avg_turnover_20d": 214543,
+        "close": 14.2922,
+        "sweep_date": "2026-11-29",
+        "sweep_depth_pct": 0.0483,
+        "displacement_date": "2026-11-30"
+      },
+      "smt": null,
+      "route_to": "fib_reversal",
+      "name": "Olympus",
+      "sector": "Crypto",
+      "narration": "OHM touched the 50% area at 14.31–14.46. The expansion thesis is finished — this is no longer a continuation setup. Structure is still intact above 13.17: it stays on the rotation list until a daily close below that floor kills it, or drops off after 20 sessions. Analysis only — not financial advice.",
+      "next": "nothing revives it — the continuation thesis is finished; it drops off after 20 sessions, or dies on a daily close below 13.17"
+    },
+    {
+      "ticker": "SOSO",
+      "direction": "bearish",
+      "state": "STALLED",
+      "tier": null,
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.349895,
+          "high": 0.354556,
+          "status": "RESPECTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-11-29"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.354556,
+          "high": 0.364709,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-11-29"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.296409,
+          "high": 0.303317,
+          "status": "VIOLATED",
+          "rule": "touch",
+          "created_date": "2026-11-30"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.265708,
+          "high": 0.282687,
+          "status": "UNTESTED",
+          "created_date": "2026-11-30"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.257007,
+          "high": 0.321448,
+          "status": "CONSUMED",
+          "confluence": 5,
+          "sources": [
+            "equal_lows",
+            "fib_ext_1618",
+            "box_low",
+            "fib_ext_10",
+            "quarterly_open"
+          ],
+          "created_date": "2026-11-30"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.244021,
+          "high": 0.254953,
+          "status": "CONSUMED",
+          "confluence": 1,
+          "sources": [
+            "prior_low"
+          ],
+          "created_date": "2026-11-30"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3101,
+        "dist_to_yearly_open_pct": -0.4967,
+        "avg_turnover_20d": 4761231,
+        "close": 0.27433,
+        "sweep_date": "2026-11-29",
+        "sweep_depth_pct": 0.0133,
+        "displacement_date": "2026-11-30"
+      },
+      "smt": null,
+      "route_to": "fib_reversal",
+      "name": "SoSoValue",
+      "sector": "Crypto",
+      "narration": "SOSO touched the 50% area at 0.296–0.303. The expansion thesis is finished — this is no longer a continuation setup. Structure is still intact below 0.365: it stays on the rotation list until a daily close above that ceiling kills it, or drops off after 20 sessions. Analysis only — not financial advice.",
+      "next": "nothing revives it — the continuation thesis is finished; it drops off after 20 sessions, or dies on a daily close above 0.365"
+    },
+    {
+      "ticker": "ULTIMA",
+      "direction": "bullish",
+      "state": "STALLED",
+      "tier": null,
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "demand",
+          "type": "DEMAND",
+          "low": 896.8426,
+          "high": 951.015,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 854.2031,
+          "high": 896.8426,
+          "status": "UNTESTED",
+          "rule": "close_below_low",
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 989.6038,
+          "high": 1009.2525,
+          "status": "VIOLATED",
+          "rule": "touch",
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 1035.7812,
+          "high": 1068.6049,
+          "status": "UNTESTED",
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 1100.3426,
+          "high": 1204.1331,
+          "status": "RESPECTED",
+          "confluence": 2,
+          "sources": [
+            "fib_ext_10",
+            "equal_highs"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 1205.6234,
+          "high": 1367.8019,
+          "status": "UNTESTED",
+          "confluence": 3,
+          "sources": [
+            "prior_high",
+            "fib_ext_1618",
+            "equal_highs"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t3",
+          "type": "TARGET",
+          "low": 1496.4272,
+          "high": 1539.0667,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "prior_high"
+          ],
+          "created_date": "2026-12-06"
+        },
+        {
+          "id": "t4",
+          "type": "TARGET",
+          "low": 1562.3868,
+          "high": 1688.4926,
+          "status": "UNTESTED",
+          "confluence": 3,
+          "sources": [
+            "prior_high",
+            "quarterly_open",
+            "equal_highs"
+          ],
+          "created_date": "2026-12-06"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.3906,
+        "dist_to_yearly_open_pct": -0.823,
+        "avg_turnover_20d": 5682404,
+        "close": 1033.8448,
+        "sweep_date": "2026-12-06",
+        "sweep_depth_pct": 0.057,
+        "displacement_date": "2026-12-06"
+      },
+      "smt": null,
+      "route_to": "fib_reversal",
+      "name": "Ultima",
+      "sector": "Crypto",
+      "narration": "ULTIMA touched the 50% area at 989.60–1009.25. The expansion thesis is finished — this is no longer a continuation setup. Structure is still intact above 854.20: it stays on the rotation list until a daily close below that floor kills it, or drops off after 20 sessions. Analysis only — not financial advice.",
+      "next": "nothing revives it — the continuation thesis is finished; it drops off after 20 sessions, or dies on a daily close below 854.20"
+    },
+    {
+      "ticker": "WIF",
+      "direction": "bearish",
+      "state": "STALLED",
+      "tier": null,
+      "tags": [],
+      "regime": "ROTATION",
+      "zones": [
+        {
+          "id": "supply",
+          "type": "SUPPLY",
+          "low": 0.133723,
+          "high": 0.140109,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "sweep_wick"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "inv_hard",
+          "type": "INVALIDATION_HARD",
+          "low": 0.140109,
+          "high": 0.145108,
+          "status": "UNTESTED",
+          "rule": "close_above_high",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "inv_soft",
+          "type": "INVALIDATION_MOMENTUM",
+          "low": 0.121867,
+          "high": 0.124583,
+          "status": "VIOLATED",
+          "rule": "touch",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "entry",
+          "type": "ENTRY_CONTINUATION",
+          "low": 0.112234,
+          "high": 0.117561,
+          "status": "UNTESTED",
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t1",
+          "type": "TARGET",
+          "low": 0.100136,
+          "high": 0.117497,
+          "status": "RESPECTED",
+          "confluence": 2,
+          "sources": [
+            "fib_ext_10",
+            "equal_lows"
+          ],
+          "created_date": "2026-12-04"
+        },
+        {
+          "id": "t2",
+          "type": "TARGET",
+          "low": 0.0786896,
+          "high": 0.0949422,
+          "status": "UNTESTED",
+          "confluence": 1,
+          "sources": [
+            "fib_ext_1618"
+          ],
+          "created_date": "2026-12-04"
+        }
+      ],
+      "metrics": {
+        "retrace_pct": 0.4346,
+        "dist_to_yearly_open_pct": -0.557,
+        "avg_turnover_20d": 50005468,
+        "close": 0.119479,
+        "sweep_date": "2026-12-04",
+        "sweep_depth_pct": 0.0478,
+        "displacement_date": "2026-12-04"
+      },
+      "smt": null,
+      "route_to": "fib_reversal",
+      "name": "dogwifhat",
+      "sector": "Crypto",
+      "narration": "WIF touched the 50% area at 0.122–0.125. The expansion thesis is finished — this is no longer a continuation setup. Structure is still intact below 0.145: it stays on the rotation list until a daily close above that ceiling kills it, or drops off after 20 sessions. Analysis only — not financial advice.",
+      "next": "nothing revives it — the continuation thesis is finished; it drops off after 20 sessions, or dies on a daily close above 0.145"
+    }
+  ]
+}
