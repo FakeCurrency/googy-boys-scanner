@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-08T07:14:46+00:00",
+  "generated_at": "2026-12-09T06:01:08+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-07",
+  "last_closed_bar": "2026-12-08",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 23826.04,
-    "sma200": 25226.51,
+    "close": 24026.11,
+    "sma200": 25233.5,
     "above_200": false,
-    "vs_200_pct": -5.6,
-    "as_of": "2026-12-07"
+    "vs_200_pct": -4.8,
+    "as_of": "2026-12-08"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -61,24 +61,24 @@
       "IGNITING": 0,
       "RUNNING": 0,
       "CLOSED": 1,
-      "COILED": 0,
+      "COILED": 2,
       "provisional": 0,
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-07",
-      "raw_last": "2026-12-07",
-      "expected_completed": "2026-12-07",
+      "completed_last": "2026-12-08",
+      "raw_last": "2026-12-08",
+      "expected_completed": "2026-12-08",
       "lagging": 1,
       "screened": 1410,
       "completed_dist": {
-        "2026-12-07": 1409,
-        "2026-12-04": 1,
+        "2026-12-08": 1409,
+        "2026-12-07": 1,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-07": 1409,
-        "2026-12-04": 1,
+        "2026-12-08": 1409,
+        "2026-12-07": 1,
         "2026-11-20": 1
       },
       "rows_lagging": 0
@@ -109,10 +109,10 @@
       "refused": 0
     },
     "mcap": {
-      "rows": 1,
-      "have": 1
+      "rows": 3,
+      "have": 3
     },
-    "elapsed_s": 167.4
+    "elapsed_s": 136.3
   },
   "results": [
     {
@@ -125,7 +125,7 @@
       "entry": 11.68237581,
       "entry_basis": "next_open",
       "entry_date": "2026-11-13",
-      "bars_since": 16,
+      "bars_since": 17,
       "rvol": 3.76,
       "ext_pct": 7.1,
       "turnover_trigger": 28365488.0,
@@ -158,13 +158,69 @@
       "exit_pending": false,
       "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-12-07",
-      "price": 12.92000008,
-      "change_pct": 10.6,
-      "r_now": 1.39,
-      "trail": 11.89666674,
+      "last_bar": "2026-12-08",
+      "price": 12.72000027,
+      "change_pct": 8.9,
+      "r_now": 1.17,
+      "trail": 12.09666676,
       "mcap": 2527614208.0,
       "mcap_asof": "2026-12-06",
+      "mcap_src": "cache"
+    },
+    {
+      "symbol": "ALGN",
+      "name": "Align Technology, Inc. - Common Stock",
+      "yf": "ALGN",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 6.37,
+        "atr_pctl": 24.2,
+        "vol_pctl": 28.4,
+        "drawdown_pct": 53.8,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-08"
+      },
+      "base": {
+        "high": 177.03999329,
+        "low": 138.05000305,
+        "bars": 60
+      },
+      "breakout_level": 177.03999329,
+      "provisional": false,
+      "last_bar": "2026-12-08",
+      "price": 155.02000427,
+      "mcap": 11277928448.0,
+      "mcap_asof": "2026-12-02",
+      "mcap_src": "cache"
+    },
+    {
+      "symbol": "INMD",
+      "name": "InMode Ltd.  - Ordinary Shares",
+      "yf": "INMD",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 10.6,
+        "atr_pctl": 24.6,
+        "vol_pctl": 16.5,
+        "drawdown_pct": 53.3,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-08"
+      },
+      "base": {
+        "high": 14.97000027,
+        "low": 12.39999962,
+        "bars": 60
+      },
+      "breakout_level": 14.92000008,
+      "provisional": false,
+      "last_bar": "2026-12-08",
+      "price": 12.52000046,
+      "mcap": 810221952.0,
+      "mcap_asof": "2026-11-03",
       "mcap_src": "cache"
     }
   ],
