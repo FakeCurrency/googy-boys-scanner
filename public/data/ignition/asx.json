@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-09T12:13:32+00:00",
+  "generated_at": "2026-12-09T21:27:22+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-09",
@@ -50,12 +50,12 @@
     }
   },
   "summary": {
-    "universe": 2063,
+    "universe": 2062,
     "downloaded": 1847,
-    "screened": 1742,
+    "screened": 1691,
     "skipped": {
-      "short history": 70,
-      "stale frame": 35
+      "stale frame": 91,
+      "short history": 65
     },
     "counts": {
       "IGNITING": 0,
@@ -69,28 +69,28 @@
       "completed_last": "2026-12-09",
       "raw_last": "2026-12-09",
       "expected_completed": "2026-12-09",
-      "lagging": 811,
-      "screened": 1812,
+      "lagging": 415,
+      "screened": 1756,
       "completed_dist": {
-        "2026-12-09": 1001,
-        "2026-12-08": 651,
-        "2026-12-07": 78,
-        "2026-12-04": 82,
-        "2026-12-03": 34
+        "2026-12-09": 1341,
+        "2026-12-08": 353,
+        "2026-12-07": 62,
+        "2026-12-04": 62,
+        "2026-12-03": 28
       },
       "raw_dist": {
-        "2026-12-09": 1001,
-        "2026-12-08": 651,
-        "2026-12-07": 78,
-        "2026-12-04": 82,
-        "2026-12-03": 34
+        "2026-12-09": 1341,
+        "2026-12-08": 353,
+        "2026-12-07": 62,
+        "2026-12-04": 62,
+        "2026-12-03": 28
       },
       "rows_lagging": 2
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1260
+        "yahoo": 1313
       },
       "dead": {},
       "errors": {},
@@ -105,10 +105,10 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1260,
-      "reused": 587,
+      "fresh": 1313,
+      "reused": 534,
       "merged": 1847,
-      "universe": 2063,
+      "universe": 2062,
       "stale_dropped": 0,
       "refused": 0
     },
@@ -116,7 +116,7 @@
       "rows": 8,
       "have": 8
     },
-    "elapsed_s": 240.3
+    "elapsed_s": 231.0
   },
   "results": [
     {
@@ -145,7 +145,7 @@
       "price": 0.64999998,
       "mcap": 390770656.0,
       "mcap_asof": "2026-12-09",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "KPG",
@@ -285,7 +285,7 @@
       "price": 0.105,
       "mcap": 346199520.0,
       "mcap_asof": "2026-12-09",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "MCP",
