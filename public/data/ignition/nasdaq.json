@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-10T05:24:22+00:00",
+  "generated_at": "2026-12-10T09:53:52+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-09",
@@ -110,7 +110,7 @@
       "rows": 3,
       "have": 3
     },
-    "elapsed_s": 169.4
+    "elapsed_s": 150.9
   },
   "results": [
     {
@@ -191,7 +191,7 @@
       "price": 12.43999958,
       "mcap": 715849472.0,
       "mcap_asof": "2026-12-10",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "ALGN",
@@ -219,7 +219,7 @@
       "price": 153.86999512,
       "mcap": 10845843456.0,
       "mcap_asof": "2026-12-10",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     }
   ],
   "errors": []
