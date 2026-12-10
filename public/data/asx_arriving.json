@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "market": "asx",
-  "generated_at": "2026-12-10T16:20:52+11:00",
+  "generated_at": "2026-12-10T16:45:33+11:00",
   "rule": {
     "floor": 100000,
     "min_rvol": 3.0,
@@ -26,11 +26,11 @@
       "name": "Tetratherix Limited",
       "sector": "Pharmaceuticals, Biotechnology & Life Sciences",
       "dir": "SHORT",
-      "price": 4.86000013,
-      "turnover_avg20": 72440,
-      "turnover_today": 230859,
-      "rvol": 3.5,
-      "adv_usd": 72440.38,
+      "price": 4.94000006,
+      "turnover_avg20": 72868,
+      "turnover_today": 239426,
+      "rvol": 3.6,
+      "adv_usd": 72868.74,
       "fund": false,
       "is_product": false
     },
@@ -46,6 +46,32 @@
       "adv_usd": 34631.05,
       "fund": true,
       "is_product": true
+    },
+    {
+      "symbol": "EXP",
+      "name": "Experience Co Limited",
+      "sector": "Consumer Services",
+      "dir": "SHORT",
+      "price": 0.086,
+      "turnover_avg20": 36473,
+      "turnover_today": 128896,
+      "rvol": 3.5,
+      "adv_usd": 36473.71,
+      "fund": false,
+      "is_product": false
+    },
+    {
+      "symbol": "DWG",
+      "name": "Dataworks Group Limited",
+      "sector": "Software & Services",
+      "dir": "LONG",
+      "price": 0.14,
+      "turnover_avg20": 16781,
+      "turnover_today": 102852,
+      "rvol": 5.7,
+      "adv_usd": 16781.57,
+      "fund": false,
+      "is_product": false
     },
     {
       "symbol": "TIP",
