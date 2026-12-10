@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-09T06:01:08+00:00",
+  "generated_at": "2026-12-10T05:24:22+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-08",
+  "last_closed_bar": "2026-12-09",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 24026.11,
-    "sma200": 25233.5,
+    "close": 24063.38,
+    "sma200": 25239.5,
     "above_200": false,
-    "vs_200_pct": -4.8,
-    "as_of": "2026-12-08"
+    "vs_200_pct": -4.7,
+    "as_of": "2026-12-09"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -50,9 +50,9 @@
     }
   },
   "summary": {
-    "universe": 1411,
-    "downloaded": 1411,
-    "screened": 1314,
+    "universe": 1410,
+    "downloaded": 1410,
+    "screened": 1313,
     "skipped": {
       "short history": 96,
       "stale frame": 1
@@ -66,19 +66,17 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-08",
-      "raw_last": "2026-12-08",
-      "expected_completed": "2026-12-08",
-      "lagging": 1,
-      "screened": 1410,
+      "completed_last": "2026-12-09",
+      "raw_last": "2026-12-09",
+      "expected_completed": "2026-12-09",
+      "lagging": 0,
+      "screened": 1409,
       "completed_dist": {
-        "2026-12-08": 1409,
-        "2026-12-07": 1,
+        "2026-12-09": 1409,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-08": 1409,
-        "2026-12-07": 1,
+        "2026-12-09": 1409,
         "2026-11-20": 1
       },
       "rows_lagging": 0
@@ -86,7 +84,7 @@
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1411
+        "yahoo": 1410
       },
       "dead": {},
       "errors": {},
@@ -101,10 +99,10 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1411,
+      "fresh": 1410,
       "reused": 0,
-      "merged": 1411,
-      "universe": 1411,
+      "merged": 1410,
+      "universe": 1410,
       "stale_dropped": 0,
       "refused": 0
     },
@@ -112,7 +110,7 @@
       "rows": 3,
       "have": 3
     },
-    "elapsed_s": 136.3
+    "elapsed_s": 169.4
   },
   "results": [
     {
@@ -125,7 +123,7 @@
       "entry": 11.68237581,
       "entry_basis": "next_open",
       "entry_date": "2026-11-13",
-      "bars_since": 17,
+      "bars_since": 18,
       "rvol": 3.76,
       "ext_pct": 7.1,
       "turnover_trigger": 28365488.0,
@@ -158,41 +156,13 @@
       "exit_pending": false,
       "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-12-08",
-      "price": 12.72000027,
-      "change_pct": 8.9,
-      "r_now": 1.17,
-      "trail": 12.09666676,
+      "last_bar": "2026-12-09",
+      "price": 12.68000031,
+      "change_pct": 8.5,
+      "r_now": 1.12,
+      "trail": 12.30888897,
       "mcap": 2527614208.0,
       "mcap_asof": "2026-12-06",
-      "mcap_src": "cache"
-    },
-    {
-      "symbol": "ALGN",
-      "name": "Align Technology, Inc. - Common Stock",
-      "yf": "ALGN",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 6.37,
-        "atr_pctl": 24.2,
-        "vol_pctl": 28.4,
-        "drawdown_pct": 53.8,
-        "coiled": true,
-        "coiled_bars": 1,
-        "last_coiled": "2026-12-08"
-      },
-      "base": {
-        "high": 177.03999329,
-        "low": 138.05000305,
-        "bars": 60
-      },
-      "breakout_level": 177.03999329,
-      "provisional": false,
-      "last_bar": "2026-12-08",
-      "price": 155.02000427,
-      "mcap": 11277928448.0,
-      "mcap_asof": "2026-12-02",
       "mcap_src": "cache"
     },
     {
@@ -202,26 +172,54 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 10.6,
-        "atr_pctl": 24.6,
-        "vol_pctl": 16.5,
-        "drawdown_pct": 53.3,
+        "ribbon_pct": 10.95,
+        "atr_pctl": 23.8,
+        "vol_pctl": 14.7,
+        "drawdown_pct": 53.6,
         "coiled": true,
-        "coiled_bars": 1,
-        "last_coiled": "2026-12-08"
+        "coiled_bars": 2,
+        "last_coiled": "2026-12-09"
       },
       "base": {
-        "high": 14.97000027,
+        "high": 14.92000008,
         "low": 12.39999962,
         "bars": 60
       },
-      "breakout_level": 14.92000008,
+      "breakout_level": 14.81000042,
       "provisional": false,
-      "last_bar": "2026-12-08",
-      "price": 12.52000046,
-      "mcap": 810221952.0,
-      "mcap_asof": "2026-11-03",
-      "mcap_src": "cache"
+      "last_bar": "2026-12-09",
+      "price": 12.43999958,
+      "mcap": 715849472.0,
+      "mcap_asof": "2026-12-10",
+      "mcap_src": "yahoo"
+    },
+    {
+      "symbol": "ALGN",
+      "name": "Align Technology, Inc. - Common Stock",
+      "yf": "ALGN",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 6.06,
+        "atr_pctl": 25.2,
+        "vol_pctl": 19.2,
+        "drawdown_pct": 54.1,
+        "coiled": false,
+        "coiled_bars": 0,
+        "last_coiled": "2026-12-08"
+      },
+      "base": {
+        "high": 177.03999329,
+        "low": 138.05000305,
+        "bars": 60
+      },
+      "breakout_level": 177.03999329,
+      "provisional": false,
+      "last_bar": "2026-12-09",
+      "price": 153.86999512,
+      "mcap": 10845843456.0,
+      "mcap_asof": "2026-12-10",
+      "mcap_src": "yahoo"
     }
   ],
   "errors": []
