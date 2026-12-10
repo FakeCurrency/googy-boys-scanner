@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T23:25:24Z",
+  "generated_at": "2026-12-10T00:16:11Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -240,12 +240,12 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-09T04:15:31Z",
+      "at": "2026-12-10T00:16:08Z",
       "reasons": {
-        "NWS": "global_cap",
+        "EOS": "global_cap",
+        "EZL": "global_cap",
         "OBL": "dup_symbol",
-        "SPK": "dup_symbol",
-        "WIA": "global_cap"
+        "PME": "global_cap"
       }
     },
     "crypto": {
