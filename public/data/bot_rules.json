@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T20:14:50Z",
+  "generated_at": "2026-12-10T21:14:15Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -254,18 +254,11 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-10T20:14:46Z",
+      "at": "2026-12-10T21:14:12Z",
       "reasons": {
-        "AGIO": "refused_at_fill",
         "GIII": "global_cap",
-        "HFWA": "dup_symbol",
-        "HLIT": "global_cap",
-        "HSTM": "dup_symbol",
-        "IMMR": "dup_symbol",
-        "MKSI": "global_cap",
-        "ODFL": "global_cap",
-        "PCVX": "global_cap",
-        "WFRD": "dup_symbol"
+        "MMSI": "global_cap",
+        "UAL": "global_cap"
       }
     }
   },
