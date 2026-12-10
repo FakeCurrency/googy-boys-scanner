@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-09T19:26:38+00:00",
+  "generated_at": "2026-12-10T09:59:02+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-08",
+  "last_closed_bar": "2026-12-09",
   "report_only": true,
   "regime": {
-    "btc_close": 47328.08,
-    "btc_sma200": 70471.38,
+    "btc_close": 50433.05,
+    "btc_sma200": 70339.78,
     "btc_above_200": false,
-    "btc_vs_200_pct": -32.8,
-    "as_of": "2026-12-08"
+    "btc_vs_200_pct": -28.3,
+    "as_of": "2026-12-09"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -50,9 +50,9 @@
   "summary": {
     "universe": 201,
     "downloaded": 167,
-    "screened": 140,
+    "screened": 139,
     "skipped": {
-      "short history": 27
+      "short history": 28
     },
     "counts": {
       "IGNITING": 0,
@@ -63,18 +63,18 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-09",
-      "raw_last": "2026-12-10",
-      "expected_completed": "2026-12-08",
+      "completed_last": "2026-12-10",
+      "raw_last": "2026-12-11",
+      "expected_completed": "2026-12-09",
       "lagging": 0,
       "screened": 167,
       "completed_dist": {
-        "2026-12-09": 19,
-        "2026-12-08": 148
+        "2026-12-10": 20,
+        "2026-12-09": 147
       },
       "raw_dist": {
-        "2026-12-10": 19,
-        "2026-12-09": 148
+        "2026-12-11": 20,
+        "2026-12-10": 147
       },
       "rows_lagging": 0
     },
@@ -82,8 +82,8 @@
       "mode": "exchange",
       "by_source": {
         "binance_vision": 113,
-        "yahoo": 35,
-        "coinbase": 19
+        "yahoo": 34,
+        "coinbase": 20
       },
       "dead": {
         "binance": "HTTP 451",
@@ -149,10 +149,10 @@
         "RAIN",
         "RLB",
         "SHFL",
-        "SN51",
-        "SOON"
+        "SOON",
+        "SOSO"
       ],
-      "yahoo_fallback": 35,
+      "yahoo_fallback": 34,
       "identity_rejected": {
         "LIT": [
           "coinbase"
@@ -215,7 +215,7 @@
       "rows": 2,
       "have": 2
     },
-    "elapsed_s": 101.2
+    "elapsed_s": 120.1
   },
   "results": [
     {
@@ -225,10 +225,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 12.42,
-        "atr_pctl": 71.4,
-        "vol_pctl": 18.5,
-        "drawdown_pct": 87.8,
+        "ribbon_pct": 11.88,
+        "atr_pctl": 76.3,
+        "vol_pctl": 20.0,
+        "drawdown_pct": 88.3,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-03"
@@ -238,12 +238,12 @@
         "low": 11.069561,
         "bars": 60
       },
-      "breakout_level": 19.86169815,
+      "breakout_level": 19.72083473,
       "provisional": false,
-      "last_bar": "2026-12-08",
-      "price": 14.78367805,
-      "mcap": 297586806.0,
-      "mcap_asof": "2026-12-09",
+      "last_bar": "2026-12-09",
+      "price": 14.57866955,
+      "mcap": 292857019.0,
+      "mcap_asof": "2026-12-10",
       "mcap_src": "coingecko"
     },
     {
@@ -253,10 +253,10 @@
       "source": "binance_vision",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 29.21,
-        "atr_pctl": 92.9,
-        "vol_pctl": 36.4,
-        "drawdown_pct": 92.2,
+        "ribbon_pct": 36.02,
+        "atr_pctl": 91.5,
+        "vol_pctl": 37.0,
+        "drawdown_pct": 92.3,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-03"
@@ -268,10 +268,10 @@
       },
       "breakout_level": 29.3,
       "provisional": false,
-      "last_bar": "2026-12-08",
-      "price": 10.94,
-      "mcap": 109446618.0,
-      "mcap_asof": "2026-12-09",
+      "last_bar": "2026-12-09",
+      "price": 10.91,
+      "mcap": 109285101.0,
+      "mcap_asof": "2026-12-10",
       "mcap_src": "coingecko"
     }
   ],
