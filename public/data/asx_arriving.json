@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "market": "asx",
-  "generated_at": "2026-12-11T15:14:46+11:00",
+  "generated_at": "2026-12-11T16:15:00+11:00",
   "rule": {
     "floor": 100000,
     "min_rvol": 3.0,
@@ -9,41 +9,15 @@
   },
   "results": [
     {
-      "symbol": "SKC",
-      "name": "Skycity Entertainment Group Limited",
-      "sector": "Consumer Services",
+      "symbol": "SFC",
+      "name": "Schaffer Corporation Limited",
+      "sector": "Automobiles & Components",
       "dir": "LONG",
-      "price": 0.54500002,
-      "turnover_avg20": 57782,
-      "turnover_today": 260295,
-      "rvol": 4.8,
-      "adv_usd": 57782.59,
-      "fund": false,
-      "is_product": false
-    },
-    {
-      "symbol": "TTX",
-      "name": "Tetratherix Limited",
-      "sector": "Pharmaceuticals, Biotechnology & Life Sciences",
-      "dir": "SHORT",
-      "price": 4.94000006,
-      "turnover_avg20": 72868,
-      "turnover_today": 239426,
-      "rvol": 3.6,
-      "adv_usd": 72868.74,
-      "fund": false,
-      "is_product": false
-    },
-    {
-      "symbol": "EXP",
-      "name": "Experience Co Limited",
-      "sector": "Consumer Services",
-      "dir": "SHORT",
-      "price": 0.086,
-      "turnover_avg20": 36473,
-      "turnover_today": 128896,
-      "rvol": 3.5,
-      "adv_usd": 36473.71,
+      "price": 18.42000008,
+      "turnover_avg20": 25517,
+      "turnover_today": 174142,
+      "rvol": 6.8,
+      "adv_usd": 25517.99,
       "fund": false,
       "is_product": false
     },
@@ -57,19 +31,6 @@
       "turnover_today": 102852,
       "rvol": 5.7,
       "adv_usd": 16781.57,
-      "fund": false,
-      "is_product": false
-    },
-    {
-      "symbol": "TIP",
-      "name": "Teaminvest Group Limited",
-      "sector": "Financial Services",
-      "dir": "LONG",
-      "price": 1.30999994,
-      "turnover_avg20": 12884,
-      "turnover_today": 102507,
-      "rvol": 8.1,
-      "adv_usd": 12884.99,
       "fund": false,
       "is_product": false
     }
