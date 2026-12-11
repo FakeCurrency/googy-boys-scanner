@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-10T09:53:52+00:00",
+  "generated_at": "2026-12-11T07:24:52+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-09",
+  "last_closed_bar": "2026-12-10",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 24063.38,
-    "sma200": 25239.5,
+    "close": 23334.34,
+    "sma200": 25240.41,
     "above_200": false,
-    "vs_200_pct": -4.7,
-    "as_of": "2026-12-09"
+    "vs_200_pct": -7.6,
+    "as_of": "2026-12-10"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -61,22 +61,24 @@
       "IGNITING": 0,
       "RUNNING": 0,
       "CLOSED": 1,
-      "COILED": 2,
+      "COILED": 3,
       "provisional": 0,
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-09",
-      "raw_last": "2026-12-09",
-      "expected_completed": "2026-12-09",
-      "lagging": 0,
+      "completed_last": "2026-12-10",
+      "raw_last": "2026-12-10",
+      "expected_completed": "2026-12-10",
+      "lagging": 1,
       "screened": 1409,
       "completed_dist": {
-        "2026-12-09": 1409,
+        "2026-12-10": 1408,
+        "2026-12-09": 1,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-09": 1409,
+        "2026-12-10": 1408,
+        "2026-12-09": 1,
         "2026-11-20": 1
       },
       "rows_lagging": 0
@@ -107,10 +109,10 @@
       "refused": 0
     },
     "mcap": {
-      "rows": 3,
-      "have": 3
+      "rows": 4,
+      "have": 4
     },
-    "elapsed_s": 150.9
+    "elapsed_s": 154.5
   },
   "results": [
     {
@@ -123,7 +125,7 @@
       "entry": 11.68237581,
       "entry_basis": "next_open",
       "entry_date": "2026-11-13",
-      "bars_since": 18,
+      "bars_since": 19,
       "rvol": 3.76,
       "ext_pct": 7.1,
       "turnover_trigger": 28365488.0,
@@ -156,13 +158,13 @@
       "exit_pending": false,
       "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-12-09",
-      "price": 12.68000031,
-      "change_pct": 8.5,
-      "r_now": 1.12,
-      "trail": 12.30888897,
-      "mcap": 2527614208.0,
-      "mcap_asof": "2026-12-06",
+      "last_bar": "2026-12-10",
+      "price": 12.89999962,
+      "change_pct": 10.4,
+      "r_now": 1.37,
+      "trail": 12.55111112,
+      "mcap": 2460846848.0,
+      "mcap_asof": "2026-12-10",
       "mcap_src": "cache"
     },
     {
@@ -172,26 +174,54 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 10.95,
-        "atr_pctl": 23.8,
-        "vol_pctl": 14.7,
-        "drawdown_pct": 53.6,
+        "ribbon_pct": 11.46,
+        "atr_pctl": 23.2,
+        "vol_pctl": 12.9,
+        "drawdown_pct": 54.1,
         "coiled": true,
-        "coiled_bars": 2,
-        "last_coiled": "2026-12-09"
+        "coiled_bars": 3,
+        "last_coiled": "2026-12-10"
       },
       "base": {
-        "high": 14.92000008,
-        "low": 12.39999962,
+        "high": 14.81000042,
+        "low": 12.36499977,
         "bars": 60
       },
-      "breakout_level": 14.81000042,
+      "breakout_level": 14.68000031,
       "provisional": false,
-      "last_bar": "2026-12-09",
-      "price": 12.43999958,
+      "last_bar": "2026-12-10",
+      "price": 12.31000042,
       "mcap": 715849472.0,
       "mcap_asof": "2026-12-10",
       "mcap_src": "previous"
+    },
+    {
+      "symbol": "MMYT",
+      "name": "MakeMyTrip Limited - Ordinary Shares",
+      "yf": "MMYT",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 8.55,
+        "atr_pctl": 23.2,
+        "vol_pctl": 10.5,
+        "drawdown_pct": 56.8,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-10"
+      },
+      "base": {
+        "high": 53.68999863,
+        "low": 38.79999924,
+        "bars": 60
+      },
+      "breakout_level": 53.68999863,
+      "provisional": false,
+      "last_bar": "2026-12-10",
+      "price": 53.18999863,
+      "mcap": 4807338496.0,
+      "mcap_asof": "2026-12-04",
+      "mcap_src": "cache"
     },
     {
       "symbol": "ALGN",
@@ -200,10 +230,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 6.06,
-        "atr_pctl": 25.2,
-        "vol_pctl": 19.2,
-        "drawdown_pct": 54.1,
+        "ribbon_pct": 7.11,
+        "atr_pctl": 50.4,
+        "vol_pctl": 19.6,
+        "drawdown_pct": 56.8,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-08"
@@ -215,8 +245,8 @@
       },
       "breakout_level": 177.03999329,
       "provisional": false,
-      "last_bar": "2026-12-09",
-      "price": 153.86999512,
+      "last_bar": "2026-12-10",
+      "price": 144.96000671,
       "mcap": 10845843456.0,
       "mcap_asof": "2026-12-10",
       "mcap_src": "previous"
