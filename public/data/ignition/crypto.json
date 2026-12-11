@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-11T04:46:11+00:00",
+  "generated_at": "2026-12-11T14:58:29+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-10",
@@ -49,8 +49,8 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 166,
-    "screened": 138,
+    "downloaded": 165,
+    "screened": 137,
     "skipped": {
       "short history": 28
     },
@@ -66,18 +66,17 @@
       "completed_last": "2026-12-11",
       "raw_last": "2026-12-12",
       "expected_completed": "2026-12-10",
-      "lagging": 34,
-      "screened": 166,
+      "lagging": 0,
+      "screened": 165,
       "completed_dist": {
         "2026-12-11": 19,
-        "2026-12-10": 113,
-        "2026-12-09": 34
+        "2026-12-10": 146
       },
       "raw_dist": {
         "2026-12-12": 19,
-        "2026-12-11": 147
+        "2026-12-11": 146
       },
-      "rows_lagging": 1
+      "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
@@ -95,6 +94,7 @@
         "ALFW",
         "APEPE",
         "AUTO",
+        "AXYC",
         "B",
         "BC",
         "BDX",
@@ -150,8 +150,7 @@
         "RLB",
         "SHFL",
         "SOON",
-        "SOSO",
-        "SPCXX"
+        "SOSO"
       ],
       "yahoo_fallback": 34,
       "identity_rejected": {
@@ -162,9 +161,6 @@
           "yahoo"
         ],
         "MNT": [
-          "yahoo"
-        ],
-        "TAG": [
           "yahoo"
         ]
       },
@@ -201,26 +197,25 @@
         "HTX-USD",
         "LIT-USD",
         "M-USD",
-        "MNT-USD",
-        "TAG-USD"
+        "MNT-USD"
       ],
       "pinned_missing": [],
       "unchecked": 0
     },
     "errors": 0,
     "cache": {
-      "fresh": 166,
+      "fresh": 165,
       "reused": 0,
-      "merged": 166,
+      "merged": 165,
       "universe": 201,
       "stale_dropped": 0,
-      "refused": 6
+      "refused": 5
     },
     "mcap": {
       "rows": 2,
       "have": 2
     },
-    "elapsed_s": 133.1
+    "elapsed_s": 136.6
   },
   "results": [
     {
@@ -230,24 +225,24 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 11.88,
-        "atr_pctl": 76.3,
-        "vol_pctl": 20.0,
-        "drawdown_pct": 88.3,
+        "ribbon_pct": 11.77,
+        "atr_pctl": 77.3,
+        "vol_pctl": 19.3,
+        "drawdown_pct": 88.8,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-03"
       },
       "base": {
-        "high": 19.86169815,
+        "high": 19.72083473,
         "low": 11.069561,
         "bars": 60
       },
-      "breakout_level": 19.72083473,
+      "breakout_level": 19.56900024,
       "provisional": false,
-      "last_bar": "2026-12-09",
-      "price": 14.23700047,
-      "mcap": 286653977.0,
+      "last_bar": "2026-12-10",
+      "price": 14.36030579,
+      "mcap": 288285944.0,
       "mcap_asof": "2026-12-11",
       "mcap_src": "coingecko"
     },
@@ -274,8 +269,8 @@
       "breakout_level": 29.3,
       "provisional": false,
       "last_bar": "2026-12-10",
-      "price": 10.79,
-      "mcap": 107778994.0,
+      "price": 11.07,
+      "mcap": 110749284.0,
       "mcap_asof": "2026-12-11",
       "mcap_src": "coingecko"
     }
