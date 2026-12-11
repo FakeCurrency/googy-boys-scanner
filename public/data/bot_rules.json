@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T23:25:43Z",
+  "generated_at": "2026-12-11T00:17:51Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -133,7 +133,7 @@
     ]
   },
   "open_total": 60,
-  "closed_total": 222,
+  "closed_total": 223,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
     "generated_at": "2026-12-02T05:34:22Z",
@@ -162,7 +162,7 @@
     "time_stops_due": [
       [
         "2026-12-11",
-        3
+        2
       ],
       [
         "2026-12-15",
@@ -213,13 +213,14 @@
       "asx": {
         "financials": 5,
         "consumer discretionary": 4,
-        "materials": 4,
+        "materials": 3,
         "communication services": 2,
         "consumer staples": 2,
         "health care": 2,
         "energy": 1,
         "industrials": 1,
         "information technology": 1,
+        "real estate": 1,
         "utilities": 1
       },
       "nasdaq": {
@@ -240,13 +241,10 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-10T04:15:00Z",
+      "at": "2026-12-11T00:17:47Z",
       "reasons": {
-        "EOS": "global_cap",
-        "EZL": "global_cap",
-        "OBL": "dup_symbol",
-        "PME": "global_cap",
-        "TPG": "global_cap"
+        "IPH": "global_cap",
+        "PME": "global_cap"
       }
     },
     "crypto": {
@@ -271,7 +269,7 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 63,
+        "n": 64,
         "avg_r": -0.276
       }
     },
