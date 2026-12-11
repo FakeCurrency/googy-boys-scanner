@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-11T16:01:32+00:00",
+  "generated_at": "2026-12-11T23:50:11+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-11",
@@ -69,17 +69,17 @@
       "completed_last": "2026-12-11",
       "raw_last": "2026-12-11",
       "expected_completed": "2026-12-11",
-      "lagging": 490,
+      "lagging": 107,
       "screened": 1846,
       "completed_dist": {
-        "2026-12-11": 1356,
-        "2026-12-10": 489,
+        "2026-12-11": 1739,
+        "2026-12-10": 106,
         "2026-12-09": 1,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-11": 1356,
-        "2026-12-10": 489,
+        "2026-12-11": 1739,
+        "2026-12-10": 106,
         "2026-12-09": 1,
         "2026-11-12": 1
       },
@@ -88,7 +88,7 @@
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1847
+        "yahoo": 1452
       },
       "dead": {},
       "errors": {},
@@ -103,8 +103,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1847,
-      "reused": 0,
+      "fresh": 1452,
+      "reused": 395,
       "merged": 1847,
       "universe": 2061,
       "stale_dropped": 0,
@@ -114,7 +114,7 @@
       "rows": 10,
       "have": 10
     },
-    "elapsed_s": 348.1
+    "elapsed_s": 317.6
   },
   "results": [
     {
@@ -171,13 +171,13 @@
       "price": 3.99000001,
       "mcap": 180647088.0,
       "mcap_asof": "2026-12-11",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "TLX",
       "name": "Telix Pharmaceuticals Limited",
       "yf": "TLX.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 8.16,
@@ -317,7 +317,7 @@
       "symbol": "STX",
       "name": "Strike Energy Limited",
       "yf": "STX.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 6.86,
@@ -373,7 +373,7 @@
       "symbol": "PNV",
       "name": "Polynovo Limited",
       "yf": "PNV.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 12.27,
@@ -393,9 +393,9 @@
       "provisional": false,
       "last_bar": "2026-12-11",
       "price": 0.80500001,
-      "mcap": 718475648.0,
-      "mcap_asof": "2026-09-07",
-      "mcap_src": "cache"
+      "mcap": 556127808.0,
+      "mcap_asof": "2026-12-11",
+      "mcap_src": "yahoo"
     }
   ],
   "errors": []
