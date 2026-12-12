@@ -1630,6 +1630,10 @@ WATCHDOG_RUNS = {
     "scan.yml":        {"max_age_h": 12.0, "severity": "WARNING", "session_aware": True,
                         "job": "scan"},
     "phasemap.yml":    {"max_age_h": 26.0, "severity": "WARNING"},
+    # Since 2026-12-08 every finished scan wakes backup_book.yml and most of
+    # those runs skip (tonight's snapshot already taken), so this probe only
+    # says the workflow is alive. The snapshot itself is measured by the
+    # content probe, backup_stale (WATCHDOG_BACKUP_MAX_AGE_H).
     "backup_book.yml": {"max_age_h": 26.0, "severity": "CRITICAL"},
     "confluence.yml":  {"max_age_h": 26.0, "severity": "WARNING"},
     "alert_returns.yml": {"max_age_h": 26.0, "severity": "WARNING"},  # confluence forward returns (2026-08-20)
@@ -1883,6 +1887,14 @@ FX_AUDUSD_FALLBACK = 0.66
 # wider than any plausible print, so it only ever rejects garbage.
 FX_AUDUSD_SANITY_MIN = 0.4
 FX_AUDUSD_SANITY_MAX = 1.2
+
+# DISPLAY ONLY (audit S5, owner ruling 2026-12-02): the site's FX reader
+# (public/js/fx.js) captions a published AUD/USD rate older than this many days
+# as "stale" -- and still uses it (last-known-good). fx.json is rewritten by
+# the scan runs (several an hour on market days), so 3 days clears a weekend
+# and means the writes have stopped. Nothing ever blocks on FX; no trade, size
+# or gate reads it.
+FX_AUDUSD_STALE_DAYS = 3
 
 # ---------------------------------------------------------------------------
 # Scan pipeline thresholds (run.py) — moved from inline literals 2026-07-29
