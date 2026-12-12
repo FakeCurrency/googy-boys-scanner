@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-11T11:02:24+00:00",
+  "generated_at": "2026-12-12T07:21:09+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-10",
+  "last_closed_bar": "2026-12-11",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 23334.34,
-    "sma200": 25240.41,
+    "close": 23587.96,
+    "sma200": 25243.96,
     "above_200": false,
-    "vs_200_pct": -7.6,
-    "as_of": "2026-12-10"
+    "vs_200_pct": -6.6,
+    "as_of": "2026-12-11"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -52,33 +52,33 @@
   "summary": {
     "universe": 1410,
     "downloaded": 1410,
-    "screened": 1313,
+    "screened": 1314,
     "skipped": {
-      "short history": 96,
+      "short history": 95,
       "stale frame": 1
     },
     "counts": {
-      "IGNITING": 0,
+      "IGNITING": 1,
       "RUNNING": 0,
-      "CLOSED": 1,
-      "COILED": 3,
+      "CLOSED": 0,
+      "COILED": 2,
       "provisional": 0,
-      "igniting_confirmed": 0
+      "igniting_confirmed": 1
     },
     "bars": {
-      "completed_last": "2026-12-10",
-      "raw_last": "2026-12-10",
-      "expected_completed": "2026-12-10",
+      "completed_last": "2026-12-11",
+      "raw_last": "2026-12-11",
+      "expected_completed": "2026-12-11",
       "lagging": 1,
       "screened": 1409,
       "completed_dist": {
-        "2026-12-10": 1408,
-        "2026-12-09": 1,
+        "2026-12-11": 1408,
+        "2026-12-10": 1,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-10": 1408,
-        "2026-12-09": 1,
+        "2026-12-11": 1408,
+        "2026-12-10": 1,
         "2026-11-20": 1
       },
       "rows_lagging": 0
@@ -109,119 +109,58 @@
       "refused": 0
     },
     "mcap": {
-      "rows": 4,
-      "have": 4
+      "rows": 3,
+      "have": 3
     },
-    "elapsed_s": 143.2
+    "elapsed_s": 158.2
   },
   "results": [
-    {
-      "symbol": "CHA",
-      "name": "Chagee Holdings Limited - American Depositary Shares, each representing 1 Class A ordinary share",
-      "yf": "CHA",
-      "source": "yahoo",
-      "trigger_date": "2026-11-12",
-      "trigger_close": 11.50356388,
-      "entry": 11.68237581,
-      "entry_basis": "next_open",
-      "entry_date": "2026-11-13",
-      "bars_since": 19,
-      "rvol": 3.76,
-      "ext_pct": 7.1,
-      "turnover_trigger": 28365488.0,
-      "turnover_base": 6935635.0,
-      "base": {
-        "high": 11.18000003,
-        "low": 8.55742576,
-        "bars": 60,
-        "range_pct": 30.6
-      },
-      "stop": 10.79318382,
-      "risk_pct": 7.6,
-      "wide_stop": false,
-      "mm_target": 13.8025743,
-      "mm_passed": false,
-      "mm_r": 2.38,
-      "coil": {
-        "ribbon_pct": 11.74,
-        "atr_pctl": 2.5,
-        "vol_pctl": 31.9,
-        "drawdown_pct": 68.5,
-        "coiled": true,
-        "coiled_bars": 3
-      },
-      "mfe_r": 0.8,
-      "exit_reason": "trail",
-      "exit_date": "2026-11-23",
-      "exit_price": 11.98999977,
-      "exit_r": 0.35,
-      "exit_pending": false,
-      "state": "CLOSED",
-      "provisional": false,
-      "last_bar": "2026-12-10",
-      "price": 12.89999962,
-      "change_pct": 10.4,
-      "r_now": 1.37,
-      "trail": 12.55111112,
-      "mcap": 2460846848.0,
-      "mcap_asof": "2026-12-10",
-      "mcap_src": "cache"
-    },
-    {
-      "symbol": "INMD",
-      "name": "InMode Ltd.  - Ordinary Shares",
-      "yf": "INMD",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 11.46,
-        "atr_pctl": 23.2,
-        "vol_pctl": 12.9,
-        "drawdown_pct": 54.1,
-        "coiled": true,
-        "coiled_bars": 3,
-        "last_coiled": "2026-12-10"
-      },
-      "base": {
-        "high": 14.81000042,
-        "low": 12.36499977,
-        "bars": 60
-      },
-      "breakout_level": 14.68000031,
-      "provisional": false,
-      "last_bar": "2026-12-10",
-      "price": 12.31000042,
-      "mcap": 715849472.0,
-      "mcap_asof": "2026-12-10",
-      "mcap_src": "previous"
-    },
     {
       "symbol": "MMYT",
       "name": "MakeMyTrip Limited - Ordinary Shares",
       "yf": "MMYT",
       "source": "yahoo",
-      "state": "COILED",
+      "trigger_date": "2026-12-11",
+      "trigger_close": 60.20000076,
+      "entry": 60.20000076,
+      "entry_basis": "trigger_close",
+      "entry_date": null,
+      "bars_since": 0,
+      "rvol": 3.05,
+      "ext_pct": 12.7,
+      "turnover_trigger": 108275721.0,
+      "turnover_base": 30124753.0,
+      "base": {
+        "high": 53.68999863,
+        "low": 38.79999924,
+        "bars": 60,
+        "range_pct": 38.4
+      },
+      "stop": 51.61040876,
+      "risk_pct": 14.3,
+      "wide_stop": false,
+      "mm_target": 68.57999802,
+      "mm_passed": false,
+      "mm_r": 0.98,
       "coil": {
         "ribbon_pct": 8.55,
         "atr_pctl": 23.2,
         "vol_pctl": 10.5,
         "drawdown_pct": 56.8,
         "coiled": true,
-        "coiled_bars": 1,
-        "last_coiled": "2026-12-10"
+        "coiled_bars": 1
       },
-      "base": {
-        "high": 53.68999863,
-        "low": 38.79999924,
-        "bars": 60
-      },
-      "breakout_level": 53.68999863,
+      "mfe_r": 0.0,
+      "state": "IGNITING",
       "provisional": false,
-      "last_bar": "2026-12-10",
-      "price": 53.18999863,
+      "last_bar": "2026-12-11",
+      "price": 60.20000076,
+      "change_pct": 0.0,
+      "r_now": 0.0,
+      "trail": 53.42666668,
       "mcap": 5002980352.0,
       "mcap_asof": "2026-12-11",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "ALGN",
@@ -230,10 +169,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 7.11,
-        "atr_pctl": 50.4,
-        "vol_pctl": 19.6,
-        "drawdown_pct": 56.8,
+        "ribbon_pct": 8.06,
+        "atr_pctl": 44.4,
+        "vol_pctl": 21.0,
+        "drawdown_pct": 56.0,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-08"
@@ -245,9 +184,37 @@
       },
       "breakout_level": 177.03999329,
       "provisional": false,
-      "last_bar": "2026-12-10",
-      "price": 144.96000671,
+      "last_bar": "2026-12-11",
+      "price": 147.63000488,
       "mcap": 10845843456.0,
+      "mcap_asof": "2026-12-10",
+      "mcap_src": "previous"
+    },
+    {
+      "symbol": "INMD",
+      "name": "InMode Ltd.  - Ordinary Shares",
+      "yf": "INMD",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 12.0,
+        "atr_pctl": 21.0,
+        "vol_pctl": 9.9,
+        "drawdown_pct": 54.3,
+        "coiled": false,
+        "coiled_bars": 0,
+        "last_coiled": "2026-12-10"
+      },
+      "base": {
+        "high": 14.68000031,
+        "low": 12.22999954,
+        "bars": 60
+      },
+      "breakout_level": 14.61499977,
+      "provisional": false,
+      "last_bar": "2026-12-11",
+      "price": 12.25,
+      "mcap": 715849472.0,
       "mcap_asof": "2026-12-10",
       "mcap_src": "previous"
     }
