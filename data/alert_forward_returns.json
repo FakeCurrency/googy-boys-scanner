@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated_at": "2026-12-12T11:53:49+00:00",
+ "updated_at": "2026-12-13T09:42:14+00:00",
  "entries": [
   {
    "key": "2026-08-20|nasdaq|TMUS|short|2",
@@ -165067,7 +165067,7 @@
    "fwd": {
     "1": 0.165888,
     "5": 0.095259,
-    "10": null,
+    "10": 0.074779,
     "20": null
    },
    "grade_raw": "A+",
@@ -165078,11 +165078,13 @@
    "stamped_at": {
     "base": "2026-12-03T21:35:34+00:00",
     "1": "2026-12-04T11:05:34+00:00",
-    "5": "2026-12-08T07:45:02+00:00"
+    "5": "2026-12-08T07:45:02+00:00",
+    "10": "2026-12-13T09:41:17+00:00"
    },
    "bench": {
     "1": -0.103193,
-    "5": -0.195246
+    "5": -0.195246,
+    "10": -0.191898
    }
   },
   {
@@ -171303,7 +171305,7 @@
    "base_close": 2.93,
    "fwd": {
     "1": 0.002389,
-    "5": null,
+    "5": -0.15529,
     "10": null,
     "20": null
    },
@@ -171314,10 +171316,12 @@
    "price_source": "binance_vision",
    "stamped_at": {
     "base": "2026-12-08T07:45:02+00:00",
-    "1": "2026-12-09T06:48:23+00:00"
+    "1": "2026-12-09T06:48:23+00:00",
+    "5": "2026-12-13T09:41:17+00:00"
    },
    "bench": {
-    "1": -0.002108
+    "1": -0.002108,
+    "5": 0.00416
    }
   },
   {
@@ -176380,7 +176384,7 @@
    "base_day": "2026-12-11",
    "base_close": 0.336927,
    "fwd": {
-    "1": null,
+    "1": 0.003835,
     "5": null,
     "10": null,
     "20": null
@@ -176391,7 +176395,11 @@
    "base_bar": "2026-12-11",
    "price_source": "yahoo",
    "stamped_at": {
-    "base": "2026-12-12T11:52:51+00:00"
+    "base": "2026-12-12T11:52:51+00:00",
+    "1": "2026-12-13T09:41:17+00:00"
+   },
+   "bench": {
+    "1": 0.014107
    }
   },
   {
@@ -177681,7 +177689,7 @@
     "VIVEK"
    ],
    "base_day": "2026-12-12",
-   "base_close": null,
+   "base_close": 14.33143806,
    "fwd": {
     "1": null,
     "5": null,
@@ -177690,7 +177698,12 @@
    },
    "grade_raw": "B+",
    "score": 7,
-   "is_product": false
+   "is_product": false,
+   "base_bar": "2026-12-12",
+   "price_source": "yahoo",
+   "stamped_at": {
+    "base": "2026-12-13T09:41:17+00:00"
+   }
   },
   {
    "key": "2026-12-11|nasdaq|WDAY|long|2",
@@ -178682,6 +178695,76 @@
    "stamped_at": {
     "base": "2026-12-12T11:52:51+00:00"
    }
+  },
+  {
+   "key": "2026-12-14|asx|DWG|long|2",
+   "date": "2026-12-13T00:34:01+00:00",
+   "market": "asx",
+   "ticker": "DWG",
+   "side": "long",
+   "count": 2,
+   "lenses": [
+    "PHASEMAP",
+    "SPECS"
+   ],
+   "base_day": "2026-12-14",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "alert_day": "2026-12-13",
+   "sector": "Information Technology"
+  },
+  {
+   "key": "2026-12-14|asx|ANG|long|2",
+   "date": "2026-12-13T00:34:01+00:00",
+   "market": "asx",
+   "ticker": "ANG",
+   "side": "long",
+   "count": 2,
+   "lenses": [
+    "PHASEMAP",
+    "SPECS"
+   ],
+   "base_day": "2026-12-14",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "alert_day": "2026-12-13",
+   "grade_raw": "WATCH",
+   "score": 3,
+   "is_product": false,
+   "sector": "Industrials"
+  },
+  {
+   "key": "2026-12-13|crypto|ALGO|short|2",
+   "date": "2026-12-13T00:25:16+00:00",
+   "market": "crypto",
+   "ticker": "ALGO",
+   "side": "short",
+   "count": 2,
+   "lenses": [
+    "PHASEMAP",
+    "VIVEK"
+   ],
+   "base_day": "2026-12-13",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "grade_raw": "B+",
+   "score": 5,
+   "is_product": false
   }
  ]
 }
