@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-13T11:32:05+11:00",
+ "generated_at": "2026-12-14T11:06:24+11:00",
  "market": "asx",
  "setup_type": "spec",
  "currency_symbol": "A$",
  "universe_size": 2061,
- "downloaded": 1847,
+ "downloaded": 1192,
  "stale_frames": 1,
- "forming_dropped": 0,
+ "forming_dropped": 648,
  "results": [
   {
    "symbol": "CYB",
@@ -144,74 +144,6 @@
    "analysis": "ANG just fired a speculative volume-spike breakout — volume hit 6.6× its 20-day average as price broke out of its base. The breakout cleared a fresh 3-month high. The 9-SMA has reclaimed the 26 — short-term momentum is up. RSI has turned up through its signal line. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.2300, stop A$0.1634, target A$0.4299 (3.00:1) — then trail it."
   },
   {
-   "symbol": "SFX",
-   "name": "Sheffield Resources Limited",
-   "sector": "Materials",
-   "setup_type": "spec",
-   "grade": "A+",
-   "score": 9,
-   "score_max": 11,
-   "chips": [
-    "VOLUME 5.4× SPIKE",
-    "NEW 3-MONTH HIGH",
-    "9 › 26 RECLAIM",
-    "RSI TURNING UP"
-   ],
-   "price": 0.05,
-   "entry": 0.05,
-   "stop": 0.04158,
-   "target": 0.07526,
-   "rr": 3.0,
-   "low_rr": false,
-   "spike_ratio": 5.4,
-   "off_high_pct": 47.4,
-   "detail": {
-    "setup_type": "spec",
-    "sma9": 0.04755556,
-    "sma9_pct": -4.9,
-    "sma26": 0.04594231,
-    "sma26_pct": -8.1,
-    "sma43": 0.04198837,
-    "sma43_pct": -16.0,
-    "sma200": 0.0424625,
-    "sma200_pct": -15.1,
-    "cross_up": true,
-    "rsi": 57.1,
-    "rsi_ma": 55.5,
-    "rsi_up": true,
-    "volume_ratio": 1.6,
-    "volume_today": 162441,
-    "volume_avg": 142654,
-    "volume_surge": true,
-    "off_high_pct": 47.4,
-    "base_high": 0.05,
-    "base_high_pct": 0.0,
-    "broken": true,
-    "swing_low": 0.042,
-    "swing_low_pct": -16.0,
-    "trailing_stop": 0.04238108,
-    "trailing_label": "SuperTrend 3× ATR",
-    "trailing_pct": -15.2,
-    "structure": {
-     "trend": "HH/HL — Uptrend",
-     "swing_highs": [
-      0.048,
-      0.048,
-      0.049
-     ],
-     "swing_lows": [
-      0.04,
-      0.042,
-      0.042
-     ]
-    },
-    "risk_pct": 16.8,
-    "spike_ratio": 5.4,
-    "new_high_long": true
-   },
-   "analysis": "SFX just fired a speculative volume-spike breakout — volume hit 5.4× its 20-day average as price broke out of its base. It's coming off a base 47% below the 1-year high, so there's room to run. The breakout cleared a fresh 3-month high. The 9-SMA has reclaimed the 26 — short-term momentum is up. RSI has turned up through its signal line. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0500, stop A$0.0416, target A$0.0753 (3.00:1) — then trail it."
-  },
-  {
    "symbol": "AR9",
    "name": "Archtis Limited",
    "sector": "Software & Services",
@@ -344,74 +276,6 @@
     "new_high_long": false
    },
    "analysis": "EAX just fired a speculative volume-spike breakout — volume hit 10.0× its 20-day average as price broke out of its base. The 9-SMA has reclaimed the 26 — short-term momentum is up. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.4050, stop A$0.3911, target A$0.4468 (3.00:1) — then trail it."
-  },
-  {
-   "symbol": "TAM",
-   "name": "Tanami Gold Nl",
-   "sector": "Materials",
-   "setup_type": "spec",
-   "grade": "A+",
-   "score": 8,
-   "score_max": 11,
-   "chips": [
-    "VOLUME 7.1× SPIKE",
-    "BASE BREAKOUT",
-    "9 › 26 RECLAIM",
-    "RSI TURNING UP"
-   ],
-   "price": 0.075,
-   "entry": 0.075,
-   "stop": 0.05544,
-   "target": 0.13368001,
-   "rr": 3.0,
-   "low_rr": false,
-   "spike_ratio": 7.1,
-   "off_high_pct": 44.4,
-   "detail": {
-    "setup_type": "spec",
-    "sma9": 0.06222222,
-    "sma9_pct": -17.0,
-    "sma26": 0.05984615,
-    "sma26_pct": -20.2,
-    "sma43": 0.05913953,
-    "sma43_pct": -21.1,
-    "sma200": 0.06998141,
-    "sma200_pct": -6.7,
-    "cross_up": true,
-    "rsi": 72.0,
-    "rsi_ma": 51.2,
-    "rsi_up": true,
-    "volume_ratio": 2.2,
-    "volume_today": 2466859,
-    "volume_avg": 901945,
-    "volume_surge": true,
-    "off_high_pct": 44.4,
-    "base_high": 0.061,
-    "base_high_pct": -18.7,
-    "broken": true,
-    "swing_low": 0.056,
-    "swing_low_pct": -25.3,
-    "trailing_stop": 0.06664834,
-    "trailing_label": "SuperTrend 3× ATR",
-    "trailing_pct": -11.1,
-    "structure": {
-     "trend": "Mixed / consolidating",
-     "swing_highs": [
-      0.061,
-      0.06,
-      0.06
-     ],
-     "swing_lows": [
-      0.055,
-      0.056,
-      0.057
-     ]
-    },
-    "risk_pct": 26.1,
-    "spike_ratio": 7.1,
-    "new_high_long": false
-   },
-   "analysis": "TAM just fired a speculative volume-spike breakout — volume hit 7.1× its 20-day average as price broke out of its base. It's coming off a base 44% below the 1-year high, so there's room to run. The 9-SMA has reclaimed the 26 — short-term momentum is up. RSI has turned up through its signal line. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0750, stop A$0.0554, target A$0.1337 (3.00:1) — then trail it."
   },
   {
    "symbol": "DGR",
@@ -614,75 +478,6 @@
     "new_high_long": false
    },
    "analysis": "IMC just fired a speculative volume-spike breakout — volume hit 4.5× its 20-day average as price broke out of its base. The 9-SMA has reclaimed the 26 — short-term momentum is up. RSI has turned up through its signal line. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0470, stop A$0.0376, target A$0.0650 (1.92:1) — then trail it."
-  },
-  {
-   "symbol": "NXD",
-   "name": "Nexted Group Limited",
-   "sector": "Consumer Services",
-   "setup_type": "spec",
-   "grade": "B",
-   "score": 11,
-   "score_max": 11,
-   "chips": [
-    "VOLUME 13.2× SPIKE",
-    "NEW 3-MONTH HIGH",
-    "9 › 26 RECLAIM",
-    "DEEP BASE -79% OFF HIGH",
-    "RSI TURNING UP"
-   ],
-   "price": 0.074,
-   "entry": 0.074,
-   "stop": 0.05346,
-   "target": 0.082,
-   "rr": 0.39,
-   "low_rr": true,
-   "spike_ratio": 13.2,
-   "off_high_pct": 78.9,
-   "detail": {
-    "setup_type": "spec",
-    "sma9": 0.06344444,
-    "sma9_pct": -14.3,
-    "sma26": 0.05788461,
-    "sma26_pct": -21.8,
-    "sma43": 0.0542093,
-    "sma43_pct": -26.7,
-    "sma200": 0.097595,
-    "sma200_pct": 31.9,
-    "cross_up": true,
-    "rsi": 69.4,
-    "rsi_ma": 61.1,
-    "rsi_up": true,
-    "volume_ratio": 2.9,
-    "volume_today": 0,
-    "volume_avg": 247673,
-    "volume_surge": true,
-    "off_high_pct": 78.9,
-    "base_high": 0.066,
-    "base_high_pct": -10.8,
-    "broken": true,
-    "swing_low": 0.054,
-    "swing_low_pct": -27.0,
-    "trailing_stop": 0.06328911,
-    "trailing_label": "SuperTrend 3× ATR",
-    "trailing_pct": -14.5,
-    "structure": {
-     "trend": "HH/HL — Uptrend",
-     "swing_highs": [
-      0.058,
-      0.058,
-      0.066
-     ],
-     "swing_lows": [
-      0.053,
-      0.054,
-      0.054
-     ]
-    },
-    "risk_pct": 27.8,
-    "spike_ratio": 13.2,
-    "new_high_long": true
-   },
-   "analysis": "NXD just fired a speculative volume-spike breakout — volume hit 13.2× its 20-day average as price broke out of its base. It's coming off a base 79% below the 1-year high, so there's room to run. The breakout cleared a fresh 3-month high. The 9-SMA has reclaimed the 26 — short-term momentum is up. RSI has turned up through its signal line. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0740, stop A$0.0535, target A$0.0820 (0.39:1) — then trail it."
   },
   {
    "symbol": "AYT",
@@ -1026,74 +821,6 @@
    "analysis": "ENV just fired a speculative volume-spike breakout — volume hit 5.4× its 20-day average as price broke out of its base. It's coming off a base 61% below the 1-year high, so there's room to run. The 9-SMA has reclaimed the 26 — short-term momentum is up. RSI has turned up through its signal line. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0680, stop A$0.0317, target A$0.0750 (0.19:1) — then trail it."
   },
   {
-   "symbol": "TON",
-   "name": "Triton Minerals Ltd",
-   "sector": "Materials",
-   "setup_type": "spec",
-   "grade": "B",
-   "score": 8,
-   "score_max": 11,
-   "chips": [
-    "VOLUME 5.7× SPIKE",
-    "BASE BREAKOUT",
-    "9 › 26 RECLAIM",
-    "DEEP BASE -64% OFF HIGH"
-   ],
-   "price": 0.005,
-   "entry": 0.005,
-   "stop": 0.00396,
-   "target": 0.006,
-   "rr": 0.96,
-   "low_rr": true,
-   "spike_ratio": 5.7,
-   "off_high_pct": 64.3,
-   "detail": {
-    "setup_type": "spec",
-    "sma9": 0.00483333,
-    "sma9_pct": -3.3,
-    "sma26": 0.00444231,
-    "sma26_pct": -11.2,
-    "sma43": 0.00431395,
-    "sma43_pct": -13.7,
-    "sma200": 0.0047,
-    "sma200_pct": -6.0,
-    "cross_up": true,
-    "rsi": 57.3,
-    "rsi_ma": 53.1,
-    "rsi_up": false,
-    "volume_ratio": 1.2,
-    "volume_today": 0,
-    "volume_avg": 337665,
-    "volume_surge": true,
-    "off_high_pct": 64.3,
-    "base_high": 0.005,
-    "base_high_pct": 0.0,
-    "broken": true,
-    "swing_low": 0.004,
-    "swing_low_pct": -20.0,
-    "trailing_stop": 0.00391801,
-    "trailing_label": "SuperTrend 3× ATR",
-    "trailing_pct": -21.6,
-    "structure": {
-     "trend": "Mixed / consolidating",
-     "swing_highs": [
-      0.005,
-      0.005,
-      0.005
-     ],
-     "swing_lows": [
-      0.004,
-      0.004,
-      0.004
-     ]
-    },
-    "risk_pct": 20.8,
-    "spike_ratio": 5.7,
-    "new_high_long": false
-   },
-   "analysis": "TON just fired a speculative volume-spike breakout — volume hit 5.7× its 20-day average as price broke out of its base. It's coming off a base 64% below the 1-year high, so there's room to run. The 9-SMA has reclaimed the 26 — short-term momentum is up. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0050, stop A$0.0040, target A$0.0060 (0.96:1) — then trail it."
-  },
-  {
    "symbol": "IRD",
    "name": "Iron Road Limited",
    "sector": "Materials",
@@ -1160,141 +887,6 @@
     "new_high_long": false
    },
    "analysis": "IRD just fired a speculative volume-spike breakout — volume hit 5.7× its 20-day average as price broke out of its base. It's coming off a base 75% below the 1-year high, so there's room to run. The 9-SMA has reclaimed the 26 — short-term momentum is up. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0080, stop A$0.0069, target A$0.0090 (0.93:1) — then trail it."
-  },
-  {
-   "symbol": "PER",
-   "name": "Percheron Therapeutics Limited",
-   "sector": "Pharmaceuticals, Biotechnology & Life Sciences",
-   "setup_type": "spec",
-   "grade": "B",
-   "score": 8,
-   "score_max": 11,
-   "chips": [
-    "VOLUME 8.7× SPIKE",
-    "BASE BREAKOUT",
-    "9 › 26 RECLAIM"
-   ],
-   "price": 0.004,
-   "entry": 0.004,
-   "stop": 0.00297,
-   "target": 0.0045,
-   "rr": 0.49,
-   "low_rr": true,
-   "spike_ratio": 8.7,
-   "off_high_pct": 60.0,
-   "detail": {
-    "setup_type": "spec",
-    "sma9": 0.00366667,
-    "sma9_pct": -8.3,
-    "sma26": 0.0035,
-    "sma26_pct": -12.5,
-    "sma43": 0.00345349,
-    "sma43_pct": -13.7,
-    "sma200": 0.00418711,
-    "sma200_pct": 4.7,
-    "cross_up": true,
-    "rsi": 55.3,
-    "rsi_ma": 50.0,
-    "rsi_up": false,
-    "volume_ratio": 2.5,
-    "volume_today": 605076,
-    "volume_avg": 173351,
-    "volume_surge": true,
-    "off_high_pct": 60.0,
-    "base_high": 0.004,
-    "base_high_pct": 0.0,
-    "broken": true,
-    "swing_low": 0.003,
-    "swing_low_pct": -25.0,
-    "trailing_stop": 0.00293376,
-    "trailing_label": "SuperTrend 3× ATR",
-    "trailing_pct": -26.7,
-    "structure": {
-     "trend": "Mixed / consolidating",
-     "swing_highs": [
-      0.004,
-      0.004,
-      0.004
-     ],
-     "swing_lows": [
-      0.003,
-      0.003,
-      0.003
-     ]
-    },
-    "risk_pct": 25.8,
-    "spike_ratio": 8.7,
-    "new_high_long": false
-   },
-   "analysis": "PER just fired a speculative volume-spike breakout — volume hit 8.7× its 20-day average as price broke out of its base. It's coming off a base 60% below the 1-year high, so there's room to run. The 9-SMA has reclaimed the 26 — short-term momentum is up. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0040, stop A$0.0030, target A$0.0045 (0.49:1) — then trail it."
-  },
-  {
-   "symbol": "RRR",
-   "name": "Revolver Resources Holdings Ltd",
-   "sector": "Materials",
-   "setup_type": "spec",
-   "grade": "B",
-   "score": 8,
-   "score_max": 11,
-   "chips": [
-    "VOLUME 3.6× SPIKE",
-    "NEW 3-MONTH HIGH",
-    "9 › 26 RECLAIM",
-    "RSI TURNING UP"
-   ],
-   "price": 0.058,
-   "entry": 0.058,
-   "stop": 0.0396,
-   "target": 0.065,
-   "rr": 0.38,
-   "low_rr": true,
-   "spike_ratio": 3.6,
-   "off_high_pct": 44.8,
-   "detail": {
-    "setup_type": "spec",
-    "sma9": 0.04988889,
-    "sma9_pct": -14.0,
-    "sma26": 0.04926923,
-    "sma26_pct": -15.1,
-    "sma43": 0.0494186,
-    "sma43_pct": -14.8,
-    "sma200": 0.06115,
-    "sma200_pct": 5.4,
-    "cross_up": true,
-    "rsi": 67.0,
-    "rsi_ma": 47.4,
-    "rsi_up": true,
-    "volume_ratio": 1.7,
-    "volume_today": 255675,
-    "volume_avg": 147034,
-    "volume_surge": true,
-    "off_high_pct": 44.8,
-    "base_high": 0.054,
-    "base_high_pct": -6.9,
-    "broken": true,
-    "swing_low": 0.04,
-    "swing_low_pct": -31.0,
-    "trailing_stop": 0.05004409,
-    "trailing_label": "SuperTrend 3× ATR",
-    "trailing_pct": -13.7,
-    "structure": {
-     "trend": "Mixed / consolidating",
-     "swing_highs": [
-      0.053,
-      0.053,
-      0.05
-     ],
-     "swing_lows": [
-      0.04,
-      0.044,
-      0.04
-     ]
-    },
-    "risk_pct": 31.7,
-    "spike_ratio": 3.6,
-    "new_high_long": true
-   },
-   "analysis": "RRR just fired a speculative volume-spike breakout — volume hit 3.6× its 20-day average as price broke out of its base. It's coming off a base 45% below the 1-year high, so there's room to run. The breakout cleared a fresh 3-month high. The 9-SMA has reclaimed the 26 — short-term momentum is up. RSI has turned up through its signal line. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0580, stop A$0.0396, target A$0.0650 (0.38:1) — then trail it."
   },
   {
    "symbol": "FMN",
@@ -1402,7 +994,7 @@
     "rsi_ma": 54.3,
     "rsi_up": true,
     "volume_ratio": 1.8,
-    "volume_today": 476713,
+    "volume_today": 483054,
     "volume_avg": 424047,
     "volume_surge": true,
     "off_high_pct": 42.1,
@@ -1432,141 +1024,6 @@
     "new_high_long": false
    },
    "analysis": "AVL just fired a speculative volume-spike breakout — volume hit 3.2× its 20-day average as price broke out of its base. It's coming off a base 42% below the 1-year high, so there's room to run. The 9-SMA has reclaimed the 26 — short-term momentum is up. RSI has turned up through its signal line. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.2200, stop A$0.1683, target A$0.2700 (0.97:1) — then trail it."
-  },
-  {
-   "symbol": "OM1",
-   "name": "Omnia Metals Group Ltd",
-   "sector": "Materials",
-   "setup_type": "spec",
-   "grade": "B",
-   "score": 7,
-   "score_max": 11,
-   "chips": [
-    "VOLUME 11.4× SPIKE",
-    "BASE BREAKOUT",
-    "RSI TURNING UP"
-   ],
-   "price": 0.013,
-   "entry": 0.013,
-   "stop": 0.0099,
-   "target": 0.015,
-   "rr": 0.65,
-   "low_rr": true,
-   "spike_ratio": 11.4,
-   "off_high_pct": 58.1,
-   "detail": {
-    "setup_type": "spec",
-    "sma9": 0.01077778,
-    "sma9_pct": -17.1,
-    "sma26": 0.01092308,
-    "sma26_pct": -16.0,
-    "sma43": 0.01146512,
-    "sma43_pct": -11.8,
-    "sma200": 0.0163725,
-    "sma200_pct": 25.9,
-    "cross_up": false,
-    "rsi": 69.3,
-    "rsi_ma": 40.9,
-    "rsi_up": true,
-    "volume_ratio": 2.3,
-    "volume_today": 10000,
-    "volume_avg": 120559,
-    "volume_surge": true,
-    "off_high_pct": 58.1,
-    "base_high": 0.013,
-    "base_high_pct": 0.0,
-    "broken": true,
-    "swing_low": 0.01,
-    "swing_low_pct": -23.1,
-    "trailing_stop": 0.01186659,
-    "trailing_label": "SuperTrend 3× ATR",
-    "trailing_pct": -8.7,
-    "structure": {
-     "trend": "Mixed / consolidating",
-     "swing_highs": [
-      0.01,
-      0.01,
-      0.01
-     ],
-     "swing_lows": [
-      0.01,
-      0.01,
-      0.01
-     ]
-    },
-    "risk_pct": 23.8,
-    "spike_ratio": 11.4,
-    "new_high_long": false
-   },
-   "analysis": "OM1 just fired a speculative volume-spike breakout — volume hit 11.4× its 20-day average as price broke out of its base. It's coming off a base 58% below the 1-year high, so there's room to run. RSI has turned up through its signal line. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0130, stop A$0.0099, target A$0.0150 (0.65:1) — then trail it."
-  },
-  {
-   "symbol": "NVO",
-   "name": "Novo Resources Corp.",
-   "sector": "Materials",
-   "setup_type": "spec",
-   "grade": "B",
-   "score": 7,
-   "score_max": 11,
-   "chips": [
-    "VOLUME 4.3× SPIKE",
-    "BASE BREAKOUT",
-    "9 › 26 RECLAIM",
-    "DEEP BASE -72% OFF HIGH"
-   ],
-   "price": 0.069,
-   "entry": 0.069,
-   "stop": 0.05544,
-   "target": 0.076,
-   "rr": 0.52,
-   "low_rr": true,
-   "spike_ratio": 4.3,
-   "off_high_pct": 71.8,
-   "detail": {
-    "setup_type": "spec",
-    "sma9": 0.06288889,
-    "sma9_pct": -8.9,
-    "sma26": 0.06092308,
-    "sma26_pct": -11.7,
-    "sma43": 0.06081395,
-    "sma43_pct": -11.9,
-    "sma200": 0.06991,
-    "sma200_pct": 1.3,
-    "cross_up": true,
-    "rsi": 72.9,
-    "rsi_ma": 51.2,
-    "rsi_up": false,
-    "volume_ratio": 1.8,
-    "volume_today": 0,
-    "volume_avg": 62842,
-    "volume_surge": true,
-    "off_high_pct": 71.8,
-    "base_high": 0.067,
-    "base_high_pct": -2.9,
-    "broken": true,
-    "swing_low": 0.056,
-    "swing_low_pct": -18.8,
-    "trailing_stop": 0.06490883,
-    "trailing_label": "SuperTrend 3× ATR",
-    "trailing_pct": -5.9,
-    "structure": {
-     "trend": "Mixed / consolidating",
-     "swing_highs": [
-      0.06,
-      0.06,
-      0.062
-     ],
-     "swing_lows": [
-      0.059,
-      0.059,
-      0.059
-     ]
-    },
-    "risk_pct": 19.7,
-    "spike_ratio": 4.3,
-    "new_high_long": false
-   },
-   "analysis": "NVO just fired a speculative volume-spike breakout — volume hit 4.3× its 20-day average as price broke out of its base. It's coming off a base 72% below the 1-year high, so there's room to run. The 9-SMA has reclaimed the 26 — short-term momentum is up. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0690, stop A$0.0554, target A$0.0760 (0.52:1) — then trail it."
   },
   {
    "symbol": "XPD",
