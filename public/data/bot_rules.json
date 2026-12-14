@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T20:25:10Z",
+  "generated_at": "2026-12-14T21:13:48Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -253,10 +253,16 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-14T20:14:37Z",
+      "at": "2026-12-14T21:13:46Z",
       "reasons": {
-        "KLAC": "global_cap",
-        "RYAAY": "global_cap"
+        "BCPC": "global_cap",
+        "DSGN": "global_cap",
+        "FTRE": "global_cap",
+        "IMMR": "global_cap",
+        "ITIC": "global_cap",
+        "MESO": "global_cap",
+        "PEP": "global_cap",
+        "SVRA": "global_cap"
       }
     }
   },
