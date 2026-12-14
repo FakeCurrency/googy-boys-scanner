@@ -2,10 +2,10 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-14T02:40:49+00:00",
+  "generated_at": "2026-12-14T13:57:52+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-12",
+  "last_closed_bar": null,
   "report_only": true,
   "regime": {
     "btc_close": 47601.21,
@@ -49,16 +49,16 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 165,
-    "screened": 135,
+    "downloaded": 171,
+    "screened": 143,
     "skipped": {
-      "short history": 30
+      "short history": 28
     },
     "counts": {
       "IGNITING": 0,
       "RUNNING": 0,
       "CLOSED": 0,
-      "COILED": 1,
+      "COILED": 0,
       "provisional": 0,
       "igniting_confirmed": 0
     },
@@ -66,32 +66,30 @@
       "completed_last": "2026-12-14",
       "raw_last": "2026-12-15",
       "expected_completed": "2026-12-13",
-      "lagging": 33,
-      "screened": 165,
+      "lagging": 0,
+      "screened": 171,
       "completed_dist": {
-        "2026-12-14": 20,
-        "2026-12-13": 112,
-        "2026-12-12": 33
+        "2026-12-14": 10,
+        "2026-12-13": 161
       },
       "raw_dist": {
-        "2026-12-15": 20,
-        "2026-12-14": 145
+        "2026-12-15": 10,
+        "2026-12-14": 161
       },
-      "rows_lagging": 1
+      "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
         "binance_vision": 112,
-        "yahoo": 33,
-        "coinbase": 20
+        "bybit": 25,
+        "yahoo": 24,
+        "coinbase": 10
       },
-      "dead": {
-        "binance": "HTTP 451",
-        "bybit": "HTTP 403"
-      },
+      "dead": {},
       "errors": {},
       "no_exchange": [
+        "ADI",
         "ALFW",
         "APEPE",
         "AUTO",
@@ -103,34 +101,23 @@
         "BP",
         "BSV",
         "BTSE",
-        "BTT",
         "BTW",
         "CARDS",
-        "CC",
         "CHFAU",
         "COCO",
-        "CRCLX",
         "DGAI",
         "FLASH",
         "GOMINING",
         "GT",
         "HASH",
-        "HTX",
         "KAG",
-        "KAS",
         "KAU",
-        "KCS",
         "KOGE",
         "LEO",
-        "LIT",
         "M",
         "MGLO",
-        "MNT",
         "MWC",
-        "MX",
-        "NFT",
         "NOPAL",
-        "NVDAX",
         "OHM",
         "OKB",
         "ONYC",
@@ -143,114 +130,78 @@
         "PC0000085",
         "PC0000097",
         "PI",
-        "PIEVERSE",
         "Q",
         "QRL",
         "RAIN",
         "RLB",
         "SHFL",
         "SOON",
-        "SOSO",
-        "SPCXX"
+        "UB",
+        "ULTIMA",
+        "VSN",
+        "WBT",
+        "XMR",
+        "YZY",
+        "ZBCN"
       ],
-      "yahoo_fallback": 33,
+      "yahoo_fallback": 24,
       "identity_rejected": {
-        "LIT": [
-          "coinbase"
-        ],
         "M": [
-          "yahoo"
-        ],
-        "MNT": [
-          "yahoo"
-        ],
-        "TAG": [
           "yahoo"
         ]
       },
       "stale_rejected": {
         "AUTO": [
-          "binance_vision"
+          "binance_vision",
+          "binance"
         ],
         "BEAM": [
-          "binance_vision"
+          "binance_vision",
+          "binance"
         ],
         "BTT": [
-          "binance_vision"
+          "binance_vision",
+          "binance"
         ],
         "LIT": [
-          "binance_vision"
+          "binance_vision",
+          "binance"
         ],
         "PROS": [
-          "binance_vision"
+          "binance_vision",
+          "binance"
+        ],
+        "RAIN": [
+          "bybit"
         ],
         "XMR": [
-          "binance_vision"
+          "binance_vision",
+          "binance"
         ]
       },
-      "precision_rejected": {
-        "BTT": [
-          "yahoo"
-        ],
-        "HTX": [
-          "yahoo"
-        ]
-      },
+      "precision_rejected": {},
       "refused": [
-        "BTT-USD",
-        "HTX-USD",
-        "LIT-USD",
         "M-USD",
-        "MNT-USD",
-        "TAG-USD"
+        "RAIN-USD"
       ],
       "pinned_missing": [],
       "unchecked": 0
     },
     "errors": 0,
     "cache": {
-      "fresh": 165,
+      "fresh": 171,
       "reused": 0,
-      "merged": 165,
+      "merged": 171,
       "universe": 201,
       "stale_dropped": 0,
-      "refused": 6
+      "refused": 2
     },
     "mcap": {
-      "rows": 1,
-      "have": 1
+      "rows": 0,
+      "have": 0
     },
-    "elapsed_s": 123.2
+    "elapsed_s": 143.7
   },
-  "results": [
-    {
-      "symbol": "BSV",
-      "name": "Bitcoin SV",
-      "yf": "BSV-USD",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 9.99,
-        "atr_pctl": 76.3,
-        "vol_pctl": 18.5,
-        "drawdown_pct": 88.8,
-        "coiled": false,
-        "coiled_bars": 0,
-        "last_coiled": "2026-12-03"
-      },
-      "base": {
-        "high": 19.0872612,
-        "low": 11.069561,
-        "bars": 60
-      },
-      "breakout_level": 19.03718185,
-      "provisional": false,
-      "last_bar": "2026-12-12",
-      "price": 14.36394691,
-      "mcap": 289374497.0,
-      "mcap_asof": "2026-12-14",
-      "mcap_src": "coingecko"
-    }
-  ],
+  "results": [],
   "errors": []
 }
