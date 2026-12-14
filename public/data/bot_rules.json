@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T04:25:28Z",
+  "generated_at": "2026-12-14T05:16:00Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -241,11 +241,11 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-14T04:14:32Z",
+      "at": "2026-12-14T05:15:58Z",
       "reasons": {
-        "OBL": "dup_symbol",
-        "PPC": "dup_symbol",
-        "TPG": "global_cap"
+        "CXO": "global_cap",
+        "IPH": "global_cap",
+        "PME": "global_cap"
       }
     },
     "crypto": {
