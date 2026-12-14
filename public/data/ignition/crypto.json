@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-14T13:57:52+00:00",
+  "generated_at": "2026-12-14T23:24:10+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -49,10 +49,10 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 171,
-    "screened": 143,
+    "downloaded": 170,
+    "screened": 139,
     "skipped": {
-      "short history": 28
+      "short history": 31
     },
     "counts": {
       "IGNITING": 0,
@@ -63,30 +63,31 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-14",
-      "raw_last": "2026-12-15",
+      "completed_last": "2026-12-13",
+      "raw_last": "2026-12-14",
       "expected_completed": "2026-12-13",
       "lagging": 0,
-      "screened": 171,
+      "screened": 170,
       "completed_dist": {
-        "2026-12-14": 10,
-        "2026-12-13": 161
+        "2026-12-13": 170
       },
       "raw_dist": {
-        "2026-12-15": 10,
-        "2026-12-14": 161
+        "2026-12-14": 164,
+        "2026-12-13": 6
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 112,
-        "bybit": 25,
-        "yahoo": 24,
-        "coinbase": 10
+        "binance_vision": 111,
+        "yahoo": 33,
+        "coinbase": 20
       },
-      "dead": {},
+      "dead": {
+        "binance": "HTTP 451",
+        "bybit": "HTTP 403"
+      },
       "errors": {},
       "no_exchange": [
         "ADI",
@@ -99,25 +100,37 @@
         "BGB",
         "BORG",
         "BP",
+        "BR",
         "BSV",
         "BTSE",
+        "BTT",
         "BTW",
         "CARDS",
+        "CC",
         "CHFAU",
         "COCO",
+        "CRCLX",
         "DGAI",
         "FLASH",
         "GOMINING",
         "GT",
         "HASH",
+        "HTX",
         "KAG",
+        "KAS",
         "KAU",
+        "KCS",
         "KOGE",
         "LEO",
+        "LIT",
         "M",
         "MGLO",
+        "MNT",
         "MWC",
+        "MX",
+        "NFT",
         "NOPAL",
+        "NVDAX",
         "OHM",
         "OKB",
         "ONYC",
@@ -130,68 +143,73 @@
         "PC0000085",
         "PC0000097",
         "PI",
+        "PIEVERSE",
         "Q",
         "QRL",
         "RAIN",
         "RLB",
         "SHFL",
-        "SOON",
-        "UB",
-        "ULTIMA",
-        "VSN",
-        "WBT",
-        "XMR",
-        "YZY",
-        "ZBCN"
+        "SOON"
       ],
-      "yahoo_fallback": 24,
+      "yahoo_fallback": 33,
       "identity_rejected": {
+        "BR": [
+          "yahoo"
+        ],
+        "LIT": [
+          "coinbase"
+        ],
         "M": [
+          "yahoo"
+        ],
+        "MNT": [
           "yahoo"
         ]
       },
       "stale_rejected": {
         "AUTO": [
-          "binance_vision",
-          "binance"
+          "binance_vision"
         ],
         "BEAM": [
-          "binance_vision",
-          "binance"
+          "binance_vision"
         ],
         "BTT": [
-          "binance_vision",
-          "binance"
+          "binance_vision"
         ],
         "LIT": [
-          "binance_vision",
-          "binance"
+          "binance_vision"
         ],
         "PROS": [
-          "binance_vision",
-          "binance"
-        ],
-        "RAIN": [
-          "bybit"
+          "binance_vision"
         ],
         "XMR": [
-          "binance_vision",
-          "binance"
+          "binance_vision"
         ]
       },
-      "precision_rejected": {},
+      "precision_rejected": {
+        "BTT": [
+          "yahoo"
+        ],
+        "HTX": [
+          "yahoo"
+        ]
+      },
       "refused": [
+        "BR-USD",
+        "BTT-USD",
+        "HTX-USD",
+        "LIT-USD",
         "M-USD",
-        "RAIN-USD"
+        "MNT-USD"
       ],
       "pinned_missing": [],
       "unchecked": 0
     },
     "errors": 0,
     "cache": {
-      "fresh": 171,
-      "reused": 0,
-      "merged": 171,
+      "fresh": 164,
+      "reused": 6,
+      "merged": 170,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 2
@@ -200,7 +218,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 143.7
+    "elapsed_s": 120.5
   },
   "results": [],
   "errors": []
