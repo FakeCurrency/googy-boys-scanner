@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T20:25:35Z",
+  "generated_at": "2026-12-15T21:14:03Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -133,7 +133,7 @@
     ]
   },
   "open_total": 60,
-  "closed_total": 228,
+  "closed_total": 230,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
     "generated_at": "2026-12-02T05:34:22Z",
@@ -166,7 +166,7 @@
       ],
       [
         "2026-12-17",
-        6
+        5
       ],
       [
         "2026-12-18",
@@ -224,16 +224,15 @@
         "utilities": 1
       },
       "nasdaq": {
+        "health care": 6,
         "consumer discretionary": 5,
         "consumer staples": 5,
-        "financials": 5,
-        "health care": 5,
+        "financials": 4,
         "industrials": 4,
         "information technology": 4,
         "utilities": 4,
         "energy": 2,
-        "communication services": 1,
-        "materials": 1
+        "materials": 2
       },
       "crypto": {
         "crypto-alt": 1
@@ -256,16 +255,11 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-15T20:14:36Z",
+      "at": "2026-12-15T21:14:01Z",
       "reasons": {
-        "BCPC": "dup_symbol",
-        "DSGN": "global_cap",
-        "FTRE": "global_cap",
-        "IMMR": "global_cap",
-        "ITIC": "global_cap",
+        "DAKT": "global_cap",
         "MESO": "global_cap",
-        "PEP": "global_cap",
-        "SVRA": "global_cap"
+        "MRVI": "sector_cap"
       }
     }
   },
@@ -290,8 +284,8 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 80,
-        "avg_r": -0.265
+        "n": 82,
+        "avg_r": -0.285
       }
     },
     "crypto": {
