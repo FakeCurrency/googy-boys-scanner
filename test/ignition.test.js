@@ -1065,15 +1065,18 @@ test("a coil row's tooltip shows one field per line on a touch tap, short enough
   // (header_clocks.test.js holds the list of elements that may). Each field
   // then starts a row of its own. Measured on a 390x664 phone with the real
   // stylesheet: the live coil rows drew 9-10 rows, 181-199px (6-7 rows as
-  // one paragraph), and the widest row below 11 rows, 217px. There a popover
-  // up to ~204px sits clear of a coil row (161px tall) wherever it is
-  // scrolled; a taller one covers part of the row in a band, still on
-  // screen. So: seven fields at most (counted in coilTip's source too, so a
-  // field shown only on some rows counts), no blank line, and at most 14 rows
-  // estimated at 40 characters a row (never under the real count in the 18
-  // tooltips measured; the widest row estimates 13). Past that, measure first.
-  // The live panel draws its rows with the chart column whenever the sidecar
-  // is loading or loaded, so each row is drawn both ways.
+  // one paragraph), and the widest row below 11 rows, 217px. A popover sits
+  // clear of a coil row (161px tall on a phone) wherever it is scrolled only
+  // on a screen at least 2 x its height + 247px tall: ~645px for 199px, so
+  // the 390x664 phone and the tablets. At 375x553 (an iPhone SE in Safari)
+  // it covers part of the tapped row at some scroll positions, still on
+  // screen, its first line naming the row (2026-12-15 review); taller means
+  // more of that. So: seven fields at most (counted in coilTip's source too,
+  // so a field shown only on some rows counts), no blank line, and at most
+  // 14 rows estimated at 40 characters a row (never under the real count in
+  // the 18 tooltips measured; the widest row estimates 13). Past that,
+  // measure first. The live panel draws its rows with the chart column
+  // whenever the sidecar is loading or loaded, so each row is drawn both ways.
   const unesc = (s) => s.replace(/&(quot|#39|lt|gt|amp);/g, (m, e) => ({ quot: '"', "#39": "'", lt: "<", gt: ">", amp: "&" }[e]));
   const widest = coiled({ symbol: "X2C", name: "Chi-X Australia 200 Market Capitalisation Price Return Index", source: "yahoo",
     coil: { ribbon_pct: 11.99, atr_pctl: 100, vol_pctl: 100, drawdown_pct: 99.9, coiled: true, coiled_bars: 365 },
@@ -1099,6 +1102,8 @@ test("a coil row's tooltip shows one field per line on a touch tap, short enough
     const est = lines.reduce((n, l) => n + Math.ceil(l.length / 40), 0);
     assert.ok(est <= 14, `${what}: ~${est} rows at 40 characters a row; past 14, measure on a 390x664 phone first`);
   }
+  assert.match(I.COIL_COLS.find((c) => c[0] === "c-sym")[2], /\btap a row\b/i,
+    "the Name heading must tell a touch screen how to reach these readings (it cannot hover)");
   const fields = arrayEntries(fnSrc("coilTip"));
   assert.ok(fields.length >= 4 && fields.length <= 7,
     `coilTip lists ${fields.length} fields, shown on some rows or all; seven at most: measure an eighth on a 390x664 phone first`);

@@ -106,7 +106,7 @@
   const AT_LEVEL_PCT = 0.05;
   // The COILED table's columns: [cell class, head, head tooltip].
   const COIL_COLS = [
-    ["c-sym", "Name", "Symbol and company. Hover a row for its quiet readings in words."],
+    ["c-sym", "Name", "Symbol and company. Hover or tap a row for its quiet readings in words."],
     ["c-cap", "Mkt cap", "Market cap, in the market's own currency (A$ on the ASX, US$ on NASDAQ and crypto). Context, not a filter."],
     ["c-px", "Price", "The latest price the screen read"],
     ["c-brk", "Breakout", "The top of the base: a daily close above it, on enough volume, would be a trigger"],
