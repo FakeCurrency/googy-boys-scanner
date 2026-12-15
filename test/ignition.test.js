@@ -424,10 +424,15 @@ test("a forming-only day: heading 0, 'Nothing confirmed', and the forming row st
   assert.match(h, /\+1 forming \(unconfirmed\)/);
 });
 
-test("the REAL committed screen: heading N == pill N", () => {
+test("the REAL committed screen: heading N == pill N (no pill reads 0)", () => {
   if (!REAL_LIVE) { console.log("     (no public/data/ignition/crypto.json — skipped)"); return; }
   const h = I.panelHTML(REAL_LIVE, "ok", REAL_BT, "crypto", true, I.staleOf(REAL_LIVE, "crypto", NOW));
-  assert.equal(headingN(h), I.pillInfo(REAL_LIVE).n);
+  // A screen with nothing on it gets NO pill (pillInfo returns null, pinned
+  // above with payload([])) and heads "Igniting 0". The live crypto screen was
+  // that empty on 14 Dec 2026, and an unguarded `.n` here turned this check red
+  // on a data commit alone.
+  const pill = I.pillInfo(REAL_LIVE);
+  assert.equal(headingN(h), pill ? pill.n : 0);
 });
 
 // ════════════════════════════════════════════════════════════════════════════
