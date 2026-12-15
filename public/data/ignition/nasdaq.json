@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-15T11:47:39+00:00",
+  "generated_at": "2026-12-15T15:35:49+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-14",
@@ -67,7 +67,7 @@
     },
     "bars": {
       "completed_last": "2026-12-14",
-      "raw_last": "2026-12-14",
+      "raw_last": "2026-12-15",
       "expected_completed": "2026-12-14",
       "lagging": 0,
       "screened": 1409,
@@ -76,7 +76,8 @@
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-14": 1409,
+        "2026-12-15": 1377,
+        "2026-12-14": 32,
         "2026-11-20": 1
       },
       "rows_lagging": 0
@@ -99,8 +100,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1410,
-      "reused": 0,
+      "fresh": 1401,
+      "reused": 9,
       "merged": 1410,
       "universe": 1410,
       "stale_dropped": 0,
@@ -110,7 +111,7 @@
       "rows": 3,
       "have": 3
     },
-    "elapsed_s": 165.0
+    "elapsed_s": 177.8
   },
   "results": [
     {
@@ -152,9 +153,9 @@
       "state": "IGNITING",
       "provisional": false,
       "last_bar": "2026-12-14",
-      "price": 57.20000076,
-      "change_pct": -5.2,
-      "r_now": -0.36,
+      "price": 55.75,
+      "change_pct": -7.6,
+      "r_now": -0.53,
       "trail": 53.88555569,
       "mcap": 5002980352.0,
       "mcap_asof": "2026-12-11",
@@ -183,10 +184,10 @@
       "breakout_level": 177.03999329,
       "provisional": false,
       "last_bar": "2026-12-14",
-      "price": 142.94000244,
+      "price": 142.27000427,
       "mcap": 10075419648.0,
       "mcap_asof": "2026-12-15",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "INMD",
@@ -211,10 +212,10 @@
       "breakout_level": 14.61499977,
       "provisional": false,
       "last_bar": "2026-12-14",
-      "price": 12.17000008,
+      "price": 12.26000023,
       "mcap": 700312576.0,
       "mcap_asof": "2026-12-15",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     }
   ],
   "errors": []
