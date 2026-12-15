@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T15:25:41Z",
+  "generated_at": "2026-12-15T15:44:34Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -133,7 +133,7 @@
     ]
   },
   "open_total": 60,
-  "closed_total": 227,
+  "closed_total": 228,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
     "generated_at": "2026-12-02T05:34:22Z",
@@ -160,10 +160,6 @@
   },
   "capacity": {
     "time_stops_due": [
-      [
-        "2026-12-15",
-        1
-      ],
       [
         "2026-12-16",
         2
@@ -207,6 +203,10 @@
       [
         "2026-12-30",
         2
+      ],
+      [
+        "2027-01-01",
+        1
       ]
     ],
     "sector_load": {
@@ -231,8 +231,9 @@
         "industrials": 4,
         "information technology": 4,
         "utilities": 4,
-        "energy": 3,
-        "communication services": 1
+        "energy": 2,
+        "communication services": 1,
+        "materials": 1
       },
       "crypto": {
         "crypto-alt": 1
@@ -255,9 +256,8 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-14T21:13:46Z",
+      "at": "2026-12-15T15:44:31Z",
       "reasons": {
-        "BCPC": "global_cap",
         "DSGN": "global_cap",
         "FTRE": "global_cap",
         "IMMR": "global_cap",
@@ -289,8 +289,8 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 79,
-        "avg_r": -0.261
+        "n": 80,
+        "avg_r": -0.265
       }
     },
     "crypto": {
