@@ -368,8 +368,8 @@
     // No readable stamp: say so (this line used to print "Invalid Date,
     // Invalid Date").
     if (isNaN(dt)) return "Read time unknown \u00b7 calendar & countdown are live";
-    const day = dt.toLocaleDateString(undefined, { timeZone: SYD, weekday: "short", day: "numeric", month: "short" });
-    const time = dt.toLocaleTimeString(undefined, { timeZone: SYD, hour: "numeric", minute: "2-digit" });
+    const day = dt.toLocaleDateString("en-AU", { timeZone: SYD, weekday: "short", day: "numeric", month: "short" });
+    const time = dt.toLocaleTimeString("en-AU", { timeZone: SYD, hour: "numeric", minute: "2-digit" });
     // Every scan rewrites this file, so a read two days old is a stalled
     // one: name its age instead of leaving the date to be noticed.
     const ageD = Math.floor((Date.now() - dt.getTime()) / 86400000);

@@ -426,11 +426,13 @@ const check = (ok, label) => {
     await page.context().close();
 
     // ── 320px (narrowest phone) zero-overflow guard across pages (#38) ───────
-    // momentum, alerts and system joined 2026-12-15. (Not sectors.html: it
-    // embeds a third party's calendar script, which a gate must not wait on.)
+    // momentum, alerts and system joined 2026-12-15, then sectors and the
+    // chart page (sectors with its third-party calendar script refused, so
+    // the gate never waits on another site).
     for (const path of ["index.html", "phasemap.html", "specs.html", "journal.html",
-      "momentum.html", "alerts.html", "system.html"]) {
+      "momentum.html", "alerts.html", "system.html", "sectors.html", "chart.html"]) {
       const pg = await newPage({ width: 320, height: 720 });
+      await pg.route("**/*tradingview.com/**", (route) => route.abort());
       await pg.goto(`${BASE}/${path}`, { waitUntil: "domcontentloaded", timeout: 30000 });
       await pg.waitForTimeout(1200);   // let the app paint
       const over = await pg.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
@@ -452,7 +454,9 @@ const check = (ok, label) => {
         });
         return { n: tabs.length, tabsFit, oneLine, clear };
       });
-      check(chrome.n === 6 && chrome.tabsFit, `320px: all six bottom tabs sit inside the screen on ${path}`);
+      // The chart page carries no site nav, so it has no bottom tabs to count.
+      if (path !== "chart.html")
+        check(chrome.n === 6 && chrome.tabsFit, `320px: all six bottom tabs sit inside the screen on ${path}`);
       check(chrome.oneLine, `320px: every bottom-tab label is one line on ${path}`);
       check(chrome.clear, `320px: no header button overlaps the brand on ${path}`);
       await pg.context().close();

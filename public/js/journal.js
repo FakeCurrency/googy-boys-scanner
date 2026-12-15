@@ -39,7 +39,7 @@
   const rChip = (r) => `<span class="jr-rchip ${rBucket(r)}">${rfmt(r)}</span>`;
   const pcls = (v) => (v >= 0 ? "r-pos" : "r-neg");
   const dfmt = (v) => (v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "-") + "$" + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 0, minimumFractionDigits: 0 }));
-  const d2   = (v) => (v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "-") + "$" + Math.abs(v).toFixed(2));
+  const d2   = (v) => (v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "-") + "$" + Math.abs(v).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
   // PRICE FORMATTING (UI pass 2026-08-18). A flat `maximumFractionDigits: 6`
   // let every float artefact the engine produces reach the screen: entries as
   // 34.279999 / 182.589996, stops as 21.934136 / 108.716691. Six decimals on a
@@ -56,7 +56,9 @@
     // mark to 0.000009 and anything under 5e-7 to "0". Capped at 12 places.
     const dp = a >= 10 ? 2 : a >= 1 ? 3
       : a > 0 ? Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(a)))) : 2;
-    return n.toLocaleString(undefined, { maximumFractionDigits: dp });
+    // $1 and over always carries its cents (218.90 beside 221.92, not
+    // 218.9): a column of prices lines up by the decimal.
+    return n.toLocaleString(undefined, { minimumFractionDigits: a >= 1 ? 2 : 0, maximumFractionDigits: dp });
   };
   const round = (v, n) => +(+v).toFixed(n);
 
@@ -796,7 +798,9 @@
   function stamp(ms) {
     if (ms == null) return "—";
     const d = new Date(ms); if (isNaN(d)) return "—";
-    return `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+    // Melbourne on screen, whatever clock the device keeps (it used to
+    // follow the browser's own zone and date order).
+    return d.toLocaleString("en-AU", { timeZone: "Australia/Melbourne", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   }
   // The Closed cell: a real closed_at gets date + time, a date-only close gets
   // the DATE alone — never an invented time (REFINE200 #187).

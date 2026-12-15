@@ -52,6 +52,11 @@
       (v) => ["full", "cozy", "compact"].includes(v)),
     focusIdx: -1,   // keyboard-focused card
     market: (() => {
+      // A market named in the link (?m=nasdaq) wins over the saved one.
+      try {
+        const q = (new URLSearchParams(location.search).get("m") || "").toLowerCase();
+        if (MARKETS.includes(q)) return q;
+      } catch (_) {}
       try {
         const m = localStorage.getItem("pm-market");
         return MARKETS.includes(m) ? m : "asx";
@@ -701,12 +706,12 @@
   function subLine(d) {
     const n = (v) => Number(v).toLocaleString("en-AU");
     const bars = d.as_of
-      ? ` · bars to ${d.as_of}` + (d.carried_from ? ` (no new bar since the ${d.carried_from} scan)` : "")
+      ? ` · bars to ${PM.fmtDay(d.as_of)}` + (d.carried_from ? ` (no new bar since the ${PM.fmtDay(d.carried_from)} scan)` : "")
       : "";
     const universe = typeof d.fetched === "number"
       ? `${n(d.fetched)} of ${n(d.universe_size)} tickers fetched`
       : `${d.universe_size} tickers scanned`;
-    return `${state.market.toUpperCase()} · scan ${d.run_date}${bars} · ruleset v${d.ruleset_version} · ` +
+    return `${state.market.toUpperCase()} · scan ${PM.fmtDay(d.run_date)}${bars} · ruleset v${d.ruleset_version} · ` +
       `${universe} · ${d.results.length} results`;
   }
 

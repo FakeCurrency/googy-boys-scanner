@@ -33,6 +33,13 @@ globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
 
 const SRC = fs.readFileSync(path.join(__dirname, "..", "public", "js", "phasemap.js"), "utf8");
 const SHARED_SRC = fs.readFileSync(path.join(__dirname, "..", "public", "js", "phasemap-shared.js"), "utf8");
+// The shipped PM.fmtDay, sliced out of phasemap-shared.js (never a copy).
+const SHIPPED_FMT_DAY = (() => {
+  const a = SHARED_SRC.indexOf("const fmtDay = ");
+  const b = SHARED_SRC.indexOf("const fmtPct", a);
+  if (a < 0 || b < 0) throw new Error("PM.fmtDay not found in phasemap-shared.js");
+  return new Function(SHARED_SRC.slice(a, b) + "; return fmtDay;")();
+})();
 // the real shared helpers (window.PM), for the UI100 pins below
 const REAL = (() => { const w = {}; new Function("window", SHARED_SRC)(w); return w.PM; })();
 
@@ -118,6 +125,7 @@ function boot(initialMarket, opts = {}) {
   const pending = {};
   const json = (body, status = 200) => ({ ok: status === 200, status, json: async () => body });
   const PM = {
+    fmtDay: SHIPPED_FMT_DAY,
     esc: (s) => String(s == null ? "" : s),
     fetchTimeout: (url) => new Promise((resolve) => { pending[url] = (body, status) => resolve(json(body, status)); }),
     loadConfluence: () => Promise.resolve({ of: () => null, all: () => [] }),
@@ -190,7 +198,7 @@ async function deliver(app, market, body) {
     const list = app.els["#pm-list"].innerHTML;
     ok(list.includes("⚡ FLASHED"), "a displacement on the newest completed bar is FLASHED");
     const sub = app.els["#pm-sub"].innerHTML;
-    ok(sub.includes("scan 2026-10-14 · bars to 2026-10-13"), `header shows both dates: ${sub}`);
+    ok(sub.includes("scan 14 Oct · bars to 13 Oct"), `header shows both dates: ${sub}`);
     ok(sub.includes("1,712 of 1,924 tickers fetched"),
       `header says how much was fetched: ${sub}`);
   }
@@ -209,7 +217,7 @@ async function deliver(app, market, body) {
     const app = boot("asx");
     await deliver(app, "asx", payload("asx", ["BHP"], { as_of: "2026-10-09",
                                                         carried_from: "2026-10-10" }));
-    ok(app.els["#pm-sub"].innerHTML.includes("bars to 2026-10-09 (no new bar since the 2026-10-10 scan)"),
+    ok(app.els["#pm-sub"].innerHTML.includes("bars to 9 Oct (no new bar since the 10 Oct scan)"),
       "a carried-forward snapshot names the scan it carries");
   }
 

@@ -388,6 +388,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   padding: 5px 9px; border-radius: 7px;
 }
 .scan-funnel .sf-chip .sf-rvol { color: var(--orange); }
+/* 23px tall was too small for a thumb. */
+@media (hover: none) { .scan-funnel .sf-chip { padding: 10px 11px; } .scan-funnel .sf-chips { gap: 8px; } }
 /* Funnel-history trend (Task 2) — quiet by design: it lives inside the
    disclosure and reads as evidence, not alarm. Existing tokens only. */
 .scan-funnel .sf-hist { margin-top: 10px; display: grid; gap: 4px; }
