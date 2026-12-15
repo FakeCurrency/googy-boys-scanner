@@ -557,6 +557,22 @@ test("R2: a late reply from the OLD market never writes the new market's rows", 
   assert.equal(h.state.detail.gen, "nasdaq|g2");
 });
 
+test("a detail sidecar with no rows map is a FAILED read (the Retry chip), and the retry fetches again", async () => {
+  for (const body of [{}, { rows: null }, { rows: [] }, null]) {
+    const h = detailHarness();
+    const p1 = h.ensureDetail();
+    h.calls[0].d.res({ ok: true, json: async () => body });
+    await assert.rejects(p1, /bad detail/);
+    assert.equal(h.state.detail.rows, null, "junk was kept as the detail rows");
+    h.ensureDetail().catch(() => {});
+    assert.equal(h.calls.length, 2, "the failed promise was replayed instead of refetched");
+  }
+  const h = detailHarness();
+  const p = h.ensureDetail();
+  h.ok(0, {});                       // a real, empty rows map is still a success
+  assert.deepEqual(await p, {});
+});
+
 test("R2: a stale FAILURE never nulls the new in-flight promise", async () => {
   const h = detailHarness();
   const pA = h.ensureDetail();

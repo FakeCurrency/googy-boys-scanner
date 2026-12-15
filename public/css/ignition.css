@@ -37,6 +37,10 @@
 /* While the first fetch is in flight the pill holds its slot, inert. */
 .fpill.ig.is-loading { opacity: 0.55; cursor: progress; }
 .fpill.ig.is-loading:hover { background: var(--ig-soft); }
+/* The first read failed and there is no earlier copy: dashed, with a warning
+   glyph where the count goes. A tap retries. */
+.fpill.ig.is-failed { border-style: dashed; }
+.fpill.ig.is-failed b { color: var(--orange); }
 /* Visually hidden, still read aloud. */
 .ig-vh {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;

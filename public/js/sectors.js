@@ -271,8 +271,21 @@
     const s = document.createElement("script");
     s.type = "text/javascript"; s.async = true; s.src = src;
     s.textContent = JSON.stringify(config);
+    // The embed is a third party's script. If it cannot be fetched (blocked,
+    // offline) or never draws its frame, say so: the box used to sit empty,
+    // 420px of dark panel under the heading "Economic calendar".
+    const failed = () => {
+      if (!host.isConnected || host.querySelector("iframe")) return;
+      host.className = "tv-host tv-failed";
+      host.innerHTML = '<p class="tv-fail-note">The live calendar didn\u2019t load (TradingView ' +
+        "couldn\u2019t be reached from this device). The events listed above are from the last scan.</p>";
+    };
+    s.onerror = failed;
+    setTimeout(failed, WIDGET_TIMEOUT_MS);
+    host.className = "tv-host";
     host.firstChild.appendChild(s);
   }
+  const WIDGET_TIMEOUT_MS = 12000;
 
   function mountWidgets(key) {
     const theme = "dark"; // site is dark-only (terminal theme)

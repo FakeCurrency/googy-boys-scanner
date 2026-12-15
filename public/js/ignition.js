@@ -336,6 +336,15 @@
     };
   }
 
+  // The pill when the first fetch FAILED and there is no earlier copy.
+  function failedInfo() {
+    return {
+      failed: true, n: "\u26a0", provisional: 0, mark: "", open: false, stale: false,
+      title: "IGNITION \u2014 report-only, not traded by the bot. Couldn't load the latest screen " +
+        "(a connection problem, not a missing file). It retries by itself within a minute; tap to retry now.",
+    };
+  }
+
   function melb(iso) {
     const pm = window.PM;
     return (pm && typeof pm.fmtMelb === "function") ? pm.fmtMelb(iso) : String(iso == null ? "" : iso);
@@ -1186,7 +1195,24 @@
     if (typeof onReady === "function") deckReady = onReady;
     const e = load(live, market, liveUrl(market), LIVE_TTL_MS, onReady);
     if (entryStatus(e) === "loading") return loadingInfo();
+    // A first read that FAILED (a dropped connection, a timeout, a 5xx) with
+    // nothing to fall back on: say so, with a retry. The pill used to
+    // vanish, exactly as it does for a market with no screen. A missing file
+    // (404) or a body that does not parse still produces no pill.
+    if (e.failed && !e.data) return failedInfo();
     return pillInfo(e.data, openFor === market, staleOf(e.data, market, Date.now()));
+  }
+
+  // The failed pill's tap: forget the failed read so the next pill() fetches
+  // at once (otherwise it waits out FAIL_RETRY_MS). Returns true if a retry
+  // is now due.
+  function retry(market) {
+    if (!isMarket(market)) return false;
+    const e = live[market];
+    if (!e || e.inflight || !(e.failed && !e.data)) return false;
+    e.at = null;
+    e.failed = false;
+    return true;
   }
 
   // Abort every read in flight for a market other than `market` (a switch).
@@ -1306,5 +1332,5 @@
     if (b) sync(b.getAttribute("data-market"));
   });
 
-  window.Ignition = { MARKETS: IGNITION_MARKETS.slice(), isMarket, pill, toggle, sync };
+  window.Ignition = { MARKETS: IGNITION_MARKETS.slice(), isMarket, pill, toggle, sync, retry };
 })();

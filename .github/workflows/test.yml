@@ -698,7 +698,13 @@ jobs:
           # everything under it shift down; the clocks themselves are
           # masked), and index-390, journal-desktop, journal-390 0.00%
           # each; main against itself 0.00%.
-          key: screenshot-baselines-v35-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
+          #
+          # v35 -> v36 (2026-12-15): INTENTIONAL -- a fifth view, index-320
+          # (the narrowest supported phone), joins the gate. A cache hit is
+          # never re-saved, so under v35 its baseline would be cut afresh on
+          # every run and never compared. No existing view moved: the four
+          # are re-cut from the same pixels.
+          key: screenshot-baselines-v36-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
       - name: Screenshot-diff (desktop + 390px, <2% drift)
         if: (success() || failure()) && steps.toolchain.outcome == 'success'
         run: |

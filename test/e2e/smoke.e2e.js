@@ -424,7 +424,10 @@ const check = (ok, label) => {
     await page.context().close();
 
     // ── 320px (narrowest phone) zero-overflow guard across pages (#38) ───────
-    for (const path of ["index.html", "phasemap.html", "specs.html", "journal.html"]) {
+    // momentum, alerts and system joined 2026-12-15. (Not sectors.html: it
+    // embeds a third party's calendar script, which a gate must not wait on.)
+    for (const path of ["index.html", "phasemap.html", "specs.html", "journal.html",
+      "momentum.html", "alerts.html", "system.html"]) {
       const pg = await newPage({ width: 320, height: 720 });
       await pg.goto(`${BASE}/${path}`, { waitUntil: "domcontentloaded", timeout: 30000 });
       await pg.waitForTimeout(1200);   // let the app paint

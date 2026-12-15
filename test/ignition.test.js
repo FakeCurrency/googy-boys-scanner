@@ -1288,7 +1288,7 @@ const both = (live, bt, ch) => (url) => (url.endsWith("_charts.json") ? (ch ? ok
 
 test("the module exports window.Ignition and binds one delegated click listener", () => {
   const m = runModule(() => r404());
-  assert.deepEqual(Object.keys(m.Ig).sort(), ["MARKETS", "isMarket", "pill", "sync", "toggle"]);
+  assert.deepEqual(Object.keys(m.Ig).sort(), ["MARKETS", "isMarket", "pill", "retry", "sync", "toggle"]);
   assert.deepEqual(m.Ig.MARKETS, ["crypto", "asx", "nasdaq"]);
   assert.deepEqual(m.listeners.map((l) => l[0]), ["click"]);
 });
@@ -1328,16 +1328,32 @@ test("an ABSENT live file (404) hides silently: placeholder, then no pill, no co
     "the backtest is never fetched for a panel that cannot open");
 });
 
-test("a dead connection (fetch rejects) and a non-JSON body hide just as silently", async () => {
+test("a dead connection (fetch rejects) and a 5xx show a FAILED pill with a retry; an unreadable or wrong-shape body hides", async () => {
   for (const respond of [() => Promise.reject(new TypeError("Failed to fetch")),
-                         () => Promise.resolve({ ok: true, json: () => Promise.reject(new SyntaxError("bad")) }),
+                         () => Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) })]) {
+    const m = runModule(respond);
+    m.Ig.pill("crypto", () => {});
+    await settle();
+    const info = m.Ig.pill("crypto");
+    assert.ok(info && info.failed === true && !info.loading, "a failed first read is said, not hidden");
+    assert.match(info.title, /Couldn't load/);
+    assert.equal(m.calls.length, 1, "no refetch inside the retry window");
+    assert.equal(m.Ig.retry("nyse"), false);
+    assert.equal(m.Ig.retry("crypto"), true, "the tap makes a retry due");
+    assert.equal(m.Ig.pill("crypto", () => {}).loading, true, "and the next pill() fetches at once");
+    assert.equal(m.calls.length, 2);
+    assert.equal(m.Ig.retry("crypto"), false, "nothing to retry while a read is in flight");
+    assert.deepEqual(m.errors, []);
+    assert.equal(m.timers.length, 0);
+  }
+  for (const respond of [() => Promise.resolve({ ok: true, json: () => Promise.reject(new SyntaxError("bad")) }),
                          () => ok200([1, 2, 3])]) {
     const m = runModule(respond);
     m.Ig.pill("crypto", () => {});
     await settle();
     assert.equal(m.Ig.pill("crypto"), null);
+    assert.equal(m.Ig.retry("crypto"), false);
     assert.deepEqual(m.errors, []);
-    assert.equal(m.timers.length, 0);
   }
 });
 
