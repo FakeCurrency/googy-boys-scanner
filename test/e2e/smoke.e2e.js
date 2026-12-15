@@ -430,6 +430,26 @@ const check = (ok, label) => {
       await pg.waitForTimeout(1200);   // let the app paint
       const over = await pg.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
       check(!over, `320px: no horizontal overflow on ${path}`);
+      // Fixed and flex-end boxes never widen the page, so the sweep above
+      // cannot see them. The tab bar's last tab ("MORE") was cut off and the
+      // header's buttons sat on the brand at this width (2026-12-15).
+      const chrome = await pg.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const box = (el) => el.getBoundingClientRect();
+        const tabs = [...document.querySelectorAll(".site-tab")].filter((t) => box(t).width);
+        const tabsFit = tabs.every((t) => box(t).left >= -0.5 && box(t).right <= vw + 0.5);
+        const oneLine = [...document.querySelectorAll(".site-tab-lbl")].every((l) => box(l).height < 14);
+        const brand = document.querySelector(".topbar .brand");
+        const acts = [...document.querySelectorAll(".topbar .deck-top-right > *")].filter((a) => box(a).width);
+        const clear = !brand || acts.every((a) => {
+          const x = box(a), b = box(brand);
+          return !(x.left < b.right - 0.5 && b.left < x.right - 0.5 && x.top < b.bottom - 0.5 && b.top < x.bottom - 0.5);
+        });
+        return { n: tabs.length, tabsFit, oneLine, clear };
+      });
+      check(chrome.n === 6 && chrome.tabsFit, `320px: all six bottom tabs sit inside the screen on ${path}`);
+      check(chrome.oneLine, `320px: every bottom-tab label is one line on ${path}`);
+      check(chrome.clear, `320px: no header button overlaps the brand on ${path}`);
       await pg.context().close();
     }
 
