@@ -43,7 +43,9 @@ function slice(startMarker, endMarker) {
 
 const ctx = vm.createContext({ console, Intl, Date, Math, Number, String, JSON, BigInt });
 vm.runInContext(
-  slice("/* PREREG-BEGIN */", "/* PREREG-END */") + "\n"
+  // the shipped formatter memo (DTF / NF), which the sliced functions call
+  slice("const _fmtMemo = new Map();", "const NF = (loc, o) => _memoFmt(Intl.NumberFormat, \"n\", loc, o);") + "\n"
+  + slice("/* PREREG-BEGIN */", "/* PREREG-END */") + "\n"
   + slice("const PREREG_COHORT =", ";\n") + "\n"
   + slice("const MECHANICAL_EXITS =", ";\n") + "\n"
   + slice("function pyRound(x, nd) {", "\n  }") + "\n"

@@ -64,6 +64,12 @@ function slice(startMarker, endMarker) {
   assert.ok(b > a, `could not find the end of "${startMarker}"`);
   return SRC.slice(a, b + endMarker.length);
 }
+// The shipped formatter memo (DTF / NF): the sliced formatters below call it,
+// in whichever harness they run, so it is made a global once, from the
+// shipped source.
+Object.assign(globalThis, new Function(
+  slice("const _fmtMemo = new Map();", "const NF = (loc, o) => _memoFmt(Intl.NumberFormat, \"n\", loc, o);")
+  + "\nreturn { DTF, NF };")());
 
 // ── the real money path, lifted whole ────────────────────────────────────────
 // Everything below the constants is SHIPPED CODE. The constants are declared
@@ -71,7 +77,7 @@ function slice(startMarker, endMarker) {
 // suite is about the arithmetic, not about the fetch. They are set to the
 // file's own fallbacks so a test that reasons about dollars reasons about the
 // same numbers the offline page would show.
-const ctx = vm.createContext({ console, VivekUtil: globalThis.VivekUtil });
+const ctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console, VivekUtil: globalThis.VivekUtil });
 vm.runInContext(
   "let EQUITY = 150000, POSITION_NOTIONAL = 2500, RISK_PCT = 0.35;\n"
   + "let SCALE = { long: [0.25, 0.50, 0.15], short: [0.50, 0.25, 0.15] };\n"
@@ -620,7 +626,7 @@ function paintCtx({ tried, open }) {
   const host = { innerHTML: '<div class="jr-empty">Loading…</div>' };
   const els = { "#bot-open": host, "#bot-open-sort": { innerHTML: "" },
                 "#bot-close-all": { innerHTML: "" }, "#bot-emergency": { hidden: true } };
-  const pctx = vm.createContext({});
+  const pctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF,});
   vm.runInContext(
     `let botTried = ${tried}, closeAllBusy = false;\n`
     + `const state = { bot: { open: ${JSON.stringify(open)}, closed: [] } };\n`
@@ -740,7 +746,7 @@ test("the flip chip sits inside the line the muted tags make (no taller flagged 
 // stats() returns. What must not silently regress is the classification.
 suite("who decided the exit");
 
-const dctx = vm.createContext({ console });
+const dctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console });
 vm.runInContext(
   "const esc = (s) => String(s);\n"
   + slice("const MECHANICAL_EXITS =", "];\n") + "\n"
@@ -991,7 +997,7 @@ test("the mixed-book decider line carries the shape BESIDE the split, not instea
 // which the sizing_mode test cannot see — hence the off-scale half below.
 suite("legacy sizing marker");
 
-const lctx = vm.createContext({ console });
+const lctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console });
 vm.runInContext(
   "const esc = (s) => String(s);\n"
   // The PUBLISHED size (as loadBotRules leaves it once bot_rules.json lands).
@@ -1152,7 +1158,7 @@ suite("w3-1 progress line");
 // constants and the row builder. All four are sliced from the shipped file —
 // re-typing the classifier here is exactly the drift this suite exists to
 // catch, since a mirrored copy would agree with a broken original.
-const w3ctx = vm.createContext({ console });
+const w3ctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console });
 vm.runInContext(
   slice("const MECHANICAL_EXITS =", "];")
   + "\n" + slice("const W3_TAG =", ";")
@@ -1471,7 +1477,7 @@ test("the readout is still inert — a result, not an instruction", () => {
 // ── the current cycle's per-cell scoreboard (REFINE200 #37) ─────────────────
 suite("current-cycle scoreboard — per entry cell");
 
-const hcctx = vm.createContext({ console });
+const hcctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console });
 vm.runInContext(
   slice("const MECHANICAL_EXITS =", "];")
   + "\n" + slice("const esc =", "[c]));")
@@ -1569,7 +1575,7 @@ test("the fallback cells equal config's VIVEK_BOT_ENTRY_CELLS (order included)",
 // NASDAQ closes alike — and the hold column was measured to that invented time.
 suite("close time — the date only, holds counted in days from dates");
 
-const tctx = vm.createContext({ console });
+const tctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console });
 vm.runInContext(
   slice("function exitMs(t) {", "\n  }") + "\n"
   + slice("const ymd = (d) =>", ";\n") + "\n"
@@ -1628,7 +1634,7 @@ test("no render path measures a close against an invented time any more", () => 
 // ── exit quality + the R-distribution caption (REFINE200 #186) ─────────────
 suite("exit quality — slippage is a STOP measure; the caption tracks the average");
 
-const xqctx = vm.createContext({ console });
+const xqctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console });
 vm.runInContext(
   "const els = {}; const $ = (sel) => (els[sel] = els[sel] || { innerHTML: '', textContent: '', hidden: true });\n"
   + "let state = { bot: { closed: [] } };\n"
@@ -1709,7 +1715,7 @@ async function atest(name, fn) {
   }
 }
 const rctxWarns = [];
-const rctx = vm.createContext({ VivekUtil: globalThis.VivekUtil, console: { warn: (...a) => { rctxWarns.push(a); }, log() {}, error() {} } });
+const rctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, VivekUtil: globalThis.VivekUtil, console: { warn: (...a) => { rctxWarns.push(a); }, log() {}, error() {} } });
 vm.runInContext(
   "let EQUITY = 150000, POSITION_NOTIONAL = 2500, RISK_PCT = 0.35, NOTIONAL_LIVE = false, RULES_GEN = 1;\n"
   + "let LIVE_CYCLE = 'hc4-1', ENTRY_CELLS = [['1W', 'reclaim']];\n"
@@ -1736,7 +1742,7 @@ vm.runInContext(
 function initCtx({ throwOn2nd = false } = {}) {
   const classes = new Set(["jr-loading"]);
   const log = { paints: [], wired: 0 };
-  const ictx = vm.createContext({
+  const ictx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF,
     setTimeout, Promise,
     document: { body: { classList: { remove: (c) => classes.delete(c), contains: (c) => classes.has(c) } } },
     loadBotRules: async () => {}, loadScanMeta: async () => {}, loadFx: async () => {},
