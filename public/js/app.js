@@ -573,7 +573,10 @@
   function fmtPrice(v) {
     if (v == null || isNaN(v)) return "—";
     const dp = decimals(v);
-    return state.cur + v.toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+    // One formatter per decimal count, built once: toLocaleString made a new
+    // one for every price on the deck (profiled 2026-12-16). Same text out.
+    const f = fmtPrice._f || (fmtPrice._f = {});
+    return state.cur + (f[dp] || (f[dp] = new Intl.NumberFormat(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp }))).format(v);
   }
   // Audit F1 (2026-12-02): a change that ROUNDS to zero prints an unsigned
   // "0.00%" in the neutral class — a -0.04% day used to print a red "-0.0%"

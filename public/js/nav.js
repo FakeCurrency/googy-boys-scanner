@@ -729,7 +729,31 @@
       .catch(() => {});
   }
 
-  function init() { render(); renderFooter(); stampVersion(); tipPop(); }
+  // Page switches: fetch the next page as soon as it looks likely (pointer
+  // resting on a nav link, or the press starting), so the tap finds the
+  // document already here. The browser's own speculation rules where it has
+  // them, PREFETCH only: the page is downloaded, never run, so nothing is
+  // dispatched, counted or read early. Same-origin nav links only; never an
+  // /api/ address. No support = nothing happens.
+  function preloadNav() {
+    try {
+      if (!(HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules"))) return;
+      if (document.querySelector('script[type="speculationrules"]')) return;
+      const s = document.createElement("script");
+      s.type = "speculationrules";
+      s.textContent = JSON.stringify({ prefetch: [{
+        where: { and: [
+          { selector_matches: "#site-nav a, .site-tabs a" },
+          { href_matches: "/*.html" },
+          { not: { href_matches: "/api/*" } },
+        ] },
+        eagerness: "moderate",
+      }] });
+      document.head.appendChild(s);
+    } catch (_) {}
+  }
+
+  function init() { render(); renderFooter(); stampVersion(); tipPop(); preloadNav(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();

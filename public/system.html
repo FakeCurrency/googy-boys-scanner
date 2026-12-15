@@ -389,7 +389,7 @@
   </main>
 
   <script src="js/util.js?v=1"></script>
-  <script src="js/nav.js?v=38"></script>
+  <script src="js/nav.js?v=39"></script>
   <script src="js/status.js?v=15"></script>
   <script src="js/system-backtest.js?v=8"></script>
   <script>
@@ -417,10 +417,24 @@
     const head = async (m) => {
       const url = `data/${m}_vivek.json`;
       let text = "";
+      // The host ignores Range on these files (the live page pulled both full
+      // stock scans, ~730 KB, for two header fields: measured 2026-12-16), so
+      // read the body as a stream and STOP after the first 4 KB. The Range
+      // header stays for a host that honours it; no stream = the old full read.
+      const ac = typeof AbortController === "function" ? new AbortController() : null;
       try {
-        const r = await fetch(url, { headers: { Range: "bytes=0-2047" }, cache: "no-cache" });
-        text = await r.text();
-      } catch (_) { return null; }
+        const r = await fetch(url, { headers: { Range: "bytes=0-4095" }, cache: "no-cache", signal: ac ? ac.signal : undefined });
+        if (!r.ok) return null;
+        if (ac && r.body && r.body.getReader && typeof TextDecoder === "function") {
+          const rd = r.body.getReader(), dec = new TextDecoder();
+          while (text.length < 4096) {
+            const { done, value } = await rd.read();
+            if (done) break;
+            text += dec.decode(value, { stream: true });
+          }
+          try { ac.abort(); } catch (_) {}
+        } else text = await r.text();
+      } catch (_) { if (!text) return null; }
       if (text.length > 4096) text = text.slice(0, 4096);   // full body came back — trim
       const uni = /"universe_size":\s*(\d+)/.exec(text);
       const gen = /"generated_at":\s*"([^"]+)"/.exec(text);

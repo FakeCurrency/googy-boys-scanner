@@ -37,9 +37,23 @@
     : r === 0 ? "rc-flat" : r > -1 ? "rc-n1" : "rc-n2";
   // A realised-R rendered as a filled colour-scale chip (#81).
   const rChip = (r) => `<span class="jr-rchip ${rBucket(r)}">${rfmt(r)}</span>`;
+  // ONE formatter per (locale, options), built once and reused. Building an
+  // Intl formatter is the slow part of toLocaleString: the page made a new
+  // one for every price, dollar figure and date in every row, which was about
+  // half the time the first paint took (profiled 2026-12-16). The output is
+  // the same text toLocaleString gives for the same locale and options.
+  const _fmtMemo = new Map();
+  const _memoFmt = (Ctor, tag, loc, o) => {
+    const k = tag + (loc || "") + JSON.stringify(o || {});
+    let f = _fmtMemo.get(k);
+    if (!f) { f = new Ctor(loc, o); _fmtMemo.set(k, f); }
+    return f;
+  };
+  const DTF = (loc, o) => _memoFmt(Intl.DateTimeFormat, "d", loc, o);
+  const NF = (loc, o) => _memoFmt(Intl.NumberFormat, "n", loc, o);
   const pcls = (v) => (v >= 0 ? "r-pos" : "r-neg");
-  const dfmt = (v) => (v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "-") + "$" + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 0, minimumFractionDigits: 0 }));
-  const d2   = (v) => (v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "-") + "$" + Math.abs(v).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const dfmt = (v) => (v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "-") + "$" + NF(undefined, { maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.abs(v)));
+  const d2   = (v) => (v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "-") + "$" + NF("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(v)));
   // PRICE FORMATTING (UI pass 2026-08-18). A flat `maximumFractionDigits: 6`
   // let every float artefact the engine produces reach the screen: entries as
   // 34.279999 / 182.589996, stops as 21.934136 / 108.716691. Six decimals on a
@@ -58,7 +72,7 @@
       : a > 0 ? Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(a)))) : 2;
     // $1 and over always carries its cents (218.90 beside 221.92, not
     // 218.9): a column of prices lines up by the decimal.
-    return n.toLocaleString(undefined, { minimumFractionDigits: a >= 1 ? 2 : 0, maximumFractionDigits: dp });
+    return NF(undefined, { minimumFractionDigits: a >= 1 ? 2 : 0, maximumFractionDigits: dp }).format(n);
   };
   const round = (v, n) => +(+v).toFixed(n);
 
@@ -115,7 +129,7 @@
   // never be driven by the hand-typed fallback above.
   let NOTIONAL_LIVE = false;
   let RISK_PCT = 0.35;                     // adopted + drift-checked only (the JS sizer went, REFINE200 #94)
-  const money0 = (v) => "$" + Math.round(v).toLocaleString();
+  const money0 = (v) => "$" + NF(undefined).format(Math.round(v));
   // Starting capital shown to the user. Derived, never hardcoded, so it tracks
   // whatever the bot publishes.
   const startCapital = () => EQUITY;
@@ -300,7 +314,7 @@
   // A market's calendar date ("YYYY-MM-DD") at an instant.
   function marketDay(mkt, ms) {
     try {
-      return new Intl.DateTimeFormat("en-CA", { timeZone: MARKET_TZ[mkt] || "UTC",
+      return DTF("en-CA", { timeZone: MARKET_TZ[mkt] || "UTC",
         year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
     } catch (_) { return new Date(ms).toISOString().slice(0, 10); }
   }
@@ -384,7 +398,7 @@
     const tz = MARKET_TZ[t.market || t.asset_type] || "UTC";
     try {
       const p = {};
-      for (const x of new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23",
+      for (const x of DTF("en-US", { timeZone: tz, hourCycle: "h23",
         year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" })
         .formatToParts(wall)) p[x.type] = +x.value;
       const off = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - wall;
@@ -800,14 +814,14 @@
     const d = new Date(ms); if (isNaN(d)) return "—";
     // Melbourne on screen, whatever clock the device keeps (it used to
     // follow the browser's own zone and date order).
-    return d.toLocaleString("en-AU", { timeZone: "Australia/Melbourne", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    return DTF("en-AU", { timeZone: "Australia/Melbourne", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(d);
   }
   // The Closed cell: a real closed_at gets date + time, a date-only close gets
   // the DATE alone — never an invented time (REFINE200 #187).
   function closeStamp(t) {
     if (!isNaN(Date.parse(t.closed_at || ""))) return stamp(Date.parse(t.closed_at));
     const ms = exitMs(t);
-    return ms == null ? "—" : new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    return ms == null ? "—" : DTF(undefined, { day: "numeric", month: "short" }).format(new Date(ms));
   }
 
   // Now / Unreal-R / Unreal-$ cells (returned as parts; liveCells joins them).
@@ -1082,8 +1096,8 @@
   // near either end" and "what is due this week" are one tap. Display only:
   // nothing here changes a stop, a target or the time stop.
   const fmtRoom = (x) => `${x.toFixed(2)}R`;
-  const dueLabel = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString(undefined,
-    { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const dueLabel = (iso) => DTF(undefined,
+    { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T00:00:00Z"));
   function roomCells(t, nowMs) {
     const rm = roomOf(t);
     const stopTip = rm.stop == null ? "No stop distance (the row has no mark or no risk)"

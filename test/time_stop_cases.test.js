@@ -40,7 +40,9 @@ function slice(startMarker, endMarker) {
 
 const ctx = vm.createContext({ console, Intl, Date, Math, Number, String, Set, isFinite });
 vm.runInContext(
-  slice("const MARKET_TZ =", ";\n") + "\n"
+  // the shipped formatter memo (DTF / NF), which the sliced functions call
+  slice("const _fmtMemo = new Map();", "const NF = (loc, o) => _memoFmt(Intl.NumberFormat, \"n\", loc, o);") + "\n"
+  + slice("const MARKET_TZ =", ";\n") + "\n"
   + slice("let MAX_HOLD_DAYS =", ";\n") + "\n"
   + slice("const STOCK_TYPES =", ";\n") + "\n"
   + slice("const NONCRYPTO =", ";\n") + "\n"
