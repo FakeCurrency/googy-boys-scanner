@@ -9,9 +9,11 @@
  *   6. momentum chart: back link, header caption, no PhaseMap without ?pm=1
  *   7. momentum page: heading renders; rows + ?s=&src=momentum links whenever
  *      the fixture asx.json has results (no symbol is hard-coded)
- *   8. header clocks: one column in session order at 960, 1500 and 1800px,
- *      each city its own colour; on a touch tablet a tap shows them one city
- *      per line, and any other title as one paragraph
+ *   8. header clocks: one column in session order at the start of every
+ *      width band the deck's stylesheets make from 960px up, each city its
+ *      own colour; on a touch tablet a tap shows them one city per line, any
+ *      other title as one paragraph, and a popover goes where it would have
+ *      whatever was tapped before
  * Any uncaught page error on any page fails the run.
  *
  * FIXTURE DATA (REFINE200, 2026-10-14): every /data/ request is served from
@@ -143,18 +145,38 @@ const check = (ok, label) => {
     await page.context().close();
 
     // ── Header clocks (owner, 2026-12-15): one column, in session order ──
-    // test/header_clocks.test.js reads the stylesheet for the usual ways of
+    // test/header_clocks.test.js reads the stylesheets for the usual ways of
     // making columns; this measures what is drawn, which catches the rest.
-    // At the clock breakpoint (960), the deck (1500) and the one-row header
-    // (1800): four lines stacked in one ~130px column (two columns would be
-    // ~261px), in session order, inside the header, each its own colour.
+    // At the start of every width band the page's stylesheets make from the
+    // clock breakpoint up (a min-width of N starts one at N, a max-width of N
+    // at N + 1) and at 1920: four lines stacked in one ~130px column (two
+    // columns would be ~261px), in session order, inside the header, each
+    // its own colour. A rule scoped to any band is drawn at least once.
     {
       const pg = await newPage({ width: 960, height: 950 });
       await pg.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
       await pg.waitForFunction(() => /^MELBOURNE \d\d:\d\d$/.test((document.getElementById("clk-mel-time") || {}).textContent || ""),
         null, { timeout: 15000 }).catch(() => {});
       const cities = ["MELBOURNE", "TOKYO", "LONDON", "NEW YORK"];
-      for (const width of [960, 1500, 1800]) {
+      const widths = await pg.evaluate(() => {
+        const out = new Set([960, 1920]);
+        const walk = (rules) => {
+          for (const r of rules) {
+            if (r.media) {
+              for (const m of r.media.mediaText.matchAll(/(min|max)-width:\s*([\d.]+)px/g)) {
+                const w = m[1] === "min" ? Math.ceil(+m[2]) : Math.floor(+m[2]) + 1;
+                if (w >= 960 && w <= 1920) out.add(w);
+              }
+            }
+            if (r.cssRules) walk(r.cssRules);
+          }
+        };
+        for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch (_) { /* not readable */ } }
+        return [...out].sort((a, b) => a - b);
+      });
+      check(widths.length > 6 && widths.includes(1200) && widths.includes(1700),
+        `header clocks: the stylesheets' breakpoints give ${widths.length} widths to draw at (${widths.join(", ")})`);
+      for (const width of widths) {
         await pg.setViewportSize({ width, height: 950 });
         await pg.waitForTimeout(200);
         const c = await pg.evaluate(() => {
@@ -203,38 +225,70 @@ const check = (ok, label) => {
       await pg.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
       await pg.waitForFunction(() => /^Melbourne /.test((document.getElementById("microclock") || {}).title || ""),
         null, { timeout: 15000 }).catch(() => {});
+      // The popover after a tap, and the clock title read at the same moment.
       const readTip = () => pg.evaluate(() => {
         const p = document.getElementById("tip-pop");
         if (!p || p.hidden) return null;
         const cs = getComputedStyle(p), r = p.getBoundingClientRect();
         const inner = r.height - ["paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"]
           .reduce((s, k) => s + parseFloat(cs[k]), 0);
-        return { text: p.textContent, keep: p.classList.contains("tip-lines"), ws: cs.whiteSpace,
-          rows: Math.round(inner / parseFloat(cs.lineHeight)), top: r.top, bottom: r.bottom, ih: innerHeight };
+        return { text: p.textContent, title: document.getElementById("microclock").title.trim(),
+          keep: p.classList.contains("tip-lines"), ws: cs.whiteSpace,
+          rows: Math.round(inner / parseFloat(cs.lineHeight)),
+          left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height,
+          iw: innerWidth, ih: innerHeight };
       });
+      // Hide the last popover first (its place stays), so a wait for it to
+      // show is a wait for this tap.
+      const tapTip = async (sel) => {
+        await pg.evaluate(() => { const p = document.getElementById("tip-pop"); if (p) p.hidden = true; });
+        await pg.tap(sel);
+        await pg.waitForSelector("#tip-pop:not([hidden])", { timeout: 5000 }).catch(() => {});
+        return readTip();
+      };
       check(await pg.evaluate(() => matchMedia("(hover: none)").matches), "touch 1024px: no hover, so a tap shows a title");
-      await pg.tap("#clk-tyo-time");
-      await pg.waitForSelector("#tip-pop:not([hidden])", { timeout: 5000 }).catch(() => {});
-      const clock = await readTip();
-      const title = await pg.$eval("#microclock", (b) => b.title.trim());
-      const want = title.split("\n");
-      check(!!clock && clock.text === title && clock.keep && clock.ws === "pre-line" && clock.rows === want.length &&
+      let clock = await tapTip("#clk-tyo-time");
+      // the clocks repaint once a minute: a minute that turns between the
+      // tap and the read changes the title, so tap once more
+      if (clock && clock.text !== clock.title) clock = await tapTip("#clk-tyo-time");
+      const want = clock ? clock.title.split("\n") : [];
+      check(!!clock && clock.text === clock.title && clock.keep && clock.ws === "pre-line" && clock.rows === want.length &&
         ["Melbourne", "Tokyo", "London", "New York"].every((city, i) => (want[i] || "").startsWith(`${city} `)) &&
         clock.top >= 0 && clock.bottom <= clock.ih,
-        `touch 1024px: a tap on the clocks shows one city per line (${clock ? `${clock.rows} rows for ${want.length} lines, white-space ${clock.ws}` : "no popover"})`);
-      await pg.evaluate(() => {
-        const d = document.createElement("div");
-        d.id = "e2e-tip-note";
-        d.title = "Part one.\n\nPart two.";
-        d.style.cssText = "position:fixed;left:40px;top:320px;width:200px;height:44px;z-index:9999;background:#333";
-        document.body.appendChild(d);
-      });
-      await pg.tap("#e2e-tip-note");
-      await pg.waitForFunction(() => /^Part one/.test((document.getElementById("tip-pop") || {}).textContent || ""),
-        null, { timeout: 5000 }).catch(() => {});
-      const note = await readTip();
-      check(!!note && note.text === "Part one.\n\nPart two." && !note.keep && note.ws === "normal" && note.rows === 1,
+        `touch 1024px: a tap on the clocks shows one city per line (${!clock ? "no popover"
+          : clock.text !== clock.title ? `the popover reads ${JSON.stringify(clock.text)}, the title ${JSON.stringify(clock.title)}`
+          : `${clock.rows} rows for ${want.length} lines, white-space ${clock.ws}`})`);
+      const NOTE = "Part one.\n\nPart two.";
+      const LONG = "A longer note that wraps over several lines, the way the Ignition panel's notes and the deck's column headers do on a tablet or a phone.";
+      await pg.evaluate(([note, long]) => {
+        const add = (id, title, css) => {
+          const d = document.createElement("div");
+          d.id = id;
+          d.title = title;
+          d.style.cssText = `position:fixed;z-index:9999;background:#333;${css}`;
+          document.body.appendChild(d);
+        };
+        add("e2e-tip-note", note, "left:40px;top:320px;width:200px;height:44px");
+        add("e2e-tip-long", long, "left:412px;top:420px;width:200px;height:44px");
+        add("e2e-tip-edge", "Edge.", "right:4px;top:200px;width:40px;height:44px");
+      }, [NOTE, LONG]);
+      const note = await tapTip("#e2e-tip-note");
+      check(!!note && note.text === NOTE && !note.keep && note.ws === "normal" && note.rows === 1,
         `touch 1024px: any other title wraps as one paragraph (${note ? `${note.rows} row${note.rows === 1 ? "" : "s"}, white-space ${note.ws}` : "no popover"})`);
+      // Where a popover goes must not hang on where the last one sat. A box
+      // with no width shrinks to the room right of its left edge, so one
+      // measured at the last tap's place came out narrow and tall and was
+      // placed for that size: off its margin, or above the element instead
+      // of below (2026-12-15 review). A long note mid-screen, then a short
+      // one at the right edge (its popover sits far right), then the long
+      // note again: it must land exactly where it did the first time.
+      const first = await tapTip("#e2e-tip-long");
+      await tapTip("#e2e-tip-edge");
+      const after = await tapTip("#e2e-tip-long");
+      const at = (t) => `${t.width.toFixed(0)}x${t.height.toFixed(0)} at ${t.left.toFixed(0)},${t.top.toFixed(0)}`;
+      check(!!first && !!after && ["left", "top", "width", "height"].every((k) => Math.abs(first[k] - after[k]) <= 0.5) &&
+        first.left >= 11.5 && first.right <= first.iw - 11.5 && first.top >= 420 + 44,
+        `touch 1024px: a popover lands in the same place whatever was tapped before (${first && after ? `${at(first)}, then ${at(after)}` : "no popover"})`);
       await pg.context().close();
     }
 

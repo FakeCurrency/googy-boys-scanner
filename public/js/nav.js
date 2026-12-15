@@ -316,8 +316,14 @@
       // city clocks: one line per city). Every other title wraps as one
       // paragraph: Ignition's caveat note keeps blank lines between its
       // parts, and with them kept it ran ~200px taller, off the bottom of a
-      // short touch screen (2026-12-15 review). Set before the size is read.
+      // short touch screen (2026-12-15 review).
       pop.classList.toggle("tip-lines", el.hasAttribute("data-tip-lines"));
+      // Measured from the screen's top-left corner. A fixed box with no width
+      // shrinks to the room right of its left edge, so measured at the last
+      // tap's place it read narrow and tall, and was placed for that size:
+      // off its margin, or above the element instead of below.
+      pop.style.left = "0px";
+      pop.style.top = "0px";
       pop.hidden = false;
       const r = el.getBoundingClientRect();
       const pw = pop.offsetWidth, ph = pop.offsetHeight;
