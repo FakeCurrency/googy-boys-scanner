@@ -325,7 +325,7 @@
     if (s.errors) bits.push(`${s.errors} errored`);
     // The last CLOSED bar, visible rather than hidden in a title attribute:
     // it is the date every number on this page was measured on.
-    if (state.data.last_closed_bar) bits.push(`last bar ${state.data.last_closed_bar}`);
+    if (state.data.last_closed_bar) bits.push(`last bar ${PM.fmtDay(state.data.last_closed_bar)}`);
     sub.textContent = bits.join(" · ");
     stamp.textContent = state.data.generated_at
       ? `scanned ${fmtMelb(state.data.generated_at)}` : "";
@@ -458,9 +458,9 @@
           `${sparkVals ? spark(sparkVals, 64, 28, dir === "bear" ? "var(--red)" : "var(--green)") : `<span class="mo-nospark">no spark</span>`}` +
         `</a>` +
         `<div class="mo-pricewrap">` +
-          `<div class="mo-price">${esc(fmtPrice(r.close))}</div>` +
+          `<div class="mo-price">${r.close == null ? "" : (state.market === "asx" ? "A$" : "$")}${esc(fmtPrice(r.close))}</div>` +
           `<div class="mo-meta">RSI ${r.rsi == null ? "—" : Math.round(r.rsi)}` +
-          ` · ${esc(fmtTurnover(r.dollar_adv_20))}</div>` +
+          ` · ${esc(fmtTurnover(r.dollar_adv_20).replace(/^\$/, () => (state.market === "asx" ? "A$" : "$")))}</div>` +
         `</div>` +
       `</div>` +
     `</article>`;

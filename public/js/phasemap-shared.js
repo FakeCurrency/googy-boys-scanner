@@ -24,6 +24,16 @@ window.PM = (() => {
     if (a < 2) return x.toFixed(3);
     return x.toFixed(2);
   };
+  // A 'YYYY-MM-DD' calendar day as "15 Dec" (the year only when it is not
+  // this one). Anything else is returned as it came.
+  const fmtDay = (ymd) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd == null ? "" : ymd));
+    if (!m) return String(ymd == null ? "" : ymd);
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    const o = { timeZone: "UTC", day: "numeric", month: "short" };
+    if (+m[1] !== new Date().getFullYear()) o.year = "numeric";
+    return d.toLocaleDateString("en-AU", o);
+  };
   const fmtPct = (x) => (x == null ? "—" : (x * 100).toFixed(1) + "%");
   // F4 (audit 2026-12-02): under $1k a day prints whole dollars, never
   // "$0k" (a $320/day ILLIQUID name read "turnover $0k"); a non-number is a
@@ -562,7 +572,7 @@ window.PM = (() => {
       `Tap to retry</button>`;
   }
 
-  return { fmtPrice, fmtTurnover, esc,
+  return { fmtPrice, fmtTurnover, fmtDay, esc,
            ladderHTML, metricsHTML, headBadgesHTML, warnTagsHTML, identityHTML,
            stepperHTML, whyHTML, whyListHTML, glossaryHTML, stripDisclaimer,
            isFundReit, toggleSpeak, stopSpeak,

@@ -1910,6 +1910,8 @@
   function fail(msg) {
     hideSkeleton();
     const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    // Name the symbol in the tab: several failed chart tabs all read "Chart".
+    try { if (symbol) document.title = `${String(symbol).toUpperCase()} — ${offline ? "offline" : "chart unavailable"} — Vivek 5.0`; } catch (_) {}
     const h = document.createElement("header");
     h.className = "chart-top";
     const bk = SRC_BACK_MAP[srcParam] || ["index.html", "← Dashboard"];

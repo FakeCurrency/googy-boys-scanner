@@ -1087,7 +1087,7 @@ ok(/src=momentum/.test(MOM), "the row asks for the momentum chart");
     ok(!new RegExp(`\\b${word}\\b`).test(MOM), `the card must not render ${word}`);
 
   // The header states what the numbers were measured on.
-  ok(/last bar \$\{state\.data\.last_closed_bar\}/.test(MOM),
+  ok(/last bar \$\{PM\.fmtDay\(state\.data\.last_closed_bar\)\}/.test(MOM),
      "the header shows the last CLOSED bar, not just a tooltip");
   for (const bit of ["scanned", "gated"])
     ok(MOM.includes(`${bit}\``) || MOM.includes(`${bit}\${`) || MOM.includes(` ${bit}`),
