@@ -2814,8 +2814,9 @@ body:has(.pm-retry) .deck-dot { background: var(--orange); box-shadow: 0 0 7px v
    pointer-events:none — it can never take a tap meant for what is under it.
    A title wraps as one paragraph. Only an element with data-tip-lines keeps
    its line breaks (nav.js adds .tip-lines): the city clocks, one line per
-   city (2026-12-15). Not every title: kept breaks made Ignition's caveat
-   note ~200px taller, off the bottom of a short touch screen. */
+   city, and Ignition's coil rows, one field per line (2026-12-15). Not every
+   title: kept breaks made Ignition's caveat note ~200px taller, off the
+   bottom of a short touch screen. */
 #tip-pop {
   position: fixed; z-index: 140; max-width: min(320px, calc(100vw - 24px));
   padding: 8px 11px; border-radius: 10px; pointer-events: none;

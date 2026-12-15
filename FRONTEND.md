@@ -147,8 +147,10 @@ Four cooperating layers keep paint instant without ever serving stale trades:
   `nav.js tipPop()` shows a tapped title in `#tip-pop` (not on links, buttons
   or other controls). It wraps as one paragraph. An element that needs its
   line breaks opts in with `data-tip-lines`: the header clocks, one city per
-  line. Not every title: kept breaks made Ignition's caveat note ~200px
-  taller, off the bottom of a short touch screen (2026-12-15). The popover
+  line, and Ignition's coil rows, one field per line (~200px on a 390x664
+  phone; measure a new field there first). Not every title: kept breaks made
+  Ignition's caveat note ~200px taller, off the bottom of a short touch
+  screen (2026-12-15). `test/header_clocks.test.js` holds the list. The popover
   is measured at the screen's left edge before it is placed: a fixed box
   with no width shrinks to the room right of its left edge, so measured
   where the last one sat it came out narrow and tall and landed off its
