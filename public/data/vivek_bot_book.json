@@ -5475,8 +5475,8 @@
       "level_tf": "weekly",
       "signal_entry": 0.37731099,
       "fill_slip_bps": 0.0,
-      "last_mark": 0.33597428,
-      "last_mark_day": "2026-12-14",
+      "last_mark": 0.33769685,
+      "last_mark_day": "2026-12-15",
       "data_source": "yahoo",
       "anchor": [
         "2026-12-13",
@@ -5493,7 +5493,6 @@
       },
       "trigger_bar_forming": true,
       "day_marks": {
-        "2026-12-06": 0.34120128,
         "2026-12-07": 0.33623117,
         "2026-12-08": 0.33001742,
         "2026-12-09": 0.32419151,
@@ -5501,10 +5500,18 @@
         "2026-12-11": 0.3370671,
         "2026-12-12": 0.33679679,
         "2026-12-13": 0.33858502,
-        "2026-12-14": 0.33731407
+        "2026-12-14": 0.33731407,
+        "2026-12-15": 0.33597428
       },
-      "unreal_r": -0.571,
-      "unreal_usd": -273.89
+      "unreal_r": -0.547,
+      "unreal_usd": -262.48,
+      "d14": {
+        "day": "2026-12-15",
+        "held": 14,
+        "mfe_r": 0.01,
+        "r": -0.547,
+        "tp1_hit": false
+      }
     }
   ],
   "closed": [
@@ -25468,33 +25475,33 @@
     },
     "crypto": {
       "market": "crypto",
-      "day": "2026-12-14",
+      "day": "2026-12-15",
       "breached": false,
       "breach_kind": null,
       "limit_usd": 4500.0,
       "limit_pct": 3.0,
-      "week_usd": 39.47,
+      "week_usd": 89.48,
       "week_limit_usd": 9000.0,
       "week_limit_pct": 6.0,
       "week_measured": true,
       "week_unpriced_worst_usd": 0.0,
-      "worst_session_usd": -8.88,
-      "worst_week_usd": 39.47,
+      "worst_session_usd": 11.41,
+      "worst_week_usd": 89.48,
       "realised_usd": 0.0,
       "open_realised_usd": 0.0,
-      "unrealised_usd": -8.88,
-      "session_usd": -8.88,
+      "unrealised_usd": 11.41,
+      "session_usd": 11.41,
       "unpriced": [],
       "unpriced_worst_usd": 0.0,
       "open": 1,
-      "open_total_usd": -277.39,
+      "open_total_usd": -265.98,
       "notified": ""
     }
   },
   "summary": {
     "open": 59,
-    "unreal_usd": -713.81,
+    "unreal_usd": -702.4,
     "updated_day": "2026-12-15"
   },
-  "updated_at": "2026-12-15T00:14:54+00:00"
+  "updated_at": "2026-12-15T00:25:32+00:00"
 }
