@@ -295,6 +295,7 @@
   // removeItem threw BEFORE load(true), so the deck never auto-refreshed.
   function refreshTick() {
     _refreshAt = Date.now() + AUTO_REFRESH_S * 1000;
+    globalThis.VivekRefreshAt = _refreshAt;   // js/clocks.js names it in the clock tooltip
     const key = `${state.market}:${state.mode}`;
     delete state.cache[key];
     delete state.cacheAt[key];
@@ -304,6 +305,7 @@
   function startAutoRefresh() {
     if (_refreshTimer) clearInterval(_refreshTimer);
     _refreshAt = Date.now() + AUTO_REFRESH_S * 1000;
+    globalThis.VivekRefreshAt = _refreshAt;   // js/clocks.js names it in the clock tooltip
     _refreshTimer = setInterval(() => {
       // Hidden: caught up on return (below). Early: a catch-up already ran
       // this cycle, so this tick would be a second full read seconds later.
@@ -3957,68 +3959,8 @@
   // ---- live clocks ----------------------------------------------------------
   // (UI100 #11, 2026-10-20: the hourly trader quote left the deck footer, and
   //  its 40-quote table with it.)
-  // City clocks: Melbourne, Tokyo, London, New York, one line each, in the
-  // order the trading sessions run through the day. UI100 #3/#4 (2026-10-20):
-  // China and London went, and so did the seconds — HH:MM, painted once a
-  // minute on the minute; the weekday and date ride the tooltip. London came
-  // back on the owner's ask (2026-12-15), then Tokyo for the Asia session
-  // (the same day; China, an hour behind it, did not). This table is the one
-  // list: each entry paints span #clk-<id>-time and one tooltip line, in
-  // this order, and Melbourne leads (the refresh line reads it).
-  const _clockFmt = (tz) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
-  const _dateFmt  = (tz) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "2-digit", month: "short", year: "numeric" });
-  const CLOCKS = [
-    { id: "mel", label: "MELBOURNE", name: "Melbourne", tz: "Australia/Melbourne" },
-    { id: "tyo", label: "TOKYO",     name: "Tokyo",     tz: "Asia/Tokyo" },
-    { id: "ldn", label: "LONDON",    name: "London",    tz: "Europe/London" },
-    { id: "ny",  label: "NEW YORK",  name: "New York",  tz: "America/New_York" },
-  ].map((c) => ({ ...c, fmt: _clockFmt(c.tz), date: _dateFmt(c.tz) }));
-
-  // → [weekday, "HH:MM", date]
-  function _fmtClock(fmt, dateFmt, now) {
-    const parts = fmt.formatToParts(now);
-    const get = (t) => (parts.find((p) => p.type === t) || {}).value || "";
-    return [get("weekday"), `${get("hour")}:${get("minute")}`, dateFmt.format(now)];
-  }
-
-  function updateClocks() {
-    // TOP100 #80 — an unguarded repeating timer. The bot-activity, freshness
-    // and status intervals return early on a hidden tab; this one used to run
-    // its Intl.DateTimeFormat passes and DOM writes regardless, painting text
-    // nobody can see in a backgrounded tab left open overnight. (Browsers
-    // throttle background timers, so it was wasteful rather than ruinous —
-    // but the work is strictly pointless, and the clock has to be repainted
-    // on return anyway.)
-    if (document.hidden) return;
-    const now = new Date();
-    const lines = [];
-    for (const c of CLOCKS) {
-      const p = _fmtClock(c.fmt, c.date, now);
-      const el = document.getElementById(`clk-${c.id}-time`);
-      if (el) el.textContent = `${c.label} ${p[1]}`;
-      lines.push(`${c.name} ${p[0]} ${p[1]} · ${p[2]}`);
-    }
-    const box = document.getElementById("microclock");
-    if (box) {
-      const next = _refreshAt > now.getTime()
-        ? `\nPage re-reads the scan at ${_fmtClock(CLOCKS[0].fmt, CLOCKS[0].date, new Date(_refreshAt))[1]} (Melbourne)` : "";
-      box.title = lines.join("\n") + next;
-    }
-  }
-
-  // On the minute: each tick re-aims at the next :00 (+50ms, so the paint
-  // lands just after the minute turns), so the clock never drifts off it.
-  function tickClocks() {
-    updateClocks();
-    setTimeout(tickClocks, 60000 - (Date.now() % 60000) + 50);
-  }
-  tickClocks();
-  // Repaint the instant the tab comes back rather than waiting out the next
-  // tick. Without this the guard above would be a visible regression: return to
-  // the tab and the first thing you see is a clock showing when you LEFT, which
-  // on a page whose whole job is telling you which market is open is the one
-  // stale number that actually misleads.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) updateClocks(); });
+  // The header's city clocks live in js/clocks.js (every page carries them,
+  // owner 2026-12-16); this page only tells it when the next re-read is due.
 
   // Warm the other markets in the background after first paint so the
   // ASX / NASDAQ / CRYPTO toggle renders instantly from cache.

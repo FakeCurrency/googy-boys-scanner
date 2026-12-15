@@ -47,6 +47,11 @@ public/
 The dashboard is a "command deck": one dense control surface, then the list.
 Top to bottom:
 
+- **City clocks on every page** (owner, 2026-12-16): each page's header holds
+  the `#microclock` box in its own markup and loads `js/clocks.js` (the one
+  painter) straight after `</header>`, not deferred, so the times are there on
+  the first frame. Hidden under 960px, as on the deck. The chart page has its
+  own header and no clocks.
 - **Deck header** (`.topbar.deck-top`) — brand · market switch · nav · clocks
   (Melbourne, Tokyo, London, New York, one line each in session order,
   HH:MM, repainted once a minute; London and Tokyo added 2026-12-15,
