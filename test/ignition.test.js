@@ -1021,7 +1021,7 @@ test("a COILED row: name, cap, price → breakout at one precision, distance, ba
   assert.deepEqual(cells.map((c) => c[0]), ["c-sym", "c-cap", "c-px", "c-brk", "c-gap", "c-bars", "c-dd", "c-q"]);
   assert.deepEqual(cells.slice(1).map((c) => c[1]),
     ["cap A$445M", "$65.32", "→ $68.64", "+5.1%", "16 bars", "84%", "1"]);
-  const tip = (/<tr class="[^"]*" title="([^"]*)"/.exec(h) || [])[1] || "";
+  const tip = (/<tr\b[^>]*\stitle="([^"]*)"/.exec(h) || [])[1] || "";
   for (const s of ["SMA spread 1.50%", "Volatility pctl 1.4 · volume pctl 0.3", "83.8% under its 3-year high",
                    "Base $62.72 – $68.64 over 60 bars", "Coiled 16 bar(s) in a row"]) {
     assert.ok(tip.includes(s), `the row tooltip lost "${s}"`);
@@ -1032,6 +1032,33 @@ test("a COILED row: name, cap, price → breakout at one precision, distance, ba
   noJunk(I.coiledRowHTML({ symbol: "X", state: "COILED" }, "crypto", null), "bare coiled row");
 });
 
+// The entries of the array a function returns ("return [a, b, c]...") as
+// written in its source, so an entry that is blank on some rows still counts.
+// Strings are skipped whole (a comma inside one is not a separator).
+function arrayEntries(src) {
+  const at = src.indexOf("return [");
+  assert.ok(at >= 0, "coilTip no longer returns an array of fields: re-point this test");
+  const body = src.slice(at + "return [".length).replace(/^\s*\/\/.*$/gm, "");
+  const out = [];
+  let cur = "", depth = 0, quote = null;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (quote) {
+      cur += ch;
+      if (ch === "\\") cur += body[++i];
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+    else if ("([{".includes(ch)) depth++;
+    else if (ch === "]" && depth === 0) return cur.trim() ? out.concat(cur.trim()) : out;
+    else if (")]}".includes(ch)) depth--;
+    else if (ch === "," && depth === 0) { out.push(cur.trim()); cur = ""; continue; }
+    cur += ch;
+  }
+  throw new Error("the returned array never closes");
+}
+
 test("a coil row's tooltip shows one field per line on a touch tap, short enough for a phone", () => {
   // The owner, 2026-12-15 ("Coil rows too"): the row's <tr> carries
   // data-tip-lines, so nav.js tipPop keeps coilTip's line breaks on a tap
@@ -1041,9 +1068,12 @@ test("a coil row's tooltip shows one field per line on a touch tap, short enough
   // one paragraph), and the widest row below 11 rows, 217px. There a popover
   // up to ~204px sits clear of a coil row (161px tall) wherever it is
   // scrolled; a taller one covers part of the row in a band, still on
-  // screen. So: seven fields at most, no blank line, and at most 14 rows
+  // screen. So: seven fields at most (counted in coilTip's source too, so a
+  // field shown only on some rows counts), no blank line, and at most 14 rows
   // estimated at 40 characters a row (never under the real count in the 18
   // tooltips measured; the widest row estimates 13). Past that, measure first.
+  // The live panel draws its rows with the chart column whenever the sidecar
+  // is loading or loaded, so each row is drawn both ways.
   const unesc = (s) => s.replace(/&(quot|#39|lt|gt|amp);/g, (m, e) => ({ quot: '"', "#39": "'", lt: "<", gt: ">", amp: "&" }[e]));
   const widest = coiled({ symbol: "X2C", name: "Chi-X Australia 200 Market Capitalisation Price Return Index", source: "yahoo",
     coil: { ribbon_pct: 11.99, atr_pctl: 100, vol_pctl: 100, drawdown_pct: 99.9, coiled: true, coiled_bars: 365 },
@@ -1055,17 +1085,23 @@ test("a coil row's tooltip shows one field per line on a touch tap, short enough
     ["a bare row", { symbol: "X", state: "COILED" }, "crypto", null],
     ["the widest row", widest, "asx", "yahoo"],
   ]) {
-    const tr = /^<tr\b[^>]*>/.exec(I.coiledRowHTML(r, market, src));
-    assert.ok(tr, `${what}: the row must start with its <tr>`);
-    assert.match(tr[0], /\sdata-tip-lines(?=[\s>=])/, `${what}: the row's <tr> must carry data-tip-lines (one field per line on a tap)`);
-    const title = unesc((/\stitle="([^"]*)"/.exec(tr[0]) || [])[1] || "");
-    assert.equal(title, I.coilTip(r), `${what}: the <tr>'s title must be coilTip's text`);
+    for (const [how, cx] of [["", undefined], [" with its chart", () => '<svg class="ig-ch"></svg>']]) {
+      const tr = /^<tr\b[^>]*>/.exec(I.coiledRowHTML(r, market, src, cx));
+      assert.ok(tr, `${what}${how}: the row must start with its <tr>`);
+      assert.match(tr[0], /\sdata-tip-lines(?=[\s>=])/, `${what}${how}: the row's <tr> must carry data-tip-lines (one field per line on a tap)`);
+      const title = unesc((/\stitle="([^"]*)"/.exec(tr[0]) || [])[1] || "");
+      assert.equal(title, I.coilTip(r), `${what}${how}: the <tr>'s title must be coilTip's text`);
+    }
+    const title = I.coilTip(r);
     const lines = title.split("\n");
     assert.ok(lines.length >= 4 && lines.length <= 7, `${what}: seven fields at most (${lines.length}); measure a new one on a short phone first`);
     assert.ok(lines.every((l) => l.trim()), `${what}: no blank line, or a tap shows a gap: ${JSON.stringify(lines)}`);
     const est = lines.reduce((n, l) => n + Math.ceil(l.length / 40), 0);
     assert.ok(est <= 14, `${what}: ~${est} rows at 40 characters a row; past 14, measure on a 390x664 phone first`);
   }
+  const fields = arrayEntries(fnSrc("coilTip"));
+  assert.ok(fields.length >= 4 && fields.length <= 7,
+    `coilTip lists ${fields.length} fields, shown on some rows or all; seven at most: measure an eighth on a 390x664 phone first`);
 });
 
 test("no IGNITING rows says so in words rather than dropping the section", () => {
@@ -1925,7 +1961,7 @@ const chartsFor = (p, over) => {
 };
 const CHARTS = chartsFor(CHART_SAMPLE);
 const articles = (h) => [...h.matchAll(/<article[\s\S]*?<\/article>/g)].map((m) => m[0]);
-const coilRows = (h) => [...h.matchAll(/<tr class="ig-tr[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+const coilRows = (h) => [...h.matchAll(/<tr\b[^>]*\sclass="ig-tr[\s\S]*?<\/tr>/g)].map((m) => m[0]);
 
 test("with the sidecar: one chart per card and per COILED row, meta -> chart -> story, a first table column", () => {
   const h = I.panelHTML(CHART_SAMPLE, "ok", BT2, "crypto", true, null, "ok", CHARTS);
@@ -1940,6 +1976,7 @@ test("with the sidecar: one chart per card and per COILED row, meta -> chart -> 
   const rows = coilRows(h);
   assert.equal(rows.length, 2);
   for (const tr of rows) {
+    assert.match(tr, /^<tr\b[^>]*\sdata-tip-lines(?=[\s>=])/, "a coil row drawn with its chart keeps one field per line on a tap");
     assert.equal((tr.match(/class="ig-chart/g) || []).length, 1);
     const cells = [...tr.matchAll(/<td class="([\w-]+)/g)].map((m) => m[1]);
     assert.deepEqual(cells, ["c-chart", "c-sym", "c-cap", "c-px", "c-brk", "c-gap", "c-bars", "c-dd", "c-q"]);
