@@ -462,6 +462,28 @@ const check = (ok, label) => {
       await pg.context().close();
     }
 
+    // ── the four city clocks on every page with the site header (owner,
+    //    2026-12-16), painted and inside the header, no sideways scroll ──────
+    for (const path of ["index.html", "phasemap.html", "specs.html", "journal.html", "momentum.html",
+      "alerts.html", "system.html", "sectors.html", "about.html", "phasemap-legend.html",
+      "phasemap-insights.html", "404.html"]) {
+      const pg = await newPage({ width: 1280, height: 800 });
+      await pg.route("**/*tradingview.com/**", (route) => route.abort());
+      await pg.goto(`${BASE}/${path}`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg.waitForTimeout(600);
+      const c = await pg.evaluate(() => {
+        const ids = ["mel", "tyo", "ldn", "ny"].map((i) => document.getElementById(`clk-${i}-time`));
+        const box = document.getElementById("microclock"), hdr = document.querySelector("header.deck-top");
+        if (!box || !hdr || ids.some((e) => !e)) return { ok: false };
+        const b = box.getBoundingClientRect(), h = hdr.getBoundingClientRect();
+        return { ok: ids.every((e) => /^[A-Z ]+ \d\d:\d\d$/.test(e.textContent)),
+          inside: b.width > 0 && b.left >= h.left - 0.5 && b.right <= h.right + 0.5 && b.bottom <= h.bottom + 0.5,
+          over: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
+      });
+      check(c.ok && c.inside && !c.over, `1280px: the four city clocks are painted inside the header on ${path}`);
+      await pg.context().close();
+    }
+
     // ── 7. MOMENTUM chart opens and carries its Auto box (P10) ──────────────
     // Cheap: one goto plus a footer read. The chart pulls /api/price, which is
     // absent here, so the assertion is on the FURNITURE the page renders from

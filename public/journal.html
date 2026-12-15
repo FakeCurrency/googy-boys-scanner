@@ -46,8 +46,16 @@
     <nav class="nav-pills" id="site-nav"></nav>
     <!-- UI100 #58 (2026-10-20): the "$145,094 · 60 open" stamp left the header —
          the P&L hero says it. The group stays: the status lamp mounts here. -->
-    <div class="deck-top-right"></div>
+    <div class="deck-top-right">
+      <div class="microclock" id="microclock" title="" data-tip-lines>
+        <span class="mc-major" id="clk-mel-time">—</span>
+        <span class="mc-major" id="clk-tyo-time">—</span>
+        <span class="mc-major" id="clk-ldn-time">—</span>
+        <span class="mc-major" id="clk-ny-time">—</span>
+      </div>
+    </div>
   </header>
+  <script src="js/clocks.js?v=1"></script>
 
   <!-- UI100 #53/#56 (2026-10-20): the page centres at the shared page width,
        and the order is the one the owner reads in — P&L hero, the open

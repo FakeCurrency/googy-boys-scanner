@@ -64,7 +64,9 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
-const APP = read("public/js/app.js");
+// The clock code: one file for every page since 2026-12-16 (it was a block
+// of app.js while only the deck had clocks).
+const APP = read("public/js/clocks.js");
 const NAV = read("public/js/nav.js");
 const INDEX = read("public/index.html");
 const IGN = read("public/js/ignition.js");
@@ -93,8 +95,8 @@ function paintAt(iso, refreshIso) {
     hidden: false,
     getElementById: (id) => (els[id] = els[id] || { id, textContent: "", title: "" }),
   };
-  const api = new Function("document", "Date", "_refreshAt",
-    APP.slice(start, end) + "\nreturn { updateClocks, CLOCKS };")(doc, FrozenDate, refreshAt);
+  const api = new Function("document", "Date", "window",
+    APP.slice(start, end) + "\nreturn { updateClocks, CLOCKS };")(doc, FrozenDate, { VivekRefreshAt: refreshAt });
   api.updateClocks();
   return {
     CLOCKS: api.CLOCKS,
@@ -708,6 +710,32 @@ function files(dir, ext) {
 // The opt-in by any of its names: the attribute, the class, its dataset key.
 const OPT_IN = /(?:data-)?tip-?lines/gi;
 
+test("every page with the site header carries the same four clocks and loads clocks.js after it", () => {
+  // Owner, 2026-12-16: "i want the 4 different clocks to be there regardless
+  // of which page I'm clicking". The box is in each page's own markup (so
+  // nothing moves when the script runs) and js/clocks.js follows the header,
+  // not deferred, so the times are painted before the first frame.
+  const strip = (s) => s.replace(/<!--[\s\S]*?-->/g, "");
+  const boxOf = (s) => (s.match(/<div class="microclock" id="microclock"[^>]*>[\s\S]*?<\/div>/) || [""])[0].replace(/\s+/g, " ");
+  const want = boxOf(strip(INDEX));
+  assert.ok(want, "index.html has no clock box");
+  let n = 0;
+  for (const f of files("public", ".html")) {
+    const src = strip(read(f));
+    if (!/<header class="topbar deck-top">/.test(src)) continue;
+    n++;
+    const hdr = src.slice(src.indexOf('<header class="topbar deck-top">'), src.indexOf("</header>"));
+    assert.equal(boxOf(hdr), want, `${f}: the header's clock box is missing or differs from index.html's`);
+    assert.ok(/<div class="deck-top-right">[\s\S]*id="microclock"/.test(hdr), `${f}: the clocks belong in .deck-top-right`);
+    const after = src.slice(src.indexOf("</header>"));
+    const tag = /<script src="js\/clocks\.js\?v=\d+"><\/script>/.exec(after);
+    assert.ok(tag && tag.index < 40, `${f}: js/clocks.js must load straight after the header, not deferred`);
+    assert.equal(src.split("js/clocks.js").length - 1, 1, `${f}: js/clocks.js is loaded more than once`);
+  }
+  assert.ok(n >= 12, `only ${n} pages with the site header were found`);
+  assert.ok(!/updateClocks|const CLOCKS\b/.test(read("public/js/app.js")), "app.js has a clock painter of its own again");
+});
+
 test("data-tip-lines is on the clock box and the coil row alone, in every page and script", () => {
   // Line breaks are kept only where an element opts in. Two do: the clocks,
   // one city per line, and Ignition's coil row, one field per line (owner,
@@ -719,15 +747,18 @@ test("data-tip-lines is on the clock box and the coil row alone, in every page a
   const stray = [];
   const near = (f, src, i) => `${f}: ...${src.slice(Math.max(0, i - 40), i + 20).replace(/\s+/g, " ")}...`;
   let box = 0, row = 0;
+  const boxed = [];
   for (const f of pages) {
     const src = read(f).replace(/<!--[\s\S]*?-->/g, "");
-    const tag = f === "public/index.html" ? /<div\b[^>]*\bid="microclock"[^>]*>/.exec(src) : null;
+    const tag = /<div\b[^>]*\bid="microclock"[^>]*>/.exec(src);
+    if (tag) boxed.push(f);
     for (const m of src.matchAll(OPT_IN)) {
       const onBox = tag && m.index > tag.index && m.index < tag.index + tag[0].length && m[0] === "data-tip-lines";
       if (onBox) box++; else stray.push(near(f, src, m.index));
     }
   }
-  assert.equal(box, 1, "index.html's #microclock must carry data-tip-lines once (one city per line on a tap)");
+  assert.ok(boxed.includes("public/index.html"), "index.html lost its #microclock");
+  assert.equal(box, boxed.length, "every page's #microclock must carry data-tip-lines once (one city per line on a tap)");
   // scripts, comment lines dropped: tipPop may name it, to read it, and
   // coiledRowHTML as an attribute of each <tr> it writes (the element whose
   // title is coilTip's), in the tag's own text, never inside a ${...}

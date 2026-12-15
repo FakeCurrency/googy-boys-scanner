@@ -704,7 +704,13 @@ jobs:
           # never re-saved, so under v35 its baseline would be cut afresh on
           # every run and never compared. No existing view moved: the four
           # are re-cut from the same pixels.
-          key: screenshot-baselines-v36-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
+          #
+          # v36 -> v37 (2026-12-16): INTENTIONAL -- journal-desktop drifted
+          # 2.62% on purpose: prices of 1 and over keep their cents, the P&L
+          # headline has its thousands comma, the Opened stamp is Melbourne
+          # time, and the journal header now carries the four city clocks
+          # (every page does). The other views read 0.00-0.25%.
+          key: screenshot-baselines-v37-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
       - name: Screenshot-diff (desktop + 390px, <2% drift)
         if: (success() || failure()) && steps.toolchain.outcome == 'success'
         run: |

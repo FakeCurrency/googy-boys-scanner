@@ -793,7 +793,7 @@ counted exclusions).
   `public/js/*.js` (`new Function(body)()`, one realm; `fnSrc()` lets the parser
   find a function's end). Mutation-verify new pins.
 - **Screenshot gate**: clock frozen to the fixtures' `FROZEN_MS`; the key
-  digests the fixtures + Playwright version (`screenshot-baselines-v36`); a
+  digests the fixtures + Playwright version (`screenshot-baselines-v37`); a
   `.clock` sentinel discards (never fails) a foreign baseline; NO
   `restore-keys`; > 2% drift on a deliberate change → bump the key, record it.
 - **Lighthouse gate** serves a STAGED root on the fixtures: 1.7 MB transfer,
@@ -879,7 +879,9 @@ measurements: `docs/UI100_2026-10-20.md`. Display, layout, wording and loading
 only — no trade rule, grade, gate or book row moved.
 
 - **Frame:** two-row phone header; Melbourne, Tokyo, London and New York
-  clocks (owner, 2026-12-15: London back, teal, then Tokyo for the Asia
+  clocks, on EVERY page with the site header from 960px up (owner,
+  2026-12-16; one painter, `public/js/clocks.js`, loaded straight after each
+  header, the box in each page's own markup) (owner, 2026-12-15: London back, teal, then Tokyo for the Asia
   session, orange; one line each in session order, one column so no header
   breakpoint moved; `test/header_clocks.test.js`),
   HH:MM, repainted once a minute (no 1 Hz timers in the header); no refresh
