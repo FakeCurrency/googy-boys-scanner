@@ -9,6 +9,9 @@
  *   6. momentum chart: back link, header caption, no PhaseMap without ?pm=1
  *   7. momentum page: heading renders; rows + ?s=&src=momentum links whenever
  *      the fixture asx.json has results (no symbol is hard-coded)
+ *   8. header clocks: one column in session order at 960, 1500 and 1800px,
+ *      each city its own colour; on a touch tablet a tap shows them one city
+ *      per line, and any other title as one paragraph
  * Any uncaught page error on any page fails the run.
  *
  * FIXTURE DATA (REFINE200, 2026-10-14): every /data/ request is served from
@@ -60,8 +63,8 @@ const check = (ok, label) => {
     const opts = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {};
     const browser = await chromium.launch(opts);
     const pageErrors = [];
-    const newPage = async (vp) => {
-      const ctx = await browser.newContext({ viewport: vp, serviceWorkers: "block" });
+    const newPage = async (vp, extra = {}) => {
+      const ctx = await browser.newContext({ viewport: vp, serviceWorkers: "block", ...extra });
       await ctx.route("**/data/**", (route) => {
         const rel = new URL(route.request().url()).pathname.replace(/^\/+/, "");
         const fix = path.join(FIXTURES, rel);
@@ -138,6 +141,102 @@ const check = (ok, label) => {
     });
     check(sortMs < 80, `sort interaction paints fast on ${nRows} rows (${sortMs.toFixed(1)}ms sync, budget 80)`);
     await page.context().close();
+
+    // ── Header clocks (owner, 2026-12-15): one column, in session order ──
+    // test/header_clocks.test.js reads the stylesheet for the usual ways of
+    // making columns; this measures what is drawn, which catches the rest.
+    // At the clock breakpoint (960), the deck (1500) and the one-row header
+    // (1800): four lines stacked in one ~130px column (two columns would be
+    // ~261px), in session order, inside the header, each its own colour.
+    {
+      const pg = await newPage({ width: 960, height: 950 });
+      await pg.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg.waitForFunction(() => /^MELBOURNE \d\d:\d\d$/.test((document.getElementById("clk-mel-time") || {}).textContent || ""),
+        null, { timeout: 15000 }).catch(() => {});
+      const cities = ["MELBOURNE", "TOKYO", "LONDON", "NEW YORK"];
+      for (const width of [960, 1500, 1800]) {
+        await pg.setViewportSize({ width, height: 950 });
+        await pg.waitForTimeout(200);
+        const c = await pg.evaluate(() => {
+          const rect = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
+          const tone = (v) => { const i = document.createElement("i"); i.style.color = v; document.body.appendChild(i); const t = getComputedStyle(i).color; i.remove(); return t; };
+          const box = document.getElementById("microclock");
+          return {
+            box: rect(box), header: rect(box.closest(".deck-top")),
+            lines: ["mel", "tyo", "ldn", "ny"].map((id) => {
+              const el = document.getElementById(`clk-${id}-time`);
+              return { text: el.textContent, colour: getComputedStyle(el).color, ...rect(el) };
+            }),
+            orange: tone("var(--orange)"), teal: tone("var(--teal)"),
+            overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+          };
+        });
+        const bad = [];
+        const inside = (a, b) => a.l >= b.l - 0.5 && a.r <= b.r + 0.5 && a.t >= b.t - 0.5 && a.b <= b.b + 0.5;
+        if (!(c.box.w > 100 && c.box.w < 170)) bad.push(`the box is ${c.box.w.toFixed(1)}px wide`);
+        c.lines.forEach((ln, i) => {
+          if (!new RegExp(`^${cities[i]} \\d\\d:\\d\\d$`).test(ln.text)) bad.push(`line ${i + 1} reads "${ln.text}"`);
+          if (!(ln.w > 0 && ln.h > 0)) bad.push(`${cities[i]} is not drawn`);
+          if (Math.abs(ln.l - c.lines[0].l) > 0.5) bad.push(`${cities[i]} starts at x=${ln.l.toFixed(1)}, MELBOURNE at ${c.lines[0].l.toFixed(1)}`);
+          if (i && ln.t < c.lines[i - 1].b - 0.5) bad.push(`${cities[i]} is not below ${cities[i - 1]}`);
+          if (!inside(ln, c.box)) bad.push(`${cities[i]} is outside the box`);
+        });
+        if (!inside(c.box, c.header)) bad.push("the box is outside the header");
+        if (c.overflowX) bad.push("the page scrolls sideways");
+        check(!bad.length, `header clocks ${width}px: four lines in one column (box ${c.box.w.toFixed(0)}px wide), in session order, inside the header` +
+          (bad.length ? ` -- ${bad.join("; ")}` : ""));
+        const colours = c.lines.map((ln) => ln.colour);
+        check(new Set(colours).size === 4 && colours[1] === c.orange && colours[2] === c.teal,
+          `header clocks ${width}px: each city its own colour, Tokyo orange, London teal (${colours.join(" / ")})`);
+      }
+      await pg.context().close();
+    }
+
+    // ── Touch: one city per line on the clocks, one paragraph elsewhere ──
+    // A tablet (no hover, so nav.js tipPop shows a tapped title). Line
+    // breaks are kept only where an element opts in with data-tip-lines:
+    // kept on every title (2026-12-15), they made Ignition's caveat note
+    // ~200px taller, off a short screen. The second tap is on a note of that
+    // shape: two parts with a blank line between them.
+    {
+      const pg = await newPage({ width: 1024, height: 768 }, { isMobile: true, hasTouch: true });
+      await pg.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg.waitForFunction(() => /^Melbourne /.test((document.getElementById("microclock") || {}).title || ""),
+        null, { timeout: 15000 }).catch(() => {});
+      const readTip = () => pg.evaluate(() => {
+        const p = document.getElementById("tip-pop");
+        if (!p || p.hidden) return null;
+        const cs = getComputedStyle(p), r = p.getBoundingClientRect();
+        const inner = r.height - ["paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"]
+          .reduce((s, k) => s + parseFloat(cs[k]), 0);
+        return { text: p.textContent, keep: p.classList.contains("tip-lines"), ws: cs.whiteSpace,
+          rows: Math.round(inner / parseFloat(cs.lineHeight)), top: r.top, bottom: r.bottom, ih: innerHeight };
+      });
+      check(await pg.evaluate(() => matchMedia("(hover: none)").matches), "touch 1024px: no hover, so a tap shows a title");
+      await pg.tap("#clk-tyo-time");
+      await pg.waitForSelector("#tip-pop:not([hidden])", { timeout: 5000 }).catch(() => {});
+      const clock = await readTip();
+      const title = await pg.$eval("#microclock", (b) => b.title.trim());
+      const want = title.split("\n");
+      check(!!clock && clock.text === title && clock.keep && clock.ws === "pre-line" && clock.rows === want.length &&
+        ["Melbourne", "Tokyo", "London", "New York"].every((city, i) => (want[i] || "").startsWith(`${city} `)) &&
+        clock.top >= 0 && clock.bottom <= clock.ih,
+        `touch 1024px: a tap on the clocks shows one city per line (${clock ? `${clock.rows} rows for ${want.length} lines, white-space ${clock.ws}` : "no popover"})`);
+      await pg.evaluate(() => {
+        const d = document.createElement("div");
+        d.id = "e2e-tip-note";
+        d.title = "Part one.\n\nPart two.";
+        d.style.cssText = "position:fixed;left:40px;top:320px;width:200px;height:44px;z-index:9999;background:#333";
+        document.body.appendChild(d);
+      });
+      await pg.tap("#e2e-tip-note");
+      await pg.waitForFunction(() => /^Part one/.test((document.getElementById("tip-pop") || {}).textContent || ""),
+        null, { timeout: 5000 }).catch(() => {});
+      const note = await readTip();
+      check(!!note && note.text === "Part one.\n\nPart two." && !note.keep && note.ws === "normal" && note.rows === 1,
+        `touch 1024px: any other title wraps as one paragraph (${note ? `${note.rows} row${note.rows === 1 ? "" : "s"}, white-space ${note.ws}` : "no popover"})`);
+      await pg.context().close();
+    }
 
     // Wait until a list's rendered count settles (async fetch + render) so the
     // filter assertions can't race a still-painting page — flaky e2e = red CI
