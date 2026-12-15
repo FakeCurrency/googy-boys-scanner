@@ -2573,10 +2573,6 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
    (min-width: 0 above), so the four buttons spilled left over the brand and
    the lamp sat on "BETA SCANNER". Narrower buttons and a tighter sub-line fit
    all four beside the brand on one row. */
-@media (max-width: 350px) {
-  /* six one-line tab labels need ~330px at 10.5px; this fits them in 320 */
-  .site-tab-lbl { font-size: 9.5px; letter-spacing: 0; }
-}
 @media (max-width: 340px) {
   .deck-top-right { gap: 3px; }
   .deck-top .reload-btn { padding: 0 9px; }
@@ -2667,6 +2663,11 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
 @media (max-width: 680px) {
   .site-tab-lbl { font: 700 10.5px/1 var(--sans); letter-spacing: 0.02em; white-space: nowrap; }  /* was 9px; nowrap: "VIVEK 5.0" broke onto two lines at 360px and under */
   .seg-btn { min-height: 32px; }
+}
+/* (after the rule above, which it narrows) */
+@media (max-width: 350px) {
+  /* six one-line tab labels need ~330px at 10.5px; this fits them in 320 */
+  .site-tab-lbl { font-size: 9.5px; letter-spacing: 0; }
 }
 
 /* ---- the deck, phones ---------------------------------------------------- */
