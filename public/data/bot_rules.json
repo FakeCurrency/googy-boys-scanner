@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T23:25:50Z",
+  "generated_at": "2026-12-15T00:14:50Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -132,8 +132,8 @@
       0.15
     ]
   },
-  "open_total": 60,
-  "closed_total": 225,
+  "open_total": 59,
+  "closed_total": 227,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
     "generated_at": "2026-12-02T05:34:22Z",
@@ -162,7 +162,7 @@
     "time_stops_due": [
       [
         "2026-12-15",
-        3
+        1
       ],
       [
         "2026-12-16",
@@ -212,13 +212,13 @@
     "sector_load": {
       "asx": {
         "financials": 5,
-        "consumer discretionary": 4,
+        "consumer discretionary": 3,
         "materials": 3,
         "communication services": 2,
-        "consumer staples": 2,
         "health care": 2,
+        "industrials": 2,
+        "consumer staples": 1,
         "energy": 1,
-        "industrials": 1,
         "information technology": 1,
         "real estate": 1,
         "utilities": 1
@@ -241,11 +241,9 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-14T05:15:58Z",
+      "at": "2026-12-15T00:14:48Z",
       "reasons": {
-        "CXO": "global_cap",
-        "IPH": "global_cap",
-        "PME": "global_cap"
+        "PME": "stale_cache"
       }
     },
     "crypto": {
@@ -275,8 +273,8 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 64,
-        "avg_r": -0.276
+        "n": 66,
+        "avg_r": -0.272
       }
     },
     "nasdaq": {
