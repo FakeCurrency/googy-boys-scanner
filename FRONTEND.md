@@ -50,7 +50,8 @@ Top to bottom:
 - **Deck header** (`.topbar.deck-top`) — brand · market switch · nav · clocks
   (Melbourne, Tokyo, London, New York, one line each in session order,
   HH:MM, repainted once a minute; London and Tokyo added 2026-12-15,
-  owner) · actions. Solid
+  owner; weekday and date in the tooltip, which a tap on a touch screen
+  shows one city per line) · actions. Solid
   background, no backdrop blur; on phones two rows (brand + actions, then the
   market switch) (UI100, 2026-10-20). The SAME header structure is now on every page (backlog #87): brand,
   the nav-pills mount, and a right-aligned `.deck-top-right` group. `js/nav.js`
@@ -142,6 +143,12 @@ Four cooperating layers keep paint instant without ever serving stale trades:
   (≥4.5:1) and accent/UI colours to ≥3:1 on the dark surfaces.
 - **Timestamps** — Melbourne on screen, market-local/UTC in the tooltip
   (`PM.fmtMelb`). Relative times ("4h ago") for logs, full time in the tooltip.
+- **Tooltips on touch** — a screen with no hover never shows a `title`, so
+  `nav.js tipPop()` shows a tapped title in `#tip-pop` (not on links, buttons
+  or other controls). It wraps as one paragraph. An element that needs its
+  line breaks opts in with `data-tip-lines`: the header clocks, one city per
+  line. Not every title: kept breaks made Ignition's caveat note ~200px
+  taller, off the bottom of a short touch screen (2026-12-15).
 - **Accessibility** — one universal `:focus-visible` ring (green + halo);
   toggles carry `aria-pressed`, disclosures `aria-expanded`;
   `prefers-reduced-motion` zeroes ALL animation/transition durations.

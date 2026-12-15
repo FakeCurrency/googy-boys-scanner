@@ -312,6 +312,12 @@
         document.body.appendChild(pop);
       }
       pop.textContent = text;
+      // Line breaks only where the element opts in with data-tip-lines (the
+      // city clocks: one line per city). Every other title wraps as one
+      // paragraph: Ignition's caveat note keeps blank lines between its
+      // parts, and with them kept it ran ~200px taller, off the bottom of a
+      // short touch screen (2026-12-15 review). Set before the size is read.
+      pop.classList.toggle("tip-lines", el.hasAttribute("data-tip-lines"));
       pop.hidden = false;
       const r = el.getBoundingClientRect();
       const pw = pop.offsetWidth, ph = pop.offsetHeight;

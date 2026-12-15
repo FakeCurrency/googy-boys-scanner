@@ -754,7 +754,11 @@ counted exclusions).
   a nav page; app.js reads through it with `{fresh:true}` on its
   own refresh — chart.js, which has no nav.js, keeps its own fetch). One page
   width: `--page-max` (1320px) in `:root`, centred; sticky bars are solid
-  (no `backdrop-filter`; overlays may keep theirs).
+  (no `backdrop-filter`; overlays may keep theirs). On a touch screen
+  `tipPop()` shows a tapped title as one paragraph; only an element with
+  `data-tip-lines` keeps its line breaks, and only the header clocks have
+  it (2026-12-15: with breaks kept on every title, Ignition's caveat note
+  ran off a short screen; `test/header_clocks.test.js`).
 - **The journal is the bot book only**; a failed book load says so, never a
   fake empty book. Its STALLED strip lists exactly the rows the engine stamped
   `stale_pinged` (no stall logic of its own); it is a one-line fold, shut by
