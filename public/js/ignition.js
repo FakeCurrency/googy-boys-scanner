@@ -759,7 +759,11 @@
       "measure no trading, not a base tightening. Shown, not filtered." + now);
   }
 
-  // The row's quiet readings in words, for its hover tooltip.
+  // The row's quiet readings in words, for its hover tooltip: one field per
+  // line. On a touch screen the row's data-tip-lines (coiledRowHTML) makes a
+  // tap show them one per line too (nav.js tipPop; owner, 2026-12-15: "Coil
+  // rows too"). Seven fields came to ~200px on a 390x664 phone; a new field or
+  // a long note here must be measured on a short screen first.
   function coilTip(r) {
     const c = obj(r.coil), b = obj(r.base);
     const rib = num(c.ribbon_pct);
@@ -789,7 +793,7 @@
     const flag = flat ? flatTag(r, gap, at) : "";
     const cls = ["ig-tr", c.coiled ? "" : "is-ended", flat && at ? "is-dim" : "",
       Math.max(px.length, brk.length) > LONG_PX_CHARS ? "is-longpx" : ""].filter(Boolean).join(" ");
-    return `<tr class="${cls}" title="${esc(coilTip(r))}">` +
+    return `<tr class="${cls}" title="${esc(coilTip(r))}" data-tip-lines>` +
       (cx ? `<td class="c-chart">${cx(r)}</td>` : "") +
       `<td class="c-sym"><div class="ig-symcell">${symLink(market, r.symbol)}` +
       (r.name ? `<span class="ig-name">${esc(r.name)}</span>` : "") + flag +

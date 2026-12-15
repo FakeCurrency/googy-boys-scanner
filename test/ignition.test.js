@@ -1032,6 +1032,42 @@ test("a COILED row: name, cap, price → breakout at one precision, distance, ba
   noJunk(I.coiledRowHTML({ symbol: "X", state: "COILED" }, "crypto", null), "bare coiled row");
 });
 
+test("a coil row's tooltip shows one field per line on a touch tap, short enough for a phone", () => {
+  // The owner, 2026-12-15 ("Coil rows too"): the row's <tr> carries
+  // data-tip-lines, so nav.js tipPop keeps coilTip's line breaks on a tap
+  // (header_clocks.test.js holds the list of elements that may). Each field
+  // then starts a row of its own. Measured on a 390x664 phone with the real
+  // stylesheet: the live coil rows drew 9-10 rows, 181-199px (6-7 rows as
+  // one paragraph), and the widest row below 11 rows, 217px. There a popover
+  // up to ~204px sits clear of a coil row (161px tall) wherever it is
+  // scrolled; a taller one covers part of the row in a band, still on
+  // screen. So: seven fields at most, no blank line, and at most 14 rows
+  // estimated at 40 characters a row (never under the real count in the 18
+  // tooltips measured; the widest row estimates 13). Past that, measure first.
+  const unesc = (s) => s.replace(/&(quot|#39|lt|gt|amp);/g, (m, e) => ({ quot: '"', "#39": "'", lt: "<", gt: ">", amp: "&" }[e]));
+  const widest = coiled({ symbol: "X2C", name: "Chi-X Australia 200 Market Capitalisation Price Return Index", source: "yahoo",
+    coil: { ribbon_pct: 11.99, atr_pctl: 100, vol_pctl: 100, drawdown_pct: 99.9, coiled: true, coiled_bars: 365 },
+    base: { low: 0.00001234, high: 0.00004567, bars: 60 } });
+  for (const [what, r, market, src] of [
+    ["a crypto row", coiled(), "crypto", null],
+    ["an ASX row", coiled({ symbol: "KPG", name: "Kelly Partners Group Holdings Limited", source: "yahoo" }), "asx", "yahoo"],
+    ["an ended coil", coiled({ coil: { coiled: false, last_coiled: "2026-09-26" } }), "crypto", null],
+    ["a bare row", { symbol: "X", state: "COILED" }, "crypto", null],
+    ["the widest row", widest, "asx", "yahoo"],
+  ]) {
+    const tr = /^<tr\b[^>]*>/.exec(I.coiledRowHTML(r, market, src));
+    assert.ok(tr, `${what}: the row must start with its <tr>`);
+    assert.match(tr[0], /\sdata-tip-lines(?=[\s>=])/, `${what}: the row's <tr> must carry data-tip-lines (one field per line on a tap)`);
+    const title = unesc((/\stitle="([^"]*)"/.exec(tr[0]) || [])[1] || "");
+    assert.equal(title, I.coilTip(r), `${what}: the <tr>'s title must be coilTip's text`);
+    const lines = title.split("\n");
+    assert.ok(lines.length >= 4 && lines.length <= 7, `${what}: seven fields at most (${lines.length}); measure a new one on a short phone first`);
+    assert.ok(lines.every((l) => l.trim()), `${what}: no blank line, or a tap shows a gap: ${JSON.stringify(lines)}`);
+    const est = lines.reduce((n, l) => n + Math.ceil(l.length / 40), 0);
+    assert.ok(est <= 14, `${what}: ~${est} rows at 40 characters a row; past 14, measure on a 390x664 phone first`);
+  }
+});
+
 test("no IGNITING rows says so in words rather than dropping the section", () => {
   const h = I.panelHTML(payload([coiled()]), "absent", null, "crypto", false);
   assert.match(h, /Igniting <b>0<\/b>/);

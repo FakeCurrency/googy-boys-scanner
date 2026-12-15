@@ -756,9 +756,10 @@ counted exclusions).
   width: `--page-max` (1320px) in `:root`, centred; sticky bars are solid
   (no `backdrop-filter`; overlays may keep theirs). On a touch screen
   `tipPop()` shows a tapped title as one paragraph; only an element with
-  `data-tip-lines` keeps its line breaks, and only the header clocks have
-  it (2026-12-15: with breaks kept on every title, Ignition's caveat note
-  ran off a short screen; `test/header_clocks.test.js`).
+  `data-tip-lines` keeps its line breaks, and only two have it: the header
+  clocks and Ignition's coil rows, one field per line (owner, 2026-12-15:
+  "Coil rows too"). With breaks kept on every title, Ignition's caveat note
+  ran off a short screen (`test/header_clocks.test.js` holds the list).
 - **The journal is the bot book only**; a failed book load says so, never a
   fake empty book. Its STALLED strip lists exactly the rows the engine stamped
   `stale_pinged` (no stall logic of its own); it is a one-line fold, shut by
