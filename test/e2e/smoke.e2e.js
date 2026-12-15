@@ -11,9 +11,9 @@
  *      the fixture asx.json has results (no symbol is hard-coded)
  *   8. header clocks: one column in session order at the start of every
  *      width band the deck's stylesheets make from 960px up, each city its
- *      own colour; on a touch tablet a tap shows them one city per line, any
- *      other title as one paragraph, and a popover goes where it would have
- *      whatever was tapped before
+ *      own colour; on a touch tablet a tap shows them one city per line, a
+ *      title with no data-tip-lines as one paragraph, and a popover goes
+ *      where it would have whatever was tapped before
  * Any uncaught page error on any page fails the run.
  *
  * FIXTURE DATA (REFINE200, 2026-10-14): every /data/ request is served from
@@ -214,12 +214,14 @@ const check = (ok, label) => {
       await pg.context().close();
     }
 
-    // ── Touch: one city per line on the clocks, one paragraph elsewhere ──
+    // ── Touch: one city per line on the clocks, one paragraph without the opt-in ──
     // A tablet (no hover, so nav.js tipPop shows a tapped title). Line
     // breaks are kept only where an element opts in with data-tip-lines:
-    // kept on every title (2026-12-15), they made Ignition's caveat note
-    // ~200px taller, off a short screen. The second tap is on a note of that
-    // shape: two parts with a blank line between them.
+    // the clocks, and Ignition's coil rows (the fixtures have none, so
+    // ignition.test.js pins those). Kept on every title (2026-12-15), they
+    // made Ignition's caveat note ~200px taller, off a short screen. The
+    // second tap is on a note of that shape: two parts with a blank line
+    // between them, no opt-in.
     {
       const pg = await newPage({ width: 1024, height: 768 }, { isMobile: true, hasTouch: true });
       await pg.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -274,7 +276,7 @@ const check = (ok, label) => {
       }, [NOTE, LONG]);
       const note = await tapTip("#e2e-tip-note");
       check(!!note && note.text === NOTE && !note.keep && note.ws === "normal" && note.rows === 1,
-        `touch 1024px: any other title wraps as one paragraph (${note ? `${note.rows} row${note.rows === 1 ? "" : "s"}, white-space ${note.ws}` : "no popover"})`);
+        `touch 1024px: a title with no opt-in wraps as one paragraph (${note ? `${note.rows} row${note.rows === 1 ? "" : "s"}, white-space ${note.ws}` : "no popover"})`);
       // Where a popover goes must not hang on where the last one sat. A box
       // with no width shrinks to the room right of its left edge, so one
       // measured at the last tap's place came out narrow and tall and was

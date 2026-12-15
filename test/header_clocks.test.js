@@ -46,13 +46,14 @@
  *     element with data-tip-lines before it measures the popover, takes it
  *     off for any other title, writes each title as it is, and measures from
  *     the screen's corner (left and top 0), so where the last popover sat
- *     cannot narrow it. data-tip-lines is on two elements, once each, and
- *     nowhere else in any page or script: index.html's clock box, and the
- *     <tr> of Ignition's coil row (ignition.js coiledRowHTML, one field per
- *     line; owner, 2026-12-15: "Coil rows too"; ignition.test.js keeps that
- *     tooltip short). No stylesheet keeps line breaks in the popover but for
- *     that class. Kept everywhere (2026-12-15), they made Ignition's caveat
- *     note ~200px taller, off the bottom of a short touch screen
+ *     cannot narrow it. data-tip-lines is on two elements and nowhere else
+ *     in any page or script: index.html's clock box, once, and every <tr>
+ *     ignition.js coiledRowHTML writes for a coil row, beside its coilTip
+ *     title (one field per line; owner, 2026-12-15: "Coil rows too";
+ *     ignition.test.js checks the rows as drawn, with and without the chart
+ *     column, and keeps that tooltip short). No stylesheet keeps line breaks
+ *     in the popover but for that class. Kept everywhere (2026-12-15), they
+ *     made Ignition's caveat note ~200px taller, off a short touch screen
  *
  * The once-a-minute tick and the hidden-tab guard are pinned in leaks.test.js.
  */
@@ -607,6 +608,22 @@ function tagAt(src, at) {
   }
   return src.slice(at);
 }
+// The same text with each ${...} blanked to spaces (same length, so an index
+// still lines up): what is left is the tag's own text, written on every row.
+function blankInterps(src) {
+  let out = "", depth = 0;
+  for (let i = 0; i < src.length; i++) {
+    if (src.startsWith("${", i)) { depth++; out += "  "; i++; continue; }
+    if (depth && src[i] === "{") depth++;
+    else if (depth && src[i] === "}") { depth--; out += " "; continue; }
+    out += depth ? " " : src[i];
+  }
+  return out;
+}
+// Every "<tr" a function's source writes, as [index, opening tag].
+function trTags(src) {
+  return [...src.matchAll(/<tr\b/g)].map((m) => [m.index, tagAt(src, m.index)]);
+}
 // An opening tag's attributes: { name: value }, "" for a bare one.
 function attrsOf(tag) {
   const attrs = {};
@@ -616,9 +633,9 @@ function attrsOf(tag) {
 
 // The clock box as index.html writes it (its own attributes), with the title
 // updateClocks paints, a line inside it, a caveat note of the kind Ignition
-// writes (two parts and a blank line between them, no opt-in), and a coil row
-// with the attributes ignition.js coiledRowHTML writes on its <tr> (each
-// ${...} as "x") and a title of the kind coilTip writes, one field per line.
+// writes (two parts and a blank line between them, no opt-in), and the coil
+// row as each <tr> in ignition.js coiledRowHTML writes it (its own text, each
+// ${...} blanked) with a title of the kind coilTip writes, one field per line.
 let TAPS = null;
 function taps() {
   if (TAPS) return TAPS;
@@ -630,20 +647,21 @@ function taps() {
   const box = node(attrs);
   const line = node({ class: "mc-major", id: "clk-tyo-time" }, box);
   const NOTE = "Coiled 12 of the last 20 bars.\n\nA design case: it was never scored.";
-  const ROW_SRC = fnSrc("coiledRowHTML", IGN), open = ROW_SRC.indexOf("<tr");
-  assert.ok(open > 0, "ignition.js coiledRowHTML writes no <tr>");
-  const rowAttrs = attrsOf(tagAt(ROW_SRC, open).replace(/\$\{[^}]*\}/g, "x"));
+  const ROW_TRS = trTags(fnSrc("coiledRowHTML", IGN));
+  assert.ok(ROW_TRS.length, "ignition.js coiledRowHTML writes no <tr>");
   const ROW_TIP = "KPG · Kelly Partners Group Holdings Limited\nSMA spread 6.75% (the 9/26/43/200 SMAs, highest over lowest)\nBars from Yahoo";
-  rowAttrs.title = ROW_TIP;
   const clock = tap(line), note = tap(node({ title: NOTE })), again = tap(line);
-  const row = tap(node(rowAttrs, null)), cell = tap(node({ class: "c-px" }, node(Object.assign({}, rowAttrs))));
+  const rows = ROW_TRS.map(([, tag]) => {
+    const rowAttrs = Object.assign(attrsOf(blankInterps(tag)), { title: ROW_TIP });
+    return { tag, row: tap(node(rowAttrs)), cell: tap(node({ class: "c-px" }, node(Object.assign({}, rowAttrs)))) };
+  });
   // the class tipPop sets for the clocks and not for the note
   const keep = clock.classes.filter((c) => !note.classes.includes(c));
-  return (TAPS = { title: attrs.title, NOTE, ROW_TIP, clock, note, again, row, cell, keep });
+  return (TAPS = { title: attrs.title, NOTE, ROW_TIP, clock, note, again, rows, keep });
 }
 
 test("a tap on the clocks shows one city per line, and on a title with no opt-in one paragraph (nav.js tipPop)", () => {
-  const { title, NOTE, ROW_TIP, clock, note, again, row, cell, keep: opt } = taps();
+  const { title, NOTE, ROW_TIP, clock, note, again, rows, keep: opt } = taps();
   assert.equal(clock.text, title, "the popover must carry the clock title as written, line breaks and all");
   assert.equal(opt.length, 1,
     `a tap on the clocks must mark the popover to keep line breaks (index.html's data-tip-lines), and a tap on another title must not: ${JSON.stringify(clock.classes)} then ${JSON.stringify(note.classes)}`);
@@ -654,11 +672,14 @@ test("a tap on the clocks shows one city per line, and on a title with no opt-in
   assert.ok(!note.classes.includes(keep), "a title without data-tip-lines wraps as one paragraph");
   assert.ok(note.sized.length && note.sized.every((s) => !s.classes.includes(keep)), "...and is measured as one");
   assert.ok(again.classes.includes(keep), "the clocks keep their line breaks after another title was shown");
-  // Ignition's coil row, by the attributes its <tr> carries: one field per line
-  for (const [name, t] of [["a tap on a coil row", row], ["a tap on a cell of a coil row", cell]]) {
-    assert.equal(t.text, ROW_TIP, `${name} must show the row's title as written`);
-    assert.ok(t.classes.includes(keep) && t.sized.length && t.sized.every((s) => s.classes.includes(keep)),
-      `${name} must keep its line breaks, measured that way (ignition.js coiledRowHTML's data-tip-lines): ${JSON.stringify(t.classes)}`);
+  // Ignition's coil row, by the attributes each of its <tr> carries (with
+  // or without the chart column): one field per line
+  for (const { tag, row, cell } of rows) {
+    for (const [name, t] of [["a tap on a coil row", row], ["a tap on a cell of a coil row", cell]]) {
+      assert.equal(t.text, ROW_TIP, `${name} must show the row's title as written`);
+      assert.ok(t.classes.includes(keep) && t.sized.length && t.sized.every((s) => s.classes.includes(keep)),
+        `${name} must keep its line breaks, measured that way (data-tip-lines on ignition.js coiledRowHTML's ${tag}): ${JSON.stringify(t.classes)}`);
+    }
   }
 });
 
@@ -708,25 +729,29 @@ test("data-tip-lines is on the clock box and the coil row alone, in every page a
   }
   assert.equal(box, 1, "index.html's #microclock must carry data-tip-lines once (one city per line on a tap)");
   // scripts, comment lines dropped: tipPop may name it, to read it, and
-  // coiledRowHTML once, as an attribute of the row's <tr>, the element whose
-  // title is coilTip's
+  // coiledRowHTML as an attribute of each <tr> it writes (the element whose
+  // title is coilTip's), in the tag's own text, never inside a ${...}
   const code = (src) => src.replace(/^\s*\/\*[\s\S]*?\*\//gm, "").replace(/^\s*\/\/.*$/gm, "");
   const TIP = fnSrc("tipPop", NAV), ROW = fnSrc("coiledRowHTML", IGN);
   for (const f of scripts) {
     const src = code(f === "public/js/nav.js" ? NAV.replace(TIP, "") : f === "public/js/ignition.js" ? IGN.replace(ROW, "") : read(f));
     for (const m of src.matchAll(OPT_IN)) stray.push(near(f, src, m.index));
   }
-  const rowSrc = code(ROW);
+  const rowSrc = code(ROW), trs = trTags(rowSrc);
+  const optedIn = new Set();
   for (const m of rowSrc.matchAll(OPT_IN)) {
-    const open = rowSrc.lastIndexOf("<", m.index), tag = open < 0 ? "" : tagAt(rowSrc, open);
-    const onRow = /^<tr\b/.test(tag) && m.index < open + tag.length && m[0] === "data-tip-lines" &&
-      /\s/.test(rowSrc[m.index - 1]) && /[\s>=/]/.test(rowSrc[m.index + m[0].length]) &&
-      /\btitle="\$\{[^"]*\bcoilTip\(/.test(tag);
-    if (onRow) row++; else stray.push(near("public/js/ignition.js coiledRowHTML", rowSrc, m.index));
+    const hit = trs.find(([at, tag]) => m.index > at && m.index < at + tag.length);
+    const own = hit ? blankInterps(hit[1]) : "", i = hit ? m.index - hit[0] : -1;
+    const onRow = !!hit && m[0] === "data-tip-lines" && own.startsWith("data-tip-lines", i) &&
+      /\s/.test(own[i - 1]) && /[\s>=/]/.test(own[i + m[0].length]) && /\btitle="\$\{[^"]*\bcoilTip\(/.test(hit[1]) &&
+      !optedIn.has(hit[0]);
+    if (onRow) optedIn.add(hit[0]); else stray.push(near("public/js/ignition.js coiledRowHTML", rowSrc, m.index));
   }
-  assert.equal(row, 1,
-    "ignition.js coiledRowHTML must write data-tip-lines once, on the row's <tr> beside its coilTip title (one field per line on a tap)");
-  assert.deepEqual(stray, [], `only the clock box and the coil row may opt in to kept line breaks: ${stray.join(" | ")}`);
+  row = optedIn.size;
+  assert.ok(trs.length >= 1 && row === trs.length,
+    `ignition.js coiledRowHTML must write data-tip-lines on every <tr> it writes, beside its coilTip title (one field per line on a tap, with or without the chart column): ${trs.filter(([at]) => !optedIn.has(at)).map(([, t]) => t).join(" | ") || "no <tr>"}`);
+  assert.deepEqual(stray, [],
+    `only the clock box and the coil row may opt in to kept line breaks (only whole comment lines are skipped: a comment naming the opt-in goes on a line of its own): ${stray.join(" | ")}`);
   const uses = [...code(TIP).matchAll(/[\w.]+\(\s*"(?:data-)?tip-?lines"/gi)].map((m) => m[0].replace(/^\w+\./, ""));
   assert.deepEqual(uses, ['classList.toggle("tip-lines"', 'hasAttribute("data-tip-lines"'],
     `tipPop must only read data-tip-lines and toggle its class: ${JSON.stringify(uses)}`);
