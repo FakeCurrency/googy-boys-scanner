@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T15:44:34Z",
+  "generated_at": "2026-12-15T16:13:47Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -256,8 +256,9 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-15T15:44:31Z",
+      "at": "2026-12-15T16:13:44Z",
       "reasons": {
+        "BCPC": "dup_symbol",
         "DSGN": "global_cap",
         "FTRE": "global_cap",
         "IMMR": "global_cap",
