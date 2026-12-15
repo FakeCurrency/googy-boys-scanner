@@ -16,31 +16,41 @@
  *     each city, which reads 00:05, never 24:05
  *   - the tooltip names all four, weekday and date, in the same order, and
  *     its "Page re-reads the scan at" line reads Melbourne's clock
- *   - index.html carries exactly those four spans, in that order
+ *   - index.html's clock box holds exactly those four spans, in that order,
+ *     and no other element
  *   - each city keeps its OWN colour (owner, 2026-07-22): one colour rule per
  *     city, naming that city alone, Tokyo orange and London teal (their
  *     colours before UI100), and no rule colours the lines as a group
  *   - the group stays ONE column. Every .mc-major is min-width 15.5ch
  *     (130.2px), so a second column widens the header's right group by
  *     ~131px (measured, 2026-12-15 review), and the 960px clock breakpoint
- *     and the one-row header from 1700px were measured for one column. Every
- *     rule whose selector lands on the box or on a clock line is read, @media
- *     rules and :is() / :where() lists included, for the ways of making
- *     columns two reviews found: a column template of more than one track
- *     (or a var(), which could hold any), grid areas side by side, the grid /
- *     grid-template shorthands, a column auto-flow, multi-column layout, a
- *     display other than grid / inline-grid / none on the box, and grid
- *     placement, order or display:none on a line. That reading is a quick
- *     first check, not a proof: the e2e smoke test measures the rendered
- *     box at 960, 1500 and 1800px, which catches the ways it cannot see
+ *     and the one-row header from 1700px were measured for one column. The
+ *     stylesheets index.html links are read, @media rules and :is() /
+ *     :where() lists included, for every rule that names the box
+ *     (.microclock, #microclock) or a line (.mc-major, #clk-<city>-time, a
+ *     span or * under the box), and for the ways of making columns two
+ *     reviews found: a column template of more than one track, grid areas
+ *     side by side, the grid / grid-template shorthands, a column auto-flow,
+ *     multi-column layout, a display other than grid / inline-grid / none on
+ *     the box, a var() in any of those (it could hold anything), and grid
+ *     placement, order or display:none on a line. A placement of any kind is
+ *     refused, even one that keeps the order (grid-row 1 to 4, named areas):
+ *     the order is the markup's, and moving it should come with a change
+ *     here. That reading is a quick first check, not a proof: a rule that
+ *     reaches the box another way (".deck-top-right > div") gets past it. The
+ *     e2e smoke test draws the page at the start of every width band the
+ *     stylesheets' breakpoints make from 960px up and measures the box, which
+ *     catches those
  *   - a tap on the clocks on a touch screen shows one city per line, and
  *     only the clocks do: the real nav.js tipPop, run on a stub DOM, puts a
- *     class on #tip-pop for an element with data-tip-lines (the clock box
- *     has it in index.html) before it measures the popover, takes it off
- *     for any other title, and writes each title as it is; the stylesheet
- *     keeps line breaks for #tip-pop with that class alone. Kept everywhere
- *     (2026-12-15), they made Ignition's caveat note ~200px taller, off the
- *     bottom of a short touch screen
+ *     class on #tip-pop for an element with data-tip-lines before it
+ *     measures the popover, takes it off for any other title, writes each
+ *     title as it is, and measures from the screen's corner (left and top
+ *     0), so where the last popover sat cannot narrow it. data-tip-lines is
+ *     on index.html's clock box and nowhere else, in any page or script, and
+ *     no stylesheet keeps line breaks in the popover but for that class.
+ *     Kept everywhere (2026-12-15), they made Ignition's caveat note ~200px
+ *     taller, off the bottom of a short touch screen
  *
  * The once-a-minute tick and the hidden-tab guard are pinned in leaks.test.js.
  */
@@ -54,7 +64,6 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const APP = read("public/js/app.js");
 const NAV = read("public/js/nav.js");
 const INDEX = read("public/index.html");
-const CSS = read("public/css/styles.css").replace(/\/\*[\s\S]*?\*\//g, "");
 
 let passed = 0;
 const Q = [];
@@ -161,19 +170,30 @@ test("the tooltip's refresh line reads Melbourne's clock", () => {
   assert.ok(!paintAt("2026-12-15T06:18:00Z", "2026-12-15T06:10:00Z").title.includes("re-reads"));
 });
 
-test("index.html carries the four clock spans, in order, and nothing else", () => {
-  const m = INDEX.match(/<div class="microclock" id="microclock"[^>]*>([\s\S]*?)<\/div>/);
+test("index.html's clock box holds the four clock spans, in order, and nothing else", () => {
+  const m = INDEX.replace(/<!--[\s\S]*?-->/g, "").match(/<div class="microclock" id="microclock"[^>]*>([\s\S]*?)<\/div>/);
   assert.ok(m, "the #microclock box is gone from index.html");
   const spans = [...m[1].matchAll(/<span class="([^"]+)" id="([^"]+)"/g)].map((x) => [x[1], x[2]]);
   assert.deepEqual(spans, IDS.map((id) => ["mc-major", id]));
-  assert.equal((m[1].match(/<span/g) || []).length, 4, "an extra span crept into the clock box");
+  const tags = [...m[1].matchAll(/<([a-z][\w-]*)/gi)].map((x) => x[1].toLowerCase());
+  assert.deepEqual(tags, ["span", "span", "span", "span"], `another element crept into the clock box: <${tags.join("> <")}>`);
 });
 
-// ---- reading the stylesheet --------------------------------------------------
+// ---- reading the stylesheets ------------------------------------------------
 // Every innermost "selectors { declarations }" block (comments stripped), the
 // ones inside @media blocks included.
-const parseRules = (css) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), body: m[2] }));
-const RULES = parseRules(CSS);
+const stripCss = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+const parseRules = (css) => [...stripCss(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), body: m[2] }));
+// The stylesheets index.html links, in its order: they draw the clocks.
+const DECK_CSS = [...INDEX.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<link\b[^>]*>/g)]
+  .filter((m) => /\brel="stylesheet"/.test(m[0]))
+  .map((m) => (m[0].match(/\bhref="([^"?#]+)/) || [])[1])
+  .filter(Boolean);
+const RULES = DECK_CSS.flatMap((f) => parseRules(read(`public/${f}`)));
+// Every stylesheet in public/css: tipPop runs on every page that loads
+// nav.js, whichever stylesheets that page links.
+const ALL_CSS = fs.readdirSync(path.join(ROOT, "public/css")).filter((f) => f.endsWith(".css")).sort()
+  .map((f) => ({ file: `public/css/${f}`, rules: parseRules(read(`public/css/${f}`)) }));
 
 // Split s at each character isSep accepts, outside (), [] and quotes.
 function splitTop(s, isSep) {
@@ -334,7 +354,7 @@ function boxColumns(prop, val) {
   if (prop === "grid-template-columns" && !oneTrack(val)) return `grid-template-columns: ${val}`;
   if (prop === "grid-template-areas" && (sideBySide(val) || /var\(/.test(val))) return `grid-template-areas: ${val}`;
   if (prop === "grid" || prop === "grid-template") return shorthandColumns(prop, val);
-  if (prop === "grid-auto-flow" && /\bcolumn\b/.test(val)) return `grid-auto-flow: ${val}`;
+  if (prop === "grid-auto-flow" && /\bcolumn\b|var\(/.test(val)) return `grid-auto-flow: ${val}`;
   if (["columns", "column-count", "column-width"].includes(prop) && !/^(?:auto|1)(?: (?:auto|1))?$/.test(val))
     return `multi-column ${prop}: ${val}`;
   return null;
@@ -343,8 +363,9 @@ function boxColumns(prop, val) {
 // Why a declaration on a clock LINE would move it out of its row in session
 // order, or drop it (null = it would not).
 function lineMoves(prop, val) {
-  if (/^grid-(?:column|row)(?:-start|-end)?$|^grid-area$/.test(prop) && val !== "auto") return `${prop}: ${val}`;
-  if (prop === "order" && val !== "0") return `order: ${val}`;
+  if (/^grid-(?:column|row)(?:-start|-end)?$|^grid-area$/.test(prop) && val !== "auto")
+    return `${prop}: ${val} (a line placed by hand: the order is the markup's)`;
+  if (prop === "order" && val !== "0") return `order: ${val} (a line moved out of the markup's order)`;
   if (prop === "display" && val === "none") return "display: none (a city drops out)";
   return null;
 }
@@ -362,18 +383,27 @@ function columnProblems(rules) {
   return out;
 }
 
-test("each city keeps its own colour: one rule per city, Tokyo orange, London teal", () => {
+// The colour each rule paints the clock lines in, by city, and the rules
+// that colour several lines at once. A rule counts once, whatever it sets:
+// -webkit-text-fill-color is painted over color, and the last of each wins.
+function colourRules(rules) {
   const byCity = Object.fromEntries(IDS.map((id) => [id, []]));
   const shared = [];
-  for (const r of RULES) {
+  for (const r of rules) {
     const colour = decls(r.body).filter(([p]) => p === "color" || p === "-webkit-text-fill-color");
     if (!colour.length) continue;
     const lines = landings(r.sel).filter((l) => l.kind === "line");
     if (!lines.length) continue;
     const cities = new Set(lines.map((l) => CITY(l.subject)));
     if (cities.size !== 1 || cities.has(null)) { shared.push(r.sel); continue; }
-    byCity[[...cities][0]].push(...colour.map(([, v]) => v));
+    const fill = colour.filter(([p]) => p === "-webkit-text-fill-color").pop();
+    byCity[[...cities][0]].push((fill || colour[colour.length - 1])[1]);
   }
+  return { byCity, shared };
+}
+
+test("each city keeps its own colour: one rule per city, Tokyo orange, London teal", () => {
+  const { byCity, shared } = colourRules(RULES);
   assert.deepEqual(shared, [], `a rule colours several clock lines at once, over the cities' own colours: ${shared.join(" | ")}`);
   for (const id of IDS) assert.equal(byCity[id].length, 1, `#${id} needs exactly one colour rule: ${byCity[id].join(", ") || "none"}`);
   const colours = IDS.map((id) => byCity[id][0]);
@@ -382,18 +412,32 @@ test("each city keeps its own colour: one rule per city, Tokyo orange, London te
   assert.equal(colours[2], "var(--teal)");
 });
 
+test("the colour reading counts rules, not declarations, and catches a shared rule", () => {
+  const one = colourRules(parseRules(
+    "#clk-mel-time { color: #fff; -webkit-text-fill-color: var(--gold); } #clk-tyo-time { color: #111; color: var(--orange); }"));
+  assert.deepEqual(one.byCity["clk-mel-time"], ["var(--gold)"], "one rule setting color and its fill is one colour, the fill's");
+  assert.deepEqual(one.byCity["clk-tyo-time"], ["var(--orange)"], "the last color in a rule is the one painted");
+  for (const css of [".mc-major { color: var(--text); }", ".microclock span { color: red; }",
+    ".microclock > * { -webkit-text-fill-color: red; }", ":is(#clk-mel-time, #clk-ny-time) { color: red; }"]) {
+    assert.equal(colourRules(parseRules(css)).shared.length, 1, `missed a shared colour: ${css}`);
+  }
+  const two = colourRules(parseRules("#clk-ny-time { color: red; } @media (min-width: 1700px) { #clk-ny-time { color: blue; } }"));
+  assert.equal(two.byCity["clk-ny-time"].length, 2, "a second rule for one city is two colours");
+});
+
 test("the clock group stays one column (each city is a line, not a column)", () => {
+  assert.ok(DECK_CSS.includes("css/styles.css"), `index.html's stylesheets were not found: ${JSON.stringify(DECK_CSS)}`);
   const base = RULES.find((r) => r.sel === ".microclock");
   assert.ok(base, "no .microclock rule");
   const d = Object.fromEntries(decls(base.body));
-  assert.equal(d.display, "grid");
+  assert.ok(["grid", "inline-grid"].includes(d.display), `the box must be a grid (got display: ${d.display})`);
   assert.ok(d["grid-template-columns"] && oneTrack(d["grid-template-columns"]),
     `a second column widens the right group ~131px: re-measure the 960px and 1700px header breakpoints first (got ${d["grid-template-columns"]})`);
   // the box is read through :is() too (the NUMERIC PRECISION list names it)
   assert.ok(RULES.some((r) => r.sel.startsWith(":root :is(") && landings(r.sel).some((l) => l.kind === "box")),
     "the :is() reading lost the NUMERIC PRECISION rule's .microclock");
   const problems = columnProblems(RULES);
-  assert.deepEqual(problems, [], `a rule turns the clocks into columns: ${problems.join(" | ")}`);
+  assert.deepEqual(problems, [], `a rule could turn the clocks into columns or move a line: ${problems.join(" | ")}`);
 });
 
 test("the one-column reading catches what two reviews found, and only that", () => {
@@ -401,6 +445,9 @@ test("the one-column reading catches what two reviews found, and only that", () 
   // earlier versions of this check, plus the obvious ones
   const caught = [
     ".microclock { display: grid; grid-auto-flow: column; }",
+    ".microclock { grid-auto-flow: var(--clock-flow); }",
+    ".microclock { display: var(--clock-display); }",
+    ".microclock { columns: var(--clock-cols); }",
     "@media (min-width: 1700px) { .microclock { grid-template-columns: 1fr 1fr; } }",
     "@media (min-width: 1700px) { .microclock { grid-template-columns: repeat(3, auto); } }",
     ".microclock { grid-template-columns: repeat(2, auto); }",
@@ -435,6 +482,9 @@ test("the one-column reading catches what two reviews found, and only that", () 
     ".microclock .mc-major:nth-child(even) { grid-column: 2; }",
     "#clk-ny-time { grid-area: 1 / 2; }",
     "#clk-ldn-time { grid-row: 1; }",
+    // refused on purpose: a placement that keeps the order is still a move
+    "#clk-mel-time { grid-area: mel; }",
+    "#clk-tyo-time { grid-row: 2; }",
     ".microclock > span:last-child { grid-column-start: 2; }",
     ".microclock span + span { grid-column: 2; }",
     ".microclock > * { grid-column-end: span 2; }",
@@ -487,7 +537,7 @@ function fnSrc(name, src) {
 // hover, listeners recorded, and elements that answer the two closest()
 // calls tipPop makes ("[title]", and its list of controls, by a flag).
 // Returns tap(el): the popover's text and classes after a tap on el, and its
-// classes each time tipPop read its size.
+// classes and place each time tipPop read its size.
 function tipPopStub() {
   const on = {};
   const listen = (where) => (type, fn) => { (on[`${where} ${type}`] = on[`${where} ${type}`] || []).push(fn); };
@@ -519,8 +569,9 @@ function tipPopStub() {
           add(c) { cls.add(c); }, remove(c) { cls.delete(c); }, contains(c) { return cls.has(c); },
         },
         classes: () => [...cls],
-        get offsetWidth() { sized.push([...cls]); return 230; },
-        get offsetHeight() { sized.push([...cls]); return 90; },
+        size() { sized.push({ classes: [...cls], left: this.style.left }); },
+        get offsetWidth() { this.size(); return 230; },
+        get offsetHeight() { this.size(); return 90; },
       };
       return pop;
     },
@@ -538,7 +589,7 @@ function tipPopStub() {
     (on["document pointerdown"] || []).forEach((f) => f({ clientX: 900, clientY: 40 }));
     (on["document click"] || []).forEach((f) => f({ target: el }));
     assert.ok(pop && !pop.hidden, "the tap showed no popover");
-    return { text: pop.textContent, classes: pop.classes(), sized: sized.slice() };
+    return { text: pop.textContent, classes: pop.classes(), sized: sized.slice(), placed: { ...pop.style } };
   };
   return { node, tap };
 }
@@ -559,41 +610,145 @@ function taps() {
   const line = node({ class: "mc-major", id: "clk-tyo-time" }, box);
   const NOTE = "Coiled 12 of the last 20 bars.\n\nA design case: it was never scored.";
   const clock = tap(line), note = tap(node({ title: NOTE })), again = tap(line);
-  return (TAPS = { title: attrs.title, NOTE, clock, note, again });
+  // the class tipPop sets for the clocks and not for the note
+  const keep = clock.classes.filter((c) => !note.classes.includes(c));
+  return (TAPS = { title: attrs.title, NOTE, clock, note, again, keep });
 }
 
 test("a tap on the clocks shows one city per line, and only the clocks (nav.js tipPop)", () => {
-  const { title, NOTE, clock, note, again } = taps();
+  const { title, NOTE, clock, note, again, keep: opt } = taps();
   assert.equal(clock.text, title, "the popover must carry the clock title as written, line breaks and all");
-  assert.equal(clock.classes.length, 1,
-    `a tap on the clocks must mark the popover to keep line breaks (index.html's data-tip-lines): ${JSON.stringify(clock.classes)}`);
-  const keep = clock.classes[0];
-  assert.ok(clock.sized.length && clock.sized.every((c) => c.includes(keep)),
+  assert.equal(opt.length, 1,
+    `a tap on the clocks must mark the popover to keep line breaks (index.html's data-tip-lines), and a tap on another title must not: ${JSON.stringify(clock.classes)} then ${JSON.stringify(note.classes)}`);
+  const keep = opt[0];
+  assert.ok(clock.sized.length && clock.sized.every((s) => s.classes.includes(keep)),
     "the class must be on before tipPop measures the popover, or it is placed for the wrong height");
   assert.equal(note.text, NOTE, "the popover must carry a title as written");
-  assert.deepEqual(note.classes, [], "a title without data-tip-lines wraps as one paragraph");
-  assert.ok(note.sized.length && note.sized.every((c) => !c.includes(keep)), "...and is measured as one");
-  assert.deepEqual(again.classes, [keep], "the clocks keep their line breaks after another title was shown");
+  assert.ok(!note.classes.includes(keep), "a title without data-tip-lines wraps as one paragraph");
+  assert.ok(note.sized.length && note.sized.every((s) => !s.classes.includes(keep)), "...and is measured as one");
+  assert.ok(again.classes.includes(keep), "the clocks keep their line breaks after another title was shown");
 });
 
-test("the stylesheet keeps line breaks in the popover for the clocks alone", () => {
-  const keep = taps().clock.classes[0];
-  assert.ok(keep, "tipPop marks no popover for the clocks");
+test("tipPop measures the popover from the screen's corner, wherever the last one sat", () => {
+  // A fixed box with no width shrinks to the room right of its left edge:
+  // measured at the last tap's place, it read narrow and tall, and was
+  // placed for that size, off its margin or on the wrong side (2026-12-15).
+  const { clock, note, again } = taps();
+  for (const [name, t] of [["the first tap", clock], ["a tap after the clocks", note], ["a tap after the note", again]]) {
+    assert.ok(t.sized.length && t.sized.every((s) => /^0(?:px)?$/.test(String(s.left))),
+      `${name}: tipPop must measure the popover at left 0 (it read it at left ${t.sized.map((s) => s.left).join(", ")})`);
+    assert.ok(/^\d+px$/.test(t.placed.left) && /^\d+px$/.test(t.placed.top), `${name}: then it places it (${t.placed.left}, ${t.placed.top})`);
+  }
+});
+
+// The site's own pages and scripts: the paths test.yml's filter watches
+// (public/*.html, public/js/**, public/sw.js), so an edit to any of them
+// runs this. public/vendor is third-party code, public/data the scan output.
+function files(dir, ext) {
+  return fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
+    const rel = `${dir}/${e.name}`;
+    if (e.isDirectory()) return dir === "public" ? [] : files(rel, ext);
+    return e.name.endsWith(ext) ? [rel] : [];
+  });
+}
+// The opt-in by any of its names: the attribute, the class, its dataset key.
+const OPT_IN = /(?:data-)?tip-?lines/gi;
+
+test("data-tip-lines is on the clock box alone, in every page and script", () => {
+  // Line breaks are kept only where an element opts in. One element does:
+  // kept on every title, they ran Ignition's caveat note off a short screen.
+  const pages = files("public", ".html"), scripts = [...files("public/js", ".js"), ...files("public", ".js")];
+  assert.ok(pages.includes("public/index.html") && scripts.includes("public/js/nav.js") && scripts.includes("public/sw.js"),
+    "the site's files were not found");
+  const stray = [];
+  let box = 0;
+  for (const f of pages) {
+    const src = read(f).replace(/<!--[\s\S]*?-->/g, "");
+    const tag = f === "public/index.html" ? /<div\b[^>]*\bid="microclock"[^>]*>/.exec(src) : null;
+    for (const m of src.matchAll(OPT_IN)) {
+      const onBox = tag && m.index > tag.index && m.index < tag.index + tag[0].length && m[0] === "data-tip-lines";
+      if (onBox) box++; else stray.push(`${f}: ...${src.slice(Math.max(0, m.index - 40), m.index + 20).replace(/\s+/g, " ")}...`);
+    }
+  }
+  assert.equal(box, 1, "index.html's #microclock must carry data-tip-lines once (one city per line on a tap)");
+  // scripts, comment lines dropped: only tipPop may name it, to read it
+  const code = (src) => src.replace(/^\s*\/\*[\s\S]*?\*\//gm, "").replace(/^\s*\/\/.*$/gm, "");
+  const TIP = fnSrc("tipPop", NAV);
+  for (const f of scripts) {
+    const src = code(f === "public/js/nav.js" ? NAV.replace(TIP, "") : read(f));
+    for (const m of src.matchAll(OPT_IN)) stray.push(`${f}: ...${src.slice(Math.max(0, m.index - 40), m.index + 20).replace(/\s+/g, " ")}...`);
+  }
+  assert.deepEqual(stray, [], `only the clock box may opt in to kept line breaks: ${stray.join(" | ")}`);
+  const uses = [...code(TIP).matchAll(/[\w.]+\(\s*"(?:data-)?tip-?lines"/gi)].map((m) => m[0].replace(/^\w+\./, ""));
+  assert.deepEqual(uses, ['classList.toggle("tip-lines"', 'hasAttribute("data-tip-lines"'],
+    `tipPop must only read data-tip-lines and toggle its class: ${JSON.stringify(uses)}`);
+  assert.equal([...code(TIP).matchAll(OPT_IN)].length, 2, "tipPop names the opt-in somewhere else too");
+});
+
+// The rules that set white-space on the popover: "kept" keeps its line breaks
+// for the opted-in class alone, as it should; "wrong" is any other (a bare
+// #tip-pop may say normal, nothing else).
+const POP = /#tip-pop(?![\w-])|\[\s*id\s*[~|^$*]?=\s*["']?tip-pop/i;
+function popoverWhiteSpace(rules, keep) {
   const KEEP = new RegExp(`\\.${keep}(?![\\w-])`);
   const kept = [], wrong = [];
-  for (const r of RULES) {
+  for (const r of rules) {
     const ws = decls(r.body).filter(([p]) => p === "white-space" || p === "white-space-collapse");
     if (!ws.length) continue;
     for (const p of splitTop(r.sel, COMMA).flatMap(selectorPaths)) {
       const subject = p[p.length - 1];
-      if (!/#tip-pop(?![\w-])/.test(subject) || PSEUDO_ELEMENT.test(subject)) continue;
-      const okay = KEEP.test(subject) && ws.every(([prop, v]) => prop === "white-space" && /^(?:pre-line|pre-wrap)$/.test(v));
-      (okay ? kept : wrong).push(`${r.sel} { ${ws.map(([prop, v]) => `${prop}: ${v}`).join("; ")} }`);
+      if (PSEUDO_ELEMENT.test(subject) || !(POP.test(subject) || KEEP.test(subject))) continue;
+      const text = `${r.sel} { ${ws.map(([prop, v]) => `${prop}: ${v}`).join("; ")} }`;
+      if (/^#tip-pop(?![\w-])/.test(subject) && KEEP.test(subject) &&
+        ws.every(([prop, v]) => prop === "white-space" && /^(?:pre-line|pre-wrap)$/.test(v))) kept.push(text);
+      else if (!KEEP.test(subject) && ws.every(([prop, v]) => (prop === "white-space" && v === "normal") ||
+        (prop === "white-space-collapse" && v === "collapse"))) continue;
+      else wrong.push(text);
     }
   }
+  return { kept, wrong };
+}
+
+test("no stylesheet keeps line breaks in the popover but for the opted-in class", () => {
+  const [keep] = taps().keep;
+  assert.ok(keep, "tipPop marks no popover for the clocks");
+  const kept = [], wrong = [];
+  for (const { file, rules } of ALL_CSS) {
+    const r = popoverWhiteSpace(rules, keep);
+    kept.push(...r.kept.map((t) => `${file}: ${t}`));
+    wrong.push(...r.wrong.map((t) => `${file}: ${t}`));
+  }
   assert.deepEqual(wrong, [],
-    `only #tip-pop.${keep} may set white-space on the popover (a kept break made Ignition's caveat note run off a short screen): ${wrong.join(" | ")}`);
-  assert.equal(kept.length, 1, `want one "#tip-pop.${keep} { white-space: pre-line }" rule, found ${kept.length}`);
+    `only #tip-pop.${keep} may keep line breaks in the popover (a kept break made Ignition's caveat note run off a short screen): ${wrong.join(" | ")}`);
+  assert.equal(kept.length, 1, `want one "#tip-pop.${keep} { white-space: pre-line }" rule in public/css, found: ${kept.join(" | ") || "none"}`);
+  assert.ok(kept[0].startsWith("public/css/styles.css: "), `the rule lives in styles.css, which every page links: ${kept[0]}`);
+});
+
+test("the popover reading catches a kept break anywhere else, and only that", () => {
+  const caught = [
+    "#tip-pop { white-space: pre-line; }",
+    "#tip-pop { white-space: pre-wrap; }",
+    "body #tip-pop { white-space: break-spaces; }",
+    "#tip-pop { white-space-collapse: preserve-breaks; }",
+    "#tip-pop { white-space: nowrap; }",
+    "[id=\"tip-pop\"] { white-space: pre-line; }",
+    ".tip-lines { white-space: pre-line; }",
+    "div.tip-lines { white-space: pre-line; }",
+    ":is(#tip-pop, .x) { white-space: pre-line; }",
+    "@media (max-width: 680px) { #tip-pop { white-space: pre-line; } }",
+    "#tip-pop.tip-lines { white-space: pre; }",
+  ];
+  for (const css of caught) assert.ok(popoverWhiteSpace(parseRules(css), "tip-lines").wrong.length, `missed: ${css}`);
+  const fine = [
+    "#tip-pop { white-space: normal; }",
+    "#tip-pop { white-space-collapse: collapse; }",
+    "#tip-pop[hidden] { display: none; }",
+    "#tip-pop::before { white-space: pre; }",
+    ".tip-pop-x { white-space: pre-line; }",
+    ".al-tip { white-space: pre-line; }",
+  ];
+  for (const css of fine) assert.deepEqual(popoverWhiteSpace(parseRules(css), "tip-lines").wrong, [], `false alarm: ${css}`);
+  assert.equal(popoverWhiteSpace(parseRules("#tip-pop.tip-lines { white-space: pre-line; }"), "tip-lines").kept.length, 1);
 });
 
 (async () => {
