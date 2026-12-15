@@ -399,7 +399,11 @@
     for (const [view, states] of Object.entries(VIEWS)) {
       counts[view] = rows.filter((r) => states.includes(r.state)).length;
     }
-    $$("[data-count]").forEach((el) => { el.textContent = counts[el.dataset.count] ?? 0; });
+    // No scan in hand (loading, or the load failed): a dash, as on the deck's
+    // grade tabs. "SETUPS 0" beside "Couldn't load" read as a real, empty scan.
+    $$("[data-count]").forEach((el) => {
+      el.textContent = state.data ? (counts[el.dataset.count] ?? 0) : "–";
+    });
   }
 
   /* ── active-filter chips: everything non-default, each removable ───────── */

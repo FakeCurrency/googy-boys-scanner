@@ -56,6 +56,10 @@
   .sysdot-lbl { display: none; }
   .sysdot { min-width: 38px; min-height: 30px; padding: 4px 8px; }
 }
+/* 320px: the deck's brand row is ~25px short (styles.css, the 340px block). */
+@media (max-width: 340px) {
+  .sysdot { min-width: 32px; padding: 4px 6px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .sysdot[data-level="red"] .sysdot-lamp { animation: none; }
   .sys-sheet { transition: none; }

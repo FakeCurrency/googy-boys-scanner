@@ -102,13 +102,24 @@
   // the reader opened or closed before it (UI100 review: a remembered close
   // used to hide a matching day).
   const OPEN_ALL_MAX = 150;
+  // The day key is already a Melbourne calendar date (YYYY-MM-DD). Shown as
+  // "Tue 15 Dec", the form every other page uses; the key stays in the title.
+  const dayFmt = new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+  function dayLabel(day) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ""));
+    if (!m) return day;
+    const t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12));
+    if (isNaN(t)) return day;
+    const now = new Date().getUTCFullYear();
+    return dayFmt.format(t).replace(",", "") + (+m[1] !== now ? " " + m[1] : "");
+  }
   function dayGroupHTML(day, dayRows, byDefault, openAll) {
     const open = openAll ||
       (Object.prototype.hasOwnProperty.call(state.toggled, day) ? state.toggled[day] : byDefault);
     const triples = dayRows.filter((e) => e.count >= 3).length;
     return `<details class="al-day-group" data-day="${esc(day)}" data-rendered-open="${open ? 1 : 0}"${open ? " open" : ""}>
         <summary class="al-day-summary">
-          <span class="al-day-date">${esc(day)}</span>
+          <span class="al-day-date" title="${esc(day)}">${esc(dayLabel(day))}</span>
           <span class="al-day-count">${dayRows.length} alignment${dayRows.length === 1 ? "" : "s"}${triples ? ` · 🎯 ${triples} triple${triples === 1 ? "" : "s"}` : ""}</span>
           <span class="al-day-chev" aria-hidden="true">▾</span>
         </summary>
@@ -204,8 +215,14 @@
     fetchT("data/phasemap/alert_history.json", { cache: "no-cache" })
       .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then((j) => {
+        // A 200 with no entries list is a failed read, not an empty log
+        // ("No alignments logged yet" over a file that never arrived).
+        if (!j || !Array.isArray(j.entries)) throw new Error("bad payload");
+        return j;
+      })
+      .then((j) => {
         state.failed = false;
-        state.entries = (j && j.entries) || [];
+        state.entries = j.entries;
         render();
         // UI100 review (2026-10-20): no NEW dot reads this any more (UI100 #93);
         // it stays because app.js's PRIOR_USE_KEYS counts it as proof this

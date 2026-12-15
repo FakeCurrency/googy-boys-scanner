@@ -428,7 +428,7 @@ async function deliver(app, market, body) {
     const mid = app.els["#pm-list"].innerHTML;
     ok(!mid.includes("CBA") && mid.includes("pm-skel"),
       "a tab or search tap during the load redraws no ASX card (no chart.html?m=crypto&s=CBA)");
-    eq(app.count("all"), "0", "the tab counts are cleared with the old market");
+    eq(app.count("all"), "\u2013", "the tab counts are cleared with the old market (a dash: no scan in hand is not a real 0)");
     app.search("");
     await deliver(app, "crypto", payload("crypto", ["BTC"], { as_of: "2026-10-13" }));
     ok(app.els["#pm-list"].innerHTML.includes("BTC"), "the new market draws when it lands");

@@ -187,7 +187,10 @@
   }
 
   function upcomingHTML(upc) {
-    if (!upc || !upc.length) {
+    // No list at all = the read failed or the file carries none: say nothing
+    // was read, not that the days ahead are quiet.
+    if (!Array.isArray(upc)) return '<li class="upc-empty">\u2014</li>';
+    if (!upc.length) {
       return '<li class="upc-empty">No high-impact events flagged in the next few days — ' +
              'the live economic calendar below has the full schedule.</li>';
     }
@@ -346,11 +349,19 @@
   // The digits AND the label in Sydney's zone. The digits used to be the
   // browser's own zone beside a fixed "AEST", so away from Sydney/Melbourne
   // the two did not even describe the same clock.
+  const SECTORS_STALE_DAYS = 2;
   function updatedLine(iso) {
-    const dt = new Date(iso);
+    const dt = new Date(iso || "");
+    // No readable stamp: say so (this line used to print "Invalid Date,
+    // Invalid Date").
+    if (isNaN(dt)) return "Read time unknown \u00b7 calendar & countdown are live";
     const day = dt.toLocaleDateString(undefined, { timeZone: SYD, weekday: "short", day: "numeric", month: "short" });
     const time = dt.toLocaleTimeString(undefined, { timeZone: SYD, hour: "numeric", minute: "2-digit" });
-    return `Read updated ${day}, ${time} ${sydAbbr(dt)} · calendar & countdown are live`;
+    // Every scan rewrites this file, so a read two days old is a stalled
+    // one: name its age instead of leaving the date to be noticed.
+    const ageD = Math.floor((Date.now() - dt.getTime()) / 86400000);
+    const old = ageD >= SECTORS_STALE_DAYS ? `\u26a0 ${ageD} days old \u00b7 ` : "";
+    return `${old}Read updated ${day}, ${time} ${sydAbbr(dt)} · calendar & countdown are live`;
   }
 
   // B25 (audit 2026-12-02): the catch covers the FETCH AND THE PARSE only.

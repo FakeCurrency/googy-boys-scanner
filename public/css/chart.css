@@ -713,6 +713,13 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
 @media (max-width: 380px) {
   .ct-nav-pos { display: none; }
 }
+/* 320px phones: the header line ran 5px short and cut a three-letter ticker
+   to "M…". Tighter side padding and gaps buy ~20px, so a ticker of up to
+   five letters shows whole; a longer one still ellipsises its tail. */
+@media (max-width: 340px) {
+  .chart-top { padding-left: 8px; padding-right: 8px; }
+  .ct-line { gap: 4px; }
+}
 /* UI100 review (2026-10-20): 4H + D + 3D + W + ✏ at 320px. The one-line
    timeframe row (the 560px block) runs 21px short there and clipped every
    sub-label's "R"; tighter padding and gaps make the room before anything

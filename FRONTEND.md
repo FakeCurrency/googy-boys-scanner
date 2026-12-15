@@ -124,7 +124,7 @@ Four cooperating layers keep paint instant without ever serving stale trades:
    data always wins; data keyed by PATH with the query dropped, `/data/` capped at
    40 entries), cache-first for `?v=` assets (immutable — every edit bumps `?v=`;
    older `?v=` copies are evicted), never caches `/api/`. App-shell precached on
-   install. Bump its `CACHE` name (`vivek5-v9` since 2026-10-14) on a scheme
+   install. Bump its `CACHE` name (`vivek5-v15` since 2026-12-06) on a scheme
    change. `public/_headers` serves `/js /css /vendor /fonts` immutable for a
    year, so a missed `?v=` bump pins the old file.
 

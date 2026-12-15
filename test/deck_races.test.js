@@ -392,9 +392,9 @@ test("R7/R1: an older market's reply landing LAST never paints, and its request 
   h.state.market = "nasdaq";
   const p2 = h.load();
   assert.ok(h.calls[0].opts.signal.aborted, "switching market did not abort the ASX request");
-  h.reply(1, { m: "nasdaq", generated_at: "n" });
+  h.reply(1, { m: "nasdaq", generated_at: "n", results: [] });
   await p2;
-  h.reply(0, { m: "asx", generated_at: "a" });   // lands LAST (a no-op once aborted)
+  h.reply(0, { m: "asx", generated_at: "a", results: [] });   // lands LAST (a no-op once aborted)
   await p1;
   assert.deepEqual(h.applied, [["nasdaq", false]]);
   assert.equal(h.state.dataKey, "nasdaq:vivek");
@@ -407,9 +407,9 @@ test("R7: the head-start preload (which cannot be aborted) landing after a switc
   const p1 = h.load();
   h.state.market = "nasdaq";
   const p2 = h.load();
-  h.reply(0, { m: "nasdaq", generated_at: "n" });
+  h.reply(0, { m: "nasdaq", generated_at: "n", results: [] });
   await p2;
-  pre.res({ m: "asx", generated_at: "a" });
+  pre.res({ m: "asx", generated_at: "a", results: [] });
   await p1;
   assert.deepEqual(h.applied, [["nasdaq", false]], "the ASX preload painted under NASDAQ");
 });
@@ -420,13 +420,24 @@ test("R7: an OLDER same-market reply (the unabortable preload) never overwrites 
   const h = loadHarness(win);
   const p1 = h.load();               // consumes the head-start preload
   const p2 = h.load(true);           // a reload / refresh tick on the SAME market
-  h.reply(0, { m: "asx", generated_at: "new" });
+  h.reply(0, { m: "asx", generated_at: "new", results: [] });
   await p2;
-  pre.res({ m: "asx", generated_at: "old" });
+  pre.res({ m: "asx", generated_at: "old", results: [] });
   await p1;
   assert.equal(h.state.cache["asx:vivek"].generated_at, "new", "the older preload overwrote the memory cache");
   assert.deepEqual(h.sets, ["new"], "the older preload was written to localStorage");
   assert.equal(h.state.data.generated_at, "new");
+});
+
+test("a 200 that is not a scan (no results list) is a failed load: never applied, never cached", async () => {
+  const h = loadHarness();
+  const p1 = h.load();
+  h.reply(0, {});
+  await p1;
+  assert.deepEqual(h.applied, [], "a payload with no results list was applied");
+  assert.equal(h.state.cache["asx:vivek"], undefined, "and it was kept in the memory cache");
+  assert.deepEqual(h.sets, [], "and written to localStorage");
+  assert.equal(h.els["#scan-title"].textContent, "Couldn't load the scan");
 });
 
 test("R7: a stale generation's FAILURE never writes the error panel over the new market", async () => {
@@ -441,7 +452,7 @@ test("R7: a stale generation's FAILURE never writes the error panel over the new
 test("B21: the service worker's offline copy paints as FAILED and is never cached fresh", async () => {
   const h = loadHarness();
   const p = h.load();
-  h.reply(0, { m: "asx", generated_at: "old" }, { "X-SW-Fallback": "1" });
+  h.reply(0, { m: "asx", generated_at: "old", results: [] }, { "X-SW-Fallback": "1" });
   await p;
   assert.deepEqual(h.applied, [["asx", "failed"]]);
   assert.deepEqual(h.state.cache, {}, "the offline copy was stamped into the memory cache");
