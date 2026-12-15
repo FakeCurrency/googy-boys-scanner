@@ -253,7 +253,7 @@ jobs:
       - name: Leak + backoff rules (TOP100 #80/#81/#82)
         if: success() || failure()
         run: node test/leaks.test.js
-      - name: Header city clocks (Melbourne, New York, London; owner 2026-12-15)
+      - name: Header city clocks (Melbourne, Tokyo, London, New York; owner 2026-12-15)
         if: success() || failure()
         run: node test/header_clocks.test.js
       - name: Deferred layout read in the deck render path (TOP100 #86)
@@ -688,7 +688,17 @@ jobs:
           # same fixtures, frozen clock: index-desktop 4.53% (everything under
           # the header 9px lower; the clocks themselves are masked), and
           # index-390, journal-desktop, journal-390 0.00% each.
-          key: screenshot-baselines-v34-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
+          #
+          # v34 -> v35 (2026-12-15): INTENTIONAL -- the owner asked for an
+          # Asia-session clock: Tokyo joins as a fourth line (Melbourne /
+          # Tokyo / London / New York), so the PC header is another ~18px
+          # taller (107 -> 125px, 71 -> 89px from 1700px). Measured against
+          # baselines cut from the commit before (59bd7f4), same fixtures,
+          # frozen clock: index-desktop 5.22% (the first header row and
+          # everything under it shift down; the clocks themselves are
+          # masked), and index-390, journal-desktop, journal-390 0.00%
+          # each; main against itself 0.00%.
+          key: screenshot-baselines-v35-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
       - name: Screenshot-diff (desktop + 390px, <2% drift)
         if: (success() || failure()) && steps.toolchain.outcome == 'success'
         run: |
