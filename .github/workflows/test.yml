@@ -253,6 +253,9 @@ jobs:
       - name: Leak + backoff rules (TOP100 #80/#81/#82)
         if: success() || failure()
         run: node test/leaks.test.js
+      - name: Header city clocks (Melbourne, New York, London; owner 2026-12-15)
+        if: success() || failure()
+        run: node test/header_clocks.test.js
       - name: Deferred layout read in the deck render path (TOP100 #86)
         if: success() || failure()
         run: node test/statekeep.test.js
@@ -677,7 +680,15 @@ jobs:
           # v32 -> v33 (2026-12-06): INTENTIONAL -- the owner asked for the
           # colour scheme of 3-4 weeks ago back: the pre-2-Dec iOS dark
           # palette, one theme (js/theme.js and the Daylight switch removed).
-          key: screenshot-baselines-v33-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
+          #
+          # v33 -> v34 (2026-12-15): INTENTIONAL -- the owner asked for the
+          # London clock back in the deck header: a third line under New York,
+          # the clock box's line height 1.5 -> 1.2, so the PC header is 9px
+          # taller. Measured against baselines cut from the commit before,
+          # same fixtures, frozen clock: index-desktop 4.53% (everything under
+          # the header 9px lower; the clocks themselves are masked), and
+          # index-390, journal-desktop, journal-390 0.00% each.
+          key: screenshot-baselines-v34-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
       - name: Screenshot-diff (desktop + 390px, <2% drift)
         if: (success() || failure()) && steps.toolchain.outcome == 'success'
         run: |
