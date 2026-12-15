@@ -1641,10 +1641,15 @@ body { letter-spacing: -0.012em; }
 .microclock {
   /* Owner 2026-07-22: bolder, larger, each city its OWN colour. UI100 #3/#4
      (2026-10-20): HH:MM, China and London went with the seconds. Owner
-     2026-12-15: London is back as a third line, Melbourne / New York /
-     London. Weekday + date in the tooltip. Line height 1.2 (was 1.5): three
-     lines at 1.5 made the sticky header 22px taller; at 1.2 it is ~9px
-     taller and the box stays as wide, so no header breakpoint moves. */
+     2026-12-15: London is back, then Tokyo for the Asia session, so four
+     lines in session order: Melbourne / Tokyo / London / New York. Weekday +
+     date in the tooltip. ONE column at line height 1.2 (was 1.5): the box
+     stays 130px wide, so no header breakpoint moves. Each line at 1.2 adds
+     ~18px of height: the PC header went 98 -> 107px with London (the line
+     height dropped with it) and 107 -> 125px with Tokyo (62 -> 71 -> 89px
+     from 1700px). A second column would add ~131px of width instead (every
+     .mc-major is min-width 15.5ch) and re-wrap the header at 960px and
+     1700px. */
   font: 800 14px/1.2 var(--mono); cursor: default;
   display: grid; grid-template-columns: auto; gap: 1px;
   white-space: nowrap; font-variant-numeric: tabular-nums; text-align: left;
@@ -1655,8 +1660,9 @@ body { letter-spacing: -0.012em; }
    right group. */
 .microclock .mc-major { display: inline-block; min-width: 15.5ch; }
 #clk-mel-time    { color: var(--blue-ink); }     /* Melbourne — blue */
-#clk-ny-time     { color: #ff5c8a; }         /* New York — pink */
+#clk-tyo-time    { color: var(--orange); }   /* Tokyo — orange, as the Asia clock (China) was before UI100 */
 #clk-ldn-time    { color: var(--teal); }     /* London — teal, its colour before UI100 */
+#clk-ny-time     { color: #ff5c8a; }         /* New York — pink */
 
 /* (UI100 #6, 2026-10-20: the "← BACK" pill and its rules are gone.) */
 
@@ -2582,8 +2588,9 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
    1630, index (clocks) 1890. Each cap leaves ~20-70px of slack for
    the data-driven bits (journal's P&L, momentum's stamp, the status lamp).
    UI100 (2026-10-20): BACK, the ⚡, two clocks and the countdown went, so
-   every header is ~100px narrower; index now needs 1642 (two stacked clocks)
-   and wraps only to 1699 — its 1700-1919 band is gone. The other bands were
+   every header is ~100px narrower; index now needs 1642 (its clocks stack in
+   ONE column: two then, four since 2026-12-15, no wider) and wraps only to
+   1699 — its 1700-1919 band is gone. The other bands were
    left as they were: wrapping a header that would just fit costs one row,
    and the momentum/journal headers are still moving (UI100 #14/#58).
    CSS only, so nothing moves when nav.js injects the pills. If a header ever
@@ -2619,8 +2626,8 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
    with the brand, the market switch and the actions, and wrapping it made a
    three-row sticky header — so the clocks stay out under 960px. (UI100 #3,
    2026-10-20: with China/London gone there is no 960-1100 middle step.
-   2026-12-15: London is back as a third LINE, not a column, so the group is
-   no wider and still needs no middle step.) */
+   2026-12-15: London and Tokyo came back as LINES, not columns, so the
+   group is no wider and still needs no middle step.) */
 @media (max-width: 959px) {
   .microclock { display: none; }
 }
@@ -2790,12 +2797,16 @@ body:has(.pm-retry) .deck-dot { background: var(--orange); box-shadow: 0 0 7px v
   .vk-chk[title]::after { content: " · " attr(title); font-weight: 500; opacity: 0.85; }
 }
 /* hover-4: nav.js shows a [title]'s text in this on tap (touch devices only).
-   pointer-events:none — it can never take a tap meant for what is under it. */
+   pointer-events:none — it can never take a tap meant for what is under it.
+   pre-line keeps a title's line breaks, as a desktop tooltip does: the city
+   clocks (one line per city) and Ignition's coil and caveat notes ran into
+   one paragraph on a tablet (2026-12-15); titles without one are unchanged. */
 #tip-pop {
   position: fixed; z-index: 140; max-width: min(320px, calc(100vw - 24px));
   padding: 8px 11px; border-radius: 10px; pointer-events: none;
   background: var(--panel-3); border: 1px solid var(--border-2); color: var(--text);
   font: 500 12.5px/1.45 var(--sans); box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+  white-space: pre-line;
 }
 #tip-pop[hidden] { display: none; }
 

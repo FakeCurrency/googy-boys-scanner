@@ -3938,17 +3938,22 @@
   // ---- live clocks ----------------------------------------------------------
   // (UI100 #11, 2026-10-20: the hourly trader quote left the deck footer, and
   //  its 40-quote table with it.)
-  // City clocks: Melbourne, New York, London, one line each. UI100 #3/#4
-  // (2026-10-20): China and London went, and so did the seconds — HH:MM,
-  // painted once a minute on the minute; the weekday and date ride the
-  // tooltip. London came back on the owner's ask (2026-12-15); China did not.
+  // City clocks: Melbourne, Tokyo, London, New York, one line each, in the
+  // order the trading sessions run through the day. UI100 #3/#4 (2026-10-20):
+  // China and London went, and so did the seconds — HH:MM, painted once a
+  // minute on the minute; the weekday and date ride the tooltip. London came
+  // back on the owner's ask (2026-12-15), then Tokyo for the Asia session
+  // (the same day; China, an hour behind it, did not). This table is the one
+  // list: each entry paints span #clk-<id>-time and one tooltip line, in
+  // this order, and Melbourne leads (the refresh line reads it).
   const _clockFmt = (tz) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
   const _dateFmt  = (tz) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "2-digit", month: "short", year: "numeric" });
   const CLOCKS = [
-    { id: "mel",    fmt: _clockFmt("Australia/Melbourne"), date: _dateFmt("Australia/Melbourne") },
-    { id: "ny",     fmt: _clockFmt("America/New_York"),    date: _dateFmt("America/New_York") },
-    { id: "ldn",    fmt: _clockFmt("Europe/London"),       date: _dateFmt("Europe/London") },
-  ];
+    { id: "mel", label: "MELBOURNE", name: "Melbourne", tz: "Australia/Melbourne" },
+    { id: "tyo", label: "TOKYO",     name: "Tokyo",     tz: "Asia/Tokyo" },
+    { id: "ldn", label: "LONDON",    name: "London",    tz: "Europe/London" },
+    { id: "ny",  label: "NEW YORK",  name: "New York",  tz: "America/New_York" },
+  ].map((c) => ({ ...c, fmt: _clockFmt(c.tz), date: _dateFmt(c.tz) }));
 
   // → [weekday, "HH:MM", date]
   function _fmtClock(fmt, dateFmt, now) {
@@ -3967,18 +3972,18 @@
     // on return anyway.)
     if (document.hidden) return;
     const now = new Date();
-    const parts = {};
-    for (const c of CLOCKS) parts[c.id] = _fmtClock(c.fmt, c.date, now);
-    const put = (elId, txt) => { const el = document.getElementById(elId); if (el) el.textContent = txt; };
-    put("clk-mel-time", `MELBOURNE ${parts.mel[1]}`);
-    put("clk-ny-time",  `NEW YORK ${parts.ny[1]}`);
-    put("clk-ldn-time", `LONDON ${parts.ldn[1]}`);
+    const lines = [];
+    for (const c of CLOCKS) {
+      const p = _fmtClock(c.fmt, c.date, now);
+      const el = document.getElementById(`clk-${c.id}-time`);
+      if (el) el.textContent = `${c.label} ${p[1]}`;
+      lines.push(`${c.name} ${p[0]} ${p[1]} · ${p[2]}`);
+    }
     const box = document.getElementById("microclock");
     if (box) {
-      const line = (name, p) => `${name} ${p[0]} ${p[1]} · ${p[2]}`;
       const next = _refreshAt > now.getTime()
         ? `\nPage re-reads the scan at ${_fmtClock(CLOCKS[0].fmt, CLOCKS[0].date, new Date(_refreshAt))[1]} (Melbourne)` : "";
-      box.title = `${line("Melbourne", parts.mel)}\n${line("New York", parts.ny)}\n${line("London", parts.ldn)}${next}`;
+      box.title = lines.join("\n") + next;
     }
   }
 
