@@ -773,6 +773,9 @@
     const ignPillHTML = !ign ? ""
       : ign.loading
         ? pill(`data-ignition-wait="1" aria-busy="true" aria-disabled="true"`, "ig is-loading", "⚡ Ignition", ign.n, ign.title, false, "")
+        : ign.failed
+        // the read failed with no earlier copy: a tap retries (ignition.js retry)
+        ? pill(`data-ignition-retry="1"`, "ig is-failed", "⚡ Ignition", ign.n, ign.title, false, "")
         : pill(`data-ignition="1" aria-controls="ignition-panel" aria-expanded="${ign.open ? "true" : "false"}"`,
             "ig", "⚡ Ignition", ign.n, ign.title, ign.open, ign.mark);
     box.innerHTML =
@@ -821,6 +824,10 @@
       renderDeckPills(state.data);
       const again = box.querySelector("[data-ignition]");
       if (again) again.focus({ preventScroll: true });
+    });
+    const ignRetry = box.querySelector("[data-ignition-retry]");
+    if (ignRetry) ignRetry.addEventListener("click", () => {
+      if (ignCall(() => window.Ignition.retry(state.market))) renderDeckPills(state.data);
     });
     if (window.Ignition) ignCall(() => window.Ignition.sync(state.market));
     // The grade-tab counts live in the toolbar's #tabs.
@@ -1533,7 +1540,11 @@
     const p = fetchT(`data/${market}_vivek_detail.json`, { cache: "no-cache" })
       .then((res) => { if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); })
       .then((j) => {
-        const rows = (j && j.rows) || {};
+        // A 200 with no rows map is a FAILED read (the panel's Retry chip),
+        // not "no heavy content": every panel used to open half-built, with
+        // "undefined% spread" and "undefined× Normal" in it.
+        if (!j || !j.rows || typeof j.rows !== "object" || Array.isArray(j.rows)) throw new Error("bad detail");
+        const rows = j.rows;
         if (state.detail.promise === p && state.detail.gen === key) state.detail.rows = rows;
         return rows;
       })
@@ -1959,12 +1970,12 @@
       <div class="rd-group">
         <div class="rd-section">Trend &amp; structure
           <span class="rd-section-note ${d.ema_aligned ? "green" : "muted"}">${d.ema_aligned ? "Aligned ✓" : "Not aligned"}</span>
-          <span class="rd-section-note">${d.ema_spread_pct}% spread</span></div>
+          ${d.ema_spread_pct == null ? "" : `<span class="rd-section-note">${d.ema_spread_pct}% spread</span>`}</div>
         <div class="rd-ladder">${ladder}</div>
         <div class="rd-fast">${fast}</div>
         <div class="rd-volume rd-volume-bare">
           <span class="rd-k">Volume</span>
-          <span class="rd-vol ${d.volume_expanding ? "green" : ""}">${d.volume_ratio}× ${d.volume_expanding ? "Expanding" : "Normal"}</span>
+          <span class="rd-vol ${d.volume_expanding ? "green" : ""}">${d.volume_ratio == null ? "\u2014" : `${d.volume_ratio}× ${d.volume_expanding ? "Expanding" : "Normal"}`}</span>
           <span class="rd-vol-note">${fmtK(d.volume_today)} today vs ${fmtK(d.volume_avg)} avg</span>
         </div>
         <div class="rd-structure">
@@ -2746,8 +2757,11 @@
       // rows, as the grade tab counts them ("75 · 50 tradeable" → "50"); the
       // set-aside products ride the title.
       const realN = list.reduce((n, r) => n + ((r.grade === k && !isFundReit(r)) ? 1 : 0), 0);
+      // Still ONE number, except when it is 0 over rows that are all
+      // set-aside products: "0" above a listed row read as a miscount.
+      const zeroNote = (!realN && count) ? ` \u00b7 ${count} product${count === 1 ? "" : "s"}, dimmed` : "";
       const tip = `${realN} tradeable` + (realN !== count ? ` · ${count - realN} fund/REIT/ETF row(s) below them not counted` : "");
-      return `<div class="row-group" data-grade="${esc(k)}" style="--grade-color:${GRADE_VAR[k] || "var(--grade-c)"}"><span>${esc(GROUP_NAME[k] || k)}</span><span class="row-group-n" title="${esc(tip)}">${realN}</span></div>`;
+      return `<div class="row-group" data-grade="${esc(k)}" style="--grade-color:${GRADE_VAR[k] || "var(--grade-c)"}"><span>${esc(GROUP_NAME[k] || k)}</span><span class="row-group-n" title="${esc(tip)}">${realN}${zeroNote}</span></div>`;
     };
     const rowOrGroup = (r, idx) => (groupAt[idx] ? groupHdr(groupAt[idx]) : "") + rowHtml(r, idx);
 

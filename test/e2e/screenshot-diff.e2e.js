@@ -147,6 +147,9 @@ function reconcileBaselineClock() {
 const VIEWS = [
   ["index-desktop", "index.html", 1280, 800],
   ["index-390", "index.html", 390, 844],
+  // The narrowest supported phone (2026-12-15): its header buttons sat on the
+  // brand and the tab bar ran off the screen, and no view here could see it.
+  ["index-320", "index.html", 320, 700],
   ["journal-desktop", "journal.html", 1280, 900],
   ["journal-390", "journal.html", 390, 844],
 ];
