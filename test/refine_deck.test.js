@@ -331,6 +331,7 @@ function alertsHarness(entries) {
     "const rowHTML = (e) => `<a class=\"al-row\">${e.ticker}</a>`;\n" +
     constSrc(ALERTS, "melbFmtD") + constSrc(ALERTS, "melbDay") + constSrc(ALERTS, "melbShort") +
     fnSrc(ALERTS, "windowNote") + constSrc(ALERTS, "OPEN_ALL_MAX") +
+    constSrc(ALERTS, "dayFmt") + fnSrc(ALERTS, "dayLabel") +
     fnSrc(ALERTS, "dayGroupHTML") + fnSrc(ALERTS, "onDayToggle") + fnSrc(ALERTS, "render") +
     "return { state, render, onDayToggle };")(document, {});
   h.state.entries = entries;
@@ -387,6 +388,17 @@ test("ALERTS: the sub-line keeps the window date in reach on a phone, whatever t
   const css = read("public/css/phasemap.css").replace(/\/\*[\s\S]*?\*\//g, "");
   for (const m of css.matchAll(/([^{}]*\.al-sub[^{}]*)\{([^}]*)\}/g))
     assert.ok(!/ellipsis|nowrap/.test(m[2]), `${m[1].trim()} clips the sub-line again: ${m[2].trim()}`);
+});
+
+test("ALERTS: a day header reads 'Tue 15 Dec' (the ISO key stays in the title); a bad key is shown as is", () => {
+  const dayLabel = new Function(constSrc(ALERTS, "dayFmt") + fnSrc(ALERTS, "dayLabel") + "return dayLabel;")();
+  const yr = new Date().getUTCFullYear();
+  assert.equal(dayLabel(yr + "-12-15"), new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short",
+    day: "numeric", month: "short" }).format(new Date(Date.UTC(yr, 11, 15, 12))).replace(",", ""));
+  assert.ok(/ 2019$/.test(dayLabel("2019-03-04")), "another year carries its year");
+  assert.equal(dayLabel("unknown"), "unknown");
+  assert.equal(dayLabel(""), "");
+  assert.ok(/title="\$\{esc\(day\)\}"/.test(ALERTS), "the header keeps the ISO date in its title");
 });
 
 test("ALERTS: the page still writes gbs:alerts-seen, the tour's prior-use marker", () => {

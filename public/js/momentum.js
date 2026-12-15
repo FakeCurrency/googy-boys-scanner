@@ -96,6 +96,9 @@
         ctrl ? { cache: "no-cache", signal: ctrl.signal } : { cache: "no-cache" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       payload = await res.json();
+      // A 200 with no results list is a failed read, not a quiet day
+      // ("Nothing fired ... an ordinary day" over a file that never arrived).
+      if (!payload || !Array.isArray(payload.results)) throw new Error("bad payload");
     } catch (err) {
       // A slow failure for the PREVIOUS market must not wipe the rows the
       // current one already loaded (REFINE200 #175): same guard as success.
@@ -277,6 +280,7 @@
     return { line, note, partial: true };
   }
 
+  const grp = (n) => (typeof n === "number" && isFinite(n) ? n.toLocaleString("en-US") : String(n));
   function renderHead() {
     const s = (state.data && state.data.summary) || {};
     const title = $("mo-title");
@@ -313,8 +317,9 @@
       mode === "A" ? "mode A: divergence only" : `mode ${mode}`,
       `${win}-bar window`,
       ...(cov.line ? [cov.line] : []),
-      `${s.scanned == null ? "?" : s.scanned} scanned`,
-      `${s.skipped_gates == null ? "?" : s.skipped_gates} gated`,
+      // grouped like the "1,849 of 2,061 downloaded" beside them
+      `${s.scanned == null ? "?" : grp(s.scanned)} scanned`,
+      `${s.skipped_gates == null ? "?" : grp(s.skipped_gates)} gated`,
     ];
     if (cover) { cover.textContent = cov.note; cover.hidden = !cov.note; }
     if (s.errors) bits.push(`${s.errors} errored`);
@@ -342,7 +347,8 @@
         const ne = noEdgeOf(bt, mode, key, state.market);
         return `<button class="fpill${on ? " is-active" : ""}" data-pill="${esc(key)}" ` +
           `aria-pressed="${on ? "true" : "false"}" title="${esc(ne ? why + " — " + ne.tip : why)}">` +
-          `${esc(label)} <b>${c[key]}</b>` +
+          // No scan in hand (loading or failed): a dash, not a real-looking 0.
+          `${esc(label)} <b>${state.data ? c[key] : "–"}</b>` +
           (ne ? ` <span class="mo-noedge">${esc("no edge")}</span>` : "") + `</button>`;
       }).join("");
   }

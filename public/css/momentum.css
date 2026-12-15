@@ -146,6 +146,12 @@
   letter-spacing: 0.02em;
 }
 .mo-sym:hover { color: var(--mo-accent); }
+/* Touch: the ticker is a 17px-tall link. A transparent pad widens the hit
+   area (as on the deck's .tkr and the journal's symbol link); layout unmoved. */
+@media (hover: none) {
+  .mo-sym { position: relative; }
+  .mo-sym::after { content: ""; position: absolute; inset: -11px -10px -9px -8px; }
+}
 .mo-name {
   font: 500 12px/1.2 var(--sans);
   color: var(--muted-2);

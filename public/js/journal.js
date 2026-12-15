@@ -2509,7 +2509,7 @@
           m < 60 ? `marked ${m}m ago` : m < 48 * 60 ? `marked ${Math.round(m / 60)}h ago` : `marked ${Math.round(m / 1440)}d ago`;
         note.style.color = m != null && m > 120 ? "var(--orange)" : "";
       } else {
-        note.textContent = "Autonomous bot is in dry-run — its trades appear here once enabled.";
+        note.textContent = "No trades in the book yet — the bot\u2019s paper trades appear here as it takes them.";
       }
     }
     // UI100 #58 (2026-10-20): the topbar's "$145,094 · 60 open" stamp is gone —
@@ -2550,10 +2550,18 @@
   let botTried = false;        // a load has completed (either way) — see renderPnlHeadline
   async function loadBot(fresh) {
     try {
-      state.bot = splitBot(await sharedRead("book", fresh));
+      const book = await sharedRead("book", fresh);
+      // A 200 that is not a book (no open or closed list) is a FAILED load,
+      // not an empty book: it used to paint "No open positions" and a
+      // $150,000 account over 60 real positions.
+      if (!book || typeof book !== "object" || !(Array.isArray(book.open) || Array.isArray(book.closed))) {
+        const bad = new Error("bad book"); bad.shape = true; throw bad;
+      }
+      state.bot = splitBot(book);
       botLoadErr = null;   // cleared only by a load that actually succeeded
     } catch (e) {
-      botLoadErr = e && e.status ? `HTTP ${e.status}` : isTimeoutErr(e) ? "timed out" : "unreachable";
+      botLoadErr = e && e.status ? `HTTP ${e.status}` : e && e.shape ? "unreadable file"
+        : isTimeoutErr(e) ? "timed out" : "unreachable";
     } finally {
       botTried = true;
     }

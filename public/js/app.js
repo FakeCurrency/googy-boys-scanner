@@ -3373,6 +3373,11 @@
         d = await res.json();
       }
       if (gen !== _loadGen && key === viewKey()) return;   // a newer load owns this view
+      // A 200 that is not a scan (a truncated or placeholder body: no results
+      // list) is a FAILED load. It used to be cached and half-applied: the
+      // title said "Couldn't load the scan" over "No setups match these
+      // filters", and the junk sat in both caches for its TTL.
+      if (!d || typeof d !== "object" || !Array.isArray(d.results)) throw new Error("bad payload");
       state.cache[key] = d;
       state.cacheAt[key] = Date.now();
       cacheSet(key, d);
