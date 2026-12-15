@@ -48,7 +48,8 @@ The dashboard is a "command deck": one dense control surface, then the list.
 Top to bottom:
 
 - **Deck header** (`.topbar.deck-top`) — brand · market switch · nav · clocks
-  (Melbourne + New York, HH:MM, repainted once a minute) · actions. Solid
+  (Melbourne, New York, London, one line each, HH:MM, repainted once a
+  minute; London back 2026-12-15, owner) · actions. Solid
   background, no backdrop blur; on phones two rows (brand + actions, then the
   market switch) (UI100, 2026-10-20). The SAME header structure is now on every page (backlog #87): brand,
   the nav-pills mount, and a right-aligned `.deck-top-right` group. `js/nav.js`

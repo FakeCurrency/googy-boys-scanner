@@ -3938,14 +3938,16 @@
   // ---- live clocks ----------------------------------------------------------
   // (UI100 #11, 2026-10-20: the hourly trader quote left the deck footer, and
   //  its 40-quote table with it.)
-  // City clocks: Melbourne over New York. UI100 #3/#4 (2026-10-20): China and
-  // London went, and so did the seconds — HH:MM, painted once a minute on the
-  // minute; the weekday and date ride the tooltip.
+  // City clocks: Melbourne, New York, London, one line each. UI100 #3/#4
+  // (2026-10-20): China and London went, and so did the seconds — HH:MM,
+  // painted once a minute on the minute; the weekday and date ride the
+  // tooltip. London came back on the owner's ask (2026-12-15); China did not.
   const _clockFmt = (tz) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
   const _dateFmt  = (tz) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "2-digit", month: "short", year: "numeric" });
   const CLOCKS = [
     { id: "mel",    fmt: _clockFmt("Australia/Melbourne"), date: _dateFmt("Australia/Melbourne") },
     { id: "ny",     fmt: _clockFmt("America/New_York"),    date: _dateFmt("America/New_York") },
+    { id: "ldn",    fmt: _clockFmt("Europe/London"),       date: _dateFmt("Europe/London") },
   ];
 
   // → [weekday, "HH:MM", date]
@@ -3970,12 +3972,13 @@
     const put = (elId, txt) => { const el = document.getElementById(elId); if (el) el.textContent = txt; };
     put("clk-mel-time", `MELBOURNE ${parts.mel[1]}`);
     put("clk-ny-time",  `NEW YORK ${parts.ny[1]}`);
+    put("clk-ldn-time", `LONDON ${parts.ldn[1]}`);
     const box = document.getElementById("microclock");
     if (box) {
       const line = (name, p) => `${name} ${p[0]} ${p[1]} · ${p[2]}`;
       const next = _refreshAt > now.getTime()
         ? `\nPage re-reads the scan at ${_fmtClock(CLOCKS[0].fmt, CLOCKS[0].date, new Date(_refreshAt))[1]} (Melbourne)` : "";
-      box.title = `${line("Melbourne", parts.mel)}\n${line("New York", parts.ny)}${next}`;
+      box.title = `${line("Melbourne", parts.mel)}\n${line("New York", parts.ny)}\n${line("London", parts.ldn)}${next}`;
     }
   }
 

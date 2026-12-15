@@ -1640,18 +1640,23 @@ body { letter-spacing: -0.012em; }
 .deck-top-right { margin-left: auto; display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
 .microclock {
   /* Owner 2026-07-22: bolder, larger, each city its OWN colour. UI100 #3/#4
-     (2026-10-20): Melbourne over New York, HH:MM — China and London went with
-     the seconds. Weekday + date in the tooltip. */
-  font: 800 14px/1.5 var(--mono); cursor: default;
+     (2026-10-20): HH:MM, China and London went with the seconds. Owner
+     2026-12-15: London is back as a third line, Melbourne / New York /
+     London. Weekday + date in the tooltip. Line height 1.2 (was 1.5): three
+     lines at 1.5 made the sticky header 22px taller; at 1.2 it is ~9px
+     taller and the box stays as wide, so no header breakpoint moves. */
+  font: 800 14px/1.2 var(--mono); cursor: default;
   display: grid; grid-template-columns: auto; gap: 1px;
   white-space: nowrap; font-variant-numeric: tabular-nums; text-align: left;
   letter-spacing: 0.01em;
 }
 /* CLS #1: the cells boot as "—" then become "MELBOURNE 18:51" — reserve the
-   width (15 mono chars) so the first paint doesn't nudge the right group. */
+   width (15 mono chars, the widest line) so the first paint doesn't nudge the
+   right group. */
 .microclock .mc-major { display: inline-block; min-width: 15.5ch; }
 #clk-mel-time    { color: var(--blue-ink); }     /* Melbourne — blue */
 #clk-ny-time     { color: #ff5c8a; }         /* New York — pink */
+#clk-ldn-time    { color: var(--teal); }     /* London — teal, its colour before UI100 */
 
 /* (UI100 #6, 2026-10-20: the "← BACK" pill and its rules are gone.) */
 
@@ -2610,10 +2615,12 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
      padding, so the tighter 681-760 step went.) */
   .deck-top .nav-pills .howto-link { padding: 9px 9px; }
 }
-/* tablet-2 (measured): below 960px even the two-clock group cannot share the
-   row with the brand, the market switch and the actions, and wrapping it made
-   a three-row sticky header — so the clocks stay out under 960px. (UI100 #3,
-   2026-10-20: with China/London gone there is no 960-1100 middle step.) */
+/* tablet-2 (measured): below 960px even the clock group cannot share the row
+   with the brand, the market switch and the actions, and wrapping it made a
+   three-row sticky header — so the clocks stay out under 960px. (UI100 #3,
+   2026-10-20: with China/London gone there is no 960-1100 middle step.
+   2026-12-15: London is back as a third LINE, not a column, so the group is
+   no wider and still needs no middle step.) */
 @media (max-width: 959px) {
   .microclock { display: none; }
 }
