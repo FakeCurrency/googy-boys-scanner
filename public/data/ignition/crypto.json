@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-16T11:44:05+00:00",
+  "generated_at": "2026-12-16T16:20:19+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -81,9 +81,9 @@
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 110,
+        "binance_vision": 111,
         "yahoo": 33,
-        "coinbase": 21
+        "coinbase": 20
       },
       "dead": {
         "binance": "HTTP 451",
@@ -219,7 +219,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 130.4
+    "elapsed_s": 126.7
   },
   "results": [],
   "errors": []
