@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T15:43:45Z",
+  "generated_at": "2026-12-16T16:13:54Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -253,11 +253,12 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-16T15:43:43Z",
+      "at": "2026-12-16T16:13:51Z",
       "reasons": {
+        "DAKT": "dup_symbol",
         "FTRE": "dup_symbol",
-        "MESO": "sector_cap",
-        "MRVI": "sector_cap",
+        "MESO": "global_cap",
+        "MRVI": "global_cap",
         "SSRM": "dup_symbol"
       }
     }
