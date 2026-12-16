@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-15T15:35:49+00:00",
+  "generated_at": "2026-12-16T07:15:50+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-14",
@@ -50,9 +50,9 @@
     }
   },
   "summary": {
-    "universe": 1410,
-    "downloaded": 1410,
-    "screened": 1315,
+    "universe": 1409,
+    "downloaded": 1409,
+    "screened": 1314,
     "skipped": {
       "short history": 94,
       "stale frame": 1
@@ -66,26 +66,27 @@
       "igniting_confirmed": 1
     },
     "bars": {
-      "completed_last": "2026-12-14",
+      "completed_last": "2026-12-15",
       "raw_last": "2026-12-15",
-      "expected_completed": "2026-12-14",
-      "lagging": 0,
-      "screened": 1409,
+      "expected_completed": "2026-12-15",
+      "lagging": 1397,
+      "screened": 1408,
       "completed_dist": {
-        "2026-12-14": 1409,
+        "2026-12-15": 11,
+        "2026-12-14": 1397,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-15": 1377,
-        "2026-12-14": 32,
+        "2026-12-15": 11,
+        "2026-12-14": 1397,
         "2026-11-20": 1
       },
-      "rows_lagging": 0
+      "rows_lagging": 3
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1410
+        "yahoo": 1409
       },
       "dead": {},
       "errors": {},
@@ -100,10 +101,10 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1401,
-      "reused": 9,
-      "merged": 1410,
-      "universe": 1410,
+      "fresh": 1409,
+      "reused": 0,
+      "merged": 1409,
+      "universe": 1409,
       "stale_dropped": 0,
       "refused": 0
     },
@@ -111,7 +112,7 @@
       "rows": 3,
       "have": 3
     },
-    "elapsed_s": 177.8
+    "elapsed_s": 176.8
   },
   "results": [
     {
@@ -153,13 +154,13 @@
       "state": "IGNITING",
       "provisional": false,
       "last_bar": "2026-12-14",
-      "price": 55.75,
-      "change_pct": -7.6,
-      "r_now": -0.53,
+      "price": 57.20000076,
+      "change_pct": -5.2,
+      "r_now": -0.36,
       "trail": 53.88555569,
-      "mcap": 5002980352.0,
-      "mcap_asof": "2026-12-11",
-      "mcap_src": "previous"
+      "mcap": 5210850304.0,
+      "mcap_asof": "2026-12-16",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "ALGN",
@@ -184,7 +185,7 @@
       "breakout_level": 177.03999329,
       "provisional": false,
       "last_bar": "2026-12-14",
-      "price": 142.27000427,
+      "price": 142.94000244,
       "mcap": 10075419648.0,
       "mcap_asof": "2026-12-15",
       "mcap_src": "previous"
@@ -212,7 +213,7 @@
       "breakout_level": 14.61499977,
       "provisional": false,
       "last_bar": "2026-12-14",
-      "price": 12.26000023,
+      "price": 12.17000008,
       "mcap": 700312576.0,
       "mcap_asof": "2026-12-15",
       "mcap_src": "previous"
