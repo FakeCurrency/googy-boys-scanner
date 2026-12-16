@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-15T19:30:47+00:00",
+  "generated_at": "2026-12-16T01:33:17+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
   "report_only": true,
   "regime": {
-    "btc_close": 45740.22,
-    "btc_sma200": 69622.12,
+    "btc_close": 44306.35,
+    "btc_sma200": 69476.34,
     "btc_above_200": false,
-    "btc_vs_200_pct": -34.3,
-    "as_of": "2026-12-14"
+    "btc_vs_200_pct": -36.2,
+    "as_of": "2026-12-15"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -63,17 +63,18 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-14",
-      "raw_last": "2026-12-15",
-      "expected_completed": "2026-12-14",
-      "lagging": 6,
+      "completed_last": "2026-12-15",
+      "raw_last": "2026-12-16",
+      "expected_completed": "2026-12-15",
+      "lagging": 39,
       "screened": 170,
       "completed_dist": {
-        "2026-12-14": 164,
+        "2026-12-15": 131,
+        "2026-12-14": 33,
         "2026-12-13": 6
       },
       "raw_dist": {
-        "2026-12-15": 164,
+        "2026-12-16": 164,
         "2026-12-13": 6
       },
       "rows_lagging": 0
@@ -135,7 +136,6 @@
         "OHM",
         "OKB",
         "ONYC",
-        "OZA",
         "OZO",
         "PC0000015",
         "PC0000023",
@@ -150,7 +150,8 @@
         "RAIN",
         "RLB",
         "SHFL",
-        "SOON"
+        "SOON",
+        "SOSO"
       ],
       "yahoo_fallback": 33,
       "identity_rejected": {
@@ -164,6 +165,9 @@
           "yahoo"
         ],
         "MNT": [
+          "yahoo"
+        ],
+        "TAG": [
           "yahoo"
         ]
       },
@@ -201,7 +205,8 @@
         "HTX-USD",
         "LIT-USD",
         "M-USD",
-        "MNT-USD"
+        "MNT-USD",
+        "TAG-USD"
       ],
       "pinned_missing": [],
       "unchecked": 0
@@ -213,13 +218,13 @@
       "merged": 170,
       "universe": 201,
       "stale_dropped": 0,
-      "refused": 2
+      "refused": 3
     },
     "mcap": {
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 130.4
+    "elapsed_s": 122.1
   },
   "results": [],
   "errors": []
