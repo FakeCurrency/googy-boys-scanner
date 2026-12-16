@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-16T01:33:17+00:00",
+  "generated_at": "2026-12-16T11:44:05+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -66,11 +66,10 @@
       "completed_last": "2026-12-15",
       "raw_last": "2026-12-16",
       "expected_completed": "2026-12-15",
-      "lagging": 39,
+      "lagging": 6,
       "screened": 170,
       "completed_dist": {
-        "2026-12-15": 131,
-        "2026-12-14": 33,
+        "2026-12-15": 164,
         "2026-12-13": 6
       },
       "raw_dist": {
@@ -136,6 +135,7 @@
         "OHM",
         "OKB",
         "ONYC",
+        "OZA",
         "OZO",
         "PC0000015",
         "PC0000023",
@@ -150,8 +150,7 @@
         "RAIN",
         "RLB",
         "SHFL",
-        "SOON",
-        "SOSO"
+        "SOON"
       ],
       "yahoo_fallback": 33,
       "identity_rejected": {
@@ -165,9 +164,6 @@
           "yahoo"
         ],
         "MNT": [
-          "yahoo"
-        ],
-        "TAG": [
           "yahoo"
         ]
       },
@@ -205,8 +201,7 @@
         "HTX-USD",
         "LIT-USD",
         "M-USD",
-        "MNT-USD",
-        "TAG-USD"
+        "MNT-USD"
       ],
       "pinned_missing": [],
       "unchecked": 0
@@ -218,13 +213,13 @@
       "merged": 170,
       "universe": 201,
       "stale_dropped": 0,
-      "refused": 3
+      "refused": 2
     },
     "mcap": {
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 122.1
+    "elapsed_s": 130.4
   },
   "results": [],
   "errors": []
