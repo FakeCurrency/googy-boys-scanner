@@ -1,11 +1,25 @@
 {
   "schema_version": 1,
   "market": "nasdaq",
-  "generated_at": "2026-12-16T15:13:20-05:00",
+  "generated_at": "2026-12-16T16:13:19-05:00",
   "rule": {
     "floor": 1000000,
     "min_rvol": 3.0,
     "note": "today's turnover alone >= floor AND today's volume >= min_rvol x own 20d avg; report-only, never traded"
   },
-  "results": []
+  "results": [
+    {
+      "symbol": "SANG",
+      "name": "Sangoma Technologies Corporation - Common Shares",
+      "sector": "",
+      "dir": "LONG",
+      "price": 4.94999981,
+      "turnover_avg20": 504109,
+      "turnover_today": 1909690,
+      "rvol": 3.7,
+      "adv_usd": 504109.26,
+      "fund": false,
+      "is_product": false
+    }
+  ]
 }
