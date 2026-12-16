@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-16T12:03:26+00:00",
+  "generated_at": "2026-12-16T17:29:35+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-16",
@@ -11,7 +11,7 @@
     "index": "^AXJO",
     "label": "ASX 200",
     "close": 8721.8,
-    "sma200": 8827.04,
+    "sma200": 8826.98,
     "above_200": false,
     "vs_200_pct": -1.2,
     "as_of": "2026-12-16"
@@ -69,28 +69,26 @@
       "completed_last": "2026-12-16",
       "raw_last": "2026-12-16",
       "expected_completed": "2026-12-16",
-      "lagging": 561,
+      "lagging": 471,
       "screened": 1847,
       "completed_dist": {
-        "2026-12-16": 1286,
-        "2026-12-15": 558,
-        "2026-12-14": 3,
+        "2026-12-16": 1376,
+        "2026-12-15": 471,
         "2026-12-10": 1,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-16": 1286,
-        "2026-12-15": 558,
-        "2026-12-14": 3,
+        "2026-12-16": 1376,
+        "2026-12-15": 471,
         "2026-12-10": 1,
         "2026-11-12": 1
       },
-      "rows_lagging": 1
+      "rows_lagging": 0
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1654
+        "yahoo": 1604
       },
       "dead": {},
       "errors": {},
@@ -105,8 +103,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1654,
-      "reused": 195,
+      "fresh": 1604,
+      "reused": 245,
       "merged": 1849,
       "universe": 2066,
       "stale_dropped": 0,
@@ -116,7 +114,7 @@
       "rows": 11,
       "have": 11
     },
-    "elapsed_s": 315.5
+    "elapsed_s": 324.2
   },
   "results": [
     {
@@ -375,7 +373,7 @@
       "symbol": "STX",
       "name": "Strike Energy Limited",
       "yf": "STX.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 8.8,
@@ -403,13 +401,13 @@
       "symbol": "PNV",
       "name": "Polynovo Limited",
       "yf": "PNV.AX",
-      "source": "cache",
+      "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 12.76,
-        "atr_pctl": 25.0,
-        "vol_pctl": 32.1,
-        "drawdown_pct": 68.9,
+        "ribbon_pct": 12.84,
+        "atr_pctl": 22.6,
+        "vol_pctl": 28.0,
+        "drawdown_pct": 69.1,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-10"
@@ -419,10 +417,10 @@
         "low": 0.75999999,
         "bars": 60
       },
-      "breakout_level": 1.0,
+      "breakout_level": 0.98000002,
       "provisional": false,
-      "last_bar": "2026-12-15",
-      "price": 0.86500001,
+      "last_bar": "2026-12-16",
+      "price": 0.86000001,
       "mcap": 592051584.0,
       "mcap_asof": "2026-12-16",
       "mcap_src": "previous"
