@@ -2,10 +2,10 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-17T01:54:31+00:00",
+  "generated_at": "2026-12-17T02:46:18+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-15",
+  "last_closed_bar": "2026-12-16",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
@@ -50,11 +50,11 @@
     }
   },
   "summary": {
-    "universe": 1409,
-    "downloaded": 1409,
+    "universe": 1408,
+    "downloaded": 1408,
     "screened": 1314,
     "skipped": {
-      "short history": 94,
+      "short history": 93,
       "stale frame": 1
     },
     "counts": {
@@ -69,24 +69,22 @@
       "completed_last": "2026-12-16",
       "raw_last": "2026-12-16",
       "expected_completed": "2026-12-16",
-      "lagging": 1295,
-      "screened": 1408,
+      "lagging": 0,
+      "screened": 1407,
       "completed_dist": {
-        "2026-12-16": 113,
-        "2026-12-15": 1295,
+        "2026-12-16": 1407,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-16": 113,
-        "2026-12-15": 1295,
+        "2026-12-16": 1407,
         "2026-11-20": 1
       },
-      "rows_lagging": 4
+      "rows_lagging": 0
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1409
+        "yahoo": 1408
       },
       "dead": {},
       "errors": {},
@@ -101,18 +99,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1409,
+      "fresh": 1408,
       "reused": 0,
-      "merged": 1409,
-      "universe": 1409,
+      "merged": 1408,
+      "universe": 1408,
       "stale_dropped": 0,
       "refused": 0
     },
     "mcap": {
       "rows": 4,
-      "have": 3
+      "have": 4
     },
-    "elapsed_s": 187.3
+    "elapsed_s": 183.9
   },
   "results": [
     {
@@ -125,7 +123,7 @@
       "entry": 60.34999847,
       "entry_basis": "next_open",
       "entry_date": "2026-12-14",
-      "bars_since": 2,
+      "bars_since": 3,
       "rvol": 3.05,
       "ext_pct": 12.7,
       "turnover_trigger": 108275721.0,
@@ -153,14 +151,42 @@
       "mfe_r": 0.04,
       "state": "RUNNING",
       "provisional": false,
-      "last_bar": "2026-12-15",
-      "price": 55.40000153,
-      "change_pct": -8.2,
-      "r_now": -0.57,
-      "trail": 54.12555567,
+      "last_bar": "2026-12-16",
+      "price": 55.24000168,
+      "change_pct": -8.5,
+      "r_now": -0.58,
+      "trail": 54.4644449,
       "mcap": 5210850304.0,
       "mcap_asof": "2026-12-16",
       "mcap_src": "previous"
+    },
+    {
+      "symbol": "PTON",
+      "name": "Peloton Interactive, Inc. - Common Stock",
+      "yf": "PTON",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 3.73,
+        "atr_pctl": 21.4,
+        "vol_pctl": 28.4,
+        "drawdown_pct": 51.1,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-16"
+      },
+      "base": {
+        "high": 6.03000021,
+        "low": 4.69000006,
+        "bars": 60
+      },
+      "breakout_level": 6.03000021,
+      "provisional": false,
+      "last_bar": "2026-12-16",
+      "price": 5.32999992,
+      "mcap": 2318422272.0,
+      "mcap_asof": "2026-12-14",
+      "mcap_src": "cache"
     },
     {
       "symbol": "ALGN",
@@ -169,10 +195,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 10.53,
-        "atr_pctl": 54.4,
-        "vol_pctl": 19.6,
-        "drawdown_pct": 58.0,
+        "ribbon_pct": 11.42,
+        "atr_pctl": 48.6,
+        "vol_pctl": 17.9,
+        "drawdown_pct": 57.5,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-08"
@@ -184,8 +210,8 @@
       },
       "breakout_level": 177.03999329,
       "provisional": false,
-      "last_bar": "2026-12-15",
-      "price": 140.80000305,
+      "last_bar": "2026-12-16",
+      "price": 142.41000366,
       "mcap": 10075419648.0,
       "mcap_asof": "2026-12-15",
       "mcap_src": "previous"
@@ -197,9 +223,9 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 13.22,
-        "atr_pctl": 17.1,
-        "vol_pctl": 8.5,
+        "ribbon_pct": 13.79,
+        "atr_pctl": 16.9,
+        "vol_pctl": 8.1,
         "drawdown_pct": 54.6,
         "coiled": false,
         "coiled_bars": 0,
@@ -207,44 +233,16 @@
       },
       "base": {
         "high": 14.61499977,
-        "low": 12.15999985,
+        "low": 12.14999962,
         "bars": 60
       },
-      "breakout_level": 14.61499977,
+      "breakout_level": 14.53999996,
       "provisional": false,
-      "last_bar": "2026-12-15",
-      "price": 12.17000008,
+      "last_bar": "2026-12-16",
+      "price": 12.15999985,
       "mcap": 700312576.0,
       "mcap_asof": "2026-12-15",
       "mcap_src": "previous"
-    },
-    {
-      "symbol": "SPWH",
-      "name": "Sportsman's Warehouse Holdings, Inc. - Common Stock",
-      "yf": "SPWH",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 29.97,
-        "atr_pctl": 80.0,
-        "vol_pctl": 96.0,
-        "drawdown_pct": 42.0,
-        "coiled": false,
-        "coiled_bars": 0,
-        "last_coiled": "2026-12-02"
-      },
-      "base": {
-        "high": 1.69000006,
-        "low": 1.02999997,
-        "bars": 60
-      },
-      "breakout_level": 2.85500002,
-      "provisional": false,
-      "last_bar": "2026-12-15",
-      "price": 2.68000007,
-      "mcap": null,
-      "mcap_asof": null,
-      "mcap_src": null
     }
   ],
   "errors": []
