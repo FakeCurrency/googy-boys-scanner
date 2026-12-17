@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-17T06:50:11+00:00",
+  "generated_at": "2026-12-17T13:35:53+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-17",
@@ -54,8 +54,8 @@
     "downloaded": 1850,
     "screened": 1775,
     "skipped": {
-      "short history": 73,
-      "stale frame": 2
+      "short history": 74,
+      "stale frame": 1
     },
     "counts": {
       "IGNITING": 0,
@@ -69,28 +69,26 @@
       "completed_last": "2026-12-17",
       "raw_last": "2026-12-17",
       "expected_completed": "2026-12-17",
-      "lagging": 850,
-      "screened": 1848,
+      "lagging": 794,
+      "screened": 1849,
       "completed_dist": {
-        "2026-12-17": 998,
-        "2026-12-16": 691,
-        "2026-12-15": 159,
-        "2026-12-10": 1,
+        "2026-12-17": 1055,
+        "2026-12-16": 662,
+        "2026-12-15": 132,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-17": 998,
-        "2026-12-16": 691,
-        "2026-12-15": 159,
-        "2026-12-10": 1,
+        "2026-12-17": 1055,
+        "2026-12-16": 662,
+        "2026-12-15": 132,
         "2026-11-12": 1
       },
-      "rows_lagging": 3
+      "rows_lagging": 2
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1290
+        "yahoo": 1356
       },
       "dead": {},
       "errors": {},
@@ -105,8 +103,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1290,
-      "reused": 560,
+      "fresh": 1356,
+      "reused": 494,
       "merged": 1850,
       "universe": 2066,
       "stale_dropped": 0,
@@ -116,7 +114,7 @@
       "rows": 10,
       "have": 10
     },
-    "elapsed_s": 290.9
+    "elapsed_s": 368.9
   },
   "results": [
     {
@@ -179,26 +177,26 @@
       "symbol": "TLX",
       "name": "Telix Pharmaceuticals Limited",
       "yf": "TLX.AX",
-      "source": "cache",
+      "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 10.65,
-        "atr_pctl": 16.3,
-        "vol_pctl": 22.6,
-        "drawdown_pct": 58.4,
+        "ribbon_pct": 11.39,
+        "atr_pctl": 13.9,
+        "vol_pctl": 25.2,
+        "drawdown_pct": 58.5,
         "coiled": true,
-        "coiled_bars": 14,
-        "last_coiled": "2026-12-16"
+        "coiled_bars": 15,
+        "last_coiled": "2026-12-17"
       },
       "base": {
-        "high": 16.81999969,
+        "high": 16.5,
         "low": 12.44999981,
         "bars": 60
       },
       "breakout_level": 16.5,
       "provisional": false,
-      "last_bar": "2026-12-16",
-      "price": 13.31000042,
+      "last_bar": "2026-12-17",
+      "price": 13.27000046,
       "mcap": 4305856512.0,
       "mcap_asof": "2026-12-13",
       "mcap_src": "previous"
