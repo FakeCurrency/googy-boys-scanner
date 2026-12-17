@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T15:25:34Z",
+  "generated_at": "2026-12-17T15:44:12Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -133,7 +133,7 @@
     ]
   },
   "open_total": 59,
-  "closed_total": 234,
+  "closed_total": 237,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
     "generated_at": "2026-12-02T05:34:22Z",
@@ -160,10 +160,6 @@
   },
   "capacity": {
     "time_stops_due": [
-      [
-        "2026-12-17",
-        3
-      ],
       [
         "2026-12-18",
         1
@@ -207,6 +203,10 @@
       [
         "2027-01-04",
         2
+      ],
+      [
+        "2027-01-05",
+        1
       ]
     ],
     "sector_load": {
@@ -225,12 +225,12 @@
       },
       "nasdaq": {
         "health care": 6,
+        "information technology": 6,
         "consumer discretionary": 5,
-        "consumer staples": 5,
-        "information technology": 5,
-        "industrials": 4,
-        "utilities": 4,
+        "industrials": 5,
+        "consumer staples": 4,
         "financials": 3,
+        "utilities": 3,
         "energy": 2,
         "materials": 2
       },
@@ -251,18 +251,15 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-16T21:14:00Z",
+      "at": "2026-12-17T15:44:09Z",
       "reasons": {
-        "ACLS": "global_cap",
-        "BRKR": "global_cap",
+        "ACLS": "sector_cap",
         "DAKT": "dup_symbol",
-        "DLO": "global_cap",
         "GLBE": "dup_symbol",
-        "MESO": "global_cap",
-        "MKSI": "global_cap",
-        "PLXS": "global_cap",
-        "SVRA": "global_cap",
-        "TITN": "global_cap"
+        "MESO": "sector_cap",
+        "MKSI": "sector_cap",
+        "PLXS": "sector_cap",
+        "SVRA": "sector_cap"
       }
     }
   },
@@ -287,8 +284,8 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 83,
-        "avg_r": -0.294
+        "n": 86,
+        "avg_r": -0.303
       }
     },
     "crypto": {
