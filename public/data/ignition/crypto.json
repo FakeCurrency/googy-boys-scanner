@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-16T23:35:19+00:00",
+  "generated_at": "2026-12-17T05:44:10+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
   "report_only": true,
   "regime": {
-    "btc_close": 44306.35,
-    "btc_sma200": 69476.34,
+    "btc_close": 44038.03,
+    "btc_sma200": 69327.11,
     "btc_above_200": false,
-    "btc_vs_200_pct": -36.2,
-    "as_of": "2026-12-15"
+    "btc_vs_200_pct": -36.5,
+    "as_of": "2026-12-16"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -50,9 +50,10 @@
   "summary": {
     "universe": 201,
     "downloaded": 170,
-    "screened": 141,
+    "screened": 135,
     "skipped": {
-      "short history": 29
+      "short history": 29,
+      "stale frame": 6
     },
     "counts": {
       "IGNITING": 0,
@@ -63,17 +64,18 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-15",
-      "raw_last": "2026-12-16",
-      "expected_completed": "2026-12-15",
-      "lagging": 6,
-      "screened": 170,
+      "completed_last": "2026-12-16",
+      "raw_last": "2026-12-17",
+      "expected_completed": "2026-12-16",
+      "lagging": 33,
+      "screened": 164,
       "completed_dist": {
-        "2026-12-15": 164,
+        "2026-12-16": 131,
+        "2026-12-15": 33,
         "2026-12-13": 6
       },
       "raw_dist": {
-        "2026-12-16": 164,
+        "2026-12-17": 164,
         "2026-12-13": 6
       },
       "rows_lagging": 0
@@ -81,9 +83,9 @@
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 111,
+        "binance_vision": 110,
         "yahoo": 33,
-        "coinbase": 20
+        "coinbase": 21
       },
       "dead": {
         "binance": "HTTP 451",
@@ -219,7 +221,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 138.1
+    "elapsed_s": 105.0
   },
   "results": [],
   "errors": []
