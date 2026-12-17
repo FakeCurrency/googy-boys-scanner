@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-16T09:58:22+00:00",
+  "generated_at": "2026-12-17T01:54:31+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-14",
+  "last_closed_bar": "2026-12-15",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 23308.75,
-    "sma200": 25247.16,
+    "close": 23448.5,
+    "sma200": 25253.61,
     "above_200": false,
-    "vs_200_pct": -7.7,
-    "as_of": "2026-12-14"
+    "vs_200_pct": -7.1,
+    "as_of": "2026-12-16"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -58,30 +58,30 @@
       "stale frame": 1
     },
     "counts": {
-      "IGNITING": 1,
-      "RUNNING": 0,
+      "IGNITING": 0,
+      "RUNNING": 1,
       "CLOSED": 0,
-      "COILED": 2,
+      "COILED": 3,
       "provisional": 0,
-      "igniting_confirmed": 1
+      "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-15",
-      "raw_last": "2026-12-15",
-      "expected_completed": "2026-12-15",
-      "lagging": 1396,
+      "completed_last": "2026-12-16",
+      "raw_last": "2026-12-16",
+      "expected_completed": "2026-12-16",
+      "lagging": 1295,
       "screened": 1408,
       "completed_dist": {
-        "2026-12-15": 12,
-        "2026-12-14": 1396,
+        "2026-12-16": 113,
+        "2026-12-15": 1295,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-15": 12,
-        "2026-12-14": 1396,
+        "2026-12-16": 113,
+        "2026-12-15": 1295,
         "2026-11-20": 1
       },
-      "rows_lagging": 3
+      "rows_lagging": 4
     },
     "sources": {
       "mode": "yahoo",
@@ -109,10 +109,10 @@
       "refused": 0
     },
     "mcap": {
-      "rows": 3,
+      "rows": 4,
       "have": 3
     },
-    "elapsed_s": 140.7
+    "elapsed_s": 187.3
   },
   "results": [
     {
@@ -125,7 +125,7 @@
       "entry": 60.34999847,
       "entry_basis": "next_open",
       "entry_date": "2026-12-14",
-      "bars_since": 1,
+      "bars_since": 2,
       "rvol": 3.05,
       "ext_pct": 12.7,
       "turnover_trigger": 108275721.0,
@@ -151,13 +151,13 @@
         "coiled_bars": 1
       },
       "mfe_r": 0.04,
-      "state": "IGNITING",
+      "state": "RUNNING",
       "provisional": false,
-      "last_bar": "2026-12-14",
-      "price": 57.20000076,
-      "change_pct": -5.2,
-      "r_now": -0.36,
-      "trail": 53.88555569,
+      "last_bar": "2026-12-15",
+      "price": 55.40000153,
+      "change_pct": -8.2,
+      "r_now": -0.57,
+      "trail": 54.12555567,
       "mcap": 5210850304.0,
       "mcap_asof": "2026-12-16",
       "mcap_src": "previous"
@@ -169,10 +169,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 9.25,
-        "atr_pctl": 55.2,
-        "vol_pctl": 21.6,
-        "drawdown_pct": 57.4,
+        "ribbon_pct": 10.53,
+        "atr_pctl": 54.4,
+        "vol_pctl": 19.6,
+        "drawdown_pct": 58.0,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-08"
@@ -184,8 +184,8 @@
       },
       "breakout_level": 177.03999329,
       "provisional": false,
-      "last_bar": "2026-12-14",
-      "price": 142.94000244,
+      "last_bar": "2026-12-15",
+      "price": 140.80000305,
       "mcap": 10075419648.0,
       "mcap_asof": "2026-12-15",
       "mcap_src": "previous"
@@ -197,9 +197,9 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 12.63,
-        "atr_pctl": 20.2,
-        "vol_pctl": 9.3,
+        "ribbon_pct": 13.22,
+        "atr_pctl": 17.1,
+        "vol_pctl": 8.5,
         "drawdown_pct": 54.6,
         "coiled": false,
         "coiled_bars": 0,
@@ -207,16 +207,44 @@
       },
       "base": {
         "high": 14.61499977,
-        "low": 12.22999954,
+        "low": 12.15999985,
         "bars": 60
       },
       "breakout_level": 14.61499977,
       "provisional": false,
-      "last_bar": "2026-12-14",
+      "last_bar": "2026-12-15",
       "price": 12.17000008,
       "mcap": 700312576.0,
       "mcap_asof": "2026-12-15",
       "mcap_src": "previous"
+    },
+    {
+      "symbol": "SPWH",
+      "name": "Sportsman's Warehouse Holdings, Inc. - Common Stock",
+      "yf": "SPWH",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 29.97,
+        "atr_pctl": 80.0,
+        "vol_pctl": 96.0,
+        "drawdown_pct": 42.0,
+        "coiled": false,
+        "coiled_bars": 0,
+        "last_coiled": "2026-12-02"
+      },
+      "base": {
+        "high": 1.69000006,
+        "low": 1.02999997,
+        "bars": 60
+      },
+      "breakout_level": 2.85500002,
+      "provisional": false,
+      "last_bar": "2026-12-15",
+      "price": 2.68000007,
+      "mcap": null,
+      "mcap_asof": null,
+      "mcap_src": null
     }
   ],
   "errors": []
