@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-17T05:44:10+00:00",
+  "generated_at": "2026-12-17T11:56:26+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -67,11 +67,10 @@
       "completed_last": "2026-12-16",
       "raw_last": "2026-12-17",
       "expected_completed": "2026-12-16",
-      "lagging": 33,
+      "lagging": 0,
       "screened": 164,
       "completed_dist": {
-        "2026-12-16": 131,
-        "2026-12-15": 33,
+        "2026-12-16": 164,
         "2026-12-13": 6
       },
       "raw_dist": {
@@ -83,8 +82,8 @@
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 110,
-        "yahoo": 33,
+        "binance_vision": 109,
+        "yahoo": 34,
         "coinbase": 21
       },
       "dead": {
@@ -129,6 +128,7 @@
         "M",
         "MGLO",
         "MNT",
+        "MSTRX",
         "MWC",
         "MX",
         "NFT",
@@ -151,10 +151,9 @@
         "QRL",
         "RAIN",
         "RLB",
-        "SHFL",
-        "SOON"
+        "SHFL"
       ],
-      "yahoo_fallback": 33,
+      "yahoo_fallback": 34,
       "identity_rejected": {
         "BR": [
           "yahoo"
@@ -221,7 +220,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 105.0
+    "elapsed_s": 129.3
   },
   "results": [],
   "errors": []
