@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T20:34:05Z",
+  "generated_at": "2026-12-17T21:14:05Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -132,7 +132,7 @@
       0.15
     ]
   },
-  "open_total": 59,
+  "open_total": 60,
   "closed_total": 237,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
@@ -229,7 +229,7 @@
         "consumer discretionary": 5,
         "industrials": 5,
         "consumer staples": 4,
-        "financials": 3,
+        "financials": 4,
         "utilities": 3,
         "energy": 2,
         "materials": 2
@@ -251,18 +251,18 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-17T20:34:04Z",
+      "at": "2026-12-17T21:14:02Z",
       "reasons": {
-        "ACLS": "sector_cap",
+        "AMAT": "dup_symbol",
         "BRKR": "dup_symbol",
+        "CHRW": "dup_symbol",
         "DAKT": "dup_symbol",
         "DLO": "dup_symbol",
         "GLBE": "dup_symbol",
-        "MESO": "sector_cap",
-        "MKSI": "sector_cap",
-        "PLXS": "sector_cap",
-        "SVRA": "sector_cap",
-        "TITN": "dup_symbol"
+        "HLIT": "sector_cap",
+        "LKFT": "sector_cap",
+        "PCVX": "global_cap",
+        "SSRM": "dup_symbol"
       }
     }
   },
