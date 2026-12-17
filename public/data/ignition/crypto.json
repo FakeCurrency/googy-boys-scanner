@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-17T11:56:26+00:00",
+  "generated_at": "2026-12-17T21:31:33+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -82,8 +82,8 @@
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 109,
-        "yahoo": 34,
+        "binance_vision": 110,
+        "yahoo": 33,
         "coinbase": 21
       },
       "dead": {
@@ -153,7 +153,7 @@
         "RLB",
         "SHFL"
       ],
-      "yahoo_fallback": 34,
+      "yahoo_fallback": 33,
       "identity_rejected": {
         "BR": [
           "yahoo"
@@ -220,7 +220,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 129.3
+    "elapsed_s": 109.3
   },
   "results": [],
   "errors": []
