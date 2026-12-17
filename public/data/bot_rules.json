@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T15:44:12Z",
+  "generated_at": "2026-12-17T16:14:16Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -251,15 +251,18 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-17T15:44:09Z",
+      "at": "2026-12-17T16:14:13Z",
       "reasons": {
         "ACLS": "sector_cap",
+        "BRKR": "dup_symbol",
         "DAKT": "dup_symbol",
+        "DLO": "dup_symbol",
         "GLBE": "dup_symbol",
         "MESO": "sector_cap",
         "MKSI": "sector_cap",
         "PLXS": "sector_cap",
-        "SVRA": "sector_cap"
+        "SVRA": "sector_cap",
+        "TITN": "dup_symbol"
       }
     }
   },
