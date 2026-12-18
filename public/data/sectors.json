@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T02:26:06+11:00",
+  "generated_at": "2026-12-19T02:44:34+11:00",
   "tz_label": "AEDT",
   "markets": {
     "asx": {
@@ -319,317 +319,317 @@
         {
           "symbol": "SPX",
           "name": "S&P 500",
-          "last": 7246.3,
-          "chg": 49.73,
-          "chg_pct": 0.69
+          "last": 7258.6,
+          "chg": 61.97,
+          "chg_pct": 0.86
         },
         {
           "symbol": "COMP",
           "name": "Nasdaq",
-          "last": 24583.7,
-          "chg": 163.5,
-          "chg_pct": 0.67
+          "last": 24612.1,
+          "chg": 191.94,
+          "chg_pct": 0.79
         },
         {
           "symbol": "DJI",
           "name": "Dow Jones",
-          "last": 49447.5,
-          "chg": 473.68,
-          "chg_pct": 0.97
+          "last": 49505.6,
+          "chg": 531.8,
+          "chg_pct": 1.09
         },
         {
           "symbol": "RUT",
           "name": "Russell 2000",
-          "last": 2683.3,
-          "chg": 15.42,
-          "chg_pct": 0.58
+          "last": 2688.0,
+          "chg": 20.1,
+          "chg_pct": 0.75
         },
         {
           "symbol": "VIX",
           "name": "VIX",
-          "last": 19.3,
-          "chg": -1.08,
-          "chg_pct": -5.3
+          "last": 18.91,
+          "chg": -1.47,
+          "chg_pct": -7.21
         },
         {
           "symbol": "US10Y",
           "name": "10Y Yield",
           "last": 4.98,
           "chg": 0.01,
-          "chg_pct": 0.2
+          "chg_pct": 0.28
         }
       ],
       "sectors": [
         {
           "symbol": "XLK",
           "name": "Technology",
-          "last": 165.76,
-          "chg": 0.28,
-          "chg_pct": 0.17
+          "last": 166.15,
+          "chg": 0.67,
+          "chg_pct": 0.4
         },
         {
           "symbol": "XLF",
           "name": "Financials",
-          "last": 54.87,
-          "chg": 0.62,
-          "chg_pct": 1.13
+          "last": 54.94,
+          "chg": 0.69,
+          "chg_pct": 1.27
         },
         {
           "symbol": "XLE",
           "name": "Energy",
-          "last": 59.63,
-          "chg": 0.94,
-          "chg_pct": 1.6
+          "last": 59.74,
+          "chg": 1.05,
+          "chg_pct": 1.78
         },
         {
           "symbol": "XLV",
           "name": "Health Care",
-          "last": 177.59,
-          "chg": -0.21,
-          "chg_pct": -0.12
+          "last": 178.03,
+          "chg": 0.23,
+          "chg_pct": 0.13
         },
         {
           "symbol": "XLI",
           "name": "Industrials",
-          "last": 165.25,
-          "chg": 1.61,
-          "chg_pct": 0.98
+          "last": 165.69,
+          "chg": 2.05,
+          "chg_pct": 1.25
         },
         {
           "symbol": "XLY",
           "name": "Cons. Disc.",
-          "last": 117.36,
-          "chg": 2.0,
-          "chg_pct": 1.74
+          "last": 117.32,
+          "chg": 1.96,
+          "chg_pct": 1.7
         },
         {
           "symbol": "XLP",
           "name": "Cons. Staples",
-          "last": 88.95,
-          "chg": 0.93,
-          "chg_pct": 1.06
+          "last": 89.19,
+          "chg": 1.17,
+          "chg_pct": 1.33
         },
         {
           "symbol": "XLU",
           "name": "Utilities",
-          "last": 42.78,
-          "chg": 0.06,
-          "chg_pct": 0.14
+          "last": 42.92,
+          "chg": 0.2,
+          "chg_pct": 0.47
         },
         {
           "symbol": "XLB",
           "name": "Materials",
-          "last": 48.7,
-          "chg": 0.23,
-          "chg_pct": 0.47
+          "last": 48.82,
+          "chg": 0.35,
+          "chg_pct": 0.72
         },
         {
           "symbol": "XLRE",
           "name": "Real Estate",
-          "last": 44.53,
-          "chg": 0.32,
-          "chg_pct": 0.71
+          "last": 44.67,
+          "chg": 0.46,
+          "chg_pct": 1.03
         },
         {
           "symbol": "XLC",
           "name": "Comm. Services",
-          "last": 113.26,
-          "chg": 2.14,
-          "chg_pct": 1.93
+          "last": 113.24,
+          "chg": 2.11,
+          "chg_pct": 1.9
         }
       ],
-      "summary": "S&P 500 +0.7%; Nasdaq +0.7%; Dow Jones +1.0%; Russell 2000 +0.6%. VIX 19.3 (-5.3%) \u00b7 10Y 4.98% (+0.2%). Breadth 10 up / 1 down across sectors \u2014 Comm. Services led (+1.9%), Health Care lagged (-0.1%). Tone reads risk-on (cyclicals leading) \u2014 cyclicals +1.1% vs defensives +0.4%. See the calendar below for the events behind it.",
-      "rotation": "Money rotated INTO XLC (+1.9%), XLY (+1.7%), XLE (+1.6%) and OUT OF XLV (-0.1%), XLU (+0.1%), XLK (+0.2%). Cyclicals leading (Comm. Services +1.9%, Cons. Disc. +1.7%, Energy +1.6%) \u2014 appetite for risk.",
+      "summary": "S&P 500 +0.9%; Nasdaq +0.8%; Dow Jones +1.1%; Russell 2000 +0.8%. VIX 18.91 (-7.2%) \u00b7 10Y 4.98% (+0.3%). Breadth 11 up / 0 down across sectors \u2014 Comm. Services led (+1.9%), Health Care lagged (+0.1%). Tone reads risk-on (cyclicals leading) \u2014 cyclicals +1.3% vs defensives +0.7%. See the calendar below for the events behind it.",
+      "rotation": "Money rotated INTO XLC (+1.9%), XLE (+1.8%), XLY (+1.7%) and OUT OF XLV (+0.1%), XLK (+0.4%), XLU (+0.5%). Cyclicals leading (Comm. Services +1.9%, Energy +1.8%, Cons. Disc. +1.7%) \u2014 appetite for risk.",
       "upcoming": [],
       "latest_event": null,
       "top_movers": {
         "winners": [
           {
-            "symbol": "GLXY",
-            "name": "Galaxy Digital Inc. - Class A common stock",
+            "symbol": "FTNT",
+            "name": "Fortinet, Inc. - Common Stock",
             "sector": "",
-            "last": 10.48,
-            "pct": 16.19,
-            "mcap": 14284567552,
+            "last": 194.88,
+            "pct": 8.58,
+            "mcap": 96320454656,
+            "tier": "mega"
+          },
+          {
+            "symbol": "ZS",
+            "name": "Zscaler, Inc. - Common Stock",
+            "sector": "",
+            "last": 291.61,
+            "pct": 8.44,
+            "mcap": 31766319104,
+            "tier": "mega"
+          },
+          {
+            "symbol": "CRWD",
+            "name": "CrowdStrike Holdings, Inc. - Class A Common Stock",
+            "sector": "",
+            "last": 261.04,
+            "pct": 8.27,
+            "mcap": 0,
+            "tier": "mega"
+          },
+          {
+            "symbol": "PANW",
+            "name": "Palo Alto Networks, Inc. - Common Stock",
+            "sector": "",
+            "last": 501.94,
+            "pct": 7.71,
+            "mcap": 0,
+            "tier": "mega"
+          },
+          {
+            "symbol": "FFIV",
+            "name": "F5, Inc. - Common Stock",
+            "sector": "",
+            "last": 474.01,
+            "pct": 7.28,
+            "mcap": 22049638400,
+            "tier": "mega"
+          },
+          {
+            "symbol": "RDWR",
+            "name": "Radware Ltd. - Ordinary Shares",
+            "sector": "",
+            "last": 49.4,
+            "pct": 10.27,
+            "mcap": 1193880192,
+            "tier": "small"
+          },
+          {
+            "symbol": "TENB",
+            "name": "Tenable Holdings, Inc. - Common Stock",
+            "sector": "",
+            "last": 57.9,
+            "pct": 9.18,
+            "mcap": 4033994240,
+            "tier": "small"
+          },
+          {
+            "symbol": "NTSK",
+            "name": "Netskope, Inc. - Class A Common Stock",
+            "sector": "",
+            "last": 39.27,
+            "pct": 8.96,
+            "mcap": 5452969472,
+            "tier": "small"
+          },
+          {
+            "symbol": "GRPN",
+            "name": "Groupon, Inc. - Common Stock",
+            "sector": "",
+            "last": 13.37,
+            "pct": 8.17,
+            "mcap": 629905408,
+            "tier": "small"
+          },
+          {
+            "symbol": "QLYS",
+            "name": "Qualys, Inc. - Common Stock",
+            "sector": "",
+            "last": 242.72,
+            "pct": 7.49,
+            "mcap": 4746900480,
+            "tier": "small"
+          }
+        ],
+        "losers": [
+          {
+            "symbol": "MU",
+            "name": "Micron Technology, Inc. - Common Stock",
+            "sector": "",
+            "last": 769.3,
+            "pct": -10.53,
+            "mcap": 909978894336,
+            "tier": "mega"
+          },
+          {
+            "symbol": "SNDK",
+            "name": "Sandisk Corporation - Common Stock When-Issued",
+            "sector": "",
+            "last": 86.86,
+            "pct": -10.04,
+            "mcap": 93626400768,
             "tier": "mega"
           },
           {
             "symbol": "CRDO",
             "name": "Credo Technology Group Holding Ltd - Ordinary Shares",
             "sector": "",
-            "last": 107.14,
-            "pct": 15.66,
+            "last": 99.46,
+            "pct": -7.17,
             "mcap": 26578282496,
             "tier": "mega"
           },
           {
-            "symbol": "ALAB",
-            "name": "Astera Labs, Inc. - Common Stock",
+            "symbol": "WDC",
+            "name": "Western Digital Corporation - Common Stock",
             "sector": "",
-            "last": 237.81,
-            "pct": 14.66,
-            "mcap": 36251553792,
+            "last": 356.1,
+            "pct": -6.3,
+            "mcap": 97739538432,
             "tier": "mega"
           },
           {
-            "symbol": "ARM",
-            "name": "Arm Holdings plc - American Depositary Shares",
+            "symbol": "SKHY",
+            "name": "SK hynix Inc. - American Depositary Shares",
             "sector": "",
-            "last": 192.6,
-            "pct": 12.77,
-            "mcap": 167390806016,
-            "tier": "mega"
-          },
-          {
-            "symbol": "ASTS",
-            "name": "AST SpaceMobile, Inc. - Class A Common Stock",
-            "sector": "",
-            "last": 25.96,
-            "pct": 12.77,
-            "mcap": 12717574144,
-            "tier": "mega"
-          },
-          {
-            "symbol": "UNIT",
-            "name": "Uniti Group Inc. - Common Stock",
-            "sector": "",
-            "last": 4.26,
-            "pct": 17.84,
-            "mcap": 1929664768,
-            "tier": "small"
-          },
-          {
-            "symbol": "GENB",
-            "name": "Generate Biomedicines, Inc. - Common Stock",
-            "sector": "",
-            "last": 13.53,
-            "pct": 17.35,
+            "last": 128.4,
+            "pct": -6.15,
             "mcap": 0,
-            "tier": "small"
-          },
-          {
-            "symbol": "CAPR",
-            "name": "Capricor Therapeutics, Inc. - Common Stock",
-            "sector": "",
-            "last": 1.67,
-            "pct": 16.78,
-            "mcap": 652319488,
-            "tier": "small"
-          },
-          {
-            "symbol": "CMPS",
-            "name": "COMPASS Pathways Plc - American Depository Shares",
-            "sector": "",
-            "last": 11.21,
-            "pct": 16.65,
-            "mcap": 1106757888,
-            "tier": "small"
-          },
-          {
-            "symbol": "ADRX",
-            "name": "ADARx Pharmaceuticals, Inc. - Common stock",
-            "sector": "",
-            "last": 17.72,
-            "pct": 16.12,
-            "mcap": 0,
-            "tier": "small"
-          }
-        ],
-        "losers": [
-          {
-            "symbol": "HTHT",
-            "name": "H World Group Limited - American Depositary Shares",
-            "sector": "",
-            "last": 51.81,
-            "pct": -3.9,
-            "mcap": 14789386240,
             "tier": "mega"
-          },
-          {
-            "symbol": "DOCU",
-            "name": "DocuSign, Inc. - Common Stock",
-            "sector": "",
-            "last": 78.32,
-            "pct": -3.19,
-            "mcap": 12750485504,
-            "tier": "mega"
-          },
-          {
-            "symbol": "FER",
-            "name": "Ferrovial N.V. - Ordinary Shares",
-            "sector": "",
-            "last": 60.05,
-            "pct": -2.48,
-            "mcap": 44161613824,
-            "tier": "mega"
-          },
-          {
-            "symbol": "HAS",
-            "name": "Hasbro, Inc. - Common Stock",
-            "sector": "",
-            "last": 115.15,
-            "pct": -2.33,
-            "mcap": 12839277568,
-            "tier": "mega"
-          },
-          {
-            "symbol": "NDSN",
-            "name": "Nordson Corporation - Common Stock",
-            "sector": "",
-            "last": 318.6,
-            "pct": -2.15,
-            "mcap": 17117668352,
-            "tier": "mega"
-          },
-          {
-            "symbol": "MLKN",
-            "name": "MillerKnoll, Inc. - Common Stock",
-            "sector": "",
-            "last": 13.0,
-            "pct": -21.45,
-            "mcap": 1247340160,
-            "tier": "small"
-          },
-          {
-            "symbol": "GRAL",
-            "name": "GRAIL, Inc. - Common Stock",
-            "sector": "",
-            "last": 90.87,
-            "pct": -8.52,
-            "mcap": 3166389248,
-            "tier": "small"
           },
           {
             "symbol": "PWP",
             "name": "Perella Weinberg Partners - Class A Common Stock",
             "sector": "",
-            "last": 9.5,
-            "pct": -6.5,
+            "last": 6.86,
+            "pct": -27.74,
             "mcap": 1567002496,
             "tier": "small"
           },
           {
-            "symbol": "FA",
-            "name": "First Advantage Corporation - Common Stock",
+            "symbol": "PRGS",
+            "name": "Progress Software Corporation - Common Stock",
             "sector": "",
-            "last": 19.97,
-            "pct": -6.18,
+            "last": 30.53,
+            "pct": -18.06,
+            "mcap": 1513571328,
+            "tier": "small"
+          },
+          {
+            "symbol": "BYND",
+            "name": "Beyond Meat, Inc. - Common stock",
+            "sector": "",
+            "last": 7.09,
+            "pct": -10.82,
             "mcap": 0,
             "tier": "small"
           },
           {
-            "symbol": "TMC",
-            "name": "TMC the metals company Inc. - Common Stock",
+            "symbol": "ANNX",
+            "name": "Annexon, Inc. - common stock",
             "sector": "",
-            "last": 1.82,
-            "pct": -5.7,
-            "mcap": 1235179392,
+            "last": 1.63,
+            "pct": -6.86,
+            "mcap": 747794816,
+            "tier": "small"
+          },
+          {
+            "symbol": "LAES",
+            "name": "SEALSQ Corp - Ordinary Shares",
+            "sector": "",
+            "last": 2.71,
+            "pct": -6.67,
+            "mcap": 766345472,
             "tier": "small"
           }
         ]
       },
-      "rotation_detail": "Standout names: GLXY +16.2%, CRDO +15.7%, ALAB +14.7%, ARM +12.8%. Weakest: HTHT -3.9%, DOCU -3.2%, FER -2.5%.",
-      "enriched_at": "2026-12-17T21:14:05+00:00"
+      "rotation_detail": "Standout names: FTNT +8.6%, ZS +8.4%, CRWD +8.3%, PANW +7.7%. Weakest: MU -10.5%, SNDK -10.0%, CRDO -7.2%.",
+      "enriched_at": "2026-12-18T15:44:34+00:00"
     }
   }
 }
