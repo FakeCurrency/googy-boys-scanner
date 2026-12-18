@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T21:14:04Z",
+  "generated_at": "2026-12-18T21:17:02Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -254,8 +254,10 @@
       }
     },
     "crypto": {
-      "at": "2026-12-18T20:25:43Z",
-      "reasons": {}
+      "at": "2026-12-18T21:17:00Z",
+      "reasons": {
+        "SPYX": "global_cap"
+      }
     },
     "nasdaq": {
       "at": "2026-12-18T21:14:02Z",
