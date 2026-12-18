@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-18T05:11:08+00:00",
+  "generated_at": "2026-12-18T11:38:26+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -50,9 +50,9 @@
   "summary": {
     "universe": 201,
     "downloaded": 170,
-    "screened": 136,
+    "screened": 137,
     "skipped": {
-      "short history": 28,
+      "short history": 27,
       "stale frame": 6
     },
     "counts": {
@@ -67,11 +67,10 @@
       "completed_last": "2026-12-17",
       "raw_last": "2026-12-18",
       "expected_completed": "2026-12-17",
-      "lagging": 33,
+      "lagging": 0,
       "screened": 164,
       "completed_dist": {
-        "2026-12-17": 131,
-        "2026-12-16": 33,
+        "2026-12-17": 164,
         "2026-12-13": 6
       },
       "raw_dist": {
@@ -84,8 +83,8 @@
       "mode": "exchange",
       "by_source": {
         "binance_vision": 110,
-        "yahoo": 33,
-        "coinbase": 21
+        "yahoo": 34,
+        "coinbase": 20
       },
       "dead": {
         "binance": "HTTP 451",
@@ -154,7 +153,7 @@
         "SHFL",
         "SOON"
       ],
-      "yahoo_fallback": 33,
+      "yahoo_fallback": 34,
       "identity_rejected": {
         "BR": [
           "yahoo"
@@ -180,9 +179,6 @@
           "binance_vision"
         ],
         "LIT": [
-          "binance_vision"
-        ],
-        "PROS": [
           "binance_vision"
         ],
         "XMR": [
@@ -221,7 +217,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 127.1
+    "elapsed_s": 130.5
   },
   "results": [],
   "errors": []
