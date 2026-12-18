@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-18T06:06:06+00:00",
+  "generated_at": "2026-12-18T13:06:21+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-18",
@@ -52,10 +52,10 @@
   "summary": {
     "universe": 2066,
     "downloaded": 1850,
-    "screened": 1774,
+    "screened": 1775,
     "skipped": {
-      "short history": 75,
-      "stale frame": 1
+      "short history": 73,
+      "stale frame": 2
     },
     "counts": {
       "IGNITING": 0,
@@ -69,28 +69,28 @@
       "completed_last": "2026-12-18",
       "raw_last": "2026-12-18",
       "expected_completed": "2026-12-18",
-      "lagging": 741,
-      "screened": 1849,
+      "lagging": 440,
+      "screened": 1848,
       "completed_dist": {
-        "2026-12-18": 1108,
-        "2026-12-17": 362,
-        "2026-12-16": 280,
-        "2026-12-15": 99,
-        "2026-11-12": 1
+        "2026-12-18": 1408,
+        "2026-12-17": 438,
+        "2026-12-16": 1,
+        "2026-12-15": 1,
+        "2026-12-10": 1
       },
       "raw_dist": {
-        "2026-12-18": 1108,
-        "2026-12-17": 362,
-        "2026-12-16": 280,
-        "2026-12-15": 99,
-        "2026-11-12": 1
+        "2026-12-18": 1408,
+        "2026-12-17": 438,
+        "2026-12-16": 1,
+        "2026-12-15": 1,
+        "2026-12-10": 1
       },
-      "rows_lagging": 2
+      "rows_lagging": 0
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1403
+        "yahoo": 1850
       },
       "dead": {},
       "errors": {},
@@ -105,8 +105,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1403,
-      "reused": 447,
+      "fresh": 1850,
+      "reused": 0,
       "merged": 1850,
       "universe": 2066,
       "stale_dropped": 0,
@@ -116,7 +116,7 @@
       "rows": 11,
       "have": 11
     },
-    "elapsed_s": 302.9
+    "elapsed_s": 270.5
   },
   "results": [
     {
@@ -201,7 +201,7 @@
       "price": 13.55000019,
       "mcap": 4590429184.0,
       "mcap_asof": "2026-12-18",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "BOE",
@@ -257,7 +257,7 @@
       "price": 0.44,
       "mcap": 211193632.0,
       "mcap_asof": "2026-12-18",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "ADH",
@@ -375,12 +375,12 @@
       "symbol": "STX",
       "name": "Strike Energy Limited",
       "yf": "STX.AX",
-      "source": "cache",
+      "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 8.8,
-        "atr_pctl": 26.2,
-        "vol_pctl": 58.3,
+        "ribbon_pct": 10.93,
+        "atr_pctl": 15.5,
+        "vol_pctl": 61.3,
         "drawdown_pct": 81.0,
         "coiled": false,
         "coiled_bars": 0,
@@ -391,9 +391,9 @@
         "low": 0.093,
         "bars": 60
       },
-      "breakout_level": 0.12,
+      "breakout_level": 0.115,
       "provisional": false,
-      "last_bar": "2026-12-16",
+      "last_bar": "2026-12-18",
       "price": 0.096,
       "mcap": 349805792.0,
       "mcap_asof": "2026-12-14",
@@ -403,26 +403,26 @@
       "symbol": "PNV",
       "name": "Polynovo Limited",
       "yf": "PNV.AX",
-      "source": "cache",
+      "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 12.84,
-        "atr_pctl": 22.6,
-        "vol_pctl": 28.0,
-        "drawdown_pct": 69.1,
+        "ribbon_pct": 13.22,
+        "atr_pctl": 11.9,
+        "vol_pctl": 25.2,
+        "drawdown_pct": 68.7,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-10"
       },
       "base": {
-        "high": 1.0,
+        "high": 0.97500002,
         "low": 0.75999999,
         "bars": 60
       },
-      "breakout_level": 0.98000002,
+      "breakout_level": 0.95999998,
       "provisional": false,
-      "last_bar": "2026-12-16",
-      "price": 0.86000001,
+      "last_bar": "2026-12-18",
+      "price": 0.87,
       "mcap": 592051584.0,
       "mcap_asof": "2026-12-16",
       "mcap_src": "previous"
