@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-17T19:30:02+00:00",
+  "generated_at": "2026-12-18T00:55:02+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-16",
+  "last_closed_bar": "2026-12-17",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 23448.5,
-    "sma200": 25253.61,
+    "close": 24420.18,
+    "sma200": 25261.67,
     "above_200": false,
-    "vs_200_pct": -7.1,
-    "as_of": "2026-12-16"
+    "vs_200_pct": -3.3,
+    "as_of": "2026-12-17"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -66,18 +66,19 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-16",
+      "completed_last": "2026-12-17",
       "raw_last": "2026-12-17",
-      "expected_completed": "2026-12-16",
-      "lagging": 0,
+      "expected_completed": "2026-12-17",
+      "lagging": 3,
       "screened": 1407,
       "completed_dist": {
-        "2026-12-16": 1407,
+        "2026-12-17": 1404,
+        "2026-12-16": 3,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-17": 1401,
-        "2026-12-16": 6,
+        "2026-12-17": 1404,
+        "2026-12-16": 3,
         "2026-11-20": 1
       },
       "rows_lagging": 0
@@ -100,8 +101,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1398,
-      "reused": 10,
+      "fresh": 1408,
+      "reused": 0,
       "merged": 1408,
       "universe": 1408,
       "stale_dropped": 0,
@@ -111,7 +112,7 @@
       "rows": 4,
       "have": 4
     },
-    "elapsed_s": 198.1
+    "elapsed_s": 162.9
   },
   "results": [
     {
@@ -124,7 +125,7 @@
       "entry": 60.34999847,
       "entry_basis": "next_open",
       "entry_date": "2026-12-14",
-      "bars_since": 3,
+      "bars_since": 4,
       "rvol": 3.05,
       "ext_pct": 12.7,
       "turnover_trigger": 108275721.0,
@@ -152,11 +153,11 @@
       "mfe_r": 0.04,
       "state": "RUNNING",
       "provisional": false,
-      "last_bar": "2026-12-16",
-      "price": 56.56999969,
-      "change_pct": -6.3,
-      "r_now": -0.43,
-      "trail": 54.4644449,
+      "last_bar": "2026-12-17",
+      "price": 56.40999985,
+      "change_pct": -6.5,
+      "r_now": -0.45,
+      "trail": 55.05333371,
       "mcap": 5210850304.0,
       "mcap_asof": "2026-12-16",
       "mcap_src": "previous"
@@ -168,12 +169,12 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 3.73,
-        "atr_pctl": 21.4,
-        "vol_pctl": 28.4,
-        "drawdown_pct": 51.1,
-        "coiled": true,
-        "coiled_bars": 1,
+        "ribbon_pct": 3.4,
+        "atr_pctl": 18.8,
+        "vol_pctl": 28.8,
+        "drawdown_pct": 48.6,
+        "coiled": false,
+        "coiled_bars": 0,
         "last_coiled": "2026-12-16"
       },
       "base": {
@@ -183,8 +184,8 @@
       },
       "breakout_level": 6.03000021,
       "provisional": false,
-      "last_bar": "2026-12-16",
-      "price": 5.5310998,
+      "last_bar": "2026-12-17",
+      "price": 5.5999999,
       "mcap": 2318422272.0,
       "mcap_asof": "2026-12-14",
       "mcap_src": "cache"
@@ -196,10 +197,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 11.42,
-        "atr_pctl": 48.6,
-        "vol_pctl": 17.9,
-        "drawdown_pct": 57.5,
+        "ribbon_pct": 12.36,
+        "atr_pctl": 45.4,
+        "vol_pctl": 17.1,
+        "drawdown_pct": 57.6,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-08"
@@ -211,8 +212,8 @@
       },
       "breakout_level": 177.03999329,
       "provisional": false,
-      "last_bar": "2026-12-16",
-      "price": 142.33999634,
+      "last_bar": "2026-12-17",
+      "price": 142.1000061,
       "mcap": 10075419648.0,
       "mcap_asof": "2026-12-15",
       "mcap_src": "previous"
@@ -224,23 +225,23 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 13.79,
-        "atr_pctl": 16.9,
-        "vol_pctl": 8.1,
+        "ribbon_pct": 14.24,
+        "atr_pctl": 15.7,
+        "vol_pctl": 10.1,
         "drawdown_pct": 54.6,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-10"
       },
       "base": {
-        "high": 14.61499977,
-        "low": 12.14999962,
+        "high": 14.53999996,
+        "low": 12.09000015,
         "bars": 60
       },
       "breakout_level": 14.53999996,
       "provisional": false,
-      "last_bar": "2026-12-16",
-      "price": 12.17500019,
+      "last_bar": "2026-12-17",
+      "price": 12.18000031,
       "mcap": 700312576.0,
       "mcap_asof": "2026-12-15",
       "mcap_src": "previous"
