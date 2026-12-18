@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T04:25:30Z",
+  "generated_at": "2026-12-18T05:11:28Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -241,12 +241,16 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-18T04:15:42Z",
+      "at": "2026-12-18T05:11:26Z",
       "reasons": {
-        "CNU": "dup_symbol",
-        "HMC": "global_cap",
+        "ILU": "global_cap",
         "JBH": "dup_symbol",
-        "PPS": "global_cap"
+        "L1G": "global_cap",
+        "NXG": "global_cap",
+        "PPS": "global_cap",
+        "PPT": "dup_symbol",
+        "SYL": "global_cap",
+        "TPG": "global_cap"
       }
     },
     "crypto": {
