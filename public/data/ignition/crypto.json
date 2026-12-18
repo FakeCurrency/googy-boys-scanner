@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-17T21:31:33+00:00",
+  "generated_at": "2026-12-18T01:01:00+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
   "report_only": true,
   "regime": {
-    "btc_close": 44038.03,
-    "btc_sma200": 69327.11,
+    "btc_close": 44843.37,
+    "btc_sma200": 69182.96,
     "btc_above_200": false,
-    "btc_vs_200_pct": -36.5,
-    "as_of": "2026-12-16"
+    "btc_vs_200_pct": -35.2,
+    "as_of": "2026-12-17"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -50,9 +50,9 @@
   "summary": {
     "universe": 201,
     "downloaded": 170,
-    "screened": 135,
+    "screened": 136,
     "skipped": {
-      "short history": 29,
+      "short history": 28,
       "stale frame": 6
     },
     "counts": {
@@ -64,17 +64,18 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-16",
-      "raw_last": "2026-12-17",
-      "expected_completed": "2026-12-16",
-      "lagging": 0,
+      "completed_last": "2026-12-17",
+      "raw_last": "2026-12-18",
+      "expected_completed": "2026-12-17",
+      "lagging": 33,
       "screened": 164,
       "completed_dist": {
-        "2026-12-16": 164,
+        "2026-12-17": 131,
+        "2026-12-16": 33,
         "2026-12-13": 6
       },
       "raw_dist": {
-        "2026-12-17": 164,
+        "2026-12-18": 164,
         "2026-12-13": 6
       },
       "rows_lagging": 0
@@ -128,7 +129,6 @@
         "M",
         "MGLO",
         "MNT",
-        "MSTRX",
         "MWC",
         "MX",
         "NFT",
@@ -151,7 +151,8 @@
         "QRL",
         "RAIN",
         "RLB",
-        "SHFL"
+        "SHFL",
+        "SOON"
       ],
       "yahoo_fallback": 33,
       "identity_rejected": {
