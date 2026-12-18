@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-18T11:38:26+00:00",
+  "generated_at": "2026-12-18T16:57:11+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -82,8 +82,8 @@
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 110,
-        "yahoo": 34,
+        "binance_vision": 111,
+        "yahoo": 33,
         "coinbase": 20
       },
       "dead": {
@@ -95,7 +95,6 @@
         "ADI",
         "ALFW",
         "APEPE",
-        "AUTO",
         "AXYC",
         "BC",
         "BDX",
@@ -128,6 +127,7 @@
         "M",
         "MGLO",
         "MNT",
+        "MSTRX",
         "MWC",
         "MX",
         "NFT",
@@ -153,7 +153,7 @@
         "SHFL",
         "SOON"
       ],
-      "yahoo_fallback": 34,
+      "yahoo_fallback": 33,
       "identity_rejected": {
         "BR": [
           "yahoo"
@@ -169,9 +169,6 @@
         ]
       },
       "stale_rejected": {
-        "AUTO": [
-          "binance_vision"
-        ],
         "BEAM": [
           "binance_vision"
         ],
@@ -217,7 +214,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 130.5
+    "elapsed_s": 135.7
   },
   "results": [],
   "errors": []
