@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T20:32:35Z",
+  "generated_at": "2026-12-18T21:14:04Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -258,19 +258,25 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-18T20:32:32Z",
+      "at": "2026-12-18T21:14:02Z",
       "reasons": {
         "AMAT": "dup_symbol",
         "BRKR": "dup_symbol",
-        "CHRW": "dup_symbol",
+        "CHKP": "global_cap",
+        "CMCSA": "global_cap",
+        "CRUS": "global_cap",
         "DAKT": "dup_symbol",
-        "DLO": "dup_symbol",
-        "EWBC": "dup_symbol",
+        "FCFS": "global_cap",
         "GLBE": "dup_symbol",
-        "HLIT": "global_cap",
+        "GLNG": "global_cap",
+        "KELYA": "global_cap",
+        "KSPI": "global_cap",
         "LKFT": "global_cap",
-        "PCVX": "global_cap",
-        "SSRM": "dup_symbol"
+        "PEP": "global_cap",
+        "SCSC": "global_cap",
+        "SWKS": "global_cap",
+        "TSLA": "global_cap",
+        "WFRD": "dup_symbol"
       }
     }
   },
