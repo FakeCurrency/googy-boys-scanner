@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-19T05:01:38+00:00",
+  "generated_at": "2026-12-19T11:01:23+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -50,9 +50,9 @@
   "summary": {
     "universe": 201,
     "downloaded": 169,
-    "screened": 136,
+    "screened": 137,
     "skipped": {
-      "short history": 27,
+      "short history": 26,
       "stale frame": 6
     },
     "counts": {
@@ -67,11 +67,10 @@
       "completed_last": "2026-12-18",
       "raw_last": "2026-12-19",
       "expected_completed": "2026-12-18",
-      "lagging": 32,
+      "lagging": 0,
       "screened": 163,
       "completed_dist": {
-        "2026-12-18": 131,
-        "2026-12-17": 32,
+        "2026-12-18": 163,
         "2026-12-13": 6
       },
       "raw_dist": {
@@ -215,7 +214,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 131.4
+    "elapsed_s": 137.4
   },
   "results": [],
   "errors": []
