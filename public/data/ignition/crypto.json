@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-20T09:45:14+00:00",
+  "generated_at": "2026-12-20T11:09:17+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -50,9 +50,9 @@
   "summary": {
     "universe": 201,
     "downloaded": 169,
-    "screened": 138,
+    "screened": 140,
     "skipped": {
-      "short history": 25,
+      "short history": 23,
       "stale frame": 6
     },
     "counts": {
@@ -82,8 +82,8 @@
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 112,
-        "yahoo": 32,
+        "binance_vision": 111,
+        "yahoo": 33,
         "coinbase": 19
       },
       "dead": {
@@ -151,9 +151,9 @@
         "RAIN",
         "RLB",
         "SHFL",
-        "SN51"
+        "SKYAI"
       ],
-      "yahoo_fallback": 32,
+      "yahoo_fallback": 33,
       "identity_rejected": {
         "BR": [
           "yahoo"
@@ -214,7 +214,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 128.4
+    "elapsed_s": 118.8
   },
   "results": [],
   "errors": []
