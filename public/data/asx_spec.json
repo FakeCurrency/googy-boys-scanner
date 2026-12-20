@@ -1,11 +1,11 @@
 {
- "generated_at": "2026-12-19T02:23:24+11:00",
+ "generated_at": "2026-12-21T01:48:12+11:00",
  "market": "asx",
  "setup_type": "spec",
  "currency_symbol": "A$",
  "universe_size": 2066,
- "downloaded": 1831,
- "stale_frames": 1,
+ "downloaded": 1850,
+ "stale_frames": 3,
  "forming_dropped": 0,
  "results": [
   {
@@ -153,7 +153,7 @@
    "score": 9,
    "score_max": 11,
    "chips": [
-    "VOLUME 19.0× SPIKE",
+    "VOLUME 21.3× SPIKE",
     "NEW 3-MONTH HIGH",
     "9 › 26 RECLAIM"
    ],
@@ -163,7 +163,7 @@
    "target": 0.59115005,
    "rr": 3.0,
    "low_rr": false,
-   "spike_ratio": 19.0,
+   "spike_ratio": 21.3,
    "off_high_pct": 38.1,
    "detail": {
     "setup_type": "spec",
@@ -179,8 +179,8 @@
     "rsi": 65.2,
     "rsi_ma": 58.8,
     "rsi_up": false,
-    "volume_ratio": 6.1,
-    "volume_today": 47322777,
+    "volume_ratio": 6.6,
+    "volume_today": 53048000,
     "volume_avg": 2495069,
     "volume_surge": true,
     "off_high_pct": 38.1,
@@ -206,10 +206,10 @@
      ]
     },
     "risk_pct": 32.4,
-    "spike_ratio": 19.0,
+    "spike_ratio": 21.3,
     "new_high_long": true
    },
-   "analysis": "EL8 just fired a speculative volume-spike breakout — volume hit 19.0× its 20-day average as price broke out of its base. The breakout cleared a fresh 3-month high. The 9-SMA has reclaimed the 26 — short-term momentum is up. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.3000, stop A$0.2029, target A$0.5912 (3.00:1) — then trail it."
+   "analysis": "EL8 just fired a speculative volume-spike breakout — volume hit 21.3× its 20-day average as price broke out of its base. The breakout cleared a fresh 3-month high. The 9-SMA has reclaimed the 26 — short-term momentum is up. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.3000, stop A$0.2029, target A$0.5912 (3.00:1) — then trail it."
   },
   {
    "symbol": "PEB",
@@ -301,17 +301,17 @@
    "off_high_pct": 50.0,
    "detail": {
     "setup_type": "spec",
-    "sma9": 0.00322222,
-    "sma9_pct": -19.4,
-    "sma26": 0.00307692,
-    "sma26_pct": -23.1,
+    "sma9": 0.00333333,
+    "sma9_pct": -16.7,
+    "sma26": 0.00311538,
+    "sma26_pct": -22.1,
     "sma43": 0.00330233,
     "sma43_pct": -17.4,
-    "sma200": 0.004065,
-    "sma200_pct": 1.6,
+    "sma200": 0.00406,
+    "sma200_pct": 1.5,
     "cross_up": true,
     "rsi": 72.2,
-    "rsi_ma": 39.6,
+    "rsi_ma": 42.4,
     "rsi_up": false,
     "volume_ratio": 3.5,
     "volume_today": 0,
@@ -323,15 +323,15 @@
     "broken": true,
     "swing_low": 0.002,
     "swing_low_pct": -50.0,
-    "trailing_stop": 0.00349081,
+    "trailing_stop": 0.00352718,
     "trailing_label": "SuperTrend 3× ATR",
-    "trailing_pct": -12.7,
+    "trailing_pct": -11.8,
     "structure": {
-     "trend": "Mixed / consolidating",
+     "trend": "HH/HL — Uptrend",
      "swing_highs": [
       0.003,
       0.003,
-      0.003
+      0.004
      ],
      "swing_lows": [
       0.002,
@@ -557,7 +557,7 @@
    "score": 7,
    "score_max": 11,
    "chips": [
-    "VOLUME 4.4× SPIKE",
+    "VOLUME 4.0× SPIKE",
     "NEW 3-MONTH HIGH",
     "9 › 26 RECLAIM"
    ],
@@ -567,29 +567,29 @@
    "target": 0.18815001,
    "rr": 3.0,
    "low_rr": false,
-   "spike_ratio": 4.4,
-   "off_high_pct": 30.6,
+   "spike_ratio": 4.0,
+   "off_high_pct": 3.8,
    "detail": {
     "setup_type": "spec",
-    "sma9": 0.11722222,
-    "sma9_pct": -6.2,
-    "sma26": 0.10980769,
-    "sma26_pct": -12.2,
-    "sma43": 0.10381395,
-    "sma43_pct": -16.9,
-    "sma200": 0.0918475,
-    "sma200_pct": -26.5,
+    "sma9": 0.11888889,
+    "sma9_pct": -4.9,
+    "sma26": 0.11038461,
+    "sma26_pct": -11.7,
+    "sma43": 0.10453488,
+    "sma43_pct": -16.4,
+    "sma200": 0.0920125,
+    "sma200_pct": -26.4,
     "cross_up": true,
     "rsi": 67.8,
-    "rsi_ma": 60.1,
+    "rsi_ma": 60.9,
     "rsi_up": false,
-    "volume_ratio": 2.5,
-    "volume_today": 73712,
-    "volume_avg": 34598,
+    "volume_ratio": 1.7,
+    "volume_today": 0,
+    "volume_avg": 38007,
     "volume_surge": true,
-    "off_high_pct": 30.6,
-    "base_high": 0.12,
-    "base_high_pct": -4.0,
+    "off_high_pct": 3.8,
+    "base_high": 0.125,
+    "base_high_pct": 0.0,
     "broken": true,
     "swing_low": 0.105,
     "swing_low_pct": -16.0,
@@ -599,9 +599,9 @@
     "structure": {
      "trend": "HH/HL — Uptrend",
      "swing_highs": [
-      0.1075,
       0.105,
-      0.12
+      0.12,
+      0.125
      ],
      "swing_lows": [
       0.1,
@@ -610,10 +610,10 @@
      ]
     },
     "risk_pct": 16.8,
-    "spike_ratio": 4.4,
+    "spike_ratio": 4.0,
     "new_high_long": true
    },
-   "analysis": "LPE just fired a speculative volume-spike breakout — volume hit 4.4× its 20-day average as price broke out of its base. The breakout cleared a fresh 3-month high. The 9-SMA has reclaimed the 26 — short-term momentum is up. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.1250, stop A$0.1040, target A$0.1882 (3.00:1) — then trail it."
+   "analysis": "LPE just fired a speculative volume-spike breakout — volume hit 4.0× its 20-day average as price broke out of its base. The breakout cleared a fresh 3-month high. The 9-SMA has reclaimed the 26 — short-term momentum is up. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.1250, stop A$0.1040, target A$0.1882 (3.00:1) — then trail it."
   },
   {
    "symbol": "INF",
@@ -683,6 +683,74 @@
     "new_high_long": false
    },
    "analysis": "INF just fired a speculative volume-spike breakout — volume hit 3.1× its 20-day average as price broke out of its base. It's coming off a base 61% below the 1-year high, so there's room to run. The 9-SMA has reclaimed the 26 — short-term momentum is up. RSI has turned up through its signal line. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0070, stop A$0.0059, target A$0.0080 (0.94:1) — then trail it."
+  },
+  {
+   "symbol": "NX1",
+   "name": "Nexalis Therapeutics Ltd",
+   "sector": "Pharmaceuticals, Biotechnology & Life Sciences",
+   "setup_type": "spec",
+   "grade": "B",
+   "score": 8,
+   "score_max": 11,
+   "chips": [
+    "VOLUME 6.3× SPIKE",
+    "BASE BREAKOUT",
+    "9 › 26 RECLAIM",
+    "DEEP BASE -63% OFF HIGH"
+   ],
+   "price": 0.011,
+   "entry": 0.011,
+   "stop": 0.00792,
+   "target": 0.013,
+   "rr": 0.65,
+   "low_rr": true,
+   "spike_ratio": 6.3,
+   "off_high_pct": 63.3,
+   "detail": {
+    "setup_type": "spec",
+    "sma9": 0.00988889,
+    "sma9_pct": -10.1,
+    "sma26": 0.00903846,
+    "sma26_pct": -17.8,
+    "sma43": 0.00888372,
+    "sma43_pct": -19.2,
+    "sma200": 0.0142475,
+    "sma200_pct": 29.5,
+    "cross_up": true,
+    "rsi": 61.7,
+    "rsi_ma": 49.8,
+    "rsi_up": false,
+    "volume_ratio": 2.2,
+    "volume_today": 10000,
+    "volume_avg": 38335,
+    "volume_surge": true,
+    "off_high_pct": 63.3,
+    "base_high": 0.011,
+    "base_high_pct": 0.0,
+    "broken": true,
+    "swing_low": 0.008,
+    "swing_low_pct": -27.3,
+    "trailing_stop": 0.00965962,
+    "trailing_label": "SuperTrend 3× ATR",
+    "trailing_pct": -12.2,
+    "structure": {
+     "trend": "Mixed / consolidating",
+     "swing_highs": [
+      0.01,
+      0.008,
+      0.011
+     ],
+     "swing_lows": [
+      0.008,
+      0.008,
+      0.008
+     ]
+    },
+    "risk_pct": 28.0,
+    "spike_ratio": 6.3,
+    "new_high_long": false
+   },
+   "analysis": "NX1 just fired a speculative volume-spike breakout — volume hit 6.3× its 20-day average as price broke out of its base. It's coming off a base 63% below the 1-year high, so there's room to run. The 9-SMA has reclaimed the 26 — short-term momentum is up. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0110, stop A$0.0079, target A$0.0130 (0.65:1) — then trail it."
   },
   {
    "symbol": "GRV",
@@ -761,7 +829,7 @@
    "score": 8,
    "score_max": 11,
    "chips": [
-    "VOLUME 14.7× SPIKE",
+    "VOLUME 14.3× SPIKE",
     "BASE BREAKOUT",
     "DEEP BASE -73% OFF HIGH",
     "RSI TURNING UP"
@@ -772,25 +840,25 @@
    "target": 0.0045,
    "rr": 0.49,
    "low_rr": true,
-   "spike_ratio": 14.7,
+   "spike_ratio": 14.3,
    "off_high_pct": 73.3,
    "detail": {
     "setup_type": "spec",
-    "sma9": 0.00311111,
-    "sma9_pct": -22.2,
+    "sma9": 0.00322222,
+    "sma9_pct": -19.4,
     "sma26": 0.00334615,
     "sma26_pct": -16.3,
     "sma43": 0.00360465,
     "sma43_pct": -9.9,
-    "sma200": 0.0064575,
-    "sma200_pct": 61.4,
+    "sma200": 0.0064425,
+    "sma200_pct": 61.1,
     "cross_up": false,
     "rsi": 76.3,
-    "rsi_ma": 10.5,
+    "rsi_ma": 15.6,
     "rsi_up": true,
-    "volume_ratio": 3.4,
-    "volume_today": 500000,
-    "volume_avg": 854349,
+    "volume_ratio": 3.3,
+    "volume_today": 0,
+    "volume_avg": 879349,
     "volume_surge": true,
     "off_high_pct": 73.3,
     "base_high": 0.004,
@@ -798,9 +866,9 @@
     "broken": true,
     "swing_low": 0.003,
     "swing_low_pct": -25.0,
-    "trailing_stop": 0.00366548,
+    "trailing_stop": 0.00368937,
     "trailing_label": "SuperTrend 3× ATR",
-    "trailing_pct": -8.4,
+    "trailing_pct": -7.8,
     "structure": {
      "trend": "Mixed / consolidating",
      "swing_highs": [
@@ -815,10 +883,10 @@
      ]
     },
     "risk_pct": 25.8,
-    "spike_ratio": 14.7,
+    "spike_ratio": 14.3,
     "new_high_long": false
    },
-   "analysis": "MOH just fired a speculative volume-spike breakout — volume hit 14.7× its 20-day average as price broke out of its base. It's coming off a base 73% below the 1-year high, so there's room to run. RSI has turned up through its signal line. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0040, stop A$0.0030, target A$0.0045 (0.49:1) — then trail it."
+   "analysis": "MOH just fired a speculative volume-spike breakout — volume hit 14.3× its 20-day average as price broke out of its base. It's coming off a base 73% below the 1-year high, so there's room to run. RSI has turned up through its signal line. These are high-risk speculative names — they move fast both ways, so size small and respect the stop. Trade idea: entry A$0.0040, stop A$0.0030, target A$0.0045 (0.49:1) — then trail it."
   },
   {
    "symbol": "PEC",
