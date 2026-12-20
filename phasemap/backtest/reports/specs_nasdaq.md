@@ -1,6 +1,6 @@
 # Specs backtest — NASDAQ
 
-Generated 2026-12-13 · engine scanner/spec.py (restored 2026-07-02) · universe 1410 · period 5y · zero-lookahead slice replay, one signal per fire-streak.
+Generated 2026-12-20 · engine scanner/spec.py (restored 2026-07-02) · universe 1407 · period 5y · zero-lookahead slice replay, one signal per fire-streak.
 
 > **LIMITATION — SURVIVORSHIP BIAS:** yfinance has no delisted history. Sub-$0.50 specs delist *constantly* — this cohort is missing its casualties and every number below is optimistic. Directional use only.
 
@@ -22,6 +22,6 @@ Entry at the signal close, the engine's stop, its one target booked in full (res
 | grade B | 1 | 100.0% | +0.8R | 0.0R | **+0.8R** | +0.760R | $+180 |
 
 ## Baseline
-- Random entry on the same sub-$0.50 universe (200 samples, seeded): fwd 5: +17.3% · fwd 10: +27.9% · fwd 20: +76.2%
+- Random entry on the same sub-$0.50 universe (200 samples, seeded): fwd 5: +18.9% · fwd 10: +34.4% · fwd 20: +62.4%
 
 Analysis only — not financial advice.
