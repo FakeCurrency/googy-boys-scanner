@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-18T13:06:21+00:00",
+  "generated_at": "2026-12-20T08:22:50+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-18",
@@ -69,18 +69,18 @@
       "completed_last": "2026-12-18",
       "raw_last": "2026-12-18",
       "expected_completed": "2026-12-18",
-      "lagging": 440,
+      "lagging": 3,
       "screened": 1848,
       "completed_dist": {
-        "2026-12-18": 1408,
-        "2026-12-17": 438,
+        "2026-12-18": 1845,
+        "2026-12-17": 1,
         "2026-12-16": 1,
         "2026-12-15": 1,
         "2026-12-10": 1
       },
       "raw_dist": {
-        "2026-12-18": 1408,
-        "2026-12-17": 438,
+        "2026-12-18": 1845,
+        "2026-12-17": 1,
         "2026-12-16": 1,
         "2026-12-15": 1,
         "2026-12-10": 1
@@ -116,7 +116,7 @@
       "rows": 11,
       "have": 11
     },
-    "elapsed_s": 270.5
+    "elapsed_s": 242.5
   },
   "results": [
     {
@@ -144,7 +144,7 @@
       "last_bar": "2026-12-18",
       "price": 0.64999998,
       "mcap": 390770656.0,
-      "mcap_asof": "2026-12-16",
+      "mcap_asof": "2026-12-20",
       "mcap_src": "cache"
     },
     {
@@ -212,7 +212,7 @@
       "coil": {
         "ribbon_pct": 8.92,
         "atr_pctl": 3.2,
-        "vol_pctl": 2.8,
+        "vol_pctl": 3.0,
         "drawdown_pct": 73.8,
         "coiled": true,
         "coiled_bars": 10,
@@ -227,9 +227,9 @@
       "provisional": false,
       "last_bar": "2026-12-18",
       "price": 1.60500002,
-      "mcap": 658094656.0,
-      "mcap_asof": "2026-12-15",
-      "mcap_src": "previous"
+      "mcap": 666398656.0,
+      "mcap_asof": "2026-12-20",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "AMA",
@@ -283,9 +283,9 @@
       "provisional": false,
       "last_bar": "2026-12-18",
       "price": 1.25,
-      "mcap": 228060464.0,
-      "mcap_asof": "2026-12-15",
-      "mcap_src": "cache"
+      "mcap": 225356192.0,
+      "mcap_asof": "2026-12-20",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "CVN",
@@ -339,9 +339,9 @@
       "provisional": false,
       "last_bar": "2026-12-18",
       "price": 2.44000006,
-      "mcap": 186050608.0,
-      "mcap_asof": "2026-12-14",
-      "mcap_src": "cache"
+      "mcap": 206347040.0,
+      "mcap_asof": "2026-12-20",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "ASB",
@@ -367,9 +367,9 @@
       "provisional": false,
       "last_bar": "2026-12-18",
       "price": 4.5999999,
-      "mcap": 1842614272.0,
-      "mcap_asof": "2026-12-14",
-      "mcap_src": "cache"
+      "mcap": 1946274560.0,
+      "mcap_asof": "2026-12-20",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "STX",
@@ -395,9 +395,9 @@
       "provisional": false,
       "last_bar": "2026-12-18",
       "price": 0.096,
-      "mcap": 349805792.0,
-      "mcap_asof": "2026-12-14",
-      "mcap_src": "previous"
+      "mcap": 393990368.0,
+      "mcap_asof": "2026-12-20",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "PNV",
