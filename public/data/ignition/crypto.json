@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-20T00:02:00+00:00",
+  "generated_at": "2026-12-20T04:52:27+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -75,9 +75,7 @@
         "2026-12-13": 6
       },
       "raw_dist": {
-        "2026-12-20": 145,
-        "2026-12-19": 8,
-        "2026-12-18": 11,
+        "2026-12-20": 164,
         "2026-12-13": 6
       },
       "rows_lagging": 0
@@ -161,9 +159,6 @@
         "BR": [
           "yahoo"
         ],
-        "BTT": [
-          "yahoo"
-        ],
         "LIT": [
           "coinbase"
         ],
@@ -189,6 +184,9 @@
         ]
       },
       "precision_rejected": {
+        "BTT": [
+          "yahoo"
+        ],
         "HTX": [
           "yahoo"
         ]
@@ -217,7 +215,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 135.3
+    "elapsed_s": 115.8
   },
   "results": [],
   "errors": []
