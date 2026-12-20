@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-20T11:09:17+00:00",
+  "generated_at": "2026-12-20T16:20:44+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -50,9 +50,9 @@
   "summary": {
     "universe": 201,
     "downloaded": 169,
-    "screened": 140,
+    "screened": 137,
     "skipped": {
-      "short history": 23,
+      "short history": 26,
       "stale frame": 6
     },
     "counts": {
@@ -82,9 +82,9 @@
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 111,
+        "binance_vision": 109,
         "yahoo": 33,
-        "coinbase": 19
+        "coinbase": 21
       },
       "dead": {
         "binance": "HTTP 451",
@@ -178,6 +178,9 @@
         "LIT": [
           "binance_vision"
         ],
+        "PROS": [
+          "binance_vision"
+        ],
         "XMR": [
           "binance_vision"
         ]
@@ -214,7 +217,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 118.8
+    "elapsed_s": 133.9
   },
   "results": [],
   "errors": []
