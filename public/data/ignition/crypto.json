@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-19T20:32:22+00:00",
+  "generated_at": "2026-12-20T00:02:00+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
   "report_only": true,
   "regime": {
-    "btc_close": 45741.63,
-    "btc_sma200": 69054.62,
+    "btc_close": 47076.66,
+    "btc_sma200": 68956.2,
     "btc_above_200": false,
-    "btc_vs_200_pct": -33.8,
-    "as_of": "2026-12-18"
+    "btc_vs_200_pct": -31.7,
+    "as_of": "2026-12-19"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -49,10 +49,10 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 168,
-    "screened": 137,
+    "downloaded": 170,
+    "screened": 138,
     "skipped": {
-      "short history": 25,
+      "short history": 26,
       "stale frame": 6
     },
     "counts": {
@@ -64,17 +64,20 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-18",
-      "raw_last": "2026-12-19",
-      "expected_completed": "2026-12-18",
-      "lagging": 0,
-      "screened": 162,
+      "completed_last": "2026-12-19",
+      "raw_last": "2026-12-20",
+      "expected_completed": "2026-12-19",
+      "lagging": 32,
+      "screened": 164,
       "completed_dist": {
-        "2026-12-18": 162,
+        "2026-12-19": 132,
+        "2026-12-18": 32,
         "2026-12-13": 6
       },
       "raw_dist": {
-        "2026-12-19": 162,
+        "2026-12-20": 145,
+        "2026-12-19": 8,
+        "2026-12-18": 11,
         "2026-12-13": 6
       },
       "rows_lagging": 0
@@ -82,8 +85,8 @@
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 109,
-        "yahoo": 33,
+        "binance_vision": 112,
+        "yahoo": 32,
         "coinbase": 20
       },
       "dead": {
@@ -141,7 +144,6 @@
         "PC0000015",
         "PC0000023",
         "PC0000033",
-        "PC0000049",
         "PC0000077",
         "PC0000085",
         "PC0000097",
@@ -151,11 +153,15 @@
         "QRL",
         "RAIN",
         "RLB",
-        "SHFL"
+        "SHFL",
+        "SN51"
       ],
-      "yahoo_fallback": 33,
+      "yahoo_fallback": 32,
       "identity_rejected": {
         "BR": [
+          "yahoo"
+        ],
+        "BTT": [
           "yahoo"
         ],
         "LIT": [
@@ -183,9 +189,6 @@
         ]
       },
       "precision_rejected": {
-        "BTT": [
-          "yahoo"
-        ],
         "HTX": [
           "yahoo"
         ]
@@ -203,9 +206,9 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 162,
+      "fresh": 164,
       "reused": 6,
-      "merged": 168,
+      "merged": 170,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 2
@@ -214,7 +217,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 130.5
+    "elapsed_s": 135.3
   },
   "results": [],
   "errors": []
