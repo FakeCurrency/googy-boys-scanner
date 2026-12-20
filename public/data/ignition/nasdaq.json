@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-19T00:50:57+00:00",
+  "generated_at": "2026-12-20T10:28:11+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-18",
@@ -52,9 +52,9 @@
   "summary": {
     "universe": 1407,
     "downloaded": 1407,
-    "screened": 1313,
+    "screened": 1312,
     "skipped": {
-      "short history": 93,
+      "short history": 94,
       "stale frame": 1
     },
     "counts": {
@@ -69,16 +69,14 @@
       "completed_last": "2026-12-18",
       "raw_last": "2026-12-18",
       "expected_completed": "2026-12-18",
-      "lagging": 4,
+      "lagging": 0,
       "screened": 1406,
       "completed_dist": {
-        "2026-12-18": 1402,
-        "2026-12-17": 4,
+        "2026-12-18": 1406,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-18": 1402,
-        "2026-12-17": 4,
+        "2026-12-18": 1406,
         "2026-11-20": 1
       },
       "rows_lagging": 0
@@ -112,7 +110,7 @@
       "rows": 4,
       "have": 4
     },
-    "elapsed_s": 184.3
+    "elapsed_s": 156.4
   },
   "results": [
     {
@@ -188,7 +186,7 @@
       "price": 5.80999994,
       "mcap": 2590391040.0,
       "mcap_asof": "2026-12-19",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "ALGN",
@@ -214,9 +212,9 @@
       "provisional": false,
       "last_bar": "2026-12-18",
       "price": 144.47999573,
-      "mcap": 10075419648.0,
-      "mcap_asof": "2026-12-15",
-      "mcap_src": "previous"
+      "mcap": 10183969792.0,
+      "mcap_asof": "2026-12-20",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "INMD",
@@ -226,7 +224,7 @@
       "state": "COILED",
       "coil": {
         "ribbon_pct": 14.5,
-        "atr_pctl": 13.5,
+        "atr_pctl": 13.7,
         "vol_pctl": 10.3,
         "drawdown_pct": 54.6,
         "coiled": false,
@@ -242,9 +240,9 @@
       "provisional": false,
       "last_bar": "2026-12-18",
       "price": 12.18000031,
-      "mcap": 700312576.0,
-      "mcap_asof": "2026-12-15",
-      "mcap_src": "previous"
+      "mcap": 700888064.0,
+      "mcap_asof": "2026-12-20",
+      "mcap_src": "yahoo"
     }
   ],
   "errors": []
