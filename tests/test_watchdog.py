@@ -750,7 +750,8 @@ def test_the_kill_switch_workflow_raises_from_a_separate_job():
 #
 # GitHub ran the kill switch's half-hourly cron about 3 times a day, and that
 # workflow is the only one that can turn a CRITICAL finding into a failure
-# email. Every finished scan wakes it now, 30 to 45 times a day.
+# email. Every finished scan wakes it now, about 45 on a weekday and 30 at a
+# weekend.
 
 def _workflow(name: str) -> dict:
     import yaml
