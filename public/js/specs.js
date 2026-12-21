@@ -51,8 +51,11 @@
     const chips = [
       fund ? `<span class="rbadge fundwarn" title="REIT / ETF / LIC / managed fund">⚠ FUND / REIT</span>` : "",
       ci ? PM.confluenceChipHTML(ci, "SPECS") : "",
-      `<span class="rbadge wk" title="Volume vs 20-day average on the breakout">⚡ ${PM.esc(String(r.spike_ratio))}× volume</span>`,
+      `<span class="rbadge wk" title="Volume vs its 20-day average${r.spike_date ? `, on ${PM.esc(PM.fmtDay(r.spike_date))}` : ""}">⚡ ${PM.esc(String(r.spike_ratio))}× volume</span>`,
       r.low_rr ? `<span class="chip warn">LOW R:R</span>` : "",
+      // a name Yahoo dropped is screened off its last good bars (spec_run.py)
+      r.last_bar < (state.data && state.data.last_closed_bar)
+        ? `<span class="chip warn" title="Yahoo had no newer price for this one: its price and levels are from ${PM.esc(PM.fmtDay(r.last_bar))}">AS OF ${PM.esc(PM.fmtDay(r.last_bar).toUpperCase())}</span>` : "",
     ].filter(Boolean);
     const detailChips = (r.chips || []).map((c) => `<span class="chip">${PM.esc(c)}</span>`).join("");
     return `<div class="row-wrap sp-row" data-idx="${idx}" style="--grade-color:${gc};--row-i:${Math.min(idx, 12)}">

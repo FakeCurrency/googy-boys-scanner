@@ -81,7 +81,7 @@ its closing scan). Each completed morning_plays run also wakes `momentum.yml`.
 | `ignition.yml` | `14 0` UTC + backstops `14 1,2` + intraday `44 5,11,17,21` + Sunday `37 3` replay; push `.github/ignition-kick` | IGNITION crypto screen + mini charts (+ replay) |
 | `ignition_asx.yml` | `24 6` UTC Mon–Fri + backstops `24 7,9` + intraday `54 0,2,4` + Sunday `17 2` replay; push `.github/ignition-asx-kick` | IGNITION ASX |
 | `ignition_nasdaq.yml` | `34 21` UTC Mon–Fri + backstops `34 22,23` + intraday `54 14,16,18` + Sunday `47 4` replay; push `.github/ignition-nasdaq-kick` | IGNITION NASDAQ |
-| `momentum.yml` | `30 6`, `30 21` Mon–Fri, `30 0` daily, `41 */3` backstop; after every morning_plays run | MOMENTUM: screens the newest market due |
+| `momentum.yml` | `30 6`, `30 21` Mon–Fri, `20 8` daily, `41 */3` backstop; after every morning_plays run | MOMENTUM: screens the newest market due |
 | `morning_plays.yml` | dispatched by the cron-job.org ladders; backstop crons `58 5,6`, `50 7,8` (ASX) and `50 21,22` (US), Mon–Fri | the HIGH CONVICTION digest to Discord |
 | `alert_returns.yml` | `20 22` UTC + `50 23` backstop | the edge pipeline: forward returns, rosters, book stress, report, `edge_summary.json` |
 | `evidence_brief.yml` | `0 21` UTC | read-only evidence brief into the run's step summary |
@@ -114,7 +114,7 @@ through `/api/heartbeat` that dispatches `scan.yml`.
 | Kill switch + watchdog | GitHub `kill_switch.yml` `15,45` | none (crypto_bot also runs the watchdog) | none: the watchdog does not watch `kill_switch.yml`'s own runs (dropped 2026-10-14 — GitHub runs it every 4-7h, so it alarmed on nearly every run) |
 | Morning plays — ASX slot | cron-job.org **8424425** ladder (06:15–10:45 UTC) | GitHub `58 5,6`, `50 7,8` | no ASX post in the Discord channel by ~17:30 Melbourne; morning_plays runs that say "not post-close yet" (normal before the closing scan lands) |
 | Morning plays — US slot | cron-job.org **8424432** ladder (20:15–23:45 UTC) | GitHub `50 21,22` | no NASDAQ + Crypto post by the Melbourne morning |
-| Momentum | each completed morning_plays run (so the ladders) + GitHub `30 6`, `30 21`, `30 0` | GitHub `41 */3` | the Momentum page's stale dot (30 weekday hours stocks / 30 h crypto); no watchdog entry by decision |
+| Momentum | each completed morning_plays run (so the ladders) + GitHub `30 6`, `30 21`, `20 8` | GitHub `41 */3` | the Momentum page's stale dot (30 weekday hours stocks / 30 h crypto); no watchdog entry by decision |
 | Ignition crypto | GitHub `14 0` UTC | `14 1,2` (skip once today's file is on the branch) | the ⚡ pill shows STALE (run over 26h, or the newest bar older than UTC-yesterday after 06:00 UTC) |
 | Ignition ASX | GitHub `24 6` UTC Mon–Fri | `24 7,9` (`scripts/ignition_due.py asx`, also re-runs on a lagging tape) | STALE after 50 weekday hours, or more than half the names behind the last close |
 | Ignition NASDAQ | GitHub `34 21` UTC Mon–Fri | `34 22,23` (`ignition_due.py nasdaq`) | as for the ASX |

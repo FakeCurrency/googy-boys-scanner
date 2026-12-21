@@ -1,10 +1,7 @@
 """Pine-compatible MACD.
 
-THE REPO HAS NONE. A case-insensitive search for "macd" across `scanner/`,
-`phasemap/`, `scripts/`, `public/js/`, `test/` and `tests/` returns nothing, so
-this is not a duplicate of an existing helper -- it is the first one, and it
-lives inside the lens rather than in `scanner/indicators.py` so that deleting
-the lens takes it with it.
+It lives inside the lens rather than in `scanner/indicators.py` so that
+deleting the lens takes it with it.
 
 12/26/9 on `close`, EMA-based end to end with Pine's SMA seeding, returned in
 Pine's own order (macd, signal, hist) with `hist = macd - signal`. Note the

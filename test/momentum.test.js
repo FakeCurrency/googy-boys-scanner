@@ -1129,6 +1129,22 @@ ok(/src=momentum/.test(MOM), "the row asks for the momentum chart");
   }
   ok(/const cov = coverage\(s\)/.test(MOM) && /\.\.\.\(cov\.line \? \[cov\.line\] : \[\]\)/.test(MOM),
      "renderHead puts the coverage line into the header");
+  // 21 Dec 2026: 100 of the 404 ASX names that passed the price and turnover
+  // gates were refused for an old bar, and the header only said "gated".
+  {
+    const els = {};
+    const head = (summary) => {
+      new Function("state", "$", "PM", "fmtMelb", "staleOf",
+        /const grp = .*;/.exec(MOM)[0] + "\n" + slice("coverage") + "\nreturn (" + slice("renderHead") + ");")(
+        { market: "asx", data: { mode: "A", results: [], summary } },
+        (id) => (els[id] = els[id] || {}), { fmtDay: String }, String, () => null)();
+      return els["mo-sub"].textContent;
+    };
+    ok(/ · 1,546 gated \(100 for an old price\)$/.test(head({ scanned: 304, skipped_gates: 1546, stale_frames: 100 })),
+       "the header counts the names an old price kept out: " + els["mo-sub"].textContent);
+    ok(/ · 1,446 gated$/.test(head({ scanned: 304, skipped_gates: 1446, stale_frames: 0 })),
+       "and says nothing of it when there are none");
+  }
   ok(/cov\.partial \? "deck-dot is-partial warn"/.test(MOM), "a partial file turns the dot amber");
   ok(/"deck-dot is-stale warn"/.test(MOM),
      "no data turns the dot amber too (is-stale has no CSS; it was green)");
@@ -1592,7 +1608,10 @@ ok(/src=momentum/.test(MOM), "the row asks for the momentum chart");
   ok(!/no edge/.test(rowHTML(r({ direction: "bull", rule_a_direction: "bull" }))), "a bull row does not");
 
   // #174: a row screened on an older bar than the file's newest says so.
-  ok(/as of 2026-10-12/.test(rowHTML(r({ last_bar: "2026-10-12 00:00:00" }))), "an older bar is chipped");
+  const older = rowHTML(r({ last_bar: "2026-10-09 00:00:00" }));
+  ok(/as of 2026-10-09/.test(older), "an older bar is chipped");
+  ok(/2026-10-09 bar[^"]*runs to 2026-10-13/.test(older) && !/a session older/.test(older),
+     "and its title gives both dates: it can be two or three sessions back, not one");
   ok(!/as of/.test(rowHTML(r())), "a row on the file's newest bar is not");
 
   // #174: the dot turns amber when the FILE is stale, by the market's calendar.

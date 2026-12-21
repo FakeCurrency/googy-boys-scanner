@@ -175,7 +175,8 @@ def test_the_crons_ALONE_still_deliver_every_market_IN_BOTH_HALVES_OF_THE_DST_YE
     else:
         tz = utc
         close = dt.datetime.combine(probe, dt.time(0), tzinfo=utc)
-    owed = due.due_point(market, close + dt.timedelta(hours=1))
+    # nine hours on, every market owes that close: crypto is the last, at 08:00Z
+    owed = due.due_point(market, close + dt.timedelta(hours=9))
     assert owed.astimezone(tz).date() == probe
     stamps = {m: owed + dt.timedelta(days=3) for m in ("asx", "nasdaq", "crypto")}
     stamps[market] = due.due_point(market, owed - dt.timedelta(minutes=1))
@@ -197,12 +198,12 @@ def test_the_crons_ALONE_still_deliver_every_market_IN_BOTH_HALVES_OF_THE_DST_YE
         f"became due at {owed:%H:%MZ}")
 
 
-def test_the_three_original_crons_are_kept():
-    """Editing a workflow re-registers its schedules, and the original times
-    are still the first instant each market is due in the winter half of the
-    year. They stay; the backstop is added, not substituted."""
+def test_every_market_keeps_its_own_cron_beside_the_backstop():
+    """The two stock crons are still the first instant each market is due in the
+    winter half of the year; crypto's follows its 08:00 UTC. They stay: the
+    backstop is added, not substituted."""
     crons = [c["cron"] for c in ON["schedule"]]
-    for cron in ("30 6 * * 1-5", "30 21 * * 1-5", "30 0 * * *"):
+    for cron in ("30 6 * * 1-5", "30 21 * * 1-5", "20 8 * * *"):
         assert crons.count(cron) == 1, crons
     assert any(c.split()[1].startswith("*/") for c in crons), "the backstop went"
 

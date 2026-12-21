@@ -49,10 +49,10 @@ FIRST_SCAN_LATE_MIN = 30   # first scan of a session this long after its ping = 
 GAP_FLAG_MIN = 80          # hourly pings: a gap longer than this inside a session is a miss
 CRYPTO_GAP_FLAG_MIN = 120  # crypto pings hourly at :22; one ~100 min gap is normal
 MOMENTUM_OWE = {"asx": ((16, 40), SYD), "nasdaq": ((16, 30), NY)}  # the bar-final (momentum BAR_FINAL)
-MOMENTUM_CRYPTO_DUE_UTC = (0, 30)  # crypto: daily, UTC
+MOMENTUM_CRYPTO_DUE_UTC = (8, 0)  # crypto: daily, UTC
 MOMENTUM_FLAG_H = 3
-# Sunday and Monday (UTC) crypto Momentum rides GitHub's crons only (the digest
-# ladder that also wakes it runs Mon-Fri UTC); it has landed 5-6 h late every time.
+# Saturday and Sunday (UTC) crypto Momentum rides GitHub's crons only (the digest
+# ladder that also wakes it runs Mon-Fri UTC); on those days it lands hours late.
 MOMENTUM_CRYPTO_WEEKEND_FLAG_H = 7
 IGNITION_BAR_FINAL = {"asx": ((16, 40), SYD), "nasdaq": ((16, 30), NY)}  # crypto: UTC daily bar
 IGNITION_FLAG_H = 10       # its GitHub crons land late; past this the screen is missing
@@ -294,11 +294,11 @@ def lenses(now: dt.datetime) -> None:
               f"{(d.get('summary') or {}).get('hits')} hits - {state}")
         if g < owe:
             late = (now - owe).total_seconds() / 3600
-            weekend = m == "crypto" and owe.astimezone(UTC).weekday() in (6, 0)
+            weekend = m == "crypto" and owe.astimezone(UTC).weekday() in (5, 6)
             limit = MOMENTUM_CRYPTO_WEEKEND_FLAG_H if weekend else MOMENTUM_FLAG_H
             (FLAGS if late > limit else WAITING).append(
                 f"momentum {m} owed since {mel(owe)} ({late:.1f} h)" + ("" if late > limit else (
-                    " - on Sundays and Mondays it usually lands 5 to 6 h late" if weekend
+                    " - on Saturdays and Sundays it can land hours late" if weekend
                     else " - normally lands within ~1 h")))
     ic = load("public/data/ignition/crypto.json")
     if not ic:

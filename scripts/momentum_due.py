@@ -22,8 +22,8 @@ bar that is still moving (run.completed_bars drops it, so a stray manual run
 screens yesterday's bars, but the published file would then owe today's close
 all over again). If a whole window is missed the market waits for the next
 close; the page's own "generated" stamp says how old the file is. Crypto is
-due from 00:30 UTC daily; the screen drops the candle that opened at 00:00, so
-it reads yesterday's completed bar.
+due from 08:00 UTC daily, when Yahoo has the day that closed at 00:00; the
+screen drops the candle that opened then, so it reads yesterday's completed bar.
 
 ONE market per run, the one whose due instant is NEWEST. Newest-first means a
 market that keeps failing (it stays due, because a failure leaves its

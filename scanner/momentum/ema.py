@@ -24,11 +24,11 @@ self-contained package is one that can be deleted in one commit.
 #   cfg.mode == 2   -> cfg.mode != "A"     (B and C both screen the union; C is
 #                                           a post-filter on the same
 #                                           computation, not a third screen)
+# "KNOWN LIMITS" in a body is section 6.9 of
+# tradingview/scanner-spec/VIVEK_5.0_SCANNER_SPEC.md.
 """
 
 from __future__ import annotations
-
-import math
 
 from typing import Any, Optional
 
@@ -36,7 +36,6 @@ import numpy as np
 import pandas as pd
 
 from . import config
-from .config import MomentumConfig  # noqa: F401  (re-exported for the ports)
 
 __all__ = [
     "wilder_rma", "sma_pine", "ema_pine", "ma_pine", "rsi_wilder",

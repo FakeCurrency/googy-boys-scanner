@@ -900,7 +900,7 @@
     items.push(["vs random timing", fmtR(vs.diff_r),
       hasCI ? "(90% CI " + fmtCI(vs.diff_ci90) + ", P(no edge) " + fmtP(vs.p_diff_le_0) + ")" : "",
       "THE DECISION NUMBER: " + (sc.decision_statistic ||
-        "the primary's expectancy minus the random-timing baseline's, on the same coins") +
+        "the primary's expectancy minus the random-timing baseline's, on the same names") +
         ". Primary n " + fmtN(vs.n_primary) + " vs baseline n " + fmtN(vs.n_baseline) +
         ". Beating random timing, not beating zero, is the bar on a survivor-biased list.",
       "ig-ev-dec"]);

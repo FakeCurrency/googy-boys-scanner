@@ -266,9 +266,7 @@ def test_no_live_consumer_outcome_changes(monkeypatch):
 
     Runs the REAL `spec.evaluate` (the one live RSI consumer since the dead
     `reversal.evaluate` was deleted, REFINE200 #119) twice — once against the
-    shipped `rsi`, once against the pre-#71 one — and compares every derived
-    field. The raw `rsi`/`rsi_ma` readings are excluded because they are the
-    thing that changed.
+    shipped `rsi`, once against the pre-#71 one — and compares every field.
     """
     frames = [_spec_breakout(s) for s in range(12)]
     frames += [_walk(400, seed=s, drift=d)
@@ -283,8 +281,7 @@ def test_no_live_consumer_outcome_changes(monkeypatch):
         if new is None:
             continue
         compared += 1
-        derived = {k: v for k, v in new.items() if k not in ("rsi", "rsi_ma")}
-        assert derived == {k: v for k, v in old.items() if k not in ("rsi", "rsi_ma")}
+        assert new == old
     assert compared >= 8, "the frames must reach the RSI chip or this proves nothing"
 
 

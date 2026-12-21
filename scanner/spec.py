@@ -7,9 +7,9 @@ ignites* rather than after.
 
 Volume spike + base + breakout are mandatory; the grade reflects how strong the
 spike/breakout are. Uses the user's own indicators (SMA 9/26/43/200, RSI 14,
-Vol 20). The trade-level and detail builders were inherited from the retired
-Reversals scanner; they moved in here when that module was deleted as dead code
-(2026-10-14, REFINE200 #119), byte-for-byte in behaviour.
+Vol 20). The trade levels were inherited from the retired Reversals scanner;
+they moved in here when that module was deleted as dead code (2026-10-14,
+REFINE200 #119), byte-for-byte in behaviour.
 """
 
 import numpy as np
@@ -17,9 +17,7 @@ import pandas as pd
 
 from . import config
 from .grading import grade_from_points
-from .indicators import pivot_highs, pivot_lows, rsi, sma, supertrend
-
-CHIP_ORDER = ["volume", "breakout", "reclaim", "base", "rsi"]
+from .indicators import pivot_highs, rsi, sma
 
 
 def evaluate(df: pd.DataFrame, max_price: float | None = None) -> dict | None:
@@ -39,13 +37,11 @@ def evaluate(df: pd.DataFrame, max_price: float | None = None) -> dict | None:
         return None
 
     # ---- volume spike (the defining feature) -----------------------------
-    vol_l = float(vol.iloc[-1])
     vol20 = float(vol.iloc[-config.SPEC_VOL_LOOKBACK - 1:-1].mean())
-    vol5 = float(vol.iloc[-5:].mean())
-    vol_recent_max = float(vol.iloc[-config.SPEC_VOL_RECENT:].max())
+    recent = vol.iloc[-config.SPEC_VOL_RECENT:]
     if vol20 <= 0:
         return None
-    spike_ratio = vol_recent_max / vol20
+    spike_ratio = float(recent.max()) / vol20
     if spike_ratio < config.SPEC_VOL_SPIKE:          # MANDATORY
         return None
 
@@ -73,13 +69,8 @@ def evaluate(df: pd.DataFrame, max_price: float | None = None) -> dict | None:
 
     new_high_long = bool(c >= float(high.iloc[-config.SPEC_NEWHIGH_LONG:-b].max()) * config.SPEC_BREAKOUT_TOL)
 
-    # ---- fresh 9-over-26 reclaim (bonus) ---------------------------------
-    above = (s9 > s26).to_numpy()
-    recent_cross = False
-    if above[-1]:
-        win = above[-config.SPEC_CROSS_LOOKBACK - 1:]
-        recent_cross = any(win[k] and not win[k - 1] for k in range(1, len(win)))
-    reclaim = bool(above[-1] and (recent_cross or s9l > s26l))
+    # ---- 9-SMA above the 26 (bonus) --------------------------------------
+    reclaim = s9l > s26l
 
     # ---- RSI turning up, not exhausted ----------------------------------
     rsi_ = rsi(close, config.SPEC_RSI_PERIOD)
@@ -90,17 +81,13 @@ def evaluate(df: pd.DataFrame, max_price: float | None = None) -> dict | None:
     rsi_sig = bool(rsil > rsimal and rsi_up and lo <= rsil <= hi)
 
     return {
-        "close": c, "ok": True,
+        "close": c,
         "sma": {9: s9l, 26: s26l, 43: s43l, 200: s200l},
-        "rsi": rsil, "rsi_ma": rsimal, "rsi_up": rsi_up,
-        "vol": vol_l, "vol20": vol20, "vol5": vol5,
-        "spike_ratio": spike_ratio,
-        "off_high": off_high, "base_high": base_high, "below200": below200,
-        "new_high_long": new_high_long,
-        # keys the shared detail/chip helpers read:
-        "reclaim": reclaim, "base": True, "volume": True,
-        "breakout": breakout, "rsi_sig": rsi_sig,
-        "cross_up": s9l > s26l,
+        "spike_ratio": spike_ratio, "off_high": off_high,
+        # Bars back from the last one to the spike, the newest if two tie. It
+        # is an earlier day three times in four, so the words give its date.
+        "spike_ago": int(recent.iloc[::-1].argmax()),
+        "new_high_long": new_high_long, "reclaim": reclaim, "rsi_sig": rsi_sig,
     }
 
 
@@ -108,8 +95,8 @@ def score_and_grade(sig: dict) -> tuple[int, str | None, list[str]]:
     """Grade reflects how *strong* the spike + breakout are (max = SPEC_SCORE_MAX).
 
     volume   up to 4   (3x→2, 5x→+1, 8x→+1)
-    breakout up to 3   (broke the base→2, also a fresh 3-month high→+1)
-    reclaim       2    (fresh 9-over-26 reclaim, momentum confirmed)
+    breakout up to 3   (broke the base→2, also at its 3-month high→+1)
+    reclaim       2    (the 9-SMA is above the 26)
     base     up to 1   (deep base ≥60% off the high)
     rsi           1    (RSI turning up through its line)
     """
@@ -156,9 +143,9 @@ def build_chips(fired: list[str], sig: dict) -> list[str]:
         if key == "volume":
             chips.append(f"VOLUME {sig['spike_ratio']:.1f}× SPIKE")
         elif key == "breakout":
-            chips.append("NEW 3-MONTH HIGH" if sig["new_high_long"] else "BASE BREAKOUT")
+            chips.append("3-MONTH HIGH" if sig["new_high_long"] else "BASE BREAKOUT")
         elif key == "reclaim":
-            chips.append("9 › 26 RECLAIM")
+            chips.append("9-SMA ABOVE 26")
         elif key == "base":
             chips.append(f"DEEP BASE -{sig['off_high'] * 100:.0f}% OFF HIGH")
         elif key == "rsi":
@@ -179,76 +166,27 @@ def compute_levels(df: pd.DataFrame, sig: dict) -> dict:
     piv = pivot_highs(df.iloc[-config.RESIST_LOOKBACK:], config.PIVOT_WINDOW)
     above = piv[piv > close * 1.10]
     if len(above) > 0:
-        target, basis = float(above.min()), "resistance"
+        target = float(above.min())
     else:
         target = entry + 3 * risk if risk > 0 else close * 1.3
-        basis = "measured"
 
     rr = (target - entry) / risk if risk > 0 else 0.0
-    trail = float(supertrend(df, config.ATR_PERIOD, config.SUPERTREND_MULT).iloc[-1])
     return {"entry": round(entry, 8), "stop": round(stop, 8), "target": round(target, 8),
-            "rr": round(rr, 2), "trail": round(trail, 8), "target_basis": basis}
+            "rr": round(rr, 2)}
 
 
-def _pct(level: float, close: float) -> float:
-    """How far `level` sits from price (negative = below price)."""
-    return round((level - close) / close * 100, 1) if close else 0.0
-
-
-def _structure(df: pd.DataFrame) -> dict:
-    highs = pivot_highs(df.iloc[-config.RESIST_LOOKBACK:], config.PIVOT_WINDOW)
-    lows = pivot_lows(df.iloc[-config.RESIST_LOOKBACK:], config.PIVOT_WINDOW)
-    sh = [round(float(v), 8) for v in highs.iloc[-3:].tolist()]
-    sl = [round(float(v), 8) for v in lows.iloc[-3:].tolist()]
-
-    up = len(sh) >= 2 and sh[-1] > sh[0] and len(sl) >= 2 and sl[-1] > sl[0]
-    down = len(sh) >= 2 and sh[-1] < sh[0] and len(sl) >= 2 and sl[-1] < sl[0]
-    trend = "HH/HL — Uptrend" if up else "LH/LL — Downtrend" if down else "Mixed / consolidating"
-    return {"trend": trend, "swing_highs": sh, "swing_lows": sl}
-
-
-def build_detail(df: pd.DataFrame, sig: dict, lv: dict) -> dict:
-    close = sig["close"]
-    s = sig["sma"]
-    ratio = sig["vol5"] / sig["vol20"] if sig["vol20"] else 0.0
-    swing_low = float(df["Low"].iloc[-config.SPEC_STOP_LOOKBACK:].min())
-    return {
-        "setup_type": "spec",
-        "sma9": round(s[9], 8), "sma9_pct": _pct(s[9], close),
-        "sma26": round(s[26], 8), "sma26_pct": _pct(s[26], close),
-        "sma43": round(s[43], 8), "sma43_pct": _pct(s[43], close),
-        "sma200": round(s[200], 8), "sma200_pct": _pct(s[200], close),
-        "cross_up": sig["cross_up"],
-        "rsi": round(sig["rsi"], 1), "rsi_ma": round(sig["rsi_ma"], 1), "rsi_up": sig["rsi_up"],
-        "volume_ratio": round(ratio, 1), "volume_today": int(sig["vol"]),
-        "volume_avg": int(sig["vol20"]), "volume_surge": sig["volume"],
-        "off_high_pct": round(sig["off_high"] * 100, 1),
-        "base_high": round(sig["base_high"], 8), "base_high_pct": _pct(sig["base_high"], close),
-        "broken": sig["breakout"],
-        "swing_low": round(swing_low, 8), "swing_low_pct": _pct(swing_low, close),
-        "trailing_stop": lv["trail"], "trailing_label": "SuperTrend 3× ATR",
-        "trailing_pct": _pct(lv["trail"], close),
-        "structure": _structure(df),
-        "risk_pct": round((lv["entry"] - lv["stop"]) / lv["entry"] * 100, 1) if lv["entry"] else 0.0,
-        "spike_ratio": round(sig["spike_ratio"], 1),
-        "new_high_long": sig["new_high_long"],
-    }
-
-
-def spec_narrative(symbol: str, sig: dict, lv: dict, detail: dict, cur: str = "$") -> str:
-    p = [f"{symbol} just fired a speculative volume-spike breakout — volume hit "
-         f"{sig['spike_ratio']:.1f}× its 20-day average as price broke out of its base."]
+def spec_narrative(symbol: str, sig: dict, lv: dict, spike_day: str, cur: str) -> str:
+    p = [f"{symbol} broke out of its base on a volume spike: {sig['spike_ratio']:.1f}× "
+         f"its 20-day average on {spike_day}."]
     if sig["off_high"] >= config.SPEC_OFF_HIGH:
         p.append(f"It's coming off a base {sig['off_high'] * 100:.0f}% below the 1-year high, "
                  "so there's room to run.")
     if sig["new_high_long"]:
-        p.append("The breakout cleared a fresh 3-month high.")
+        p.append("Price is at or above its previous 3-month high.")
     if sig["reclaim"]:
-        p.append("The 9-SMA has reclaimed the 26 — short-term momentum is up.")
+        p.append("The 9-SMA is above the 26 — short-term momentum is up.")
     if sig["rsi_sig"]:
         p.append("RSI has turned up through its signal line.")
-    p.append("These are high-risk speculative names — they move fast both ways, so "
-             "size small and respect the stop.")
     p.append(f"Trade idea: entry {cur}{lv['entry']:.4f}, stop {cur}{lv['stop']:.4f}, "
              f"target {cur}{lv['target']:.4f} ({lv['rr']:.2f}:1) — then trail it.")
     return " ".join(p)

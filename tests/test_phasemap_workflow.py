@@ -75,6 +75,19 @@ def test_the_gates_read_every_markets_outcome(name):
         assert env[key] == f"${{{{ steps.scan.outputs.rc_{m} }}}}"
 
 
+def test_specs_gets_its_last_good_frames_back_before_it_runs():
+    """A name Yahoo throttles out of the night is screened off its last good
+    bars (scanner/spec_run.py), which only works when an earlier night's frames
+    are restored first, from a chain of their own."""
+    steps = _steps()
+    cache = steps["Restore Specs frame cache"]["with"]
+    assert cache["path"] == ".cache/frames"
+    assert cache["key"] == "specs-frames-${{ github.run_id }}"
+    assert cache["restore-keys"].strip() == "specs-frames-"
+    names = list(steps)
+    assert names.index("Restore Specs frame cache") < names.index("Run Specs scan")
+
+
 # ── the commit step's per-market gate, executed ────────────────────────────
 
 def _gate_block():

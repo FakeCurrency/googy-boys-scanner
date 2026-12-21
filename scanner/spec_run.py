@@ -19,6 +19,13 @@ the universe writes nothing -- not the spec file, not a single chart prune --
 and the CLI exits 3, which phasemap.yml's Specs step reports as a failure
 (the files on the site are last night's) and its must-change gate skips.
 
+A NAME YAHOO DROPPED IS SCREENED OFF ITS LAST GOOD BARS (2026-12-22). A
+throttled night can clear that floor and still lack four ASX names in ten, and
+a name that missed one used to vanish from the list and come back the night
+after. The frame cache (data.merge_with_cache) fills those in while their last
+bar is at most SPEC_MAX_DATA_AGE_DAYS old, and a row priced off an older close
+than the rest of the list carries an AS OF chip.
+
 EXIT CODES
     0  every requested market published
     3  at least one market had no (or too little) data; its last file stands
@@ -33,8 +40,6 @@ import os
 import pickle
 import sys
 import zoneinfo
-
-import pandas as pd
 
 from . import config, data, output, scanerrors, spec, universe
 
@@ -57,8 +62,8 @@ def build_row(sym: str, info: dict, df, cur: str) -> dict | None:
     if not lv or lv.get("rr", 0) <= 0:
         return None
     grade = spec.published_grade(grade, lv["rr"])
-    detail = spec.build_detail(df, sig, lv)
     chips = spec.build_chips(fired, sig)
+    spike_date = str(df["Date"].iloc[-1 - sig["spike_ago"]])[:10]
     return {
         "symbol": sym,
         "name": info.get("name", sym),
@@ -73,12 +78,19 @@ def build_row(sym: str, info: dict, df, cur: str) -> dict | None:
         "stop": lv["stop"],
         "target": lv["target"],
         "rr": lv["rr"],
-        "low_rr": lv["rr"] < getattr(config, "LOW_RR_THRESHOLD", 1.5),
+        "low_rr": lv["rr"] < config.LOW_RR_THRESHOLD,
         "spike_ratio": round(sig["spike_ratio"], 1),
+        "spike_date": spike_date,
+        "last_bar": str(df["Date"].iloc[-1])[:10],
         "off_high_pct": round(sig["off_high"] * 100, 1),
-        "detail": detail,
-        "analysis": spec.spec_narrative(sym, sig, lv, detail, cur),
+        "analysis": spec.spec_narrative(sym, sig, lv, _day(spike_date), cur),
     }
+
+
+def _day(iso: str) -> str:
+    """'2026-12-16' -> '16 Dec' (no %-d: Windows has none)."""
+    d = datetime.date.fromisoformat(iso)
+    return f"{d.day} {d:%b}"
 
 
 def _with_date_column(df):
@@ -116,45 +128,39 @@ def write_chart_json(market_key: str, sym: str, df) -> None:
                       ensure_ascii=False, newline=True)
 
 
+def _bar_final(market_key: str) -> tuple:
+    """(zone, the local (hour, minute) its daily bar is final in the free feed),
+    from config.BAR_FINAL: ASX 16:40 Sydney, NASDAQ 16:30 New York."""
+    zone, hh, mm = config.BAR_FINAL[market_key]
+    return zone, (hh, mm)
+
+
 def bar_is_forming(market_key: str, last_idx, now: datetime.datetime) -> bool:
-    """Is a frame's last daily bar still FORMING at `now`, in the market's own
-    calendar? A bar dated after the local date is forming by definition; one
-    dated today is forming until the market's bar is final in the free feed
-    (config.DAILY_BAR_FINAL: ASX 16:40 Sydney, NASDAQ 16:30 New York), or
-    until its session close for a market with no bar-final entry. The nightly
-    is timed after every close, but a late or manual run used to screen a
-    half-day NASDAQ bar as complete (REFINE200 #180)."""
-    tz = zoneinfo.ZoneInfo(getattr(config.MARKETS.get(market_key), "timezone", "UTC") or "UTC")
-    try:
-        last = pd.Timestamp(last_idx).date()
-    except Exception:
-        return False
-    local = now.astimezone(tz)
-    if last != local.date():
-        return last > local.date()
-    final = config.DAILY_BAR_FINAL.get(market_key)
-    if final is not None:
-        return (local.hour * 60 + local.minute) < (final[1] * 60 + final[2])
-    sess = config.VIVEK_JOURNAL_SESSION.get(market_key)
-    if not sess:
-        return True
-    return (local.hour * 60 + local.minute) < (sess[2] * 60 + sess[3])
+    """Is a daily bar dated `last_idx` still FORMING at `now`, in the market's own
+    calendar? The nightly is timed after every close, but a late or manual run
+    used to screen a half-day NASDAQ bar as complete (REFINE200 #180)."""
+    return data.bar_is_forming(last_idx, now, *_bar_final(market_key))
 
 
-def _usable(market_key: str, frames: dict, now: datetime.datetime) -> tuple:
-    """({yf: completed, fresh-enough frame}, forming bars dropped, stale frames
-    skipped). A frame past SPEC_MAX_DATA_AGE_DAYS is not screened at all; one
-    whose last bar is still forming loses that bar."""
-    tz = getattr(config.MARKETS.get(market_key), "timezone", None)
-    out, forming, stale = {}, 0, 0
+def _completed(market_key: str, frames: dict, now: datetime.datetime) -> tuple:
+    """({yf: frame without its forming bars}, how many frames had one)."""
+    out, forming = {}, 0
     for yf_sym, df in frames.items():
         if df is None or df.empty:
             continue
-        if bar_is_forming(market_key, df.index[-1], now):
-            df = df.iloc[:-1]
-            forming += 1
-            if df.empty:
-                continue
+        done = data.completed_bars(df, now, *_bar_final(market_key))
+        forming += len(done) < len(df)
+        if len(done):
+            out[yf_sym] = done
+    return out, forming
+
+
+def _fresh_enough(market_key: str, frames: dict) -> tuple:
+    """({yf: frame}, how many were skipped): a frame past SPEC_MAX_DATA_AGE_DAYS
+    is not screened at all."""
+    tz = getattr(config.MARKETS.get(market_key), "timezone", None)
+    out, stale = {}, 0
+    for yf_sym, df in frames.items():
         try:
             age = data._frame_age_days(df, tz)
         except Exception:
@@ -163,7 +169,7 @@ def _usable(market_key: str, frames: dict, now: datetime.datetime) -> tuple:
             stale += 1
             continue
         out[yf_sym] = df
-    return out, forming, stale
+    return out, stale
 
 
 def load_frames(folder: str, market_key: str,
@@ -197,7 +203,7 @@ def scan_market(market_key: str, limit: int | None = None, *,
     the download covers under SPEC_MIN_COVERAGE of the universe. `frames`,
     `items` and `now` are injectable so the guard is testable offline."""
     mk = config.MARKETS[market_key]
-    cur = getattr(mk, "currency_symbol", "A$" if market_key == "asx" else "$")
+    cur = mk.currency_symbol
     if items is None:
         items = universe.load_universe(market_key, full=True)
     if limit:
@@ -214,7 +220,11 @@ def scan_market(market_key: str, limit: int | None = None, *,
               f"downloaded, floor {config.SPEC_MIN_COVERAGE:.0%}) - keeping the existing "
               f"file and charts", flush=True)
         return None
-    frames, forming_dropped, stale_frames = _usable(market_key, frames, now)
+    fresh, forming_dropped = _completed(market_key, frames, now)
+    frames, _ = data.merge_with_cache(f"specs-{market_key}", fresh, list(yf_map))
+    frames, stale_frames = _fresh_enough(market_key, frames)
+    cached = sum(yf_sym not in fresh for yf_sym in frames)
+    newest = max((str(df.index[-1])[:10] for df in frames.values()), default=None)
 
     results = []
     # TOP100 #66 — TWO logs, because these are two different failures and
@@ -237,6 +247,8 @@ def scan_market(market_key: str, limit: int | None = None, *,
             errors.record(info.get("symbol", yf_sym), e)
             continue
         if row:
+            if row["last_bar"] < newest:
+                row["chips"].insert(0, f"AS OF {_day(row['last_bar']).upper()}")
             results.append(row)
             try:
                 write_chart_json(market_key, row["symbol"], df)
@@ -245,7 +257,7 @@ def scan_market(market_key: str, limit: int | None = None, *,
     results.sort(key=lambda r: (GRADE_RANK.get(r["grade"], 9), -r["score"], -r["rr"]))
     # Both printed unconditionally: a standing pair of zeros is what makes a
     # jump legible. `scanned` differs per log on purpose — build_row is offered
-    # every downloaded frame, write_chart_json only the names that produced a
+    # every usable frame, write_chart_json only the names that produced a
     # row, so sharing one denominator would understate the chart failure rate.
     errors.report(len(frames))
     chart_errors.report(len(results))
@@ -261,6 +273,8 @@ def scan_market(market_key: str, limit: int | None = None, *,
         # The page prints "N of M downloaded" instead of calling the universe
         # size "names scanned".
         "downloaded": downloaded,
+        "cached": cached,              # screened off their last good bars
+        "last_closed_bar": newest,
         "stale_frames": stale_frames,
         "forming_dropped": forming_dropped,
         "results": results,
@@ -286,7 +300,8 @@ def scan_market(market_key: str, limit: int | None = None, *,
     except FileNotFoundError:
         pass
     print(f"[{market_key}] specs: {len(results)} setups from {downloaded} of {len(items)} "
-          f"names downloaded ({stale_frames} stale, {forming_dropped} forming bars dropped) "
+          f"names downloaded ({cached} more off their last good bars, {stale_frames} stale, "
+          f"{forming_dropped} forming bars dropped) "
           f"-> {path}" + (f" (pruned {removed})" if removed else ""))
     return payload
 

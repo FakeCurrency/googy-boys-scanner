@@ -4,8 +4,23 @@ Built by run.py AFTER the screen sorts (mcap's precedent), from the same
 completed frames and forming bars the rows were screened on, and published as
 the sidecar `public/data/ignition/<market>_charts.json`. It feeds no state,
 count, replay or bot file: the screen payload and the replay are byte-for-byte
-what they were without it. Contract (field names, index rules): CLAUDE.md,
-IGNITION -> MINI CHARTS.
+what they were without it.
+
+THE CONTRACT. Top level: schema_version, lens, market, generated_at (the same
+run's screen stamp: the page draws only when the two match), bars and smas (the
+IGNITION_CHART_* settings), rows keyed by the screen row's `yf`, missing (the
+rows no chart could be built for), then run.py's chart_errors and
+chart_error_sample. One row, its indices counted from the start of its arrays:
+
+    end          the last completed bar's date, the screen row's `last_bar`
+    f            1 when the arrays end with the forming bar, else 0
+    o h l c      prices at IGNITION_CHART_SIG_FIGS significant figures
+    v            0..IGNITION_CHART_VOL_SCALE of the window's loudest bar
+    ma           one array per `smas` entry, null in warm-up
+    b            [first, last] of the base the row was measured on: the bars
+                 before the last completed one (COILED) or before `t` (a
+                 trigger); left out when it starts before the window
+    t, x         a trigger row's trigger bar and, once closed, its exit bar
 
 ENGINE-GATED on purpose (it is not in tests/test_ignition_fences.py's
 `_NOT_ENGINE`): no clock, no network, no file access, config reads limited to

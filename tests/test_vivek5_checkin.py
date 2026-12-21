@@ -397,8 +397,8 @@ def _files(*, faults=False):
                                           "summary": {"hits": 6}},
         "public/data/momentum/nasdaq.json": {"generated_at": "2026-10-07T20:49:00Z",
                                              "last_closed_bar": "2026-10-07", "summary": {"hits": 4}},
-        "public/data/momentum/crypto.json": {"generated_at": "2026-10-08T01:13:00Z",
-                                             "last_closed_bar": "2026-10-07", "summary": {"hits": 2}},
+        "public/data/momentum/crypto.json": {"generated_at": "2026-10-07T08:17:00Z",
+                                             "last_closed_bar": "2026-10-06", "summary": {"hits": 2}},
         "public/data/ignition/crypto.json": {"generated_at": "2026-10-08T05:57:00Z", "last_closed_bar": "2026-10-07"},
         "public/data/ignition/asx.json": {"generated_at": "2026-10-07T13:43:00Z", "last_closed_bar": "2026-10-07"},
         "public/data/ignition/nasdaq.json": {"generated_at": "2026-10-07T21:40:00Z", "last_closed_bar": "2026-10-07"},
@@ -907,7 +907,7 @@ def test_a_stale_everything_is_flagged_item_by_item(tmp_path):
                  "asx loss guard breached (daily)",
                  "crypto bot book not updated for 4.0 h",
                  "momentum nasdaq owed since Thu 07:30",
-                 "momentum crypto owed since Thu 11:30",
+                 "momentum crypto owed since Wed 19:00",
                  "ignition crypto is STALE",
                  "ignition NASDAQ not screened since the Thu 07:30 bar went final (10.5 h)",
                  "PhaseMap has not run since 2026-10-06",
@@ -917,15 +917,17 @@ def test_a_stale_everything_is_flagged_item_by_item(tmp_path):
 
 
 @pytest.mark.parametrize("now,stamp,weekend", [
-    ("2026-10-11T16:00:00+11:00", "2026-10-10T01:13:00Z", True),    # Sunday: GitHub's crons only
-    ("2026-10-13T16:00:00+11:00", "2026-10-12T01:13:00Z", False),   # Tuesday: 4.5 h late is wrong
+    ("2026-10-10T23:30:00+11:00", "2026-10-09T08:20:00Z", True),    # Saturday: GitHub's crons only
+    ("2026-10-11T23:30:00+11:00", "2026-10-10T12:50:00Z", True),    # Sunday
+    ("2026-10-12T23:30:00+11:00", "2026-10-11T12:50:00Z", False),   # Monday: the digest ladder wakes it,
+                                                                    # so 4.5 h late is wrong
 ])
-def test_crypto_momentum_gets_its_measured_weekend_lag(tmp_path, now, stamp, weekend):
+def test_crypto_momentum_gets_its_weekend_lag(tmp_path, now, stamp, weekend):
     def edit(then, files):
         files["public/data/momentum/crypto.json"]["generated_at"] = stamp
     wrong, waiting = _verdict(_run(tmp_path, now=now, edit=edit))
     if weekend:
-        assert "momentum crypto owed" in waiting and "Sundays and Mondays" in waiting
+        assert "momentum crypto owed" in waiting and "Saturdays and Sundays" in waiting
         assert "momentum crypto" not in wrong
     else:
         assert "momentum crypto owed" in wrong

@@ -354,6 +354,32 @@ test("Specs sorts: R:R high first and price low first, a row with no figure LAST
   ok(hi < lo && lo < none, "price ascending: HI (0.05), LO (0.40), then the row with none");
 });
 
+test("Specs: the volume chip's title names the day of the spike, which is seldom the last bar", async () => {
+  const boot = async (row) => {
+    const app = bootSpecs((url) => (url.includes("_spec.json") ? res200({ generated_at: "x", results: [row] }) : res(404)));
+    await settle(); await settle();
+    return /title="(Volume[^"]*)"/.exec(app.el("#sp-list").innerHTML)[1];
+  };
+  const day = `${new Date().getFullYear()}-12-16`;
+  eq(await boot(specRow("PEB", "A+", { spike_date: day })), `Volume vs its 20-day average, on ${PM_REAL.fmtDay(day)}`);
+  eq(await boot(specRow("PEB", "A+")), "Volume vs its 20-day average", "a file without the date claims none");
+});
+
+test("Specs: a row priced off an older close than the list says so without being opened", async () => {
+  const day = (d) => `${new Date().getFullYear()}-12-${d}`;
+  const boot = async (file) => {
+    const app = bootSpecs((url) => (url.includes("_spec.json") ? res200({ generated_at: "x", ...file }) : res(404)));
+    await settle(); await settle();
+    return app.el("#sp-list").innerHTML.split('<div class="row-chips">').slice(1).map((h) => h.split("</div>")[0]);
+  };
+  const [old, now] = await boot({ last_closed_bar: day(21),
+    results: [specRow("GML", "A+", { last_bar: day(18) }), specRow("PVT", "A+", { last_bar: day(21) })] });
+  ok(old.includes(">AS OF 18 DEC</span>") && old.includes("its price and levels are from 18 Dec"), old);
+  ok(!now.includes("AS OF"), now);
+  const [undated] = await boot({ results: [specRow("PEB", "A+")] });
+  ok(!undated.includes("AS OF"), "a file without the dates claims nothing");
+});
+
 /* ── Ignition (S9, aborted reads) ────────────────────────────────────────── */
 function bootIgnition(respond) {
   const calls = [];

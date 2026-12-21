@@ -193,7 +193,7 @@ them.
 | `confluence.yml` | `workflow_run` after PhaseMap + `45 8` backstop | post-nightly confluence pass (alert log + signed state) |
 | `phasemap.yml` | `30 8` UTC (lands hours late) | PhaseMap + Specs + schema gate; healthy markets always land |
 | `ignition.yml` · `_asx` · `_nasdaq` | crypto `14 0`, ASX `24 6`, NASDAQ `34 21` + backstops, intraday, a Sunday replay; push `.github/ignition[-asx\|-nasdaq]-kick` | IGNITION screen + chart sidecar (+ replay); structural twins |
-| `momentum.yml` | `30 6`, `30 21` Mon–Fri, `30 0`, `41 */3`, after each morning_plays run | MOMENTUM, the newest market due |
+| `momentum.yml` | `30 6`, `30 21` Mon–Fri, `20 8`, `41 */3`, after each morning_plays run | MOMENTUM, the newest market due |
 | `morning_plays.yml` | cron-job.org ladders via `/api/morning_plays`; backstops `58 5,6`, `50 7,8`, `50 21,22` Mon–Fri | HIGH CONVICTION digest to Discord |
 | `alert_returns.yml` | `20 22` + `50 23` backstop | the edge pipeline |
 | `evidence_brief.yml` | `0 21` | read-only brief → step summary |
@@ -643,11 +643,16 @@ contract in `scanner/ignition/thumbs.py`. Porting a market: the
 
 **MOMENTUM** (REPORT-ONLY): one market per run, the newest due
 (`scripts/momentum_due.py`, stdlib): stocks from their bar-final until the next
-open, crypto from 00:30 UTC; completed bars only; own group, assert_staged on
+open, crypto from 08:00 UTC, once Yahoo serves the day that closed (at 00:30
+the file was a day behind); completed bars only; a run that can screen nothing
+(a blocked download, or every bar over 3 days old, as on the Monday of a
+four-day close) keeps the last good file (exit 3); own group, assert_staged on
 its one path, no WATCHDOG entry; shorts labelled from its own replay.
 
 **Specs:** keeps the last good file on an outage (exit 3), skips stale frames,
-drops forming bars. Retiring it is an OWNER item.
+drops forming bars, and screens a name Yahoo dropped that night off its last
+good bars (at most 5 days old; its own `specs-frames-` cache in `phasemap.yml`;
+the row carries an AS OF chip). Retiring it is an OWNER item.
 
 **Confluence:** `confluence_alert.py` writes the ALERTS log
 (`public/data/phasemap/alert_history.json`, a rolling 800-row window) and the

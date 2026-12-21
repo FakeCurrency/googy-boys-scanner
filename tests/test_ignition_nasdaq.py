@@ -133,7 +133,7 @@ def test_screen_market_publishes_a_nasdaq_payload_with_the_composite_regime():
                               dt.time(15, 0), tzinfo=dt.timezone.utc)
     pay = RUN.screen_market(M, frames={"ZZZ": df},
                             rows=[{"symbol": "ZZZ", "name": "Zed Inc", "yf": "ZZZ"}],
-                            now=now, regime=_index())
+                            now=now, regime=_index(260, df.index[-1] - pd.offsets.BDay(259)))
     assert pay["market"] == M and pay["summary"]["screened"] == 1
     assert pay["results"][0]["symbol"] == "ZZZ"
     assert pay["results"][0]["state"] in ("IGNITING", "RUNNING")

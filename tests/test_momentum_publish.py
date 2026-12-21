@@ -38,8 +38,7 @@ def frame(close, *, vol=1e6, n=None):
     Anchoring to a fixed past date made every fixture three years stale, and
     the age gate correctly rejected all eight symbols -- the gate working and
     the fixture wrong. Ending at today exercises the age gate for real instead
-    of stubbing it out; the dedicated staleness test below patches the age
-    explicitly, which is the one place that behaviour is the subject.
+    of stubbing it out; the staleness tests below age the frames with `_aged`.
     """
     c = np.asarray(close, dtype=float)
     idx = pd.bdate_range(end=pd.Timestamp.now("UTC").tz_localize(None).normalize(),
@@ -49,6 +48,11 @@ def frame(close, *, vol=1e6, n=None):
     return pd.DataFrame({"Open": prev, "High": np.maximum(c, prev) * 1.004,
                          "Low": np.minimum(c, prev) * 0.996, "Close": c,
                          "Volume": v}, index=idx)
+
+
+def _aged(f, days):
+    """The same frame with every bar `days` calendar days older."""
+    return f.set_axis(f.index - pd.Timedelta(days=days))
 
 
 def walk(seed, n=600, s0=50.0):
@@ -362,11 +366,42 @@ def test_a_stale_frame_is_gated_and_counted(monkeypatch, market_fixture):
     """Computing a fresh signal off a two-week-old last bar is the single most
     dangerous silent failure a screener has."""
     rows, frames = market_fixture
-    monkeypatch.setattr(R, "_frame_age_days", lambda f, m: 99)
+    for yf in ("BBB.AX", "CCC.AX"):
+        frames[yf] = _aged(frames[yf], 14)
     p = R.screen_market("asx", cfg=C.DEFAULTS.replace(mode="B"), frames=frames, rows=rows)
-    assert p["summary"]["stale_frames"] == 3, "the three that passed the other gates"
-    assert p["summary"]["scanned"] == 0
-    assert any("stale" in k for k in p["summary"]["skipped_by_reason"])
+    assert p["summary"]["stale_frames"] == 2, "two of the three that passed the other gates"
+    assert p["summary"]["scanned"] == 1
+    assert p["summary"]["skipped_by_reason"]["stale frame"] == 2
+
+
+def _screen_over_a_good_file(monkeypatch, tmp_path, rows, frames):
+    """One real CLI run on these frames: (exit code, last good file untouched)."""
+    monkeypatch.setattr(R, "OUT_DIR", tmp_path)
+    monkeypatch.setattr(R.suniverse, "load_universe", lambda market: rows)
+    monkeypatch.setattr(R.sdata, "download", lambda tickers, **kw: frames)
+    good = json.dumps({"market": "asx", "results": [{"symbol": "KEEP"}]})
+    R.out_path("asx").write_text(good, encoding="utf-8")
+    rc = R.main(["--market", "asx"])
+    return rc, R.out_path("asx").read_text(encoding="utf-8") == good
+
+
+def test_a_market_whose_every_bar_is_too_old_keeps_its_last_good_file(
+        monkeypatch, tmp_path, capsys, market_fixture):
+    """Monday 28 Dec 2026: the ASX last traded on Thursday the 24th, so every
+    bar is one day past MAX_DATA_AGE_DAYS. An empty list over Friday's would
+    say "nothing fired" when nothing was looked at."""
+    rows, frames = market_fixture
+    old = {yf: _aged(f, C.MAX_DATA_AGE_DAYS + 1) for yf, f in frames.items()}
+    assert _screen_over_a_good_file(monkeypatch, tmp_path, rows, old) == (3, True)
+    assert "nothing screenable for asx" in capsys.readouterr().out
+
+
+def test_a_market_where_every_name_throws_is_a_real_failure(
+        monkeypatch, tmp_path, market_fixture):
+    def broken(*a, **k):
+        raise ValueError("planted")
+    monkeypatch.setattr(R, "screen_symbol", broken)
+    assert _screen_over_a_good_file(monkeypatch, tmp_path, *market_fixture) == (1, True)
 
 
 def test_the_default_run_is_mode_A_and_a_one_bar_window(market_fixture):
@@ -403,7 +438,7 @@ def test_two_names_below_one_floor_share_one_skip_key(market_fixture):
     assert not any(re.search(r"\d", k) for k in by), f"a key still carries a number: {by}"
     assert G.reason_key("turnover 7872 below the crypto floor 5000000") == \
         G.reason_key("turnover 12 below the crypto floor 5000000") == "turnover below the crypto floor"
-    assert G.reason_key("stale frame (3 sessions old)") == "stale frame"
+    assert G.reason_key("stale frame (4 days old)") == "stale frame"
 
 
 def test_the_backtest_tallies_its_gated_signals_on_the_same_key():
@@ -464,6 +499,29 @@ def test_bar_is_forming_reads_the_markets_own_bar_final(market, last, now, formi
     import datetime as dt
     assert R.bar_is_forming(market, pd.Timestamp(last),
                             dt.datetime.fromisoformat(now)) is forming
+
+
+def test_a_bar_dated_tomorrow_does_not_make_todays_a_finished_one():
+    """A source that serves tomorrow's candle leaves TWO unfinished bars."""
+    import datetime as dt
+    now = dt.datetime(2026, 12, 13, 9, 18, tzinfo=dt.timezone.utc)
+    got = R.completed_bars(_crypto_frame(walk(1, 30), "2026-12-14"), "crypto", now)
+    assert str(got.index[-1].date()) == "2026-12-12" and len(got) == 28
+
+
+def test_the_backtest_replays_completed_bars_only(monkeypatch):
+    today = pd.Timestamp.now("UTC").tz_localize(None).normalize()
+    seen = {}
+
+    def fake_replay(f, market, *, symbol, **kw):
+        seen[symbol] = f.index[-1]
+        return [], {}
+
+    monkeypatch.setattr(R.sdata, "download",
+                        lambda tickers, **kw: {"AAA-USD": _crypto_frame(walk(1, 30), today)})
+    monkeypatch.setattr(R.bt, "replay_symbol", fake_replay)
+    R.backtest_market("crypto", rows=[{"symbol": "AAA", "yf": "AAA-USD"}])
+    assert seen["AAA"] < pd.Timestamp.now("UTC").tz_localize(None).normalize()
 
 
 def test_the_forming_bar_is_dropped_before_the_frame_cache_saves_it(monkeypatch):

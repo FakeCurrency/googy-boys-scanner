@@ -17,7 +17,6 @@ Written for **New York + 16 h = Melbourne**: New York on EST (UTC-5) since Sun 1
 
 **Daytime: the ASX session**
 - 11:10 to 16:10 hourly pings (8587588). Scans land about :15 past.
-- 11:30 Momentum crypto due (00:30 UTC). It usually lands 11:30 to 12:15, but on Sundays and Mondays about 16:30 to 17:15 (only GitHub's crons wake it then).
 - 11:45 to 13:25 the edge ledgers (22:20 UTC cron, landing late).
 - 16:40 ASX close ping (8587590). The close counts from 16:40 Sydney, because Yahoo shows the auction about 20 min late. Scan stamped about 16:45, saved by about 16:50.
 - 16:45 to 17:00 Ignition crypto publishes the new UTC bar.
@@ -25,6 +24,7 @@ Written for **New York + 16 h = Melbourne**: New York on EST (UTC-5) since Sun 1
 - About 17:16 to 17:25 Momentum ASX (it counts from 16:40, the ASX bar-final; under AEST the 06:41 UTC backstop or the next digest rung picks it up).
 - 17:20 ASX close probe (8587683). It heals only if no scan at or after 16:40 landed. No run from it is healthy.
 - About 17:30 to 18:15 Ignition ASX's first screen (GitHub cron `24 6` UTC = 17:24); a re-screen around 00:30 to 02:00 is common. A very late GitHub day can push the first one past midnight.
+- 19:00 Momentum crypto due (08:00 UTC, when Yahoo has the UTC day that closed at 11:00). The 19:15 digest rung wakes it and it lands by about 19:25; on Saturdays and Sundays only GitHub's crons wake it, and it can land hours late.
 
 **Overnight again**
 - About 01:30 to 07:45 PhaseMap + Specs on most days, but any hour is possible (GitHub's 08:30 UTC cron: 11 of the 28 runs to 21 Dec 2026 started between 08:36 and 21:32). Its `run_date` is the Melbourne date it ran, so it usually reads a day or more after the bars it screened.
@@ -57,7 +57,7 @@ Written for **New York + 16 h = Melbourne**: New York on EST (UTC-5) since Sun 1
 Jobs set in New York time keep their New York time and move in Melbourne; jobs set in UTC (the US digest ladder, GitHub's crons) keep their UTC time and move in New York, and in Melbourne only when Melbourne changes.
 
 - **US summer time (EDT) from Sun 14 Mar 2027: New York + 15 h.** Every NASDAQ time is an hour earlier in Melbourne: open ping 01:40, hourly pings 02:10 to 07:10, close gate 07:05, post-close scan about 07:10 to 07:16. The US digest ladder stays at 07:15 to 10:45 Melbourne (16:15 to 19:45 New York in this season: the last rung is 19:45 New York, still 10:45 Melbourne), so its 07:15 rung can send; a 07:15 refusal then a 07:45 send is normal. Momentum NASDAQ about 07:49. Ignition NASDAQ's bar is final at 07:30 and its cron still runs at 08:34. The NASDAQ health 503 starts about 11:15.
-- **Melbourne on AEST from Sun 4 Apr 2027: New York + 14 h.** NASDAQ moves another hour earlier in Melbourne (open ping 00:40, close gate 06:05), and so does everything set in UTC: US digest ladder 06:15 to 09:45, Ignition NASDAQ's cron 07:34, the bot-book backup about 07:36 to 08:30, PhaseMap most often about 00:30 to 06:45. The US ladder's 06:15 rung is before the US slot's 06:30 Melbourne floor and prints "is before its target time", so the first US send is 06:45. ASX times stay the same in Melbourne. The ASX digest's 06:15 UTC rung becomes 16:15, before its 16:30 floor, so the digest goes at 16:45 or 17:15. Ignition ASX's 06:24 UTC primary (16:24) runs before the close; its 07:24 backstop re-screens.
+- **Melbourne on AEST from Sun 4 Apr 2027: New York + 14 h.** NASDAQ moves another hour earlier in Melbourne (open ping 00:40, close gate 06:05), and so does everything set in UTC: US digest ladder 06:15 to 09:45, Ignition NASDAQ's cron 07:34, the bot-book backup about 07:36 to 08:30, Momentum crypto from 18:00, PhaseMap most often about 00:30 to 06:45. The US ladder's 06:15 rung is before the US slot's 06:30 Melbourne floor and prints "is before its target time", so the first US send is 06:45. ASX times stay the same in Melbourne. The ASX digest's 06:15 UTC rung becomes 16:15, before its 16:30 floor, so the digest goes at 16:45 or 17:15. Ignition ASX's 06:24 UTC primary (16:24) runs before the close; its 07:24 backstop re-screens.
 - **Back to this page's times:** Melbourne's AEDT from Sun 3 Oct 2027 makes it New York + 15 h again (as in March), and US EST from Sun 7 Nov 2027 makes it New York + 16 h, the times above.
 
 ## cron-job.org jobs

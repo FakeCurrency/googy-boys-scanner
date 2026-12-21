@@ -285,7 +285,7 @@ def compute(df: pd.DataFrame, market: str, p: Optional[Params] = None) -> pd.Dat
 # ── the exit walk: ONE function for the page's outcome and the replay's ──────
 
 def simulate(o, h, lo, c, trail, *, start: int, entry: float, stop: float,
-             ladder: tuple = (), max_hold: int = 0, stop_first: bool = True) -> dict:
+             ladder: tuple = (), max_hold: int = 0) -> dict:
     """Walk bars start.. forward from a long entry and return how it ended.
 
     Arrays are plain numpy (speed: the replay calls this thousands of times).
@@ -328,7 +328,7 @@ def simulate(o, h, lo, c, trail, *, start: int, entry: float, stop: float,
         for k, (frac, price) in enumerate(ladder):
             if not hit[k] and h[j] >= price and remaining > 1e-12:
                 take = min(frac, remaining)
-                fills.append((take, max(price, o[j]) if o[j] >= price else price, j, "target"))
+                fills.append((take, max(price, o[j]), j, "target"))
                 remaining -= take
                 hit[k] = True
         if remaining <= 1e-12:
@@ -401,7 +401,7 @@ def _date(idx) -> str:
         return str(idx)
 
 
-def _trigger_row(df: pd.DataFrame, feat: pd.DataFrame, t0: int, market: str,
+def _trigger_row(feat: pd.DataFrame, t0: int,
                  next_open: Optional[tuple] = None) -> dict:
     """Everything the page says about a trigger at bar t0, plus how the
     primary exit rule has treated it since (completed bars only).
@@ -518,7 +518,7 @@ def screen_frame(df: pd.DataFrame, market: str, *, forming: Optional[pd.DataFram
         t0 = max(0, T - keep + 1) + int(trig_pos[-1])
         nxt = ((nxt_bar.index[0], float(nxt_bar["Open"].iloc[0]))
                if nxt_bar is not None and t0 == T else None)
-        row = _trigger_row(df, feat, t0, market, next_open=nxt)
+        row = _trigger_row(feat, t0, next_open=nxt)
         if "exit_reason" in row:
             row["state"] = "CLOSED"
         elif T - t0 < int(config.IGNITION_FRESH_BARS):
@@ -545,7 +545,7 @@ def screen_frame(df: pd.DataFrame, market: str, *, forming: Optional[pd.DataFram
             f2 = compute(both, market, p)
             price = float(both["Close"].iloc[-1])
             if bool(f2["trigger"].iloc[-1]):
-                row = _trigger_row(both, f2, len(f2) - 1, market)
+                row = _trigger_row(f2, len(f2) - 1)
                 row["state"] = "IGNITING"
                 provisional = True
     elif fc is not None and len(fc):
@@ -587,7 +587,7 @@ def _forming_can_fire(row: Optional[dict], p: Params, T: int, t0: Optional[int])
     if st == "COILED":
         return True
     if st == "CLOSED":
-        return t0 is None or (T + 1 - t0) > p.rearm_bars
+        return (T + 1 - t0) > p.rearm_bars
     return False
 
 
