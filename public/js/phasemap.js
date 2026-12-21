@@ -84,7 +84,8 @@
     const c = rec.metrics && rec.metrics.close;
     if (c == null) return null;
     const hard = rec.zones.find((z) => z.id === "inv_hard");
-    const tgt = rec.zones.find((z) => z.type === "TARGET" && z.status !== "CONSUMED");
+    const tgt = rec.zones.find((z) => z.type === "TARGET" && z.status !== "CONSUMED" &&
+      (rec.direction === "bearish" ? (z.low + z.high) / 2 < c : (z.low + z.high) / 2 > c));
     if (!hard || !tgt) return null;
     const bull = rec.direction !== "bearish";
     const reward = bull ? (tgt.low + tgt.high) / 2 - c : c - (tgt.low + tgt.high) / 2;

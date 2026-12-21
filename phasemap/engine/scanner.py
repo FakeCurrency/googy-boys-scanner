@@ -7,6 +7,7 @@ import math
 import pandas as pd
 
 from phasemap.config import CONFIG
+from phasemap.data.session import bar_date
 from phasemap.engine.indicators import compute_indicators
 from phasemap.engine.setup_engine import SetupEngine
 from phasemap.engine.zones import round_price
@@ -23,16 +24,23 @@ def drop_forming_bar(df, market: str, today=None):
     latest "daily" row is the in-progress UTC day, so sweeps/displacement were
     being detected off a partial candle that mutates until midnight — the same
     pathology VIVEK guards against with VIVEK_DROP_FORMING_BAR (review H3).
-    `today` is injectable for tests; defaults to the current UTC date.
-    Equity markets pass through untouched (scanned post-close by schedule).
+    `today` is the date the run STARTED on (default: the current UTC date). A
+    throttled download can end after midnight, and its newest row is then dated
+    tomorrow: forming too.
+    Stock markets pass through untouched: data/session.drop_unfinal_bar is theirs.
     """
     if market not in CONFIG.drop_forming_bar_markets or df is None or not len(df):
         return df
     import datetime as _dt
     today = today or _dt.datetime.now(_dt.timezone.utc).date()
-    last = df["Date"].iloc[-1]
-    last_date = last.date() if hasattr(last, "date") else last
-    return df.iloc[:-1] if last_date == today else df
+    return df.iloc[:-1] if bar_date(df["Date"].iloc[-1]) >= today else df
+
+
+def clean_bars(df):
+    """Whole bars only. Zero-priced rows are feed glitches - they poison ATR,
+    buffers and depth."""
+    df = df.dropna(subset=["Open", "High", "Low", "Close"])
+    return df[(df[["Open", "High", "Low", "Close"]] > 0).all(axis=1)].reset_index(drop=True)
 
 
 def module0_tags(ind) -> list:
@@ -131,9 +139,7 @@ def scan_ticker(ticker: str, df: pd.DataFrame, market: str = "asx",
     """Run both directions over one ticker's daily bars. Returns 0-2 records."""
     if df is None or len(df) < CONFIG.min_history_bars:
         return []
-    df = df.dropna(subset=["Open", "High", "Low", "Close"])
-    # zero-priced rows are feed glitches — they poison ATR, buffers and depth
-    df = df[(df[["Open", "High", "Low", "Close"]] > 0).all(axis=1)].reset_index(drop=True)
+    df = clean_bars(df)
     if len(df) < CONFIG.min_history_bars:
         return []
     ind = compute_indicators(df, volume_is_usd=volume_is_usd)
@@ -145,8 +151,7 @@ def scan_ticker(ticker: str, df: pd.DataFrame, market: str = "asx",
         eng = SetupEngine(ind=ind, bull=bull, market=market)
         eng.process()
         state = eng.state
-        if state not in ("TRAP_SET", "SWEPT", "DISPLACED", "RUNNING",
-                         "STALLED", "COMPLETE", "DEAD"):
+        if state == "NEUTRAL":
             continue
         # terminal states only surface on the run where they transitioned
         if state in ("COMPLETE", "DEAD") and eng.terminal_index != last:

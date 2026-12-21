@@ -16,7 +16,8 @@ import pytest
 from phasemap import run
 from phasemap.config import PUBLISH_MIN_COVERAGE, RULESET_VERSION
 from phasemap.data.provider import FrameProvider
-from phasemap.data.session import bar_final, drop_unfinal_bar, latest_final_session
+from phasemap.data.session import (bar_final, drop_unfinal_bar, latest_final_session,
+                                   latest_trading_session)
 from phasemap.output.writer import validate_published
 from phasemap.tests import synth
 
@@ -43,6 +44,11 @@ def _ending(df: pd.DataFrame, last: dt.date) -> pd.DataFrame:
 def _frames(last=FRI, n=3):
     fx = [synth.fixture1, synth.fixture5, synth.fixture_trap_only, synth.fixture2]
     return {f"T{i}": _ending(fx[i % len(fx)](), last) for i in range(n)}
+
+
+class NoDownload(FrameProvider):
+    def fetch_all(self):
+        raise AssertionError("a carry must not download")
 
 
 def _args(**kw):
@@ -218,12 +224,8 @@ def test_a_weekend_run_carries_the_friday_scan_forward(root):
     run.run_market("asx", _args(), "2026-10-10", str(root),
                    now=FRI_EVENING, provider=FrameProvider(frames))
     first = _load(root, "asx", "latest.json")
-
-    class Boom(FrameProvider):
-        def fetch_all(self):
-            raise AssertionError("a carry must not download")
     st = run.run_market("asx", _args(), "2026-10-11", str(root), now=SAT,
-                        provider=Boom(frames))
+                        provider=NoDownload(frames))
     assert st == run.CARRIED
     carried = _load(root, "asx", "latest.json")
     assert carried["run_date"] == "2026-10-11"
@@ -234,7 +236,7 @@ def test_a_weekend_run_carries_the_friday_scan_forward(root):
     assert _load(root, "asx", "confluence.json")["run_date"] == "2026-10-11"
     # Sunday carries from the SCAN, not from Saturday's carry
     run.run_market("asx", _args(), "2026-10-12", str(root),
-                   now=SAT + dt.timedelta(days=1), provider=Boom(frames))
+                   now=SAT + dt.timedelta(days=1), provider=NoDownload(frames))
     assert _load(root, "asx", "latest.json")["carried_from"] == "2026-10-10"
 
 
@@ -254,6 +256,55 @@ def test_a_new_session_force_or_a_ruleset_change_rescans(root, monkeypatch):
     monkeypatch.setattr(run, "RULESET_VERSION", "9.9.9")
     assert run.run_market("asx", _args(), "2026-10-13", str(root), now=MON_LATE,
                           provider=FrameProvider(mon)) == run.PUBLISHED
+
+
+def _short(frames):
+    """The same names on a throttled night: every other one came back empty."""
+    return {t: (None if i % 2 else df) for i, (t, df) in enumerate(sorted(frames.items()))}
+
+
+def test_a_short_friday_scan_is_downloaded_again_at_the_weekend(root):
+    """8 of 10 weekends to 20 Dec 2026 carried an ASX Friday that Yahoo had
+    cut to 1,158-1,425 of its ~1,850 names, until Monday night."""
+    full = _frames(n=4)
+    sunday = SAT + dt.timedelta(days=1)
+    assert run.run_market("asx", _args(), "2026-10-10", str(root), now=FRI_EVENING,
+                          provider=FrameProvider(_short(full))) == run.PUBLISHED
+    # Saturday gets no more names: Friday's scan stands, under its own date
+    assert run.run_market("asx", _args(), "2026-10-11", str(root), now=SAT,
+                          provider=FrameProvider(_short(full))) == run.CARRIED
+    latest = _load(root, "asx", "latest.json")
+    assert latest["carried_from"] == "2026-10-10" and latest["fetched"] == 2
+    # Sunday gets them all: the full scan replaces it, and is not asked for twice
+    assert run.run_market("asx", _args(), "2026-10-12", str(root), now=sunday,
+                          provider=FrameProvider(full)) == run.PUBLISHED
+    latest = _load(root, "asx", "latest.json")
+    assert latest["fetched"] == 4 and "carried_from" not in latest
+    assert run.run_market("asx", _args(), "2026-10-12", str(root), now=sunday,
+                          provider=NoDownload(full)) == run.CARRIED
+
+
+def test_a_dead_feed_on_the_second_look_is_a_carry_not_a_refusal(root):
+    full = _frames(n=4)
+    run.run_market("asx", _args(), "2026-10-10", str(root), now=FRI_EVENING,
+                   provider=FrameProvider(_short(full)))
+    assert run.run_market("asx", _args(), "2026-10-11", str(root), now=SAT,
+                          provider=FrameProvider({t: None for t in full})) == run.CARRIED
+    assert _load(root, "asx", "latest.json")["run_date"] == "2026-10-11"
+
+
+def test_a_closed_exchange_is_a_carry_too(root):
+    """25 and 28 Dec 2026 are ASX closures: no run between Christmas Eve and
+    the 29th has a new bar to scan."""
+    frames = _frames(last=dt.date(2026, 12, 24))
+    eve = dt.datetime(2026, 12, 24, 17, 0, tzinfo=UTC)          # 04:00 Sydney, 25 Dec
+    assert run.run_market("asx", _args(), "2026-12-25", str(root), now=eve,
+                          provider=FrameProvider(frames)) == run.PUBLISHED
+    for d in range(1, 5):
+        assert run.run_market("asx", _args(), f"2026-12-{25 + d}", str(root),
+                              now=eve + dt.timedelta(days=d),
+                              provider=NoDownload(frames)) == run.CARRIED
+    assert _load(root, "asx", "latest.json")["as_of"] == "2026-12-24"
 
 
 def test_crypto_never_carries(root):
@@ -295,12 +346,54 @@ def test_latest_final_session_walks_back_over_the_weekend_and_pre_final():
     assert latest_final_session("crypto", SAT) is None
 
 
+@pytest.mark.parametrize("day, asx, nasdaq", [
+    (24, 24, 23), (25, 24, 24), (26, 24, 24), (27, 24, 24), (28, 24, 24), (29, 29, 28)])
+def test_latest_trading_session_walks_back_over_the_christmas_closures(day, asx, nasdaq):
+    now = dt.datetime(2026, 12, day, 17, 0, tzinfo=UTC)
+    assert latest_trading_session("asx", now) == dt.date(2026, 12, asx)
+    assert latest_trading_session("nasdaq", now) == dt.date(2026, 12, nasdaq)
+    assert latest_trading_session("crypto", now) is None
+
+
+def test_a_wrong_closure_in_the_table_never_drops_a_real_bar(monkeypatch):
+    from scanner import config as house
+    monkeypatch.setattr(house, "MARKET_HOLIDAYS", {"asx": {FRI.isoformat(): "a typo"}})
+    df = _ending(synth.fixture1(), FRI)
+    assert latest_trading_session("asx", SAT) == FRI - dt.timedelta(days=1)
+    assert len(drop_unfinal_bar(df, "asx", SAT)) == len(df)
+
+
 def test_drop_unfinal_bar_only_drops_bars_after_the_final_session():
     df = _ending(synth.fixture1(), dt.date(2026, 10, 13))
     mid = dt.datetime(2026, 10, 13, 16, 25, tzinfo=UTC)
     assert len(drop_unfinal_bar(df, "nasdaq", mid)) == len(df) - 1
     assert len(drop_unfinal_bar(df, "crypto", mid)) == len(df)
     assert drop_unfinal_bar(None, "nasdaq", mid) is None
+
+
+# ── the bars left for Specs (scanner/spec_run.py --frames-in) ──────────────
+
+def test_only_a_full_download_over_the_floor_is_left_for_specs(root, tmp_path):
+    """Half a list would make Specs keep its old file instead of downloading."""
+    frames, folder = _frames(n=4), tmp_path / "bars"
+    thin = {**dict.fromkeys(frames), "T0": frames["T0"]}
+
+    def go(provider, **kw):
+        args = _args(force=True, frames_out=str(folder), **kw)
+        return run.run_market("asx", args, "2026-10-10", str(root), now=FRI_EVENING,
+                              provider=FrameProvider(provider))
+    assert go(frames, tickers="T0") == go(frames, limit=2) == run.PUBLISHED
+    assert go(thin) == run.REFUSED
+    assert not folder.exists()
+    assert go(frames) == run.PUBLISHED
+    assert os.listdir(folder) == ["asx.pkl"]
+
+
+def test_a_folder_that_cannot_be_written_never_costs_the_market(root, tmp_path):
+    (tmp_path / "bars").write_text("a file, not a folder")
+    assert run.run_market("asx", _args(frames_out=str(tmp_path / "bars")), "2026-10-10",
+                          str(root), now=FRI_EVENING,
+                          provider=FrameProvider(_frames())) == run.PUBLISHED
 
 
 # ── #198: a quick test never touches the live data ─────────────────────────
@@ -343,3 +436,15 @@ def test_main_exit_codes_name_the_outcome(monkeypatch):
     monkeypatch.setattr(run, "run_market", boom)
     assert run.main(["--market", "asx", "--out", "x"], now=SAT) == 1
     assert run.main(["--market", "lse"], now=SAT) == 2
+
+
+def test_a_broken_ticker_list_fails_the_market_and_says_why(root, monkeypatch, capsys):
+    """The ASX used to scan the bundled CSV instead and exit 0 with nothing
+    printed; the other two markets said only 'no universe'."""
+    from scanner import universe
+
+    def broken(market, full=True):
+        raise TypeError("unexpected column")
+    monkeypatch.setattr(universe, "load_universe", broken)
+    assert run.main(["--market", "asx", "--out", str(root)], now=SAT) == 1
+    assert "[asx] FAILED: TypeError: unexpected column" in capsys.readouterr().out

@@ -547,14 +547,17 @@ controls or calls-to-action).
   reads it (above: nothing is booked on a closure). The decision pack lists
   the time stops a closure moved and audits anything the book dated on one
   (`shut_day_bookings`; after the ruling that is a FAULT line, printed when
-  the pack is run: no workflow runs it). Nothing else DECIDES on it: scans,
-  lenses, the digest's send gate and the freshness probes treat a holiday
-  weekday as a session, so a scan still runs and the digest still goes out,
-  with one line saying the market was shut (`morning_plays.shut_note`, below);
-  the displayed time-stop days (the digest's capacity line, `bot_rules.json`
-  `capacity`, the journal) follow `time_stop_due`
-  (`tests/test_market_holidays.py` pins the table, `tests/test_shut_days.py`
-  the gate and the capacity line, `test/time_stop_cases.test.js` the journal).
+  the pack is run: no workflow runs it). PhaseMap's nightly treats a closure
+  like a weekend: it carries its last scan instead of scanning the same bars
+  again (`session.latest_trading_session`, through the same `no_session`).
+  Nothing else DECIDES on it: the VIVEK scans, the other lenses, the digest's
+  send gate and the freshness probes treat a holiday weekday as a session, so
+  a scan still runs and the digest still goes out, with one line saying the
+  market was shut (`morning_plays.shut_note`, below); the displayed time-stop
+  days (the digest's capacity line, `bot_rules.json` `capacity`, the journal)
+  follow `time_stop_due` (`tests/test_market_holidays.py` pins the table,
+  `tests/test_shut_days.py` the gate and the capacity line,
+  `test/time_stop_cases.test.js` the journal).
 - **NaN discipline:** guard with `not (x > 0)`, never `x <= 0` (#63 — a NaN risk
   passed every gate and disarmed the guards; publish-time scrubbing never
   reached the in-memory rows the bot reads). Publish via `output.write_json`.
@@ -584,8 +587,16 @@ controls or calls-to-action).
 ## Lenses
 
 **PhaseMap.** `phasemap.run` exits 0 published / 3 carried (no new completed
-bar; records re-published with `carried_from`) / 4 refused (coverage <
-`PUBLISH_MIN_COVERAGE` 0.5; last good files kept) / 1 failed. `phasemap.yml`'s
+bar, exchange holidays included; records re-published with `carried_from`) / 4
+refused (coverage < `PUBLISH_MIN_COVERAGE` 0.5; last good files kept) / 1
+failed. A last scan that covered under `CARRY_MIN_COVERAGE` (0.80) is downloaded
+again before it is carried, and gives way only to one with more names. The
+weekly replay (`phasemap.backtest`) refuses under the same 0.5 floor (exit 4, a
+warning in `lens_backtest.yml`; last week's files stand), and its `--limit`
+writes to scratch. PhaseMap's stock bars go on to Specs inside both jobs
+(`--frames-out` / `--frames-in`, a pickle in `$RUNNER_TEMP`, at most
+`SPEC_FRAMES_MAX_AGE_H` 2 hours old); without them Specs downloads its own.
+`phasemap.yml`'s
 scan step never fails; commits gate per market; a bad market turns the run red
 after the healthy ones land. Header: `run_date` (Melbourne), `as_of` (newest
 completed bar), `fetched`, `carried_from`. Chart files rewrite only on byte

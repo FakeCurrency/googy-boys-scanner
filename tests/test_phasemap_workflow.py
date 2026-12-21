@@ -8,6 +8,8 @@ phasemap.run now names each outcome with its exit code (0 published,
 3 carried, 4 refused, else failed) and the commit step turns those into the
 must-change gate and the run's verdict. These tests EXECUTE the shipped
 shell and Python blocks rather than grepping for them.
+
+lens_backtest.yml, the weekly replays of the same two lenses, is at the end.
 """
 
 import json
@@ -23,9 +25,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 WF = ROOT / ".github" / "workflows" / "phasemap.yml"
 
 
-def _steps():
+def _steps(wf=WF, job="phasemap"):
     return {s.get("name"): s for s in
-            yaml.safe_load(WF.read_text(encoding="utf-8"))["jobs"]["phasemap"]["steps"]}
+            yaml.safe_load(wf.read_text(encoding="utf-8"))["jobs"][job]["steps"]}
 
 
 def test_the_scan_step_never_fails_and_reports_every_market():
@@ -37,6 +39,32 @@ def test_the_scan_step_never_fails_and_reports_every_market():
         assert f'echo "rc_{m}=' in run
     assert 'echo "rc_${MARKET}=$RC" >> "$GITHUB_OUTPUT"' in run
     assert run.rstrip().endswith("exit 0")
+
+
+def test_specs_reads_the_bars_the_scan_step_just_downloaded(tmp_path):
+    """Both lenses screen the same two stock lists. Asked twice in one job,
+    Yahoo starved the second download (Specs') on 15 of 24 nights to 19 Dec
+    2026, so the scan step leaves its bars in the job's own temp folder."""
+    (tmp_path / "python").write_text('#!/bin/sh\necho "$@" >> "$CALLS"\n', encoding="utf-8")
+    (tmp_path / "python").chmod(0o755)
+    calls = tmp_path / "calls.log"
+    env = {"PATH": f"{tmp_path}:{os.environ['PATH']}", "RUNNER_TEMP": "/job/temp",
+           "GITHUB_OUTPUT": str(tmp_path / "out"), "CALLS": str(calls), "ARGS": "--force"}
+
+    def commands(market):
+        calls.write_text("")
+        for name in ("Run PhaseMap scans", "Run Specs scan"):
+            run = _steps()[name]["run"].replace("${{ github.event.inputs.market }}", market)
+            subprocess.run(["bash", "-e", "-c", run], env=env, check=True, capture_output=True)
+        return sorted(calls.read_text().splitlines())
+    bars = "/job/temp/phasemap_bars"
+    specs = f"-m scanner.spec_run --market all --frames-in {bars}"
+    assert commands("") == [
+        f"-m phasemap.run --market asx --frames-out {bars} --force",
+        "-m phasemap.run --market crypto --force",
+        f"-m phasemap.run --market nasdaq --frames-out {bars} --force", specs]
+    assert commands("asx") == [
+        f"-m phasemap.run --market asx --frames-out {bars} --force", specs]
 
 
 @pytest.mark.parametrize("name", ["Verify PhaseMap snapshots",
@@ -148,3 +176,54 @@ def test_a_refused_markets_old_ruleset_does_not_block_the_commit(tmp_path):
     _publish(tmp_path, "asx", ruleset="0.0.1")
     assert _schema(tmp_path, asx="4").returncode == 0
     assert _schema(tmp_path, asx="0").returncode == 1
+
+
+# ── lens_backtest.yml: the weekly replays, executed ────────────────────────
+
+PM_STEP = "PhaseMap backtests (5y, all markets)"
+SPECS_STEP = "Specs backtests (5y, ASX + NASDAQ)"
+
+
+def _weekly(tmp_path, step, **rcs):
+    """Run one replay step with a python that only logs its arguments and exits
+    `rcs[market]`: (the step's exit code, its output, the commands it ran)."""
+    run = _steps(WF.with_name("lens_backtest.yml"), "backtest")[step]["run"]
+    (tmp_path / "python").write_text(
+        '#!/bin/sh\necho "$@" >> "$CALLS"\ncase "$4" in\n'
+        + "".join(f"{m}) exit {rc};;\n" for m, rc in rcs.items()) + "esac\n", encoding="utf-8")
+    (tmp_path / "python").chmod(0o755)
+    calls = tmp_path / "calls.log"
+    p = subprocess.run(["bash", "-e", "-c", run], capture_output=True, text=True,
+                       env={"PATH": f"{tmp_path}:{os.environ['PATH']}", "CALLS": str(calls),
+                            "RUNNER_TEMP": "/job/temp"})
+    return p.returncode, p.stdout, calls.read_text().splitlines()
+
+
+def test_the_specs_replay_reads_the_bars_phasemaps_just_downloaded(tmp_path):
+    rc, out, pm = _weekly(tmp_path, PM_STEP)
+    assert (rc, "::warning::" in out) == (0, False)
+    bars = "/job/temp/backtest_bars"
+    assert [c for c in pm if "crypto" not in c] == [
+        f"-m phasemap.backtest --market {m} --period 5y --write-stats --frames-out {bars}"
+        for m in ("nasdaq", "asx")]
+    (tmp_path / "calls.log").unlink()
+    rc, out, specs = _weekly(tmp_path, SPECS_STEP)
+    assert (rc, out) == (0, "")
+    assert specs == [f"-m scanner.spec_backtest --market {m} --period 5y --frames-in {bars}"
+                     for m in ("asx", "nasdaq")]
+
+
+@pytest.mark.parametrize("market, rc, step_rc", [
+    ("asx", 4, 0), ("nasdaq", 4, 0), ("crypto", 4, 0),      # refused: the others still land
+    ("crypto", 1, 0),                                       # as before, but now said
+    ("asx", 1, 1), ("nasdaq", 137, 1)])                     # a crash is the code's
+def test_a_starved_weekly_replay_warns_and_only_a_crash_stops_the_job(tmp_path, market, rc, step_rc):
+    got, out, calls = _weekly(tmp_path, PM_STEP, **{market: rc})
+    assert got == step_rc and len(calls) == 3
+    assert (f"::warning::PhaseMap backtest {market}" in out) == (step_rc == 0)
+
+
+def test_a_specs_replay_that_wrote_nothing_is_said(tmp_path):
+    rc, out, calls = _weekly(tmp_path, SPECS_STEP, asx=4)
+    assert rc == 0 and len(calls) == 2
+    assert "::warning::Specs backtest asx wrote nothing (exit 4)" in out and "nasdaq" not in out

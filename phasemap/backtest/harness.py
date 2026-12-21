@@ -25,6 +25,7 @@ import random
 from phasemap.config import CONFIG
 from phasemap.engine.indicators import compute_indicators
 from phasemap.engine.scanner import _tier as card_tier_of
+from phasemap.engine.scanner import clean_bars, drop_forming_bar
 from phasemap.engine.setup_engine import SetupEngine
 
 
@@ -57,19 +58,12 @@ class SignalRecorder:
         # Zone outcomes, read straight off the live zone objects.
         if eng.targets:
             t1 = eng.targets[0]
-            if a["t1_touched_bar"] is None and t1.status != "UNTESTED":
-                a["t1_touched_bar"] = i
             if a["t1_consumed_bar"] is None and t1.status == "CONSUMED":
                 a["t1_consumed_bar"] = i
-            if len(eng.targets) > 1 and a["t2_consumed_bar"] is None \
-                    and eng.targets[1].status == "CONSUMED":
-                a["t2_consumed_bar"] = i
         if a["stalled_bar"] is None and eng.state == "STALLED":
             a["stalled_bar"] = i
         if a["dead_bar"] is None and eng.state == "DEAD":
             a["dead_bar"] = i
-        if a["complete_bar"] is None and eng.state == "COMPLETE":
-            a["complete_bar"] = i
 
     def _capture(self, i: int, eng: SetupEngine) -> dict:
         ind = self.ind
@@ -81,7 +75,6 @@ class SignalRecorder:
         if eng.flip_tag == "SLOW_FLIP":
             tier = {"A+": "A", "A": "Watch"}[tier]
         turnover = ind.turnover20[i]
-        t1 = eng.targets[0] if eng.targets else None
         return {
             "ticker": self.ticker,
             "market": self.market,
@@ -91,23 +84,17 @@ class SignalRecorder:
             "signal_date": ind.dates[i].isoformat(),
             "tier": tier,
             "card_tier": card_tier_of(eng),   # what the displacement-day card showed
-            "anchor_context": bool(anchor_ctx),
-            "flip": eng.flip_tag,
             # 12 dp — 6 dp rounds micro-priced coins (sub-cent crypto) to 0.0
             # and a zero entry_mid poisons every forward-return division
             "close": round(close, 12),
             "entry_mid": round(entry_mid, 12),
-            "t1_low": round(t1.low, 12) if t1 else None,
-            "t1_high": round(t1.high, 12) if t1 else None,
-            "n_targets": len(eng.targets),
             "illiquid": bool(math.isnan(turnover) or turnover < CONFIG.turnover_floor),
             "cents": close < 1.0,
             # the hard invalidation band at the signal, for the R model
             # (rmodel.py): the floor a close must break to kill the setup
             "inv_low": round(float(eng.inv_hard.low), 12) if eng.inv_hard else None,
             "inv_high": round(float(eng.inv_hard.high), 12) if eng.inv_hard else None,
-            "t1_touched_bar": None, "t1_consumed_bar": None, "t2_consumed_bar": None,
-            "stalled_bar": None, "dead_bar": None, "complete_bar": None,
+            "t1_consumed_bar": None, "stalled_bar": None, "dead_bar": None,
             "end_index": None,
         }
 
@@ -159,9 +146,11 @@ def _finalize(sig: dict, ind) -> None:
     sig["t1_hit"] = bool(t1b is not None and t1b - i <= w and (db is None or db > t1b))
     # The 50% rule, measured (spec: "how often STALLED saved capital vs cut a
     # winner"): after a stall, did T1 still get consumed first (cut a winner)
-    # or did the hard floor break first (saved capital)?
-    if sig["stalled_bar"] is not None:
-        if t1b is not None and (db is None or t1b < db):
+    # or did the hard floor break first (saved capital)? A T1 already consumed
+    # when the stall printed was banked, so that stall cut nothing.
+    sb = sig["stalled_bar"]
+    if sb is not None:
+        if t1b is not None and t1b > sb and (db is None or t1b < db):
             sig["stall_class"] = "cut_winner"
         elif db is not None:
             sig["stall_class"] = "saved_capital"
@@ -173,10 +162,7 @@ def _finalize(sig: dict, ind) -> None:
 
 def run_ticker(ticker: str, df, market: str, volume_is_usd: bool = False) -> list:
     """All signals for one ticker, both directions, fully measured."""
-    from phasemap.engine.scanner import drop_forming_bar
-    df = drop_forming_bar(df, market)      # 24/7: closed bars only (H3 parity)
-    df = df.dropna(subset=["Open", "High", "Low", "Close"])
-    df = df[(df[["Open", "High", "Low", "Close"]] > 0).all(axis=1)].reset_index(drop=True)
+    df = clean_bars(drop_forming_bar(df, market))      # 24/7: closed bars only (H3 parity)
     if len(df) < CONFIG.min_history_bars:
         return []
     ind = compute_indicators(df, volume_is_usd=volume_is_usd)
@@ -195,8 +181,7 @@ def run_ticker(ticker: str, df, market: str, volume_is_usd: bool = False) -> lis
     return out
 
 
-def random_baseline(frames: dict, n_signals: int, market: str,
-                    n_short: int = 0) -> dict:
+def random_baseline(frames: dict, n_signals: int, n_short: int = 0) -> dict:
     """Deterministic random-entry baseline on the same tickers/window: sample
     the same NUMBER of entries across the same universe, enter at the close,
     measure the same forward horizons.

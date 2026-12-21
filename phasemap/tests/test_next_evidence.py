@@ -42,3 +42,13 @@ def test_running_next_points_at_first_unconsumed_target():
     text = render_next(recs[0])
     # fixture 1's T1 is consumed — the line must point at T2
     assert "T2" in text
+
+
+@pytest.mark.parametrize("direction", ["bullish", "bearish"])
+def test_running_next_never_points_at_a_target_price_gapped_over(direction):
+    def line(price):
+        df = synth.fixture_gap(price)
+        recs = scan_ticker("TST", df if direction == "bullish" else synth.mirror_df(df))
+        return render_next(next(r for r, _ in recs if r["direction"] == direction))
+    assert "(T2)" in line(1.08)                    # over T1, short of T2
+    assert line(1.20) == NEXT_EVIDENCE[("COMPLETE", direction)]      # over both

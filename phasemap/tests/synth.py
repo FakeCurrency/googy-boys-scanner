@@ -194,6 +194,13 @@ def fixture_complete() -> pd.DataFrame:
     return bars_df(base_to_box() + [SWEEP_BAR, DISPLACEMENT_BAR] + RUN_BARS + surge)
 
 
+def fixture_gap(price: float) -> pd.DataFrame:
+    """Fixture 1's displacement, then one bar opening at `price`: a target it
+    jumps with no wick touching stays UNTESTED behind the close."""
+    gap = (price, price + 0.005, price - 0.005, price, VOL)
+    return bars_df(base_to_box() + [SWEEP_BAR, DISPLACEMENT_BAR, gap])
+
+
 def fixture_trap_only() -> pd.DataFrame:
     """Fixture 1 truncated before the sweep -> TRAP_SET pre-alert."""
     return bars_df(base_to_box())

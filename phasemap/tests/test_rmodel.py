@@ -108,10 +108,10 @@ def test_the_summary_headline_is_long_graded_and_adds_up():
 
 def test_the_report_and_public_stats_carry_it(tmp_path):
     sigs = run_ticker("TST", synth.fixture1(), "asx")
-    md = open(write_report("asx", sigs, {"n": 0}, {"n": 0}, 1, "5y", out_dir=str(tmp_path))).read()
+    md = open(write_report("asx", sigs, {"n": 0}, {"n": 0}, 1, 1, "5y", out_dir=str(tmp_path))).read()
     assert "## R model" in md and "long A+/A (headline)" in md
     assert "stop at the worst print" in md and "engine-native close exits" in md
-    path = write_public_stats("asx", sigs, {"n": 0}, {"n": 0}, 1, "5y", out_dir=str(tmp_path))
+    path = write_public_stats("asx", sigs, {"n": 0}, {"n": 0}, 1, 1, "5y", out_dir=str(tmp_path))
     doc = json.load(open(path))
     assert doc["r_model"]["long_graded"]["trades"] == 1
     assert doc["r_model"]["fill"] == "house"

@@ -161,7 +161,7 @@ NEXT_EVIDENCE = {
         "a new trap to build — the swept high failed on a closing basis"),
 }
 
-# Plain-English names for zone sources (used in "{t1_sources}")
+# Plain-English names for zone sources (used in "{draw_clause}" and "{t2_clause}")
 SOURCE_NAMES = {
     "box_high": "the top of the range",
     "box_low": "the bottom of the range",

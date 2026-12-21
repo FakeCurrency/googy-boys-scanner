@@ -2,9 +2,13 @@
 the whole pipeline must stay deterministic."""
 
 import json
+from types import SimpleNamespace
 
-from phasemap.backtest.harness import (buy_hold_baseline, random_baseline,
-                                       run_ticker)
+import numpy as np
+import pytest
+
+from phasemap.backtest.harness import (_finalize, buy_hold_baseline,
+                                       random_baseline, run_ticker)
 from phasemap.backtest.report import cohorts, stall_summary, summarise
 from phasemap.tests import synth
 
@@ -35,6 +39,25 @@ def test_fixture5_stall_recorded():
     assert s["stall_class"] in ("saved_capital", "cut_winner", "neither")
 
 
+@pytest.mark.parametrize("t1,dead,want", [
+    (12, None, "neither"),              # T1 was already banked when it stalled
+    (12, 30, "saved_capital"),
+    (20, None, "neither"),              # ... or on the stall's own bar
+    (25, None, "cut_winner"),
+    (25, 30, "cut_winner"),
+    (None, 30, "saved_capital"),
+    (None, None, "neither"),
+])
+def test_a_stall_only_cuts_a_winner_that_came_after_it(t1, dead, want):
+    """The Insights page's count (21 Dec 2026): a T1 reached before the stall
+    was filed as a winner the stall cut, which turned the verdict around."""
+    flat = np.ones(60)
+    sig = {"signal_index": 5, "direction": "bullish", "entry_mid": 1.0,
+           "t1_consumed_bar": t1, "stalled_bar": 20, "dead_bar": dead}
+    _finalize(sig, SimpleNamespace(high=flat, low=flat, close=flat))
+    assert sig["stall_class"] == want
+
+
 def test_fixture6_death_recorded():
     sigs = bullish(run_ticker("TST", synth.fixture6(), "asx"))
     assert len(sigs) == 1
@@ -59,8 +82,8 @@ def test_summaries_and_cohorts():
 
 def test_baselines_deterministic():
     frames = {"AAA": synth.fixture1(), "BBB": synth.fixture_complete()}
-    a = random_baseline(frames, 10, "asx")
-    b = random_baseline(frames, 10, "asx")
+    a = random_baseline(frames, 10)
+    b = random_baseline(frames, 10)
     assert a == b                      # seeded — byte-identical reruns
     bh = buy_hold_baseline(frames)
     assert bh["n"] == 2

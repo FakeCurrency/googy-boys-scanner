@@ -6,10 +6,13 @@ random baseline, and a survivorship banner (yfinance carries no delisted
 names, so every number is optimistic).
 
     python -m scanner.spec_backtest --market asx --period 5y
-    python -m scanner.spec_backtest --market asx --limit 300   # quick pass
+    python -m scanner.spec_backtest --market asx --limit 300   # quick pass (scratch dir)
 
 Writes phasemap/backtest/reports/specs_<market>.md (kept beside the
-PhaseMap reports so all proof records live in one place).
+PhaseMap reports so all proof records live in one place) and the Insights
+page's public/data/phasemap/stats/specs_<market>.json. Exit 4 = refused, as
+in phasemap.backtest: too few names came back to replay, and the last good
+files are kept.
 """
 
 from __future__ import annotations
@@ -19,10 +22,12 @@ import datetime
 import os
 import random
 import sys
+import tempfile
+import zoneinfo
 
 import pandas as pd
 
-from . import config, data, output, rmodel, scanerrors, spec, universe
+from . import config, data, output, rmodel, scanerrors, spec, spec_run, universe
 
 HORIZONS = (5, 10, 20)
 DEDUPE_BARS = 5          # one signal per fire-streak
@@ -30,6 +35,11 @@ TRACK_BARS = 40          # stop/target race horizon
 SEED = 7
 REPORT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                           "phasemap", "backtest", "reports")
+
+
+def _today() -> str:
+    """Melbourne's date: the Sunday job usually lands on Monday here."""
+    return datetime.datetime.now(zoneinfo.ZoneInfo("Australia/Melbourne")).date().isoformat()
 
 
 def replay_ticker(sym: str, df: pd.DataFrame, market: str = "asx") -> list[dict]:
@@ -173,14 +183,15 @@ def summarise(sigs: list[dict]) -> dict:
 
 
 def write_report(market: str, sigs: list[dict], rnd: dict, universe_size: int,
-                 period: str) -> str:
-    os.makedirs(REPORT_DIR, exist_ok=True)
+                 period: str, priced: int, out_dir: str | None = None) -> str:
+    out_dir = out_dir or REPORT_DIR
+    os.makedirs(out_dir, exist_ok=True)
     top = summarise(sigs)
     lines = [
         f"# Specs backtest — {market.upper()}",
         "",
-        f"Generated {datetime.date.today().isoformat()} · engine scanner/spec.py "
-        f"(restored 2026-07-02) · universe {universe_size} · period {period} · "
+        f"Generated {_today()} · engine scanner/spec.py "
+        f"(restored 2026-07-02) · universe {universe_size} ({priced} had data) · period {period} · "
         f"zero-lookahead slice replay, one signal per fire-streak.",
         "",
         "> **LIMITATION — SURVIVORSHIP BIAS:** yfinance has no delisted history. "
@@ -242,10 +253,8 @@ def write_report(market: str, sigs: list[dict], rnd: dict, universe_size: int,
         + " · ".join(f"fwd {h}: " + ("—" if rnd.get(f'fwd_{h}') is None
                      else f"{rnd[f'fwd_{h}'] * 100:+.1f}%") for h in HORIZONS),
         "",
-        "Analysis only — not financial advice.",
-        "",
     ]
-    path = os.path.join(REPORT_DIR, f"specs_{market}.md")
+    path = os.path.join(out_dir, f"specs_{market}.md")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines))
     return path
@@ -278,6 +287,8 @@ def main(argv=None) -> int:
     ap.add_argument("--market", default="asx", choices=["asx", "nasdaq"])
     ap.add_argument("--period", default="5y")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--frames-in", metavar="DIR",
+                    help="read the bars phasemap.backtest --frames-out left here in this job")
     args = ap.parse_args(argv)
 
     items = universe.load_universe(args.market, full=True)
@@ -285,7 +296,16 @@ def main(argv=None) -> int:
         items = items[:args.limit]
     yf_map = {it["yf"]: it for it in items}
     print(f"specs backtest - {args.market} ({len(items)} names, {args.period})")
-    frames = data.download(list(yf_map), period=args.period, interval="1d")
+    handed = spec_run.load_frames(args.frames_in, args.market) if args.frames_in else {}
+    if handed:
+        frames = {s: handed["frames"][s] for s in yf_map if s in handed["frames"]}
+    else:
+        frames = data.download(list(yf_map), period=args.period, interval="1d")
+    if not frames or len(frames) < config.SPEC_MIN_COVERAGE * len(items):
+        print(f"[{args.market}] REFUSED: {len(frames)} of {len(items)} names had data "
+              f"(floor {config.SPEC_MIN_COVERAGE:.0%}) - the last good report and stats "
+              f"file are kept")
+        return 4
 
     signals = []
     # Every other replay and screen records its per-ticker failures (TOP100
@@ -304,17 +324,21 @@ def main(argv=None) -> int:
     errs.report(len(frames))
 
     rnd = random_baseline(frames, max(len(signals), 200))
-    path = write_report(args.market, signals, rnd, len(items), args.period)
+    # A quick pass is a test: it never replaces the published evidence.
+    scratch = tempfile.mkdtemp(prefix="specs-backtest-") if args.limit else None
+    path = write_report(args.market, signals, rnd, len(items), args.period, len(frames), scratch)
     # machine-readable copy for the Insights page (kept fresh by weekly CI)
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    pub_dir = os.path.join(root, "public", "data", "phasemap", "stats")
+    pub_dir = scratch or os.path.join(root, "public", "data", "phasemap", "stats")
     os.makedirs(pub_dir, exist_ok=True)
     top = summarise(signals)
     pub = {
         "market": args.market.upper(),
-        "generated": datetime.date.today().isoformat(),
+        "generated": _today(),
         "period": args.period,
         "survivorship_bias": True,
+        "universe": len(items),
+        "priced": len(frames),
         "all": top,
         "grades": {g: summarise([s for s in signals if s["grade"] == g])
                    for g in ("A+", "A", "B") if any(s["grade"] == g for s in signals)},
@@ -348,4 +372,5 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)      # as phasemap.run: a job log's own times
     sys.exit(main())

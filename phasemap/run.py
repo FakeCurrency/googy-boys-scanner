@@ -4,7 +4,7 @@ Usage:
     python -m phasemap.run                          # all markets (asx, nasdaq, crypto)
     python -m phasemap.run --market asx
     python -m phasemap.run --market nasdaq --limit 50   # quick test: scratch dir
-    python -m phasemap.run --tickers BHP,CBA        # specific ASX tickers (scratch dir)
+    python -m phasemap.run --market asx --tickers BHP,CBA   # just these names (scratch dir)
     python -m phasemap.run --market asx --force     # rescan even with no new bar
 
 Outputs, per market:
@@ -18,7 +18,9 @@ Exit codes (per market; the worst wins when several run):
     3  CARRIED — no new completed bar since the last snapshot, so the last
        scan's records were re-published under today's run_date (REFINE200
        #45: weekend runs rescanned identical stock bars and swung 549 -> 773
-       -> 475 results on Yahoo coverage alone)
+       -> 475 results on Yahoo coverage alone). A scan that covered less than
+       CARRY_MIN_COVERAGE is downloaded again first, and only gives way to one
+       that covers more names
     4  REFUSED — fetched coverage below PUBLISH_MIN_COVERAGE: the last good
        snapshot and every chart file were kept (REFINE200 #197)
     1  failed (no universe, a crash, or too many per-ticker faults)
@@ -26,27 +28,27 @@ Exit codes (per market; the worst wins when several run):
 """
 
 import argparse
-import csv
 import datetime
 import json
 import os
+import pickle
 import sys
 import tempfile
 import zoneinfo
 
-from phasemap.config import (CHART_SIG_FIGS, CONFIG, DATED_SNAPSHOTS_KEEP,
-                             PRODUCT_NAME, PUBLISH_MIN_COVERAGE, RULESET_VERSION,
+from phasemap.config import (CARRY_MIN_COVERAGE, CHART_SIG_FIGS, CONFIG,
+                             DATED_SNAPSHOTS_KEEP, PRODUCT_NAME,
+                             PUBLISH_MIN_COVERAGE, RULESET_VERSION,
                              TICKER_FAULT_MAX_SHARE)
 from phasemap.data import session
 from phasemap.data.provider import YFinanceProvider
 from phasemap.engine.scanner import drop_forming_bar, scan_ticker, sort_records
 from phasemap.engine.zones import round_sig
 from phasemap.narrate.renderer import render, render_next
-from phasemap.output.writer import (build_snapshot, write_confluence,
-                                    write_snapshot)
+from phasemap.output.writer import (atomic_write, build_snapshot,
+                                    write_confluence, write_snapshot)
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ASX_UNIVERSE_CSV = os.path.join(REPO_ROOT, "data_universe", "asx_tickers.csv")
 STATS_DIR = os.path.join(REPO_ROOT, "phasemap", "backtest", "stats")
 
 MARKETS = ("asx", "nasdaq", "crypto")
@@ -75,25 +77,13 @@ def load_stats(market: str):
 
 
 def load_symbols(market: str) -> dict:
-    """{display ticker -> {yf, name, sector}} for a market. Uses the repo's
-    live universe loaders (full ASX directory, curated NASDAQ, CoinGecko
-    top-100); falls back to the bundled ASX CSV."""
-    try:
-        from scanner.universe import load_universe as repo_universe
-        items = repo_universe(market, full=True)
-        if items:
-            return {it["symbol"]: {"yf": it["yf"], "name": it.get("name") or it["symbol"],
-                                   "sector": it.get("sector") or ""}
-                    for it in items}
-    except Exception:
-        pass
-    if market == "asx":
-        with open(ASX_UNIVERSE_CSV, newline="", encoding="utf-8-sig") as f:
-            return {row["symbol"].strip(): {"yf": row["symbol"].strip() + ".AX",
-                                            "name": (row.get("name") or row["symbol"]).strip(),
-                                            "sector": (row.get("sector") or "").strip()}
-                    for row in csv.DictReader(f) if row.get("symbol", "").strip()}
-    return {}
+    """{display ticker -> {yf, name, sector}} for a market, from the scanner's
+    own list loader. That falls back from the live directory to its last good
+    copy to the bundled CSV, and prints which one it used."""
+    from scanner.universe import load_universe
+    return {it["symbol"]: {"yf": it["yf"], "name": it.get("name") or it["symbol"],
+                           "sector": it.get("sector") or ""}
+            for it in load_universe(market, full=True)}
 
 
 def prune_stale_files(dir_path: str, keep: set, suffix: str = ".json") -> int:
@@ -150,10 +140,7 @@ def _write_if_changed(path: str, payload: str) -> bool:
                 return False
     except (FileNotFoundError, UnicodeDecodeError):
         pass
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write(payload)
-    os.replace(tmp, path)
+    atomic_write(path, payload)
     return True
 
 
@@ -265,6 +252,32 @@ def _carry_forward(market: str, prev: dict, run_date: str, data_root: str,
     return CARRIED
 
 
+def hand_over_frames(folder: str, market: str, provider, symbols: dict,
+                     now: datetime.datetime) -> None:
+    """Leave this download for Specs (--frames-in), which reads the same names
+    minutes later in the same job: on 13 of 24 nights to 19 Dec 2026 this one
+    was over the floor and Specs' own, straight after it, was starved. The shape
+    of scanner.data.download's frames, plus the clock they were asked at, so an
+    unfinished bar is still told apart. No file = Specs downloads."""
+    path = os.path.join(folder, f"{market}.pkl")
+    try:
+        frames = {}
+        for t, info in symbols.items():
+            df = provider.get_daily_bars(t)
+            if df is None:
+                continue
+            df = df.set_index("Date").dropna()
+            if len(df):
+                frames[info["yf"]] = df
+        os.makedirs(folder, exist_ok=True)
+        with open(path + ".tmp", "wb") as f:
+            pickle.dump({"fetched_at": _generated_at(now), "frames": frames}, f)
+        os.replace(path + ".tmp", path)
+        print(f"[{market}] left {len(frames)} names' bars for Specs in {path}")
+    except Exception as e:              # never this market's problem
+        print(f"[{market}] no bars left for Specs: {type(e).__name__}: {e}")
+
+
 def run_market(market: str, args, run_date: str, data_root: str,
                now: datetime.datetime = None, provider=None) -> str:
     """Scan one market and publish it. Returns PUBLISHED / CARRIED / REFUSED /
@@ -278,18 +291,21 @@ def run_market(market: str, args, run_date: str, data_root: str,
     # last snapshot is not rescanned. Never for a partial run, a --force, a
     # ruleset change (the schema gate requires the current version) or a
     # previous file without as_of (the first run after this change).
-    expected = session.latest_final_session(market, now)
+    expected = session.latest_trading_session(market, now)
     prev = _read_json(os.path.join(out_dir, "latest.json"))
-    if (expected is not None and not partial and not getattr(args, "force", False)
-            and prev and prev.get("ruleset_version") == RULESET_VERSION
-            and prev.get("as_of") and prev["as_of"] >= expected.isoformat()):
+    no_new_bar = bool(expected is not None and not partial
+                      and not getattr(args, "force", False)
+                      and prev and prev.get("ruleset_version") == RULESET_VERSION
+                      and prev.get("as_of") and prev["as_of"] >= expected.isoformat())
+    had = (prev.get("fetched") or 0) if no_new_bar else 0
+    if no_new_bar and had >= CARRY_MIN_COVERAGE * prev.get("universe_size", 0):
         return _carry_forward(market, prev, run_date, data_root, now)
 
     symbols = load_symbols(market) if provider is None else \
         {t: {"yf": t, "name": t, "sector": ""} for t in provider.universe()}
     if args.tickers:
         wanted = [t.strip().upper() for t in args.tickers.split(",")]
-        symbols = {t: yf for t, yf in symbols.items() if t in wanted}
+        symbols = {t: info for t, info in symbols.items() if t in wanted}
     if args.limit:
         symbols = dict(sorted(symbols.items())[:args.limit])
     if not symbols:
@@ -302,6 +318,12 @@ def run_market(market: str, args, run_date: str, data_root: str,
     provider.fetch_all()
     fetched = provider.fetched()
     coverage = fetched / len(symbols)
+    if getattr(args, "frames_out", None) and not partial and coverage >= PUBLISH_MIN_COVERAGE:
+        hand_over_frames(args.frames_out, market, provider, symbols, now)
+    if no_new_bar and fetched <= had:
+        print(f"[{market}] looked again at a short scan ({had} names): this download "
+              f"got {fetched}, no better - keeping it")
+        return _carry_forward(market, prev, run_date, data_root, now)
     # REFINE200 #197: an outage used to publish `results: []` over the last
     # good snapshot, prune every chart file and exit 0 — every gate passed.
     if fetched == 0 or coverage < PUBLISH_MIN_COVERAGE:
@@ -329,8 +351,7 @@ def run_market(market: str, args, run_date: str, data_root: str,
             df = session.drop_unfinal_bar(df, market, now)
             if df is None or not len(df):
                 continue
-            last = df["Date"].iloc[-1]
-            last_bars.append(str(last.date() if hasattr(last, "date") else last)[:10])
+            last_bars.append(session.bar_date(df["Date"].iloc[-1]).isoformat())
             recs = scan_ticker(t, df, market=market,
                                volume_is_usd=(market == "crypto"))
             info = symbols.get(t, {})
@@ -388,7 +409,7 @@ def run_market(market: str, args, run_date: str, data_root: str,
 def main(argv=None, now: datetime.datetime = None) -> int:
     ap = argparse.ArgumentParser(prog=f"{PRODUCT_NAME} scanner")
     ap.add_argument("--market", default="all",
-                    help="asx | nasdaq | crypto | all (default all)")
+                    help="asx | nasdaq | crypto, a comma list, or all (default all)")
     ap.add_argument("--tickers", help="comma-separated tickers to restrict to")
     ap.add_argument("--limit", type=int, help="scan only the first N of the universe")
     ap.add_argument("--out", help="data root override (default public/data/phasemap)")
@@ -397,6 +418,8 @@ def main(argv=None, now: datetime.datetime = None) -> int:
     ap.add_argument("--force", action="store_true",
                     help="rescan even when no new completed bar exists")
     ap.add_argument("--period", default="2y", help="history period for yfinance")
+    ap.add_argument("--frames-out", metavar="DIR",
+                    help="also leave the downloaded bars here for scanner.spec_run --frames-in")
     args = ap.parse_args(argv)
 
     markets = MARKETS if args.market == "all" else tuple(args.market.split(","))
@@ -431,4 +454,7 @@ def main(argv=None, now: datetime.datetime = None) -> int:
 
 
 if __name__ == "__main__":
+    # Line by line, so a job log shows when each line was written and not when
+    # the program ended (16 Dec 2026: a 20 s wait and its result, one stamp).
+    sys.stdout.reconfigure(line_buffering=True)
     sys.exit(main())

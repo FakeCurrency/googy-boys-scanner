@@ -121,7 +121,7 @@ def serialise(snap: dict, compact: bool = False) -> str:
     return json.dumps(snap, indent=2, ensure_ascii=False) + "\n"
 
 
-def _atomic_write(path: str, payload: str) -> None:
+def atomic_write(path: str, payload: str) -> None:
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         f.write(payload)
@@ -173,9 +173,9 @@ def write_snapshot(snap: dict, out_dir: str = None) -> str:
     os.makedirs(out_dir, exist_ok=True)
     slim, narr = split_narrations(snap)
     validate_published(slim, narr)      # abort BEFORE touching published files
-    _atomic_write(os.path.join(out_dir, f"{snap['run_date']}.json"), serialise(snap))
-    _atomic_write(os.path.join(out_dir, "narrations.json"), serialise(narr, compact=True))
-    _atomic_write(os.path.join(out_dir, "latest.json"), serialise(slim, compact=True))
+    atomic_write(os.path.join(out_dir, f"{snap['run_date']}.json"), serialise(snap))
+    atomic_write(os.path.join(out_dir, "narrations.json"), serialise(narr, compact=True))
+    atomic_write(os.path.join(out_dir, "latest.json"), serialise(slim, compact=True))
     return os.path.join(out_dir, f"{snap['run_date']}.json")
 
 
@@ -198,7 +198,6 @@ def build_confluence(snap: dict, generated_at: str) -> dict:
 def write_confluence(snap: dict, out_dir: str, generated_at: str) -> str:
     """Written AFTER latest.json: its run_date names the latest.json it was
     cut from, so a reader can tell a pair that straddles a deploy."""
-    validate_snapshot(snap)
     path = os.path.join(out_dir, CONFLUENCE_FILE)
-    _atomic_write(path, serialise(build_confluence(snap, generated_at), compact=True))
+    atomic_write(path, serialise(build_confluence(snap, generated_at), compact=True))
     return path

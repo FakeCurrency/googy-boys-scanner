@@ -4,8 +4,9 @@ A TRADE GATE since 2026-12-22 (owner: "stop the bot trading on days the
 market's shut"): the bot's session gate reads this table through
 scanner.time_stop.no_session, so on a listed day it books nothing
 (tests/test_shut_days.py), and scripts/decision_pack.py lists the time stops a
-closure moved and audits what the book dated on one. Its shape and its certain
-dates:
+closure moved and audits what the book dated on one. PhaseMap's nightly
+carries its last scan over one and the Discord digest names the shut day, both
+through the same no_session. Its shape and its certain dates:
 
   * a dated table per stock market, every key an ISO date on or after
     2026-09-01, a weekday, with a short comment; every market listed to the

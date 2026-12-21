@@ -47,17 +47,32 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # --frames-out leaves the stock bars in this job's temp folder for the
+      # Specs step. That step used to ask Yahoo for the same two lists again and
+      # got 11-50% of the ASX on 8 of 10 Sundays to 20 Dec 2026.
+      # Exit 4 = too few names came back: that market keeps last week's files
+      # and the other replays still land.
       - name: PhaseMap backtests (5y, all markets)
         run: |
           set +e
-          python -m phasemap.backtest --market nasdaq --period 5y --write-stats
+          BARS="$RUNNER_TEMP/backtest_bars"
+          python -m phasemap.backtest --market nasdaq --period 5y --write-stats --frames-out "$BARS"
           RC_NAS=$?
           python -m phasemap.backtest --market crypto --period 5y --write-stats
           RC_CRY=$?
-          python -m phasemap.backtest --market asx --period 5y --write-stats
+          python -m phasemap.backtest --market asx --period 5y --write-stats --frames-out "$BARS"
           RC_ASX=$?
           echo "backtest rc: asx=$RC_ASX nasdaq=$RC_NAS crypto=$RC_CRY"
-          [ "$RC_ASX" -eq 0 ] && [ "$RC_NAS" -eq 0 ]
+          FAILED=0
+          for leg in "asx=$RC_ASX" "nasdaq=$RC_NAS" "crypto=$RC_CRY"; do
+            case "$leg" in
+              *=0) ;;
+              *=4) echo "::warning::PhaseMap backtest ${leg%=*}: Yahoo returned too few names - last week's files stand" ;;
+              crypto=*) echo "::warning::PhaseMap backtest crypto failed (exit ${leg#*=}) - last week's files stand" ;;
+              *) FAILED=1 ;;
+            esac
+          done
+          exit $FAILED
 
       # Both markets the Specs lens scans (2026-09-23: NASDAQ joined when the R
       # model landed -- the lens lists NASDAQ names daily and had no evidence
@@ -66,8 +81,10 @@ jobs:
         continue-on-error: true
         run: |
           set +e
-          python -m scanner.spec_backtest --market asx --period 5y
-          python -m scanner.spec_backtest --market nasdaq --period 5y
+          for m in asx nasdaq; do
+            python -m scanner.spec_backtest --market $m --period 5y --frames-in "$RUNNER_TEMP/backtest_bars" \
+              || echo "::warning::Specs backtest $m wrote nothing (exit $?) - last week's files stand"
+          done
           exit 0
 
       # The sample size is dispatchable (2026-09-20). TOP100 #58 recorded that

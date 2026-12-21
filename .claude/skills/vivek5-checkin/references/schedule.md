@@ -27,7 +27,7 @@ Written for **New York + 16 h = Melbourne**: New York on EST (UTC-5) since Sun 1
 - About 17:30 to 18:15 Ignition ASX's first screen (GitHub cron `24 6` UTC = 17:24); a re-screen around 00:30 to 02:00 is common. A very late GitHub day can push the first one past midnight.
 
 **Overnight again**
-- Midnight to about 04:30 PhaseMap + Specs (GitHub's 08:30 UTC cron lands 5 to 9 hours late). Its `run_date` is the Melbourne date it ran, so it usually reads the day after the bars it screened.
+- About 01:30 to 07:45 PhaseMap + Specs on most days, but any hour is possible (GitHub's 08:30 UTC cron: 11 of the 28 runs to 21 Dec 2026 started between 08:36 and 21:32). Its `run_date` is the Melbourne date it ran, so it usually reads a day or more after the bars it screened.
 
 **Crypto (24/7)**
 - Hourly ping at :22 (8587599, stale after 45 min). Scans land about :25.
@@ -57,7 +57,7 @@ Written for **New York + 16 h = Melbourne**: New York on EST (UTC-5) since Sun 1
 Jobs set in New York time keep their New York time and move in Melbourne; jobs set in UTC (the US digest ladder, GitHub's crons) keep their UTC time and move in New York, and in Melbourne only when Melbourne changes.
 
 - **US summer time (EDT) from Sun 14 Mar 2027: New York + 15 h.** Every NASDAQ time is an hour earlier in Melbourne: open ping 01:40, hourly pings 02:10 to 07:10, close gate 07:05, post-close scan about 07:10 to 07:16. The US digest ladder stays at 07:15 to 10:45 Melbourne (16:15 to 19:45 New York in this season: the last rung is 19:45 New York, still 10:45 Melbourne), so its 07:15 rung can send; a 07:15 refusal then a 07:45 send is normal. Momentum NASDAQ about 07:49. Ignition NASDAQ's bar is final at 07:30 and its cron still runs at 08:34. The NASDAQ health 503 starts about 11:15.
-- **Melbourne on AEST from Sun 4 Apr 2027: New York + 14 h.** NASDAQ moves another hour earlier in Melbourne (open ping 00:40, close gate 06:05), and so does everything set in UTC: US digest ladder 06:15 to 09:45, Ignition NASDAQ's cron 07:34, the bot-book backup about 07:36 to 08:30, PhaseMap from about 23:30. The US ladder's 06:15 rung is before the US slot's 06:30 Melbourne floor and prints "is before its target time", so the first US send is 06:45. ASX times stay the same in Melbourne. The ASX digest's 06:15 UTC rung becomes 16:15, before its 16:30 floor, so the digest goes at 16:45 or 17:15. Ignition ASX's 06:24 UTC primary (16:24) runs before the close; its 07:24 backstop re-screens.
+- **Melbourne on AEST from Sun 4 Apr 2027: New York + 14 h.** NASDAQ moves another hour earlier in Melbourne (open ping 00:40, close gate 06:05), and so does everything set in UTC: US digest ladder 06:15 to 09:45, Ignition NASDAQ's cron 07:34, the bot-book backup about 07:36 to 08:30, PhaseMap most often about 00:30 to 06:45. The US ladder's 06:15 rung is before the US slot's 06:30 Melbourne floor and prints "is before its target time", so the first US send is 06:45. ASX times stay the same in Melbourne. The ASX digest's 06:15 UTC rung becomes 16:15, before its 16:30 floor, so the digest goes at 16:45 or 17:15. Ignition ASX's 06:24 UTC primary (16:24) runs before the close; its 07:24 backstop re-screens.
 - **Back to this page's times:** Melbourne's AEDT from Sun 3 Oct 2027 makes it New York + 15 h again (as in March), and US EST from Sun 7 Nov 2027 makes it New York + 16 h, the times above.
 
 ## cron-job.org jobs
@@ -76,7 +76,7 @@ All are GET pings to googy-boys-scanner.pages.dev, Mon to Fri unless noted.
 ## Open decisions that are Viv's (mention only if one got worse, or he asks)
 
 - **The kill switch's real cadence.** About 5 runs a day instead of 48. A cron-job.org trigger would fix it.
-- **PhaseMap landing overnight.** It could be moved to cron-job.org (it needs a small endpoint change).
+- **PhaseMap landing hours late, at any hour.** It could be moved to cron-job.org (it needs a small endpoint change).
 - **No alert channel.** Telegram and email are empty, so guard, watchdog, stall and review alerts reach nobody. The check-in is the delivery.
 - **Forward-return stamps.** The old worry about pre-5 Oct ASX stamps is closed: it does not reproduce (0 of 10,777 checkable stamps differ). Still open: 67 later stamps that read the 13 Oct bar differ. Pruning old weekend and wrong-token rows is his call.
 - **Refusing "proxied" A+ setups.** Their 200-SMA used fewer than 200 bars.

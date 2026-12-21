@@ -150,6 +150,10 @@ SPEC_MAX_DATA_AGE_DAYS = 5
 # chart, so the page said "the gates are strict" when the truth was "we could
 # not look". A normal night covers 90-100%.
 SPEC_MIN_COVERAGE = 0.5
+# PhaseMap's nightly and weekly jobs download the stock lists once and leave the
+# bars for Specs in the job's temp folder. Bars older than this many hours are
+# not used, and Specs downloads its own, as when PhaseMap left none.
+SPEC_FRAMES_MAX_AGE_H = 2.0
 
 # ---------------------------------------------------------------------------
 # EXCHANGE KLINES -- scanner/exchange_data.py (2026-09-28)
@@ -1505,14 +1509,18 @@ BAR_FINAL = {"asx": ("Australia/Sydney", 16, 40),
 # `holidays` block is a checked subset and needs no new line). The watchdog's
 # holiday_table alarm (WATCHDOG_HOLIDAY_TABLE_MIN_DAYS) says when.
 # bot_rules.json publishes the table as `market_holidays` for the journal's
-# countdown. Nothing else DECIDES on it: scans, lenses, the digest's send gate
-# and the freshness probes treat a holiday weekday as a session; the DISPLAYED
-# time-stop days (the digest's capacity line, bot_rules `capacity`, the journal
-# and its stalled strip) follow time_stop_due, and the watchdog reads only the
-# table's last dates. The Discord digest reads it as well, only to SAY a market
-# was shut and which session its prices are from (morning_plays.shut_note,
-# through the same no_session). tests/test_market_holidays.py pins the shape
-# and the certain dates; tests/test_shut_days.py pins the gate.
+# countdown. One lens decides on it as well: PhaseMap's nightly carries its
+# last scan over a closure instead of scanning the same bars again
+# (phasemap/data/session.py latest_trading_session, through the same
+# no_session). Nothing else DECIDES on it: the VIVEK scans, the other lenses,
+# the digest's send gate and the freshness probes treat a holiday weekday as a
+# session; the DISPLAYED time-stop days (the digest's capacity line, bot_rules
+# `capacity`, the journal and its stalled strip) follow time_stop_due, and the
+# watchdog reads only the table's last dates. The Discord digest reads it as
+# well, only to SAY a market was shut and which session its prices are from
+# (morning_plays.shut_note, through the same no_session).
+# tests/test_market_holidays.py pins the shape and the certain dates;
+# tests/test_shut_days.py pins the gate.
 MARKET_HOLIDAYS = {
     "asx": {
         "2026-12-25": "Christmas Day",

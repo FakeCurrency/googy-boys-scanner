@@ -128,8 +128,15 @@ CONFIG = PhaseMapConfig()
 # below this share of its universe keeps the last good files and exits
 # non-zero. A healthy night fetches ~90% (the rest are names Yahoo does not
 # carry); a throttled one 60-70%, which still publishes (and says so on the
-# page, "fetched N of M").
+# page, "fetched N of M"). The weekly replay keeps its last good files under
+# the same share.
 PUBLISH_MIN_COVERAGE = 0.50
+# The least a scan must have covered to be carried over a weekend or a holiday
+# without another look. On 8 of 10 weekends to 20 Dec 2026 the page kept an ASX
+# Friday of 1,158-1,425 names (of the ~1,850 Yahoo has) until Monday night. A
+# scan below this share is tried again on the next run, and the retry replaces
+# it only when it brought MORE names, so the same bars never swing back (#45).
+CARRY_MIN_COVERAGE = 0.80
 # REFINE200 #60: dated snapshots kept beside latest.json. Nothing reads a
 # dated file (grep 2026-10-14: scanner/, scripts/, public/js, tests/,
 # workflows) — they are the full-schema archival copy of the newest run plus
@@ -143,9 +150,12 @@ PRICE_SIG_FIGS = 6
 # Chart-page candles: significant figures, not fixed decimals (8 dp kept 3
 # digits of a 3e-06 coin and 11 of a $300 stock's float noise).
 CHART_SIG_FIGS = 8
-# REFINE200 #45: one recovery sweep over the symbols a throttled first pass
-# returned empty, after this cooldown (scanner/data.py's pattern).
-FETCH_RECOVERY_COOLDOWN_S = 20.0
+# REFINE200 #45: the waits (seconds) before each recovery sweep over the symbols
+# a throttled pass returned empty. One 20 s sweep got back 18-75 of 681-1,012
+# missing names on the 12 short ASX nights of 23 Nov - 19 Dec 2026, so a night
+# still under CARRY_MIN_COVERAGE waits longer and asks again. A healthy night,
+# or a sweep that finds nothing (coins Yahoo does not carry), stops at the first.
+FETCH_RECOVERY_COOLDOWNS_S = (20.0, 180.0, 420.0)
 # Per-ticker faults (a renderer KeyError, a malformed frame) are logged and
 # skipped; more than this share of the fetched universe failing means the
 # code, not the data, is broken — the market fails instead of publishing.

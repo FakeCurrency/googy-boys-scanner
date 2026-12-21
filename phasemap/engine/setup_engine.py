@@ -4,7 +4,7 @@ order with zero lookahead.
 
 States: NEUTRAL -> TRAP_SET -> SWEPT -> DISPLACED -> RUNNING -> COMPLETE
         SWEPT --(no displacement in window)--> NEUTRAL
-        RUNNING --(momentum zone touched)--> STALLED (route to fib category)
+        RUNNING --(momentum zone touched)--> STALLED (route_to = fib_reversal)
         any active state --(close through hard floor)--> DEAD
 DEAD and COMPLETE are terminal; the ticker re-enters at NEUTRAL next bar.
 
@@ -20,8 +20,6 @@ from phasemap.config import CONFIG
 from phasemap.engine.buffers import buffer
 from phasemap.engine.indicators import IndicatorSet
 from phasemap.engine.zones import Zone, cluster_levels, merge_targets
-
-ACTIVE_STATES = ("TRAP_SET", "SWEPT", "DISPLACED", "RUNNING", "STALLED")
 
 
 @dataclass
@@ -48,9 +46,6 @@ class SetupEngine:
     key_level: float = math.nan      # keyLow / keyHigh (or cluster edge)
     sweep_depth_pct: float = math.nan
     sweep_variant: str = ""          # "wick" | "equal_lows" | "equal_highs"
-    sweep_buffer: float = math.nan
-    reclaim_box: bool = False
-    reclaim_mid: bool = False
     swept_below_anchor: dict = field(default_factory=dict)  # anchor -> reclaimed?
     cooldown_until: int = -1
     prev_sweep_extreme: float = math.nan   # survives resets — cooldown baseline
@@ -59,7 +54,6 @@ class SetupEngine:
     displacement_index: int = -1
     last_dq_index: int = -1          # most recent displacement-quality bar
     leg_extreme: float = math.nan    # running legHigh (bull) / legLow (bear)
-    displacement_flags: list = field(default_factory=list)
     flip_tag: str = ""               # FAST_FLIP | SLOW_FLIP | ""
 
     # zones
@@ -147,7 +141,7 @@ class SetupEngine:
                 self.leg_extreme = max(self.leg_extreme, h)
             else:
                 self.leg_extreme = min(self.leg_extreme, l)
-            self._update_static_zones(i, o, h, l, c)
+            self._update_static_zones(h, l, c)
             if self._dead_check(i, c):
                 return
             if not self._module3_displacement(i, o, h, l, c):
@@ -247,18 +241,9 @@ class SetupEngine:
         self.key_level = key_level
         self.sweep_depth_pct = depth
         self.sweep_variant = variant
-        self.sweep_buffer = buf
         self.cooldown_until = i + CONFIG.sweep_active_bars
         self.leg_extreme = h if self.bull else l
         self.last_sweep_period = (d.year, (d.month - 1) // 3)
-        if self.bull:
-            self.reclaim_box = c > self.box_low if not math.isnan(self.box_low) else False
-            mid = (self.box_low + self.box_high) / 2 if not math.isnan(self.box_low) else math.nan
-            self.reclaim_mid = c > mid if not math.isnan(mid) else False
-        else:
-            self.reclaim_box = c < self.box_high if not math.isnan(self.box_high) else False
-            mid = (self.box_low + self.box_high) / 2 if not math.isnan(self.box_low) else math.nan
-            self.reclaim_mid = c < mid if not math.isnan(mid) else False
 
         # anchors the manipulation printed beyond (Module 5 context)
         self.swept_below_anchor = {}
@@ -319,18 +304,6 @@ class SetupEngine:
         self.last_dq_index = i
         self.leg_extreme = max(self.leg_extreme, h) if self.bull else min(self.leg_extreme, l)
 
-        flags = []
-        if self.bull and not math.isnan(self.box_low) and c > self.box_low:
-            flags.append("close_above_box_low")
-        if not self.bull and not math.isnan(self.box_high) and c < self.box_high:
-            flags.append("close_below_box_high")
-        if i > 0:
-            gap_go = o > float(self.ind.close[i - 1]) if self.bull \
-                else o < float(self.ind.close[i - 1])
-            if gap_go:
-                flags.append("gap_and_go")
-        self.displacement_flags = flags
-
         # weekly fast-flip: which weekday did the manipulation extreme print on
         wd = self.ind.dates[self.sweep_index].isoweekday()
         if wd in CONFIG.fast_flip_days:
@@ -364,7 +337,8 @@ class SetupEngine:
         levels = [s.price for s in swings
                   if s.confirm <= i and s.index >= lo_bar and beyond(s.price)]
         for clo, chi, n in cluster_levels(levels, buf):
-            src = ("equal_highs" if self.bull else "equal_lows") if n >= 2 else \
+            src = ("equal_highs" if self.bull else "equal_lows") \
+                if n >= CONFIG.cluster_min_members else \
                 ("prior_high" if self.bull else "prior_low")
             cands.append((clo - half, chi + half, src))
 
@@ -437,9 +411,9 @@ class SetupEngine:
         else:
             self.leg_extreme = min(self.leg_extreme, l)
         self._refresh_dynamic_zones(i)
-        self._update_static_zones(i, o, h, l, c)
+        self._update_static_zones(h, l, c)
         for z in self.targets:
-            z.update(o, h, l, c)
+            z.update(h, l, c)
 
         if self._dq_bar(i, o, h, l, c):
             self.last_dq_index = i
@@ -479,10 +453,10 @@ class SetupEngine:
             self.terminal_index = i
             self._set_state(i, "COMPLETE")
 
-    def _update_static_zones(self, i: int, o, h, l, c) -> None:
+    def _update_static_zones(self, h, l, c) -> None:
         for z in (self.demand, self.inv_hard):
             if z is not None:
-                z.update(o, h, l, c)
+                z.update(h, l, c)
 
     def _dead_check(self, i: int, c: float) -> bool:
         """Structural kill: daily CLOSE through the hard zone's outer floor.
@@ -525,7 +499,6 @@ class SetupEngine:
         self.displacement_index = -1
         self.last_dq_index = -1
         self.leg_extreme = math.nan
-        self.displacement_flags = []
         self.flip_tag = ""
         self.demand = None
         self.inv_hard = None

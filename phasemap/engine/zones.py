@@ -57,8 +57,7 @@ class Zone:
         """Any wick overlap with the band."""
         return bar_low <= self.high and bar_high >= self.low
 
-    def update(self, bar_open: float, bar_high: float, bar_low: float,
-               bar_close: float) -> None:
+    def update(self, bar_high: float, bar_low: float, bar_close: float) -> None:
         """Generic per-bar status update. Momentum-touch and hard-close kills
         are decided by the engine (they drive state transitions); this method
         handles the shared touch/respect/consume ladder."""

@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import os
+import pickle
 import sys
 import zoneinfo
 
@@ -165,6 +166,30 @@ def _usable(market_key: str, frames: dict, now: datetime.datetime) -> tuple:
     return out, forming, stale
 
 
+def load_frames(folder: str, market_key: str,
+                now: datetime.datetime | None = None) -> dict:
+    """scan_market's `frames` and `now` from the bars PhaseMap's --frames-out
+    left in this job's own temp folder, or {} when there are none fit to use
+    (missing, unreadable, over SPEC_FRAMES_MAX_AGE_H old): then the market is
+    downloaded. `now` is the clock they were asked at, not the reader's.
+    The weekly replay (spec_backtest) reads PhaseMap's 5-year bars the same way."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    try:
+        with open(os.path.join(folder, f"{market_key}.pkl"), "rb") as f:
+            handed = pickle.load(f)
+        at = datetime.datetime.fromisoformat(handed["fetched_at"])
+        frames = handed["frames"]
+        age_h = (now - at).total_seconds() / 3600
+    except Exception as e:
+        print(f"[{market_key}] specs: no bars handed over ({type(e).__name__}) - downloading")
+        return {}
+    if not 0 <= age_h <= config.SPEC_FRAMES_MAX_AGE_H:
+        print(f"[{market_key}] specs: the bars handed over are {age_h:.1f}h old - downloading")
+        return {}
+    print(f"[{market_key}] specs: reading the {len(frames)} names PhaseMap downloaded")
+    return {"frames": frames, "now": at}
+
+
 def scan_market(market_key: str, limit: int | None = None, *,
                 frames: dict | None = None, items: list | None = None,
                 now: datetime.datetime | None = None) -> dict | None:
@@ -180,6 +205,8 @@ def scan_market(market_key: str, limit: int | None = None, *,
     yf_map = {it["yf"]: it for it in items}
     if frames is None:
         frames = data.download(list(yf_map), period="2y", interval="1d")
+    else:
+        frames = {s: frames[s] for s in yf_map if s in frames}
     now = now or datetime.datetime.now(datetime.timezone.utc)
     downloaded = sum(1 for df in frames.values() if df is not None and not df.empty)
     if not items or downloaded < config.SPEC_MIN_COVERAGE * len(items):
@@ -268,6 +295,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="specs scanner")
     ap.add_argument("--market", default="all", help="asx | nasdaq | all")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--frames-in", metavar="DIR",
+                    help="read the bars phasemap.run --frames-out left here in this job")
     args = ap.parse_args(argv)
     markets = MARKETS if args.market == "all" else tuple(args.market.split(","))
     for m in markets:
@@ -276,7 +305,8 @@ def main(argv=None) -> int:
             return 2
     rc = 0
     for m in markets:
-        payload = scan_market(m, limit=args.limit)
+        handed = load_frames(args.frames_in, m) if args.frames_in else {}
+        payload = scan_market(m, limit=args.limit, **handed)
         if payload is None:
             rc = 3                     # its last good file stands; say so
             continue
