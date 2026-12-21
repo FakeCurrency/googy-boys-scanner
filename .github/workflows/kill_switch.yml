@@ -15,13 +15,13 @@ on:
     # The fallback. GitHub ran this half-hourly cron about 3 times a day (100
     # runs, 15 Nov - 21 Dec 2026; the longest gap was 26.4h).
     - cron: "15,45 * * * *"
-  # THE CLOCK (2026-12-21, NEXT100 #74): every finished scan, 30 to 45 a day on
-  # cron-job.org's pings. This workflow alone can turn a CRITICAL watchdog
-  # finding into GitHub's failure email, so on the cron above that email could
-  # wait most of a day. workflow_run matches the other workflows' `name:`, so a
-  # rename there is a wake-up that silently never fires (pinned in
-  # tests/test_watchdog.py). `completed`, not success: a failed scan is exactly
-  # when the check is wanted. backup_book.yml wakes the same way.
+  # THE CLOCK (2026-12-21, NEXT100 #74): every finished scan, about 45 on a
+  # weekday and 30 at a weekend, on cron-job.org's pings. This workflow alone
+  # can turn a CRITICAL watchdog finding into GitHub's failure email, so on the
+  # cron above that email could wait most of a day. workflow_run matches the
+  # other workflows' `name:`, so a rename there is a wake-up that silently never
+  # fires (pinned in tests/test_watchdog.py). `completed`, not success: a failed
+  # scan is exactly when the check is wanted. backup_book.yml wakes the same way.
   workflow_run:
     workflows: ["Scheduled scan", "Crypto bot (24/7 paper)"]
     types: [completed]

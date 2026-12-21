@@ -278,7 +278,9 @@ jobs:
       # Freshness watchdog (2026-07-20, Phase 5): checks EVERY critical
       # pipeline and annotates THIS run's page. The host that matters is
       # kill_switch.yml: every finished run of this workflow wakes it, it keeps
-      # the memory, and it alone raises the red-run alarm.
+      # the memory, and it alone raises the red-run alarm. This step saves no
+      # memory, so if an alert channel is ever set up, a finding it sees first
+      # is sent twice: from here, then from the kill switch.
       - name: Freshness watchdog
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
