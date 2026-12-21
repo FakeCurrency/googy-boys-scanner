@@ -209,7 +209,7 @@ def test_the_variant_table_and_the_report_carry_the_stats(monkeypatch):
     assert "### Versus random timing" in md
     assert "| overall | " in md and "| nasdaq | " in md
     assert "entry-month block resamples" in md
-    assert md.isascii() or all(ord(ch) < 128 or ch in "Δ—·≈" for ch in md)
+    assert md.isascii()
 
 
 def test_the_knobs_live_in_config_and_are_read_by_default():

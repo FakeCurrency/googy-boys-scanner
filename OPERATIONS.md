@@ -124,8 +124,8 @@ through `/api/heartbeat` that dispatches `scan.yml`.
 | Edge pipeline | GitHub `alert_returns.yml` `20 22` UTC | `50 23` (skips when the ledgers are already updated) | `edge_summary.json` older than a day; watchdog WARNING at 26h |
 | Evidence brief | GitHub `evidence_brief.yml` `0 21` UTC | none | no brief in that day's run summary (nothing else depends on it) |
 | Nightly backup | the first `scan.yml` / `crypto_bot.yml` run to FINISH after 21:35 UTC wakes `backup_book.yml` (workflow_run; scan.yml is cron-job.org's hourly clock, so it lands ~21:36–22:30 UTC) | GitHub `35 21` and `35 23` UTC (5–23.5h late in Dec 2026); every automated run skips once a snapshot is stamped at/after that night's 21:35Z opening | newest `backups/<stamp>` over 26h → watchdog CRITICAL → a red "Watchdog CRITICAL" run in kill_switch.yml |
-| Weekly lens backtest | GitHub `lens_backtest.yml` Sunday `0 8` UTC | none | Insights numbers a week stale; watchdog WARNING after 8 days |
-| Monthly long-only backtest | GitHub `vivek_backtest.yml` 1st `0 8` UTC | none | watchdog WARNING after 32 days |
+| Weekly lens backtest | GitHub `lens_backtest.yml` Sunday `0 8` UTC | none | Insights numbers a week stale; watchdog WARNING after 8 days. A run Yahoo throttled is green with a warning: that market keeps its last good numbers and the SYSTEM page's sample line names the run they came from |
+| Monthly long-only backtest | GitHub `vivek_backtest.yml` 1st `0 8` UTC | none | watchdog WARNING after 32 days; a throttled market as for the weekly run |
 
 If GitHub's scheduler and cron-job.org are both down, `/api/health` (watched by
 the external monitor) is the alarm: it goes 503 once the published book is 4h

@@ -19,6 +19,8 @@ from __future__ import annotations
 import pathlib
 import sys
 
+import pytest
+
 from scanner import config
 from scanner import vivek_backtest as bt
 from scanner import vivek_parity
@@ -87,6 +89,40 @@ def test_a_default_parity_run_writes_research_but_reads_the_published_fx(monkeyp
     path, fx = _run_parity_main(monkeypatch, [])
     assert path == ROOT / config.VIVEK_PARITY_OUT_FILE
     assert fx == PUBLIC_DATA / "fx.json", "a default run must price $ at the scan's rate"
+
+
+@pytest.mark.parametrize("argv,tag", [([], "parity"), (["--exclude-from", "EX"], "parity_oos"),
+                                      (["--tag", "mine", "--exclude-from", "EX"], "mine")])
+def test_an_out_of_sample_run_is_stamped_as_one(monkeypatch, tmp_path, argv, tag):
+    ex = tmp_path / "ex.json"
+    ex.write_text('{"by_market": {"asx": ["AAA"]}}', encoding="utf-8")
+    seen = {}
+    monkeypatch.setattr(vivek_parity, "run_parity",
+                        lambda *a, **k: seen.update(k) or {"generated_at": "x", "coverage": {}})
+    monkeypatch.setattr(vivek_parity, "print_parity", lambda report: None)
+    monkeypatch.setattr(bt.output, "write_json", lambda *a, **k: None)
+    monkeypatch.setattr(sys, "argv", ["vivek_backtest", "--parity", "--market", "asx", "--workers", "1",
+                                      *[str(ex) if a == "EX" else a for a in argv]])
+    try:
+        bt.main()
+    finally:
+        bt.set_fx_path(bt.OUT_FILE)
+    assert seen["tag"] == tag
+
+
+def test_a_parity_report_is_saved_before_it_is_printed(monkeypatch):
+    """The tables come after the file: a console that cannot print a character
+    must not cost the 70-minute report."""
+    order = []
+    monkeypatch.setattr(vivek_parity, "run_parity", lambda *a, **k: {"generated_at": "x", "coverage": {}})
+    monkeypatch.setattr(vivek_parity, "print_parity", lambda report: order.append("print"))
+    monkeypatch.setattr(bt.output, "write_json", lambda *a, **k: order.append("save"))
+    monkeypatch.setattr(sys, "argv", ["vivek_backtest", "--parity", "--market", "asx", "--workers", "1"])
+    try:
+        bt.main()
+    finally:
+        bt.set_fx_path(bt.OUT_FILE)
+    assert order == ["save", "print"]
 
 
 def test_an_explicit_out_still_reads_fx_beside_it(monkeypatch, tmp_path):

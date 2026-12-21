@@ -57,9 +57,11 @@
     const cov = d.coverage || {};
     const parts = Object.keys(cov).sort().map((m) => {
       const c = cov[m] || {};
-      const p = num(c.sampled_pct);
-      return `${esc(m.toUpperCase())} ${int(c.symbols)}/${int(c.universe)}` +
-             (p == null ? "" : ` (${p.toFixed(1)}%)`);
+      const got = num(c.priced) == null ? c.symbols : c.priced;      // names whose prices came back
+      const p = num(got) != null && num(c.universe) ? 100 * got / c.universe : num(c.sampled_pct);
+      return `${esc(m.toUpperCase())} ${int(got)}/${int(c.universe)}` +
+             (p == null ? "" : ` (${p.toFixed(1)}%)`) +
+             (c.kept ? ` from ${c.generated_at ? `the ${esc(String(c.generated_at).slice(0, 10))}` : "an earlier"} run` : "");
     });
     const p = d.params || {};
     return `<p class="bt-cov"><strong>Sample:</strong> ${parts.join(" · ") || "—"} ` +

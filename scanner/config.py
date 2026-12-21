@@ -614,6 +614,11 @@ VIVEK_DECK_SESSION_GRACE_H = 2
 # dollars a flat position of this size would have made -- the owner's reading
 # ("assume every position was 1k"). Dollars only: R never depends on it.
 LENS_BACKTEST_NOTIONAL = 1000.0
+# A lens replay whose prices came back for a smaller share of a market's names
+# than this keeps that market's last good result. Yahoo throttles a CI runner:
+# on 8 of the 10 Sundays to 20 Dec 2026 the Specs replay got 11-50% of the ASX,
+# and that slice became the page's figures.
+LENS_BACKTEST_MIN_COVERAGE = 0.75
 
 # Autonomous bot — strict VIVEK 5.0 rules (see scanner/broker/vivek_bot.py).
 # GRADES (owner ruling 2026-09-21: "the paper bot should only take the highest
@@ -941,12 +946,12 @@ VIVEK_PARITY_PLACEBO_N = 200            # dropout placebos scored with the real 
 # (schema 1, documented in scripts/decision_pack.py: the live-rules arm's
 # taken trades, each variant's verdict and R/slot-month, the run's commit SHA
 # and params) plus its pinned INPUTS (per sampled name: first/last bar, bar
-# count and a digest of the close series), and decision_replay.yml's
-# commit-summary job commits both here. Written only when the replay is run
-# with --summary-dir (scanner/replay_summary.py); simulation-only, no trade
-# path reads it. The digest is sha1 over the closes rounded to _DP decimals,
-# its first _HEX hex chars: enough to tell a yfinance re-base from the same
-# tape, small enough to commit for 900 names.
+# count, a digest of the close series and one per full calendar year), and
+# decision_replay.yml's commit-summary job commits both here. Written only
+# when the replay is run with --summary-dir (scanner/replay_summary.py);
+# simulation-only, no trade path reads it. A digest is sha1 over the closes
+# rounded to _DP decimals, its first _HEX hex chars; the closed years are what
+# tell a yfinance re-base from the same tape a week longer.
 VIVEK_PARITY_SUMMARY_DIR = "data/research/decision_replay"
 VIVEK_PARITY_SUMMARY_SCHEMA = 1
 VIVEK_PARITY_INPUT_DIGEST_DP = 6

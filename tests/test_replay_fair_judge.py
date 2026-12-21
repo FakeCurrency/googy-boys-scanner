@@ -319,7 +319,7 @@ def test_a_loader_that_ignores_the_exclusion_is_cut_to_the_disjoint_names(monkey
     assert vr["V1_hold_off"]["verdict"]["label"] == "PASS (not replicated)"
     lines = vp.replication_lines(block)
     thin_line = next(ln for ln in lines if ln.startswith("- thin second sample"))
-    assert thin_line.isascii()                      # _fmt_r prints an em dash for a missing figure
+    assert thin_line.isascii()
     assert "the second sample replayed 1 names against the first draw's 3 (under 50%)" in thin_line
 
 

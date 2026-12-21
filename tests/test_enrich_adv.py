@@ -4,7 +4,7 @@ Crypto Volume is already DOLLAR volume (Yahoo and the exchange klines alike),
 so multiplying it by Close again made crypto `adv_usd` price x dollar-volume.
 A coin under ~4c then gated far below its real liquidity and the bot's
 size_vs_adv check wrongly REFUSED it (XDC: ~$8.4M a day, gated at ~$252k),
-while scan.py, vivek_parity._adv_usd_at and vivek_backtest all honoured the
+while scan.py, vivek_parity._adv_series and vivek_backtest all honoured the
 flag. These tests pin the live stamp to the parity replay's, so the two can
 never disagree about a coin's liquidity again.
 """
@@ -65,7 +65,7 @@ def test_the_live_stamp_equals_the_parity_replays(market, close, volume):
     """The live gate and the parity replay read ONE liquidity number."""
     df = _frame(close, volume)
     live = _stamp(market, df)
-    parity = vivek_parity._adv_usd_at(df, len(df) - 1, market)
+    parity = float(vivek_parity._adv_series(df, market)[-1])
     assert live == pytest.approx(round(parity, 2), abs=0.01)
 
 

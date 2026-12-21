@@ -154,7 +154,7 @@ def test_the_inputs_pin_every_sampled_name_with_its_bars_and_digest(replayed):
         assert set(blk["series"]) == set(blk["names"])
         for sym, s in blk["series"].items():
             assert s == {"first": "2024-01-01", "last": "2024-04-29", "n": 120,
-                         "digest": rs.close_digest(np.full(120, 100.0))}, (sym, s)
+                         "digest": rs.close_digest(np.full(120, 100.0)), "years": {}}, (sym, s)
     assert (out_dir / "inputs.json").stat().st_size < 1_000_000
 
 
@@ -171,6 +171,16 @@ def test_the_digest_is_stable_under_float_noise_and_moves_on_a_rebase():
     nan = closes.copy()
     nan[3] = float("nan")
     assert rs.close_digest(nan) != d and rs.close_digest(nan) == rs.close_digest(nan)
+
+
+def test_a_full_year_digests_the_same_a_day_later_and_moves_on_a_rebase():
+    days = np.arange(18263, 18263 + 1200)                 # 2020-01-01 .. 2023-04-14
+    c = np.linspace(10.0, 20.0, 1200)
+    a = rs.year_digests(days[:-1], c[:-1])
+    assert sorted(a) == ["2021", "2022"], "full years only: the first and last are part-years"
+    assert rs.year_digests(days[1:], c[1:]) == a, "a day later the closed years read the same"
+    moved = rs.year_digests(days, c * 0.985)
+    assert all(moved[y] != a[y] for y in a)
 
 
 def test_series_inputs_accepts_a_flat_list_and_lists_unpriced_sample_names():
@@ -225,6 +235,18 @@ def test_a_trade_force_closed_at_the_series_end_is_written_open_with_its_mark(mo
         "reason"] == "open"
     assert rs.trade_row({"exit_date": "2024-04-29", "exit_reason": "trail", "realized_r": 0.9})[
         "exit"] == "2024-04-29"
+    runner = rs.trade_row({"exit_date": "2024-04-29", "exit_reason": "trail", "closed_by": "eod",
+                           "realized_r": 0.9})
+    assert runner["exit"] is None and runner["reason"] == "open" and runner["r"] == 0.9
+
+
+def test_the_run_block_names_the_caps_the_book_ran_at():
+    scale = {"mode": "universe", "share": 0.243, "max_open_total": 15, "max_per_sector": 1,
+             "live": {"max_open_total": 60, "max_per_sector": 6}, "by_market": {}}
+    run = rs.run_block({"baseline": {"rules": {"max_open_total": 60}, "slot_scale": scale}})
+    assert run["slot_scale"] == {k: scale[k] for k in ("mode", "share", "max_open_total",
+                                                       "max_per_sector", "live")}
+    assert rs.run_block({})["slot_scale"] is None
 
 
 def test_a_writer_fault_is_logged_and_the_report_still_returns(monkeypatch, tmp_path, caplog):

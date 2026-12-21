@@ -1,6 +1,6 @@
 """decision_replay.yml -- the pins (REFINE200 #5, 2026-10-14).
 
-A READ-ONLY evidence run: it replays the live hc4-1 rules and the decision
+A READ-ONLY evidence run: it replays the live rules and the decision
 variants and delivers the tables to the step summary plus the JSON report as
 an artifact. What is pinned is that it stays read-only (no write permission,
 no git writes, nothing under public/data), that it runs the parity replay the

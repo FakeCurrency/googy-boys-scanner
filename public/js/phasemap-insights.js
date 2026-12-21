@@ -122,7 +122,9 @@
 
     if (sp && sp.all)
       set("fi-specs", "Specs is a discovery lens, not an entry system",
-        `${sp.all.n.toLocaleString()} replayed spec signals (${sp.period} ASX): ` +
+        `${sp.all.n.toLocaleString()} replayed spec signals (${sp.period} ASX` +
+        `${sp.priced ? `, ${sp.priced.toLocaleString()} of ${sp.universe.toLocaleString()} names` : ""}` +
+        `${sp.generated ? `, run ${sp.generated}` : ""}): ` +
         `buying the signal close returned ${spct(sp.all.fwd_5)} / ` +
         `${spct(sp.all.fwd_10)} / ${spct(sp.all.fwd_20)} at 5/10/20 sessions vs ` +
         `${spct(sp.baseline_random && sp.baseline_random.fwd_20)} for random entry ` +

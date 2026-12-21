@@ -198,8 +198,8 @@ them.
 | `alert_returns.yml` | `20 22` + `50 23` backstop | the edge pipeline |
 | `evidence_brief.yml` | `0 21` | read-only brief → step summary |
 | `backup_book.yml` | woken by every completed `scan.yml`/`crypto_bot.yml` run (`workflow_run`: cron-job.org's clock, 2026-12-08) + `35 21`/`35 23` fallbacks; ONE gate for all of them (the slot opens 21:35Z and is taken once a snapshot stamped at/after that opening exists; a manual run or a re-run always snapshots) | `backups/<stamp>/` (keep 30) + 90-day artifact |
-| `lens_backtest.yml` | Sunday `0 8` | replays → `vivek_backtest.json` |
-| `vivek_backtest.yml` | 1st `0 8` | `vivek_backtest_longonly.json` |
+| `lens_backtest.yml` | Sunday `0 8` | replays → `vivek_backtest.json`; in the VIVEK and Specs replays a market whose prices came back for under `LENS_BACKTEST_MIN_COVERAGE` (75%) of its names keeps its last good result, with that run's date (PhaseMap's own replay: 50%, under Lenses) |
+| `vivek_backtest.yml` | 1st `0 8` | `vivek_backtest_longonly.json`, under the same 75% floor |
 | `decision_replay.yml` | push `.github/replay-kick`; manual | READ-ONLY parity replay + V1–V11 + live-vs-replay → summary, the LOG + 90-day artifact; red if `public/data` moved. Its second job `commit-summary` (the only one with `contents: write`, own concurrency group, no WATCHDOG entry: it only follows a replay) commits `data/research/decision_replay/summary.json` + `inputs.json` (NEXT100 #14) |
 | `dispatch_scan.yml` | push `.github/scan-kick` | a real `scan.yml` dispatch — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org + Cloudflare actions |
@@ -307,7 +307,7 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   (`vivek.w_h4_confluence`, #148); a BREAK's R:R is re-measured from the fill
   and refused under `VIVEK_BOT_MIN_RR` (`VIVEK_BOT_FILL_RECHECK_TRIGGERS`,
   skip `fill_rr`, #152 — a fill at/past TP1 was already refused by
-  `vivek_journal._snapshot`'s don't-chase guard); **one position per company**
+  `vivek_journal._snapshot`'s don't-chase guard); **one position per company on a market**
   (`VIVEK_BOT_ONE_PER_COMPANY`: the issuer before " - " in the name, crypto
   exempt, drop `dup_company`, #12); a `d14` stamp at held ≥
   `VIVEK_BOT_D14_STAMP_DAYS` (14) records r / mfe_r / tp1_hit — REPORT ONLY,
@@ -326,7 +326,7 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   already past day 29 are stamped late; nothing reads theirs). Stamps are
   guarded: a failure logs one WARNING and never costs the fill or the save.
 - **Capacity:** 60 open across ALL markets (`VIVEK_BOT_MAX_OPEN_TOTAL`),
-  $150,000 notional, one per symbol cross-market, **6 per sector PER MARKET**
+  $150,000 notional, one per symbol PER MARKET, **6 per sector PER MARKET**
   (`sectorcache.global_sector_load` warns when one real sector exceeds it summed
   across markets). Since hc4-2 a sector is its **GICS-11 bucket**
   (`VIVEK_BOT_SECTOR_GICS` folds Yahoo's and the ASX's labels — "banks" and
@@ -1027,9 +1027,12 @@ trades on a shut market, shipped early on the owner's order of 22 Dec).
   whose band straddles 0 cannot carry a money decision. `scanner/replay_summary.py`
   (#14) writes `data/research/decision_replay/summary.json` (schema 1, the
   live-rules arm's taken trades, each variant's verdict; the decision pack's
-  same-weeks figure reads it) and `inputs.json` (per name first/last bar, bar
-  count and a close-series digest, so a yfinance re-base is told from a moved
-  rule); a force-closed end-of-data trade is an OPEN row. Expect ~2 min more
+  same-weeks figure reads it; `run.slot_scale` names the caps the book ran at)
+  and `inputs.json` (per name first/last bar, bar count, a close-series digest
+  and one per full calendar year: the closed years tell a yfinance re-base from
+  the same tape a week longer); a force-closed end-of-data trade is an OPEN row,
+  a runner past TP1 included (its `exit_reason` keeps "trail"/"target",
+  `closed_by` = "eod" says it is still open). Expect ~2 min more
   per replay, ~2× only on a run where a variant passes. Tests:
   `tests/test_replay_fair_judge.py`, `test_replay_noise.py`,
   `test_replay_summary.py`, `test_decision_replay_workflow.py`.

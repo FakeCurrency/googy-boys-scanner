@@ -63,8 +63,8 @@ def slot_scale(coverage: dict, mode: str | None = None) -> dict:
            "live": {"max_open_total": live_total, "max_per_sector": live_sector}}
     if mode == "universe" and share is not None and share < 1.0:
         # The total floors at VIVEK_PARITY_SLOT_SCALE_MIN, the per-sector cap
-        # at 1 -- a design choice: at the real pooled share (~24%) the books
-        # run 14 total / 1 per sector per market. ``floors`` prints on the
+        # at 1 -- a design choice: at the real pooled share (24.3% on 3 Nov) the
+        # books run 15 total / 1 per sector per market. ``floors`` prints on the
         # slot-scale line and ``floored`` names each floor that raised a cap.
         raw_total = _half_up(live_total * share)
         raw_sector = _half_up(live_sector * share) if live_sector else 0
