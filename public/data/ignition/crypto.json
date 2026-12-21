@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-21T05:26:58+00:00",
+  "generated_at": "2026-12-21T13:32:22+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -49,8 +49,8 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 168,
-    "screened": 136,
+    "downloaded": 169,
+    "screened": 137,
     "skipped": {
       "short history": 26,
       "stale frame": 6
@@ -67,15 +67,14 @@
       "completed_last": "2026-12-20",
       "raw_last": "2026-12-21",
       "expected_completed": "2026-12-20",
-      "lagging": 33,
-      "screened": 162,
+      "lagging": 0,
+      "screened": 163,
       "completed_dist": {
-        "2026-12-20": 129,
-        "2026-12-19": 33,
+        "2026-12-20": 163,
         "2026-12-13": 6
       },
       "raw_dist": {
-        "2026-12-21": 162,
+        "2026-12-21": 163,
         "2026-12-13": 6
       },
       "rows_lagging": 0
@@ -85,7 +84,7 @@
       "by_source": {
         "binance_vision": 108,
         "yahoo": 33,
-        "coinbase": 21
+        "coinbase": 22
       },
       "dead": {
         "binance": "HTTP 451",
@@ -207,9 +206,9 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 162,
+      "fresh": 163,
       "reused": 6,
-      "merged": 168,
+      "merged": 169,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 2
@@ -218,7 +217,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 133.1
+    "elapsed_s": 104.7
   },
   "results": [],
   "errors": []
