@@ -72,11 +72,12 @@
     const c = asx.cohorts, n = (nas && nas.cohorts) || {};
 
     const gen = document.getElementById("fi-generated");
-    if (gen) gen.textContent = `${asx.generated}, ruleset v${asx.ruleset_version}`;
+    if (gen) gen.textContent = `${asx.generated}, ruleset v${asx.ruleset_version}` +
+      `${asx.priced ? `, ${asx.priced.toLocaleString()} of ${asx.universe.toLocaleString()} ASX names` : ""}`;
 
     if (c["liquid"] && c["illiquid"])
       set("fi-liquidity", "Liquidity is the edge, not the enemy",
-        `ASX liquid names: ${hit(c["liquid"])} reached T1 inside 20 sessions with ` +
+        `ASX liquid names: ${hit(c["liquid"])} closed through T1 inside 20 sessions with ` +
         `${spct(c["liquid"].mae)} average worst drawdown. Illiquid names: ` +
         `${hit(c["illiquid"])} and ${spct(c["illiquid"].mae)}. Stocks ≥$1: ` +
         `${hit(c["price >= $1"])} hit. Cents stocks: ${hit(c["cents (<$1)"])}. ` +

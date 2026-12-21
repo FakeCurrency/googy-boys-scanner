@@ -57,7 +57,7 @@ MOMENTUM_CRYPTO_WEEKEND_FLAG_H = 7
 IGNITION_BAR_FINAL = {"asx": ((16, 40), SYD), "nasdaq": ((16, 30), NY)}  # crypto: UTC daily bar
 IGNITION_FLAG_H = 10       # its GitHub crons land late; past this the screen is missing
 # PhaseMap is nightly and its run_date is the Melbourne date it ran. GitHub's 08:30
-# UTC cron lands 00:30-04:30 AEDT, but 23:30-03:30 under AEST and 19:30 when on
+# UTC cron lands at any hour (most often 01:30-07:45 AEDT) and at 19:30 when on
 # time, so a run can carry yesterday's date and still be last night's. A run_date
 # older than YESTERDAY is the depth-proof rule; the commit time (full clones
 # only) catches a missed night about 15 h sooner.
@@ -343,9 +343,9 @@ def lenses(now: dt.datetime) -> None:
     if not rd:
         FLAGS.append("PhaseMap latest.json has no run_date")
     elif rd < yesterday.isoformat():
-        FLAGS.append(f"PhaseMap has not run since {rd} (nightly; usually lands midnight to ~4am Melbourne)")
+        FLAGS.append(f"PhaseMap has not run since {rd} (nightly; lands at any hour, most often 1:30 to 7:45am Melbourne)")
     elif ran and now - ran > dt.timedelta(hours=PHASEMAP_MAX_AGE_H):
-        FLAGS.append(f"PhaseMap last ran {ago(ran, now)} (nightly; usually lands midnight to ~4am Melbourne)")
+        FLAGS.append(f"PhaseMap last ran {ago(ran, now)} (nightly; lands at any hour, most often 1:30 to 7:45am Melbourne)")
     for path, label, limit_h in (("data/alert_forward_returns.json", "edge ledgers", 30),):
         d = load(path) or {}
         stamp = d.get("updated_at") or d.get("generated_at")

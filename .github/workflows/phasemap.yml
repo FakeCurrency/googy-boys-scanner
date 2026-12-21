@@ -4,13 +4,14 @@ name: PhaseMap nightly scan
 #   public/data/phasemap/<market>/latest.json  (+ narrations.json, confluence.json,
 #                                               the two newest dated copies)
 #   public/data/phasemap/charts/<market>/<TICKER>.json  (candles + the record)
-# Scheduled 08:30 UTC, but GitHub lands it hours late (15:00-18:00 UTC most
-# nights — inside the NASDAQ session), so phasemap.run itself refuses any bar
+# Scheduled 08:30 UTC, but GitHub lands it hours late, at any time of day and
+# often inside the NASDAQ session, so phasemap.run itself refuses any bar
 # that is not final yet (crypto: the forming UTC candle; ASX/NASDAQ: today's
 # bar before 16:45 Sydney / 16:30 New York — REFINE200 #131). Crypto trades
 # 24/7, so the job runs every day; a stock market with no newly completed bar
-# since its last snapshot (weekends) is carried forward, not re-downloaded
-# (exit 3 — REFINE200 #45).
+# since its last snapshot (weekends, exchange holidays) is carried forward
+# (exit 3 — REFINE200 #45), after one more download if Yahoo cut the last one
+# short (phasemap/config.py CARRY_MIN_COVERAGE).
 on:
   # SCHEDULE RE-REGISTRATION (2026-07-30): the scheduler stopped creating runs
   # for EVERY cron in this repo after ~01:15 UTC — the same window in which
@@ -41,8 +42,8 @@ concurrency:
 jobs:
   phasemap:
     runs-on: ubuntu-latest
-    # TOP100 #44 - full ASX directory (~2,000 names) plus the two small
-    # markets and the specs pass. Holds `group: phasemap`, so a hang here
+    # TOP100 #44 - full ASX directory (~2,000 names) plus NASDAQ (~1,400),
+    # crypto (~200) and the specs pass. Holds `group: phasemap`, so a hang here
     # stalls every later PhaseMap refresh, not just this one. Same 120 as
     # the other jobs that walk the whole ASX directory - scan.yml records a
     # 40-80 min 3-market cycle and ASX is the bulk of it.
@@ -58,9 +59,12 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # Same Yahoo etiquette as the main scan: the two small markets (~100
-      # names each) run together and finish in minutes, then the full ASX
-      # directory (~2,000 names) gets Yahoo to itself for best coverage.
+      # Same Yahoo etiquette as the main scan: NASDAQ (~1,400 names) and crypto
+      # (~200) run together and finish in minutes, then the full ASX directory
+      # (~2,000 names) gets Yahoo to itself for best coverage.
+      # --frames-out leaves the stock bars in this job's temp folder for the
+      # Specs step, which used to ask Yahoo for the same two lists again and
+      # came back starved on 15 of 24 nights to 19 Dec 2026.
       # EVERY MARKET'S OUTCOME TRAVELS AS DATA; THIS STEP NEVER FAILS
       # (REFINE200 #198). It used to end `[ "$RC_ASX" -eq 0 ] && ...`, so one
       # market's crash made the step red and the Specs, schema-gate and
@@ -83,24 +87,25 @@ jobs:
           set +e
           MARKET="${{ github.event.inputs.market }}"
           MARKET="${MARKET:-all}"
+          BARS="$RUNNER_TEMP/phasemap_bars"
 
           if [ "$MARKET" != "all" ]; then
             echo "Single-market PhaseMap scan: $MARKET"
-            python -m phasemap.run --market "$MARKET" $ARGS
+            python -m phasemap.run --market "$MARKET" --frames-out "$BARS" $ARGS
             RC=$?
             echo "phasemap rc: $MARKET=$RC"
             echo "rc_${MARKET}=$RC" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          python -m phasemap.run --market nasdaq $ARGS &
+          python -m phasemap.run --market nasdaq --frames-out "$BARS" $ARGS &
           PID_NAS=$!
           python -m phasemap.run --market crypto $ARGS &
           PID_CRY=$!
           wait $PID_NAS; RC_NAS=$?
           wait $PID_CRY; RC_CRY=$?
           echo "small markets done — nasdaq=$RC_NAS crypto=$RC_CRY; now ASX alone"
-          python -m phasemap.run --market asx $ARGS
+          python -m phasemap.run --market asx --frames-out "$BARS" $ARGS
           RC_ASX=$?
           echo "phasemap rc: asx=$RC_ASX nasdaq=$RC_NAS crypto=$RC_CRY"
           echo "rc_asx=$RC_ASX" >> "$GITHUB_OUTPUT"
@@ -132,7 +137,7 @@ jobs:
       - name: Run Specs scan
         id: specs
         run: |
-          if python -m scanner.spec_run --market all; then
+          if python -m scanner.spec_run --market all --frames-in "$RUNNER_TEMP/phasemap_bars"; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"

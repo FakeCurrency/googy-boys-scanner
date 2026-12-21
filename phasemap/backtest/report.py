@@ -10,15 +10,22 @@ Outputs, per market:
 import datetime
 import json
 import os
+import zoneinfo
 
 from phasemap.config import CONFIG, RULESET_VERSION
+from phasemap.output.writer import atomic_write
 
 SURVIVORSHIP_BANNER = (
     "> **LIMITATION — SURVIVORSHIP BIAS:** this run used the yfinance "
     "prototype feed, which has NO delisted-stock history. Every statistic "
     "below is computed on survivors only and is therefore optimistic. "
-    "Do not publish these numbers; re-run on a provider with delisted data "
-    "(Norgate/EODHD) first.")
+    "Only a provider with delisted data (Norgate/EODHD) would fix that.")
+
+
+def _today() -> str:
+    """Melbourne's date, like the nightly's run_date: the Sunday job usually
+    lands after 13:00 UTC, which is already Monday here."""
+    return datetime.datetime.now(zoneinfo.ZoneInfo(CONFIG.timezone)).date().isoformat()
 
 
 def _mean(vals):
@@ -113,12 +120,18 @@ def _r_row(name: str, s: dict) -> str:
             f"{'—' if usd is None else f'${usd:+,.0f}'} |")
 
 
-def r_section(signals: list) -> list:
-    """The R model (rmodel.py) as a markdown table: what trading the signals
-    earned, engine-native exits, house costs, $ at the shared flat notional."""
+def r_summary(signals: list) -> dict:
+    """The R model's cohorts (rmodel.py), $ at the shared flat notional."""
     from phasemap.backtest.rmodel import summary
     from scanner.config import LENS_BACKTEST_NOTIONAL
-    r = summary(signals, LENS_BACKTEST_NOTIONAL)
+    return summary(signals, LENS_BACKTEST_NOTIONAL)
+
+
+def r_section(signals: list) -> list:
+    """The R model as a markdown table: what trading the signals earned,
+    engine-native exits, house costs."""
+    from scanner.config import LENS_BACKTEST_NOTIONAL
+    r = r_summary(signals)
     out = [
         "## R model — what trading the signals earned",
         "",
@@ -142,20 +155,19 @@ def r_section(signals: list) -> list:
     return out + [""]
 
 
-def write_report(market: str, signals: list, rnd: dict, bh: dict,
-                 universe_size: int, period: str, out_dir: str = None) -> str:
+def write_report(market: str, signals: list, rnd: dict, bh: dict, universe_size: int,
+                 priced: int, period: str, out_dir: str = None) -> str:
     out_dir = out_dir or os.path.join(os.path.dirname(__file__), "reports")
     os.makedirs(out_dir, exist_ok=True)
     top = summarise(signals)
     grades = cohorts(signals)
     stall = stall_summary(signals)
-    today = datetime.date.today().isoformat()
 
     lines = [
         f"# PhaseMap backtest — {market.upper()}",
         "",
-        f"Generated {today} · ruleset v{RULESET_VERSION} · universe {universe_size} "
-        f"tickers · history period {period} · zero-lookahead replay through the "
+        f"Generated {_today()} · ruleset v{RULESET_VERSION} · universe {universe_size} "
+        f"tickers ({priced} had data) · history period {period} · zero-lookahead replay through the "
         f"production SetupEngine.",
         "",
         SURVIVORSHIP_BANNER,
@@ -204,34 +216,26 @@ def write_report(market: str, signals: list, rnd: dict, bh: dict,
         "If a cohort doesn't beat the baselines out-of-sample, the spec says cut "
         "it and note it here.",
         "",
-        "Analysis only — not financial advice.",
-        "",
     ]
     path = os.path.join(out_dir, f"{market}.md")
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("\n".join(lines))
+    atomic_write(path, "\n".join(lines))
     return path
 
 
-def _r_summary(signals: list) -> dict:
-    from phasemap.backtest.rmodel import summary
-    from scanner.config import LENS_BACKTEST_NOTIONAL
-    return summary(signals, LENS_BACKTEST_NOTIONAL)
-
-
-def write_public_stats(market: str, signals: list, rnd: dict, bh: dict,
-                       universe_size: int, period: str, out_dir: str = None) -> str:
+def write_public_stats(market: str, signals: list, rnd: dict, bh: dict, universe_size: int,
+                       priced: int, period: str, out_dir: str = None) -> str:
     """Machine-readable cohorts for the Insights page (public/data/...), so
-    the site's findings track the LATEST replay instead of rotting. Written
-    on every backtest run; the weekly CI keeps it fresh."""
+    the site's findings track the LATEST replay instead of rotting; the weekly
+    CI keeps it fresh."""
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     out_dir = out_dir or os.path.join(root, "public", "data", "phasemap", "stats")
     os.makedirs(out_dir, exist_ok=True)
     payload = {
         "market": market.upper(),
-        "generated": datetime.date.today().isoformat(),
+        "generated": _today(),
         "ruleset_version": RULESET_VERSION,
         "universe": universe_size,
+        "priced": priced,
         "period": period,
         "survivorship_bias": True,
         "all": summarise(signals),
@@ -239,14 +243,10 @@ def write_public_stats(market: str, signals: list, rnd: dict, bh: dict,
         "stall": stall_summary(signals),
         "baselines": {"random": rnd, "buy_hold": bh},
         # additive (2026-09-23): the R model, see rmodel.py
-        "r_model": _r_summary(signals),
+        "r_model": r_summary(signals),
     }
     path = os.path.join(out_dir, f"{market}.json")
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(payload, fh, indent=1)
-        fh.write("\n")
-    os.replace(tmp, path)
+    atomic_write(path, json.dumps(payload, indent=1) + "\n")
     return path
 
 
@@ -260,16 +260,12 @@ def write_stats(market: str, signals: list, out_dir: str = None) -> str:
     stats = {
         "market": market.upper(),
         "ruleset_version": RULESET_VERSION,
-        "generated": datetime.date.today().isoformat(),
+        "generated": _today(),
         "window_sessions": CONFIG.stats_window_bars,
         "sample": len(graded),
         "hit_rate_pct": round(100 * hits / len(graded)) if graded else None,
         "survivorship_bias": True,   # yfinance prototype — no delisted history
     }
     path = os.path.join(out_dir, f"{market}.json")
-    tmp = path + ".tmp"         # atomic: the nightly reads this mid-replay
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(stats, fh, indent=2)
-        fh.write("\n")
-    os.replace(tmp, path)
+    atomic_write(path, json.dumps(stats, indent=2) + "\n")     # the nightly may be reading it
     return path

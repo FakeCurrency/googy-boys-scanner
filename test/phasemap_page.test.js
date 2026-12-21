@@ -248,13 +248,24 @@ async function deliver(app, market, body) {
       const fetch = (url) => Promise.resolve({ ok: url in files, json: async () => files[url] });
       new Function("fetch", "document", INS)(fetch, document);
       await settle(); await settle(); await settle();
-      return els["fi-frontload"].innerHTML;
+      return els;
     };
-    const line = await run(stats(0.0086, 0.0189, 0.0003), stats(0.01, 0.02, 0.001));
+    const line = (await run(stats(0.0086, 0.0189, 0.0003), stats(0.01, 0.02, 0.001)))["fi-frontload"].innerHTML;
     ok(line.includes("20: +0.9% vs +0.0%"), `ASX compares with the matched mix: ${line}`);
     ok(line.includes("NASDAQ at 20: +1.0% vs +0.1%"), "NASDAQ too");
     const old = await run(stats(0.0086, 0.0189, null), null);
-    ok(old.includes("20: +0.9% vs +1.9%"), "an older stats file without `matched` keeps working");
+    ok(old["fi-frontload"].innerHTML.includes("20: +0.9% vs +1.9%"),
+      "an older stats file without `matched` keeps working");
+    eq(old["fi-generated"].textContent, "2026-10-11, ruleset v1.3.1", "nor does one without a count of the names it had");
+    // The hit is a daily close through T1's far edge (28% of a sample of ASX
+    // signals); price touched the zone on 92%, which is what "reached" reads as.
+    const cohort = (t1_hit_pct, mae) => ({ t1_hit_pct, mae });
+    const page = await run({ ...stats(0, 0, 0), universe: 2066, priced: 1850,
+      cohorts: { liquid: cohort(37.3, -0.08), illiquid: cohort(25.3, -0.15) } }, null);
+    ok(page["fi-liquidity"].innerHTML.includes("ASX liquid names: 37.3% closed through T1 inside 20 sessions"),
+      `the liquidity finding says what was counted: ${page["fi-liquidity"].innerHTML}`);
+    eq(page["fi-generated"].textContent, "2026-10-11, ruleset v1.3.1, 1,850 of 2,066 ASX names",
+      "the page says how many names the replay had");
   }
 
   // 5. UI100 #67: a phone with no saved density opens COMPACT; a saved pick
@@ -509,6 +520,34 @@ async function deliver(app, market, body) {
     const list = app.els["#pm-list"].innerHTML;
     ok(list.indexOf(">BIG<") < list.indexOf(">SMALL<") && list.indexOf(">SMALL<") < list.indexOf(">NOTURN<"),
       "largest turnover first, the name with none last");
+  }
+  // Z-R:R measures to the first target still AHEAD of price. A gap can jump a
+  // band no wick touches, which stays UNTESTED: on 21 Dec 2026 that left 28
+  // names with no figure and sorted last (ACS is 2.25 to its next target). The
+  // chart page's prev/next list has its own copy and must walk the same order.
+  {
+    const cut = (src, head, end) => {
+      const a = src.indexOf(head), b = src.indexOf(end, a);
+      assert.ok(a >= 0 && b > a, `${head} moved`);
+      return src.slice(a, b + end.length);
+    };
+    const CHART = fs.readFileSync(path.join(__dirname, "..", "public", "js", "chart.js"), "utf8");
+    const page = new Function(cut(SRC, "function zoneRR(rec) {", "\n  }\n") + "return zoneRR;")();
+    const chart = new Function(cut(CHART, "const zRR = (r) => {", "\n      };\n") + "return zRR;")();
+    const rec = (direction, stop, ...targets) => ({ direction, metrics: { close: 10 }, zones: [
+      { id: "inv_hard", type: "INVALIDATION_HARD", status: "UNTESTED", low: stop, high: stop },
+      ...targets.map(([mid, status], i) => (
+        { id: `t${i + 1}`, type: "TARGET", status, low: mid - 0.25, high: mid + 0.25 }))] });
+    for (const [what, r, want] of [
+      ["a long that gapped over T1", rec("bullish", 8, [9, "UNTESTED"], [13, "UNTESTED"]), 1.5],
+      ["a short that gapped under T1", rec("bearish", 12, [11, "UNTESTED"], [7, "UNTESTED"]), 1.5],
+      ["a T1 still ahead", rec("bullish", 8, [11, "TESTED"], [13, "UNTESTED"]), 0.5],
+      ["a consumed T1", rec("bullish", 8, [11, "CONSUMED"], [13, "UNTESTED"]), 1.5],
+      ["every target behind price", rec("bullish", 8, [9, "UNTESTED"]), null],
+    ]) {
+      eq(page(r), want, `${what}: the page's Z-R:R`);
+      eq(chart(r), want, `${what}: the chart's prev/next order`);
+    }
   }
   // R14: a market switch (or a retry) swaps the cards for the skeleton, so a
   // reading in progress is stopped AT ONCE, not when the next market lands --

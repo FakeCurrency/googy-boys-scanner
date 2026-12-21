@@ -1,10 +1,10 @@
 """Session clocks for the stock markets — when is a daily bar FINAL?
 
-REFINE200 #131: phasemap.yml's 08:30 UTC cron lands hours late (15:00-18:00
-UTC most nights, inside the 13:30-20:00 UTC NASDAQ session), and the nightly
-assumed equity bars were complete. They were not: 586-757 published NASDAQ
-closes a night differed from the final close, so sweeps, displacement and
-tiers were read off a partial candle. 24/7 markets have engine.scanner's
+REFINE200 #131: phasemap.yml's 08:30 UTC cron lands hours late, at any time
+of day and often inside the NASDAQ session, and the nightly assumed equity
+bars were complete. They were not: 586-757 published NASDAQ closes a night
+differed from the final close, so sweeps, displacement and tiers were read
+off a partial candle. 24/7 markets have engine.scanner's
 drop_forming_bar (v1.3.0); this module is the same rule for session
 markets, keyed off each market's BAR-FINAL time.
 
@@ -39,9 +39,8 @@ def bar_final(market: str):
 
 def latest_final_session(market: str, now: dt.datetime = None):
     """The newest weekday (market-local) whose daily bar is final at `now`,
-    or None for a market with no session clock. Holidays are not modelled:
-    on one this names a session Yahoo will never print, which only means the
-    caller rescans (fail-open)."""
+    or None for a market with no session clock. Holidays are not modelled
+    here: on one this names a session Yahoo will never print."""
     fin = bar_final(market)
     if fin is None:
         return None
@@ -56,7 +55,22 @@ def latest_final_session(market: str, now: dt.datetime = None):
     return day
 
 
-def _bar_date(v):
+def latest_trading_session(market: str, now: dt.datetime = None):
+    """latest_final_session walked back over the exchange's full-day closures
+    (scanner.config.MARKET_HOLIDAYS, through scanner.time_stop.no_session, the
+    bot's own test of a shut day): the newest bar Yahoo can have printed.
+    Only run.py's carry decision reads it — drop_unfinal_bar keeps the
+    calendar-only answer, so a wrong date in the table never drops a real bar."""
+    day = latest_final_session(market, now)
+    if day is None:
+        return None
+    from scanner.time_stop import no_session
+    while no_session(market, day):
+        day -= dt.timedelta(days=1)
+    return day
+
+
+def bar_date(v):
     return v.date() if hasattr(v, "date") else v
 
 
@@ -69,6 +83,6 @@ def drop_unfinal_bar(df, market: str, now: dt.datetime = None):
     if final is None:
         return df
     n = len(df)
-    while n and _bar_date(df["Date"].iloc[n - 1]) > final:
+    while n and bar_date(df["Date"].iloc[n - 1]) > final:
         n -= 1
     return df if n == len(df) else df.iloc[:n]

@@ -1,6 +1,6 @@
 # PhaseMap — zone-based AMD scanner
 
-Second scanner category alongside the Fib/EMA engines. Built from the
+The second of the site's three lenses (VIVEK, PhaseMap, Specs). Built from the
 "PHASEMAP — MASTER BUILD PROMPT" spec (single source of truth for detection
 math and zone definitions — **do not change either without the owner's
 sign-off**). Product name lives in one constant: `config.PRODUCT_NAME`.
@@ -23,24 +23,28 @@ with the disclaimer line.
 ## Running
 
 Nightly refresh is automated: `.github/workflows/phasemap.yml` is scheduled
-for 08:30 UTC, but GitHub runs it hours late — it usually lands between
-midnight and ~4am Melbourne, so `run_date` (the Melbourne date it ran) is
-normally the day AFTER the bars it read. `as_of` in each snapshot is the
-newest completed bar the results were computed on; the page shows both. It
-validates every snapshot against the writer's schema gate and commits the
-data (Cloudflare redeploys). Manual trigger: Actions → "PhaseMap nightly
-scan" → Run workflow, or `gh workflow run phasemap.yml`.
+for 08:30 UTC, but GitHub runs it hours late, at any time of day, so `run_date`
+(the Melbourne date it ran) is normally a day or more after the bars it read.
+`as_of` in each snapshot is the completed bar the results were read to; the page
+shows both. It validates every snapshot against the writer's schema gate and
+commits the data (Cloudflare redeploys). Manual trigger: Actions → "PhaseMap
+nightly scan" → Run workflow, or `gh workflow run phasemap.yml`.
 
 - **No unfinished bar is ever scanned.** Crypto drops the forming UTC candle;
   ASX and NASDAQ drop today's bar until its bar-final time
   (`scanner.config.ALERT_RETURNS_BAR_FINAL`: 16:45 Sydney / 16:30 New York) — a
   late cron otherwise read a mid-session NASDAQ candle (`data/session.py`).
 - **No new bar, no rescan.** When a stock market has no newly completed bar
-  since the last snapshot (weekends, a pre-final run), the last scan's
-  records are re-published under today's `run_date` with `carried_from` set
-  and `as_of` unchanged; exit code 3. `--force` rescans anyway.
+  since the last snapshot (weekends, exchange holidays, a pre-final run), the
+  last scan's records are re-published under today's `run_date` with
+  `carried_from` set and `as_of` unchanged; exit code 3. A last scan that Yahoo
+  cut short (under `CARRY_MIN_COVERAGE`) is downloaded again first, and replaced
+  only by one with more names. `--force` rescans anyway.
 - **An outage keeps the last good files.** Below `PUBLISH_MIN_COVERAGE` of the
-  universe fetched, nothing is written or pruned and the run exits 4.
+  universe fetched, nothing is written or pruned and the run exits 4. The
+  backtest keeps last week's files the same way.
+- **One download for two lenses.** `--frames-out DIR` leaves the stock bars for
+  Specs, which runs next in the same job and reads them with `--frames-in DIR`.
 - **A quick test never touches the live data.** `--limit`/`--tickers` write to
   a scratch dir unless `--publish` is given, and a partial run never prunes.
 
@@ -48,7 +52,7 @@ scan" → Run workflow, or `gh workflow run phasemap.yml`.
 python -m phasemap.run                    # all markets: asx + nasdaq + crypto
 python -m phasemap.run --market asx       # one market (full ASX directory ~2,000 names)
 python -m phasemap.run --market nasdaq --limit 50
-python -m phasemap.run --tickers BHP,CBA
+python -m phasemap.run --market asx --tickers BHP,CBA
 python -m pytest phasemap/tests -q       # acceptance + unit suite
 ```
 
@@ -71,6 +75,7 @@ data/           provider-agnostic bar source (yfinance = PROTOTYPE ONLY)
 engine/         buffers, indicators, zones, setup_engine (state machine), scanner
 narrate/        deterministic templates + renderer (no LLM in the scan path)
 output/         JSON snapshot writer + hand-rolled schema validator
+backtest/       the weekly replay: harness, R model, reports/ and stats/
 tests/          synth.py fixture builders + the 8 M1 acceptance fixtures
 ```
 

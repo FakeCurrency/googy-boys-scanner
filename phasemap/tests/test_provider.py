@@ -15,6 +15,7 @@ import types
 import pandas as pd
 import pytest
 
+from phasemap.config import FETCH_RECOVERY_COOLDOWNS_S
 from phasemap.data.provider import YFinanceProvider
 
 
@@ -153,6 +154,33 @@ def test_a_partial_throttle_gets_one_recovery_sweep(monkeypatch, _no_real_sleep)
     assert calls == [["AAA.AX"], ["BBB.AX"], ["BBB.AX"]]
     assert p.get_daily_bars("BBB") is not None and p.fetched() == 2
     assert len(_no_real_sleep) == 1
+
+
+@pytest.mark.parametrize("answers, waits, got", [
+    ([90], 1, 90),                  # a healthy night: ten names Yahoo does not carry
+    ([88, 90], 1, 90),              # a healthy night that finds two more
+    ([60, 63, 90], 2, 90),          # throttled: the longer wait brings the rest
+    ([55, 57, 60, 85], 3, 85),      # throttled for longer
+    ([70], 1, 70),                  # crypto: coins Yahoo never carries
+    ([0, 90], 0, 0),                # a dead feed is not retried here
+    ([100], 0, 100),
+])
+def test_the_waits_grow_only_while_the_night_is_short(monkeypatch, _no_real_sleep,
+                                                      answers, waits, got):
+    """answers[i] = how many of 100 names Yahoo has after i waits. One 20 s
+    sweep got back 2-8% of what was missing on 12 short ASX nights (23 Nov -
+    19 Dec 2026); a longer wait is only served while there is more to find."""
+    def download(chunk, **kwargs):
+        n = answers[min(len(_no_real_sleep), len(answers) - 1)]
+        up = {s: _bars() for s in chunk if int(s[1:4]) < n}
+        return pd.concat(up, axis=1) if up else pd.DataFrame()
+    mod = types.ModuleType("yfinance")
+    mod.download = download
+    monkeypatch.setitem(sys.modules, "yfinance", mod)
+    p = YFinanceProvider({f"T{i:03d}": f"T{i:03d}.AX" for i in range(100)})
+    p.fetch_all()
+    assert _no_real_sleep == list(FETCH_RECOVERY_COOLDOWNS_S[:waits])
+    assert p.fetched() == got
 
 
 def test_a_raising_download_is_an_empty_chunk_not_a_dead_market(monkeypatch):

@@ -77,8 +77,6 @@ def _exit(sig: dict, ind, entry: float, stop: float, bull: bool, fill: str):
                     return j, "stop", lo if bull else hi
                 gapped = op <= stop if bull else op >= stop
                 return j, "stop", op if gapped else stop
-            if events.get(j) == "stop":
-                continue                                  # unreachable: a close through implies a wick through
         if j in events:
             return j, events[j], float(ind.close[j])
     if n - 1 > i:

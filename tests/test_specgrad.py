@@ -232,7 +232,7 @@ def test_fence_2_nothing_in_scanner_or_broker_reads_the_file_back():
 
 def test_fence_3_spec_run_updates_after_the_publish_under_a_narrow_try():
     src = (ROOT / "scanner" / "spec_run.py").read_text(encoding="utf-8")
-    publish = src.index("payload = scan_market(m, limit=args.limit)")
+    publish = src.index("payload = scan_market(m, limit=args.limit")
     call = src.index("specgrad.update(m, OUT_DIR, payload)")
     assert call > publish, (
         "the watch must record what was PUBLISHED - update after scan_market")

@@ -5136,7 +5136,8 @@
       const zRR = (r) => {
         const c = r.metrics && r.metrics.close;
         const hardZ = (r.zones || []).find((z) => z.id === "inv_hard");
-        const tgtZ = (r.zones || []).find((z) => z.type === "TARGET" && z.status !== "CONSUMED");
+        const tgtZ = (r.zones || []).find((z) => z.type === "TARGET" && z.status !== "CONSUMED" &&
+          (r.direction === "bearish" ? (z.low + z.high) / 2 < c : (z.low + z.high) / 2 > c));
         if (c == null || !hardZ || !tgtZ) return null;
         const bull2 = r.direction !== "bearish";
         const rew = bull2 ? (tgtZ.low + tgtZ.high) / 2 - c : c - (tgtZ.low + tgtZ.high) / 2;

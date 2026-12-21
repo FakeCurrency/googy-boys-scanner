@@ -10,8 +10,10 @@ R is stopped -- so the new number is the old evidence, scored.
 from __future__ import annotations
 
 import collections
+import datetime as dt
 import json
 import pathlib
+import types
 
 import numpy as np
 import pandas as pd
@@ -101,8 +103,10 @@ def test_the_report_carries_the_r_section(tmp_path, monkeypatch):
            "outcome": "target", "r": 2.9, "r_worst": 2.9, "r_risk": 0.1, "r_exit": "target",
            "r_closed_by": "target"}
     path = sb.write_report("asx", [sig], {"n": 0, "fwd_5": None, "fwd_10": None, "fwd_20": None},
-                           1, "5y")
+                           2, "5y", 1)
     md = open(path, encoding="utf-8").read()
+    assert "universe 2 (1 had data)" in md
+    assert "advice" not in md                       # no disclaimers (owner, 2026-09-28)
     assert "## R model" in md and "| ALL SIGNALS | 1 |" in md
     assert f"${config.LENS_BACKTEST_NOTIONAL:,.0f}" in md
 
@@ -161,3 +165,68 @@ def test_a_frame_that_throws_is_counted_and_published_not_skipped_in_silence(mon
     assert written["errors"] == 2, written.get("errors")
     assert written["error_sample"] and "engine regression" in json.dumps(written["error_sample"])
     assert "grade_rule" in written
+
+
+# ---------------------------------------------------------------------------
+# the weekly CLI never writes over the evidence with a run that measured next
+# to nothing (a starved download, a --limit quick pass): phasemap.backtest's rule
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def weekly(tmp_path, monkeypatch):
+    """(run, files): the CLI over four names and what stands on disk after it.
+    `run(got)` = how many of the four Yahoo returned."""
+    items = [{"symbol": f"S{i}", "yf": f"S{i}.AX"} for i in range(4)]
+    monkeypatch.setattr(sb, "__file__", str(tmp_path / "scanner" / "spec_backtest.py"))
+    monkeypatch.setattr(sb, "REPORT_DIR", str(tmp_path / "reports"))
+    monkeypatch.setattr(sb.tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr(sb.universe, "load_universe", lambda m, full=True: items)
+
+    def run(got, *argv):
+        monkeypatch.setattr(sb.data, "download",
+                            lambda tickers, **k: {t: _spike_frame() for t in tickers[:got]})
+        return sb.main(["--market", "asx", *argv])
+
+    def files():
+        return {p.name: p.read_bytes() for d in ("reports", "public")
+                for p in (tmp_path / d).rglob("specs_*")}
+    return run, files
+
+
+def test_a_starved_download_keeps_the_last_good_evidence(weekly, capsys):
+    """Yahoo gave this replay 11-50% of the ASX on 8 of 10 Sundays to 20 Dec
+    2026, and each time that slice replaced the Insights page's figures."""
+    run, files = weekly
+    assert run(3) == 0
+    good = files()
+    assert sorted(good) == ["specs_asx.json", "specs_asx.md"]
+    public = json.loads(good["specs_asx.json"])
+    assert (public["universe"], public["priced"]) == (4, 3)
+    for got in (0, 1):
+        assert run(got) == 4
+        assert files() == good
+        assert f"[asx] REFUSED: {got} of 4 names had data" in capsys.readouterr().out
+
+
+def test_a_quick_pass_writes_to_a_scratch_folder(weekly, tmp_path):
+    run, files = weekly
+    run(4)
+    good = files()
+    assert run(4, "--limit", "2") == 0
+    assert files() == good
+    (scratch,) = tmp_path.glob("specs-backtest-*")
+    assert sorted(p.name for p in scratch.iterdir()) == ["specs_asx.json", "specs_asx.md"]
+
+
+def test_the_files_carry_melbournes_date(weekly, monkeypatch):
+    """The Sunday job of 20 Dec 2026 ran at 14:07 UTC: Monday 21 Dec here."""
+    class Clock(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 20, 14, 7, tzinfo=dt.timezone.utc).astimezone(tz)
+    monkeypatch.setattr(sb, "datetime", types.SimpleNamespace(datetime=Clock))
+    run, files = weekly
+    run(4)
+    got = files()
+    assert json.loads(got["specs_asx.json"])["generated"] == "2026-12-21"
+    assert b"Generated 2026-12-21 " in got["specs_asx.md"]

@@ -122,13 +122,13 @@ def test_write_order_sidecar_before_latest(tmp_path, monkeypatch):
     readers key off, so when a new latest appears its sidecar already exists."""
     import os
     from phasemap.output import writer as w
-    calls, real = [], w._atomic_write
+    calls, real = [], w.atomic_write
 
     def spy(path, payload):
         calls.append(os.path.basename(path))
         real(path, payload)
 
-    monkeypatch.setattr(w, "_atomic_write", spy)
+    monkeypatch.setattr(w, "atomic_write", spy)
     w.write_snapshot(snapshot_for({"AAA": synth.fixture1()}), str(tmp_path))
     assert calls.index("narrations.json") < calls.index("latest.json")
 

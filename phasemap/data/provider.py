@@ -12,7 +12,7 @@ import time
 
 import pandas as pd
 
-from phasemap.config import FETCH_RECOVERY_COOLDOWN_S
+from phasemap.config import CARRY_MIN_COVERAGE, FETCH_RECOVERY_COOLDOWNS_S
 
 
 class FrameProvider:
@@ -39,9 +39,7 @@ class YFinanceProvider:
     """Prototype provider. `symbols` maps display ticker -> Yahoo symbol
     (e.g. {"BHP": "BHP.AX", "AAPL": "AAPL", "BTC": "BTC-USD"})."""
 
-    def __init__(self, symbols: dict, period: str = "2y",
-                 recovery_cooldown_s: float = FETCH_RECOVERY_COOLDOWN_S,
-                 sleep=None):
+    def __init__(self, symbols: dict, period: str = "2y"):
         self._symbols = dict(symbols)
         self._period = period
         self._cache = {}
@@ -51,8 +49,6 @@ class YFinanceProvider:
         # universe (ASX: ~26 chunks per ticker x ~1,900 tickers = ~50,000
         # yf.download calls while Yahoo was throttling).
         self._fetched = False
-        self._recovery_cooldown_s = recovery_cooldown_s
-        self._sleep = sleep          # None = time.sleep, looked up at call time
 
     def universe(self):
         return sorted(self._symbols)
@@ -108,26 +104,33 @@ class YFinanceProvider:
         return missing
 
     def fetch_all(self, chunk_size: int = 75):
-        """Download the universe, then ONE recovery sweep over what failed.
+        """Download the universe, then sweep again over what failed.
 
-        The sweep runs only when the first pass got SOME data (partial
+        The sweeps run only when the first pass got SOME data (partial
         throttling); a total outage is not retried here — run.py's coverage
         floor reports it. REFINE200 #45: on 2026-10-10..12 Yahoo starved the
         back third of the ASX chunks, so the same Friday bars published 549,
         773 and 475 results on three consecutive nights (every surviving
         chunk scanned identically; the swing was coverage, nothing else).
+        Each sweep waits longer than the one before it; the last is the one
+        that found nothing or brought the download to CARRY_MIN_COVERAGE.
         """
         self._fetched = True
         by_yf = {yf_sym: t for t, yf_sym in self._symbols.items()}
         yf_syms = sorted(by_yf)
         missing = self._download_pass(yf_syms, by_yf, chunk_size)
-        if missing and self._cache and len(missing) < len(yf_syms):
+        for wait in FETCH_RECOVERY_COOLDOWNS_S:
+            if not missing or not self._cache:
+                break
             print(f"  recovery sweep: {len(missing)}/{len(yf_syms)} symbols came back "
-                  f"empty - cooling {self._recovery_cooldown_s:.0f}s, retrying once")
-            (self._sleep or time.sleep)(self._recovery_cooldown_s)
-            before = len(self._cache)
-            self._download_pass(sorted(missing), by_yf, chunk_size)
-            print(f"  recovery sweep: reclaimed {len(self._cache) - before}/{len(missing)}")
+                  f"empty - cooling {wait:.0f}s, then asking again")
+            time.sleep(wait)
+            asked = len(missing)
+            missing = self._download_pass(sorted(missing), by_yf, chunk_size)
+            print(f"  recovery sweep: reclaimed {asked - len(missing)}/{asked}")
+            if len(missing) == asked or \
+                    len(self._cache) >= CARRY_MIN_COVERAGE * len(yf_syms):
+                break
 
     def get_daily_bars(self, ticker: str):
         if not self._fetched:

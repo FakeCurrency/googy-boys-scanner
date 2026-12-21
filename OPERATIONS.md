@@ -76,7 +76,7 @@ its closing scan). Each completed morning_plays run also wakes `momentum.yml`.
 | `kill_switch.yml` | `15,45` every hour | per-market session-loss check on the book; hosts the watchdog; the `watchdog-alarm` job goes red once per CRITICAL episode |
 | `close_position.yml` | manual | closes bot-book positions (`journal_type=bot`, batch up to 60) — Runbook 4 |
 | `resize_book.yml` | push touching `.github/resize-kick`; manual (dry run by default) | one-shot restatement of the OPEN book at the configured notional + republished `bot_rules.json` — Runbook 7 |
-| `phasemap.yml` | `30 8` UTC (usually lands midnight–4am Melbourne) | PhaseMap + Specs + schema gate |
+| `phasemap.yml` | `30 8` UTC (GitHub runs it hours late, at any time of day) | PhaseMap + Specs + schema gate |
 | `confluence.yml` | when PhaseMap nightly completes; `45 8` UTC backstop | post-nightly confluence check |
 | `ignition.yml` | `14 0` UTC + backstops `14 1,2` + intraday `44 5,11,17,21` + Sunday `37 3` replay; push `.github/ignition-kick` | IGNITION crypto screen + mini charts (+ replay) |
 | `ignition_asx.yml` | `24 6` UTC Mon–Fri + backstops `24 7,9` + intraday `54 0,2,4` + Sunday `17 2` replay; push `.github/ignition-asx-kick` | IGNITION ASX |

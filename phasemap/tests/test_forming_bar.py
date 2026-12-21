@@ -28,6 +28,15 @@ def test_crypto_forming_bar_is_dropped():
     assert out["Date"].iloc[-1].date() == dt.date(2026, 7, 19)
 
 
+def test_a_bar_that_opened_while_the_download_ran_is_dropped():
+    """The run passes the date it started on. One that starts just before
+    midnight UTC and waits out a throttle comes back with the 20th closed and
+    the 21st a few minutes old."""
+    df = _df(["2026-07-19", "2026-07-20", "2026-07-21"])
+    out = drop_forming_bar(df, "crypto", today=TODAY)
+    assert out["Date"].iloc[-1].date() == TODAY
+
+
 def test_crypto_completed_last_bar_is_kept():
     df = _df(["2026-07-17", "2026-07-18", "2026-07-19"])   # newest bar already closed
     out = drop_forming_bar(df, "crypto", today=TODAY)

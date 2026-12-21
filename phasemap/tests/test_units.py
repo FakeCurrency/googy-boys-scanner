@@ -53,22 +53,22 @@ def test_merge_targets_unions_overlaps_and_counts_confluence():
 
 def test_zone_ladder_target_above():
     z = Zone(id="t1", type="TARGET", low=1.10, high=1.15, side="above")
-    z.update(1.00, 1.05, 0.98, 1.04)          # no touch
+    z.update(1.05, 0.98, 1.04)                # no touch
     assert z.status == "UNTESTED"
     # wick into band + close back away on the same bar = touch AND respect
-    z.update(1.05, 1.12, 1.03, 1.08)
+    z.update(1.12, 1.03, 1.08)
     assert z.status == "RESPECTED"
     # a touch where price CLOSES inside the band is a plain test
     z2 = Zone(id="t1b", type="TARGET", low=1.10, high=1.15, side="above")
-    z2.update(1.05, 1.13, 1.03, 1.12)
+    z2.update(1.13, 1.03, 1.12)
     assert z2.status == "TESTED"
-    z.update(1.06, 1.20, 1.05, 1.18)          # daily close beyond far edge
+    z.update(1.20, 1.05, 1.18)                # daily close beyond far edge
     assert z.status == "CONSUMED"
-    z.update(1.18, 1.19, 1.00, 1.01)          # terminal — never resurrects
+    z.update(1.19, 1.00, 1.01)                # terminal — never resurrects
     assert z.status == "CONSUMED"
 
 
 def test_zone_ladder_demand_below():
     z = Zone(id="demand", type="DEMAND", low=0.945, high=0.960, side="below")
-    z.update(0.98, 0.99, 0.955, 0.975)        # wick in, close back above
+    z.update(0.99, 0.955, 0.975)              # wick in, close back above
     assert z.status == "RESPECTED"
