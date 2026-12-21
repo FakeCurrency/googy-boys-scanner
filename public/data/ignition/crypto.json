@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-21T00:44:57+00:00",
+  "generated_at": "2026-12-21T05:26:58+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": null,
@@ -49,8 +49,8 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 169,
-    "screened": 137,
+    "downloaded": 168,
+    "screened": 136,
     "skipped": {
       "short history": 26,
       "stale frame": 6
@@ -67,15 +67,15 @@
       "completed_last": "2026-12-20",
       "raw_last": "2026-12-21",
       "expected_completed": "2026-12-20",
-      "lagging": 34,
-      "screened": 163,
+      "lagging": 33,
+      "screened": 162,
       "completed_dist": {
         "2026-12-20": 129,
-        "2026-12-19": 34,
+        "2026-12-19": 33,
         "2026-12-13": 6
       },
       "raw_dist": {
-        "2026-12-21": 163,
+        "2026-12-21": 162,
         "2026-12-13": 6
       },
       "rows_lagging": 0
@@ -84,7 +84,7 @@
       "mode": "exchange",
       "by_source": {
         "binance_vision": 108,
-        "yahoo": 34,
+        "yahoo": 33,
         "coinbase": 21
       },
       "dead": {
@@ -142,6 +142,7 @@
         "PC0000015",
         "PC0000023",
         "PC0000033",
+        "PC0000049",
         "PC0000077",
         "PC0000085",
         "PC0000097",
@@ -151,10 +152,9 @@
         "QRL",
         "RAIN",
         "RLB",
-        "SHFL",
-        "SKYAI"
+        "SHFL"
       ],
-      "yahoo_fallback": 34,
+      "yahoo_fallback": 33,
       "identity_rejected": {
         "BR": [
           "yahoo"
@@ -207,9 +207,9 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 163,
+      "fresh": 162,
       "reused": 6,
-      "merged": 169,
+      "merged": 168,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 2
@@ -218,7 +218,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 122.8
+    "elapsed_s": 133.1
   },
   "results": [],
   "errors": []
