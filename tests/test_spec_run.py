@@ -235,6 +235,26 @@ def test_two_equal_volume_spikes_are_dated_by_the_newer(monkeypatch, out):
     assert [r["spike_date"] for r in p["results"]] == ["2026-12-18"]
 
 
+WARNINGS = ("high-risk", "high risk", "size small", "respect the stop", "advice")
+
+
+def test_a_write_up_carries_no_risk_warning(monkeypatch, out):
+    """No disclaimers anywhere (owner, 2026-09-28). Until 22 Dec 2026 every
+    write-up closed by calling the names high-risk and telling the reader to
+    size small and respect the stop. Read off the nightly's own row, and off
+    the writer with every optional sentence on, then off."""
+    p = _night(monkeypatch, {"S0.AX": _breakout("2026-12-21")}, _items(1), "2026-12-21")
+    texts = [p["results"][0]["analysis"]]
+    levels = {"entry": 0.14, "stop": 0.12, "target": 0.2, "rr": 3.0}
+    for on in (True, False):
+        sig = {"spike_ratio": 9.0, "off_high": 0.9 if on else 0.0, "new_high_long": on,
+               "reclaim": on, "rsi_sig": on}
+        texts.append(SR.spec.spec_narrative("S0", sig, levels, "21 Dec", "A$"))
+    assert len(set(texts)) >= 2, "the two writer calls no longer differ"
+    for text in texts:
+        assert not [w for w in WARNINGS if w in text.lower()], text
+
+
 # -- the bars PhaseMap downloaded minutes earlier ------------------------------
 
 ASKED = dt.datetime(2026, 12, 21, 5, 30, tzinfo=dt.timezone.utc)     # Mon 16:30 Sydney
