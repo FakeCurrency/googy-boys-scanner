@@ -103,20 +103,22 @@ def test_the_commit_job_checks_out_the_branch_tip_and_downloads_the_same_artifac
 def test_the_commit_job_stages_one_path_at_a_time_gates_on_both_and_pushes_with_retry():
     run = "\n".join(_summary_runs())
     code = "\n".join(l for l in run.splitlines() if not l.lstrip().startswith("#"))
-    assert 'git add -- "$p"' in code and "git add -A" in code
+    assert 'git add -- "$p"' in code
     assert not re.search(r'git add -- "\$p" "\$', code), "one pathspec per git add"
     gate = next(l for l in code.splitlines() if "assert_staged.sh" in l)
     for p in SUMMARY_PATHS:
         assert f'"{p.replace("data/research/decision_replay", "$DEST")}"' in gate, (p, gate)
     assert 'DEST="data/research/decision_replay"' in code
     assert "journal/" not in code and "public/data" not in code, "never a book writer"
-    assert 'git push origin "HEAD:$BRANCH"' in code and 'BRANCH="${GITHUB_REF_NAME}"' in code
-    assert "for i in 1 2 3 4 5; do" in code and 'git reset --hard "origin/$BRANCH"' in code
+    # the five tries themselves are run in tests/test_push_paths.py
+    assert 'BRANCH="${GITHUB_REF_NAME}"' in code
+    push = 'bash scripts/push_paths.sh "data: decision replay summary $STAMP" "$BRANCH" $PATHS'
+    assert code.splitlines()[-1].strip() == push and 'PATHS="$DEST/summary.json $DEST/inputs.json"' in code
+    assert code.index("assert_staged.sh") < code.index(push), "gate, then push"
     assert "set -o pipefail" in code and "set -u" in code
     assert 'git config user.name "github-actions[bot]"' in code
     assert "'\"schema\": 1,'" in code, \
         "it refuses to commit a file the pack cannot read; exact (a bare 1 also matches 10)"
-    assert "data: decision replay summary" in code
     assert not any("${{" in r for r in _summary_runs()), "no expression interpolation in run:"
     for r in _summary_runs():
         subprocess.run(["bash", "-n"], input=r, text=True, check=True)
@@ -169,7 +171,7 @@ def test_the_inputs_are_validated_before_they_reach_python():
 
 
 def test_the_report_is_uploaded_even_when_the_run_fails():
-    up = _step("actions/upload-artifact@v5")
+    up = _step("actions/upload-artifact")
     assert up.get("if") == "always()"
     assert up["with"]["retention-days"] == 90
     assert up["with"]["path"].startswith("${{ runner.temp }}/decision-replay")

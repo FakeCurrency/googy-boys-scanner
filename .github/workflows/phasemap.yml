@@ -337,44 +337,9 @@ jobs:
             echo "No data changes to commit."
             exit "$GATE_FAILED"
           fi
-          git commit -m "data: phasemap $(date -u +'%Y-%m-%d %H:%M UTC')"
-          SHA=$(git rev-parse HEAD)
-          # Generated data is fully recomputed each run — the latest scan wins.
-          # Rebase onto the freshest main and re-apply our outputs on top, with
-          # push retries in case a market scan lands at the same moment.
-          for i in 1 2 3 4 5; do
-            git fetch origin main
-            git reset --hard origin/main
-            for p in $PATHS; do
-              # TOP100 #42 — only ever REPLACE a path this run actually
-              # generated. The old form ran `git rm` unconditionally and then
-              # let the checkout fail silently into `|| true`, so any path
-              # present on the freshly-fetched main but ABSENT from $SHA was
-              # deleted, staged by the `git add -A` below, and pushed. Nothing
-              # in the loop could tell that apart from an intentional delete.
-              # It is not hypothetical: several listed paths exist only
-              # sometimes (the unassigned book is written only when migration
-              # finds strays), and every workflow in the scan group re-applies
-              # its own list on top of a main that a sibling may have just
-              # written — so the loop written to survive a push race could
-              # lose one instead. If $SHA does not have it, this run did not
-              # generate it, so main's copy is the newer one: leave it.
-              if git cat-file -e "$SHA:$p" 2>/dev/null; then
-                git rm -rq --ignore-unmatch -- "$p" 2>/dev/null || true
-                git checkout "$SHA" -- "$p"
-              fi
-            done
-            git add -A
-            if git diff --cached --quiet; then echo "Nothing new vs main."; exit "$GATE_FAILED"; fi
-            git commit -m "data: phasemap $(date -u +'%Y-%m-%d %H:%M UTC')"
-            if git push origin HEAD:main; then
-              echo "Pushed."
-              if [ "$GATE_FAILED" != "0" ]; then
-                echo "::error::a must-change gate tripped (see ASSERT-STAGED above) - the healthy markets were committed, this run is red for the starved one"
-              fi
-              exit "$GATE_FAILED"
-            fi
-            echo "Push race — retry $i"; sleep $((i * 3))
-          done
-          echo "Could not push after retries"; exit 1
+          bash scripts/push_paths.sh "data: phasemap %Y-%m-%d %H:%M UTC" main $PATHS
+          if [ "$GATE_FAILED" != "0" ]; then
+            echo "::error::a must-change gate tripped (see ASSERT-STAGED above) - the healthy markets were committed, this run is red for the starved one"
+          fi
+          exit "$GATE_FAILED"
 

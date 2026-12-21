@@ -72,7 +72,6 @@ jobs:
           SYMBOLS: ${{ github.event.inputs.symbols }}
           SITE: ${{ github.event.inputs.site }}
           INTRADAY: ${{ github.event.inputs.intraday }}
-          H4AB: ${{ github.event.inputs.h4_ab }}
           CHUNK: ${{ github.event.inputs.chunk_years }}
           BACK: ${{ github.event.inputs.back_years }}
         run: |

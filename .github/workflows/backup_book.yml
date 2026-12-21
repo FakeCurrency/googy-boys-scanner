@@ -198,7 +198,7 @@ jobs:
       #   python scripts/backup_journal.py restore <backup-dir>
       - name: Upload snapshots as run artifact (off-tree copy)
         if: steps.gate.outputs.run == 'true'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: book-backups-${{ github.run_id }}
           path: backups/

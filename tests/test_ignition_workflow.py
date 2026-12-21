@@ -786,7 +786,8 @@ def test_the_must_change_gate_runs_ONCE_PER_REPORTED_PATH():
     named = {tok for ln in assigned for tok in re.findall(r"public/data/ignition/[a-z_]+\.json", ln)}
     assert named == set(CANON), named
     assert any(ln.startswith("git add") for ln in code[:at]), "gate before staging"
-    assert not any(ln.startswith("git commit") for ln in code[:at]), "gate after commit"
+    assert not any(ln.startswith(("git commit", "bash scripts/push_paths.sh")) for ln in code[:at]), \
+        "gate after commit"
 
 
 @needs_shell
@@ -854,10 +855,13 @@ def test_the_push_target_is_the_runs_own_branch_and_never_main():
     body = COMMIT["run"]
     code = _code(body)
     assert 'BRANCH="${GITHUB_REF_NAME}"' in code
-    assert 'git push origin "HEAD:$BRANCH"' in "\n".join(code)
-    assert 'git fetch origin "$BRANCH"' in "\n".join(code)
-    assert 'git reset --hard "origin/$BRANCH"' in "\n".join(code)
-    for ln in _code(SRC):
+    assert code[-1] == ('bash scripts/push_paths.sh '
+                        '"data: ignition crypto %Y-%m-%d %H:%M UTC" "$BRANCH" $PATHS')
+    push = "\n".join(_code(PUSH_PATHS))
+    assert 'git push origin "HEAD:$branch"' in push
+    assert 'git fetch origin "$branch"' in push
+    assert 'git reset --hard "origin/$branch"' in push
+    for ln in _code(SRC) + _code(PUSH_PATHS):
         assert not re.search(r"origin[/ ]+main\b|refs/heads/main", ln), ln
     assert COMMIT.get("env") == {
         "SCAN_PUBLISHED": "${{ steps.scan.outputs.published }}",
@@ -870,15 +874,17 @@ def test_the_push_target_is_the_runs_own_branch_and_never_main():
 # ---------------------------------------------------------------------------
 
 ASSERT_STAGED = (ROOT / "scripts" / "assert_staged.sh").read_text(encoding="utf-8")
+PUSH_PATHS = (ROOT / "scripts" / "push_paths.sh").read_text(encoding="utf-8")
 
 
 def _commit_world(sh, branch: str):
     """origin: main + (optionally) a feature branch, both carrying v0 of the
-    three lens files, the real assert_staged.sh and an unrelated file."""
+    three lens files, the two real shared scripts and an unrelated file."""
     base = {CANON[0]: _crypto("2031-03-01T00:14:00+00:00"),
             CANON[1]: '{"generated_at": "2031-02-01T00:00:00+00:00"}',
             CANON[2]: _charts("2031-03-01T00:14:00+00:00"),
             "scripts/assert_staged.sh": ASSERT_STAGED,
+            "scripts/push_paths.sh": PUSH_PATHS,
             "other.txt": "v0\n"}
     branches = {"main": base}
     if branch != "main":

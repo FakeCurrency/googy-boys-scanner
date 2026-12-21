@@ -53,7 +53,9 @@ let failures = 0;
     await waitPort(PORT);
     const opts = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {};
     const browser = await chromium.launch(opts);
-    for (const w of WIDTHS) {
+    // The widths run side by side, each in its own context: one after another
+    // they were a quarter of the browser job, the job CI waits for (2026-12-21).
+    await Promise.all(WIDTHS.map(async (w) => {
       const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, isMobile: true, hasTouch: true, serviceWorkers: "block" });
       await ctx.route("**/data/**", (route) => {
         const rel = new URL(route.request().url()).pathname.replace(/^\/+/, "");
@@ -81,7 +83,7 @@ let failures = 0;
         }
       }
       await ctx.close();
-    }
+    }));
     await browser.close();
   } finally {
     srv.kill();

@@ -697,9 +697,8 @@ test("tipPop measures the popover from the screen's corner, wherever the last on
   }
 });
 
-// The site's own pages and scripts: the paths test.yml's filter watches
-// (public/*.html, public/js/**, public/sw.js), so an edit to any of them
-// runs this. public/vendor is third-party code, public/data the scan output.
+// The site's own pages and scripts. public/vendor is third-party code,
+// public/data the scan output.
 function files(dir, ext) {
   return fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
     const rel = `${dir}/${e.name}`;

@@ -156,8 +156,8 @@ def test_the_workflow_is_detection_only():
 
 
 def test_the_workflow_is_NOT_in_the_scan_concurrency_group():
-    # The scan group keeps ONE pending run and evicts the rest; ~20 data
-    # pushes a day queueing here would evict real scans (2026-07-28 lesson).
+    # The scan group keeps ONE pending run and evicts the rest; a run per push
+    # queueing there would evict real scans (2026-07-28 lesson).
     assert "group: scan" not in WF
     assert not re.search(r"^\s*concurrency:", WF, re.M), \
         "no concurrency key at all - the job writes nothing and must never queue"

@@ -1,8 +1,8 @@
 /* Screenshot-diff gate (UI backlog #98).
  *
- * Captures key views at desktop + 390px and fails if more than 2% of pixels
- * drift from the baseline — an unreviewed visual regression (a broken layout, a
- * vanished component) can't ship silently.
+ * Captures key views at desktop, 390px and 320px and fails if more than 2% of
+ * pixels drift from the baseline — an unreviewed visual regression (a broken
+ * layout, a vanished component) can't ship silently.
  *
  * Determinism, so the gate isn't flaky:
  *   - Baselines are SELF-CAPTURED per environment (GitHub Actions cache in CI),

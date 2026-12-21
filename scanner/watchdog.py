@@ -20,9 +20,10 @@ Closes the two silent failure classes the 2026-07-20 incident exposed:
   only be probed live. Both it and the manual journal it served were removed
   on 2026-09-21, and probe_endpoints went with them.)
 
-Hosted as a step inside TWO existing 24/7 workflows (kill_switch.yml at
-:15/:45 and crypto_bot.yml hourly) so there is no new cron to be skipped and
-each host cross-checks the other.
+Hosted as a step inside TWO existing 24/7 workflows, so there is no new cron
+to be skipped: kill_switch.yml, which every finished scan wakes (2026-12-21;
+its own :15/:45 cron is the fallback) and which keeps the state, and
+crypto_bot.yml, which reads that state and annotates its own page.
 
 Noise rules (the whole point — high signal, low volume):
   * State is remembered across runs (actions/cache on .cache/watchdog_state
@@ -32,9 +33,10 @@ Noise rules (the whole point — high signal, low volume):
   * If a workflow's latest concluded run FAILED, the watchdog stays silent
     about that workflow — GitHub already emailed the failure; this tool only
     speaks for problems that are otherwise invisible.
-  * Thresholds live in scanner/config.py (config-first) and are all set at
-    2x or more of the worst cron drift ever observed in this repo (48 min),
-    so scheduler jitter cannot page anyone.
+  * Thresholds live in scanner/config.py (config-first). They measure what
+    the pipelines produce wherever they can, because GitHub's crons run hours
+    late: a workflow whose own late runs prove nothing is not in
+    WATCHDOG_RUNS at all (the comment there says which, and why).
   * All findings for a severity are batched into ONE message. CRITICAL goes
     to every channel in config.ALERT_CHANNELS["CRITICAL"] (incl. email);
     WARNING skips email. Channel primitives are reused from alert_dispatch;

@@ -108,7 +108,10 @@ jobs:
             echo "manual dispatch: ${MARKET:-asx} (no due check)"
             exit 0
           fi
-          git fetch --quiet --depth=1 origin main
+          # A blip here must not turn a wake-up red (2026-12-19: five minutes
+          # to a timeout, exit 128, an email, and nothing was due).
+          timeout 60 git fetch --quiet --depth=1 origin main \
+            || echo "::warning::fresh fetch of main failed - judging the files as checked out"
           STAMPS="$RUNNER_TEMP/momentum-on-main"
           mkdir -p "$STAMPS"
           for m in asx nasdaq crypto; do
@@ -143,6 +146,9 @@ jobs:
       - name: Screen the market
         id: scan
         if: steps.due.outputs.market != ''
+        env:
+          # Free-text input via env, never ${{ }} in run: (2026-07-20 security pass)
+          WINDOW: ${{ inputs.window }}
         run: |
           set -u
           MARKET="${{ steps.due.outputs.market }}"
@@ -150,7 +156,7 @@ jobs:
 
           ARGS="--market $MARKET"
           if [ -n "${{ inputs.mode }}" ]; then ARGS="$ARGS --mode ${{ inputs.mode }}"; fi
-          if [ -n "${{ inputs.window }}" ]; then ARGS="$ARGS --window ${{ inputs.window }}"; fi
+          if [ -n "$WINDOW" ]; then ARGS="$ARGS --window $WINDOW"; fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
           # A manual BACKTEST publishes the lens's second file, same directory,
           # same gate and commit path; an automatic wake-up never sets this.
@@ -222,28 +228,4 @@ jobs:
             echo "No data changes to commit."
             exit 0
           fi
-          git commit -m "data: momentum ${FILE%.json} $(date -u +'%Y-%m-%d %H:%M UTC')"
-          SHA=$(git rev-parse HEAD)
-
-          # Rebase-and-retry. Generated data is fully recomputed each run, so
-          # the latest scan wins -- but only ever REPLACE a path THIS run
-          # generated, or a sibling's newer copy gets deleted and pushed.
-          for i in 1 2 3 4 5; do
-            git fetch origin main
-            git reset --hard origin/main
-            for p in $PATHS; do
-              if git cat-file -e "$SHA:$p" 2>/dev/null; then
-                git rm -rq --ignore-unmatch -- "$p" 2>/dev/null || true
-                git checkout "$SHA" -- "$p"
-              fi
-            done
-            git add -A
-            if git diff --cached --quiet; then echo "Nothing new vs main."; exit 0; fi
-            git commit -m "data: momentum ${FILE%.json} $(date -u +'%Y-%m-%d %H:%M UTC')"
-            if git push origin HEAD:main; then
-              echo "Pushed."
-              exit 0
-            fi
-            echo "Push race - retry $i"; sleep $((i * 3))
-          done
-          echo "Could not push after retries"; exit 1
+          bash scripts/push_paths.sh "data: momentum ${FILE%.json} %Y-%m-%d %H:%M UTC" main $PATHS

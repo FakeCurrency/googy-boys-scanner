@@ -305,6 +305,10 @@ jobs:
       - name: Re-queue this close
         env:
           GH_TOKEN: ${{ github.token }}
+          # No checkout here, so this is the only thing that tells `gh` which
+          # repository it is in. Without it all six re-dispatches of 2026-08-07
+          # died on "fatal: not a git repository".
+          GH_REPO: ${{ github.repository }}
           REF: ${{ github.ref_name }}
           ATTEMPT: ${{ github.event.inputs.attempt }}
           PUSH_EXHAUSTED: ${{ needs.close.outputs.push_exhausted }}

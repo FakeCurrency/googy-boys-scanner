@@ -4,8 +4,8 @@ name: VIVEK backtest
 # history). Heavy + data-hungry, so it runs in CI where Yahoo is reachable.
 #
 # STREAMING: each market is backtested and committed separately (merging into
-# public/data/vivek_backtest.json), so results land one market at a time —
-# status="partial" until the last market flips it to "complete".
+# public/data/vivek_backtest_longonly.json), so results land one market at a
+# time — status="partial" until the last market flips it to "complete".
 on:
   # Monthly evidence refresh (1st of the month, 08:00 UTC): re-runs the
   # LONG-ONLY walk-forward so the edge estimate stays current instead of
@@ -81,31 +81,18 @@ jobs:
             # tree, and if it ever did the swallowed status would fall straight
             # through to the "no change" line below and return GREEN. This is
             # the workflow that already shipped one silent-green failure (#43,
-            # see the note at the bottom of this loop); it does not need a
-            # second route to the same outcome.
+            # see the note below); it does not need a second route to the same
+            # outcome.
             git add -- "$OUT"
             if git diff --cached --quiet; then echo "no change"; return; fi
-            git commit -m "data: VIVEK backtest${FLAG:+ (long-only)} [$1] $(date -u +'%Y-%m-%d %H:%M UTC')"
-            SHA=$(git rev-parse HEAD)
-            for i in 1 2 3 4 5; do
-              git fetch origin main
-              git reset --hard origin/main
-              git checkout "$SHA" -- "$OUT" 2>/dev/null || true
-              git add -A
-              if git diff --cached --quiet; then echo "nothing vs main"; return; fi
-              git commit -m "data: VIVEK backtest${FLAG:+ (long-only)} [$1] $(date -u +'%Y-%m-%d %H:%M UTC')"
-              if git push origin HEAD:main; then echo "pushed $1"; return; fi
-              echo "push race — retry $i"; sleep $((i * 3))
-            done
-            # TOP100 #43 — falling out of the retry loop used to return 0, so a
-            # run that failed to push all five times finished GREEN with the
-            # result only in a deleted runner's filesystem. Every sibling
-            # workflow ends its loop with `exit 1`; this one silently did not,
-            # which made it the one backtest whose disappearance looked like
-            # "no change this week". `set -e` is on, so returning 1 aborts the
-            # step at the market that failed rather than running the remaining
-            # markets against a tree that could not be published.
-            echo "Could not push [$1] after retries"; return 1
+            # TOP100 #43 — a push that never lands has to be RED: this loop used
+            # to fall through and return 0, so a run that failed to push all
+            # five times finished GREEN with the result only in a deleted
+            # runner's filesystem, and its disappearance looked like "no change
+            # this week". push_paths.sh exits 1 then, and `set -e` is on, so the
+            # step stops at the market that failed rather than running the
+            # remaining markets against a tree that could not be published.
+            bash scripts/push_paths.sh "data: VIVEK backtest${FLAG:+ (long-only)} [$1] %Y-%m-%d %H:%M UTC" main "$OUT"
           }
 
           # NASDAQ first (mature 10y history → a meaningful first read fastest),

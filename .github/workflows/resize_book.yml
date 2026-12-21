@@ -211,7 +211,7 @@ jobs:
       # target, `--check` exits 0, and the run is an honest green no-op --
       # asserting must-change there would fail on the very idempotence the
       # script advertises, which is how a gate gets deleted rather than fixed
-      # (the backfill / confluence precedent). Only once rows were PENDING is
+      # (the confluence precedent). Only once rows were PENDING is
       # "nothing staged" a bug, and then the gate is hard.
       - name: Resize, verify, commit and push (regenerated on every attempt)
         run: |
@@ -227,7 +227,8 @@ jobs:
           CANON="journal/vivek_bot_book.asx.json journal/vivek_bot_book.nasdaq.json journal/vivek_bot_book.crypto.json"
           DERIVED="journal/vivek_bot_book.json public/data/vivek_bot_book.json public/data/bot_rules.json"
           for i in 1 2 3 4 5; do
-            git fetch origin main
+            timeout 90 git fetch origin main \
+              || { echo "git fetch failed (try $i of 5) - retrying"; sleep $((i * 3)); continue; }
             git reset --hard origin/main
             set +e
             python scripts/resize_book_notional.py --check --kick .github/resize-kick > "$RUNNER_TEMP/pre.txt" 2>&1

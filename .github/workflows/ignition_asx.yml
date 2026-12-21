@@ -229,27 +229,4 @@ jobs:
             echo "No data changes to commit."
             exit 0
           fi
-          git commit -m "data: ignition asx $(date -u +'%Y-%m-%d %H:%M UTC')"
-          SHA=$(git rev-parse HEAD)
-
-          # Rebase-and-retry. Only ever REPLACE a path THIS run generated, or a
-          # newer copy pushed meanwhile gets deleted.
-          for i in 1 2 3 4 5; do
-            git fetch origin "$BRANCH"
-            git reset --hard "origin/$BRANCH"
-            for p in $PATHS; do
-              if git cat-file -e "$SHA:$p" 2>/dev/null; then
-                git rm -rq --ignore-unmatch -- "$p" 2>/dev/null || true
-                git checkout "$SHA" -- "$p"
-              fi
-            done
-            git add -A
-            if git diff --cached --quiet; then echo "Nothing new vs $BRANCH."; exit 0; fi
-            git commit -m "data: ignition asx $(date -u +'%Y-%m-%d %H:%M UTC')"
-            if git push origin "HEAD:$BRANCH"; then
-              echo "Pushed to $BRANCH."
-              exit 0
-            fi
-            echo "Push race - retry $i"; sleep $((i * 3))
-          done
-          echo "Could not push after retries"; exit 1
+          bash scripts/push_paths.sh "data: ignition asx %Y-%m-%d %H:%M UTC" "$BRANCH" $PATHS

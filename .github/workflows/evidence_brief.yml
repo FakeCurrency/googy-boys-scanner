@@ -14,7 +14,7 @@
 # NOT in the `scan` concurrency group: that group exists to serialize BOOK
 # WRITERS, and this job writes nothing — it reads whatever main held at
 # checkout. No assert_staged (commits nothing — same family as the pinned
-# confluence/backfill absences) and no WATCHDOG_RUNS entry (the CLAUDE.md rule
+# confluence absence) and no WATCHDOG_RUNS entry (the CLAUDE.md rule
 # binds workflows that COMMIT data; a missed brief is a quiet morning, and the
 # artifacts it reads are each already watched by their own producers).
 #
@@ -27,7 +27,7 @@
 # 503 lesson. Any OTHER exit code is a real crash and stays fatal.
 #
 # 21:00 UTC = 7:00am Melbourne under AEST, 8:00am under AEDT. A morning brief
-# does not need the DST superset treatment (test_workflow_dst.py binds
+# does not need the DST superset treatment (tests/test_scan_windows.py binds
 # MARKET-HOURS crons, where an hour's drift is a missed open; here it is the
 # difference between coffee and breakfast).
 

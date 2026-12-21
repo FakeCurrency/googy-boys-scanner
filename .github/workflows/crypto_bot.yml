@@ -5,6 +5,10 @@ name: Crypto bot (24/7 paper)
 # schedule in scan.yml. Stock markets (ASX/NASDAQ) are handled by scan.yml and
 # only open positions during their sessions.
 #
+# The hourly scan itself is cron-job.org's :22 ping, which has scan.yml scan
+# crypto (since 2026-10-06, see OPERATIONS.md). This workflow is the backup on
+# GitHub's own crons: it scans only when that one is overdue, or by hand.
+#
 # Shares the "scan" concurrency group with scan.yml so the two never write the
 # shared paper book (journal/vivek_bot_book.json) at the same time.
 #
@@ -23,12 +27,12 @@ on:
     # this workflow's 23:22 UTC owned-hour run (alongside scan.yml's morning
     # crons — no runs created, nothing failed). Editing the file re-registers
     # the crons; that is this comment's only purpose.
-    - cron: "22 * * * *"       # hourly, EVERY hour, EVERY day (2026-09-21 —
-                               # no longer skipped during stock sessions; see
-                               # the gate job below)
+    - cron: "22 * * * *"       # hourly, EVERY day, stock sessions included
+                               # (2026-09-21); skips while the live scan is
+                               # fresh, see the gate job below
     # :52 FRESHNESS BACKSTOP (Fix-10 #8, 2026-07-26): GitHub's scheduler
     # silently dropped four hourly :22 fires in one day — 2-3h crypto gaps
-    # that stay under the watchdog's 6h alarm. This slot only exists to catch
+    # that stay under the watchdog's 4h limit. This slot only exists to catch
     # a dropped fire: the gate probes the LIVE crypto scan's age and SKIPS
     # when data is fresh, so it costs one curl on healthy hours.
     - cron: "52 * * * *"
@@ -53,46 +57,43 @@ permissions:
 jobs:
   # CRYPTO IS OURS, EVERY HOUR, SEVEN DAYS (owner, 2026-09-21: "keep crypto
   # scanning every hour 7 days per week"). This gate used to skip the weekday
-  # hours scan.yml owned, because scan.yml scanned crypto too; it no longer
-  # does (market-hours only, one stock market per run), so the only thing left
-  # here is the :52 freshness backstop.
+  # hours scan.yml owned, because scan.yml's crons scanned crypto too; they no
+  # longer do. What is left here is the freshness gate.
   gate:
     runs-on: ubuntu-latest
     # TOP100 #44 - clock/probe only; see scan.yml's gate.
     timeout-minutes: 5
+    # Reads one public file and checks nothing out, so it holds no token.
+    permissions: {}
     outputs:
       run: ${{ steps.check.outputs.run }}
     steps:
       - id: check
         run: |
-          # :52 backstop (Fix-10 #8): freshness-gated, fail-open. Deliberately
-          # bypasses the weekday window-ownership skip below — if the data is
-          # stale, whichever workflow owned the hour has already missed it.
+          # BOTH CRONS ASK FIRST HOW OLD THE LIVE CRYPTO SCAN IS (2026-12-21,
+          # NEXT100 #79; until then only :52 did, Fix-10 #8). GitHub fires them
+          # hours late. A late :22 run used to re-scan data about half an hour
+          # old, and the next hourly ping then found it under its 45 minutes
+          # and skipped: 24 of the 26 gaps over 75 minutes in the 20 days to
+          # 21 Dec began with such a run, and no crypto stop is checked in a
+          # gap. Fail-open: an unreadable file counts as stale.
           # The URL is config.SITE_URL's (this job checks nothing out, so it
           # cannot read it - move both together, REFINE200 #129).
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" = "52 * * * *" ]; then
+          if [ "${{ github.event_name }}" = "schedule" ]; then
             AGE=$(curl -sS --max-time 20 "https://googy-boys-scanner.pages.dev/data/crypto_vivek.json" \
               | python3 -c "import json,sys,datetime as dt; j=json.load(sys.stdin); t=dt.datetime.fromisoformat(j['generated_at']); print('fresh' if (dt.datetime.now(dt.timezone.utc)-t).total_seconds()<3900 else 'stale')" \
               2>/dev/null || echo "unknown")
-            echo "backstop :52 - live crypto data reads: $AGE"
+            echo "Backstop :22/:52 - live crypto data reads: $AGE"
             if [ "$AGE" = "fresh" ]; then
-              echo "Backstop :52 - crypto scanned within 65 min. Skipping."
+              echo "Backstop :22/:52 - crypto scanned within 65 min. Skipping."
               echo "run=false" >> "$GITHUB_OUTPUT"
             else
-              echo "Backstop :52 - stale or unreadable ($AGE). Running the missed cycle."
+              echo "Backstop :22/:52 - stale or unreadable ($AGE). Running the missed cycle."
               echo "run=true" >> "$GITHUB_OUTPUT"
             fi
             exit 0
           fi
-          # NO WINDOW-OWNERSHIP GATE ANY MORE (2026-09-21). Everything that
-          # used to live here — the weekday UTC hour table, and the hour-23
-          # daylight-saving branch that handed the AEDT ASX open back to
-          # scan.yml — existed for ONE reason: scan.yml's scheduled runs passed
-          # no market, fell through to `all`, and scanned crypto too, so two
-          # workflows raced for the same one-slot `scan` queue every weekday
-          # hour. scan.yml now scans exactly one STOCK market per run and never
-          # crypto, so there is nothing to de-double against and crypto is
-          # simply scanned every hour, seven days a week, as the owner asked.
+          # A person asked for it: scan.
           echo "run=true" >> "$GITHUB_OUTPUT"
 
   # The "scan" mutex — job-scoped since 2026-07-28 (full rationale in scan.yml,
@@ -123,9 +124,8 @@ jobs:
       # Read the book as of ACQUIRING the mutex, not as of being queued
       # (2026-09-27, found building resize_book.yml). With no `ref`, checkout
       # uses github.sha -- the commit the run was TRIGGERED on, fixed when the
-      # run is created. This job fires every hour, so it is the sibling most
-      # likely to queue behind another writer; it would then load the older
-      # book, and the push loop below would replay its copy of
+      # run is created. A run that waited behind another writer would then
+      # load the older book, and push_paths.sh would replay its copy of
       # journal/vivek_bot_book.crypto.json over the newer one -- silently
       # reverting a close or the open-book resize. A branch `ref` makes
       # checkout fetch the branch TIP at job start. Nothing in this job reads
@@ -144,9 +144,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # Crypto frames ONLY (REFINE200 #87, 2026-10-14): this job runs every
-      # hour and used to re-save the whole .cache/frames, the ASX + NASDAQ
-      # pickles included, each time. Its own chain now; scan.yml layers it in
+      # Crypto frames ONLY (REFINE200 #87, 2026-10-14): this job ran every
+      # hour and re-saved the whole .cache/frames, the ASX + NASDAQ pickles
+      # included, each time. Its own chain now; scan.yml layers it in
       # (see the "Restore crypto frame cache" step there for the why).
       - name: Restore frame cache
         uses: actions/cache@v5
@@ -156,10 +156,13 @@ jobs:
           restore-keys: |
             vivek-frames-crypto-
 
-      # Watchdog alert-state (dedup) — shared prefix with kill_switch.yml so
-      # both hosts see the same first-alert/reminder/recovery history.
+      # The watchdog's memory of what it has already said, READ ONLY:
+      # kill_switch.yml is its one writer (2026-12-21). This job reads it
+      # minutes before it ends, so saving it here as well could put back a copy
+      # without the `raised` stamp a kill-switch run wrote in between, and the
+      # same problem would then email twice.
       - name: Restore watchdog state
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: .cache/watchdog_state.json
           key: watchdog-state-${{ github.run_id }}
@@ -172,9 +175,10 @@ jobs:
           ARGS: ${{ github.event.inputs.args }}
           # ALERT SECRETS (2026-07-28). This step used to export ARGS and
           # nothing else, so EVERY alert the 24/7 crypto path can raise was
-          # dropped on the floor: the loss-guard breach (vivek_run.py:887-894),
-          # the trade_review "your call" push (:550), the mark-sanity anomaly
-          # (:372-432) and the book-corrupt alarm (:101-111). Crypto is the one
+          # dropped on the floor: vivek_run's loss-guard breach (run_market),
+          # the trade_review "your call" push (_notify_reviews), the mark-sanity
+          # anomaly (_mark_sanity) and the book-corrupt alarm
+          # (_alert_book_corrupt). Crypto is the one
           # market that trades while nobody is awake, which makes it the one
           # market where a silent alert path is the whole failure.
           TELEGRAM_BOT_TOKEN:  ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -230,7 +234,7 @@ jobs:
           # `scanner.run --market crypto` writes — the crypto scan JSON, the
           # sectors/fx/bot_rules files run.py refreshes on every invocation,
           # and both copies of the paper book. The old bare "public/data" made
-          # the retry loop below revert OTHER workflows' fresh outputs
+          # the push retry revert OTHER workflows' fresh outputs
           # (phasemap snapshots, spec files, backtest stats) to this run's
           # stale checkout. Invariant: list only files written by scan-group
           # workflows.
@@ -267,52 +271,14 @@ jobs:
             echo "No data changes to commit."
             exit 0
           fi
-          git commit -m "data: crypto bot $(date -u +'%Y-%m-%d %H:%M UTC')"
-          SHA=$(git rev-parse HEAD)
-          # Re-apply OUR files onto the freshest main. Safe because $PATHS is
-          # surgical (see above) and scan-group workflows serialize.
-          for i in 1 2 3 4 5; do
-            git fetch origin main
-            git reset --hard origin/main
-            for p in $PATHS; do
-              # TOP100 #42 — only ever REPLACE a path this run actually
-              # generated. The old form ran `git rm` unconditionally and then
-              # let the checkout fail silently into `|| true`, so any path
-              # present on the freshly-fetched main but ABSENT from $SHA was
-              # deleted, staged by the `git add -A` below, and pushed. Nothing
-              # in the loop could tell that apart from an intentional delete.
-              # It is not hypothetical: several listed paths exist only
-              # sometimes (the unassigned book is written only when migration
-              # finds strays), and every workflow in the scan group re-applies
-              # its own list on top of a main that a sibling may have just
-              # written — so the loop written to survive a push race could
-              # lose one instead. If $SHA does not have it, this run did not
-              # generate it, so main's copy is the newer one: leave it.
-              if git cat-file -e "$SHA:$p" 2>/dev/null; then
-                git rm -rq --ignore-unmatch -- "$p" 2>/dev/null || true
-                git checkout "$SHA" -- "$p"
-              fi
-            done
-            # The COMBINED book is a DERIVED file shared by every scan-group
-            # workflow (2026-07-20 evening incident): a run queued on an OLD
-            # checkout that loses the push race re-applies its STALE combined
-            # over marks a fresher run just committed (canonical per-market
-            # files stay correct; only the derived view diverges until the
-            # next run). Regenerate it from the CURRENT tree instead of
-            # trusting this run's snapshot.
-            python -m scanner.broker.vivek_run --rebuild-combined
-            git add -A
-            if git diff --cached --quiet; then echo "Nothing new vs main."; exit 0; fi
-            git commit -m "data: crypto bot $(date -u +'%Y-%m-%d %H:%M UTC')"
-            if git push origin HEAD:main; then echo "Pushed."; exit 0; fi
-            echo "Push race — retry $i"; sleep $((i * 3))
-          done
-          echo "Could not push after retries"; exit 1
+          # Safe to put back on a newer main because $PATHS is surgical (see
+          # above) and scan-group workflows serialize.
+          bash scripts/push_paths.sh --rebuild-book "data: crypto bot %Y-%m-%d %H:%M UTC" main $PATHS
 
-      # Freshness watchdog (2026-07-20, Phase 5): cross-checks EVERY critical
-      # pipeline (incl. kill_switch.yml aliveness, which commits nothing and
-      # is otherwise invisible). Second host besides kill_switch.yml so a
-      # scheduler skip of one workflow doesn't blind the monitor.
+      # Freshness watchdog (2026-07-20, Phase 5): checks EVERY critical
+      # pipeline and annotates THIS run's page. The host that matters is
+      # kill_switch.yml: every finished run of this workflow wakes it, it keeps
+      # the memory, and it alone raises the red-run alarm.
       - name: Freshness watchdog
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

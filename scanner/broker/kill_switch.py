@@ -5,9 +5,10 @@ limit (VIVEK_BOT_MAX_DAILY_LOSS_PCT of VIVEK_BOT_ACCOUNT_EQUITY). If the limit
 is breached, flattens the broker that holds that market and cancels its orders,
 then fires an alert via alert_dispatch.
 
-Runs as the half-hourly kill_switch.yml workflow (python -m
-scanner.broker.kill_switch). (The bybit_run / paper_run pre-trade callers were
-removed with the AI BOT page on 2026-09-17.)
+Runs as the kill_switch.yml workflow (python -m scanner.broker.kill_switch)
+after every finished scan, with a half-hourly cron as the fallback. (The
+bybit_run / paper_run pre-trade callers were removed with the AI BOT page on
+2026-09-17.)
 """
 
 import logging

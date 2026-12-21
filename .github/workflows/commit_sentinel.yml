@@ -24,8 +24,10 @@
 # workflows that COMMIT data).
 #
 # No path filter, deliberately: the quiet-edit scenario this exists for IS a
-# data-file edit, so the ~20 daily scan-data pushes are checked like any
-# other. The job is checkout + one stdlib script — seconds per push.
+# data-file edit, so a hand-made one is checked like any other push. The scans'
+# own data pushes never get here: GitHub starts no workflow for a push made with
+# the workflows' own token. The job is checkout + one stdlib script — seconds
+# per push.
 
 name: Commit sentinel
 
