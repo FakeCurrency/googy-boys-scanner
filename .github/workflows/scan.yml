@@ -54,10 +54,10 @@ on:
     # hour — their own docs recommend a random minute — and this repo has
     # recorded 48-min drift and silently skipped morning runs.
     #
-    # CRYPTO IS NOT HERE ANY MORE. crypto_bot.yml owns it outright, hourly,
-    # seven days a week (owner: "keep crypto scanning every hour 7 days per
-    # week"). That also retires that file's window-ownership gate, which only
-    # existed because this one used to scan crypto too.
+    # CRYPTO HAS NO CRON HERE. Its hourly scan, seven days a week (owner: "keep
+    # crypto scanning every hour 7 days per week"), is cron-job.org's :22 ping,
+    # which dispatches this workflow for crypto alone (2026-10-06);
+    # crypto_bot.yml is the backup, on GitHub's own crons.
     - cron: "7 0-6 * * 1-5"       # ASX hourly superset (00:07-06:07 UTC covers
                                   # 11:07-16:07 local under AEDT and AEST both)
     - cron: "41 5,6 * * 1-5"      # ASX CLOSING scan, 16:41 local in either regime (after the 16:40 close)
@@ -171,9 +171,10 @@ jobs:
   #
   # Why it matters: this group is shared with crypto_bot.yml so the two never
   # write the paper book at once — a real invariant, and load-bearing now that
-  # the book cap is GLOBAL (30 across all markets: two concurrent writers could
-  # each read "23 open" and both open, blowing the ceiling). That part is kept
-  # exactly as it was; only the SCOPE changed.
+  # the book cap is GLOBAL (VIVEK_BOT_MAX_OPEN_TOTAL across all markets: two
+  # concurrent writers could each read the last slot as free and both open,
+  # blowing the ceiling). That part is kept exactly as it was; only the SCOPE
+  # changed.
   #
   # What was broken: GitHub allows ONE pending run per concurrency group — a
   # newly-queued run CANCELS the previously-pending one. With the group applied
@@ -215,8 +216,8 @@ jobs:
       # (2026-09-27, found building resize_book.yml). With no `ref`, checkout
       # uses github.sha -- the commit the run was TRIGGERED on, fixed when the
       # run is created. A job that waited in the `scan` queue behind another
-      # writer then scans and marks a book OLDER than main's, and the retry
-      # loop below replays its copy of journal/vivek_bot_book.<m>.json over the
+      # writer then scans and marks a book OLDER than main's, and
+      # push_paths.sh replays its copy of journal/vivek_bot_book.<m>.json over the
       # newer one -- silently reverting whatever the writer ahead of it
       # committed for that market (a close, a same-market scan, the open-book
       # resize). A branch `ref` makes checkout fetch the branch TIP at job
@@ -237,8 +238,13 @@ jobs:
 
       # Last-good per-ticker frame cache: tickers Yahoo throttles out of one run
       # are reused from here so coverage stays high. Keyed by run number so each
-      # run restores the most recent cache and writes an updated one.
+      # run restores the most recent cache and writes an updated one. Not on a
+      # crypto-only run (2026-12-21): those are most runs, they read no stock
+      # frame, and each one re-saved the same 62 MB, about 22 times a day,
+      # crowding GitHub's 10 GB of cache (the screenshot baselines saved on 15
+      # Dec were gone by the 21st). A skipped step does not save either.
       - name: Restore frame cache
+        if: needs.gate.outputs.markets != 'crypto'
         uses: actions/cache@v5
         with:
           path: .cache/frames
@@ -247,14 +253,14 @@ jobs:
             vivek-frames-
 
       # THE CRYPTO FRAMES HAVE THEIR OWN CHAIN (REFINE200 #87, 2026-10-14).
-      # crypto_bot.yml, the hourly writer, used to restore and re-save the
+      # crypto_bot.yml, the hourly writer then, used to restore and re-save the
       # WHOLE .cache/frames (the ASX + NASDAQ pickles with it) every run, two
       # dozen full archives a day, churning the repo's 10 GB Actions cache and
       # evicting the Ignition caches. It now caches only `.cache/frames/crypto*`
       # under `vivek-frames-crypto-`. This step layers that chain's newest
-      # crypto files over the (older) ones in the chain above, so a heal scan
-      # of crypto here back-fills from crypto_bot's latest frames, and saves
-      # them back into that chain so crypto_bot reads this run's too. The two
+      # crypto files over the (older) ones in the chain above, so a crypto scan
+      # here back-fills from the latest frames whichever workflow fetched them,
+      # and saves them back into that chain for the next one. The two
       # chains cannot cross: actions/cache only restores an entry saved with
       # the same `path`, whatever its key prefix. Both writers are in the
       # `scan` mutex, so each chain stays one linear history.
@@ -416,23 +422,15 @@ jobs:
         continue-on-error: true
         run: python -m scanner.confluence_alert
 
-      # NOTE: the paper-trade journal and Telegram alerts read the retired
-      # pullback/reversal/short scans, which the VIVEK-only pipeline no longer
-      # produces. They are disabled until VIVEK-native versions are wired (see
-      # ROADMAP). Re-enabling them as-is would act on stale legacy JSON. (The
-      # Discord digest that used to sit beside them was deleted outright with
-      # the 2026-08-27 channel removal — scanner/discord.py no longer exists.)
-      #
-      #   - name: Update paper-trade journal
-      #     run: python -m scanner.journal
-
       - name: Commit & push fresh data (triggers Cloudflare deploy)
+        env:
+          REASON: ${{ github.event.inputs.reason }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           # SURGICAL paths only (2026-07-20, review C3): list EXACTLY the files
           # this workflow's steps write, never a whole directory. The old bare
-          # "public/data" made the retry loop below delete + re-apply the ENTIRE
+          # "public/data" made the push retry delete + re-apply the ENTIRE
           # directory from this run's stale checkout, reverting fresh files that
           # phasemap.yml / lens_backtest.yml / vivek_backtest.yml (different
           # concurrency groups) had pushed meanwhile. Invariant: every path here
@@ -440,8 +438,8 @@ jobs:
           # (Dropped: journal/journal.json + scalp_journal.json + discord_state
           # + data/notified_signals.json — nothing in this workflow writes them.)
           # PATHS are SCOPED to what THIS run actually scanned (2026-07-26).
-          # The old static full list broke the retry loop's core invariant:
-          # `git checkout $SHA -- <path>` re-applies EVERY listed path from
+          # The old static full list broke the push retry's core invariant:
+          # push_paths.sh re-applies EVERY listed path from
           # this run's commit — including markets this run never scanned,
           # whose copies are just its stale checkout. A Sunday crypto-only
           # run reverted a freshly-pushed full ASX rescan (2,212 names,
@@ -482,7 +480,10 @@ jobs:
           # *_vivek.json files (wall-clock generated_at) and every non-dry bot
           # run re-stamps the book's updated_at — a scheduled run staging
           # NOTHING is always a bug (the Phase 3 staging bug ran green 5x
-          # exactly this way). Manual dispatches (--dry-run/--limit tests)
+          # exactly this way). A heartbeat dispatch is a scheduled run on
+          # cron-job.org's clock, so it is gated the same way (NEXT100 #77:
+          # it only warned, and it starts nearly every production scan).
+          # Runs a person starts (the SCAN button, --dry-run/--limit tests)
           # only warn.
           #
           # TOP100 #49 - ONE path was being asserted, and it was the DERIVED one.
@@ -542,7 +543,7 @@ jobs:
             echo "::warning::source fully blocked for: ${SKIPPED}- previous JSON kept, must-change gate advisory for those markets only"
           fi
           skipped() { case " $SKIPPED " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
-          if [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
+          if [ "${GITHUB_EVENT_NAME}" = "schedule" ] || [ "${REASON:-}" = "heartbeat" ]; then
             for m in $MK; do
               if skipped "$m"; then
                 echo "::warning::${m}: no data downloaded and no cache to fall back on - scan deliberately published nothing, so ${m} data is UNCHANGED from the previous run. Not a staging failure."
@@ -579,47 +580,8 @@ jobs:
             echo "No data changes to commit."
             exit 0
           fi
-          git commit -m "data: scan $(date -u +'%Y-%m-%d %H:%M UTC')"
-          SHA=$(git rev-parse HEAD)
-          # Re-apply OUR generated files onto the freshest main and push. Safe
-          # because $PATHS is surgical (see above): everything listed is written
-          # only by scan-group workflows, which serialize — so this run's copy of
-          # each listed file is always the newest. Retry in case a push races.
-          for i in 1 2 3 4 5; do
-            git fetch origin main
-            git reset --hard origin/main
-            for p in $PATHS; do
-              # TOP100 #42 — only ever REPLACE a path this run actually
-              # generated. The old form ran `git rm` unconditionally and then
-              # let the checkout fail silently into `|| true`, so any path
-              # present on the freshly-fetched main but ABSENT from $SHA was
-              # deleted, staged by the `git add -A` below, and pushed. Nothing
-              # in the loop could tell that apart from an intentional delete.
-              # It is not hypothetical: several listed paths exist only
-              # sometimes (the unassigned book is written only when migration
-              # finds strays), and every workflow in the scan group re-applies
-              # its own list on top of a main that a sibling may have just
-              # written — so the loop written to survive a push race could
-              # lose one instead. If $SHA does not have it, this run did not
-              # generate it, so main's copy is the newer one: leave it.
-              if git cat-file -e "$SHA:$p" 2>/dev/null; then
-                git rm -rq --ignore-unmatch -- "$p" 2>/dev/null || true
-                git checkout "$SHA" -- "$p"
-              fi
-            done
-            # The COMBINED book is a DERIVED file shared by every scan-group
-            # workflow (2026-07-20 evening incident): a run queued on an OLD
-            # checkout that loses the push race re-applies its STALE combined
-            # over marks a fresher run just committed (canonical per-market
-            # files stay correct; only the derived view diverges until the
-            # next run). Regenerate it from the CURRENT tree instead of
-            # trusting this run's snapshot.
-            python -m scanner.broker.vivek_run --rebuild-combined
-            git add -A
-            if git diff --cached --quiet; then echo "Nothing new vs main."; exit 0; fi
-            git commit -m "data: scan $(date -u +'%Y-%m-%d %H:%M UTC')"
-            if git push origin HEAD:main; then echo "Pushed."; exit 0; fi
-            echo "Push race — retry $i"; sleep $((i * 3))
-          done
-          echo "Could not push after retries"; exit 1
+          # Safe to put back on a newer main because $PATHS is surgical (see
+          # above): everything listed is written only by scan-group workflows,
+          # which serialize - so this run's copy of each file is the newest.
+          bash scripts/push_paths.sh --rebuild-book "data: scan %Y-%m-%d %H:%M UTC" main $PATHS
 

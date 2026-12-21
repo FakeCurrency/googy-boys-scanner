@@ -121,7 +121,7 @@ jobs:
 
       - name: Upload the report
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: decision-replay-${{ github.run_id }}
           path: ${{ runner.temp }}/decision-replay/
@@ -135,7 +135,7 @@ jobs:
       # their own artifact (the big report above is never committed). Only
       # on success: a failed replay has no verdict worth pinning.
       - name: Upload the slim summary for the commit job
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: decision-replay-summary-${{ github.run_id }}
           path: ${{ runner.temp }}/decision-replay/summary/
@@ -159,8 +159,8 @@ jobs:
   # of the same branch. Only after a SUCCESSFUL replay (needs + success()).
   # The branch TIP is checked out (ref: github.ref), never the SHA the run
   # started on, so a queued commit never replays stale data over newer
-  # writes; the push is the other committing lens workflows' rebase-and-retry (one pathspec per
-  # git add, fetch + reset + re-checkout of this run's paths), branch-aware.
+  # writes; the push is scripts/push_paths.sh, like the other committing lens
+  # workflows', to the run's own branch.
   commit-summary:
     needs: replay
     if: success()
@@ -176,7 +176,7 @@ jobs:
         with:
           ref: ${{ github.ref }}
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v7
         with:
           name: decision-replay-summary-${{ github.run_id }}
           path: ${{ runner.temp }}/decision-replay-summary
@@ -223,27 +223,4 @@ jobs:
             echo "No data changes to commit."
             exit 0
           fi
-          git commit -m "data: decision replay summary $STAMP"
-          SHA=$(git rev-parse HEAD)
-
-          # Rebase-and-retry. Only ever REPLACE a path THIS run generated, or
-          # a newer copy pushed meanwhile gets deleted.
-          for i in 1 2 3 4 5; do
-            git fetch origin "$BRANCH"
-            git reset --hard "origin/$BRANCH"
-            for p in $PATHS; do
-              if git cat-file -e "$SHA:$p" 2>/dev/null; then
-                git rm -rq --ignore-unmatch -- "$p" 2>/dev/null || true
-                git checkout "$SHA" -- "$p"
-              fi
-            done
-            git add -A
-            if git diff --cached --quiet; then echo "Nothing new vs $BRANCH."; exit 0; fi
-            git commit -m "data: decision replay summary $STAMP"
-            if git push origin "HEAD:$BRANCH"; then
-              echo "Pushed to $BRANCH."
-              exit 0
-            fi
-            echo "Push race - retry $i"; sleep $((i * 3))
-          done
-          echo "Could not push after retries"; exit 1
+          bash scripts/push_paths.sh "data: decision replay summary $STAMP" "$BRANCH" $PATHS

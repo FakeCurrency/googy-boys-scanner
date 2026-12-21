@@ -3,7 +3,7 @@
 #
 # Runs scripts/alert_returns.py daily: ingests new multi-lens alignments from
 # the ALERTS log into the durable ledger data/alert_forward_returns.json and
-# stamps 5/10/20-session forward returns as each horizon matures. Research
+# stamps 1/5/10/20-session forward returns as each horizon matures. Research
 # only — nothing reads the ledger back into any signal path (pinned by
 # tests/test_alert_returns.py), and this job never writes alert_history.json
 # (that file belongs to the scan mutex; see the script's header for why the
@@ -197,7 +197,8 @@ jobs:
           git commit -m "data: edge ledgers $(date -u +'%Y-%m-%d')"
           SHA=$(git rev-parse HEAD)
           for i in 1 2 3 4 5; do
-            git fetch origin main
+            timeout 90 git fetch origin main \
+              || { echo "git fetch failed (try $i of 5) - retrying"; sleep $((i * 3)); continue; }
             git reset --hard origin/main
             git checkout "$SHA" -- data/alert_forward_returns.json
             git checkout "$SHA" -- data/edge_rosters.json 2>/dev/null || true

@@ -5,9 +5,9 @@
  * layout stability regress past a budget.
  *
  * THE FIXTURE PIN IS THE POINT (2026-07-28). This gate used to serve public/
- * wholesale, so `total-byte-weight` was measuring the live scan JSON -- the
- * ~20 scheduled data commits a day that test.yml's path filter deliberately
- * does NOT trigger on. The budget was therefore keyed to how many ASX names
+ * wholesale, so `total-byte-weight` was measuring the live scan JSON, which
+ * the scans rewrite in commits that never run this gate (GitHub starts nothing
+ * for the workflows' own pushes). It was therefore keyed to how many ASX names
  * happened to set up that morning: a quiet tape passed, a broad tape failed,
  * and it failed on whatever unrelated CODE push landed next, which is a red
  * nobody can act on. Measured at 9d6221fe: 5.00MB against a 5.0MB budget, of

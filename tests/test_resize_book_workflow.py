@@ -156,7 +156,7 @@ def test_it_uses_only_the_reviewed_first_party_actions():
 def test_every_attempt_restarts_from_a_fresh_main_and_reruns_the_resize():
     code = _code(_loop())
     assert "for i in 1 2 3 4 5; do" in code
-    fetch = code.index("git fetch origin main")
+    fetch = next(i for i, l in enumerate(code) if "git fetch origin main" in l)
     reset = code.index("git reset --hard origin/main")
     apply = next(i for i, l in enumerate(code) if "--apply" in l)
     assert fetch < reset < apply, "the resize must run on the tree it just reset to"
@@ -359,15 +359,6 @@ def test_the_kick_authorises_exactly_the_configured_notional():
     assert raw.endswith(b"\n")
 
 
-def test_a_push_touching_only_the_kick_still_runs_ci():
-    """TOP100 #48's rule: every path a suite reads is in test.yml's push
-    filter. The test above reads the kick, and a kick-only push is exactly
-    the one that restates the book - it must not ship with the gate skipped."""
-    ci = yaml.safe_load((ROOT / ".github" / "workflows" / "test.yml")
-                        .read_text(encoding="utf-8"))
-    assert ".github/resize-kick" in ci[True]["push"]["paths"]
-
-
 # -- the plan step, EXECUTED ------------------------------------------------
 
 def _stub(bindir, name, body):
@@ -489,7 +480,7 @@ def _git(cwd, *args):
 
 
 def _run_loop(tmp_path, *, apply_files, start="old", pre_rc=None, race=False,
-              verify_rc=None, apply_rc=None):
+              verify_rc=None, apply_rc=None, drop_fetch=False):
     origin, seed, runner, sib = (tmp_path / n for n in ("origin.git", "seed", "runner", "sib"))
     _git(tmp_path, "init", "-q", "--bare", str(origin))
     seed.mkdir()
@@ -512,6 +503,10 @@ def _run_loop(tmp_path, *, apply_files, start="old", pre_rc=None, race=False,
     bindir.mkdir(); state.mkdir()
     _stub(bindir, "python", _PY_STUB)
     _stub(bindir, "sleep", "exit 0\n")          # the retry back-off, not under test
+    if drop_fetch:                              # the first fetch dies on the network
+        _stub(bindir, "git", 'if [ "$1" = fetch ] && [ ! -e "$STUB_STATE/dropped" ]; then\n'
+                             '  touch "$STUB_STATE/dropped"; exit 128\nfi\n'
+                             f'exec "{shutil.which("git")}" "$@"\n')
     summ = tmp_path / "summary"
     env = dict(os.environ, PATH=f"{bindir}:{os.environ['PATH']}",
                GITHUB_STEP_SUMMARY=str(summ), RUNNER_TEMP=str(tmp_path),
@@ -632,6 +627,16 @@ def test_a_restatement_that_only_moved_the_derived_view_fails_the_gate(tmp_path)
     assert "ASSERT-STAGED FAILED (open-book resize)" in out
     assert _git(origin, "rev-parse", "main") == before
     assert _regens(tmp_path) == 1
+
+
+def test_a_failed_fetch_costs_one_attempt_not_the_restatement(tmp_path):
+    """The kick fires once: a step that a network blip ended would leave the
+    book at the old size until a person noticed and re-ran it."""
+    rc, out, origin, _ = _run_loop(tmp_path, apply_files=CANON + DERIVED_BOOKS, drop_fetch=True)
+    assert rc == 0, out
+    assert "git fetch failed (try 1 of 5)" in out
+    assert "Pushed the restated book (attempt 2)." in out
+    assert _git(origin, "show", "main:journal/vivek_bot_book.asx.json") == "new"
 
 
 def test_a_lost_push_race_regenerates_on_the_new_main_and_keeps_the_sibling(tmp_path):

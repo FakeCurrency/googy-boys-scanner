@@ -14,8 +14,13 @@ reads as an oversight to the next person, and gets "fixed".
 from __future__ import annotations
 
 import datetime as dt
+import json
+import os
 import pathlib
 import re
+import shutil
+import subprocess
+import sys
 import zoneinfo
 
 import pytest
@@ -96,6 +101,51 @@ def test_the_gate_reads_main_as_it_is_NOW_and_runs_before_any_install():
     assert "pipefail" in body, "`| tee` would otherwise hide a gate failure"
     assert 'github.event_name }}" = "workflow_dispatch"' in body, (
         "a manual dispatch screens the market it names, with no due check")
+
+
+@pytest.mark.skipif(not (shutil.which("bash") and shutil.which("timeout")),
+                    reason="bash and timeout are needed")
+@pytest.mark.parametrize("fetch_rc", [0, 128])
+def test_a_failed_fetch_does_not_turn_a_wake_up_red(tmp_path, fetch_rc):
+    """2026-12-19: the fetch timed out after five minutes and the run went red
+    before asking whether anything was due -- nothing was. The gate now judges
+    the files the checkout brought, as the Ignition gates always have. Run for
+    real: main's three files were published just now, so nothing is due."""
+    step = _step(id="due")["run"].replace("${{ github.event_name }}", "schedule")
+    step = step.replace("${{ inputs.market }}", "")
+    assert "${{" not in step
+    fresh = json.dumps({"generated_at": dt.datetime.now(dt.timezone.utc).isoformat()})
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    for name, body in {
+        "git": f"case \"$1\" in fetch) exit {fetch_rc};; show) echo '{fresh}';; *) exit 2;; esac",
+        "python3": f'exec "{sys.executable}" "$@"',
+    }.items():
+        (stubs / name).write_text(f"#!/usr/bin/env bash\n{body}\n", encoding="utf-8")
+        (stubs / name).chmod(0o755)
+    out = tmp_path / "output"
+    r = subprocess.run(["bash", "-e", "-c", step], cwd=ROOT, capture_output=True, text=True,
+                       timeout=60, env={**os.environ, "RUNNER_TEMP": str(tmp_path),
+                                        "GITHUB_OUTPUT": str(out),
+                                        "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
+                                        "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}"})
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert ("::warning::fresh fetch of main failed" in r.stdout) is (fetch_rc != 0)
+    assert out.read_text(encoding="utf-8").strip() == "market=", "nothing is due"
+
+
+def test_the_one_free_text_input_never_enters_the_shell_as_code():
+    """`window` is typed by hand at dispatch. Pasted into a run block with
+    ${{ }}, a quote or a `;` in it would be run by the shell; through env it is
+    only ever a value (the 2026-07-20 security pass)."""
+    free = [k for k, v in ON["workflow_dispatch"]["inputs"].items()
+            if v.get("type", "string") == "string"]
+    assert free == ["window"]
+    for step in JOB["steps"]:
+        for name in free:
+            assert f"inputs.{name}" not in step.get("run", ""), step.get("name")
+    assert _step(id="scan")["env"] == {"WINDOW": "${{ inputs.window }}"}
+    assert 'if [ -n "$WINDOW" ]; then ARGS="$ARGS --window $WINDOW"; fi' in _step(id="scan")["run"]
 
 
 def test_the_piggyback_rides_a_workflow_that_exists_and_is_not_githubs_cron():

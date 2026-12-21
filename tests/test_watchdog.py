@@ -559,6 +559,18 @@ def test_the_kill_switch_workflow_is_not_watched():
     assert wd.probe_runs(_runs_fetch(by), NOW, repo="x/y") == []
 
 
+def test_the_crypto_bot_workflow_is_not_watched_either():
+    """The same false alarm (2026-12-21). The hourly crypto scan is
+    cron-job.org's ping running scan.yml; crypto_bot.yml is GitHub's late
+    backup and mostly skips, so a 3h limit on its own runs warned on most days
+    about a market scanned every hour. Crypto itself is measured by its book
+    and its scan file (test_crypto_that_really_stops_still_raises_the_alarm)."""
+    assert "crypto_bot.yml" not in config.WATCHDOG_RUNS
+    by = {wf: [_run(0.5)] for wf in config.WATCHDOG_RUNS}
+    by["crypto_bot.yml"] = [_run(9.7)]
+    assert wd.probe_runs(_runs_fetch(by), NOW, repo="x/y") == []
+
+
 def test_the_judged_jobs_exist_in_their_workflows():
     """A renamed job would read as 'no such job' and silently fall back to the
     run's conclusion -- the very bug #80 fixed."""
@@ -734,6 +746,97 @@ def test_the_kill_switch_workflow_raises_from_a_separate_job():
     assert "WATCHDOG_RAISE" not in crypto, "one raising host, so one red run per episode"
 
 
+# ── the alarm rides the scans (NEXT100 #74) ────────────────────────────────────
+#
+# GitHub ran the kill switch's half-hourly cron about 3 times a day, and that
+# workflow is the only one that can turn a CRITICAL finding into a failure
+# email. Every finished scan wakes it now, 30 to 45 times a day.
+
+def _workflow(name: str) -> dict:
+    import yaml
+    return yaml.safe_load((wd.ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8"))
+
+
+def test_every_finished_scan_wakes_the_kill_switch():
+    """workflow_run matches the other workflow's `name:`: a typo or a rename
+    there is a wake-up that silently never fires."""
+    on = _workflow("kill_switch.yml")[True]
+    wake = on["workflow_run"]
+    names = {_workflow(p.name)["name"]: p.name
+             for p in (wd.ROOT / ".github" / "workflows").glob("*.yml")}
+    assert sorted(names.get(w) for w in wake["workflows"]) == ["crypto_bot.yml", "scan.yml"]
+    assert wake["types"] == ["completed"], "a failed scan is when the check is wanted most"
+    assert [c["cron"] for c in on["schedule"]] == ["15,45 * * * *"], "GitHub's cron stays, as the fallback"
+
+
+def test_a_wake_up_brings_nothing_from_outside_to_the_broker_keys():
+    """The check holds the broker keys, and the repository is public. Nobody
+    outside can start the two scans that wake it; a pull request that brings
+    its own workflow under the same name, from a fork's branch called main,
+    does not count; and the code that runs is always this repository's own."""
+    for wf in ("scan.yml", "crypto_bot.yml"):
+        assert set(_workflow(wf)[True]) == {"schedule", "workflow_dispatch"}, wf
+    doc = _workflow("kill_switch.yml")
+    assert set(doc[True]) == {"schedule", "workflow_run", "workflow_dispatch"}
+    assert doc[True]["workflow_run"]["branches"] == ["main"]
+    check = doc["jobs"]["check"]
+    assert check["if"] == (
+        "github.event_name != 'workflow_run' || "
+        "github.event.workflow_run.head_repository.full_name == github.repository")
+    checkout = next(s for s in check["steps"]
+                    if str(s.get("uses", "")).startswith("actions/checkout"))
+    assert checkout["with"] == {"ref": "${{ github.ref }}"}, (
+        "main's tip on a wake-up: the book the scan has just pushed")
+    assert json.dumps(doc["jobs"]).count("github.event.workflow_run") == 1, (
+        "nothing from the run that finished is read, except whose it was")
+
+
+def test_one_check_at_a_time_and_none_is_cut_short():
+    doc = _workflow("kill_switch.yml")
+    assert doc["concurrency"] == {"group": "kill-switch", "cancel-in-progress": False}
+    assert not any("concurrency" in job for job in doc["jobs"].values())
+
+
+def test_a_days_wake_ups_raise_one_episode_once(monkeypatch, tmp_path):
+    """45 checks a day must not mean 45 red runs."""
+    crit = [_f("book_stale", "CRITICAL")]
+    raised = []
+    for i in range(45):
+        res, _, _ = _live_run(monkeypatch, tmp_path, crit, env=RAISE,
+                              now=NOW + dt.timedelta(minutes=32 * i))
+        raised += [(i, a["key"]) for a in res["alarm"]]
+    assert raised == [(0, "book_stale")]
+
+
+def test_a_crypto_run_in_progress_cannot_make_the_alarm_go_off_twice(monkeypatch, tmp_path):
+    """crypto_bot.yml reads the watchdog's memory minutes before it ends, and
+    the scan it queued behind has just woken the kill switch. If it saved its
+    copy too, the newest memory would be the one from before the alarm, and the
+    next check would raise the same episode again. So the kill switch is the
+    only one that saves (actions/cache saves when the job ends;
+    actions/cache/restore never does)."""
+    memory = [{"book_stale": {"first": _iso(1), "last_alert": _iso(1)}}]
+
+    def host(wf, job):
+        step = next(s for s in _workflow(wf)["jobs"][job]["steps"]
+                    if (s.get("with") or {}).get("path") == ".cache/watchdog_state.json")
+        assert step["with"]["restore-keys"].split() == ["watchdog-state-"], wf
+        return step["uses"].split("@")[0] == "actions/cache"
+
+    def check(state, env, saves):
+        res, new, _ = _live_run(monkeypatch, tmp_path, [_f("book_stale", "CRITICAL")],
+                                state=state, env=env)
+        if saves:
+            memory.append(new)
+        return [a["key"] for a in res["alarm"]]
+
+    crypto_saves, kill_saves = host("crypto_bot.yml", "crypto"), host("kill_switch.yml", "check")
+    crypto_read = memory[-1]                                  # the crypto job starts
+    assert check(memory[-1], RAISE, kill_saves) == ["book_stale"]
+    assert check(crypto_read, {"WATCHDOG_RAISE": ""}, crypto_saves) == []       # and ends
+    assert check(memory[-1], RAISE, kill_saves) == [], "one episode, one red run"
+
+
 # ── channel diagnostics (REFINE200 #127) ──────────────────────────────────────
 
 def test_the_telegram_mute_is_named_not_hidden(monkeypatch):
@@ -904,6 +1007,33 @@ def test_crypto_keeps_its_own_rule_and_gets_no_session_finding(tmp_path):
     keys = {p["key"] for p in wd.probe_content(root, ASX_IN_SESSION)}
     assert not any(k.endswith("crypto") for k in keys), keys
     assert "book_stale" not in keys
+
+
+def test_crypto_that_really_stops_still_raises_the_alarm(monkeypatch, tmp_path):
+    """crypto_bot.yml's own runs are not watched, so this is what is left to
+    see a dead crypto scan, whichever workflow should have run it: its scan
+    file, and on a weekend (both stock markets shut, nothing else saving a
+    book) the CRITICAL that goes red."""
+    saturday = _at("2026-11-07T06:00:00Z")
+
+    def found(hours):
+        at = (saturday - dt.timedelta(hours=hours)).isoformat()
+        root = _books(tmp_path / f"{hours}h", {
+            "asx": "2026-11-06T05:45:00+00:00",          # Friday's closes
+            "nasdaq": "2026-11-06T21:45:00+00:00",
+            "crypto": at})
+        (root / "public" / "data").mkdir(parents=True)
+        (root / "public" / "data" / "crypto_vivek.json").write_text(
+            json.dumps({"generated_at": at}), encoding="utf-8")
+        return wd.probe_content(root, saturday)
+
+    limits = (config.WATCHDOG_CRYPTO_SCAN_MAX_AGE_H, config.WATCHDOG_BOOK_MAX_AGE_H)
+    assert found(min(limits) - 0.1) == []
+    stopped = found(max(limits) + 0.1)
+    assert {f["key"]: f["severity"] for f in stopped} == {
+        "book_stale": "CRITICAL", "crypto_scan_stale": "WARNING"}
+    res, _, _ = _live_run(monkeypatch, tmp_path, stopped, env=RAISE, now=saturday)
+    assert [a["key"] for a in res["alarm"]] == ["book_stale"]
 
 
 def test_a_stock_market_with_no_book_is_not_invented_into_a_finding(tmp_path):

@@ -1,6 +1,6 @@
 name: Kill-switch check
 
-# Runs every 30 minutes, ALL hours, ALL days (2026-07-20): the check reads the
+# Runs after every finished scan, ALL hours, ALL days: the check reads the
 # bot book (review C5), and the crypto slice of that book trades 24/7 — the
 # old market-hours-only crons (which were also EDT-hardcoded and drifted an
 # hour every winter) left crypto unguarded overnight and all weekend.
@@ -12,7 +12,20 @@ on:
   # GitHub's ref backend was erroring (crypto_bot #255, "fatal error in
   # commit_refs"). This touch re-registers all schedules (2026-07-24 precedent).
   schedule:
+    # The fallback. GitHub ran this half-hourly cron about 3 times a day (100
+    # runs, 15 Nov - 21 Dec 2026; the longest gap was 26.4h).
     - cron: "15,45 * * * *"
+  # THE CLOCK (2026-12-21, NEXT100 #74): every finished scan, 30 to 45 a day on
+  # cron-job.org's pings. This workflow alone can turn a CRITICAL watchdog
+  # finding into GitHub's failure email, so on the cron above that email could
+  # wait most of a day. workflow_run matches the other workflows' `name:`, so a
+  # rename there is a wake-up that silently never fires (pinned in
+  # tests/test_watchdog.py). `completed`, not success: a failed scan is exactly
+  # when the check is wanted. backup_book.yml wakes the same way.
+  workflow_run:
+    workflows: ["Scheduled scan", "Crypto bot (24/7 paper)"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -24,21 +37,31 @@ permissions:
   contents: read
   actions: read      # watchdog run-history probes (2026-07-20 Phase 5)
 
+# One check at a time, and none is ever stopped half way: a wake-up that finds
+# one running waits its turn (GitHub keeps the newest of those waiting).
 concurrency:
   group: kill-switch
   cancel-in-progress: false
 
 jobs:
   check:
+    # This job holds the broker keys. A pull request from a fork can bring a
+    # workflow with one of the names above, on a branch it calls main, so a
+    # wake-up counts only when the run that finished was this repository's own.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    # TOP100 #44 - runs every 30 minutes, so a hung run would still be
-    # holding `group: kill-switch` when the next two are due. The check
-    # reads journals and probes run history; 15 is generous for that.
+    # TOP100 #44 - the next scan wakes the next check, so a hung run would
+    # still be holding `group: kill-switch` when several more are due. The
+    # check reads journals and probes run history; 15 is generous for that.
     timeout-minutes: 15
     outputs:
       watchdog_alarm: ${{ steps.watchdog.outputs.alarm }}
     steps:
+      # The branch's tip when the job starts, so a wake-up reads the book the
+      # scan has just pushed. Woken by a scan, github.ref is always main.
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
 
       - uses: actions/setup-python@v6
         with:
@@ -50,7 +73,8 @@ jobs:
 
       # Watchdog alert-state (first-alert / 6h-reminder / recovery dedup)
       # rides the cache, same prefix-restore pattern as the frame cache —
-      # zero commits, zero deploys. .cache/ is gitignored.
+      # zero commits, zero deploys. .cache/ is gitignored. This is its ONE
+      # writer: checks never overlap, and crypto_bot.yml only reads it.
       - name: Restore watchdog state
         uses: actions/cache@v5
         with:
@@ -67,7 +91,7 @@ jobs:
           ALPACA_API_KEY:    ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           # ALERT SECRETS ARE LOAD-BEARING HERE (2026-07-28). Without them
-          # kill_switch.py:88-94 -> alert_dispatch.send finds every channel
+          # kill_switch.check_and_kill -> alert_dispatch.send finds every channel
           # unconfigured, all three return False, and the whole thing exits down
           # log.debug("alert skipped") — i.e. THE KILL SWITCH FIRES SILENTLY.
           # The watchdog step below has always exported the full set; this step,
@@ -86,8 +110,9 @@ jobs:
           # input could otherwise inject shell into it.
           DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
-          # Scheduled runs have no input (DRY_RUN empty) and must stay ARMED —
-          # only an explicit dry_run=true from a manual dispatch logs-only.
+          # Only a manual run has the input: a wake-up or a cron run leaves
+          # DRY_RUN empty and must stay ARMED — only an explicit dry_run=true
+          # from a manual dispatch logs-only.
           if [ "$DRY_RUN" = "true" ]; then
             python -m scanner.broker.kill_switch --dry-run
           else
@@ -125,8 +150,8 @@ jobs:
   # purpose: the `check` job above stays green, so the kill switch is never
   # reported as failed and actions/cache still saves the watchdog state (a red
   # job skips that save, which would raise the alarm on every run). The
-  # watchdog judges kill_switch.yml by its `check` job, so this red run is not
-  # read as a kill-switch failure either.
+  # watchdog does not watch this workflow (config.WATCHDOG_RUNS), so the red
+  # run raises nothing further.
   watchdog-alarm:
     name: Watchdog CRITICAL (the kill-switch check itself passed)
     needs: check

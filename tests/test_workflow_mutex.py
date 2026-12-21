@@ -24,8 +24,10 @@ is silent — a run that simply never appears. Hence the assertions.
 
 import copy
 import functools
+import os
 import pathlib
 import re
+import subprocess
 
 import pytest
 
@@ -216,6 +218,70 @@ def test_redispatch_can_actually_dispatch():
     # block is the only thing granting the dispatch scope.
     assert job["permissions"] == {"actions": "write"}
     assert "gh workflow run close_position.yml" in _redispatch_script()
+
+
+def test_an_evicted_close_is_really_re_sent(tmp_path):
+    """The shipped step, EXECUTED with the env block it ships with.
+
+    This job has no checkout, and `gh` learns which repository it is in from
+    GH_REPO, --repo or a checkout - nothing else. With none of the three every
+    call in the step fails, and because the reads swallow it (`|| echo 0`) only
+    the dispatch itself was loud: all six re-dispatches of 7 Aug 2026 ended red
+    in seconds with the close never re-sent. The stub `gh` below refuses the
+    same way the real one does.
+    """
+    (step,) = _load(CLOSE)["jobs"]["redispatch"]["steps"]
+    contexts = {"github.token": "t0ken", "github.repository": "owner/repo",
+                "github.ref_name": "main", "github.event.inputs.attempt": "1",
+                "needs.close.outputs.push_exhausted": ""}
+    inputs = {"symbol": "ZZZ", "direction": "LONG", "market": "asx", "price": "1.23",
+              "exit_date": "", "journal_type": "bot", "batch": ""}
+    contexts.update({f"github.event.inputs.{k}": v for k, v in inputs.items()})
+    env = {k: re.sub(r"\$\{\{ (.+?) \}\}", lambda m: contexts[m.group(1)], v)
+           for k, v in step["env"].items()}
+    calls = tmp_path / "gh-calls"
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for name, body in (("gh", 'case " $* " in *" --repo "*) GH_REPO=flag ;; esac\n'
+                              'if [ -z "${GH_REPO:-}" ]; then\n'
+                              '  echo "failed to run git: fatal: not a git repository" >&2; exit 1\n'
+                              'fi\n'
+                              f'printf "%s\\n" "$*" >> "{calls}"\n'),
+                       ("sleep", "exit 0\n")):
+        (bindir / name).write_text("#!/usr/bin/env bash\n" + body, encoding="utf-8")
+        (bindir / name).chmod(0o755)
+    summary = tmp_path / "summary"
+    p = subprocess.run(
+        ["bash", "-e", "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True,
+        env={"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "GITHUB_RUN_ID": "42",
+             "GITHUB_STEP_SUMMARY": str(summary), **env})
+    assert p.returncode == 0, p.stdout + p.stderr
+    sent = calls.read_text(encoding="utf-8").splitlines()[-1]
+    assert sent.startswith("workflow run close_position.yml --ref main"), sent
+    for k, v in inputs.items():
+        assert f"-f {k}={v}" in sent, sent
+    assert sent.endswith("-f attempt=2"), sent
+    assert "re-dispatched automatically (attempt 2 of 3)" in summary.read_text(encoding="utf-8")
+
+
+def test_every_job_that_calls_gh_can_tell_which_repository_it_is_in():
+    """The same trap for the next job: `gh` with no checkout needs GH_REPO in
+    its env, or --repo on the call."""
+    lost = []
+    for path in sorted(WF.glob("*.yml")):
+        wf = _load(path.name)
+        for jobname, job in (wf.get("jobs") or {}).items():
+            steps = job.get("steps") or []
+            if any(str(s.get("uses", "")).startswith("actions/checkout") for s in steps):
+                continue
+            for step in steps:
+                code = "\n".join(l for l in str(step.get("run") or "").splitlines()
+                                 if not l.strip().startswith("#"))
+                envs = {**(wf.get("env") or {}), **(job.get("env") or {}), **(step.get("env") or {})}
+                calls = re.findall(r"(?:^|[\s;|&(])gh [a-z]+ [^\n]*", code)
+                if "GH_REPO" not in envs and [c for c in calls if "--repo " not in c]:
+                    lost.append(f"{path.name}:{jobname}")
+    assert not lost, f"gh cannot tell which repository these run for: {lost}"
 
 
 def test_every_dispatch_input_is_threaded_through_the_retry():

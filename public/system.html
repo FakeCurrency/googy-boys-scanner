@@ -170,8 +170,8 @@
       <table class="sys-t">
         <tr><th>Job</th><th>When</th><th>Does</th></tr>
         <tr><td>Stock scans + bot</td><td>Market hours only, weekdays, in each market’s own calendar: ASX ~hourly 11:10→16:10 plus the 16:40 Sydney closing scan (the close counts from 16:40, once Yahoo shows the auction) and a 17:20 probe · NASDAQ 10:40 and ~hourly 11:10→16:10 New York (plus a closing backstop)</td><td>Scan one stock market per run, re-grade, mark the bot book, fill new entries, commit → site redeploys</td></tr>
-        <tr><td>Crypto bot</td><td>Hourly at :22, 24/7 (cron-job.org; GitHub :22 and :52 as backup, :52 skips when the scan is fresh)</td><td>Crypto scan + the crypto slice of the bot book</td></tr>
-        <tr><td>Kill-switch check</td><td>:15 and :45, 24/7</td><td>Loss check on the bot book per market, open positions re-priced with live quotes</td></tr>
+        <tr><td>Crypto bot</td><td>Hourly at :22, 24/7 (cron-job.org; GitHub :22 and :52 as backup, skipped when the scan is fresh)</td><td>Crypto scan + the crypto slice of the bot book</td></tr>
+        <tr><td>Kill-switch check</td><td>After every scan, 24/7 (GitHub’s :15 and :45 crons as the fallback)</td><td>Loss check on the bot book per market, open positions re-priced with live quotes</td></tr>
         <tr><td>PhaseMap nightly</td><td>08:30 UTC daily (confluence ping straight after)</td><td>PhaseMap states for all markets + per-symbol chart data</td></tr>
         <tr><td>Plays digest (Discord)</td><td>ASX ~30 min after its close; NASDAQ + crypto the next Melbourne morning (a cron-job.org ladder that sends on the first post-close run)</td><td>Posts the day’s high-conviction longs</td></tr>
         <tr><td>Ignition (report-only)</td><td>Crypto 00:14 UTC; ASX after the Sydney close; NASDAQ after 16:30 New York — each with backstops and intraday refreshes</td><td>Coil → breakout screen per market (<code>data/ignition/</code>)</td></tr>
@@ -342,7 +342,7 @@
       <ul>
         <li><strong>Paper only.</strong> No real orders anywhere. Live execution requires — all together — per-market
           <code>MODE="live"</code> + <code>VIVEK_LIVE_CONFIRMED=True</code> + a wired, reviewed broker layer. None exist today.</li>
-        <li><strong>Daily-loss guard</strong> per market (above) + the half-hourly kill-switch workflow, which re-checks the bot book’s losses per market against live quotes.</li>
+        <li><strong>Daily-loss guard</strong> per market (above) + the kill-switch check after every scan, which re-checks the bot book’s losses per market against live quotes.</li>
         <li><strong>Schema gate:</strong> every scan verifies the published JSON carries the current schema version — code/data drift fails the workflow instead of silently hiding features.</li>
         <li><strong>Atomic writes</strong> (temp + rename) + corrupt-file quarantine on every journal/book load.</li>
         <li><strong>Config-first:</strong> every threshold lives in <code>scanner/config.py</code> / <code>phasemap/config.py</code>; bot constants republished to <code>bot_rules.json</code> each scan and drift-checked in the UI.</li>

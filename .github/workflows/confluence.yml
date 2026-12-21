@@ -56,12 +56,12 @@ jobs:
       # is created. This whole workflow waits in `scan` (workflow-level
       # member), so a run queued behind a scan.yml run that committed
       # journal/confluence_state.json or phasemap/alert_history.json would
-      # compute on the older copies, and the push loop below would replay them
+      # compute on the older copies, and push_paths.sh would replay them
       # over the scan's newer ones: dropped ALERTS rows and a rewound dedupe /
       # push-owed state. A branch ref checks out the TIP when the job starts,
       # i.e. after the run acquired the mutex. Nothing below reads
-      # github.sha / GITHUB_SHA ($SHA is this run's own commit). Pinned in
-      # tests/test_workflow_mutex.py (WORKFLOW_SCOPED).
+      # github.sha / GITHUB_SHA. Pinned in tests/test_workflow_mutex.py
+      # (WORKFLOW_SCOPED).
       # Under workflow_run (2026-10-05) github.ref is the DEFAULT branch,
       # refs/heads/main, exactly as under schedule - so that run also reads
       # main's tip, never the phasemap run's head_sha (the commit phasemap
@@ -121,34 +121,4 @@ jobs:
             echo "No state changes to commit."
             exit 0
           fi
-          git commit -m "data: confluence $(date -u +'%Y-%m-%d %H:%M UTC')"
-          SHA=$(git rev-parse HEAD)
-          for i in 1 2 3 4 5; do
-            git fetch origin main
-            git reset --hard origin/main
-            for p in $PATHS; do
-              # TOP100 #42 — only ever REPLACE a path this run actually
-              # generated. The old form ran `git rm` unconditionally and then
-              # let the checkout fail silently into `|| true`, so any path
-              # present on the freshly-fetched main but ABSENT from $SHA was
-              # deleted, staged by the `git add -A` below, and pushed. Nothing
-              # in the loop could tell that apart from an intentional delete.
-              # It is not hypothetical: several listed paths exist only
-              # sometimes (the unassigned book is written only when migration
-              # finds strays), and every workflow in the scan group re-applies
-              # its own list on top of a main that a sibling may have just
-              # written — so the loop written to survive a push race could
-              # lose one instead. If $SHA does not have it, this run did not
-              # generate it, so main's copy is the newer one: leave it.
-              if git cat-file -e "$SHA:$p" 2>/dev/null; then
-                git rm -rq --ignore-unmatch -- "$p" 2>/dev/null || true
-                git checkout "$SHA" -- "$p"
-              fi
-            done
-            git add -A
-            if git diff --cached --quiet; then echo "Nothing new vs main."; exit 0; fi
-            git commit -m "data: confluence $(date -u +'%Y-%m-%d %H:%M UTC')"
-            if git push origin HEAD:main; then echo "Pushed."; exit 0; fi
-            echo "Push race — retry $i"; sleep $((i * 3))
-          done
-          echo "Could not push after retries"; exit 1
+          bash scripts/push_paths.sh "data: confluence %Y-%m-%d %H:%M UTC" main $PATHS

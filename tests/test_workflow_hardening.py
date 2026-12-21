@@ -427,12 +427,14 @@ def test_the_test_workflow_cannot_push():
 def test_the_scan_gate_job_does_not_inherit_write():
     """The workflow needs write for the SCAN job. The gate reads a sparse
     checkout and writes only $GITHUB_OUTPUT — and it runs on every scheduled
-    fire, so it is the most frequently executed job here."""
+    fire, so it is the most frequently executed job here. crypto_bot.yml's
+    gate reads one public web address and needs no token at all."""
     doc = _load("scan.yml")
     assert doc["permissions"] == {"contents": "write"}, (
         "the scan job commits; this is expected to stay write"
     )
     assert doc["jobs"]["gate"]["permissions"] == {"contents": "read"}
+    assert _load("crypto_bot.yml")["jobs"]["gate"]["permissions"] == {}
 
 
 def _uses():
@@ -491,10 +493,28 @@ def test_the_first_party_actions_are_the_five_we_reviewed():
     # actions/download-artifact joined on 2026-11-03 (NEXT100 #14): the
     # decision replay's commit-summary job reads the replay's own small
     # artifact with it. Same publisher and trust domain as upload-artifact,
-    # same major (v5, Node 24), reviewed under the argument above.
-    assert seen == {"actions/checkout", "actions/setup-python",
-                    "actions/setup-node", "actions/cache",
-                    "actions/upload-artifact", "actions/download-artifact"}, sorted(seen)
+    # reviewed under the argument above.
+    # actions/cache/restore is the read-only half of actions/cache, the same
+    # repository at the same tag (crypto_bot.yml reads the watchdog's memory).
+    assert seen == set(FIRST_NODE24_MAJOR), sorted(seen)
+
+
+# The first major of each that runs on Node 24.
+FIRST_NODE24_MAJOR = {
+    "actions/checkout": 5, "actions/setup-python": 6, "actions/setup-node": 5,
+    "actions/cache": 5, "actions/cache/restore": 5,
+    "actions/upload-artifact": 6, "actions/download-artifact": 7,
+}
+
+
+def test_no_action_still_runs_on_node_20():
+    """GitHub has retired Node 20: an action built for it is forced onto Node
+    24 and prints a deprecation warning on every run, until the day it stops
+    working. The two artifact actions did (upload v5, download v5) until
+    2026-12-21."""
+    old = [f"{f}:{i}: {u}" for f, i, u in _uses() if u.startswith("actions/")
+           and int(re.search(r"@v(\d+)", u).group(1)) < FIRST_NODE24_MAJOR[u.split("@")[0]]]
+    assert not old, "\n  ".join(old)
 
 
 # --------------------------------------------------------------------------
@@ -535,7 +555,8 @@ def _gate_block() -> str:
 
 
 def _run_gate(tmp_path, *, skipped=(), staged_ok=False,
-              market="asx nasdaq crypto", mk="asx nasdaq crypto", event="schedule"):
+              market="asx nasdaq crypto", mk="asx nasdaq crypto", event="schedule",
+              reason=""):
     """Run the real gate shell with a stubbed assert_staged. Returns (rc, out).
 
     `staged_ok` is what the stub reports for EVERY path, which is the only two
@@ -555,7 +576,8 @@ def _run_gate(tmp_path, *, skipped=(), staged_ok=False,
             "".join(f"{m}\n" for m in skipped), encoding="ascii")
     script = tmp_path / "gate.sh"
     script.write_text(
-        f'GITHUB_EVENT_NAME="{event}"\nM="{market}"\nMK="{mk}"\n' + _gate_block(),
+        f'GITHUB_EVENT_NAME="{event}"\nREASON="{reason}"\nM="{market}"\nMK="{mk}"\n'
+        + _gate_block(),
         encoding="utf-8",
     )
     # `bash -e` is what GitHub Actions runs `run:` blocks under (default shell
@@ -638,6 +660,36 @@ def test_a_normal_run_is_untouched_by_any_of_this(tmp_path):
         assert f"ASSERT-CALLED: {label}" in out
 
 
+@pytest.mark.parametrize("event,reason,hard", [
+    ("schedule", "", True),
+    ("workflow_dispatch", "heartbeat", True),
+    ("workflow_dispatch", "manual", False),     # the SCAN button, a person
+    ("workflow_dispatch", "", False),
+])
+def test_a_heartbeat_scan_is_gated_like_a_scheduled_one(tmp_path, event, reason, hard):
+    """NEXT100 #77. cron-job.org's heartbeat arrives as a workflow_dispatch, so
+    it took the by-hand branch, which only warns - and it starts nearly every
+    production scan (92 of the 100 runs to 21 Dec 2026). A heal that lost a
+    market's book stayed green."""
+    rc, out = _run_gate(tmp_path, staged_ok=False, market="crypto", mk="crypto",
+                        event=event, reason=reason)
+    assert (rc != 0) is hard, out
+    assert ("ASSERT-CALLED: bot book [crypto]" in out or
+            "ASSERT-CALLED: scan output [crypto]" in out) is hard, out
+    assert ("::warning::book not staged (manual run" in out) is not hard, out
+    env = _step(_load("scan.yml"), "scan", "Commit & push fresh data").get("env") or {}
+    assert env.get("REASON") == "${{ github.event.inputs.reason }}", (
+        "without this wiring $REASON is always empty and a heartbeat only warns")
+
+
+def test_a_heartbeat_scan_of_a_blocked_market_stays_green(tmp_path):
+    """The marker excuses a heal exactly as it excuses a cron."""
+    rc, out = _run_gate(tmp_path, skipped=("crypto",), staged_ok=False, market="crypto",
+                        mk="crypto", event="workflow_dispatch", reason="heartbeat")
+    assert rc == 0, out
+    assert "ASSERT-CALLED" not in out, out
+
+
 def test_the_workflow_reads_the_exact_path_the_scanner_writes():
     """Two files, one filename, no import between them - the classic way a
     marker-file contract dies silently. Renaming it in config.py without
@@ -715,15 +767,17 @@ def test_the_phasemap_gate_collects_failures_instead_of_discarding_siblings():
     assert not unguarded, (
         "these scheduled asserts abort the step before the commit again, "
         f"re-opening the run-#63 discard: {unguarded}")
-    for exit_line in ('echo "No data changes to commit."',
-                      'echo "Nothing new vs main."'):
-        at = body.index(exit_line)
-        tail = body[at:at + 120]
-        assert 'exit "$GATE_FAILED"' in tail, (
-            f"the exit after {exit_line!r} no longer carries the gate verdict")
-    pushed = body[body.index('echo "Pushed."'):]
-    assert 'exit "$GATE_FAILED"' in pushed[:400], (
+    at = body.index('echo "No data changes to commit."')
+    assert 'exit "$GATE_FAILED"' in body[at:at + 120], (
+        "the exit for an empty index no longer carries the gate verdict")
+    # push_paths.sh ends 0 both when it pushed and when main already had the
+    # files, so the verdict has to be the step's last word after it. The whole
+    # step is run in tests/test_phasemap_workflow.py.
+    code = [l for _, l in _code(body)]
+    push = next(i for i, l in enumerate(code) if l.startswith("bash scripts/push_paths.sh "))
+    assert code[-1] == 'exit "$GATE_FAILED"' and code[push + 1:].count("fi") == 1, (
         "a successful push must still redden the run when a gate tripped")
+    assert "exit 0" not in code
 
 
 def test_the_daily_writers_carry_scheduler_drop_backstops():

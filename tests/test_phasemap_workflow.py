@@ -21,6 +21,8 @@ import sys
 import pytest
 import yaml
 
+from tests.test_push_paths import World, needs_shell
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WF = ROOT / ".github" / "workflows" / "phasemap.yml"
 
@@ -135,6 +137,27 @@ def test_a_published_market_that_staged_nothing_trips_the_gate(tmp_path):
 def test_by_hand_an_unstaged_publish_only_warns(tmp_path):
     out, _ = _run_gate(tmp_path, "workflow_dispatch", ("0", "", ""), assert_ok=False)
     assert "GATE=0" in out and "::warning::phasemap asx" in out
+
+
+# ── the whole commit step, executed ─────────────────────────────────────────
+
+@needs_shell
+@pytest.mark.parametrize("crypto_rc,red", [("0", 0), ("4", 1)])
+def test_a_starved_market_reddens_the_run_after_the_healthy_ones_land(tmp_path, crypto_rc, red):
+    """Run #63 (2026-08-29) end to end: a market Yahoo starved must neither
+    cost the healthy ones their commit nor leave the run green."""
+    w = World(tmp_path)
+    landed = [f"public/data/phasemap/{m}/{f}.json" for m in ("asx", "nasdaq")
+              for f in ("latest", "confluence")] + [f"public/data/{m}_spec.json" for m in ("asx", "nasdaq")]
+    if crypto_rc == "0":
+        landed += [f"public/data/phasemap/crypto/{f}.json" for f in ("latest", "confluence")]
+    w.write(w.runner, {rel: "tonight" for rel in landed})
+    rc, out = w.sh(_steps()["Commit & push fresh data (triggers Cloudflare deploy)"]["run"],
+                   GITHUB_EVENT_NAME="schedule", SPECS_OK="true",
+                   RC_ASX="0", RC_NASDAQ="0", RC_CRYPTO=crypto_rc)
+    assert rc == red, out
+    assert [w.on_main(rel) for rel in landed] == ["tonight"] * len(landed), out
+    assert ("::error::a must-change gate tripped" in out) is bool(red), out
 
 
 # ── the schema gate, executed ──────────────────────────────────────────────

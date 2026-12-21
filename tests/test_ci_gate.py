@@ -11,10 +11,12 @@ convention that nothing checked:
   * the e2e toolchain is pinned, and the Playwright pin is in the screenshot
     baseline key, so a browser upgrade re-cuts baselines instead of diffing a
     new Chromium against an old one's pixels;
-  * every path a suite reads is in the push filter (TOP100 #48; #86 reviews/).
+  * a push skips the gate only when all it changed is published data (TOP100
+    #48, NEXT100 #81).
 """
 
 import ast
+import fnmatch
 import pathlib
 import re
 
@@ -157,10 +159,36 @@ def test_the_e2e_tools_are_pinned_and_playwright_keys_the_baselines():
         "the key must digest every fixture, subdirectories included")
 
 
-# -- the push filter covers what the suites read ----------------------------------
+# -- which pushes skip the gate ----------------------------------------------------
 
-@pytest.mark.parametrize("path", ["requirements-dev.txt", "reviews/**"])
-def test_the_push_filter_covers(path):
-    assert path in DOC[True]["push"]["paths"], (
-        f"{path} is read by the gate but missing from test.yml's push filter -- an edit to "
-        "it alone would ship with every check skipped (TOP100 #48)")
+def test_only_a_push_of_published_data_skips_the_gate():
+    """A push skips the run when EVERY file it changed matches paths-ignore. A
+    `paths` list (what to include) is what this replaced: it had to name every
+    file the suites read, and each one it missed shipped with every check
+    skipped (TOP100 #48)."""
+    push = DOC[True]["push"]
+    assert push == {"branches": ["main"], "paths-ignore": ["public/data/**", "backups/**"]}, push
+    assert DOC[True]["pull_request"] is None, "a pull request runs everything, whatever it touches"
+
+
+# One real file of each kind the suites read that a push once shipped unchecked,
+# or would have.
+@pytest.mark.parametrize("path", [
+    "requirements-dev.txt",
+    "reviews/2026-09-24-bot-vs-cells.md",
+    "public/sw.js",                          # public/js/** never covered it: it sits at the root
+    "public/version.json",
+    ".github/resize-kick",                   # a push of this file alone restates the open book
+    "journal/vivek_bot_book.asx.json",
+    "data/sector_map.json",
+    "public/manifest.json",                  # from here down: still missed on 2026-12-21
+    "public/vendor/lightweight-charts-4.1.3.js",
+    "public/fonts/inter-400.woff2",
+    "tradingview/scanner-spec/reference/vivek50_screen.py",
+    "data_universe/asx_tickers.csv",
+    "serve.py",
+    ".gitignore",
+])
+def test_an_edit_to_this_file_alone_runs_the_gate(path):
+    skipped = [pat for pat in DOC[True]["push"]["paths-ignore"] if fnmatch.fnmatchcase(path, pat)]
+    assert not skipped, f"a push of {path} alone would ship with every check skipped ({skipped})"

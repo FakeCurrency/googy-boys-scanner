@@ -26,9 +26,13 @@ import copy
 import datetime as dt
 import functools
 import importlib.util
+import json
+import os
 import pathlib
 import re
+import shutil
 import subprocess
+import sys
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -501,8 +505,64 @@ def test_crypto_bots_window_ownership_gate_is_gone_not_merely_bypassed():
     assert "scan.yml owns crypto now" not in cb
     assert "0[0-6]|1[4-9]|2[01]" not in cb, "the weekday hour table is still there"
     assert "$DOW" not in cb and "$HR" not in cb, "dead clock variables left behind"
-    # the :52 freshness backstop must SURVIVE — it catches a dropped :22
-    assert "Backstop :52" in cb
+    # the freshness gate SURVIVES — it is run for real just below
+
+
+def _run_crypto_gate(tmp_path, event: str, cron: str, answer: str | None):
+    """crypto_bot.yml's own gate step, run the way the runner runs it. `answer`
+    is what the live site sends back (None = no answer). Returns ("true" or
+    "false", how many times the site was asked)."""
+    step = next(s for s in _load("crypto_bot.yml")["jobs"]["gate"]["steps"]
+                if s.get("id") == "check")
+    run = (step["run"].replace("${{ github.event_name }}", event)
+                      .replace("${{ github.event.schedule }}", cron))
+    assert "${{" not in run, "the gate reads something this harness does not set"
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    (tmp_path / "answer").write_text(answer or "", encoding="utf-8")
+    for name, body in {
+        "curl": f'echo asked >> "{tmp_path}/asked"\n'
+                + (f'cat "{tmp_path}/answer"' if answer is not None else "exit 28"),
+        "python3": f'exec "{sys.executable}" "$@"',
+    }.items():
+        (stubs / name).write_text(f"#!/usr/bin/env bash\n{body}\n", encoding="utf-8")
+        (stubs / name).chmod(0o755)
+    out = tmp_path / "output"
+    r = subprocess.run(["bash", "-e", "-c", run], capture_output=True, text=True, timeout=60,
+                       env={**os.environ, "GITHUB_OUTPUT": str(out),
+                            "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}"})
+    assert r.returncode == 0, r.stdout + r.stderr
+    asked = tmp_path / "asked"
+    verdict = out.read_text(encoding="utf-8").split()
+    assert len(verdict) == 1 and verdict[0].startswith("run="), verdict
+    return (verdict[0].removeprefix("run="),
+            len(asked.read_text(encoding="utf-8").split()) if asked.exists() else 0)
+
+
+def _scanned(minutes_ago: int) -> str:
+    at = dt.datetime.now(UTC) - dt.timedelta(minutes=minutes_ago)
+    return json.dumps({"generated_at": at.isoformat(timespec="seconds")})
+
+
+@pytest.mark.skipif(not shutil.which("bash"), reason="bash is needed")
+@pytest.mark.parametrize("cron", ["22 * * * *", "52 * * * *"])
+@pytest.mark.parametrize("age,want", [(29, "false"), (63, "false"), (67, "true"), (240, "true"),
+                                      ("not json", "true"), (None, "true")])
+def test_a_github_crypto_cron_scans_only_when_the_hourly_scan_is_overdue(tmp_path, cron, age, want):
+    """NEXT100 #79. The hourly crypto scan rides cron-job.org's :22 ping, which
+    skips data under 45 minutes old. GitHub's own :22 cron lands hours late and
+    used to scan regardless: on data 29 minutes old (the median) it pushed the
+    next ping's scan back an hour, and 24 of the 26 gaps over 75 minutes in the
+    20 days to 21 Dec 2026 began that way -- an hour or more in which no crypto
+    stop was checked. No readable answer still scans (fail-open)."""
+    assert cron in _crons("crypto_bot.yml")
+    answer = _scanned(age) if isinstance(age, int) else age
+    assert _run_crypto_gate(tmp_path, "schedule", cron, answer) == (want, 1)
+
+
+@pytest.mark.skipif(not shutil.which("bash"), reason="bash is needed")
+def test_a_crypto_run_a_person_asks_for_scans_whatever_the_age(tmp_path):
+    assert _run_crypto_gate(tmp_path, "workflow_dispatch", "", _scanned(1)) == ("true", 0)
 
 
 def test_the_crypto_universe_is_the_top_200():

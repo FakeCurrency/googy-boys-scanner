@@ -1402,18 +1402,19 @@ VIVEK_SPLIT_RATIOS = (2, 3, 4, 5, 8, 10, 15, 20, 25, 50, 100, 3 / 2,
 VIVEK_SPLIT_RATIO_TOL = 0.03
 
 # ── Freshness watchdog (2026-07-20, Phase 5 — scanner/watchdog.py) ────────────
-# Runs inside kill_switch.yml (:15/:45) + crypto_bot.yml (hourly). The
-# thresholds were set at >= 2x a 48-minute cron drift, the worst seen when they
-# were written (2026-07). GitHub has since run crons 2-5 HOURS late and dropped
-# most scheduled scans outright (week to 2026-10-05: 5/35 ASX, 8/35 NASDAQ,
+# Runs inside kill_switch.yml (after every finished scan; its :15/:45 cron is
+# the fallback) and crypto_bot.yml (when that one scans). The thresholds were
+# set at >= 2x a 48-minute cron drift, the worst seen when they were written
+# (2026-07). GitHub has since run crons 2-5 HOURS late and dropped most
+# scheduled scans outright (week to 2026-10-05: 5/35 ASX, 8/35 NASDAQ,
 # 41/~168 crypto), which is why cron-job.org's heartbeat pings are the primary
-# scan clock since 2026-10-06. So the WATCHDOG_RUNS entries below that measure
-# a GitHub-cron workflow's own runs (crypto_bot.yml) can fire on a scheduler
-# drop rather than an outage; the content probes (book, crypto
-# scan, backups) measure the outcome. Harmless only while no alert channel is
-# live. CRITICAL routes per ALERT_CHANNELS
-# (incl. email); WARNING skips email. One alert on first detection, one
-# reminder every WATCHDOG_RENOTIFY_HOURS, one recovery notice — never more.
+# scan clock since 2026-10-06. So a WATCHDOG_RUNS entry below that measures a
+# GitHub-cron workflow's own runs can fire on a late cron rather than an
+# outage; the content probes (book, crypto scan, backups) measure the outcome.
+# Harmless only while no alert channel is live. CRITICAL routes per
+# ALERT_CHANNELS (incl. email); WARNING skips email. One alert on first
+# detection, one reminder every WATCHDOG_RENOTIFY_HOURS, one recovery notice —
+# never more.
 WATCHDOG_RENOTIFY_HOURS = 6.0
 WATCHDOG_BOOK_MAX_AGE_H = 4.0          # combined book updated_at (money path)
 WATCHDOG_CRYPTO_SCAN_MAX_AGE_H = 4.0   # crypto_vivek.json generated_at
@@ -1674,18 +1675,23 @@ MARKET_SCAN_WINDOWS = {
 # GitHub already emails failures; the watchdog only covers SILENT problems.
 # `job` (REFINE200 #80, 2026-10-14): judge a run by THAT job's conclusion, not
 # the run's. scan.yml's gate skips most superset crons (the `scan` job is
-# skipped, the run still concludes success), and crypto_bot.yml's :52 backstop
-# skips when fresh, so "last successful run" was satisfied by runs that scanned
-# nothing. A run whose job was skipped is passed over; a jobs-API error falls
-# back to the run's own conclusion (fail-quiet, as for the runs API).
+# skipped, the run still concludes success), so "last successful run" was
+# satisfied by runs that scanned nothing. A run whose job was skipped is passed
+# over; a jobs-API error falls back to the run's own conclusion (fail-quiet, as
+# for the runs API).
 # kill_switch.yml is NOT watched (owner, 2026-10-14: "drop it"). GitHub runs
 # its :15/:45 cron every 4-7 hours, so a 2h limit raised a CRITICAL -- and a
 # red "Kill-switch check" email -- on nearly every run, from the kill switch's
-# own run, about a scheduler drop and not an outage. Paper only, no broker
-# keys: a late kill switch flattens nothing either way. The content probes
-# (book, crypto scan, backups) still catch a real stall.
+# own run, about a scheduler drop and not an outage. Paper only: the broker
+# keys it holds are Alpaca's paper pair and a Bybit testnet key with no secret,
+# so a late kill switch can cost no real money. The content probes (book,
+# crypto scan, backups) still catch a real stall.
+# crypto_bot.yml is NOT watched either (2026-12-21), for the same reason. The
+# hourly crypto scan is cron-job.org's ping running scan.yml; crypto_bot.yml is
+# GitHub's late backup and mostly skips, so a 3h limit on its own runs warned
+# on most days about a market scanned every hour. Crypto itself is measured by
+# WATCHDOG_CRYPTO_SCAN_MAX_AGE_H and WATCHDOG_BOOK_MAX_AGE_H.
 WATCHDOG_RUNS = {
-    "crypto_bot.yml":  {"max_age_h": 3.0,  "severity": "WARNING", "job": "crypto"},
     # SESSION-AWARE (2026-09-21). scan.yml stopped running outside market
     # hours, so wall-clock age alarms every weekend: Friday's last scan to
     # Monday's first is ~52h, and a long weekend is ~75h. Raising the limit

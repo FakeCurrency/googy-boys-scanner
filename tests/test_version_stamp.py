@@ -177,15 +177,3 @@ def test_the_controllerchange_leg_is_still_guarded_by_hadController():
     assert re.search(r"controllerchange[\s\S]{0,160}hadController", src), (
         "the controllerchange handler must stay gated on hadController"
     )
-
-
-def test_the_service_worker_is_in_this_workflows_path_filter():
-    """public/js/** does NOT cover public/sw.js - it sits at the public/ root.
-
-    Every edit to the service worker used to ship with the whole test gate
-    skipped. This test reads sw.js, so the filter must trigger on it (TOP100
-    #48's rule: a path a suite READS belongs in the filter).
-    """
-    wf = (ROOT / ".github" / "workflows" / "test.yml").read_text(encoding="utf-8")
-    for path in ('- "public/sw.js"', '- "public/version.json"'):
-        assert path in wf, f"{path} must be in test.yml's push path filter"
