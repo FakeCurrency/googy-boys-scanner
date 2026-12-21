@@ -33,12 +33,19 @@ globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
 
 const SRC = fs.readFileSync(path.join(__dirname, "..", "public", "js", "phasemap.js"), "utf8");
 const SHARED_SRC = fs.readFileSync(path.join(__dirname, "..", "public", "js", "phasemap-shared.js"), "utf8");
-// The shipped PM.fmtDay, sliced out of phasemap-shared.js (never a copy).
+// The shipped PM.fmtDay, sliced out of phasemap-shared.js (never a copy). It
+// prints the year once a day is not in the current one, so it runs on the
+// payloads' own clock: on the real one these checks went red every 1 January.
+const NOW = Date.parse("2026-10-14T06:00:00Z");
+class PayloadDate extends Date {
+  constructor(...a) { if (a.length) super(...a); else super(NOW); }
+  static now() { return NOW; }
+}
 const SHIPPED_FMT_DAY = (() => {
   const a = SHARED_SRC.indexOf("const fmtDay = ");
   const b = SHARED_SRC.indexOf("const fmtPct", a);
   if (a < 0 || b < 0) throw new Error("PM.fmtDay not found in phasemap-shared.js");
-  return new Function(SHARED_SRC.slice(a, b) + "; return fmtDay;")();
+  return new Function("Date", SHARED_SRC.slice(a, b) + "; return fmtDay;")(PayloadDate);
 })();
 // the real shared helpers (window.PM), for the UI100 pins below
 const REAL = (() => { const w = {}; new Function("window", SHARED_SRC)(w); return w.PM; })();
@@ -219,6 +226,8 @@ async function deliver(app, market, body) {
                                                         carried_from: "2026-10-10" }));
     ok(app.els["#pm-sub"].innerHTML.includes("bars to 9 Oct (no new bar since the 10 Oct scan)"),
       "a carried-forward snapshot names the scan it carries");
+    eq(SHIPPED_FMT_DAY("2026-01-02"), "2 Jan", "a day in this year needs no year");
+    eq(SHIPPED_FMT_DAY("2025-12-30"), "30 Dec 2025", "a day in another year says which");
   }
 
   // 4. Insights (REFINE200 #200): ALL SIGNALS pools longs with signed

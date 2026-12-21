@@ -2148,8 +2148,15 @@ function runNewsPage(payload) {
     catch: (f) => (ok ? settled(ok, v) : attempt(f, v)),
   });
   const fetch = () => settled(true, { ok: true, json: () => payload });
-  new Function("document", "fetch", "window", "setInterval", "clearInterval", SECTORS)(
-    document, fetch, {}, () => 0, () => {});
+  // Read five minutes after it was written. On the real clock the page calls a
+  // read two days old stale, so the fixed January payload went red in January.
+  const now = Date.parse(payload.generated_at) + 5 * 60000;
+  class ReadDate extends Date {
+    constructor(...a) { if (a.length) super(...a); else super(now); }
+    static now() { return now; }
+  }
+  new Function("document", "fetch", "window", "setInterval", "clearInterval", "Date", SECTORS)(
+    document, fetch, {}, () => 0, () => {}, ReadDate);
   return el;   // look an element up by id, as the page would
 }
 

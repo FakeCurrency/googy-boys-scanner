@@ -364,14 +364,18 @@ def test_every_new_row_says_which_high_conviction_rule_judged_it(monkeypatch):
 def test_the_hand_off_is_reused_and_its_earlier_clock_judges_finality(tmp_path, monkeypatch):
     import datetime as dt
     import scanner.data
+    # Counted back from today: a fixed date outgrows the "3mo" hand-off in 88
+    # days, the script then rightly asks for more, and the test goes red.
+    today = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
+    born = (today - pd.offsets.BDay(10)).strftime("%Y-%m-%d")
     path = tmp_path / "rosters.json"
     path.write_text(json.dumps({"schema_version": 1, "updated_at": "", "entries": [
-        _row_at("2026-10-01")]}), encoding="utf-8")
+        _row_at(born)]}), encoding="utf-8")
     monkeypatch.setattr(er, "LEDGER", str(path))
     monkeypatch.setattr(er, "ROOT", str(tmp_path))
     fetched = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=20)
     hand = tmp_path / "frames.json"
-    idx = pd.bdate_range("2026-09-01", periods=40)
+    idx = pd.bdate_range(end=today, periods=40)
     er.ar.save_frames(str(hand), {"BHP.AX": pd.DataFrame({"Close": [1.0] * 40}, index=idx),
                                   "^AXJO": pd.DataFrame({"Close": [1.0] * 40}, index=idx)},
                       {"BHP.AX": "3mo", "^AXJO": "3mo"}, fetched)
