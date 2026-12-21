@@ -15,9 +15,10 @@ config.VIVEK_PARITY_SUMMARY_DIR:
                 used, and a `variants` block with each variant's verdict and
                 R per slot-month.
   inputs.json   per market, the sample's names and, per priced name, the
-                first bar date, the last bar date, the bar count and a short
-                digest of the close series -- so a later run can tell whether
-                the rules or the DATA moved a verdict.
+                first bar date, the last bar date, the bar count, a short
+                digest of the close series and one per full calendar year --
+                so a later run can tell whether the rules or the DATA moved a
+                verdict.
 
 Both go through scanner.output.write_json (atomic, non-finite floats nulled).
 Nothing here reaches scanner/broker/ and nothing in a trade path imports it.
@@ -62,8 +63,17 @@ def _iso_of(days, k: int) -> str | None:
         return None
 
 
+def year_digests(days, closes) -> dict[str, str]:
+    """{year: digest} for every full calendar year inside the series. The
+    whole-series digest moves with each new bar; a closed year moves only when
+    the source re-bases it, so two runs weeks apart can be compared."""
+    years = [_iso_of(days, k)[:4] for k in range(len(closes))]
+    return {y: close_digest([c for c, z in zip(closes, years) if z == y])
+            for y in sorted(set(years) - {years[0], years[-1]})}
+
+
 def series_inputs(series_by_market, sampled: dict | None = None) -> dict:
-    """{market: {"names": [...], "series": {symbol: {first, last, n, digest}}}}.
+    """{market: {"names": [...], "series": {symbol: {first, last, n, digest, years}}}}.
 
     `series_by_market` is {market: [SymbolSeries]} or a flat list of them
     (anything with .market, .symbol, .days and .c). `sampled` ({market:
@@ -90,6 +100,7 @@ def series_inputs(series_by_market, sampled: dict | None = None) -> dict:
                 "last": _iso_of(days, n - 1) if n else None,
                 "n": int(n),
                 "digest": close_digest(c) if n else None,
+                "years": year_digests(days, c) if n else {},
             }
         names = [str(x) for x in ((sampled or {}).get(mk) or [])] or sorted(series)
         out[mk] = {"names": names, "series": series}
@@ -111,22 +122,26 @@ def _num(v, nd: int = 4):
 EOD_REASON = "eod"   # vivek_backtest._force_close's end-of-data marker
 
 
+def exit_of(t: dict) -> str | None:
+    """How a replay trade ended. A trade the data ran out on reads EOD_REASON
+    even when it is a runner, whose `exit_reason` keeps the 5.0 label of its
+    best rung ("trail" / "target")."""
+    return t.get("closed_by") or t.get("exit_reason")
+
+
 def trade_row(t: dict) -> dict:
     """One slim row from a published parity trade (vivek_parity._slim_parity).
 
     The replay FORCE-CLOSES every trade still open on its last bar
-    (vivek_backtest._force_close: exit_date = the last day, exit_reason =
+    (vivek_backtest._force_close: exit_date = the last day, closed_by =
     "eod", realized_r = the MARK). That is not a close: the pack's
     replay_same_weeks counts any row with `exit` set as CLOSED and averages
     its r, and the live cycle's ISO weeks are the newest bars of the tape,
     so an eod row written as closed would build the same-weeks figure from
-    marks. An eod trade is therefore written as the docstring's open row:
-    exit null, reason "open", r = the mark. A RUNNER whose remainder is
-    force-closed at eod is labelled "trail" / "target" by _force_close
-    (pre-existing: it booked TP1 / TP3 for real) and so still counts as
-    closed."""
+    marks. An eod trade, a runner past TP1 included, is therefore written as
+    the docstring's open row: exit null, reason "open", r = the mark."""
     exit_day = t.get("exit_date") or None
-    reason = t.get("exit_reason")
+    reason = exit_of(t)
     if reason == EOD_REASON:
         exit_day, reason = None, "open"
     return {
@@ -188,6 +203,7 @@ def run_block(report: dict) -> dict:
     markets, and the rules and params the replay used."""
     params = dict(report.get("params") or {})
     rules = dict(((report.get("baseline") or {}).get("rules")) or {})
+    scale = (report.get("baseline") or {}).get("slot_scale") or {}
     cov = report.get("coverage") or {}
     coverage = {mk: {k: c.get(k) for k in ("symbols", "universe", "priced", "replayed", "signals")}
                 for mk, c in cov.items() if isinstance(c, dict)}
@@ -202,6 +218,9 @@ def run_block(report: dict) -> dict:
         "markets": list(params.get("markets") or sorted(cov)),
         "replay_generated_at": report.get("generated_at"),
         "runtime_minutes": report.get("runtime_minutes"),
+        # The caps the book ran at (NEXT100 #15): `rules` names the live ones.
+        "slot_scale": {k: scale.get(k) for k in
+                       ("mode", "share", "max_open_total", "max_per_sector", "live")} if scale else None,
         "rules": rules,
         "params": params,
         "coverage": coverage,

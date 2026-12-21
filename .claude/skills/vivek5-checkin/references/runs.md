@@ -47,7 +47,7 @@ Several workflows go red in the same window, and the next run of each is green. 
 - **scan.yml**: a run whose gate printed `-> skip` scanned nothing and is green. A heartbeat run that lost its write only warns (`::warning::book not staged (manual run ...)`). Trust the data stamps.
 - **momentum / ignition**: exit 3 (`published nothing - ... the previous file was kept`: an empty download, or every bar too old, as on the Monday of a four-day close) is green by design.
 - **evidence_brief.yml**: exit 1 ("brief names an ISSUE") stays green.
-- **lens_backtest.yml**: `::warning::PhaseMap backtest <m>: Yahoo returned too few names - last week's files stand`, or `Specs backtest <m> wrote nothing (exit N)`, is green by design: that market's numbers on the Insights page are a week older.
+- **lens_backtest.yml**: `::warning::PhaseMap backtest <m>: Yahoo returned too few names - last week's files stand`, or `Specs backtest <m> wrote nothing (exit N)`, is green by design: that market's numbers on the Insights page are a week older. `::warning::walk-forward [<m>]: N of M names had data (floor 75%) - the last good replay is kept`, there or in vivek_backtest.yml, is green by design too: the SYSTEM page's sample line names the run its numbers came from.
 - **commit_sentinel.yml**: an anomaly is a green run with `COMMIT SENTINEL: <k> anomaly(ies)` and a warning. `PARTIAL VISIBILITY` alone means the push had 20 or more commits and GitHub lists only 20: normal when a big pull request is rebase-merged. Check the range it names.
 
 ## 4. The digest (morning_plays.yml, job `digest`, step `Post the morning digest`)

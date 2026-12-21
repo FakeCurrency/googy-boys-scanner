@@ -1,6 +1,6 @@
 """Parity-mode VIVEK backtest + decision variants (simulation only).
 
-Replays the LIVE bot lifecycle (hc4-1) over history as ONE chronological book
+Replays the LIVE bot lifecycle over history as ONE chronological book
 across every market -- not the looser Insights walk-forward:
 
   * grades A/A+ (``VIVEK_BOT_GRADES``, grade_raw), long-only, funds excluded
@@ -29,8 +29,8 @@ for the book to refuse it.
 
 hc4-2 (2 Nov) is mirrored too: a BREAK's R:R is re-measured from the fill
 and refused under VIVEK_BOT_MIN_RR (``fill_rr``), one position per company
-(``dup_company``), and the sector cap counts GICS sectors (through the bot's
-own ``_sector_key``). A day's candidates are taken in the live scan's order
+on a market (``dup_company``), and the sector cap counts GICS sectors (through
+the bot's own ``_sector_key``). A day's candidates go in the live scan's order
 (grade -> score -> R:R, scan.py) -- the replay used to take them weekly-first
 and then alphabetically, which no live run ever did. The baseline also
 shadow-runs every signal it refused for a full book once per episode, so
@@ -61,6 +61,7 @@ import pandas as pd
 
 from . import config, replay_stats, vivek
 from .broker.vivek_bot import _company_key, _is_fund_or_reit, _sector_key, size_position
+from .replay_summary import exit_of
 from .vivek_backtest import (
     EQUITY,
     LEVEL_TFS,
@@ -81,7 +82,7 @@ from .vivek_backtest import (
     level_ok,
     replay_params,
 )
-from .vivek_journal import _apply_costs, _r_of, _snapshot, costs_for
+from .vivek_journal import _close_remaining, _r_of, _snapshot, costs_for
 
 log = logging.getLogger("vivek_parity")
 
@@ -173,9 +174,10 @@ def variant_grid() -> list[ParityRules]:
     """One-delta variants. Names are stable keys in the decision pack.
 
     V1/V2 are exit rules (the time stop's own effect is V1 against the
-    baseline); V3..V8 are entry rules. V5..V8 are the owner's 2026-10 decision
+    baseline); V3..V10 are entry rules. V5..V8 are the owner's 2026-10 decision
     questions: A+ only vs A/A+, drop the 3D reclaim cell, drop ASX, and ASX
-    without its 3D reclaim cell."""
+    without its 3D reclaim cell. V9..V11 are the next cycle's: no 1W break, the
+    1D break on crypto only, and a cut at -0.5R adverse (an exit rule)."""
     out: list[ParityRules] = []
     for d in getattr(config, "VIVEK_PARITY_V1_HOLD_DAYS", (42, 56, 0)):
         label = "off" if not d else f"{int(d)}d"
@@ -214,11 +216,6 @@ def _bot_cells() -> dict:
         if isinstance(cells, dict) and cells else {}
 
 
-def _in_cell(timeframe, entry_type) -> bool:
-    """Is (timeframe, trigger) one of the bot's entry cells?"""
-    return entry_type in set(_bot_cells().get(timeframe) or ())
-
-
 def _cell_of(tr: dict) -> str:
     return f"{tr.get('timeframe')} {tr.get('entry_type')}"
 
@@ -242,29 +239,8 @@ def _choose_plan(plans: dict, cells: dict, allowed: set[str] | None = None
     return None, None
 
 
-def _prefer_plan(plans: dict, allowed: set[str] | None = None) -> tuple[str | None, dict | None]:
-    """The live cell walk over ``config.VIVEK_BOT_ENTRY_CELLS``."""
-    return _choose_plan(plans, _bot_cells(), allowed)
-
-
-def _adv_usd_at(df: pd.DataFrame, j: int, market: str) -> float | None:
-    """20d average dollar volume ending at bar j (fail-open → None)."""
-    if j < 1:
-        return None
-    lo = max(0, j - 19)
-    sl = df.iloc[lo:j + 1]
-    try:
-        if getattr(config.MARKETS[market], "volume_is_usd", False):
-            adv = float(sl["Volume"].mean())
-        else:
-            adv = float((sl["Close"] * sl["Volume"]).mean())
-        return adv if adv > 0 else None
-    except Exception:
-        return None
-
-
 def _adv_series(df: pd.DataFrame, market: str) -> np.ndarray:
-    """``_adv_usd_at`` for every bar at once (NaN where it returns None)."""
+    """The 20-bar average dollar volume ending at each bar (NaN where unknown)."""
     try:
         if getattr(config.MARKETS[market], "volume_is_usd", False):
             dv = df["Volume"].astype(float)
@@ -330,30 +306,6 @@ def _stamp_mfe_checkpoints(tr: dict, held: int, close: float | None = None) -> N
             close_bucket[key] = round(float(close_r), 4)
 
 
-def _close_special(tr: dict, price: float, day: str, reason: str, costs) -> None:
-    """Time-stop / early-cut close — market fill accounting, mirrors vivek_run."""
-    is_long = tr["direction"] == "long"
-    remaining = round(1.0 - tr.get("booked_pct", 0.0), 6)
-    tr.setdefault("gross_r", tr.get("realized_r", 0.0) or 0.0)
-    if remaining > 1e-9:
-        tr.setdefault("exits", []).append(
-            {"reason": reason, "price": round(price, 8), "pct": remaining, "date": day})
-        tr["gross_r"] = round(
-            tr["gross_r"] + remaining * _r_of(price, tr["entry"], tr["risk"], is_long), 4)
-        tr["booked_pct"] = 1.0
-    tr["status"] = "closed"
-    tr["exit"] = round(price, 8)
-    tr["exit_price"] = round(price, 8)
-    tr["exit_date"] = day
-    tr["exit_reason"] = reason
-    _apply_costs(tr, costs)
-    try:
-        tr["hold_days"] = (dt.date.fromisoformat(day)
-                           - dt.date.fromisoformat(tr["entry_date"])).days
-    except Exception:
-        tr["hold_days"] = None
-
-
 def _held_days(tr: dict, day: str) -> int:
     try:
         return (dt.date.fromisoformat(day) - dt.date.fromisoformat(tr["entry_date"])).days
@@ -378,7 +330,7 @@ def _mae_cut(tr: dict, high: float, low: float, day: str, costs, rules: ParityRu
     if not ((low <= level) if is_long else (high >= level)):
         return False
     gross_at = tr.get("gross_r", tr.get("realized_r", 0.0)) or 0.0
-    _close_special(tr, low if is_long else high, day, "mae_cut", costs)
+    _close_remaining(tr, low if is_long else high, day, "mae_cut", costs)
     _house_stop_fill(tr, level, gross_at, open_, costs)
     return True
 
@@ -398,14 +350,14 @@ def _parity_bar(tr: dict, high: float, low: float, close: float, day: str,
             and not tr.get("tp1_hit") and held >= rules.early_cut_day):
         peak = float(tr.get("mfe_r") or 0.0)
         if peak < float(rules.early_cut_mfe):
-            _close_special(tr, close, day, "early_cut", costs)
+            _close_remaining(tr, close, day, "early_cut", costs)
             return
 
     # Live time-stop: held > MAX_HOLD and still pre-TP1.
     max_hold = rules.resolved_hold()
     if (tr["status"] == "open" and max_hold > 0 and not tr.get("tp1_hit")
             and held > max_hold):
-        _close_special(tr, close, day, "time", costs)
+        _close_remaining(tr, close, day, "time", costs)
         return
 
     if tr["status"] == "open" and is_last:
@@ -459,10 +411,6 @@ def symbol_signals(df: pd.DataFrame, market: str, symbol: str, name: str,
     if df is None or len(df) < config.VIVEK_MIN_HISTORY + 5:
         return None
     df = df[~df.index.duplicated(keep="last")].sort_index()
-    if market == "crypto" and len(df) and df.index[-1].date() == dt.datetime.now(dt.timezone.utc).date():
-        df = df.iloc[:-1]
-        if len(df) < config.VIVEK_MIN_HISTORY + 5:
-            return None
     n = len(df)
     days = np.array([(ts.date() - _EPOCH).days for ts in df.index], dtype=np.int64)
     s = SymbolSeries(market=market, symbol=symbol, name=name, sector=sector or "", days=days,
@@ -667,7 +615,8 @@ def run_book(series: list[SymbolSeries], rules: ParityRules | None = None, *,
     signals are not looked at, as live. A stop-out blocks the symbol for
     ``cooldown`` days counted to the SIGNAL bar (the live
     ``_cooldown_symbols`` window). A second listed line of a company already
-    held is refused (``dup_company``, hc4-2 #12) when the live switch is on.
+    held on the same market is refused (``dup_company``, hc4-2 #12) when the
+    live switch is on.
     With ``shadow`` a signal refused for a FULL book is still played out on
     its own, once per symbol until that shadow trade ends, and returned as
     ``shadow_book_full`` -- it never touches the book. Returns the taken
@@ -699,7 +648,7 @@ def run_book(series: list[SymbolSeries], rules: ParityRules | None = None, *,
             held.discard(key)
             co = company_of.pop(key, "")
             if co:
-                held_companies[co] -= 1
+                held_companies[(mkk, co)] -= 1
             if sk:
                 sector_count[(mkk, sk)] -= 1
             if cool and reason == "stop":
@@ -709,7 +658,7 @@ def run_book(series: list[SymbolSeries], rules: ParityRules | None = None, *,
             continue                          # holding it: the bot never looks again
         s = series[si]
         co = _company_key(s.name, sym, mk) if one_co else ""
-        if co and held_companies[co] > 0:
+        if co and held_companies[(mk, co)] > 0:
             skips["dup_company"] += 1         # hc4-2 #12, before the cooldown as live
             continue
         if cool_until.get(key, -1) >= int(s.days[j]):
@@ -736,7 +685,7 @@ def run_book(series: list[SymbolSeries], rules: ParityRules | None = None, *,
         held.add(key)
         if co:
             company_of[key] = co
-            held_companies[co] += 1
+            held_companies[(mk, co)] += 1
         if sk:
             sector_count[(mk, sk)] += 1
         heapq.heappush(heap, (_iso_to_int(tr["exit_date"]), seq, key, mk, sk, tr.get("exit_reason")))
@@ -748,118 +697,31 @@ def run_book(series: list[SymbolSeries], rules: ParityRules | None = None, *,
     return out
 
 
-def replay_symbol_parity(df: pd.DataFrame, market: str, symbol: str, name: str,
-                         sector: str, rules: ParityRules | None = None) -> list[dict]:
-    """One symbol through the parity lifecycle with no book capacity limits
-    (one position at a time, the cooldown, every gate) -- closed trades."""
-    s = symbol_signals(df, market, symbol, name, sector)
-    if s is None:
-        return []
-    return run_book([s], rules, max_total=math.inf, max_sector=0)["taken"]
-
-
 def _slim_parity(tr: dict) -> dict:
     """The published record: enough to recompute every metric by hand.
     ``stop`` is the INITIAL stop and ``exit`` the exit price (REFINE200 #138);
     ``realized_r_house`` the house-fill twin of ``realized_r`` (#146)."""
     keys = ("symbol", "market", "timeframe", "level_tf", "entry_type", "cell", "grade",
             "direction", "entry", "stop", "stop_final", "risk", "exit", "signal_date",
-            "entry_date", "exit_date", "exit_reason", "realized_r", "realized_r_house",
+            "entry_date", "exit_date", "exit_reason", "closed_by", "realized_r", "realized_r_house",
             "gross_r", "cost_r", "mae_r", "mfe_r", "hold_days", "mfe_r_at", "close_r_at",
             "sector", "tp1_hit", "tp2_hit", "tp3_hit", "adv_usd", "taken",
             # the ladder, so a committed trade can be re-managed from its entry
-            # (scripts/lens_fill_confluence.py re-simulates fill models from it)
             "tp1", "tp2", "tp3", "scale")
     src = {"stop": ("initial_stop", "stop"), "stop_final": ("stop",),
-           "exit": ("exit_price", "exit")}
+           "exit": ("exit_price",)}
     out = {k: next((tr[s] for s in src.get(k, (k,)) if tr.get(s) is not None), None) for k in keys}
     if out["cell"] is None and tr.get("timeframe"):
         out["cell"] = _cell_of(tr)
     return out
 
 
-# ── post-hoc selection over a committed trade list ────────────────────────────
-# The replay runs the book LIVE (run_book). These two re-select from a list of
-# already-closed trades -- for re-reading a published file -- and so cannot see
-# the signals a book refusal would have freed (#150); they apply the same
-# gates otherwise, the level gate included (#149).
-
-def _post_hoc_select(trades: list[dict], max_total: int | None = None
-                     ) -> tuple[list[dict], list[dict], Counter, int, int]:
-    grades = tuple(getattr(config, "VIVEK_BOT_GRADES", ("A+",)) or ("A+",))
-    long_only = not getattr(config, "VIVEK_BOT_ALLOW_SHORTS", True)
-    max_total = int(max_total if max_total is not None
-                    else (getattr(config, "VIVEK_BOT_MAX_OPEN_TOTAL", 0)
-                          or config.VIVEK_BOT_MAX_POSITIONS))
-    max_sector = int(getattr(config, "VIVEK_BOT_MAX_PER_SECTOR", 0) or 0)
-    cooldown = cooldown_days()
-    allow = level_allow()
-    elig = [t for t in trades
-            if t.get("grade") in grades
-            and _in_cell(t.get("timeframe"), t.get("entry_type"))
-            and (not long_only or t.get("direction") == "long")
-            and level_ok(t, allow)
-            and t.get("entry_date") and t.get("exit_date")]
-    trs = sorted(elig, key=lambda t: (t["entry_date"],
-                                      0 if t.get("timeframe") == "1W" else 1,
-                                      t.get("symbol") or ""))
-
-    def add_days(day: str, n: int) -> str:
-        return (dt.date.fromisoformat(day) + dt.timedelta(days=n)).isoformat()
-
-    open_pos: list[dict] = []
-    open_syms: set[str] = set()
-    sector_count: Counter = Counter()
-    cooldown_until: dict[str, str] = {}
-    taken: list[dict] = []
-    skips: Counter = Counter()
-    peak = 0
-    for t in trs:
-        day = t["entry_date"]
-        still = []
-        for p in open_pos:
-            if p["exit_date"] < day:
-                key = f"{p['market']}:{p['symbol']}"
-                open_syms.discard(key)
-                sk = _sector_key(p["symbol"], p.get("sector"), p["market"])
-                if sk:
-                    sector_count[(p["market"], sk)] -= 1
-                if cooldown and p.get("exit_reason") == "stop":
-                    cooldown_until[key] = add_days(p["exit_date"], cooldown)
-            else:
-                still.append(p)
-        open_pos = still
-        key = f"{t['market']}:{t['symbol']}"
-        sk = _sector_key(t["symbol"], t.get("sector"), t["market"])
-        if key in open_syms:
-            skips["dup_symbol"] += 1
-        elif cooldown_until.get(key, "") >= day:
-            skips["cooldown"] += 1
-        elif len(open_pos) >= max_total:
-            skips["book_full"] += 1
-        elif max_sector and sk and sector_count[(t["market"], sk)] >= max_sector:
-            skips["sector_cap"] += 1
-        else:
-            open_pos.append(t)
-            open_syms.add(key)
-            if sk:
-                sector_count[(t["market"], sk)] += 1
-            taken.append(t)
-            peak = max(peak, len(open_pos))
-    return elig, taken, skips, peak, max_total
-
-
-def _taken_list(trades: list[dict]) -> list[dict]:
-    """Post-hoc portfolio selection over a closed-trade list (see above)."""
-    return _post_hoc_select(trades)[1]
-
-
 def _portfolio_block(eligible: list[dict], taken: list[dict], skipped: dict, gated: dict,
                      peak_open: int, max_total, max_sector: int, cooldown: int,
-                     rules: ParityRules, note: str | None = None) -> dict:
+                     rules: ParityRules) -> dict:
     slot_months, r_psm = _slot_month_stats(taken)
     _, r_psm_house = _slot_month_stats(taken, "realized_r_house")
-    out = {
+    return {
         "params": {
             "max_open_total": max_total,
             "max_per_sector": max_sector,
@@ -893,9 +755,6 @@ def _portfolio_block(eligible: list[dict], taken: list[dict], skipped: dict, gat
         "total_r": replay_stats.total_r(taken),
         "live_mix_r": replay_stats.live_mix_r(taken, live_mix()),
     }
-    if note:
-        out["note"] = note
-    return out
 
 
 _LIVE_MIX: dict | None = None
@@ -907,15 +766,6 @@ def live_mix() -> dict:
     if _LIVE_MIX is None:
         _LIVE_MIX = replay_stats.live_market_mix()
     return _LIVE_MIX
-
-
-def portfolio_sim_parity(trades: list[dict], max_total: int | None = None) -> dict:
-    """Post-hoc global book over a closed-trade list (see _post_hoc_select)."""
-    elig, taken, skips, peak, cap = _post_hoc_select(trades, max_total)
-    note = None if elig else "no bot-eligible parity trades"
-    return _portfolio_block(elig, taken, skips, {}, peak, cap,
-                            int(getattr(config, "VIVEK_BOT_MAX_PER_SECTOR", 0) or 0),
-                            cooldown_days(), baseline_rules(), note)
 
 
 def _slot_month_stats(trades: list[dict], r_key: str = "realized_r") -> tuple[float, float | None]:
@@ -985,7 +835,7 @@ def _cohort_stats(trades: list[dict]) -> dict:
     m["slot_months"] = sm
     m["r_per_slot_month"] = rpsm
     # exit mix — the live book's smoking gun
-    reasons = Counter(t.get("exit_reason") for t in trades)
+    reasons = Counter(exit_of(t) for t in trades)
     m["exit_reasons"] = dict(reasons)
     holds = [t["hold_days"] for t in trades if t.get("hold_days") is not None]
     m["avg_hold_days"] = round(sum(holds) / len(holds), 1) if holds else None
@@ -1032,8 +882,8 @@ def report_by_slices(trades: list[dict], split: str | None = None) -> dict:
                                     for q, m in ((q, _metrics(v)) for q, v in sorted(qs.items()))}
                             for c, qs in sorted(by_cell_quarter.items())},
         "by_exit_reason": {k: _cohort_stats(v) for k, v in
-                           ((r, [t for t in trades if t.get("exit_reason") == r])
-                            for r in sorted({t.get("exit_reason") for t in trades if t.get("exit_reason")}))},
+                           ((r, [t for t in trades if exit_of(t) == r])
+                            for r in sorted({exit_of(t) for t in trades if exit_of(t)}))},
         "time_half": {"first": _cohort_stats(h1), "second": _cohort_stats(h2),
                       "split_entry_date": split},
     }
@@ -1162,8 +1012,6 @@ def _published_trades(eligible: list[dict], taken: list[dict]) -> list[dict]:
     for t in eligible:
         p = _slim_parity(t)
         p["taken"] = ident(t) in taken_ids
-        p.setdefault("mfe_r_at", {})
-        p.setdefault("close_r_at", {})
         out.append(p)
         seen.add(ident(t))
     for t in taken:
@@ -1176,7 +1024,7 @@ def _published_trades(eligible: list[dict], taken: list[dict]) -> list[dict]:
 
 def _caveats() -> list[str]:
     return [
-        "Survivorship bias — today's universe excludes delisted names.",
+        "Survivorship bias - today's universe excludes delisted names.",
         data_source_caveat(),
         "Intrabar fills assume the stop fills before the target within a bar. "
         "Stop fill: the headline (realized_r, expectancy_r) books a stop at the "
@@ -1186,8 +1034,8 @@ def _caveats() -> list[str]:
         "graded on the bot's cell plan), long-only, the four-cell walk (one plan "
         "per symbol), the weekly/3d LEVEL gate (fail-closed), the 28d pre-TP1 "
         "time stop, ADV + tradeability gates at the fill, a break's R:R "
-        "re-checked at the fill, one position per company, the 7-day stop "
-        "cooldown, the global slot cap and the per-market GICS sector cap, run "
+        "re-checked at the fill, one position per company on a market, the 7-day "
+        "stop cooldown, the global slot cap and the per-market GICS sector cap, run "
         "as ONE chronological book across markets (a refused signal leaves its "
         "symbol free for the next one), each day's candidates in the live "
         "scan's order (grade, score, R:R). The earnings buffer and the "
@@ -1222,21 +1070,14 @@ def _caveats() -> list[str]:
 
 def build_parity_report(baseline_trades: list[dict], coverage: dict,
                         params: dict, variant_results: dict | None = None,
-                        book: dict | None = None) -> dict:
+                        *, book: dict) -> dict:
     """The decision pack. `baseline_trades` is the UNCONSTRAINED population;
-    `book` the baseline ``run_book`` result. Without `book` (re-reading a
-    trade list) the book is re-selected post hoc (see _post_hoc_select)."""
+    `book` the baseline ``run_book`` result."""
     rules = baseline_rules()
-    if book is None:
-        elig, taken, skips, peak, cap = _post_hoc_select(baseline_trades)
-        port = _portfolio_block(elig, taken, skips, {}, peak, cap,
-                                int(getattr(config, "VIVEK_BOT_MAX_PER_SECTOR", 0) or 0),
-                                cooldown_days(), rules)
-    else:
-        taken = book["taken"]
-        port = _portfolio_block(baseline_trades, taken, book["skipped"], book["gated"],
-                                book["peak_open"], book["max_open_total"],
-                                book["max_per_sector"], book["cooldown_days"], rules)
+    taken = book["taken"]
+    port = _portfolio_block(baseline_trades, taken, book["skipped"], book["gated"],
+                            book["peak_open"], book["max_open_total"],
+                            book["max_per_sector"], book["cooldown_days"], rules)
     published = _published_trades(baseline_trades, taken)
     split = _split_date(taken)
     report = {
@@ -1262,8 +1103,8 @@ def build_parity_report(baseline_trades: list[dict], coverage: dict,
             "all_signals": report_by_slices(baseline_trades, split),
             "portfolio": port,
             "portfolio_slices": report_by_slices(taken, split),
-            "ranking": (ranking_block(taken, book.get("shadow_book_full") or [])
-                        if book is not None and "shadow_book_full" in book else None),
+            "ranking": (ranking_block(taken, book["shadow_book_full"])
+                        if "shadow_book_full" in book else None),
         },
         "variants": variant_results or {},
         "trades": published,
@@ -1316,15 +1157,13 @@ def _delta_desc(rules: ParityRules) -> str:
         return f"entry_types {rules.entry_types}"
     if rules.name.startswith("V5_"):
         return f"grades {rules.grades}"
-    if rules.name.startswith("V6_"):
+    if rules.name.startswith(("V6_", "V9_")):
         return "cells " + ", ".join(f"{tf} {'/'.join(t)}" for tf, t in (rules.cells or ()))
     if rules.name.startswith("V7_"):
         return f"markets except {', '.join(rules.drop_markets)}"
     if rules.name.startswith(("V8_", "V10_")):
         return "; ".join(f"{mk} cells " + ", ".join(f"{tf} {'/'.join(t)}" for tf, t in cells)
                          for mk, cells in (rules.market_cells or ()))
-    if rules.name.startswith("V9_"):
-        return "cells " + ", ".join(f"{tf} {'/'.join(t)}" for tf, t in (rules.cells or ()))
     if rules.name.startswith("V11_"):
         return f"cut pre-TP1 at -{rules.mae_cut_r:g}R adverse"
     return rules.name
@@ -1456,14 +1295,14 @@ def run_parity(markets: list[str], limit: int | None, period: str,
 # ── output ────────────────────────────────────────────────────────────────────
 
 def _fmt_r(v) -> str:
-    return "—" if v is None else f"{v:+.3f}"
+    return "-" if v is None else f"{v:+.3f}"
 
 
 def _cell_txt(m: dict | None) -> str:
-    """'n · expR (house)' for a table cell."""
+    """'n / expR (house)' for a table cell."""
     if not m or not m.get("n"):
-        return "—"
-    return f"{m['n']} · {_fmt_r(m.get('expectancy_r'))} ({_fmt_r(m.get('expectancy_r_house'))})"
+        return "-"
+    return f"{m['n']} / {_fmt_r(m.get('expectancy_r'))} ({_fmt_r(m.get('expectancy_r_house'))})"
 
 
 def summary_markdown(report: dict) -> str:
@@ -1491,7 +1330,7 @@ def summary_markdown(report: dict) -> str:
         lines.append(f"- runtime {rt.get('total')} min (signals {rt.get('phase1')}, "
                      f"books {rt.get('books')})")
     lines += slot_scale_lines(b.get("slot_scale") or {}, port, report.get("live_mix") or {})
-    lines += ["", "Cells read `n · expectancy R (house-fill R)`; R/slot-month is the "
+    lines += ["", "Cells read `n / expectancy R (house-fill R)`; R/slot-month is the "
               "pass metric. The headline R is the worst-print stop fill.", ""]
 
     names = ["baseline", *variants]
@@ -1504,7 +1343,7 @@ def summary_markdown(report: dict) -> str:
         return (sl or {}).get(key) or {}
 
     lines += ["### Overall (book)", "",
-              "| rule | delta | taken | expR | expR house | win% | R/slot-month | Δ vs base | total R | live-mix R | peak | book_full | sector_cap | verdict | 90% band dR/sm | P(no gain) | placebo pass |",
+              "| rule | delta | taken | expR | expR house | win% | R/slot-month | dR/sm vs base | total R | live-mix R | peak | book_full | sector_cap | verdict | 90% band dR/sm | P(no gain) | placebo pass |",
               "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     from . import replay_noise                   # NEXT100 #17: the three cells per variant
     base_rpsm = port.get("r_per_slot_month")
@@ -1514,7 +1353,7 @@ def summary_markdown(report: dict) -> str:
         m = pt.get("portfolio") or {}
         rpsm = pt.get("r_per_slot_month")
         d = None if rpsm is None or base_rpsm is None else rpsm - base_rpsm
-        ver = "—" if name == "baseline" else _verdict_label(bk.get("verdict"))
+        ver = "-" if name == "baseline" else _verdict_label(bk.get("verdict"))
         skipped = pt.get("skipped") or {}
         lines.append(f"| {name} | {bk.get('delta', 'live rules')} | {pt.get('taken')} | "
                      f"{_fmt_r(m.get('expectancy_r'))} | {_fmt_r(m.get('expectancy_r_house'))} | "
@@ -1545,12 +1384,12 @@ def summary_markdown(report: dict) -> str:
         lines.append("| stocks (asx+nasdaq) | " + " | ".join(_cell_txt(sc.get(c)) for c in cells) + " |")
     allsig = (b.get("all_signals") or {}).get("by_cell") or {}
     lines += ["", "### Every signal the rules would take (no slot cap), by cell", "",
-              "| cell | n · expR (house) | R/slot-month |", "|---|---|---|"]
+              "| cell | n / expR (house) | R/slot-month |", "|---|---|---|"]
     for c in sorted(allsig):
         lines.append(f"| {c} | {_cell_txt(allsig[c])} | {_fmt_r(allsig[c].get('r_per_slot_month'))} |")
     er = slices("baseline", "by_exit_reason")
     if er:
-        lines += ["", "### Baseline book by exit reason", "", "| exit | n · expR (house) |", "|---|---|"]
+        lines += ["", "### Baseline book by exit reason", "", "| exit | n / expR (house) |", "|---|---|"]
         for k in sorted(er):
             lines.append(f"| {k} | {_cell_txt(er[k])} |")
     rk = b.get("ranking") or {}
@@ -1558,17 +1397,17 @@ def summary_markdown(report: dict) -> str:
         lines += ["", "### Does the bot's order pick the better trades?", "",
                   f"{rk.get('contested_days')} contested days (a slot filled AND a signal "
                   "refused for a full book on the same day).", "",
-                  "| group | n · expR (house) | win% |", "|---|---|---|"]
+                  "| group | n / expR (house) | win% |", "|---|---|---|"]
         for label, key in (("taken, all days", "taken"), ("refused for a full book, all days",
                                                          "skipped_book_full"),
                            ("taken, contested days", "contested_taken"),
                            ("refused, contested days", "contested_skipped")):
             m = rk.get(key) or {}
-            lines.append(f"| {label} | {_cell_txt(m)} | {m.get('win_rate', '—')} |")
+            lines.append(f"| {label} | {_cell_txt(m)} | {m.get('win_rate', '-')} |")
     lines += replication_lines(report.get("replication") or {})
     bv = report.get("best_variant") or {}
     lines += ["", f"Best passing variant: {bv.get('name') or 'none'}"
-              + (f" ({bv.get('delta_desc')}, Δ R/slot-month {_fmt_r(bv.get('delta'))})"
+              + (f" ({bv.get('delta_desc')}, dR/slot-month {_fmt_r(bv.get('delta'))})"
                  if bv.get("name") else f" -- {bv.get('reason', '')}"), ""]
     lines += ["### Caveats", ""] + [f"- {c}" for c in report.get("caveats") or []] + [""]
     return "\n".join(lines)

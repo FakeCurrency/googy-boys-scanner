@@ -109,6 +109,21 @@ test("the sample size and coverage are ALWAYS stated", async () => {
   assert.ok(/SLICE of each market/.test(h), "the panel must say it is a sample");
 });
 
+test("a thin download counts only the names whose prices came back", async () => {
+  // 29 Nov 2026: Yahoo returned 23 of the 60 ASX names and the line said 60/1712 (3.5%).
+  const asx = { symbols: 60, priced: 23, universe: 1712, sampled_pct: 3.5 };
+  const h = await render(REPORT({ coverage: { asx } }), null);
+  assert.ok(/ASX 23\/1712 \(1\.3%\) over/.test(h), h);
+});
+
+test("a market that kept its last good replay names that run", async () => {
+  const kept = { symbols: 60, priced: 59, universe: 1711, kept: true };
+  const sample = async (asx) => /Sample:<\/strong> (.*?) over/.exec(await render(REPORT({ coverage: { asx } }), null))[1];
+  assert.equal(await sample({ ...kept, generated_at: "2026-11-22T10:11:12Z" }),
+    "ASX 59/1711 (3.4%) from the 2026-11-22 run");
+  assert.equal(await sample(kept), "ASX 59/1711 (3.4%) from an earlier run");
+});
+
 test("the run date is shown, so a stale report is visible as stale", async () => {
   const h = await render(REPORT(), null);
   assert.ok(/run 2026-09-20/.test(h));

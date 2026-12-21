@@ -28,6 +28,7 @@ import zoneinfo
 import pandas as pd
 
 from . import config, data, output, rmodel, scanerrors, spec, spec_run, universe
+from .vivek_journal import costs_for
 
 HORIZONS = (5, 10, 20)
 DEDUPE_BARS = 5          # one signal per fire-streak
@@ -108,12 +109,6 @@ def replay_ticker(sym: str, df: pd.DataFrame, market: str = "asx") -> list[dict]
         s.update(r_trade(s, i, days, opn, high, low, close, market))
         signals.append(s)
     return signals
-
-
-def costs_for(market: str) -> tuple:
-    slip = config.VIVEK_SLIPPAGE_BPS.get(market, config.VIVEK_SLIPPAGE_BPS["default"])
-    comm = config.VIVEK_COMMISSION_BPS.get(market, config.VIVEK_COMMISSION_BPS["default"])
-    return slip / 10_000.0, comm / 10_000.0
 
 
 def r_trade(s: dict, i: int, days, opn, high, low, close, market: str) -> dict:
@@ -301,9 +296,14 @@ def main(argv=None) -> int:
         frames = {s: handed["frames"][s] for s in yf_map if s in handed["frames"]}
     else:
         frames = data.download(list(yf_map), period=args.period, interval="1d")
-    if not frames or len(frames) < config.SPEC_MIN_COVERAGE * len(items):
+    # machine-readable copy for the Insights page (kept fresh by weekly CI)
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    stats_dir = os.path.join(root, "public", "data", "phasemap", "stats")
+    stats_name = f"specs_{args.market}.json"
+    starved = not frames or len(frames) < config.LENS_BACKTEST_MIN_COVERAGE * len(items)
+    if starved and os.path.exists(os.path.join(stats_dir, stats_name)):
         print(f"[{args.market}] REFUSED: {len(frames)} of {len(items)} names had data "
-              f"(floor {config.SPEC_MIN_COVERAGE:.0%}) - the last good report and stats "
+              f"(floor {config.LENS_BACKTEST_MIN_COVERAGE:.0%}) - the last good report and stats "
               f"file are kept")
         return 4
 
@@ -327,9 +327,7 @@ def main(argv=None) -> int:
     # A quick pass is a test: it never replaces the published evidence.
     scratch = tempfile.mkdtemp(prefix="specs-backtest-") if args.limit else None
     path = write_report(args.market, signals, rnd, len(items), args.period, len(frames), scratch)
-    # machine-readable copy for the Insights page (kept fresh by weekly CI)
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    pub_dir = scratch or os.path.join(root, "public", "data", "phasemap", "stats")
+    pub_dir = scratch or stats_dir
     os.makedirs(pub_dir, exist_ok=True)
     top = summarise(signals)
     pub = {
@@ -360,8 +358,7 @@ def main(argv=None) -> int:
     # TOP100 #64 — was a plain open()+write, so a crash mid-write published a
     # truncated file. write_json keeps the utf-8 and the pinned LF this call
     # already asked for, and adds the temp+os.replace swap.
-    output.write_json(os.path.join(pub_dir, f"specs_{args.market}.json"), pub,
-                      indent=1, newline=True)
+    output.write_json(os.path.join(pub_dir, stats_name), pub, indent=1, newline=True)
     print(f"signals: {len(signals)}  target-first: {top.get('target')}%  "
           f"stopped: {top.get('stop')}%  report: {path}")
     r = pub["r_model"]["all"]

@@ -241,10 +241,11 @@ async function deliver(app, market, body) {
       baselines: { random: { fwd_5: 0.004, fwd_10: 0.009, fwd_20: rnd20,
         ...(matched20 == null ? {} : { matched: { fwd_5: 0, fwd_10: 0, fwd_20: matched20 } }) } },
     });
-    const run = async (asx, nas) => {
+    const run = async (asx, nas, specs) => {
       const els = {};
       const document = { getElementById: (id) => (els[id] = els[id] || { innerHTML: "", textContent: "" }) };
-      const files = { "data/phasemap/stats/asx.json": asx, "data/phasemap/stats/nasdaq.json": nas };
+      const files = { "data/phasemap/stats/asx.json": asx, "data/phasemap/stats/nasdaq.json": nas,
+                      "data/phasemap/stats/specs_asx.json": specs };
       const fetch = (url) => Promise.resolve({ ok: url in files, json: async () => files[url] });
       new Function("fetch", "document", INS)(fetch, document);
       await settle(); await settle(); await settle();
@@ -253,6 +254,15 @@ async function deliver(app, market, body) {
     const line = (await run(stats(0.0086, 0.0189, 0.0003), stats(0.01, 0.02, 0.001)))["fi-frontload"].innerHTML;
     ok(line.includes("20: +0.9% vs +0.0%"), `ASX compares with the matched mix: ${line}`);
     ok(line.includes("NASDAQ at 20: +1.0% vs +0.1%"), "NASDAQ too");
+    // The Specs sentence says how much of the market came back, and when: a
+    // starved Sunday keeps the last good file.
+    const specs = { generated: "2026-12-20", period: "5y", all: { n: 9782, fwd_5: -0.01, fwd_10: -0.01, fwd_20: -0.02 } };
+    const spLine = async (sp) => (await run(stats(0, 0, 0), null, sp))["fi-specs"].innerHTML;
+    const counted = await spLine({ ...specs, universe: 2066, priced: 1850 });
+    ok(counted.includes("9,782 replayed spec signals (5y ASX, 1,850 of 2,066 names, run 2026-12-20): buying"),
+      `the Specs sentence names its sample: ${counted}`);
+    ok((await spLine(specs)).includes("(5y ASX, run 2026-12-20): buying"),
+      "a Specs file from before the count keeps working");
     const old = await run(stats(0.0086, 0.0189, null), null);
     ok(old["fi-frontload"].innerHTML.includes("20: +0.9% vs +1.9%"),
       "an older stats file without `matched` keeps working");

@@ -183,7 +183,14 @@ def test_both_halves_split_at_the_baselines_median():
 
 # --------------------------------------------- report + phase 1 plumbing
 
-def test_the_adv_series_is_adv_usd_at_bar_for_bar():
+def _adv_at(df, j, usd):
+    """The 20-bar average dollar volume ending at bar j, the slow way."""
+    sl = df.iloc[max(0, j - 19):j + 1]
+    adv = float((sl["Volume"] if usd else sl["Close"] * sl["Volume"]).mean())
+    return adv if j >= 1 and adv > 0 else None
+
+
+def test_the_adv_series_is_the_20_bar_average_bar_for_bar():
     rng = np.random.default_rng(4)
     n = 60
     df = pd.DataFrame({"Close": 10 + rng.random(n), "Volume": rng.integers(0, 5000, n).astype(float),
@@ -193,7 +200,7 @@ def test_the_adv_series_is_adv_usd_at_bar_for_bar():
     for mk in ("asx", "crypto"):
         s = vp._adv_series(df, mk)
         for j in range(n):
-            want = vp._adv_usd_at(df, j, mk)
+            want = _adv_at(df, j, config.MARKETS[mk].volume_is_usd)
             assert (want is None and np.isnan(s[j])) or s[j] == pytest.approx(want), (mk, j)
 
 

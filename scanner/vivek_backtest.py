@@ -31,13 +31,14 @@ import datetime as dt
 import json
 import logging
 import pathlib
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 
 from . import config, conviction, output, vivek
 from .broker.vivek_bot import size_position, _is_fund_or_reit
-from .vivek_journal import _snapshot, _mark, _apply_costs, _cost_r, _r_of, costs_for
+from .vivek_journal import _snapshot, _mark, _close_remaining, _cost_r, _r_of, costs_for
 
 log = logging.getLogger("vivek_backtest")
 
@@ -261,18 +262,13 @@ def _build_row(sig: dict, df_slice: pd.DataFrame, symbol: str, name: str, sector
 
 
 def _force_close(tr: dict, price: float, day: str, costs) -> None:
-    """Close any still-open remainder at `price` (end of data)."""
-    is_long = tr["direction"] == "long"
-    remaining = round(1.0 - tr.get("booked_pct", 0.0), 6)
-    if remaining > 1e-9:
-        tr["exits"].append({"reason": "eod", "price": round(price, 8), "pct": remaining, "date": day})
-        tr["gross_r"] = round(tr.get("gross_r", 0.0) + remaining * _r_of(price, tr["entry"], tr["risk"], is_long), 4)
-        tr["booked_pct"] = 1.0
-    tr["status"] = "closed"
-    tr["exit"] = round(price, 8)
-    tr["exit_date"] = day
-    tr["exit_reason"] = "target" if tr.get("tp3_hit") else ("trail" if tr.get("tp1_hit") else "eod")
-    _apply_costs(tr, costs)
+    """Close any still-open remainder at `price` (end of data). `exit_reason`
+    keeps the 5.0 label scanner/rmodel.py mirrors, so a runner reads "target" /
+    "trail" after its best rung; `closed_by` = "eod" is what says the trade was
+    still open and `price` is a mark."""
+    _close_remaining(tr, price, day, "eod", costs,
+                     "target" if tr.get("tp3_hit") else "trail" if tr.get("tp1_hit") else None)
+    tr["closed_by"] = "eod"
 
 
 STOP_FILL_NOTE = ("worst print: a stop fills at the bar's adverse extreme (a long's LOW), "
@@ -332,6 +328,17 @@ def _manage_bar(tr: dict, high: float, low: float, close: float, day: str, costs
         tr.setdefault("realized_r_house", tr.get("realized_r"))
 
 
+def drop_forming_bars(df: pd.DataFrame, market: str, now: dt.datetime) -> pd.DataFrame:
+    """`df` up to the last day whose bar was final at `now` (config.BAR_FINAL; a
+    crypto day ends at 00:00 UTC), so no replay trades a part-day bar. Every
+    later bar goes, not only the last one: Coinbase served tomorrow's candle
+    beside today's half-made one (25 Nov to 14 Dec 2026)."""
+    zone, hh, mm = config.BAR_FINAL.get(market, ("UTC", 24, 0))
+    local = now.astimezone(ZoneInfo(zone))
+    final = (local.hour, local.minute) >= (hh, mm)
+    return df[df.index.date < local.date() + dt.timedelta(days=int(final))]
+
+
 def _add_days(day: str, n: int) -> str:
     return (dt.date.fromisoformat(day) + dt.timedelta(days=n)).isoformat()
 
@@ -362,14 +369,6 @@ def replay_symbol(df: pd.DataFrame, market: str, symbol: str, name: str, sector:
     if df is None or len(df) < config.VIVEK_MIN_HISTORY + 5:
         return []
     df = df[~df.index.duplicated(keep="last")].sort_index()
-    # 24/7 markets: never let the still-forming UTC daily bar into the replay
-    # (2026-07-20 — parity with the scan's VIVEK_DROP_FORMING_BAR / H3): a
-    # partial final candle would seed the last detect/manage step with numbers
-    # that change until midnight.
-    if market == "crypto" and len(df) and df.index[-1].date() == dt.datetime.now(dt.timezone.utc).date():
-        df = df.iloc[:-1]
-        if len(df) < config.VIVEK_MIN_HISTORY + 5:
-            return []
     n = len(df)
     idx = df.index
     o, h, l, c = df["Open"].to_numpy(), df["High"].to_numpy(), df["Low"].to_numpy(), df["Close"].to_numpy()
@@ -537,7 +536,7 @@ def fx_rates() -> dict:
     rate, source = None, "fallback"
     try:
         rate = float(json.loads(_FX_PATH.read_text(encoding="utf-8")).get("audusd") or 0)
-        if 0.4 < rate < 1.2:                          # same sanity band as run.py
+        if config.FX_AUDUSD_SANITY_MIN < rate < config.FX_AUDUSD_SANITY_MAX:
             source = "fx.json"
         else:
             rate = None
@@ -809,7 +808,7 @@ _SLIM_KEYS = ("symbol", "market", "timeframe", "level_tf", "entry_type", "grade"
               "cost_r", "mae_r", "mfe_r", "sector", "structural_tps")
 # Published key -> the trade fields it is read from, first present wins.
 _SLIM_FROM = {"stop": ("initial_stop", "stop"), "stop_final": ("stop",),
-              "exit": ("exit_price", "exit")}
+              "exit": ("exit_price",)}
 
 
 def _slim(tr: dict) -> dict:
@@ -859,6 +858,7 @@ def fetch_market_frames(mk: str, uni: list[dict], period: str) -> tuple[dict, di
     """
     from . import data
     tickers = [u["yf"] for u in uni]
+    asked = dt.datetime.now(dt.timezone.utc)
     frames, rep = data.fetch(mk, tickers, period=period, **data.identity_kwargs(mk, uni))
     src = {"mode": rep.get("mode"), "by_source": rep.get("by_source") or {},
            "yahoo_fallback": rep.get("yahoo_fallback", 0),
@@ -866,7 +866,13 @@ def fetch_market_frames(mk: str, uni: list[dict], period: str) -> tuple[dict, di
            "identity_rejected": len(rep.get("identity_rejected") or {}),
            "stale_rejected": len(rep.get("stale_rejected") or {}),
            "unchecked": rep.get("unchecked", 0)}
-    return frames, src
+    # Never a still-forming daily bar (2026-07-20 — parity with the scan's
+    # VIVEK_DROP_FORMING_BAR / H3): it would seed a replay's last detect/manage
+    # step with numbers that change until it closes. Stocks too: the 2 Dec 2026
+    # run fetched the ASX ten minutes before its bar was final and closed 30
+    # trades on it. Judged by the clock the fetch STARTED on: a replay runs for
+    # minutes after it, and a bar can turn final while that goes on.
+    return {t: drop_forming_bars(df, mk, asked) for t, df in frames.items()}, src
 
 
 def run_market_trades(mk: str, limit: int | None, period: str,
@@ -908,6 +914,9 @@ def run_market_trades(mk: str, limit: int | None, period: str,
         "trades": len(trades),
         "priced": len(frames), "data_sources": sources,
         "cooldown_blocked": int(stats.get("cooldown_blocked", 0)),
+        # This market's own run: _keep_last_good can carry it past the file's.
+        "period": period,
+        "generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
 
 
@@ -1010,7 +1019,7 @@ def portfolio_sim(trades: list[dict]) -> dict:
     if _total_cap:
         max_pos = min(max_pos, max(1, _total_cap // max(len(config.MARKETS), 1)))
     max_sector = int(getattr(config, "VIVEK_BOT_MAX_PER_SECTOR", 0) or 0)
-    cooldown = int(getattr(config, "VIVEK_BOT_REENTRY_COOLDOWN_DAYS", 0) or 0)
+    cooldown = cooldown_days()
 
     # TOP100 #68 — the tradeability gates run HERE, in the eligibility filter,
     # because that is where they run live: `evaluate_setup` and `plan_trade`
@@ -1052,17 +1061,14 @@ def portfolio_sim(trades: list[dict]) -> dict:
                 "eligible": _metrics([]), "portfolio": _metrics([]),
                 "level_gated": level_gated}
 
-    def add_days(day: str, n: int) -> str:
-        return (dt.date.fromisoformat(day) + dt.timedelta(days=n)).isoformat()
-
+    walk = {tf: i for i, tf in enumerate(cells)}
     taken_all: list[dict] = []
     skips: Counter = Counter()
     peak_open = 0
     for mk in sorted({t["market"] for t in elig}):
-        # Weekly first on ties — mirrors the bot's prefer_tf ordering.
+        # Same-day ties go in the bot's own cell walk (VIVEK_BOT_ENTRY_CELLS).
         trs = sorted((t for t in elig if t["market"] == mk),
-                     key=lambda t: (t["entry_date"],
-                                    0 if t.get("timeframe") == "1W" else 1))
+                     key=lambda t: (t["entry_date"], walk[t["timeframe"]], t["symbol"]))
         open_pos: list[dict] = []
         open_syms: set = set()
         sector_count: Counter = Counter()
@@ -1077,7 +1083,7 @@ def portfolio_sim(trades: list[dict]) -> dict:
                     if sk:
                         sector_count[sk] -= 1
                     if cooldown and p.get("exit_reason") == "stop":
-                        cooldown_until[p["symbol"]] = add_days(p["exit_date"], cooldown)
+                        cooldown_until[p["symbol"]] = _add_days(p["exit_date"], cooldown)
                 else:
                     still.append(p)
             open_pos = still
@@ -1110,8 +1116,10 @@ def portfolio_sim(trades: list[dict]) -> dict:
                    # assumption #68 was about.
                    "simulated_gates": ["level_gate", "min_price", "max_stop_pct", "min_stop_pct",
                                        "max_positions", "one_per_symbol",
-                                       "max_per_sector", "reentry_cooldown"],
-                   "not_simulated": ["time_stop", "daily_guard", "weekly_guard",
+                                       "max_per_sector (NASDAQ rows carry no sector)",
+                                       "reentry_cooldown"],
+                   "not_simulated": ["one_per_company", "fill_rr (a break's R:R at the fill)",
+                                     "time_stop", "daily_guard", "weekly_guard",
                                      "earnings_buffer (no historical calendar)",
                                      "adv_gates (no historical ADV)",
                                      "cross_market_contention (one market at a time)"]},
@@ -1169,12 +1177,14 @@ def build_report(trades: list[dict], coverage: dict, params: dict, status: str) 
             "them by an order of magnitude on identical trades. Read total_r "
             "and expectancy_r, which are ratios and carry across.",
             "Portfolio sim: the weekly/3d LEVEL gate, the slot/symbol/sector/"
-            "cooldown caps and the price + stop-distance gates ARE replayed; "
-            "the time stop, the "
+            "cooldown caps and the price + stop-distance gates ARE replayed "
+            "(NASDAQ rows carry no sector, so that cap never binds there); one "
+            "position per company, a break's R:R at the fill, the time stop, the "
             "daily/weekly loss guards, the earnings buffer and the ADV gates "
-            "are not (no intra-trade price paths, earnings calendar or "
-            "historical volume in the slim records), and it runs one market at "
-            "a time so cross-market slot contention is not modelled.",
+            "are not (no company name, targets, intra-trade price paths, "
+            "earnings calendar or historical volume in the slim records), and "
+            "it runs one market at a time so cross-market slot contention is "
+            "not modelled.",
         ],
     }
 
@@ -1219,6 +1229,28 @@ def _print(report: dict) -> None:
         print(f"\nPORTFOLIO: {port['note']}")
 
 
+def _priced_share(cov: dict) -> float:
+    return (cov.get("priced") or 0) / (cov.get("symbols") or 1)
+
+
+def _keep_last_good(mk: str, trades: list[dict], cov: dict, prev: dict) -> tuple[list[dict], dict]:
+    """(trades, coverage) to publish for one market. A replay priced on under
+    LENS_BACKTEST_MIN_COVERAGE of its sample gives way to the one already
+    published (`prev`), if that covered more of the names over the same
+    period; its coverage entry then says `kept` and keeps its own run date."""
+    if _priced_share(cov) >= config.LENS_BACKTEST_MIN_COVERAGE:
+        return trades, cov
+    old = (prev.get("coverage") or {}).get(mk) or {}
+    period = old.get("period") or (prev.get("params") or {}).get("period")
+    keep = period == cov["period"] and _priced_share(old) > _priced_share(cov)
+    print(f"::warning::walk-forward [{mk}]: {cov['priced']} of {cov['symbols']} names had data "
+          f"(floor {config.LENS_BACKTEST_MIN_COVERAGE:.0%}) - "
+          + ("the last good replay is kept" if keep else "no better one to keep, published as measured"))
+    if not keep:
+        return trades, cov
+    return [t for t in prev.get("trades", []) if t.get("market") == mk], {**old, "kept": True}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="VIVEK 5.0 walk-forward backtest")
     ap.add_argument("--market", action="append", choices=[*config.MARKETS, "all"])
@@ -1236,9 +1268,9 @@ def main() -> None:
     # Parity mode (n≥30 decision pack): exact live lifecycle + variant grid.
     # Simulation only — does not touch vivek_bot.py / the live book rules.
     ap.add_argument("--parity", action="store_true",
-                    help="replay the LIVE bot lifecycle (hc4-1: A/A+ four cells, level "
+                    help="replay the LIVE bot lifecycle (A/A+ in the entry cells, level "
                          "gate, time stop, ADV, one chronological book across markets) "
-                         "and run the V1-V8 variant grid; writes "
+                         "and run the variant grid; writes "
                          "data/research/vivek_backtest_parity.json by default")
     ap.add_argument("--workers", type=int, default=0,
                     help="with --parity: processes for the signal pass (0 = every CPU)")
@@ -1253,7 +1285,7 @@ def main() -> None:
     ap.add_argument("--sample-out", default=None,
                     help="with --parity: write this run's sampled symbols JSON "
                          "(for later --exclude-from)")
-    ap.add_argument("--tag", default="parity",
+    ap.add_argument("--tag", default=None,
                     help="with --parity: mode/tag stamp on the report "
                          "(e.g. parity_oos)")
     ap.add_argument("--summary-dir", default=None,
@@ -1293,12 +1325,12 @@ def main() -> None:
                                    run_variants=not args.no_variants,
                                    exclude_map=excl, tag=tag, workers=workers,
                                    summary_dir=args.summary_dir)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        output.write_json(out, report)
         parity.print_parity(report)
         if args.summary_md:
             with open(args.summary_md, "a", encoding="utf-8") as fh:
                 fh.write(parity.summary_markdown(report) + "\n")
-        out.parent.mkdir(parents=True, exist_ok=True)
-        output.write_json(out, report)
         if args.sample_out:
             sample_path = pathlib.Path(args.sample_out)
             sample_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1320,20 +1352,23 @@ def main() -> None:
     # the default location by a stray earlier call. See `set_fx_path`.
     set_fx_path(out)
 
-    # Carry over trades/coverage for OTHER markets from a previous (streamed) run.
-    prior_trades, coverage = [], {}
-    if args.merge and out.exists():
+    # The published report: --merge carries over its OTHER markets (a streamed
+    # run), and a market that priced too few names keeps its own entry.
+    prev, prior_trades, coverage = {}, [], {}
+    if out.exists():
         try:
-            prev = json.loads(out.read_text())
-            prior_trades = [t for t in prev.get("trades", []) if t.get("market") not in markets]
-            coverage = {k: v for k, v in prev.get("coverage", {}).items() if k not in markets}
+            prev = json.loads(out.read_text(encoding="utf-8"))
         except Exception as e:
             log.warning("could not read prior results (%s) - starting fresh", e)
+    if args.merge:
+        prior_trades = [t for t in prev.get("trades", []) if t.get("market") not in markets]
+        coverage = {k: v for k, v in prev.get("coverage", {}).items() if k not in markets}
 
     new_trades = []
     for mk in markets:
         tr, cov = run_market_trades(mk, args.limit or None, args.period,
                                     not args.include_funds, args.long_only)
+        tr, cov = _keep_last_good(mk, tr, cov, prev)
         new_trades += tr
         coverage[mk] = cov
 

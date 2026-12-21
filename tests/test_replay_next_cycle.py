@@ -51,6 +51,7 @@ def test_the_adverse_cut_books_worst_print_and_house_like_a_stop():
     cost = cut.get("cost_r") or 0.0
     assert cut["realized_r"] == pytest.approx(-0.6 - cost, abs=0.02)
     assert cut["realized_r_house"] == pytest.approx(-0.5 - cost, abs=0.02)
+    assert cut["mae_r"] == pytest.approx(-0.6)       # the bar that cut it is its worst
     base = vp.run_book([s], vp.baseline_rules())["taken"][0]
     assert base["exit_reason"] != "mae_cut"
 
@@ -92,6 +93,25 @@ def test_one_position_per_company_like_the_live_bot(monkeypatch):
     assert len(book["taken"]) == 1 and book["skipped"].get("dup_company") == 1
     monkeypatch.setattr(config, "VIVEK_BOT_ONE_PER_COMPANY", False)
     assert len(vp.run_book([a, k], vp.baseline_rules())["taken"]) == 2
+
+
+def test_a_company_is_free_again_once_its_position_has_closed():
+    a = _series("FWONA", signals=[(0, W1R, "A+", "weekly")])         # out on the 28-day time stop
+    k = _series("FWONK", signals=[(10, W1R, "A+", "weekly"), (60, W1R, "A+", "weekly")])
+    a.name, k.name = "Liberty Media - Series A", "Liberty Media - Series C"
+    book = vp.run_book([a, k], vp.baseline_rules())
+    assert [(t["symbol"], t["entry_date"]) for t in book["taken"]] == [("FWONA", a.iso(1)), ("FWONK", k.iso(61))]
+    assert book["skipped"]["dup_company"] == 1
+
+
+def test_one_company_on_two_markets_may_hold_both_like_the_live_bot():
+    """decide() sees one market's open rows, so MSB on the ASX does not refuse MESO on NASDAQ."""
+    a = _series("MSB", signals=[(0, W1R, "A+", "weekly")])
+    n = _series("MESO", signals=[(3, W1R, "A+", "weekly")])
+    a.market, n.market = "asx", "nasdaq"
+    a.name, n.name = "Mesoblast Limited", "Mesoblast Limited - American Depositary Shares"
+    book = vp.run_book([a, n], vp.baseline_rules())
+    assert len(book["taken"]) == 2 and not book["skipped"].get("dup_company")
 
 
 # ------------------------------------------------- the live scan's order

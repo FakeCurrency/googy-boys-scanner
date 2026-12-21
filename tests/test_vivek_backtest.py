@@ -1,9 +1,15 @@
 """VIVEK walk-forward backtester — management lifecycle, metrics, replay smoke."""
 
+import datetime as dt
+import json
+import sys
+import time
+
 import numpy as np
 import pandas as pd
 import pytest
 
+from scanner import config, data
 from scanner import vivek_backtest as bt
 from scanner.vivek_journal import _snapshot
 
@@ -136,3 +142,113 @@ def test_portfolio_sim_legacy_trades_without_entry_date():
                                        "entry_type": "reclaim", "direction": "long",
                                        "market": "asx", "exit_date": "2026-01-10"}])
     assert "note" in r
+
+
+def test_a_runner_still_open_at_the_end_says_so():
+    """TP1 booked, 75% still riding on the last bar: `exit_reason` keeps the 5.0
+    label, `closed_by` says it is a mark, and the hold is counted."""
+    row = {"symbol": "X", "name": "X", "sector": "", "dir": "LONG",
+           "grade": "A+", "entry_types": ["reclaim"]}
+    plan = {"armed": True, "entry_trigger": "reclaim", "stop": 96.0,
+            "tp1": 106.0, "tp2": 112.0, "tp3": 120.0, "scale": [0.25, 0.5, 0.15]}
+    tr = _snapshot(row, "1D", plan, "asx", 100.0, "2024-01-02")
+    bt._manage_bar(tr, 107, 101, 106, "2024-01-03", None, False)
+    bt._manage_bar(tr, 109, 107, 108, "2024-01-09", None, True)
+    assert (tr["exit_reason"], tr["closed_by"], tr["hold_days"]) == ("trail", "eod", 7)
+    assert tr["exits"][-1]["reason"] == "eod" and tr["booked_pct"] == 1.0
+
+
+def test_portfolio_sim_same_day_ties_go_in_the_bots_cell_walk():
+    """3D before 1D whatever order the list is in: the trade that happened to
+    close first used to win the slot, which is known only afterwards."""
+    slow = _sim_trade("AAA", "2026-01-05", "2026-03-01", timeframe="3D", r=2.0)
+    fast = _sim_trade("AAA", "2026-01-05", "2026-01-20", timeframe="1D", entry_type="break", r=-1.0)
+    for order in ([slow, fast], [fast, slow]):
+        r = bt.portfolio_sim(order)
+        assert r["taken"] == 1 and r["portfolio"]["total_r"] == 2.0
+
+
+@pytest.mark.parametrize("market,now,newest", [
+    ("asx", "2026-12-02T05:39", "2026-12-01"),        # 16:39 Sydney: final at 16:40
+    ("asx", "2026-12-02T05:40", "2026-12-02"),
+    ("nasdaq", "2026-12-02T21:29", "2026-12-01"),     # 16:29 New York: final at 16:30
+    ("nasdaq", "2026-12-02T21:30", "2026-12-02"),
+    ("crypto", "2026-12-02T23:59", "2026-12-01"),
+    ("crypto", "2026-12-03T00:00", "2026-12-02")])
+def test_a_replay_never_reads_a_bar_still_forming(market, now, newest):
+    """The frame holds today's bar and, as Coinbase served it, tomorrow's."""
+    df = pd.DataFrame({"Close": [1.0, 2.0, 3.0]}, index=pd.date_range("2026-12-01", periods=3))
+    out = bt.drop_forming_bars(df, market, dt.datetime.fromisoformat(now + "+00:00"))
+    assert str(out.index[-1].date()) == newest
+
+
+def test_a_bar_that_turned_final_during_the_replay_is_still_left_out(monkeypatch):
+    """Both replays price through fetch_market_frames and then run for minutes.
+    A fetch begun at 16:35 Sydney holds the part-day bar whatever the clock says
+    by the time a name is replayed, so the clock is read before the fetch."""
+    df = pd.DataFrame({"Close": [1.0, 2.0, 3.0]}, index=pd.date_range("2026-12-01", periods=3))
+    seen = {}
+
+    def fetch(mk, tickers, **k):
+        seen["fetched"] = dt.datetime.now(dt.timezone.utc)
+        time.sleep(0.01)
+        return {t: df for t in tickers}, {}
+    monkeypatch.setattr(data, "fetch", fetch)
+    monkeypatch.setattr(bt, "drop_forming_bars",
+                        lambda df, mk, now: seen.update({mk: now}) or df.iloc[:-2])
+    for mk in config.MARKETS:
+        frames, _ = bt.fetch_market_frames(mk, [{"yf": "X", "symbol": "X"}], "5y")
+        assert len(frames["X"]) == 1 and seen[mk] <= seen["fetched"], mk
+
+
+# ── a starved download never replaces the evidence ───────────────────────────
+
+@pytest.fixture
+def walk_forward(monkeypatch, tmp_path):
+    """run(day, priced, *argv): one process over a stubbed replay, `priced`
+    names of 60 a market (60 when not given). -> (published symbols, coverage)"""
+    out = tmp_path / "vivek_backtest.json"
+
+    def run(day, priced, *argv):
+        monkeypatch.setattr(bt, "run_market_trades", lambda mk, limit, period, *a: (
+            [_sim_trade(f"{mk} {day}", "2026-01-05", "2026-02-01", market=mk)],
+            {"symbols": 60, "priced": priced.get(mk, 60), "period": period, "generated_at": day}))
+        monkeypatch.setattr(sys, "argv", ["vivek_backtest", "--period", "5y", "--out", str(out), *argv])
+        bt.main()
+        report = json.loads(out.read_text(encoding="utf-8"))
+        return {t["symbol"] for t in report["trades"]}, report["coverage"]
+    yield run
+    bt.set_fx_path(bt.OUT_FILE)
+
+
+def test_a_starved_market_keeps_its_last_good_replay(walk_forward, capsys):
+    """29 Nov 2026: Yahoo returned 23 of the 60 ASX names, and their -0.35R a
+    trade replaced the -0.24R of the week before."""
+    walk_forward("22 Nov", {})
+    got, cov = walk_forward("29 Nov", {"asx": 23})
+    assert got == {"asx 22 Nov", "nasdaq 29 Nov", "crypto 29 Nov"}
+    assert (cov["asx"]["kept"], cov["asx"]["priced"], cov["asx"]["generated_at"]) == (True, 60, "22 Nov")
+    assert "::warning::walk-forward [asx]: 23 of 60 names had data" in capsys.readouterr().out
+    got, cov = walk_forward("6 Dec", {"asx": 45})              # at the floor
+    assert "asx 6 Dec" in got and "kept" not in cov["asx"]
+
+
+def test_a_streamed_run_keeps_last_months_market_under_its_own_date(walk_forward):
+    """The monthly run writes the file once per market, so by the ASX leg the
+    file's own date is the NASDAQ leg's, minutes old."""
+    for day, asx in (("1 Nov", 60), ("1 Dec", 20)):
+        for mk in ("nasdaq", "asx"):
+            got, cov = walk_forward(day, {"asx": asx}, "--merge", "--market", mk)
+    assert got == {"nasdaq 1 Dec", "asx 1 Nov"}
+    assert (cov["asx"]["kept"], cov["asx"]["generated_at"]) == (True, "1 Nov")
+
+
+@pytest.mark.parametrize("before,argv", [
+    (None, ()),                                   # the first run
+    ({"asx": 20}, ()),                            # last week's was thinner still
+    ({}, ("--period", "10y"))])                   # another period is another test
+def test_a_thin_replay_is_published_when_there_is_no_better_one(walk_forward, before, argv):
+    if before is not None:
+        walk_forward("22 Nov", before)
+    got, cov = walk_forward("29 Nov", {"asx": 23}, *argv)
+    assert "asx 29 Nov" in got and "kept" not in cov["asx"]

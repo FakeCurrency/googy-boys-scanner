@@ -195,14 +195,18 @@ def weekly(tmp_path, monkeypatch):
 
 def test_a_starved_download_keeps_the_last_good_evidence(weekly, capsys):
     """Yahoo gave this replay 11-50% of the ASX on 8 of 10 Sundays to 20 Dec
-    2026, and each time that slice replaced the Insights page's figures."""
+    2026, and each time that slice replaced the Insights page's figures. With no
+    earlier file there is nothing to keep, so a thin first run publishes."""
     run, files = weekly
-    assert run(3) == 0
+    assert run(1) == 0
+    first = json.loads(files()["specs_asx.json"])
+    assert (first["universe"], first["priced"]) == (4, 1)
+    assert run(3) == 0                              # at the floor
     good = files()
     assert sorted(good) == ["specs_asx.json", "specs_asx.md"]
     public = json.loads(good["specs_asx.json"])
     assert (public["universe"], public["priced"]) == (4, 3)
-    for got in (0, 1):
+    for got in (0, 1, 2):
         assert run(got) == 4
         assert files() == good
         assert f"[asx] REFUSED: {got} of 4 names had data" in capsys.readouterr().out

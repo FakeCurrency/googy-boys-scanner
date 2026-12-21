@@ -1835,10 +1835,10 @@ def _enrich_adv(results: list[dict], frames: dict, yf_map: dict,
     market multiplies by Close. Until 2026-09-28 this always multiplied, so
     crypto adv_usd read price x dollar-volume: a coin under ~4c gated far below
     its real liquidity and size_vs_adv wrongly REFUSED it (XDC traded ~$8.4M a
-    day and gated at ~$252k), while scan.py, vivek_parity._adv_usd_at and
+    day and gated at ~$252k), while scan.py, vivek_parity._adv_series and
     vivek_backtest all honoured the flag. Owner: "Yeah fix it" (2026-09-28).
     Fixing it can only ADD crypto takes: scan.py's $3M real-volume floor still
-    drops a thin coin before the bot sees it. Pinned equal to _adv_usd_at by
+    drops a thin coin before the bot sees it. Pinned equal to _adv_series by
     tests/test_enrich_adv.py.
 
     COMPLETED BARS ONLY (REFINE200 #9), exactly like scan.py: a still-forming

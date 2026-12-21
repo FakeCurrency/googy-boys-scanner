@@ -3,9 +3,10 @@
 The decision replay of the live rules makes about +0.06R a trade over five
 years; hc4-1's rules closes made about -0.28R. This study asks WHERE the gap
 is, on the live book's own trades: it replays every symbol the cycle traded
-through the parity engine (the same rules, unconstrained: one position per
-symbol, the cooldown, every gate, no slot cap) and lines each live trade up
-with the replay's trade on that symbol nearest its entry date.
+through the parity engine (the rules in force NOW -- hc4-1 traded under
+slightly older ones -- and unconstrained: one position per symbol, the
+cooldown, every gate, no slot cap) and lines each live trade up with the
+replay's trade on that symbol nearest its entry date.
 
   * UNMATCHED -- the live bot took a trade the replay never took within
     ``TOLERANCE_DAYS``: a selection gap (the live scan reads the forming bar
@@ -37,6 +38,7 @@ import sys
 from collections import Counter
 
 from . import config
+from .replay_summary import exit_of
 
 log = logging.getLogger("live_vs_replay")
 
@@ -64,8 +66,15 @@ def live_rows(root: pathlib.Path, cycle: str) -> list[dict]:
 
 
 def live_r(row: dict) -> float | None:
-    v = row.get("realized_r") if row.get("status") == "closed" else row.get("unreal_r")
-    return float(v) if isinstance(v, (int, float)) and math.isfinite(v) else None
+    """The live R: a closed row's result; an open row's booked rungs plus its
+    mark (None when it has no mark)."""
+    def num(k):
+        v = row.get(k)
+        return float(v) if isinstance(v, (int, float)) and math.isfinite(v) else None
+    booked, mark = num("realized_r"), num("unreal_r")
+    if row.get("status") == "closed":
+        return booked
+    return None if mark is None else round((booked or 0.0) + mark, 4)
 
 
 def is_rules_exit(row: dict) -> bool:
@@ -128,7 +137,7 @@ def compare(r: dict, t: dict | None, days_off: int | None) -> dict:
     except (KeyError, TypeError, ValueError):
         gap = None
     rec.update({"replay_entry_date": t.get("entry_date"), "replay_exit_date": t.get("exit_date"),
-                "replay_exit_reason": t.get("exit_reason"), "days_off": days_off,
+                "replay_exit_reason": exit_of(t), "days_off": days_off,
                 "replay_r": t.get("realized_r"), "replay_r_house": t.get("realized_r_house"),
                 "entry_gap_r": None if gap is None else round(gap, 4)})
     return rec
@@ -243,7 +252,7 @@ def replay_trades(rows: list[dict], period: str, window_start: str) -> tuple[lis
             continue
         frames, sources = fetch_market_frames(mk, uni, period)
         meta = {u["yf"]: u for u in uni}
-        series = vp.collect_series(mk, frames, meta, workers=1)
+        series = vp.collect_series(mk, frames, meta, workers=vp.default_workers())
         coverage[mk] = {"symbols": len(uni), "priced": len(frames), "replayed": len(series),
                         "data_sources": sources}
         for s in series:
@@ -261,6 +270,8 @@ def main(argv=None) -> int:
     ap.add_argument("--summary-md", default=None)
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    # As vivek_backtest.main: a replayed trade's TP hits are not the live book's.
+    logging.getLogger("vivek_bot").setLevel(logging.WARNING)
     rows = live_rows(ROOT, args.cycle)
     if not rows:
         print(f"live_vs_replay: no {args.cycle} rows in the book")

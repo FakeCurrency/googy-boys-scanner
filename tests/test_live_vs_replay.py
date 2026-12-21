@@ -6,6 +6,7 @@ here: the replay side is stubbed, and the workflow step is checked as text."""
 from __future__ import annotations
 
 import json
+import logging
 import pathlib
 
 import pytest
@@ -73,6 +74,18 @@ def test_the_summary_splits_matched_unmatched_and_hand_closes():
     assert md.isascii() and "| BBB | nasdaq |" in md and "never" in md
 
 
+def test_an_open_runner_counts_what_it_booked():
+    assert lvr.live_r({"status": "open", "realized_r": 2.17, "unreal_r": 0.31}) == 2.48
+    assert lvr.live_r({"status": "open", "unreal_r": 0.31}) == 0.31
+    assert lvr.live_r({"status": "open", "realized_r": 1.0, "unreal_r": None}) is None
+    assert lvr.live_r({"status": "closed", "realized_r": -1.0, "unreal_r": 5.0}) == -1.0
+
+
+def test_a_replay_runner_still_open_at_the_end_reads_eod_not_trail():
+    rep = {**_rep("AAA", "2026-09-22", 1.8, reason="trail"), "closed_by": "eod"}
+    assert lvr.match([_live("AAA", "2026-09-22", 0.3)], [rep])[0]["replay_exit_reason"] == "eod"
+
+
 def test_live_rows_reads_only_the_cycle_from_the_canonical_books(tmp_path):
     j = tmp_path / "journal"
     j.mkdir()
@@ -97,12 +110,15 @@ def test_main_prints_and_writes_only_where_it_is_told(monkeypatch, tmp_path, cap
         return [_rep("AAA", "2026-09-22", 0.4)], {"nasdaq": {"symbols": 1}}
 
     monkeypatch.setattr(lvr, "replay_trades", fake)
+    bot_log = logging.getLogger("vivek_bot")
+    monkeypatch.setattr(bot_log, "level", logging.INFO)
     out, md = tmp_path / "o.json", tmp_path / "s.md"
     assert lvr.main(["--cycle", "hc4-1", "--out", str(out), "--summary-md", str(md)]) == 0
     assert seen == {"period": "5y", "start": "2026-09-12"}
     assert json.loads(out.read_text())["summary"]["matched"] == 1
     assert "## Live vs replay, trade by trade (hc4-1)" in md.read_text()
     assert "| AAA | nasdaq |" in capsys.readouterr().out
+    assert bot_log.level == logging.WARNING, "a replayed TP hit must not log like a live one"
 
 
 def test_the_decision_replay_runs_it_read_only_after_the_replay():
@@ -122,7 +138,7 @@ def test_the_replay_side_runs_the_parity_engine_end_to_end(monkeypatch):
     """No network: the universe and the fetch are stubbed with a synthetic
     frame; the plumbing (universe -> fetch -> phase 1 -> unconstrained book
     -> window) must run and report coverage, whatever it finds."""
-    from scanner import universe, vivek_backtest
+    from scanner import universe, vivek_backtest, vivek_parity
     from tests.test_vivek_parity import _ohlc
 
     df = _ohlc(n=420, seed=5, start="2025-01-01")
@@ -130,7 +146,10 @@ def test_the_replay_side_runs_the_parity_engine_end_to_end(monkeypatch):
         [{"symbol": "AAA", "name": "Aaa Corp", "sector": "", "yf": "AAA"}] if mk == "nasdaq" else []))
     monkeypatch.setattr(vivek_backtest, "fetch_market_frames",
                         lambda mk, uni, period: ({u["yf"]: df for u in uni}, {"mode": "stub"}))
+    asked = []
+    monkeypatch.setattr(vivek_parity, "default_workers", lambda: asked.append("all") or 1)
     rows = [_live("AAA", "2026-01-05", -1.0), _live("ZZZ", "2026-01-05", -1.0)]   # ZZZ: not listed
     trades, cov = lvr.replay_trades(rows, "5y", "2025-06-01")
     assert cov["nasdaq"]["symbols"] == 2 and cov["nasdaq"]["priced"] == 2
     assert all(t["market"] == "nasdaq" and t["entry_date"] >= "2025-06-01" for t in trades)
+    assert asked == ["all"], "the signal pass uses every core of the runner"

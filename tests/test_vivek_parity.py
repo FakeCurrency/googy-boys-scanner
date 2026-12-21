@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -128,22 +130,6 @@ def test_variant_pass_requires_both_markets_and_halves():
     assert v["checks"]["market:asx"]["pass"] is False
 
 
-def test_portfolio_sim_parity_global_cap():
-    trades = []
-    for i in range(40):
-        trades.append({
-            "symbol": f"S{i}", "market": "asx" if i < 20 else "nasdaq",
-            "grade": "A+", "entry_type": "reclaim", "direction": "long",
-            "timeframe": "1W", "sector": f"sec{i}", "level_tf": "weekly",
-            "entry_date": "2024-01-02", "exit_date": "2024-06-01",
-            "exit_reason": "time", "realized_r": 0.1,
-            "entry": 100, "stop": 95, "risk": 5,
-        })
-    r = parity.portfolio_sim_parity(trades, max_total=30)
-    assert r["taken"] == 30
-    assert r["skipped"].get("book_full", 0) >= 10
-
-
 def test_ticket_stamps_level_tf_audit_only():
     out = {
         "plan": {
@@ -166,15 +152,32 @@ def test_ticket_stamps_level_tf_audit_only():
     assert "level_tf" not in pos2 or pos2.get("level_tf") in (None, "")
 
 
-def test_replay_symbol_parity_smoke_does_not_crash():
-    df = _ohlc()
-    trades = parity.replay_symbol_parity(df, "asx", "RND", "Random", "Materials")
-    assert isinstance(trades, list)
-    for t in trades:
+def test_one_symbol_through_the_uncapped_book_does_not_crash():
+    s = parity.symbol_signals(_ohlc(), "asx", "RND", "Random", "Materials")
+    assert s is not None
+    for t in parity.run_book([s], max_total=math.inf, max_sector=0)["taken"]:
         assert t["status"] == "closed"
         assert t.get("grade") in ("A+", "A")
         assert t.get("direction") == "long"
         assert "mfe_r_at" in t
+
+
+def test_an_open_runner_sits_apart_from_the_real_exits():
+    """TP1 booked and still riding at the last bar: `exit_reason` reads "trail"
+    after its best rung, but its R is an open mark."""
+    closed = {"symbol": "A", "market": "asx", "timeframe": "1W", "entry_type": "reclaim",
+              "entry_date": "2024-01-02", "exit_date": "2024-03-01", "exit_reason": "trail",
+              "entry": 10.0, "stop": 9.0, "risk": 1.0, "realized_r": 0.4}
+    marked = {**closed, "symbol": "B", "exit_date": "2024-06-03", "closed_by": "eod", "realized_r": 2.7}
+    table = parity.report_by_slices([closed, marked])
+    assert {k: m["expectancy_r"] for k, m in table["by_exit_reason"].items()} == {"eod": 2.7, "trail": 0.4}
+    assert table["overall"]["exit_reasons"] == {"eod": 1, "trail": 1}
+    assert parity._slim_parity(marked)["closed_by"] == "eod"
+
+
+def _book(taken):
+    return {"taken": taken, "skipped": {}, "gated": {}, "peak_open": len(taken),
+            "max_open_total": 60, "max_per_sector": 6, "cooldown_days": 7}
 
 
 def test_exclude_map_and_taken_flag_schema():
@@ -196,7 +199,7 @@ def test_exclude_map_and_taken_flag_schema():
          "entry_date": "2024-01-02", "exit_date": "2024-02-01",
          "exit_reason": "time", "realized_r": -0.1, "entry": 10, "stop": 9, "risk": 1},
     ]
-    rep = build_parity_report(trades, {"asx": {"symbols": 2}}, {"mode": "t"}, {})
+    rep = build_parity_report(trades, {"asx": {"symbols": 2}}, {"mode": "t"}, {}, book=_book(trades))
     assert all("taken" in t for t in rep["trades"])
     assert all("close_r_at" in t for t in rep["trades"])
     assert sum(1 for t in rep["trades"] if t["taken"]) == rep["baseline"]["portfolio"]["taken"] == 2
@@ -210,10 +213,10 @@ def test_the_report_echoes_the_cap_the_sim_actually_used(monkeypatch):
     monkeypatch.setattr(config, "VIVEK_BOT_MAX_OPEN_TOTAL", 0)
     monkeypatch.setattr(config, "VIVEK_BOT_MAX_POSITIONS", 17)
     monkeypatch.setattr(parity, "fx_rates", lambda: {})
-    rep = parity.build_parity_report([], {}, {}, {})
+    rep = parity.build_parity_report([], {}, {}, {}, book=_book([]))
     assert rep["baseline"]["rules"]["max_open_total"] == 17
     monkeypatch.setattr(config, "VIVEK_BOT_MAX_OPEN_TOTAL", 60)
-    rep = parity.build_parity_report([], {}, {}, {})
+    rep = parity.build_parity_report([], {}, {}, {}, book=_book([]))
     assert rep["baseline"]["rules"]["max_open_total"] == 60
 
 
