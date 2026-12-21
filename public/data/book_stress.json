@@ -1,35 +1,35 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-20T01:07:02+00:00",
- "book_updated_at": "2026-12-20T00:25:53+00:00",
+ "generated_at": "2026-12-21T01:21:54+00:00",
+ "book_updated_at": "2026-12-21T01:18:49+00:00",
  "n_long": 60,
  "n_short_untouched": 0,
  "n_skipped_unpriced": 0,
- "base_unreal_r": 4.74,
+ "base_unreal_r": 6.75,
  "shocks": [
   {
    "shock_pct": 3.0,
    "stopped": 3,
-   "unreal_r": -7.82,
-   "given_back_r": 12.56
+   "unreal_r": -5.87,
+   "given_back_r": 12.62
   },
   {
    "shock_pct": 5.0,
-   "stopped": 12,
-   "unreal_r": -15.14,
-   "given_back_r": 19.89
+   "stopped": 10,
+   "unreal_r": -13.42,
+   "given_back_r": 20.18
   },
   {
    "shock_pct": 8.0,
-   "stopped": 19,
-   "unreal_r": -23.27,
-   "given_back_r": 28.02
+   "stopped": 18,
+   "unreal_r": -21.86,
+   "given_back_r": 28.62
   },
   {
    "shock_pct": 10.0,
-   "stopped": 24,
-   "unreal_r": -27.71,
-   "given_back_r": 32.45
+   "stopped": 23,
+   "unreal_r": -26.58,
+   "given_back_r": 33.33
   }
  ],
  "method": "uniform beta-1 shock on every long's last_mark vs its real stop; a stopped position realises its stop's R; R on the open remainder (1 - booked_pct) like unreal_r; no correlations, no betas - the honest floor of sophistication"
