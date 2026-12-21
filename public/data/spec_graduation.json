@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated_at": "2026-12-21T01:49:06+11:00",
+ "updated_at": "2026-12-22T05:12:25+11:00",
  "markets": {
   "asx": {
    "seen": {
@@ -146,7 +146,7 @@
      "first_seen": "2026-08-03",
      "price": 0.004,
      "name": "Zimi Limited",
-     "last_seen": "2026-12-21"
+     "last_seen": "2026-12-22"
     },
     "BTC": {
      "first_seen": "2026-08-03",
@@ -1400,7 +1400,7 @@
      "first_seen": "2026-09-08",
      "price": 0.058,
      "name": "Immuron Limited",
-     "last_seen": "2026-12-21"
+     "last_seen": "2026-12-22"
     },
     "A8G": {
      "first_seen": "2026-09-08",
@@ -2168,7 +2168,7 @@
      "first_seen": "2026-11-08",
      "price": 0.22,
      "name": "Pacific Edge Limited",
-     "last_seen": "2026-12-21"
+     "last_seen": "2026-12-22"
     },
     "CCR": {
      "first_seen": "2026-11-08",
@@ -2384,7 +2384,7 @@
      "first_seen": "2026-12-03",
      "price": 0.066,
      "name": "Touch Ventures Limited",
-     "last_seen": "2026-12-05"
+     "last_seen": "2026-12-22"
     },
     "SYR": {
      "first_seen": "2026-12-03",
@@ -2540,7 +2540,7 @@
      "first_seen": "2026-12-13",
      "price": 0.068,
      "name": "Enova Mining Limited",
-     "last_seen": "2026-12-21"
+     "last_seen": "2026-12-22"
     },
     "RRR": {
      "first_seen": "2026-12-13",
@@ -2590,12 +2590,6 @@
      "name": "Swift Tv Ltd",
      "last_seen": "2026-12-21"
     },
-    "EL8": {
-     "first_seen": "2026-12-19",
-     "price": 0.30000001,
-     "name": "Elevate Uranium Ltd",
-     "last_seen": "2026-12-21"
-    },
     "RDM": {
      "first_seen": "2026-12-19",
      "price": 0.15000001,
@@ -2606,7 +2600,7 @@
      "first_seen": "2026-12-19",
      "price": 0.025,
      "name": "Greenvale Energy Ltd",
-     "last_seen": "2026-12-21"
+     "last_seen": "2026-12-22"
     },
     "MOH": {
      "first_seen": "2026-12-19",
@@ -2624,7 +2618,7 @@
      "first_seen": "2026-12-19",
      "price": 0.105,
      "name": "Orpheus Uranium Limited",
-     "last_seen": "2026-12-21"
+     "last_seen": "2026-12-22"
     },
     "RAU": {
      "first_seen": "2026-12-19",
@@ -2636,13 +2630,25 @@
      "first_seen": "2026-12-19",
      "price": 0.016,
      "name": "European Resources Limited",
-     "last_seen": "2026-12-21"
+     "last_seen": "2026-12-22"
     },
     "NYM": {
      "first_seen": "2026-12-19",
      "price": 0.053,
      "name": "Narryer Metals Limited",
-     "last_seen": "2026-12-21"
+     "last_seen": "2026-12-22"
+    },
+    "RON": {
+     "first_seen": "2026-12-22",
+     "price": 0.205,
+     "name": "Ronin Resources Ltd",
+     "last_seen": "2026-12-22"
+    },
+    "AEU": {
+     "first_seen": "2026-12-22",
+     "price": 0.49000001,
+     "name": "Atomic Eagle Ltd",
+     "last_seen": "2026-12-22"
     }
    },
    "graduates": [
@@ -3345,9 +3351,19 @@
      "vivek_price": 0.07,
      "grade": "WATCH",
      "days": 8
+    },
+    {
+     "symbol": "EL8",
+     "name": "Elevate Uranium Ltd",
+     "first_seen": "2026-12-19",
+     "spec_price": 0.30000001,
+     "graduated": "2026-12-21",
+     "vivek_price": 0.285,
+     "grade": "A",
+     "days": 2
     }
    ],
-   "graduated_total": 70
+   "graduated_total": 71
   },
   "nasdaq": {
    "seen": {},
