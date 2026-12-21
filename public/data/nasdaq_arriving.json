@@ -1,11 +1,25 @@
 {
   "schema_version": 1,
   "market": "nasdaq",
-  "generated_at": "2026-12-21T15:13:45-05:00",
+  "generated_at": "2026-12-21T16:14:04-05:00",
   "rule": {
     "floor": 1000000,
     "min_rvol": 3.0,
     "note": "today's turnover alone >= floor AND today's volume >= min_rvol x own 20d avg; report-only, never traded"
   },
-  "results": []
+  "results": [
+    {
+      "symbol": "AGNCM",
+      "name": "AGNC Investment Corp. - Depositary Shares rep 6.875% Series D Fixed-to-Floating Cumulative Redeemable Preferred Stock",
+      "sector": "",
+      "dir": "SHORT",
+      "price": 23.95000076,
+      "turnover_avg20": 756810,
+      "turnover_today": 2312468,
+      "rvol": 3.0,
+      "adv_usd": 756810.02,
+      "fund": false,
+      "is_product": true
+    }
+  ]
 }
