@@ -171,7 +171,7 @@ _NUMBER_RE = re.compile(r"\s*-?\d[\d.,]*")
 def reason_key(reason: str) -> str:
     """The gate a skip reason names, with the name's own numbers stripped:
     'price 0.0060 below the asx floor 0.0200' -> 'price below the asx floor',
-    'stale frame (3 sessions old)' -> 'stale frame'.
+    'stale frame (4 days old)' -> 'stale frame'.
 
     The screen's summary and the replay's gated count both tally on this. Keyed
     on the full reason, every sub-floor price and turnover was its own bucket

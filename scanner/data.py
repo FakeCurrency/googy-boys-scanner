@@ -110,6 +110,37 @@ def _frame_age_days(df: pd.DataFrame, tz: str | None = None) -> int:
         return 0
 
 
+def bar_is_forming(last_idx, now: dt.datetime, tz: str,
+                   final_hm: tuple[int, int] | None) -> bool:
+    """Is a daily bar dated `last_idx` still forming at `now`? One rule for the
+    report-only lenses (Momentum, Ignition, Specs); each passes its market's
+    zone and the local (hour, minute) its bar is final, or None when the bar
+    forms all day (crypto, whose bar rolls at 00:00 UTC).
+
+    A bar dated after the local date is forming by definition: the day rolled
+    over while the download ran, or the source serves tomorrow's candle.
+    """
+    try:
+        last = pd.Timestamp(last_idx).date()
+    except Exception:
+        return False
+    local = now.astimezone(ZoneInfo(tz))
+    if last != local.date():
+        return last > local.date()
+    return final_hm is None or (local.hour, local.minute) < final_hm
+
+
+def completed_bars(df: pd.DataFrame, now: dt.datetime, tz: str,
+                   final_hm: tuple[int, int] | None) -> pd.DataFrame:
+    """`df` without its forming bars: the last one, or the last two when the
+    source also served a bar dated tomorrow (Coinbase, 25 Nov to 14 Dec 2026).
+    Dropping only one left today's half-day bar screened as a finished one."""
+    n = len(df)
+    while n and bar_is_forming(df.index[n - 1], now, tz, final_hm):
+        n -= 1
+    return df if n == len(df) else df.iloc[:n]
+
+
 def merge_with_cache(market_key: str, fresh: dict[str, pd.DataFrame],
                      tickers: list[str],
                      refused=(), rejected_venues: dict | None = None

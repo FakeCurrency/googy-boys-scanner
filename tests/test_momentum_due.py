@@ -64,9 +64,9 @@ INCIDENT = {
     ("2026-09-26T12:00:00Z", "asx", "2026-09-25T06:40:00Z"),
     ("2026-09-28T03:00:00Z", "asx", "2026-09-25T06:40:00Z"),
     ("2026-09-27T12:00:00Z", "nasdaq", "2026-09-25T20:30:00Z"),
-    # crypto every day at 00:30Z, weekends included
-    ("2026-09-26T00:29:00Z", "crypto", "2026-09-25T00:30:00Z"),
-    ("2026-09-26T00:30:00Z", "crypto", "2026-09-26T00:30:00Z"),
+    # crypto every day at 08:00Z, weekends included
+    ("2026-09-26T07:59:00Z", "crypto", "2026-09-25T08:00:00Z"),
+    ("2026-09-26T08:00:00Z", "crypto", "2026-09-26T08:00:00Z"),
 ])
 def test_due_point(now, market, expected):
     assert due.due_point(market, Z(now)) == Z(expected)
@@ -81,7 +81,19 @@ def test_the_sessions_are_read_from_scanner_config_not_restated():
     assert "scfg.VIVEK_JOURNAL_SESSION" in src
     assert "scfg.MARKETS[market].timezone" in src
     assert "mcfg.BAR_FINAL[market]" in src
-    assert mcfg.CRYPTO_DUE_UTC == (0, 30)
+    assert mcfg.CRYPTO_DUE_UTC == (8, 0)
+
+
+def test_a_crypto_file_from_before_yahoo_had_the_closed_day_is_due_again():
+    """2026-12-21: the 00:44Z run could read no further than the 19 Dec bar, as
+    Yahoo served the day that closed at 00:00 only hours later, and the gate then
+    called that file fresh until midnight. Every day, for 65 runs of 68."""
+    early = Z("2026-12-21T00:44:00Z")
+    assert due.pick({"asx": Z("2026-12-21T06:20:00Z"), "nasdaq": Z("2026-12-18T21:49:00Z"),
+                     "crypto": early}, Z("2026-12-21T08:15:30Z"))[0] == "crypto"
+    on_time = Z("2026-12-21T08:18:00Z")
+    assert not due.status("crypto", on_time, Z("2026-12-22T07:59:00Z"))[0]
+    assert due.status("crypto", on_time, Z("2026-12-22T08:00:00Z"))[0]
 
 
 def test_a_stock_market_is_due_at_its_bar_final_the_one_table_the_repo_keeps():
@@ -158,9 +170,14 @@ def test_the_2026_09_23_incident_replayed_on_the_piggyback_ladder():
     before the close ASX owes."""
     assert due.pick(INCIDENT, Z("2026-09-23T06:15:30Z"))[0] is None
     assert due.pick(INCIDENT, Z("2026-09-23T06:45:30Z"))[0] == "asx"
-    # once ASX publishes, the rest of the ladder finds nothing due
+    # once ASX publishes, the ladder finds nothing due until crypto's 08:00Z...
     after = dict(INCIDENT, asx=Z("2026-09-23T06:52:00Z"))
-    for hhmm in ("07:15", "07:45", "08:15", "10:45"):
+    for hhmm in ("07:15", "07:45"):
+        assert due.pick(after, Z(f"2026-09-23T{hhmm}:30Z"))[0] is None
+    assert due.pick(after, Z("2026-09-23T08:15:30Z"))[0] == "crypto"
+    # ...and nothing again once that has published too
+    after["crypto"] = Z("2026-09-23T08:20:00Z")
+    for hhmm in ("08:45", "10:45"):
         assert due.pick(after, Z(f"2026-09-23T{hhmm}:30Z"))[0] is None
 
 

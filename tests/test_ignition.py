@@ -1311,6 +1311,8 @@ def test_stats_edge_cases():
               for i in range(1, 4)]
     s = BT.stats(losers)
     assert s["pf"] == 0.0 and s["top5_share_pct"] is None and s["exp_r_ex_top5"] is None
+    assert any(line.endswith("top5=n/a ex-top5=n/a maxDD=-3.0R")
+               for line in BT.summary_lines({"primary": s}))
     assert s["max_dd_r"] == -3.0 and s["win_pct"] == 0.0
     winners = [{"net_r": 1.0, "exit_date": "2024-01-01", "bars": 1}]
     w = BT.stats(winners)
@@ -1561,6 +1563,16 @@ def test_split_forming_for_crypto_is_the_UTC_date():
     assert forming is not None and len(done) == T
 
 
+def test_a_bar_dated_tomorrow_leaves_today_as_the_forming_bar():
+    """Coinbase served one for up to 20 coins (25 Nov to 14 Dec 2026), and the
+    day still in progress was screened as a finished bar."""
+    df = redate(fx("base").iloc[:T + 1], "2026-12-14")
+    done, forming = RUN.split_forming(df, MARKET, dt.datetime(2026, 12, 13, 9, 18,
+                                                              tzinfo=dt.timezone.utc))
+    assert _date(done.index[-1]) == "2026-12-12" and len(done) == T - 1
+    assert [_date(i) for i in forming.index] == ["2026-12-13"]
+
+
 def test_bar_is_forming_for_a_stock_session_ends_at_its_close():
     syd = ZoneInfo("Australia/Sydney")
     d = pd.Timestamp("2026-09-28")
@@ -1603,6 +1615,10 @@ def test_screen_market_with_injected_frames():
     assert pl["last_closed_bar"] == _date(frames["IGN-USD"].index[-1])
     text = output.dumps(pl)
     assert "NaN" not in text and json.loads(text)["results"][0]["state"] == "IGNITING"
+    # a day nothing is listed still says which bar it read
+    pl = RUN.screen_market(MARKET, frames={"NIL-USD": frames["NIL-USD"]}, rows=rows, now=now)
+    assert pl["results"] == []
+    assert pl["last_closed_bar"] == _date(frames["NIL-USD"].index[-1])
 
 
 def test_screen_market_isolates_a_symbol_that_throws(monkeypatch):
@@ -1768,7 +1784,11 @@ def test_bar_freshness_says_when_the_data_is_a_day_behind():
     # skip, not a coin "a day behind": it stays in the distribution only.
     frames["D-USD"] = f("2022-01-17")
     b = RUN.bar_freshness(frames, forming, MARKET, now)
-    assert b["lagging"] == 2 and b["completed_dist"]["2022-01-17"] == 1
+    assert b == {"completed_last": "2026-09-27", "raw_last": "2026-09-28",
+                 "expected_completed": "2026-09-27", "lagging": 2, "screened": 3,
+                 "completed_dist": {"2026-09-27": 1, "2026-09-26": 2, "2022-01-17": 1},
+                 "raw_dist": {"2026-09-28": 1, "2026-09-27": 1, "2026-09-26": 1,
+                              "2022-01-17": 1}}
 
 
 def test_the_screen_payload_carries_the_freshness_block():

@@ -482,11 +482,9 @@ def _forward(trades: List[dict], start: str) -> List[dict]:
     return [t for t in trades if not t.get("skipped") and _period_date(t) >= start]
 
 
-def _by_split(trades: List[dict], *, boot: int, seed: int) -> dict:
+def _by_split(trades: List[dict], registered: str, *, boot: int, seed: int) -> dict:
     out = _group(trades, _split_key, boot=boot, seed=seed)
-    fwd = [t for t in trades if not t.get("skipped")
-           and _period_date(t) >= E.mkt(t.get("_mkt") or "crypto", "IGNITION_BT_REGISTERED_DATE")]
-    out["forward"] = stats(fwd, boot=boot, seed=seed)
+    out["forward"] = stats(_forward(trades, registered), boot=boot, seed=seed)
     return out
 
 
@@ -633,10 +631,10 @@ def backtest(frames: Dict[str, pd.DataFrame], market: str, *,
     norv = scored(run_all(prepared, p.replace(require_rvol=False)))
     baselines = {
         "random_timing": {**stats(rand, boot=boot, seed=seed),
-                          "by_split": _by_split(rand, boot=0, seed=seed)},
+                          "by_split": _by_split(rand, registered, boot=0, seed=seed)},
         "random_timing_any": stats(rand_any, boot=boot, seed=seed),
         "breakout_only": {**stats(brk, boot=boot, seed=seed),
-                          "by_split": _by_split(brk, boot=0, seed=seed)},
+                          "by_split": _by_split(brk, registered, boot=0, seed=seed)},
         "no_rvol": stats(norv, boot=boot, seed=seed),
     }
     vs = {
@@ -697,7 +695,7 @@ def backtest(frames: Dict[str, pd.DataFrame], market: str, *,
             "design_cases_excluded": design,
             "design_trades_excluded": sum(1 for t in primary_all
                                           if not t.get("skipped") and is_design_case(t)),
-            "baseline_rule": ("random_timing: per real trade, %d draws on the same coin within "
+            "baseline_rule": ("random_timing: per real trade, %d draws on the same name within "
                               "+/-%d bars of its trigger, from bars where every rule input exists "
                               "and both turnover floors pass; same risk %%, same 9-SMA trail, "
                               "same costs. random_timing_any: the same, from the whole eligible "
@@ -708,7 +706,7 @@ def backtest(frames: Dict[str, pd.DataFrame], market: str, *,
         "caveats": _caveats(market, data_note, design),
         "primary": {
             **stats(primary, boot=boot, seed=seed),
-            "by_split": _by_split(primary, boot=boot, seed=seed),
+            "by_split": _by_split(primary, registered, boot=boot, seed=seed),
             "by_year": _group(primary, lambda t: t["entry_date"][:4]),
             **({"by_btc_regime": _group(primary, lambda t: {True: "btc_above_200",
                                                             False: "btc_below_200"}.get(
@@ -820,6 +818,10 @@ def _brief(s: Optional[dict]) -> str:
             f"PF={_fmt_pf(s)} win={s.get('win_pct')}%{ci}{op}")
 
 
+def _or_na(v, unit: str) -> str:
+    return "n/a" if v is None else f"{v}{unit}"
+
+
 def _vs(v: Optional[dict]) -> str:
     if not v or "diff_r" not in v:
         return "too few trades to compare"
@@ -839,8 +841,8 @@ def summary_lines(payload: dict) -> List[str]:
         f"{'coins' if payload.get('market') == 'crypto' else 'symbols'}, {payload.get('date_range')}",
         f"scored: realised trades only; design cases excluded "
         f"{sc.get('design_cases_excluded')} ({sc.get('design_trades_excluded')} trade(s))",
-        f"primary (pre-registered): {_brief(P)} top5={P.get('top5_share_pct')}% "
-        f"ex-top5={P.get('exp_r_ex_top5')}R maxDD={P.get('max_dd_r')}R",
+        f"primary (pre-registered): {_brief(P)} top5={_or_na(P.get('top5_share_pct'), '%')} "
+        f"ex-top5={_or_na(P.get('exp_r_ex_top5'), 'R')} maxDD={_or_na(P.get('max_dd_r'), 'R')}",
         f"  in-sample: {_brief(sp.get('in_sample'))}",
         f"  out-of-sample: {_brief(sp.get('out_of_sample'))}",
         f"  forward (from {(payload.get('pre_registered') or {}).get('registered')}): "

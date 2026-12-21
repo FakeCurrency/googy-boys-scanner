@@ -10,6 +10,9 @@ under SPEC_MIN_COVERAGE of its universe writes nothing and the CLI exits 3.
 REFINE200 #180: a frame past SPEC_MAX_DATA_AGE_DAYS is not screened, and a
 last bar still forming (before the market's bar-final) is dropped.
 
+And what it says of what it does publish: a name Yahoo dropped is screened off
+its last good bars and marked with their date, and a volume spike is dated.
+
 Offline: `scan_market` takes frames, items and the clock injected.
 
 The nightly's PhaseMap step downloads the same names minutes earlier and leaves
@@ -23,6 +26,7 @@ import argparse
 import datetime as dt
 import json
 import pickle
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -38,6 +42,25 @@ def _frame(n=300, end=None, close=0.2):
     c = np.full(n, close)
     return pd.DataFrame({"Open": c, "High": c * 1.01, "Low": c * 0.99, "Close": c,
                          "Volume": np.full(n, 1e6)}, index=idx)
+
+
+def _breakout(end, spike_ago=0, n=320):
+    """A fallen, flat, then rising sub-$0.50 name that passes every Specs gate,
+    its 9x volume day `spike_ago` bars before the last."""
+    c = np.concatenate([np.linspace(0.40, 0.12, 100), np.full(n - 105, 0.12),
+                        np.linspace(0.125, 0.14, 5)])
+    v = np.full(n, 1e6)
+    v[-1 - spike_ago] = 9e6
+    return pd.DataFrame({"Open": c, "High": c * 1.01, "Low": c * 0.99, "Close": c, "Volume": v},
+                        index=pd.bdate_range(end=end, periods=n))
+
+
+def _night(monkeypatch, frames, items, bar):
+    """The nightly as it runs at 05:05 Sydney the morning after `bar`."""
+    now = dt.datetime.fromisoformat(f"{bar}T18:05:00+00:00")
+    monkeypatch.setattr(SR.data, "_frame_age_days", lambda df, tz=None: (
+        now.astimezone(ZoneInfo(tz or "UTC")).date() - df.index[-1].date()).days)
+    return SR.scan_market("asx", frames=frames, items=items, now=now)
 
 
 def _items(n):
@@ -131,6 +154,85 @@ def test_the_forming_bar_is_dropped_before_screening(monkeypatch, out):
     p = SR.scan_market("nasdaq", frames=frames, items=items, now=now)
     assert seen == {"AAA": "2026-10-12"}
     assert p["forming_dropped"] == 1
+
+
+def test_a_bar_dated_tomorrow_does_not_hide_todays_forming_one(monkeypatch, out):
+    """Only ONE trailing bar used to be dropped, so a source that also served
+    tomorrow's candle left today's half-day bar screened as a finished one."""
+    seen = {}
+    monkeypatch.setattr(SR, "build_row", lambda sym, info, df, cur: seen.update(
+        {sym: str(df["Date"].iloc[-1])[:10]}))
+    monkeypatch.setattr(SR.data, "_frame_age_days", lambda df, tz=None: 0)
+    p = SR.scan_market("asx", frames={"S0.AX": _frame(end="2026-10-14")}, items=_items(1),
+                       now=dt.datetime.fromisoformat("2026-10-13T03:00:00+00:00"))   # 14:00 AEDT
+    assert seen == {"S0": "2026-10-12"}
+    assert p["forming_dropped"] == 1, "one name, counted once"
+
+
+# ---------------------------------------------------------------------------
+# a name Yahoo dropped tonight (21 Dec 2026: 1,184 of 2,064 names came back, and
+# the list fell from 20 names to 12)
+# ---------------------------------------------------------------------------
+
+def test_a_dropped_name_is_screened_off_its_last_good_bars_and_says_so(monkeypatch, out):
+    tmp, _ = out
+    items = _items(4)
+    _night(monkeypatch, {it["yf"]: _breakout("2026-12-18") for it in items}, items, "2026-12-18")
+    p = _night(monkeypatch, {it["yf"]: _breakout("2026-12-21") for it in items[:2]}, items, "2026-12-21")
+    rows = {r["symbol"]: r for r in p["results"]}
+    assert set(rows) == {"S0", "S1", "S2", "S3"}
+    assert (p["downloaded"], p["cached"], p["last_closed_bar"]) == (2, 2, "2026-12-21")
+    assert rows["S0"]["last_bar"] == "2026-12-21" and rows["S3"]["last_bar"] == "2026-12-18"
+    assert rows["S3"]["chips"][0] == "AS OF 18 DEC"
+    assert not any("AS OF" in c for c in rows["S0"]["chips"])
+    chart = json.loads((tmp / "spec_charts" / "asx" / "S3.json").read_text(encoding="utf-8"))
+    assert chart["candles"][-1]["t"] == "2026-12-18"
+
+
+def test_an_old_price_is_marked_even_when_every_listed_row_is_old(monkeypatch, out):
+    """The list's newest bar is read off every name, not off the listed rows."""
+    items = _items(4)
+    _night(monkeypatch, {it["yf"]: _breakout("2026-12-18") for it in items}, items, "2026-12-18")
+    p = _night(monkeypatch, {it["yf"]: _frame(end="2026-12-21") for it in items[:2]}, items, "2026-12-21")
+    assert p["last_closed_bar"] == "2026-12-21"
+    assert [(r["symbol"], r["chips"][0]) for r in p["results"]] == [
+        ("S2", "AS OF 18 DEC"), ("S3", "AS OF 18 DEC")]
+
+
+def test_last_good_bars_past_the_age_ceiling_are_not_screened(monkeypatch, out):
+    """Six days on (17 Dec read on the 23rd) is one past SPEC_MAX_DATA_AGE_DAYS."""
+    items = _items(4)
+    _night(monkeypatch, {it["yf"]: _breakout("2026-12-17") for it in items}, items, "2026-12-17")
+    p = _night(monkeypatch, {it["yf"]: _breakout("2026-12-22") for it in items[:2]}, items, "2026-12-22")
+    assert {r["symbol"] for r in p["results"]} == {"S0", "S1"}
+    assert (p["cached"], p["stale_frames"]) == (0, 2)
+
+
+def test_the_last_good_bars_do_not_count_toward_the_coverage_floor(monkeypatch, out):
+    tmp, _ = out
+    items = _items(4)
+    _night(monkeypatch, {it["yf"]: _breakout("2026-12-18") for it in items}, items, "2026-12-18")
+    before = (tmp / "asx_spec.json").read_bytes()
+    assert _night(monkeypatch, {"S0.AX": _breakout("2026-12-21")}, items, "2026-12-21") is None
+    assert (tmp / "asx_spec.json").read_bytes() == before
+
+
+@pytest.mark.parametrize("spike_ago,day,words", [(0, "2026-12-21", "21 Dec"), (3, "2026-12-16", "16 Dec")])
+def test_the_volume_spike_is_dated_not_called_just_fired(monkeypatch, out, spike_ago, day, words):
+    """PEB, 21 Dec: "just fired ... volume hit 9.0x" of a spike three sessions
+    old, on a day it traded less than normal."""
+    p = _night(monkeypatch, {"S0.AX": _breakout("2026-12-21", spike_ago)}, _items(1), "2026-12-21")
+    (row,) = p["results"]
+    assert row["spike_date"] == day
+    assert f"its 20-day average on {words}." in row["analysis"]
+    assert "just fired" not in row["analysis"]
+
+
+def test_two_equal_volume_spikes_are_dated_by_the_newer(monkeypatch, out):
+    frame = _breakout("2026-12-21", spike_ago=3)
+    frame.iloc[-2, frame.columns.get_loc("Volume")] = 9e6
+    p = _night(monkeypatch, {"S0.AX": frame}, _items(1), "2026-12-21")
+    assert [r["spike_date"] for r in p["results"]] == ["2026-12-18"]
 
 
 # -- the bars PhaseMap downloaded minutes earlier ------------------------------

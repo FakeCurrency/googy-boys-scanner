@@ -45,8 +45,8 @@
   const RULE_PILLS = ["a", "b"];
   // A stock market publishes once per weekday after its close; past this many
   // WEEKDAY hours since the last run it has missed a close. Crypto publishes
-  // daily: past this many calendar hours it has missed a day (its Sunday and
-  // Monday runs land a few hours late, so a day plus that slack).
+  // daily: past this many calendar hours it has missed a day (its Saturday and
+  // Sunday runs can land hours late, so a day plus that slack).
   const STALE_WEEKDAY_H = 30;
   const STALE_CRYPTO_H = 30;
   const BAR_24_7 = ["crypto"];
@@ -319,7 +319,8 @@
       ...(cov.line ? [cov.line] : []),
       // grouped like the "1,849 of 2,061 downloaded" beside them
       `${s.scanned == null ? "?" : grp(s.scanned)} scanned`,
-      `${s.skipped_gates == null ? "?" : grp(s.skipped_gates)} gated`,
+      `${s.skipped_gates == null ? "?" : grp(s.skipped_gates)} gated` +
+        (s.stale_frames ? ` (${grp(s.stale_frames)} for an old price)` : ""),
     ];
     if (cover) { cover.textContent = cov.note; cover.hidden = !cov.note; }
     if (s.errors) bits.push(`${s.errors} errored`);
@@ -420,8 +421,8 @@
     const fileDay = String((state.data && state.data.last_closed_bar) || "").slice(0, 10);
     if (lastDay && fileDay && lastDay < fileDay) {
       chips.push(chip(`as of ${lastDay}`, "mo-chip-warn",
-        `Screened on its ${lastDay} bar: its source had not served the ${fileDay} ` +
-        "close when this ran, so this signal is a session older than the rest."));
+        `Screened on its ${lastDay} bar, the newest its source had when this ` +
+        `ran. The scan runs to ${fileDay}.`));
     }
     const ne = noEdgeOf((state.bt || {})[state.market], state.data && state.data.mode, dir, state.market);
     if (ne) chips.push(chip(ne.label, "mo-chip-noedge", ne.tip));

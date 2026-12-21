@@ -64,8 +64,8 @@ LIQUIDITY_LOOKBACK = 20        # bars used for the average-turnover liquidity te
 
 
 # ---------------------------------------------------------------------------
-# Entry / stop / target levels (Specs' compute_levels / detail; ATR_PERIOD and
-# SUPERTREND_MULT also drive the legacy swing journal's trailing stop)
+# Entry / stop / target levels (Specs' compute_levels). ATR_PERIOD and
+# SUPERTREND_MULT serve only the legacy swing journal's trailing stop.
 # ---------------------------------------------------------------------------
 STOP_BUFFER = 0.01            # place stop 1% below the swing low
 RESIST_LOOKBACK = 120         # bars to search for the nearest resistance above
@@ -121,8 +121,7 @@ SPEC_OFF_HIGH = 0.40          # mandatory base: >=40% below the 1-year high (roo
 SPEC_BASE_HIGH_LOOKBACK = 252 # window for the "1-year high"
 SPEC_BELOW200_LOOKBACK = 60   # recently traded below the 200 SMA => beaten down
 SPEC_BREAKOUT_BASE = (40, 3)  # base = highs from bar -40 to -3; breakout = close above it
-SPEC_NEWHIGH_LONG = 63        # bonus if it's also a fresh ~3-month high
-SPEC_CROSS_LOOKBACK = 12      # fresh 9-over-26 cross within this many bars (bonus)
+SPEC_NEWHIGH_LONG = 63        # bonus if it's also at or above its previous ~3-month high
 SPEC_SLOPE_BARS = 5           # bars used to judge the 9-SMA is curling up
 SPEC_RSI_PERIOD = 14
 SPEC_RSI_MA = 14              # SMA of RSI (the yellow RSI line on the charts)
@@ -148,7 +147,9 @@ SPEC_MAX_DATA_AGE_DAYS = 5
 # its LAST GOOD file (exit 3) instead of publishing a partial list over it:
 # on a Yahoo blackout the nightly wrote `"results": []` and deleted every spec
 # chart, so the page said "the gates are strict" when the truth was "we could
-# not look". A normal night covers 90-100%.
+# not look". The ASX download ran from 10% to 90% over 66 nights to 22 Dec 2026
+# and was under this floor on 31 of them. Over it, the names a night lacks are
+# filled from the last-good frame cache, which does not count toward the floor.
 SPEC_MIN_COVERAGE = 0.5
 # PhaseMap's nightly and weekly jobs download the stock lists once and leave the
 # bars for Specs in the job's temp folder. Bars older than this many hours are
@@ -2074,10 +2075,10 @@ MORNING_PLAYS_SLOT_GATE = {
 # (ASX 16:40 Sydney, NASDAQ 16:30 New York). Crypto has no entry: its bar is
 # final at 00:00 UTC and ignition.yml gates on the UTC date instead.
 IGNITION_BAR_FINAL = dict(BAR_FINAL)
-# The same table under a lens-neutral name, for readers that are fenced off
-# the Ignition lens's own tokens (tests/test_ignition_fences.py): the MOMENTUM
-# due gate and forming-bar drop and the Specs nightly's forming-bar drop
-# (REFINE200 #133/#173/#180). It is BAR_FINAL -- one table, never retyped.
+# The same table under a lens-neutral name, for a reader that is fenced off the
+# Ignition lens's own tokens (tests/test_ignition_fences.py): the MOMENTUM due
+# gate and forming-bar drop (REFINE200 #133/#173). It is BAR_FINAL -- one table,
+# never retyped.
 DAILY_BAR_FINAL = BAR_FINAL
 # The IGNITION markets whose screen calls today's stock bar FORMING until its
 # IGNITION_BAR_FINAL above, not until the VIVEK_JOURNAL_SESSION close: the

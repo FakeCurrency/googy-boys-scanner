@@ -39,7 +39,7 @@ Use a subagent for the run listing when the window is long; the raw listing is l
 - **Late by design:**
   - PhaseMap lands once a day at any hour, most often between 01:30 and 07:45.
   - Ignition ASX's first screen lands about 17:30 to 18:15; Ignition NASDAQ's about 16:35 to 17:30 New York (08:35 to 09:30 Melbourne, from its 21:34 UTC cron; its bar is final at 16:30 New York). GitHub runs both, so either can slip hours.
-  - On Sundays and Mondays crypto Momentum lands 5 to 6 hours late (about 17:00).
+  - On Saturdays and Sundays crypto Momentum, due 19:00, waits for GitHub's own crons and can land hours late.
   - Hundreds of ASX names showing a day-old price intraday is thin trading, not a fault.
 - **Green does not mean fine.**
   - A failed Ops action, a triggered kill switch and a digest still refused at its last rung are all green runs.

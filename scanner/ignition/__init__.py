@@ -21,6 +21,7 @@ property (docs/archive/HANDOFF_2026-09-22.md Part 17.0).
     run.py       CLI: screen a market, or replay it (--backtest)
     backtest.py  the walk-forward replay and its honesty blocks
     thumbs.py    mini-chart arrays for the panel (display only)
+    mcap.py      market caps on the rows (display only)
 """
 
 __all__ = ["RULESET_VERSION"]

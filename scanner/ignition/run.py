@@ -58,47 +58,37 @@ def charts_path(market: str) -> pathlib.Path:
     return OUT_DIR / f"{market}_charts.json"
 
 
-def bar_is_forming(market: str, last_idx, now: dt.datetime) -> bool:
-    """Is the trailing daily bar the current, still-forming session?
+def _bar_final(market: str) -> tuple:
+    """(zone, the local (hour, minute) its daily bar is final; None = forms all
+    day, crypto until UTC midnight).
 
-    Mirrors scan._bar_is_forming (crypto forms until UTC midnight; a stock bar
-    forms until its session close) WITHOUT importing the VIVEK scan module --
-    the lens keeps no edge into the files that decide trades. One departure:
-    a market in config.IGNITION_FORMING_UNTIL_BAR_FINAL (NASDAQ) forms until
-    its IGNITION_BAR_FINAL (16:30 New York), when the free feed's volume is
-    final, not until the 16:00 bell.
+    Mirrors scan._bar_is_forming (a stock bar forms until its session close)
+    WITHOUT importing the VIVEK scan module -- the lens keeps no edge into the
+    files that decide trades. One departure: a market in
+    config.IGNITION_FORMING_UNTIL_BAR_FINAL (NASDAQ) forms until its
+    IGNITION_BAR_FINAL (16:30 New York), when the free feed's volume is final,
+    not until the 16:00 bell.
     """
-    mkt = config.MARKETS.get(market)
-    tz = ZoneInfo(getattr(mkt, "timezone", "UTC") or "UTC")
-    local = now.astimezone(tz)
-    try:
-        last = pd.Timestamp(last_idx).date()
-    except Exception:
-        return False
-    if last < local.date():
-        return False
-    if last > local.date():
-        # A bar dated AFTER the clock: the day rolled over while the download
-        # ran (a run that starts at 23:5x UTC and finishes past midnight gets
-        # the new day's minutes-old bar). It is forming by definition -- the
-        # old `!=` test called it completed and screened a partial bar.
-        return True
+    tz = config.MARKETS[market].timezone
     if market in config.IGNITION_FORMING_UNTIL_BAR_FINAL:
         # The bar-final zone IS the market's (derived from MARKETS, pinned).
-        _tz, hh, mm = config.IGNITION_BAR_FINAL[market]
-        return (local.hour * 60 + local.minute) < (hh * 60 + mm)
+        return tz, config.IGNITION_BAR_FINAL[market][1:]
     sess = config.VIVEK_JOURNAL_SESSION.get(market)
-    if not sess:
-        return True
-    return (local.hour * 60 + local.minute) < (sess[2] * 60 + sess[3])
+    return tz, (sess[2:] if sess else None)
+
+
+def bar_is_forming(market: str, last_idx, now: dt.datetime) -> bool:
+    """Is a daily bar dated `last_idx` still forming at `now`?"""
+    return sdata.bar_is_forming(last_idx, now, *_bar_final(market))
 
 
 def split_forming(frame: pd.DataFrame, market: str, now: dt.datetime):
-    """(completed bars, forming bar or None)."""
+    """(completed bars, the forming bar or None): the first bar after the
+    completed ones, so a bar dated tomorrow behind today's is in neither."""
     df = E.clean(frame)
-    if len(df) and bar_is_forming(market, df.index[-1], now):
-        return df.iloc[:-1], df.iloc[-1:]
-    return df, None
+    done = sdata.completed_bars(df, now, *_bar_final(market))
+    n = len(done)
+    return done, (df.iloc[n:n + 1] if n < len(df) else None)
 
 
 def _age_days(frame: pd.DataFrame, market: str, now: dt.datetime) -> Optional[int]:
@@ -110,12 +100,11 @@ def _age_days(frame: pd.DataFrame, market: str, now: dt.datetime) -> Optional[in
     unreadable frame or zone FAILS CLOSED (a huge age -> skipped), because
     "unknown" must never be read as "fresh".
     """
-    df = E.clean(frame)
-    if not len(df):
+    if not len(frame):
         return None
     try:
         tz = ZoneInfo(getattr(config.MARKETS.get(market), "timezone", "UTC") or "UTC")
-        last = pd.Timestamp(df.index[-1]).date()
+        last = pd.Timestamp(frame.index[-1]).date()
         return max(0, (now.astimezone(tz).date() - last).days)
     except Exception:
         return 10 ** 6
@@ -186,8 +175,10 @@ def bar_freshness(frames: Dict[str, pd.DataFrame], forming: Dict[str, pd.DataFra
     27 Sep row. A lens whose value is catching a break the morning after it
     closes has to say when its data is a day behind, so the payload records
     the distribution of last COMPLETED and last RAW bar dates, the date that
-    should be complete by now, how many screened frames lag it (`lagging` of
-    `screened`), and the page reads them to say so in words.
+    should be complete by now, how many frames fresh enough to screen lag it
+    (`lagging` of `screened`, which still counts the names the screen then
+    skips for a short history), and the page reads them to say so in words.
+    `frames` are split_forming's, already cleaned.
 
     THE EXPECTED BAR. Crypto: yesterday UTC (a 24/7 calendar). A stock
     market: the newest completed bar any SCREENED frame has (REFINE200 #134).
@@ -204,15 +195,19 @@ def bar_freshness(frames: Dict[str, pd.DataFrame], forming: Dict[str, pd.DataFra
         except Exception:
             return None
 
-    completed = [day(E.clean(f)) for f in frames.values() if len(f)]
-    # `lagging` counts only frames the screen will actually READ: one past
-    # IGNITION_MAX_DATA_AGE_DAYS is skipped as a "stale frame" (its own
-    # count), and calling a coin last printed in 2022 "a day behind" was the
-    # page overstating what it screens (re-review, 2026-09-28).
-    screened = [day(E.clean(f)) for f in frames.values() if len(f)
-                and (_age_days(f, market, now) or 0) <= max_age_days(market)]
-    raw = [day(forming[yf]) if yf in forming else day(E.clean(f))
-           for yf, f in frames.items() if len(f)]
+    completed, screened, raw = [], [], []
+    for yf, f in frames.items():
+        if not len(f):
+            continue
+        last = day(f)
+        completed.append(last)
+        # `lagging` counts only frames young enough to read: one past
+        # IGNITION_MAX_DATA_AGE_DAYS is skipped as a "stale frame" (its own
+        # count), and calling a coin last printed in 2022 "a day behind" was the
+        # page overstating what it screens (re-review, 2026-09-28).
+        if _age_days(f, market, now) <= max_age_days(market):
+            screened.append(last)
+        raw.append(day(forming[yf]) if yf in forming else last)
     if not config.VIVEK_JOURNAL_SESSION.get(market):     # 24/7: yesterday is complete
         tz = ZoneInfo(getattr(config.MARKETS.get(market), "timezone", "UTC") or "UTC")
         expected = (now.astimezone(tz).date() - dt.timedelta(days=1)).isoformat()
@@ -230,22 +225,29 @@ def bar_freshness(frames: Dict[str, pd.DataFrame], forming: Dict[str, pd.DataFra
     }
 
 
-def index_regime(frame: Optional[pd.DataFrame], market: str) -> Optional[dict]:
-    """A stock market's benchmark (config.IGNITION_REGIME_INDEX) against its
-    200-SMA -- the same CONTEXT line as btc_regime, generic keys."""
-    idx, label = config.IGNITION_REGIME_INDEX.get(market) or (None, None)
-    if frame is None or not idx:
-        return None
+def _vs_200(frame: Optional[pd.DataFrame]) -> Optional[tuple]:
+    """(close, 200-SMA, above it, % from it, date) at the last bar, or None
+    without 200 bars."""
     b = E.clean(frame)
     if len(b) < 200:
         return None
     sma = float(b["Close"].rolling(200).mean().iloc[-1])
     close = float(b["Close"].iloc[-1])
-    return {"index": idx, "label": label,
-            "close": round(close, 2), "sma200": round(sma, 2),
-            "above_200": bool(close > sma),
-            "vs_200_pct": round((close / sma - 1) * 100, 1),
-            "as_of": pd.Timestamp(b.index[-1]).strftime("%Y-%m-%d")}
+    return (round(close, 2), round(sma, 2), bool(close > sma),
+            round((close / sma - 1) * 100, 1),
+            pd.Timestamp(b.index[-1]).strftime("%Y-%m-%d"))
+
+
+def index_regime(frame: Optional[pd.DataFrame], market: str) -> Optional[dict]:
+    """A stock market's benchmark (config.IGNITION_REGIME_INDEX) against its
+    200-SMA -- the same CONTEXT line as btc_regime, generic keys."""
+    idx, label = config.IGNITION_REGIME_INDEX.get(market) or (None, None)
+    at = _vs_200(frame) if idx else None
+    if at is None:
+        return None
+    close, sma, above, pct, as_of = at
+    return {"index": idx, "label": label, "close": close, "sma200": sma,
+            "above_200": above, "vs_200_pct": pct, "as_of": as_of}
 
 
 def btc_regime(frames: Dict[str, pd.DataFrame]) -> Optional[dict]:
@@ -257,18 +259,12 @@ def btc_regime(frames: Dict[str, pd.DataFrame]) -> Optional[dict]:
     the page states the regime the evidence came from and lets the reader
     weigh it. None when BTC is not in the frames or lacks 200 bars.
     """
-    b = frames.get("BTC-USD")
-    if b is None:
+    at = _vs_200(frames.get("BTC-USD"))
+    if at is None:
         return None
-    b = E.clean(b)
-    if len(b) < 200:
-        return None
-    sma = float(b["Close"].rolling(200).mean().iloc[-1])
-    close = float(b["Close"].iloc[-1])
-    return {"btc_close": round(close, 2), "btc_sma200": round(sma, 2),
-            "btc_above_200": bool(close > sma),
-            "btc_vs_200_pct": round((close / sma - 1) * 100, 1),
-            "as_of": pd.Timestamp(b.index[-1]).strftime("%Y-%m-%d")}
+    close, sma, above, pct, as_of = at
+    return {"btc_close": close, "btc_sma200": sma, "btc_above_200": above,
+            "btc_vs_200_pct": pct, "as_of": as_of}
 
 
 def screen_market(market: str, *, frames: Optional[Dict[str, pd.DataFrame]] = None,
@@ -319,7 +315,7 @@ def screen_market(market: str, *, frames: Optional[Dict[str, pd.DataFrame]] = No
         meta = by_yf.get(yf, {})
         symbol = meta.get("symbol") or yf.split("-")[0]
         try:
-            done = E.clean(frames[yf])
+            done = frames[yf]
             age = _age_days(done, market, now)
             if age is not None and age > max_age_days(market):
                 skipped["stale frame"] = skipped.get("stale frame", 0) + 1
@@ -366,7 +362,7 @@ def screen_market(market: str, *, frames: Optional[Dict[str, pd.DataFrame]] = No
         "generated_at": now.isoformat(timespec="seconds"),
         "ruleset_version": config.IGNITION_RULESET_VERSION,
         "timeframe": "1d",
-        "last_closed_bar": max((r["last_bar"] for r in results), default=None),
+        "last_closed_bar": bars["completed_last"],
         "report_only": True,
         "regime": (btc_regime(frames) if market == "crypto"
                    else index_regime(split_forming(regime, market, now)[0]

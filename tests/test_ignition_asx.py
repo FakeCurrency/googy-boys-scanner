@@ -192,7 +192,7 @@ def test_screen_market_publishes_an_asx_payload_with_the_index_regime():
     df = asx_frame().iloc[:T + 3]
     idx = pd.DataFrame({"Open": 8000.0, "High": 8010.0, "Low": 7990.0,
                         "Close": np.linspace(7000, 8800, 260), "Volume": 0.0},
-                       index=pd.bdate_range("2025-10-01", periods=260))
+                       index=pd.bdate_range(end=df.index[-1], periods=260))
     now = dt.datetime.combine(df.index[-1].date() + dt.timedelta(days=1),
                               dt.time(0, 30), tzinfo=dt.timezone.utc)
     pay = RUN.screen_market("asx", frames={"ZZZ.AX": df},

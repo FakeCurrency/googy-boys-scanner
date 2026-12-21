@@ -363,11 +363,12 @@ NON_OPERATING_SECTORS = frozenset({"not applicable", "not applic", "n/a"})
 # landed exactly on it, downloaded pre-auction bars, and the file then counted
 # as fresh for the day. NASDAQ's 16:30 New York did not move.
 
-# Crypto has no close: its daily bar rolls at 00:00 UTC, and the original cron
-# fired at 00:30. That stays the due instant, seven days a week. The screen
-# drops the bar that opened at 00:00 (run.completed_bars), so a 00:30 run
-# screens through YESTERDAY's completed candle.
-CRYPTO_DUE_UTC: Tuple[int, int] = (0, 30)
+# Crypto has no close: its daily bar rolls at 00:00 UTC, but Yahoo starts
+# serving the day that just closed only between about 07:00 and 08:00. Due at
+# 00:30, as it was until 2026-12-22, the file was a full day behind (65 of 68
+# runs). 08:00, seven days a week; the screen drops the bar that opened at
+# 00:00 (run.completed_bars) and reads through YESTERDAY's candle.
+CRYPTO_DUE_UTC: Tuple[int, int] = (8, 0)
 
 # {market: (timezone, hour, minute)} at which a stock market's daily bar is
 # FINAL in the free feed -- the repo's one table (scanner.config

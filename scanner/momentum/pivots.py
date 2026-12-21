@@ -41,16 +41,17 @@ TWO THINGS ABOUT "STRICT" WORTH KNOWING BEFORE EDITING:
 #   cfg.mode == 2   -> cfg.mode != "A"     (B and C both screen the union; C is
 #                                           a post-filter on the same
 #                                           computation, not a third screen)
+# "KNOWN LIMITS" in a body is section 6.9 of
+# tradingview/scanner-spec/VIVEK_5.0_SCANNER_SPEC.md.
 """
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
-from . import config
 from .ema import _bool_out, _nan_safe, _out, _vals
 
 __all__ = [

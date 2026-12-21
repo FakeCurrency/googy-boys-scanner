@@ -16,14 +16,15 @@ name: Momentum scan
 # leaves no run and nothing to retry. So every wake-up now runs
 # scripts/momentum_due.py against the files AS COMMITTED ON MAIN: a market is
 # due when its generated_at predates the close it owes (the bar-final instant,
-# weekdays: ASX 16:40 Sydney, NASDAQ 16:30 New York; crypto 00:30 UTC daily)
+# weekdays: ASX 16:40 Sydney, NASDAQ 16:30 New York; crypto 08:00 UTC daily)
 # AND its next session has not opened. The
 # newest-due market is screened; if nothing is due the run stops before
 # `pip install`. The DST arithmetic lives in the gate, in each market's own
 # timezone -- never hard-code the offset you happen to be in.
 #
 # THE WAKE-UPS, deliberately redundant because any one of them can be dropped:
-#   * the three original crons, unchanged, plus a backstop every three hours;
+#   * one cron per market after its due instant, plus a backstop every three
+#     hours;
 #   * every completed morning_plays.yml run. Those are dispatched by the
 #     cron-job.org pinger every 30 minutes after each close (06:15-10:45 and
 #     20:15-23:45 UTC, Mon-Fri), i.e. by a scheduler that is NOT GitHub's,
@@ -39,7 +40,7 @@ on:
   schedule:
     - cron: "30 6 * * 1-5"    # after the Sydney bar-final under AEDT; under AEST (16:30) the 06:41 backstop is first
     - cron: "30 21 * * 1-5"   # after the New York close (EST and EDT)
-    - cron: "30 0 * * *"      # just past the UTC day boundary; 7 days
+    - cron: "20 8 * * *"      # crypto, once Yahoo serves the day that closed; 7 days
     - cron: "41 */3 * * *"    # backstop; odd minute, away from the :00 pile-up
   workflow_run:
     workflows: ["Morning plays (Discord)"]
@@ -162,10 +163,11 @@ jobs:
 
           # THREE OUTCOMES, AND THE EXIT CODE IS WHAT TELLS THEM APART.
           #   0  screened and published
-          #   3  deliberately published nothing (download blocked/empty); the
-          #      previous file stands, which is the whole point -- publishing an
-          #      empty results list over it would make the page say "nothing set
-          #      up today" when the truth is "we could not look"
+          #   3  deliberately published nothing (download blocked/empty, or no
+          #      bar fresh enough to screen); the previous file stands, which is
+          #      the whole point -- publishing an empty results list over it
+          #      would make the page say "nothing set up today" when the truth
+          #      is "we could not look"
           #   *  a real failure
           # `|| RC=$?` neutralises the STATUS without appending to the OUTPUT,
           # which is the distinction from the `|| echo` form that caused the
@@ -179,7 +181,7 @@ jobs:
               ;;
             3)
               echo "published=false" >> "$GITHUB_OUTPUT"
-              echo "::warning::momentum $MARKET published nothing - the download came back empty and the previous file was kept. This is a REPORTED DECISION, not a fault; the watchdog for it is the next run."
+              echo "::warning::momentum $MARKET published nothing - no name could be screened (an empty download, or every bar too old, as after a four-day close) and the previous file was kept. This is a REPORTED DECISION, not a fault; the watchdog for it is the next run."
               ;;
             *)
               echo "::error::momentum $MARKET failed with exit $RC"

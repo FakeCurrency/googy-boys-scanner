@@ -9,14 +9,16 @@ another lens's artefact, the bot book, the alert history or the funnel ledger.
 A MARKET WITH NO DATA KEEPS ITS LAST GOOD FILE. This copies `scanner/run.py`:
 publishing `"results": []` OVER the previous good file would make the page say
 "nothing set up today" when the truth is "we could not look" (the defect
-`spec_run.py` had until REFINE200 #179). Here an empty download is a reported decision
--- exit code 3, a `::warning::`-friendly line on stdout, nothing written -- and
-the workflow branches on it instead of failing a must-change gate that is
-correctly unmet.
+`spec_run.py` had until REFINE200 #179). Here an empty download, or one where
+no name can be screened (every bar past MAX_DATA_AGE_DAYS on the Monday of a
+four-day close), is a reported decision -- exit code 3, a `::warning::`-friendly
+line on stdout, nothing written -- and the workflow branches on it instead of
+failing a must-change gate that is correctly unmet.
 
 EXIT CODES, because the workflow needs to tell three outcomes apart:
     0  screened and published
-    3  deliberately published nothing (no data); the previous file stands
+    3  deliberately published nothing (no data, or none fresh enough to
+       screen); the previous file stands
     1  a real failure
 """
 
@@ -27,7 +29,6 @@ import datetime as dt
 import pathlib
 import time
 from typing import Any, Dict, List, Mapping, Optional
-from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -62,7 +63,7 @@ def backtest_path(market: str) -> pathlib.Path:
 
 
 def _frame_age_days(frame: pd.DataFrame, market: str) -> Optional[int]:
-    """Bars-stale, measured in the MARKET's own calendar.
+    """Days since the frame's last bar, in the MARKET's own calendar.
 
     Borrowed from `scanner.data` rather than reimplemented. It is a private
     name, which is impolite, but it is the tested implementation of a bug this
@@ -79,37 +80,27 @@ def _frame_age_days(frame: pd.DataFrame, market: str) -> Optional[int]:
         return None
 
 
+def _bar_final(market: str) -> tuple:
+    """(zone, the local (hour, minute) its daily bar is final) from
+    config.BAR_FINAL: ASX 16:40 Sydney, NASDAQ 16:30 New York, the close plus
+    the delayed feed. Crypto has no entry: its bar rolls at 00:00 UTC, so it
+    forms all day, and a run just after midnight used to publish a minutes-old
+    candle as its `last_closed_bar`."""
+    if market not in config.BAR_FINAL:
+        return "UTC", None
+    zone, hh, mm = config.BAR_FINAL[market]
+    return zone, (hh, mm)
+
+
 def bar_is_forming(market: str, last_idx, now: dt.datetime) -> bool:
     """Is a frame's last daily bar still FORMING at `now`? Spec 5.11: the screen
-    reads closed bars only, and `screen_symbol` says the CALLER drops the rest.
-
-    Read in the market's own calendar. A bar dated after the local date is
-    forming by definition; one dated today is forming until the market's bar is
-    final -- config.BAR_FINAL (ASX 16:40 Sydney, NASDAQ 16:30 New York: the
-    close plus the delayed feed). A market with no entry (crypto, whose daily
-    bar rolls at 00:00 UTC) is forming all day: the 00:30 UTC run used to
-    publish a 30-minute-old candle as its `last_closed_bar`.
-    """
-    meta = config.MARKETS_META.get(market)
-    try:
-        tz = ZoneInfo(getattr(meta, "timezone", "UTC") or "UTC")
-        last = pd.Timestamp(last_idx).date()
-    except Exception:
-        return False
-    local = now.astimezone(tz)
-    if last != local.date():
-        return last > local.date()
-    final = config.BAR_FINAL.get(market)
-    if final is None:
-        return True
-    return (local.hour * 60 + local.minute) < (final[1] * 60 + final[2])
+    reads closed bars only, and `screen_symbol` says the CALLER drops the rest."""
+    return sdata.bar_is_forming(last_idx, now, *_bar_final(market))
 
 
 def completed_bars(frame: pd.DataFrame, market: str, now: dt.datetime) -> pd.DataFrame:
-    """The frame without its forming last bar, if it has one."""
-    if frame is not None and len(frame) and bar_is_forming(market, frame.index[-1], now):
-        return frame.iloc[:-1]
-    return frame
+    """The frame without its forming bars, if it has any."""
+    return sdata.completed_bars(frame, now, *_bar_final(market))
 
 
 def _last_bar(frame: pd.DataFrame) -> Optional[str]:
@@ -129,7 +120,7 @@ def screen_market(market: str, *, cfg=None, limit: int = 0,
     without a network call -- the download is the only part that cannot be
     exercised in CI, so it is the only part left out.
 
-    A downloaded frame loses its FORMING last bar (`completed_bars`) before
+    A downloaded frame loses its FORMING bars (`completed_bars`) before
     anything reads it, and before the frame cache saves it: a cached mid-day
     snapshot, reused the next day when the source drops the ticker, would
     otherwise be screened as a finished bar. Injected frames are taken as
@@ -184,7 +175,7 @@ def screen_market(market: str, *, cfg=None, limit: int = 0,
                 if age is not None and age > config.MAX_DATA_AGE_DAYS:
                     # THE most dangerous silent failure a screener has: a fresh
                     # signal computed off a last bar that is not today's.
-                    reason = f"stale frame ({age} sessions old)"
+                    reason = f"stale frame ({age} days old)"
                     stale += 1
             if reason is not None:
                 key = gates.reason_key(reason)
@@ -205,9 +196,19 @@ def screen_market(market: str, *, cfg=None, limit: int = 0,
             # night is otherwise indistinguishable from one that never sets up.
             errs.record(symbol, exc)
 
+    screened = len(results)
+    errs.report(screened)        # prints its own line
+    if screened == 0 and errs:
+        raise RuntimeError(f"no name could be screened and {len(errs)} threw")
+    if screened == 0:
+        # Frames came back but NONE could be screened: every bar is past the age
+        # ceiling (the Monday of a four-day close, 28 Dec 2026), or the source is
+        # down and the cache has aged out. "Nothing fired" would be false.
+        print(f"momentum: nothing screenable for {market} ({skipped}) - "
+              f"keeping the existing file", flush=True)
+        return None
     hits = gates.select(results, cfg.mode)
     aligned = sum(1 for r in hits if gates.directions_agree(r))
-    screened = len(results)
 
     payload = {
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
@@ -238,7 +239,6 @@ def screen_market(market: str, *, cfg=None, limit: int = 0,
         # A first-class part of the payload, not a log line.
         "errors": errs.sample(),
     }
-    errs.report(screened)        # prints its own line
     return payload
 
 
@@ -262,8 +262,10 @@ def backtest_market(market: str, *, rows: Optional[List[dict]] = None,
         rows = rows[:limit]
     by_yf = {r["yf"]: r for r in rows}
     if frames is None:
-        frames = sdata.download([r["yf"] for r in rows], period=config.BT_PERIOD,
-                                interval=TIMEFRAME)
+        fresh = sdata.download([r["yf"] for r in rows], period=config.BT_PERIOD,
+                               interval=TIMEFRAME)
+        now = dt.datetime.now(dt.timezone.utc)       # after the download, as above
+        frames = {t: completed_bars(f, market, now) for t, f in fresh.items()}
     if not frames:
         print(f"momentum: backtest {market} - no data (download blocked/empty) - "
               f"keeping the existing file", flush=True)

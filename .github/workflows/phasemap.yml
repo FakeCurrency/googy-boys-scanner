@@ -113,6 +113,17 @@ jobs:
           echo "rc_crypto=$RC_CRY" >> "$GITHUB_OUTPUT"
           exit 0
 
+      # Specs' last-good price frames: a name Yahoo throttles out of tonight's
+      # download is screened off its last bars (scanner/spec_run.py). Its OWN
+      # cache namespace, like the momentum and Ignition lenses'.
+      - name: Restore Specs frame cache
+        uses: actions/cache@v5
+        with:
+          path: .cache/frames
+          key: specs-frames-${{ github.run_id }}
+          restore-keys: |
+            specs-frames-
+
       # Specs — the third lens (volume-spike base breakouts, sub-$0.50).
       # Nightly cadence like PhaseMap; ASX + NASDAQ only (no crypto).
       #
