@@ -1,13 +1,26 @@
 {
   "schema_version": 1,
   "market": "asx",
-  "generated_at": "2026-12-21T15:15:53+11:00",
+  "generated_at": "2026-12-21T16:16:07+11:00",
   "rule": {
     "floor": 100000,
     "min_rvol": 3.0,
     "note": "today's turnover alone >= floor AND today's volume >= min_rvol x own 20d avg; report-only, never traded"
   },
   "results": [
+    {
+      "symbol": "JYC",
+      "name": "Joyce Corporation Ltd",
+      "sector": "Consumer Discretionary Distribution & Retail",
+      "dir": "LONG",
+      "price": 5.40999985,
+      "turnover_avg20": 84664,
+      "turnover_today": 518775,
+      "rvol": 6.4,
+      "adv_usd": 84664.69,
+      "fund": false,
+      "is_product": false
+    },
     {
       "symbol": "GLB",
       "name": "Globe International Limited",
@@ -22,43 +35,43 @@
       "is_product": false
     },
     {
-      "symbol": "SFC",
-      "name": "Schaffer Corporation Limited",
-      "sector": "Automobiles & Components",
+      "symbol": "IMB",
+      "name": "Intelligent Monitoring Group Limited",
+      "sector": "Commercial & Professional Services",
       "dir": "LONG",
-      "price": 18.47999954,
-      "turnover_avg20": 36080,
-      "turnover_today": 206440,
-      "rvol": 5.7,
-      "adv_usd": 36080.9,
+      "price": 0.47999999,
+      "turnover_avg20": 44996,
+      "turnover_today": 186008,
+      "rvol": 4.2,
+      "adv_usd": 44996.29,
       "fund": false,
       "is_product": false
     },
     {
-      "symbol": "AIM",
-      "name": "Ai-Media Technologies Limited",
-      "sector": "Software & Services",
+      "symbol": "RHI",
+      "name": "Red Hill Minerals Limited",
+      "sector": "Materials",
       "dir": "LONG",
-      "price": 0.23,
-      "turnover_avg20": 49270,
-      "turnover_today": 186682,
-      "rvol": 3.7,
-      "adv_usd": 49270.62,
+      "price": 4.21000004,
+      "turnover_avg20": 32638,
+      "turnover_today": 141818,
+      "rvol": 4.4,
+      "adv_usd": 32638.6,
       "fund": false,
       "is_product": false
     },
     {
-      "symbol": "BIO",
-      "name": "Biome Australia Limited",
-      "sector": "Household & Personal Products",
-      "dir": "LONG",
-      "price": 0.37,
-      "turnover_avg20": 22655,
-      "turnover_today": 122858,
-      "rvol": 5.0,
-      "adv_usd": 22655.87,
-      "fund": false,
-      "is_product": false
+      "symbol": "CD3",
+      "name": "Cd Private Equity Fund Iii",
+      "sector": "Not Applic",
+      "dir": "SHORT",
+      "price": 0.73500001,
+      "turnover_avg20": 22210,
+      "turnover_today": 113160,
+      "rvol": 4.9,
+      "adv_usd": 22210.76,
+      "fund": true,
+      "is_product": true
     }
   ]
 }
