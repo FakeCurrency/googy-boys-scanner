@@ -1030,6 +1030,36 @@ block unchanged).
 - Chart: daily+ stock bars re-stamped to their EXCHANGE date; intraday stock
   bars on the exchange's clock; 4H plans on UTC 4H bins; MACD/RSI keep one
   point per candle (charts sync by bar index).
+- **A held name's chart draws the BOOK row's own levels on every route** (deck,
+  alerts, stalled strip, palette, bare link, journal link): solid "BOT SL" ("BOT
+  TRAIL SL" once the stop has moved), "BOT ENTRY" and "BOT TP1..3" for targets
+  not yet banked. One definition (chart.js `openBotPosition` / `positionPlan` /
+  `positionLines`, adopted in `render()`); display only. It is the default
+  whenever the open book holds the symbol; the lens's own plan is one tap away
+  ("Lines: Position | Scan plan"), the two are never drawn together, and the tap
+  lives for the page load only. The scan's rule chips show with the scan plan
+  only; PhaseMap's stay in both, labelled as PhaseMap's. A journal link to the same open trade (matched
+  by row id) uses the same drawing; a closed trade's link keeps its own lines;
+  Momentum keeps its Auto box with the BOT lines beside it. Size and R there are
+  measured off the stop AS TAKEN. A book that did not load is said on the line
+  above the chart (`botPositionHere`), never drawn as "not held". Pinned by
+  `test/chart_position.test.js`.
+- **Level names on the chart:** a plan with `sma_proxy` is the average of
+  `sma_window` (< 200) bars; `smaLevelName` / `smaProxyWin` are the one source
+  of its name ("SMA 86", marked "(proxy)"), never "200 SMA", and
+  `barsToVivekTF(bars, proxyWin)` draws that same average dashed. The write-up
+  (`vivekWriteup`) never prints one timeframe's numbers under another's name.
+  The TradingView note is per timeframe (`renderTfNotes`): stock Daily and
+  Weekly should match with dividend adjustment on (off when the feed sent raw
+  prices, which the note then says); 3-Day (72h grid) and 4H (UTC bins) will not. "bars as of HH:MM" is when the candles were loaded: only the
+  header price refreshes on an open chart, and there is no refetch on focus (a
+  second `render()` resets timeframe, zoom, replay and drawings). A direct
+  Binance series is checked against the scan price over its last 7 days'
+  range (`cryptoSeriesIdentityOk`, `CRYPTO_IDENTITY_TOL`) before anything is
+  drawn, and a short one says "partial history"; `#ct-venue` says "scan read: X;
+  chart: Y" when the two differ, per timeframe (4H reads the hourly pull). The nightly chart check takes these functions
+  out by NAME: do not rename them alone, and keep `proxyWin` without a default.
+  Pinned by `test/chart_honesty.test.js`.
 - An element `hidden` by default with a class-level `display` needs
   `.x[hidden] { display: none; }` (no global `[hidden]` rule).
 - Nav pills hidden ≤680px; every page uses `topbar deck-top`. `nav.js` owns nav,
