@@ -221,6 +221,31 @@ def _bar_is_forming(market_key: str, last_date, now: dt.datetime) -> bool:
     return (now.hour * 60 + now.minute) < (ch * 60 + cm)
 
 
+# The plans a deck row shows as dots (app.js TF_DOTS; pinned by
+# tests/test_sma_proxy_plans.py).
+_SHOWN_PLAN_TFS = ("1W", "3D", "1D")
+
+
+def _short_history_plans(plans: dict | None) -> dict:
+    """{timeframe: sma_window} for each SHOWN plan (1W / 3D / 1D) whose "200
+    SMA" stands on fewer bars than a true 200. Sparse: {} when none does.
+
+    DISPLAY ONLY (finding #55, 2026-12-22). The summary file's per-timeframe
+    plans are pruned to config.VIVEK_SUMMARY_PLAN_FIELDS, so the deck could say
+    "SMA proxy" for the headline plan alone (the row's sma_proxy / sma_window
+    pair). This row-level map lets the collapsed row say it for any plan it
+    shows, without touching the five-field plan pin. Nothing in the grade, the
+    gates or the bot reads it."""
+    out: dict = {}
+    for tf in _SHOWN_PLAN_TFS:
+        p = (plans or {}).get(tf)
+        if isinstance(p, dict) and p.get("sma_proxy") is True:
+            w = p.get("sma_window")
+            ok = isinstance(w, (int, float)) and not isinstance(w, bool) and w > 0
+            out[tf] = int(w) if ok else None
+    return out
+
+
 # VIVEK grade ordering (A+/A/B+/WATCH).
 _VIVEK_RANK = {"A+": 0, "A": 1, "B+": 2, "WATCH": 3}
 
@@ -449,6 +474,7 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
             close = sig["close"]
             detail = vivek.build_detail(sig, hp)
             is_long = sig["direction"] == "long"
+            short_plans = _short_history_plans(plans)
             results.append({
                 "symbol": info.get("symbol", yf_ticker),
                 "name": info.get("name", yf_ticker),
@@ -479,6 +505,9 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
                 # was the only thing saying 200 before this.
                 "sma_proxy": bool(hp.get("sma_proxy")),
                 "sma_window": hp.get("sma_window"),
+                # Finding #55 -- the same, for every plan the row shows; sparse
+                # (absent when each is a true 200). Display only.
+                **({"sma_proxy_plans": short_plans} if short_plans else {}),
                 "plans": plans,
                 "markers": markers,
                 "confluence": sig["confluence"],
