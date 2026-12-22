@@ -177,6 +177,22 @@ test("a full book reads FULL, and never that the stalled rows are the only slots
   assert.ok(/<b>FULL<\/b>$/.test(clause), "the line ends at FULL: " + clause);
 });
 
+test("the dollars are named for what they add up: risked at entry, never at risk", () => {
+  // 22 Dec 2026: the line said "US$6,966 at risk", which is risk_usd, what each
+  // whole position stood to lose at its first stop. Eight of the 25 rows were
+  // past TP1 with the stop at or above entry, and US$1,884 of it was theirs.
+  const plain = (s) => riskClause(s).replace(/<[^>]*>/g, "");
+  const fresh = row({ risk_usd: 200, entry: 10, stop: 9, units: 200, booked_pct: 0 });
+  const runner = { risk_usd: 300, entry: 10, stop: 11, units: 300, booked_pct: 0.75, tp1_hit: true };
+  const s = summarize([fresh, row(runner)], { open: [] }, RULES);
+  assert.equal(s.riskUsd, 500, "the sum is each trade's opening risk, a runner's included");
+  assert.equal(plain(s), "US$500 risked at entry (0.3% of equity)");
+  const mixed = [fresh, row(Object.assign({ market: "asx" }, runner))];
+  assert.equal(plain(summarize(mixed, { open: [] }, RULES, { rate: 0.7, caption: "AUDUSD 0.7000 (22 Dec)" })),
+    "US$410 risked at entry (0.3% of equity) · A$ risk at AUDUSD 0.7000 (22 Dec)");
+  assert.equal(plain(summarize(mixed, { open: [] }, RULES, null)), "US$200 + A$300 risked at entry");
+});
+
 suite("currencies — A$ and US$ are never added at face value (REFINE200 #190)");
 
 const MIXED = { open: [

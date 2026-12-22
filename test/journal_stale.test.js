@@ -182,12 +182,14 @@ function journalPage(env) {
     + slice("const MARK_LATE_MIN =", ";\n") + "\n" + slice("function marksAge(open, now) {", "\n  }") + "\n"
     + slice("function renderPnlHeadline() {", "\n  }") + "\n"
     + slice("async function loadScanMeta() {", "\n  }") + "\n"
+    // the two readers of a name's scan reading: the "chart short" tag and the grade fallback
+    + slice("const flipChip = (t) => {", "\n  };") + "\n" + slice("const symKey = (t)", ";\n") + "\n" + slice("const gradeOf = (t)", ";\n") + "\n"
     // the page's repaint, with every other block it paints stubbed out
     + "const renderSide = () => {}, renderWeeklyDigest = renderSide, renderRDist = renderSide, renderExitQuality = renderSide,\n"
     + "  renderEdgeCard = renderSide, renderFoldHand = renderSide, paintLoadFailure = renderSide, fxNoteText = () => '';\n"
     + slice("function renderAll() {", "\n  }") + "\n"
     + "HOLIDAYS = env.holidays;\n"
-    + "return { staleAge, shutScanNote, dueLabel, renderPnlHeadline, renderAll, marksAge, loadScanMeta, scanAge, scanDay, scanAt, scanMiss };")(
+    + "return { staleAge, shutScanNote, dueLabel, renderPnlHeadline, renderAll, marksAge, loadScanMeta, scanAge, scanDay, scanAt, scanMiss, flipChip, gradeOf };")(
     Object.assign({ holidays: HOLIDAY_TABLE }, env || {}));
 }
 
@@ -478,6 +480,86 @@ test("one market's failed load costs only ITS note, whenever it lands, and keeps
     await J.loadScanMeta();
     assert.equal(J.shutScanNote(both), `ASX + NASDAQ shut ${label} (Christmas Day): last session's closes`, `${mkt} ${h}: back after a good load`);
   }
+});
+
+// ── whose reading a row wears (22 Dec 2026) ─────────────────────────────────
+// Peet (PPC, ASX) wore "chart short", the reading of Pilgrim's Pride (PPC,
+// NASDAQ): the lookup was filled by ticker alone, first market in, and never
+// written again, so a page left open also kept a flip that had flipped back.
+// The real loader feeds the real tag and the real grade fallback here.
+function readingPage(rowsBy) {
+  const FILES = {}, down = new Map();
+  const file = (mkt, rows) => { FILES[`data/${mkt}_prices.json`] = { generated_at: "2026-12-22T05:44:43Z", prices: {}, rows }; };
+  for (const [mkt, rows] of Object.entries(rowsBy)) file(mkt, rows);
+  const J = journalPage({ fetchT: async (url) => {
+    const how = down.get(/data\/(\w+)_prices/.exec(url)[1]);
+    if (how === "throw") throw new Error("network");
+    if (how === "badjson") return { ok: true, json: async () => { throw new SyntaxError("bad json"); } };
+    if (how === "null") return { ok: true, json: async () => null };
+    return how === "refused" || !(url in FILES) ? { ok: false } : { ok: true, json: async () => FILES[url] };
+  } });
+  // what a held LONG row of that name shows: [the tag's words, the grade it falls back to]
+  const wears = (market, symbol) => {
+    const t = { market, symbol, direction: "long", status: "open" };
+    return [J.flipChip(t).replace(/<[^>]*>/g, ""), J.gradeOf(t)];
+  };
+  return { J, file, down, wears };
+}
+const SHORT = { grade: "B+", dir: "SHORT" }, LONG = { grade: "A", dir: "LONG" };
+const FLIPPED = "\u26a0 chart short";
+
+test("a ticker two markets share wears its OWN market's reading, and none when that scan does not list it", async () => {
+  const p = readingPage({ asx: { NHF: LONG }, nasdaq: { PPC: SHORT }, crypto: {} });
+  await p.J.loadScanMeta();
+  assert.deepEqual(p.wears("asx", "PPC"), ["", null], "Peet wears Pilgrim's Pride's reading");
+  assert.deepEqual(p.wears("nasdaq", "PPC"), [FLIPPED, "B+"], "the NASDAQ row lost its own");
+  assert.deepEqual(p.wears("asx", "ppc"), ["", null]);
+  // both listed, opposite sides: neither load order nor the first file in decides
+  p.file("asx", { PPC: LONG });
+  await p.J.loadScanMeta();
+  assert.deepEqual([p.wears("asx", "PPC"), p.wears("nasdaq", "PPC")], [["", "A"], [FLIPPED, "B+"]]);
+  p.file("asx", { PPC: { grade: "A+", dir: "SHORT" } }); p.file("nasdaq", { PPC: LONG });
+  await p.J.loadScanMeta();
+  assert.deepEqual([p.wears("asx", "PPC"), p.wears("nasdaq", "PPC")], [[FLIPPED, "A+"], ["", "A"]]);
+  // the row's own grade still comes first, and a closed row is never tagged
+  assert.equal(p.J.gradeOf({ market: "asx", symbol: "PPC", grade: "A" }), "A");
+  assert.equal(p.J.flipChip({ market: "asx", symbol: "PPC", direction: "long", status: "closed" }), "");
+});
+
+test("every load replaces a market's readings: a flip that flipped back goes, and so does a name that left the scan", async () => {
+  const p = readingPage({ asx: {}, nasdaq: { BCPC: SHORT, GO: SHORT }, crypto: { XMR: SHORT } });
+  await p.J.loadScanMeta();
+  assert.deepEqual(["BCPC", "GO"].map((s) => p.wears("nasdaq", s)[0]), [FLIPPED, FLIPPED]);
+  p.file("nasdaq", { BCPC: LONG });
+  await p.J.loadScanMeta();
+  assert.deepEqual(p.wears("nasdaq", "BCPC"), ["", "A"], "the page kept the reading it loaded first");
+  assert.deepEqual(p.wears("nasdaq", "GO"), ["", null], "a name off the scan kept its old reading");
+  assert.deepEqual(p.wears("crypto", "XMR"), [FLIPPED, "B+"], "one market's load emptied another's");
+  p.file("nasdaq", { BCPC: SHORT, GO: LONG });
+  await p.J.loadScanMeta();
+  assert.deepEqual(["BCPC", "GO"].map((s) => p.wears("nasdaq", s)[0]), [FLIPPED, ""]);
+});
+
+test("a market whose file did not load keeps the readings it had, and the others still move on", async () => {
+  const p = readingPage({ asx: { LFG: SHORT }, nasdaq: { BCPC: SHORT }, crypto: {} });
+  await p.J.loadScanMeta();
+  for (const how of ["refused", "throw", "badjson", "null"]) {
+    p.down.set("asx", how);
+    p.file("asx", { LFG: LONG }); p.file("nasdaq", { BCPC: LONG });
+    await p.J.loadScanMeta();
+    assert.deepEqual(p.wears("asx", "LFG"), [FLIPPED, "B+"], `${how}: the last good reading went`);
+    assert.deepEqual(p.wears("nasdaq", "BCPC"), ["", "A"], `${how}: the market that did load stood still`);
+    p.down.delete("asx");
+    await p.J.loadScanMeta();
+    assert.deepEqual(p.wears("asx", "LFG"), ["", "A"], `${how}: the next good load did not take`);
+    p.file("asx", { LFG: SHORT }); p.file("nasdaq", { BCPC: SHORT });
+    await p.J.loadScanMeta();
+  }
+  // a first load that failed knows nothing: no tag, and none borrowed from the market that did load
+  const cold = readingPage({ asx: { PPC: SHORT }, nasdaq: { PPC: SHORT } });
+  cold.down.set("asx", "throw");
+  await cold.J.loadScanMeta();
+  assert.deepEqual(cold.wears("asx", "PPC"), ["", null]);
 });
 
 test("a closure's day label is the same day west of UTC", () => {

@@ -91,8 +91,11 @@
   const withTimeout = (p, ms) => VivekUtil.withTimeout(p, ms || FETCH_TIMEOUT_MS);
   const isTimeoutErr = (e) => !!e && (e.timeout === true || e.name === "TimeoutError" || e.name === "AbortError");
 
-  // SYMBOL → { grade, dir } from the live scans: the grade fallback for rows
-  // that lack one, plus the direction flipChip compares against.
+  // "market:SYMBOL" → { grade, dir } from that market's own latest scan: the
+  // grade fallback for rows that lack one, plus the direction flipChip compares
+  // against. By ticker alone it gave Peet (PPC, ASX) the reading of Pilgrim's
+  // Pride (PPC, NASDAQ) until 22 Dec 2026. No key = no reading: that scan does
+  // not list the name, or its file has not loaded.
   const scanMeta = new Map();
   // "market:SYMBOL" → last scan price. Read only by openMetric's non-bot
   // branch, which served the manual book (removed 2026-09-21); bot rows carry
@@ -931,7 +934,7 @@
   // grade, fall back to the live scan's grade for the symbol so it isn't blank
   // (scanMeta comes from the slim <mkt>_prices.json, which carries grade + dir
   // only — no entry trigger, so a missing entry_type stays missing).
-  const symKey = (t) => String((t && t.symbol) || "").toUpperCase();
+  const symKey = (t) => marketOf(t) + ":" + String((t && t.symbol) || "").toUpperCase();
   const gradeOf = (t) => t.grade || (scanMeta.get(symKey(t)) || {}).grade || null;
   const entryTypeOf = (t) => t.entry_type || null;
 
@@ -1167,7 +1170,8 @@
   // WHEN THE NEXT CYCLE CAN TRADE (the owner's "20 more" #13 and #17, 2 Nov).
   // A full book takes nothing new, so the line under the open table says when
   // slots free (bot_rules.json capacity.time_stops_due -- the engine's own day,
-  // vivek_journal.time_stop_due) and a fold shows each market's GICS sector
+  // vivek_journal.time_stop_due, on the exchange's calendar: New York's Wednesday
+  // ends on his Thursday morning) and a fold shows each market's GICS sector
   // load against the per-market cap. Both READ-ONLY: no control, no call.
   const fmtDue = (iso) => {
     // By hand, not toLocaleDateString: ICU builds disagree on "Wed 11 Nov"
@@ -1187,7 +1191,7 @@
     if (!due.length) return `${nOpen} of ${MAX_OPEN} slots · full.`;
     const head = due.slice(0, 4).map((d) => `${fmtDue(d[0])} (${d[1]})`).join(" · ");
     const rest = due.slice(4).reduce((a, d) => a + (+d[1]), 0);
-    return `${nOpen} of ${MAX_OPEN} slots · full. Slots free as time stops fall due: ${head}` +
+    return `${nOpen} of ${MAX_OPEN} slots · full. Slots free as time stops fall due (each market's own date): ${head}` +
       (rest ? ` · ${rest} more by ${fmtDue(due[due.length - 1][0])}` : "") +
       ", unless a stop or TP1 comes first." +
       (begun ? "" : ` ${LIVE_CYCLE} takes its first trade in the first free slot.`);
@@ -2365,11 +2369,19 @@
       }
       return s;
     };
+    // A line whose answer the rules already carry says so (PR-1 and PR-12: the
+    // 3D reclaim left the entry cells with hc4-3 on 22 Dec 2026, and both went
+    // on asking for it). Read off the cells bot_rules.json publishes, so the
+    // next cell dropped needs no edit here; display only, the register's own
+    // words and verdicts stay as frozen.
+    const alreadyDone = (p) => String(p.cohort || "").startsWith("cell:")
+      && !ENTRY_CELLS.some(([tf, et]) => p.cohort === `cell:${tf} ${et}`);
     const judgedItems = judged.map(([p, v]) =>
       `<li><span class="pr-id">${esc(p.id)}</span><span class="pr-what">${esc(p.label)}</span>` +
       `<b class="pr-v ${vCls[v.verdict]}">${esc(v.verdict)}</b>` +
       `<span class="pr-read">${esc(readText(p, v))}</span>` +
-      `<span class="pr-act">Pre-registered response: ${esc(p.action)}</span></li>`).join("");
+      `<span class="pr-act">Pre-registered response: ${esc(p.action)}` +
+      `${alreadyDone(p) ? " · already done: the live cycle no longer trades this setup" : ""}</span></li>`).join("");
     const offItems = off.map((p) =>
       `<li><span class="pr-id">${esc(p.id)}</span><span class="pr-what">${esc(p.label)}</span>` +
       `<span class="pr-v pr-wait">off the book</span>` +
@@ -3042,7 +3054,9 @@
   // direction) and the stale-age map scanAge from the slim per-market
   // <m>_prices.json (~5% the size of the full scan files). scanPrice is still
   // filled but only openMetric's unreachable non-bot branch reads it.
-  // Re-runnable: prices overwrite. (The pre-deploy fallback that read `prices`
+  // Re-runnable: prices overwrite, readings are replaced a market at a time,
+  // and a file that did not load leaves its market as the last good one had
+  // it. (The pre-deploy fallback that read `prices`
   // out of the full <m>_vivek.json went with that field, REFINE200 #72: the
   // slim file has been the only source every real run reads since 2026-07-20.)
   async function loadScanMeta() {
@@ -3053,10 +3067,13 @@
         if (!r.ok) { scanMiss.add(mkt); return; }
         const j = await r.json();
         scanMiss.delete(mkt);
+        // This market's readings are replaced whole: a flip that flipped back
+        // and a name that left the scan both lose their tag on this load.
         const rows = j.rows || {};
+        for (const k of scanMeta.keys()) if (k.startsWith(mkt + ":")) scanMeta.delete(k);
         for (const sym in rows) {
-          const s = String(sym).toUpperCase(), row = rows[sym] || {};
-          if (!scanMeta.has(s)) scanMeta.set(s, { grade: row.grade || null, dir: row.dir || null });
+          const row = rows[sym] || {};
+          scanMeta.set(mkt + ":" + String(sym).toUpperCase(), { grade: row.grade || null, dir: row.dir || null });
         }
         // The day the ages below were measured on (the market's own date).
         const at = Date.parse(j.generated_at || "");

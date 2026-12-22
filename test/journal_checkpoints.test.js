@@ -85,6 +85,8 @@ vm.runInContext(
   + slice("function prEvaluateShadow(pr, closed) {", "\n  }") + "\n"
   // the strip's own words
   + "var LIVE_CYCLE = 'hc4-2';\n"
+  + slice("let ENTRY_CELLS =", ";\n") + "\n"
+  + slice("const cellsOf = (ec) => {", "\n  };") + "\n"
   + slice("const esc = (s) =>", ";\n") + "\n"
   + slice("function prOutOfReach(pr, verdict, closed, open) {", "\n  }") + "\n"
   + slice("const OFF_BOOK = ", ";\n") + "\n"
@@ -117,7 +119,9 @@ vm.runInContext(
   + slice("function cycleStarts(d) {", "\n  }") + "\n"
   + slice("function rulesHandByCycle(closed) {", "\n  }") + "\n"
   + "this.api = { PREREG, PREREG_COHORT, pyRound, prEvaluate, prEvaluateShadow, checkpointFold, markOf, roomOf, timeStopOf, marketDay, ageText,"
-  + " rulesHandSeries, cycleStarts, rulesHandByCycle, setHold: (n) => { MAX_HOLD_DAYS = n; } };",
+  + " rulesHandSeries, cycleStarts, rulesHandByCycle, setHold: (n) => { MAX_HOLD_DAYS = n; },"
+  // the published cells, taken in the way loadBotRules takes them
+  + " adopt: (j) => { ENTRY_CELLS = cellsOf(j.entry_cells); } };",
   ctx);
 const J = ctx.api;
 
@@ -284,6 +288,43 @@ test("a two-sided entry line says how the other side stands too: it is read only
     + "(30 now, and 24 of the 29 NASDAQ entries over the same days)"), text);
   // short of its first n entries there is no last day to count the other side up to
   assert.ok(!/NASDAQ entries/.test(at({ closed: [], open: book.open })[1]));
+});
+
+test("a line whose response the published rules already carry says so, and no other line does", () => {
+  // 22 Dec 2026: hc4-3 dropped the 3D reclaim, and the strip went on telling
+  // him to drop it: PR-1 TRIPPED, PR-12 waiting for its second read. The note
+  // comes off bot_rules.json entry_cells, so it follows the next cell change.
+  const book = { closed: [], open: [h2(0), h2(1, { cycle: "hc4-1" })] };
+  const NOTE = " \u00b7 already done: the live cycle no longer trades this setup";
+  const asks = (entry_cells) => {
+    J.adopt({ entry_cells });
+    const out = {};
+    for (const tag of ["hc4-1", "hc4-2"]) {
+      for (const m of J.checkpointFold(book, tag).matchAll(/<span class="pr-id">([^<]+)<\/span>.*?<span class="pr-act">(.*?)<\/span>/g)) out[m[1]] = m[2];
+    }
+    return out;
+  };
+  const noted = (cells) => Object.entries(asks(cells)).filter(([, t]) => t.endsWith(NOTE)).map(([id]) => id).join(",");
+  const hc43 = { "1W": ["reclaim", "break"], "1D": ["break"] };
+  try {
+    const got = asks(hc43), want = "Pre-registered response: drop 3D reclaim from the entry cells for new entries" + NOTE;
+    assert.equal(got["PR-1"], want);
+    assert.equal(got["PR-12"], want);
+    assert.equal(noted(hc43), "PR-1,PR-12");
+    assert.equal(Object.keys(got).length, J.PREREG.length, "a checkpoint is no longer drawn");
+    // the cell still traded, or back in the rules: the line asks as it was frozen
+    const back = { "1W": ["reclaim", "break"], "3D": ["reclaim"], "1D": ["break"] };
+    assert.equal(noted(back), "");
+    assert.equal(asks(back)["PR-1"], "Pre-registered response: drop 3D reclaim from the entry cells for new entries");
+    // the next change: another cell goes, and its own line says so
+    assert.equal(noted({ "1W": ["reclaim", "break"], "3D": ["reclaim"] }), "PR-13");
+    // a line about anything else (the ASX, the A grade, the whole cycle) never carries it
+    assert.equal(noted({ "4H": ["retest"] }), "PR-1,PR-10,PR-11,PR-12,PR-13");
+  } finally { J.adopt({ entry_cells: hc43 }); }
+  // display only: the register's words are as frozen, and the evaluator reads no cells
+  assert.equal(J.PREREG.find((p) => p.id === "PR-1").action, "drop 3D reclaim from the entry cells for new entries");
+  assert.ok(!/ENTRY_CELLS|already done/.test(slice("/* PREREG-BEGIN */", "/* PREREG-END */") + slice("function prEvaluate(pr, closed, open) {", "\n  }")));
+  assert.ok(/const cells = cellsOf\(j\.entry_cells\);\s*if \(cells\) ENTRY_CELLS = cells;/.test(SRC), "loadBotRules no longer adopts the published cells");
 });
 
 test("renderSide draws it beside the cycle board and keeps the fold's state over a repaint", () => {
@@ -591,7 +632,7 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
   test("a full book says when slots free, on the engine's days, and what takes the first one", () => {
     J2.set("CAPACITY", { time_stops_due: DUE });
     const t = J2.capacityText(60);
-    assert.ok(t.startsWith("60 of 60 slots · full. Slots free as time stops fall due: Wed 11 Nov (2) · Thu 12 Nov (1) · Mon 16 Nov (9) · Wed 18 Nov (3) · 12 more by Wed 25 Nov"), t);
+    assert.ok(t.startsWith("60 of 60 slots · full. Slots free as time stops fall due (each market's own date): Wed 11 Nov (2) · Thu 12 Nov (1) · Mon 16 Nov (9) · Wed 18 Nov (3) · 12 more by Wed 25 Nov"), t);
     assert.ok(/unless a stop or TP1 comes first\. hc4-2 takes its first trade in the first free slot\.$/.test(t), t);
     assert.equal(J2.capacityText(60, true), t.replace(" hc4-2 takes its first trade in the first free slot.", ""),
       "once the cycle has a trade there is no first one to come");
