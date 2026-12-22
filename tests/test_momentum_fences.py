@@ -87,9 +87,14 @@ PHASEMAP = ROOT / "phasemap"
 #                       5.0 R. It is PURE and imports nothing from the repo --
 #                       tests/test_rmodel.py pins that -- so it cannot reach
 #                       the bot, a grade table or a published file.
+#   scanner.time_stop   (2026-12-22) no_session, the one test of a day an
+#                       exchange is shut, for run.newest_session. It imports
+#                       scanner.config and nothing else of the repo's (held
+#                       below), so it cannot reach the bot either.
 ALLOWED_SCANNER_IMPORTS = frozenset({
     "scanner.config", "scanner.data", "scanner.output",
     "scanner.universe", "scanner.scanerrors", "scanner.rmodel",
+    "scanner.time_stop",
 })
 
 # The lens's own module path / config prefix / artefact names -- the tokens
@@ -324,6 +329,9 @@ def test_the_allowlist_does_not_quietly_include_the_bot():
     for name in ALLOWED_SCANNER_IMPORTS:
         assert "broker" not in name and "conviction" not in name, name
         assert not name.endswith((".vivek", ".scan", ".spec")), name
+    ours = {m for m in _imports(ROOT / "scanner" / "time_stop.py")
+            if m.startswith((".", "scanner", "scripts", "phasemap"))}
+    assert ours == {".", "..config"}, f"time_stop.py now reaches {sorted(ours)}"
 
 
 # ---------------------------------------------------------------------------
