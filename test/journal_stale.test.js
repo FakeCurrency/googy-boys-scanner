@@ -184,7 +184,7 @@ function journalPage(env) {
     + slice("async function loadScanMeta() {", "\n  }") + "\n"
     // the page's repaint, with every other block it paints stubbed out
     + "const renderSide = () => {}, renderWeeklyDigest = renderSide, renderRDist = renderSide, renderExitQuality = renderSide,\n"
-    + "  renderEdgeCard = renderSide, paintLoadFailure = renderSide, fxNoteText = () => '';\n"
+    + "  renderEdgeCard = renderSide, renderFoldHand = renderSide, paintLoadFailure = renderSide, fxNoteText = () => '';\n"
     + slice("function renderAll() {", "\n  }") + "\n"
     + "HOLIDAYS = env.holidays;\n"
     + "return { staleAge, shutScanNote, dueLabel, renderPnlHeadline, renderAll, marksAge, loadScanMeta, scanAge, scanDay, scanAt, scanMiss };")(

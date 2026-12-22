@@ -126,6 +126,10 @@
       <summary>📈 Performance &amp; analytics <span class="muted">— week review · R distribution · exit quality · best setup</span></summary>
       <!-- ═══ WEEKLY DIGEST (#84) — bot book, last 7 days at a glance ═══ -->
       <!-- UX-20 #11: calendar-week review, ‹ › pages through history -->
+      <!-- The cards in this fold read the rules' closes only (NEXT100 #55).
+           This line says what they leave out, and is empty when no trade was
+           closed by hand. -->
+      <p class="jr-rdist-note" id="jr-perf-hand"></p>
       <section class="jr-digest" id="jr-digest" hidden>
         <div class="jr-digest-hd">📅 Week review <span class="jr-digest-range" id="jr-digest-range"></span>
           <span class="jr-wk-nav">
@@ -134,7 +138,7 @@
           </span>
         </div>
         <div class="jr-digest-grid" id="jr-digest-grid"></div>
-        <div class="jr-wk-days" id="jr-wk-days" title="Closes per day — green booked R, red gave it back"></div>
+        <div class="jr-wk-days" id="jr-wk-days" title="Rules closes per day — green booked R, red gave it back"></div>
       </section>
 
       <!-- UX-20 #10: R-distribution histogram -->
@@ -146,7 +150,7 @@
 
       <!-- Fix-10 #1: exit quality — MFE/MAE vs what was actually booked -->
       <section class="jr-rdist jr-xq" id="jr-xq" hidden>
-        <div class="jr-digest-hd">🎯 Exit quality · bot book <span class="jr-digest-range" id="jr-xq-sub"></span></div>
+        <div class="jr-digest-hd">🎯 Exit quality <span class="jr-digest-range" id="jr-xq-sub"></span></div>
         <div class="jr-digest-grid" id="jr-xq-grid"></div>
         <p class="jr-rdist-note" id="jr-xq-verdict"></p>
       </section>
