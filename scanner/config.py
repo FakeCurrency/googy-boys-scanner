@@ -640,6 +640,10 @@ VIVEK_BOT_EXCLUDE_FUNDS = True
 # PRODUCT_NAME_PATTERNS (preferred lines, notes, warrants, LICs). The book held
 # HBANP, STRF twice, HM1 and NGI; rows already taken stay as taken.
 VIVEK_BOT_EXCLUDE_PRODUCTS = True
+# A stock market's run with frames but not one bar dated today is treated as a
+# shut market (owner, 2026-12-22, after the count: 0 wrong skips in 1,132
+# in-session scans). Catches a one-off closure no calendar lists.
+VIVEK_BOT_SKIP_NO_BAR_TODAY = True
 
 # ── PRODUCT flag — DISPLAY-ONLY, published as `is_product` (2026-08-19) ──────
 # Name patterns for the non-operating instrument classes the fund keyword list
