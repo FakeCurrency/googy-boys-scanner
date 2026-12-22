@@ -42,7 +42,7 @@ Use a subagent for the run listing when the window is long; the raw listing is l
   - On Saturdays and Sundays crypto Momentum, due 19:00, waits for GitHub's own crons and can land hours late.
   - Hundreds of ASX names showing a day-old price intraday is thin trading, not a fault.
 - **Green does not mean fine.**
-  - A failed Ops action, a triggered kill switch and a digest still refused at its last rung are all green runs.
+  - A failed Ops action and a digest still refused at its last rung are green runs. A fired kill switch or a loss-guard halt is a RED "Kill-switch check" run since 22 Dec 2026 (the safety net working, not a fault).
   - A green scan run can have scanned nothing. Trust the data stamps.
 
 ## 4. Look further only when something is unexplained
@@ -65,7 +65,7 @@ Viv's rule: he says what to do and Claude ships it (branch, PR, rebase-merge onc
   - Dispatch a mutating ops action.
   - Rerun or cancel a run you did not start.
 - **Before you dispatch anything** (a missed report-only lens, an ops read), check that no run of it is already queued. A duplicate you then cancel can email Viv "Run cancelled". Your own mistakes must never reach his inbox: that was the whole point of the 6 Oct ops change.
-- **Known gaps are not news.** Some are already known and only Viv can decide them: the kill switch runs about 5 times a day instead of every 30 minutes, nothing alerts him while Telegram and email are empty, and the other open decisions in schedule.md. Mention one only if it got worse or he asks. Never re-raise the ones marked declined.
+- **Known gaps are not news.** Some are already known and only Viv can decide them: stall and review alerts reach nobody until he switches the phone alert on, and the other open decisions in schedule.md. Mention one only if it got worse or he asks. Never re-raise the ones marked declined.
 
 ## 6. Report
 

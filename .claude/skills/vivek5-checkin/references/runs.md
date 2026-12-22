@@ -40,7 +40,7 @@ Several workflows go red in the same window, and the next run of each is green. 
 ## 3. Green runs that hide trouble
 
 - **ops.yml**: a failed action prints `OPS RESULT: FAILED (exit N)` plus `##[error]exit N -- read the log. Green on purpose...`. Success prints `OPS RESULT: OK`.
-- **kill_switch.yml**: firing prints `KILL SWITCH TRIGGERED` and `::error::KILL SWITCH TRIGGERED for: <markets>`, and the run stays green.
+- **kill_switch.yml**: firing prints `KILL SWITCH TRIGGERED` and `::error::KILL SWITCH TRIGGERED for: <markets>`. Its own job stays green; since 22 Dec 2026 the run's second job, `Watchdog CRITICAL (a fired kill switch, a loss-guard halt or another alarm - open the run)`, turns it red once per episode, and its error line says which.
 - **morning_plays.yml**:
   - A refusal (`slot is waiting for a post-close <market> scan`) is green. It only matters if the LAST rung also refused: 21:45 Melbourne for ASX, and for US the 23:45 UTC rung, 18:45 New York (10:45 Melbourne) this season (set in UTC, so its Melbourne time holds when New York's clocks change).
   - A missing webhook (`::warning::DISCORD_MORNING_WEBHOOK_URL is not set`) is green too.
@@ -88,11 +88,11 @@ A heartbeat for crypto prints `scan gate: heartbeat:  -> crypto`.
 - **Kill switch.** Each market prints `kill-switch OK [<m>] - session P&L $<x> / limit -$4500.00 (<n> open, <k> live-priced, <u> unpriced)`.
   - The figure is the loss guard's own session P&L at live quotes, so it differs from the book's guard only by price moves since the last scan.
   - `::error::kill switch could not read the bot book - nothing was checked` means no market was checked. The run stays green.
-  - GitHub runs it about every 4 to 7 hours, not every 30 minutes. That is a known gap and Viv's decision.
+  - GitHub's own half-hourly timer lands 3 to 4 times a day; since 21 Dec 2026 the check also runs after every finished scan (3 to 51 minutes apart in the first 7 hours measured, 22 at the median).
 - **Watchdog.** `watchdog: N finding(s), M alerted, K recovered (live, host=kill_switch)`, then `watchdog:   [CRITICAL|WARNING] <msg>` lines.
-  - "alerted" reaches nobody: Telegram and email are empty.
+  - "alerted" reaches nobody by itself. A CRITICAL is one red run, so GitHub emails him; with `NTFY_TOPIC` set it is a phone push instead.
   - There is no `kill_switch.yml: last successful run` finding any more: Viv dropped that probe on 2026-10-14 (it fired on nearly every run from the throttling above). A red "Kill-switch check" run before that date was this alarm.
-  - The `crypto_bot.yml` WARNING is noise: crypto is scanned by the heartbeat through scan.yml now.
+  - There is no `crypto_bot.yml` WARNING any more either (dropped 21 Dec 2026): crypto is scanned by the heartbeat through scan.yml.
 
 ## 8. ops.yml and cron-job.org
 

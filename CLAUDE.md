@@ -109,7 +109,8 @@ breakout on crypto, ASX and NASDAQ.
   oscillating A+/A (TOP100 #70: each 8 re-earns A+); caching a blank sector
   (#65); the SUN/AFG sector-label divergence (owner decision).
 - **Open owner decisions** (do not decide them): data provider (EODHD/Norgate),
-  Cloudflare Access on `/api/close` + `/api/scan`, an alert channel (SMTP),
+  Cloudflare Access on `/api/close` + `/api/scan`, an alert channel (the ntfy push is built;
+  he only has to set `NTFY_TOPIC`),
   yfinance 1.4.1 → 1.7.0, widening Ignition NASDAQ past Global Select, every
   OWNER item in the decision pack.
 
@@ -198,7 +199,7 @@ them.
 |---|---|---|
 | `scan.yml` | heartbeat dispatches (cron-job.org) + superset crons; gate `scripts/scan_gate.py` | VIVEK scan of the market(s) in hours + their book slice + confluence alert. Hours = `config.MARKET_SCAN_WINDOWS` (ASX 11:00–16:45 Sydney, NASDAQ 10:30–16:45 NY, weekdays) + a missed closing scan; ≤1 stock market per scheduled run, never crypto; gate crash fails open |
 | `crypto_bot.yml` | `:22` hourly every day + `:52` backstop | crypto scan + crypto book slice; hosts the watchdog |
-| `kill_switch.yml` | `15,45 * * * *` | job `check`: per-market session-loss check + watchdog; job `watchdog-alarm`: one red run per CRITICAL episode (the holiday-list alarms repeat every 7 days, `WATCHDOG_ALARM_REPEAT_DAYS`) |
+| `kill_switch.yml` | every completed `scan.yml`/`crypto_bot.yml` run (`workflow_run`, since 2026-12-21: cron-job.org's clock) + `15,45 * * * *` as the fallback | job `check`: per-market session-loss check + watchdog; job `watchdog-alarm`: one red run per CRITICAL episode, which since 2026-12-22 includes a fired kill switch (`kill_switch_<market>`), a loss-guard halt (`loss_guard_<market>`) and the GitHub key's expiry (the holiday-list and key alarms repeat every 7 days, `WATCHDOG_ALARM_REPEAT_DAYS`) |
 | `close_position.yml` | manual | `journal_type=bot` closes (batch ≤ 60); re-dispatches itself (max 3) if the mutex evicts it |
 | `resize_book.yml` | push touching `.github/resize-kick`; manual (dry by default) | one-shot open-book restatement + `bot_rules.json`, one commit |
 | `confluence.yml` | `workflow_run` after PhaseMap + `45 8` backstop | post-nightly confluence pass (alert log + signed state) |
@@ -208,14 +209,14 @@ them.
 | `morning_plays.yml` | cron-job.org ladders via `/api/morning_plays`; backstops `58 5,6`, `50 7,8`, `50 21,22` Mon–Fri | HIGH CONVICTION digest to Discord |
 | `alert_returns.yml` | `20 22` + `50 23` backstop | the edge pipeline |
 | `evidence_brief.yml` | `0 21` | read-only brief → step summary |
-| `backup_book.yml` | woken by every completed `scan.yml`/`crypto_bot.yml` run (`workflow_run`: cron-job.org's clock, 2026-12-08) + `35 21`/`35 23` fallbacks; ONE gate for all of them (the slot opens 21:35Z and is taken once a snapshot stamped at/after that opening exists; a manual run or a re-run always snapshots) | `backups/<stamp>/` (keep 30) + 90-day artifact |
+| `backup_book.yml` | woken by every completed `scan.yml`/`crypto_bot.yml` run (`workflow_run`: cron-job.org's clock, 2026-12-08) + `35 21`/`35 23` fallbacks; ONE gate for all of them (the slot opens 21:35Z and is taken once a snapshot stamped at/after that opening exists; a manual run or a re-run always snapshots) | `backups/<stamp>/` (keep 30) + 90-day artifact + an encrypted off-site copy to Cloudflare R2 (`backup_journal.py offsite`, `tests/test_backup_offsite.py`): one notice and nothing else until all five of its secrets are set, and it can never fail the job (a failed copy is a warning on a green run) |
 | `lens_backtest.yml` | Sunday `0 8` | replays → `vivek_backtest.json`; in the VIVEK and Specs replays a market whose prices came back for under `LENS_BACKTEST_MIN_COVERAGE` (75%) of its names keeps its last good result, with that run's date (PhaseMap's own replay: 50%, under Lenses) |
 | `vivek_backtest.yml` | 1st `0 8` | `vivek_backtest_longonly.json`, under the same 75% floor |
 | `decision_replay.yml` | push `.github/replay-kick`; manual | READ-ONLY parity replay + V1–V11 + live-vs-replay → summary, the LOG + 90-day artifact; red if `public/data` moved. Its second job `commit-summary` (the only one with `contents: write`, own concurrency group, no WATCHDOG entry: it only follows a replay) commits `data/research/decision_replay/summary.json` + `inputs.json` (NEXT100 #14) |
 | `dispatch_scan.yml` | push `.github/scan-kick` | a real `scan.yml` dispatch — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org + Cloudflare actions |
 | `test.yml` · `test_alerts.yml` | push (path-filtered)/PR · manual | the CI gate · alert-path self-test |
-| `commit_sentinel.yml` | every push to main | unknown pushers/identities, force-pushes, a push of 20+ commits (GitHub lists only 20); detection only |
+| `commit_sentinel.yml` | every push to main not made with a workflow's own token (merges and hand pushes, never the scans' data commits) | unknown pushers/identities, force-pushes, a push of 20+ commits (GitHub lists only 20); detection only |
 | `crypto_source_check.yml` · `data_depth.yml` | manual (+ `.github/crypto-source-kick`) | read-only venue check + dry crypto scan · history-depth probe |
 | `chart_parity.yml` | `47 22` nightly; manual (rows, symbols, seed) | READ-ONLY probe: a few published rows per market, history from `/api/price` through chart.js's own functions, each published 1D/3D/1W/4H level rebuilt as the scan saw it and compared at 0.05%; table in the step summary. WARNING-ONLY (green on a mismatch): read the `CHART PARITY: OK|PARTIAL|MISMATCH|NOTHING COMPARED|PROBE FAILED` line. No WATCHDOG entry, no commit |
 
@@ -502,14 +503,20 @@ an unreadable week is an `unmeasured` breach; NaN-safe. A breach halts NEW
 entries; it never liquidates. The status lamp shows it AMBER (the machine
 working), not red.
 
-**Kill switch** (`kill_switch.py`, half-hourly): each market's session over the
+**Kill switch** (`kill_switch.py`, after every finished scan; the half-hourly
+cron is the fallback): each market's session over the
 market-local day via `vivek_guard.session_pnl` (live quote, else `last_mark`);
 it does NOT value unpriced rows at the stop; limit 0 = off. A breach flattens
 only the broker holding that market (`VIVEK_KILL_SWITCH_BROKERS`; asx is
 paper-only; a missing market falls back to Bybit-then-Alpaca with a WARNING).
-No keys are set, so it alerts and logs; it never edits the book. If the book
+No LIVE key is set. Alpaca's PAPER pair is, so a NASDAQ fire tells that paper
+account to close everything and cancel its orders; the Bybit testnet key has no
+secret, so a crypto fire reaches nothing. It never edits the book. If the book
 cannot be read it says nothing was checked (an `::error::` line, the run stays
-green), never OK.
+green), never OK. Its verdict goes to the watchdog step of the same job through
+the file `KILL_SWITCH_RESULT` names (report only, believed for
+`WATCHDOG_KILL_SWITCH_RESULT_MAX_AGE_MIN` 30 min): the `check` job stays green
+and the `watchdog-alarm` job carries the red.
 
 **Review flags.** `review_flags()` runs in `plan_trade` AFTER every rule said
 take and only adds a key — **a flag is not a gate**
@@ -563,8 +570,8 @@ the cohort), on the day the last of them (and every versus entry up to the
 cohort's last entry date) gets there. Beside every read the pack prints the
 SE of the mean R, the ISO entry weeks and the replay's same-cohort same-weeks
 figure from `data/research/decision_replay/summary.json` (schema 1, in the
-decision_pack docstring; each replay on main commits it, last on 3 Nov; under
-10 trades it says "too few to read"). The pack values an open row at
+decision_pack docstring; each replay on main commits it and the pack prints its
+date; under 10 trades it says "too few to read"). The pack values an open row at
 booked + open R (`realized_r` + `unreal_r`) and dates time stops with
 `time_stop.time_stop_due`; it stays stdlib-only (it imports scanner.config,
 scanner.time_stop and scripts/alert_edge_report.py, all stdlib);
@@ -836,6 +843,21 @@ block unchanged).
   named in `ALERT_CHANNELS`, proven with `test_alerts.yml`. `smart_send`
   returns whether a channel accepted the message, and the loss guard stamps
   `notified` only then, so an unheard breach is tried again on the next scan.
+- **Phone push (ntfy, built 2026-12-22, OFF until the owner sets the GitHub
+  secret `NTFY_TOPIC`; `NTFY_SERVER` optional, default https://ntfy.sh).** With
+  no topic every log line, run page and state file is what it was. It rides the
+  two tiered paths only (`smart_send` -> `deliver`, and `watchdog._dispatch`),
+  never the untiered `alert_dispatch.send()`. The phone hears CRITICAL only:
+  loud first, ordinary 6-hourly reminders (weekly for
+  `WATCHDOG_ALARM_REPEAT_DAYS`), and an all-clear for what it was told
+  (`ALERT_CHANNELS["CRITICAL_RECOVERY"]`). ONE step pushes watchdog findings:
+  kill_switch.yml's watchdog, which keeps the memory. The scan steps push a
+  loss-guard halt, so a halt rings twice. crypto_bot's watchdog step and the
+  kill-switch check step must never get the topic
+  (`tests/test_ntfy_channel.py`). `told` (a channel ACCEPTED it), not
+  "configured", is what spares a finding the red run (`raise_alarm`), so a
+  refused push still ends as GitHub's email. The topic is the feed's password:
+  request body only, never a URL, a log or an exception text.
 - **Every credential goes through `config.clean_secret`** (ends stripped of
   BOM/zero-width chars; `_secrets.js cleanSecret()` is the Functions twin).
   Discord 403s Python's default User-Agent: use a named UA.
@@ -858,7 +880,18 @@ block unchanged).
   same to it, so its message names both; listing the date ends it, and so does
   the first in-session run with a bar. CRITICAL `holiday_table`
   fires when the closure table is about to run out, `holiday_table_lapsed`
-  once it has (the bot book's "Session gate and shut days").
+  once it has (the bot book's "Session gate and shut days"). A loss-guard halt
+  is read off `guard[market].breached` in the canonical book (the field the
+  lamp reads; the lamp stays AMBER); an "unmeasured" one is a pricing problem,
+  not a measured loss. The GitHub key: only kill_switch.yml sets
+  `WATCHDOG_SITE_HEALTH=1`, one GET of `/api/health` a run, CRITICAL
+  `dispatch_token` at `WATCHDOG_DISPATCH_TOKEN_MIN_DAYS` (30: its own number,
+  deliberately earlier than health.js `TOKEN_WARN_DAYS` 14). WARNING
+  `queue_wait_scan.yml` past `WATCHDOG_QUEUE_WAIT_MAX_MIN` (10 min), measured
+  on scan.yml's `gate`, which must stay that run's first job: no needs, no
+  concurrency group, no display name (pinned). A probe that could not LOOK (no
+  verdict on crypto_bot's copy, the site unreachable, a crashed probe) leaves
+  its open findings as they were: never recovered, never raised twice.
 - **Morning plays** (`scripts/morning_plays.py`): HIGH CONVICTION longs, no
   funds, grouped by market then label, one symbol per line, every new name
   listed (no per-market cut). An empty market reads "(none today)" or "(nothing
@@ -896,7 +929,12 @@ block unchanged).
   every endpoint a caller can fire at will (scan, close, morning_plays) FAILS
   CLOSED 503 `kv_ok:false` on any KV read or write error, and the SCAN toast /
   close dialogs print that message; the healer alone fails open, on purpose
-  (A11, 2 Dec).
+  (A11, 2 Dec). `?strict=1` (2026-12-22, for a second uptime monitor; nothing in
+  the repo calls it and the lamp must not) answers 503 when the book is old, a
+  stock market is `kind:"stale"`, or a stock price file cannot be read. Its body
+  is the default body with `ok` = the strict verdict plus `book_ok`, `strict`,
+  `stale_markets`, `unjudged_markets`. Any other strict value, or strict with
+  `?market=`, is a 400. The default answer did not change.
 - **`_token_expiry.js`** (NEXT100 #12): `_dispatch.js` reads
   `github-authentication-token-expiration` off every GitHub answer into KV key
   `gh_token_expiry` (read first, write only on change; an accepted 204 with no
@@ -1041,12 +1079,16 @@ block unchanged).
 GitHub: `DISCORD_MORNING_WEBHOOK_URL`; `CRONJOB_API_KEY`,
 `CLOUDFLARE_API_TOKEN` (Pages: Edit), `CLOUDFLARE_ACCOUNT_ID` (ops.yml only;
 set 2026-09-10); `BYBIT_*` (testnet), `ALPACA_*` (legacy), `TELEGRAM_*`
-(muted). Cloudflare: `GH_DISPATCH_TOKEN` (repo-scoped PAT; stored as Text —
+(muted). Off-site backup, unset until owner step 4 in OPERATIONS.md:
+`OFFSITE_BACKUP_PASSPHRASE`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+`R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Phone alert, unset until owner step 1:
+`NTFY_TOPIC` (`NTFY_SERVER` optional). Cloudflare: `GH_DISPATCH_TOKEN` (repo-scoped PAT; stored as Text —
 never print values; its expiry shows on /api/health and the lamp, and a renewed
 token updates the date on the next dispatch), `MORNING_PLAYS_TRIGGER_SECRET` (SET; the ladders use it
 daily). **Orphaned, safe to delete:** the old Discord alert webhook secret,
 `TICK_SECRET`, `GBS_SYNC_CODE`. **Pending owner:** a data-provider key,
-Cloudflare Access, an alert channel.
+the four switch-on steps in OPERATIONS.md "Owner steps" (phone alert,
+Cloudflare Access, uptime monitor, off-site backup).
 
 ## Running locally
 

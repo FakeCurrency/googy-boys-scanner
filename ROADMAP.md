@@ -71,7 +71,8 @@ survivorship warning until this happens.
 ### P3 — Execution: PAPER ONLY (owner ruling)
 The Bybit order path (bracket/reconcile) was removed on 2026-09-17 with the AI
 BOT page. `bybit_client.py` / `alpaca_client.py` survive only as the kill
-switch's flatten path, and no keys are set. There is no live-trading step on
+switch's flatten path, and no live key is set (an Alpaca paper pair and a Bybit
+testnet key are). There is no live-trading step on
 this roadmap; reopening one is the owner's call, and only after a cycle shows
 a real edge.
 

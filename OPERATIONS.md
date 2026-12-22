@@ -120,7 +120,7 @@ through `/api/heartbeat` that dispatches `scan.yml`.
 | ASX intraday scans | cron-job.org **8587588** (hourly :10 Sydney) | GitHub `scan.yml` `7 0-6 * * 1-5` superset; any later heal | deck "Last scanned" for ASX over ~1h in session; status lamp amber past 90 min; watchdog `scan.yml` WARNING after ~12 session-hours |
 | ASX closing scan | cron-job.org **8587590** (16:40 Sydney) | **8587683** probe (17:20 Sydney); GitHub `41 5,6` and `57 5,6`; the next heal ("missed closing scan") | the ASX scan stamped before 16:40 (pre-auction prices on the deck and the bot's ASX marks); the ASX digest waits — the ladder keeps retrying until a post-close scan exists |
 | NASDAQ scans (incl. the post-close one) | cron-job.org **8587591** (10:40 NY) + **8587598** (hourly :10 NY, the 16:10 ping is the closing scan) | GitHub `37 14,15`, `7 16-21`, closing `47 20,21`; any later heal | NASDAQ "Last scanned" over ~1h in session; the US digest waits for a scan stamped after 16:05 NY |
-| Crypto scan + book | GitHub `crypto_bot.yml` `:22` hourly | its own `:52` backstop; cron-job.org **8587599** (heals via `scan.yml` market=crypto when over 45 min) | crypto "Last scanned" over ~1h; `/api/health` goes 503 once the book is 4h old; watchdog `crypto_bot.yml` WARNING at 3h, crypto scan WARNING at 4h |
+| Crypto scan + book | GitHub `crypto_bot.yml` `:22` hourly | its own `:52` backstop; cron-job.org **8587599** (heals via `scan.yml` market=crypto when over 45 min) | crypto "Last scanned" over ~1h; `/api/health` goes 503 once the book is 4h old; watchdog crypto scan WARNING at 4h |
 | Kill switch + watchdog | every `scan.yml` / `crypto_bot.yml` run that FINISHES wakes `kill_switch.yml` (workflow_run, since 2026-12-21; the first wake-up ran at 02:15 UTC on the 22nd), so it rides cron-job.org's clock: 16 wake-ups in its first 7 hours, the checks (one cron run among them) 3 to 51 min apart, median 22 | GitHub's `15,45` cron, which GitHub ran 3 to 4 times a day in place of 48 (100 runs from 15 Nov to 21 Dec, longest gap 26.4h; 28 runs in the 6.5 days to 22 Dec, median gap 5.3h); `crypto_bot.yml` also runs the watchdog, annotations only | when scans stop, the wake-ups stop with them and only the cron is left, so a "Watchdog CRITICAL" email can wait hours (Runbook 8). The watchdog does not watch `kill_switch.yml`'s own runs (dropped 2026-10-14) |
 | Morning plays — ASX slot | cron-job.org **8424425** ladder (06:15–10:45 UTC) | GitHub `58 5,6`, `50 7,8` | no ASX post in the Discord channel by ~17:30 Melbourne; morning_plays runs that say "not post-close yet" (normal before the closing scan lands) |
 | Morning plays — US slot | cron-job.org **8424432** ladder (20:15–23:45 UTC) | GitHub `50 21,22` | no NASDAQ + Crypto post by the Melbourne morning |
@@ -187,7 +187,8 @@ workflow.
 ## Starting and stopping
 
 No manual start is needed. The system is **paper only**: nothing places real
-orders, and no broker keys are set.
+orders, and no live broker key is set (an Alpaca paper pair and a Bybit testnet
+key are: "Kill switch" below).
 
 - **Pause the paper book** (no scans, no new trades): disable `scan.yml` and
   `crypto_bot.yml` in GitHub → Actions → (workflow) → … → Disable workflow, and
@@ -195,8 +196,9 @@ orders, and no broker keys are set.
   then `cronjob-get` to confirm) so `/api/heartbeat` stops trying to dispatch a
   disabled workflow.
 - **Resume:** re-enable both workflows and the jobs; the next heal catches up.
-- The kill switch never liquidates the paper book; it only flattens a broker
-  account that holds a market, and none are configured.
+- The kill switch never liquidates the paper book; it only flattens the broker
+  account a market is mapped to, and the one that can be reached is Alpaca's
+  PAPER account (NASDAQ).
 
 ---
 
@@ -216,7 +218,10 @@ of 0 switches it off.
 When it fires:
 1. It flattens only the broker that holds that market
    (`VIVEK_KILL_SWITCH_BROKERS`: ASX paper-only, NASDAQ Alpaca, crypto Bybit) —
-   and only if that broker's keys are set (none are).
+   and only if that broker's keys are set. Alpaca's PAPER pair is, so a NASDAQ
+   fire tells that paper account to close everything and cancel its orders. The
+   Bybit testnet key has no secret, so a crypto fire reaches nothing, though its
+   message still says "attempted on: bybit". No live key is set anywhere.
 2. It sends a `kill_switch` CRITICAL alert through the router (no channel is
    configured, so it is logged and annotated). Since the 22 Dec alarm change
    the watchdog step of the same run also raises it as CRITICAL
@@ -395,7 +400,7 @@ The kill switch drops such quotes the same way. Nothing to do if you see one.
 | `CRONJOB_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub secrets | read only by `ops.yml` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | GitHub secrets | alert channel — muted by `config.TELEGRAM_ENABLED = False` |
 | `GBS_SMTP_HOST/PORT/USER/PASS`, `GBS_ALERT_TO`, `GBS_ALERT_FROM` | GitHub secrets | email alert channel — unset (an owner action, REFINE200 #78) |
-| `BYBIT_API_KEY`/`SECRET`, `BYBIT_TESTNET`, `ALPACA_*` | GitHub secrets | only the kill switch's flatten path; unset in practice |
+| `BYBIT_API_KEY`/`SECRET`, `BYBIT_TESTNET`, `ALPACA_*` | GitHub secrets | only the kill switch's flatten path. Set: Alpaca's PAPER pair, the Bybit testnet key and its flag. Not set: the Bybit secret and any live key. The owner keeps the Bybit ones (22 Dec 2026) |
 | `OFFSITE_BACKUP_PASSPHRASE`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | GitHub secrets | read only by `backup_book.yml`'s off-site step — unset until owner step 4; with none set the step does nothing |
 | `NTFY_TOPIC` (and `NTFY_SERVER`, optional: blank means ntfy.sh) | GitHub secret | the phone alert's topic — unset until owner step 1, and with it unset nothing is ever sent (the channel was being built on 2026-12-22; that step's check says whether it is live) |
 
@@ -834,8 +839,10 @@ phone; the email is then only the fallback.
 2. Open `googy-boys-scanner.pages.dev/api/health`: `"ok":true`, `age_h` under
    4, `"breached":[]`.
 3. Mail: no "Run failed" from GitHub since you last looked.
-4. JOURNAL page: the open count is what you expect and the stalled fold is
-   empty.
+4. JOURNAL page: the open count is what you expect. The stalled fold is never
+   empty (14 to 33 names on every night from 23 November to 21 December) and
+   is not a fault: it lists trades that have gone nowhere, and nothing in it
+   needs a tap.
 
 All four good: nothing needs you.
 
@@ -868,10 +875,10 @@ All four good: nothing needs you.
 - A real emergency on one position: Runbook 4.
 
 **What the kill switch does and does not do here:** it checks each market
-after every finished scan and never edits the paper book. With no broker keys
-set it has nothing to flatten, so a fire changes nothing by itself: it is an
-alarm (one red run, since the 22 Dec alarm change). The loss guard is what
-halts new entries.
+after every finished scan and never edits the paper book. A NASDAQ fire closes
+whatever your Alpaca PAPER account holds (its keys are set); nothing else moves.
+For the book a fire is an alarm (one red run, since the 22 Dec alarm change).
+The loss guard is what halts new entries.
 
 **A red run for a fired kill switch or a loss-guard halt needs no action.**
 It is the bot telling you it stopped opening positions in that market.
@@ -1159,7 +1166,8 @@ alert.
   7-day re-entry cooldown, the 28-day time stop, mark-sanity and the book
   integrity gates.
 - `stop_watcher.yml` and `/api/tick` went with the manual journal (2026-09-21);
-  the bot book's stops are evaluated by the scans and the kill switch.
+  the bot book's stops are checked by the scans, and only by them (the kill
+  switch adds up a session's loss; it never looks at a stop).
 
 ---
 
