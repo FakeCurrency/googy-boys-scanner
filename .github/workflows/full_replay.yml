@@ -1,0 +1,257 @@
+# Full replay -- the decision replay over EVERY name instead of 300 a market
+# (22 Dec 2026). Two 300-name replays shared only 33 names and disagreed about
+# the rules, so a sample that size cannot settle them. This one leaves nothing
+# to the draw: the whole ASX and NASDAQ lists and 200 coins, cut into pieces
+# that run at the same time on free runners, then ONE book over all of them.
+#
+#   plan    loads each market's list ONCE, takes out what the replay takes out
+#           (funds, listed products), and hands every piece the same file, so
+#           no name is lost between two pieces or replayed twice.
+#   pieces  one job a piece: downloads its names' bars and finds their signals
+#           (scanner/replay_pieces.py). Nearly all of the running time.
+#   pool    checks that every piece is there and belongs to this run, puts them
+#           back together and prints the decision replay's own tables
+#           (vivek_parity.run_parity), with the live caps (60 open, 6 a sector
+#           per market) because nothing was sampled, plus one new table: the
+#           live rules, and every variant that passed, on each half of the list
+#           by itself (scanner/replay_halves.py).
+#
+# A LOST PIECE: the pool only runs when every piece succeeded, so press
+# "Re-run failed jobs": the pieces that worked are kept, the lost one runs
+# again, then the pool. It never reports with a piece missing. The files the
+# jobs hand each other are kept 7 days, so do it within the week. A piece that
+# got prices for too few of its names is let through, but the report opens with
+# it: re-run that one job (the arrow beside it on the run's page) and the pool
+# follows. A piece re-run on a later day carries later bars than the rest, and
+# the report says that too.
+#
+# RUNTIME, the sum. names x engine calls a name x time a call / 4 cores.
+#   as the replay's header had it: 3,256 x 400 x 55 ms / 4 = 298 min of one
+#     runner; in 8 pieces, 37 min each.
+#   as the 22 Dec 2026 run's log measured it: ASX 99 calls a name, NASDAQ 242,
+#     crypto 109 (159 over the whole list), 26 to 28 ms a call: 3,256 x 159 x
+#     27 ms / 4 = 58 min of one runner; in 8 pieces, 7 min each, plus 1 to 3
+#     min of downloads.
+# So 8 pieces finish in one wave either way, with room if a call gets five
+# times slower. 10y doubles the bars and so the pieces (16, two waves). The
+# table is config.VIVEK_PARITY_PIECES. 3,256 is what that run counted; since the
+# listed products the bot refuses came out it is about 3,150, so these are the
+# high side. The pool, measured twice on made-up markets of the full size (about
+# 300,000 signal bars): 4 minutes of one core and up to 1.3 GB of memory.
+#
+# READ-ONLY, like decision_replay.yml: contents: read, commits nothing (so no
+# assert_staged and no WATCHDOG_RUNS entry), its own concurrency group (the
+# `scan` group serialises book writers and this writes no book), everything
+# under $RUNNER_TEMP, and each job fails if public/data moved. The tables go to
+# the step summary AND the log (a cloud session reads logs, never artifacts);
+# the full report is a 90-day artifact. max-parallel 8 of the 20 free runners,
+# so the scans always find one.
+#
+# Triggers: the button (Actions > Full replay > Run workflow), or a push
+# touching .github/full-replay-kick on any branch (every market, 5y).
+
+name: Full replay
+
+on:
+  push:
+    paths:
+      - ".github/full-replay-kick"
+  workflow_dispatch:
+    inputs:
+      markets:
+        description: "Which markets (a rule can only pass with both asx and nasdaq in the run)"
+        type: choice
+        options: ["all", "asx", "nasdaq", "crypto"]
+        default: "all"
+      period:
+        description: "How far back (10y takes about twice as long)"
+        type: choice
+        options: ["5y", "10y"]
+        default: "5y"
+      pieces:
+        description: "How many pieces (auto picks for you: 8 for every market over 5y)"
+        type: choice
+        options: ["auto", "4", "8", "16"]
+        default: "auto"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-replay-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      pieces: ${{ steps.list.outputs.pieces }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Write the one list every piece reads
+        id: list
+        env:
+          IN_MARKETS: ${{ github.event.inputs.markets }}
+          IN_PERIOD: ${{ github.event.inputs.period }}
+          IN_PIECES: ${{ github.event.inputs.pieces }}
+        run: |
+          set -o pipefail
+          MKT="${IN_MARKETS:-all}"
+          PER="${IN_PERIOD:-5y}"
+          CUT="${IN_PIECES:-auto}"
+          OUT="$RUNNER_TEMP/full-replay"
+          mkdir -p "$OUT"
+          echo "markets=$MKT period=$PER pieces=$CUT"
+          # The module refuses a market, period or count that is not in its
+          # table (exit 2), so a typo stops here and costs nothing.
+          python -m scanner.replay_pieces plan --market "$MKT" --period "$PER" --pieces "$CUT" \
+            --out "$OUT/universe.json" --github-output "$GITHUB_OUTPUT" 2>&1 | tee "$OUT/plan.log"
+
+      - name: Upload the list
+        uses: actions/upload-artifact@v6
+        with:
+          name: full-replay-list-${{ github.run_id }}
+          path: ${{ runner.temp }}/full-replay/universe.json
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the full replay wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"
+
+  pieces:
+    needs: plan
+    name: piece ${{ matrix.piece }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      # One lost piece must not throw the others' work away.
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        piece: ${{ fromJSON(needs.plan.outputs.pieces) }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: full-replay-list-${{ github.run_id }}
+          path: ${{ runner.temp }}/full-replay
+
+      - name: Download the bars and find the signals
+        env:
+          PIECE: ${{ matrix.piece }}
+        run: |
+          set -o pipefail
+          OUT="$RUNNER_TEMP/full-replay"
+          python -m scanner.replay_pieces piece --universe "$OUT/universe.json" --piece "$PIECE" \
+            --workers 0 --out "$OUT/piece" 2>&1 | tee "$OUT/piece.log"
+
+      # overwrite: a re-run of this piece replaces what its first try left.
+      - name: Upload the piece
+        uses: actions/upload-artifact@v6
+        with:
+          name: full-replay-piece-${{ github.run_id }}-${{ matrix.piece }}
+          path: ${{ runner.temp }}/full-replay/piece/
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the full replay wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"
+
+  # needs both, and no `if:` on purpose: a job whose needs did not ALL succeed
+  # is skipped, so there is never a report on part of the list.
+  pool:
+    needs: [plan, pieces]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: full-replay-list-${{ github.run_id }}
+          path: ${{ runner.temp }}/full-replay
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: full-replay-piece-${{ github.run_id }}-*
+          path: ${{ runner.temp }}/full-replay/pieces
+          merge-multiple: true
+
+      - name: One book over every piece, every variant, and both halves of the list
+        run: |
+          set -o pipefail
+          IN="$RUNNER_TEMP/full-replay"
+          OUT="$IN/report"
+          mkdir -p "$OUT"
+          # The report converts its secondary $ columns at the rate the scan
+          # publishes (fx.json beside --out). Copied, never written back.
+          cp public/data/fx.json "$OUT/fx.json" || echo "no fx.json: the report says FALLBACK rate"
+          python -m scanner.replay_pieces pool --universe "$IN/universe.json" --pieces "$IN/pieces" \
+            --out "$OUT/full_replay.json" --summary-md "$GITHUB_STEP_SUMMARY" \
+            --summary-dir "$OUT/summary" 2>&1 | tee "$OUT/full_replay.log"
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: full-replay-report-${{ github.run_id }}
+          path: ${{ runner.temp }}/full-replay/report/
+          retention-days: 90
+          if-no-files-found: warn
+          overwrite: true
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the full replay wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"

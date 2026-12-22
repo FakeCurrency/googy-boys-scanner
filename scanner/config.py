@@ -1021,6 +1021,37 @@ VIVEK_PARITY_SUMMARY_DIR = "data/research/decision_replay"
 VIVEK_PARITY_SUMMARY_SCHEMA = 1
 VIVEK_PARITY_INPUT_DIGEST_DP = 6
 VIVEK_PARITY_INPUT_DIGEST_HEX = 12
+# The FULL-SIZE replay (22 Dec 2026): every name instead of 300 a market, cut
+# into pieces that run at the same time on free runners
+# (scanner/replay_pieces.py, .github/workflows/full_replay.yml). Read by
+# nothing else. {period: {markets asked for: pieces}}. The sum: names x engine
+# calls a name x time a call / 4 cores a runner. At the figures the replay's
+# header has carried (400 calls a name over 5 years, 55 ms each) the 3,256
+# names the 22 Dec run counted are 298 minutes of one runner, so 8 pieces are
+# 37 minutes each; 10 years doubles the calls and so the pieces. That run's own
+# log measured it five times faster (159 calls a name, 27 ms each): see the
+# workflow's header.
+VIVEK_PARITY_PIECES = {
+    "5y": {"all": 8, "asx": 4, "nasdaq": 4, "crypto": 1},
+    "10y": {"all": 16, "asx": 8, "nasdaq": 8, "crypto": 1},
+}
+VIVEK_PARITY_PIECE_CHOICES = (4, 8, 16)   # what a manual run may ask for instead of the table
+# A piece that got prices for a smaller share of the names it asked for is
+# called out at the top of the report. Normal is 99-100% on the ASX and NASDAQ
+# and 84% in crypto, where some coins trade on no venue a runner can reach
+# (22 Dec 2026: 297 of 300, 300 of 300, 168 of 200). The coin line sits well
+# under its normal because a piece of 16 holds only 12 or 13 coins: at 0.60 an
+# ordinary list would trip it in 15 to 40% of runs, at 0.40 in under 0.5%.
+VIVEK_PARITY_PIECE_MIN_PRICED = {"asx": 0.90, "nasdaq": 0.90, "crypto": 0.40}
+# No price at all, out of at least this many names of one market, is an outage:
+# the piece fails, so that re-running it asks again. Under it the piece may
+# simply hold a coin nobody lists, which no re-run can price; it is called out
+# as LOW PRICES and the run goes on.
+VIVEK_PARITY_PIECE_DEAD_FROM = 5
+# The halves table's plain words (scanner/replay_halves.py): the live rules
+# "beat random days by more than luck" only with a better average AND at most
+# this share of the random books doing as well (2 of the 20).
+VIVEK_PARITY_HALVES_MAX_P = 0.10
 #  • STALE PROBE (owner ask, 2026-07-29: "no rotation rule. maybe a PROBE that
 #    position has been open for 2 weeks with minimal movement for me then to
 #    manually make a decision"). REPORT-ONLY — it closes nothing, changes

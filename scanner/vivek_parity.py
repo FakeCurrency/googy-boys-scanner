@@ -979,10 +979,12 @@ def ranking_block(taken: list[dict], shadows: list[dict]) -> dict:
     }
 
 
-def load_market_series(mk: str, limit: int | None, period: str,
-                       exclude_symbols: set[str] | None = None,
-                       workers: int = 1) -> tuple[list[SymbolSeries], dict]:
-    """Sample a market, price it through data.fetch, run phase 1."""
+def market_names(mk: str, limit: int | None,
+                 exclude_symbols: set[str] | None = None) -> tuple[list[dict], dict]:
+    """The names one market replays -- funds, exclusions and listed products
+    out, blank sectors filled -- and the coverage facts known before a price is
+    asked for. The full-size replay calls this ONCE per market with no limit and
+    hands every piece the same list (scanner/replay_pieces.py)."""
     from .universe import load_universe
 
     uni_all = load_universe(mk, full=True)
@@ -1008,9 +1010,24 @@ def load_market_series(mk: str, limit: int | None, period: str,
                  product_rule["drawn"])
     # NEXT100 #20: the NASDAQ directory carries no sectors; fill blanks from
     # the committed sources so the per-market sector cap binds as live.
-    sectors = replay_stats.fill_sectors(mk, uni)
-    log.info("[parity] %s - downloading %d of %d eligible (%s); sectors %d/%d named",
-             mk, len(uni), universe, period, sectors["named"], sectors["total"])
+    facts = {
+        "symbols": len(uni), "universe": universe,
+        "universe_before_exclude": uni_before,
+        "excluded": len(excl),
+        "sampled_pct": round(100 * len(uni) / max(universe, 1), 1),
+        "sectors": replay_stats.fill_sectors(mk, uni),
+        "sampled_symbols": [u.get("symbol") for u in uni],
+    }
+    if product_rule:
+        facts["product_rule"] = product_rule      # absent = the rule is off
+    return uni, facts
+
+
+def price_and_signal(mk: str, uni: list[dict], period: str,
+                     workers: int = 1) -> tuple[list[SymbolSeries], dict]:
+    """Price ``uni`` through data.fetch and run phase 1 over it: the series and
+    what was counted on the way (a piece of the full-size replay adds its counts
+    to the others')."""
     frames, sources = fetch_market_frames(mk, uni, period)
     meta = {u["yf"]: u for u in uni}
     t0 = time.time()
@@ -1018,23 +1035,36 @@ def load_market_series(mk: str, limit: int | None, period: str,
     log.info("[parity] %s - %d symbols, %d signals, %d engine calls in %.1f min",
              mk, len(series), sum(len(s.signals) for s in series),
              sum(s.evaluated for s in series), (time.time() - t0) / 60)
-    cov = {
-        "symbols": len(uni), "universe": universe,
-        "universe_before_exclude": uni_before,
-        "excluded": len(excl),
-        "sampled_pct": round(100 * len(uni) / max(universe, 1), 1),
+    return series, {
         "priced": len(frames),
         "replayed": len(series),
         "signals": sum(len(s.signals) for s in series),
         "engine_calls": sum(s.evaluated for s in series),
         "phase1_minutes": round((time.time() - t0) / 60, 2),
         "data_sources": sources,
-        "sectors": sectors,
-        "sampled_symbols": [u.get("symbol") for u in uni],
     }
-    if product_rule:
-        cov["product_rule"] = product_rule      # absent = the rule is off
-    return series, cov
+
+
+def coverage_entry(facts: dict, counts: dict) -> dict:
+    """One market's coverage: ``market_names``' facts and ``price_and_signal``'s
+    counts, in the key order every report has carried."""
+    order = ("symbols", "universe", "universe_before_exclude", "excluded", "sampled_pct",
+             "priced", "replayed", "signals", "engine_calls", "phase1_minutes", "data_sources",
+             "sectors", "sampled_symbols", "product_rule")
+    both = {**facts, **counts}
+    return {k: both[k] for k in order if k in both}
+
+
+def load_market_series(mk: str, limit: int | None, period: str,
+                       exclude_symbols: set[str] | None = None,
+                       workers: int = 1) -> tuple[list[SymbolSeries], dict]:
+    """Sample a market, price it through data.fetch, run phase 1."""
+    uni, facts = market_names(mk, limit, exclude_symbols)
+    log.info("[parity] %s - downloading %d of %d eligible (%s); sectors %d/%d named",
+             mk, len(uni), facts["universe"], period, facts["sectors"]["named"],
+             facts["sectors"]["total"])
+    series, counts = price_and_signal(mk, uni, period, workers)
+    return series, coverage_entry(facts, counts)
 
 
 def _published_trades(eligible: list[dict], taken: list[dict]) -> list[dict]:
@@ -1224,6 +1254,8 @@ def best_variant(variant_results: dict) -> dict:
             continue
         if v.get("replicated") is False:          # NEXT100 #18: a pass the second sample refused
             continue
+        if v.get("halves_passed") not in (None, 2):   # the full-size replay: one half refused it
+            continue
         delta = (v.get("checks") or {}).get("overall", {}).get("delta")
         if delta is None:
             continue
@@ -1234,6 +1266,9 @@ def best_variant(variant_results: dict) -> dict:
                     "reason": ("no variant passed ASX+NASDAQ+both-halves gate"
                                + (" and replicated on a disjoint sample"
                                   if any((vr.get("verdict") or {}).get("replicated") is False
+                                         for vr in variant_results.values()) else "")
+                               + (" and passed again on both halves of the list"
+                                  if any((vr.get("verdict") or {}).get("halves_passed") in (0, 1)
                                          for vr in variant_results.values()) else ""))}
 
 
@@ -1298,14 +1333,23 @@ def run_parity(markets: list[str], limit: int | None, period: str,
                run_variants: bool = True,
                exclude_map: dict[str, set[str]] | None = None,
                tag: str = "parity", workers: int = 1,
-               summary_dir: str | os.PathLike | None = None) -> dict:
+               summary_dir: str | os.PathLike | None = None,
+               loaded: dict[str, tuple[list[SymbolSeries], dict]] | None = None,
+               halves: bool = False) -> dict:
+    """The replay: phase 1 per market, one book, every variant, one report.
+
+    ``loaded`` ({market: (series, coverage)}) hands in a phase 1 already done --
+    the full-size replay's pieces, pooled -- and then nothing is listed, priced
+    or evaluated here. ``halves`` adds the two-halves check for a run that drew
+    every name (scanner/replay_halves.py). Both off = the run as it always was."""
     t0 = time.time()
     series: list[SymbolSeries] = []
     series_by_market: dict[str, list[SymbolSeries]] = {}   # NEXT100 #14: the inputs pin
     coverage: dict = {}
     exclude_map = exclude_map or {}
     for mk in markets:
-        ss, cov = load_market_series(mk, limit, period, exclude_map.get(mk), workers)
+        ss, cov = (loaded[mk] if loaded is not None
+                   else load_market_series(mk, limit, period, exclude_map.get(mk), workers))
         series += ss
         series_by_market[mk] = ss
         coverage[mk] = cov
@@ -1357,6 +1401,10 @@ def run_parity(markets: list[str], limit: int | None, period: str,
         replication = replay_replicate.replicate_passes(
             markets, limit, period, leave_out, workers, variant_results, coverage,
             {"max_open_total": caps["max_total"], "max_per_sector": caps["max_sector"]})
+    halves_block = None
+    if halves:                                         # lazy: it imports this module
+        from . import replay_halves
+        halves_block = replay_halves.check_halves(series, coverage, caps, variant_results)
     report = build_parity_report(eligible, coverage, params, variant_results, book=book)
     from . import replay_noise                   # NEXT100 #16: versus.random_timing + bands
     replay_noise.attach(report, series, book["taken"], rules)
@@ -1364,6 +1412,9 @@ def run_parity(markets: list[str], limit: int | None, period: str,
     report["baseline"]["slot_scale"] = scale
     report["live_mix"] = live_mix()
     report["replication"] = replication
+    if halves_block is not None:
+        report["halves"] = halves_block
+        report["caveats"].append(replay_halves.CAVEAT)
     report["best_variant"] = best_variant(variant_results) if variant_results else {}
     report["sampled_symbols"] = sample_symbol_map(coverage)
     report["runtime_minutes"] = {"total": round((time.time() - t0) / 60, 2),
@@ -1420,6 +1471,9 @@ def summary_markdown(report: dict) -> str:
                      f"({c.get('sampled_pct')}% of {c.get('universe')}); "
                      f"{c.get('signals')} signal bars; sources {src}{sec_txt}")
     lines += product_rule_lines(cov)
+    if report.get("pieces"):
+        from .replay_pieces import pieces_lines
+        lines += pieces_lines(report["pieces"])
     rt = report.get("runtime_minutes") or {}
     if rt:
         lines.append(f"- runtime {rt.get('total')} min (signals {rt.get('phase1')}, "
@@ -1427,6 +1481,10 @@ def summary_markdown(report: dict) -> str:
     lines += slot_scale_lines(b.get("slot_scale") or {}, port, report.get("live_mix") or {})
     lines += ["", "Cells read `n / expectancy R (house-fill R)`; R/slot-month is the "
               "pass metric. The headline R is the worst-print stop fill.", ""]
+
+    if report.get("halves"):                     # "are the live rules any good" comes first
+        from .replay_halves import halves_lines
+        lines += halves_lines(report)
 
     names = ["baseline", *variants]
 
