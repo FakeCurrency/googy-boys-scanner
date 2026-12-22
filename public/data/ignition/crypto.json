@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-21T23:49:54+00:00",
+  "generated_at": "2026-12-22T06:39:10+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": null,
+  "last_closed_bar": "2026-12-21",
   "report_only": true,
   "regime": {
-    "btc_close": 46442.97,
-    "btc_sma200": 68867.7,
+    "btc_close": 45047.52,
+    "btc_sma200": 68773.51,
     "btc_above_200": false,
-    "btc_vs_200_pct": -32.6,
-    "as_of": "2026-12-20"
+    "btc_vs_200_pct": -34.5,
+    "as_of": "2026-12-21"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -64,17 +64,18 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-20",
-      "raw_last": "2026-12-21",
-      "expected_completed": "2026-12-20",
-      "lagging": 0,
+      "completed_last": "2026-12-21",
+      "raw_last": "2026-12-22",
+      "expected_completed": "2026-12-21",
+      "lagging": 34,
       "screened": 162,
       "completed_dist": {
-        "2026-12-20": 162,
+        "2026-12-21": 128,
+        "2026-12-20": 34,
         "2026-12-13": 6
       },
       "raw_dist": {
-        "2026-12-21": 162,
+        "2026-12-22": 162,
         "2026-12-13": 6
       },
       "rows_lagging": 0
@@ -111,8 +112,8 @@
         "CHFAU",
         "COCO",
         "CRCLX",
-        "CRX",
         "DGAI",
+        "EDGE",
         "FLASH",
         "GOMINING",
         "GT",
@@ -158,6 +159,10 @@
         "BR": [
           "yahoo"
         ],
+        "EDGE": [
+          "coinbase",
+          "yahoo"
+        ],
         "M": [
           "yahoo"
         ],
@@ -193,6 +198,7 @@
       "refused": [
         "BR-USD",
         "BTT-USD",
+        "EDGE-USD",
         "HTX-USD",
         "LIT-USD",
         "M-USD",
@@ -208,13 +214,13 @@
       "merged": 168,
       "universe": 201,
       "stale_dropped": 0,
-      "refused": 2
+      "refused": 3
     },
     "mcap": {
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 95.6
+    "elapsed_s": 118.2
   },
   "results": [],
   "errors": []
