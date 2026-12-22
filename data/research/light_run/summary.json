@@ -1,0 +1,1141 @@
+{
+ "schema": 1,
+ "question": "Would one signal run a day after the close plus a light price run over held names and that run's armed candidates have booked the fills the book holds?",
+ "data_commit": {
+  "commit": "2058c09d",
+  "committed": "2026-12-22T09:24:29+00:00"
+ },
+ "assumptions": {
+  "cycles": {
+   "hc4-1": {
+    "from": "2026-09-21",
+    "cells": {
+     "1W": [
+      "reclaim",
+      "break"
+     ],
+     "3D": [
+      "reclaim"
+     ],
+     "1D": [
+      "break"
+     ]
+    }
+   },
+   "hc4-2": {
+    "from": "2026-11-02",
+    "cells": {
+     "1W": [
+      "reclaim",
+      "break"
+     ],
+     "3D": [
+      "reclaim"
+     ],
+     "1D": [
+      "break"
+     ]
+    }
+   },
+   "hc4-3": {
+    "from": "2026-12-22",
+    "cells": {
+     "1W": [
+      "reclaim",
+      "break"
+     ],
+     "1D": [
+      "break"
+     ]
+    }
+   }
+  },
+  "grades": [
+   "A+",
+   "A"
+  ],
+  "levels": [
+   "weekly",
+   "3d"
+  ],
+  "session": {
+   "asx": [
+    10,
+    0,
+    16,
+    0
+   ],
+   "nasdaq": [
+    9,
+    30,
+    16,
+    0
+   ],
+   "crypto": null
+  },
+  "feed_delay_min": 15,
+  "plan_tolerance": 0.001,
+  "history_from": "2026-09-07T00:00:00+00:00",
+  "completed_bars": "a row's last 30 completed daily closes as published (its spark, 5 significant figures)",
+  "reference_scan": {
+   "stocks": "the last scan stamped from the previous session's close up to this session's open",
+   "crypto": "the first scan of the fill's UTC day (of the day before, when that first scan booked the fill itself)"
+  },
+  "first_final_scan": "stocks only: the first scan stamped once the previous session's bar was final (config.BAR_FINAL) and before the open"
+ },
+ "notes": [],
+ "totals": {
+  "fills": 187,
+  "same": 157,
+  "booked_in_session": 162,
+  "booked_on_a_shut_day": 4,
+  "same_plan_levels": {
+   "same": 154,
+   "moved": 3,
+   "unknown": 0
+  },
+  "book_r": {
+   "same": -13.25,
+   "closing_scan": -1.35,
+   "missed": 0.47
+  },
+  "closing_scan": 25,
+  "closing_scan_born_at_that_close": 23,
+  "closing_scan_listed_with_another_plan": 1,
+  "closing_scan_carried": 2,
+  "missed": 5,
+  "unknown": 0,
+  "missed_fill_scan_at_fault": 3,
+  "first_final_scan": {
+   "asked": 158,
+   "with_one": 120,
+   "none": 38,
+   "listed_in_cell": 113,
+   "is_the_reference_scan": 58
+  },
+  "missed_by_reason": {
+   "not_armed": 2,
+   "short_side": 3
+  },
+  "unknown_by_reason": {}
+ },
+ "by_market": {
+  "asx": {
+   "fills": 71,
+   "same": 63,
+   "booked_in_session": 66,
+   "booked_on_a_shut_day": 0,
+   "same_plan_levels": {
+    "same": 61,
+    "moved": 2,
+    "unknown": 0
+   },
+   "book_r": {
+    "same": 1.03,
+    "closing_scan": 0.54,
+    "missed": -0.48
+   },
+   "closing_scan": 5,
+   "closing_scan_born_at_that_close": 5,
+   "closing_scan_listed_with_another_plan": 0,
+   "closing_scan_carried": 0,
+   "missed": 3,
+   "unknown": 0,
+   "missed_fill_scan_at_fault": 2,
+   "first_final_scan": {
+    "asked": 66,
+    "with_one": 66,
+    "none": 0,
+    "listed_in_cell": 60,
+    "is_the_reference_scan": 40
+   },
+   "missed_by_reason": {
+    "not_armed": 1,
+    "short_side": 2
+   },
+   "unknown_by_reason": {}
+  },
+  "nasdaq": {
+   "fills": 111,
+   "same": 91,
+   "booked_in_session": 92,
+   "booked_on_a_shut_day": 4,
+   "same_plan_levels": {
+    "same": 90,
+    "moved": 1,
+    "unknown": 0
+   },
+   "book_r": {
+    "same": -10.95,
+    "closing_scan": -1.13,
+    "missed": 1.42
+   },
+   "closing_scan": 19,
+   "closing_scan_born_at_that_close": 18,
+   "closing_scan_listed_with_another_plan": 1,
+   "closing_scan_carried": 1,
+   "missed": 1,
+   "unknown": 0,
+   "missed_fill_scan_at_fault": 1,
+   "first_final_scan": {
+    "asked": 92,
+    "with_one": 54,
+    "none": 38,
+    "listed_in_cell": 53,
+    "is_the_reference_scan": 18
+   },
+   "missed_by_reason": {
+    "not_armed": 1
+   },
+   "unknown_by_reason": {}
+  },
+  "crypto": {
+   "fills": 5,
+   "same": 3,
+   "booked_in_session": 4,
+   "booked_on_a_shut_day": 0,
+   "same_plan_levels": {
+    "same": 3,
+    "moved": 0,
+    "unknown": 0
+   },
+   "book_r": {
+    "same": -3.34,
+    "closing_scan": -0.77,
+    "missed": -0.47
+   },
+   "closing_scan": 1,
+   "closing_scan_born_at_that_close": 0,
+   "closing_scan_listed_with_another_plan": 0,
+   "closing_scan_carried": 1,
+   "missed": 1,
+   "unknown": 0,
+   "missed_fill_scan_at_fault": 0,
+   "first_final_scan": {
+    "asked": 0,
+    "with_one": 0,
+    "none": 0,
+    "listed_in_cell": 0,
+    "is_the_reference_scan": 0
+   },
+   "missed_by_reason": {
+    "short_side": 1
+   },
+   "unknown_by_reason": {}
+  }
+ },
+ "by_cycle": {
+  "hc4-1": {
+   "fills": 108,
+   "same": 96,
+   "booked_in_session": 100,
+   "booked_on_a_shut_day": 0,
+   "same_plan_levels": {
+    "same": 95,
+    "moved": 1,
+    "unknown": 0
+   },
+   "book_r": {
+    "same": -5.39,
+    "closing_scan": 0.46,
+    "missed": 0.23
+   },
+   "closing_scan": 8,
+   "closing_scan_born_at_that_close": 8,
+   "closing_scan_listed_with_another_plan": 0,
+   "closing_scan_carried": 0,
+   "missed": 4,
+   "unknown": 0,
+   "missed_fill_scan_at_fault": 3,
+   "first_final_scan": {
+    "asked": 97,
+    "with_one": 85,
+    "none": 12,
+    "listed_in_cell": 79,
+    "is_the_reference_scan": 26
+   },
+   "missed_by_reason": {
+    "not_armed": 2,
+    "short_side": 2
+   },
+   "unknown_by_reason": {}
+  },
+  "hc4-2": {
+   "fills": 79,
+   "same": 61,
+   "booked_in_session": 62,
+   "booked_on_a_shut_day": 4,
+   "same_plan_levels": {
+    "same": 59,
+    "moved": 2,
+    "unknown": 0
+   },
+   "book_r": {
+    "same": -7.86,
+    "closing_scan": -1.82,
+    "missed": 0.24
+   },
+   "closing_scan": 17,
+   "closing_scan_born_at_that_close": 15,
+   "closing_scan_listed_with_another_plan": 1,
+   "closing_scan_carried": 2,
+   "missed": 1,
+   "unknown": 0,
+   "missed_fill_scan_at_fault": 0,
+   "first_final_scan": {
+    "asked": 61,
+    "with_one": 35,
+    "none": 26,
+    "listed_in_cell": 34,
+    "is_the_reference_scan": 32
+   },
+   "missed_by_reason": {
+    "short_side": 1
+   },
+   "unknown_by_reason": {}
+  },
+  "hc4-3": {
+   "fills": 0,
+   "same": 0,
+   "booked_in_session": 0,
+   "booked_on_a_shut_day": 0,
+   "same_plan_levels": {
+    "same": 0,
+    "moved": 0,
+    "unknown": 0
+   },
+   "book_r": {
+    "same": 0,
+    "closing_scan": 0,
+    "missed": 0
+   },
+   "closing_scan": 0,
+   "closing_scan_born_at_that_close": 0,
+   "closing_scan_listed_with_another_plan": 0,
+   "closing_scan_carried": 0,
+   "missed": 0,
+   "unknown": 0,
+   "missed_fill_scan_at_fault": 0,
+   "first_final_scan": {
+    "asked": 0,
+    "with_one": 0,
+    "none": 0,
+    "listed_in_cell": 0,
+    "is_the_reference_scan": 0
+   },
+   "missed_by_reason": {},
+   "unknown_by_reason": {}
+  }
+ },
+ "by_market_cycle": {
+  "asx": {
+   "hc4-1": {
+    "fills": 42,
+    "same": 40,
+    "booked_in_session": 42,
+    "booked_on_a_shut_day": 0,
+    "same_plan_levels": {
+     "same": 39,
+     "moved": 1,
+     "unknown": 0
+    },
+    "book_r": {
+     "same": -2.72,
+     "closing_scan": 0,
+     "missed": -0.72
+    },
+    "closing_scan": 0,
+    "closing_scan_born_at_that_close": 0,
+    "closing_scan_listed_with_another_plan": 0,
+    "closing_scan_carried": 0,
+    "missed": 2,
+    "unknown": 0,
+    "missed_fill_scan_at_fault": 2,
+    "first_final_scan": {
+     "asked": 42,
+     "with_one": 42,
+     "none": 0,
+     "listed_in_cell": 37,
+     "is_the_reference_scan": 17
+    },
+    "missed_by_reason": {
+     "not_armed": 1,
+     "short_side": 1
+    },
+    "unknown_by_reason": {}
+   },
+   "hc4-2": {
+    "fills": 29,
+    "same": 23,
+    "booked_in_session": 24,
+    "booked_on_a_shut_day": 0,
+    "same_plan_levels": {
+     "same": 22,
+     "moved": 1,
+     "unknown": 0
+    },
+    "book_r": {
+     "same": 3.75,
+     "closing_scan": 0.54,
+     "missed": 0.24
+    },
+    "closing_scan": 5,
+    "closing_scan_born_at_that_close": 5,
+    "closing_scan_listed_with_another_plan": 0,
+    "closing_scan_carried": 0,
+    "missed": 1,
+    "unknown": 0,
+    "missed_fill_scan_at_fault": 0,
+    "first_final_scan": {
+     "asked": 24,
+     "with_one": 24,
+     "none": 0,
+     "listed_in_cell": 23,
+     "is_the_reference_scan": 23
+    },
+    "missed_by_reason": {
+     "short_side": 1
+    },
+    "unknown_by_reason": {}
+   },
+   "hc4-3": {
+    "fills": 0,
+    "same": 0,
+    "booked_in_session": 0,
+    "booked_on_a_shut_day": 0,
+    "same_plan_levels": {
+     "same": 0,
+     "moved": 0,
+     "unknown": 0
+    },
+    "book_r": {
+     "same": 0,
+     "closing_scan": 0,
+     "missed": 0
+    },
+    "closing_scan": 0,
+    "closing_scan_born_at_that_close": 0,
+    "closing_scan_listed_with_another_plan": 0,
+    "closing_scan_carried": 0,
+    "missed": 0,
+    "unknown": 0,
+    "missed_fill_scan_at_fault": 0,
+    "first_final_scan": {
+     "asked": 0,
+     "with_one": 0,
+     "none": 0,
+     "listed_in_cell": 0,
+     "is_the_reference_scan": 0
+    },
+    "missed_by_reason": {},
+    "unknown_by_reason": {}
+   }
+  },
+  "nasdaq": {
+   "hc4-1": {
+    "fills": 63,
+    "same": 54,
+    "booked_in_session": 55,
+    "booked_on_a_shut_day": 0,
+    "same_plan_levels": {
+     "same": 54,
+     "moved": 0,
+     "unknown": 0
+    },
+    "book_r": {
+     "same": -0.4,
+     "closing_scan": 0.46,
+     "missed": 1.42
+    },
+    "closing_scan": 8,
+    "closing_scan_born_at_that_close": 8,
+    "closing_scan_listed_with_another_plan": 0,
+    "closing_scan_carried": 0,
+    "missed": 1,
+    "unknown": 0,
+    "missed_fill_scan_at_fault": 1,
+    "first_final_scan": {
+     "asked": 55,
+     "with_one": 43,
+     "none": 12,
+     "listed_in_cell": 42,
+     "is_the_reference_scan": 9
+    },
+    "missed_by_reason": {
+     "not_armed": 1
+    },
+    "unknown_by_reason": {}
+   },
+   "hc4-2": {
+    "fills": 48,
+    "same": 37,
+    "booked_in_session": 37,
+    "booked_on_a_shut_day": 4,
+    "same_plan_levels": {
+     "same": 36,
+     "moved": 1,
+     "unknown": 0
+    },
+    "book_r": {
+     "same": -10.55,
+     "closing_scan": -1.59,
+     "missed": 0
+    },
+    "closing_scan": 11,
+    "closing_scan_born_at_that_close": 10,
+    "closing_scan_listed_with_another_plan": 1,
+    "closing_scan_carried": 1,
+    "missed": 0,
+    "unknown": 0,
+    "missed_fill_scan_at_fault": 0,
+    "first_final_scan": {
+     "asked": 37,
+     "with_one": 11,
+     "none": 26,
+     "listed_in_cell": 11,
+     "is_the_reference_scan": 9
+    },
+    "missed_by_reason": {},
+    "unknown_by_reason": {}
+   },
+   "hc4-3": {
+    "fills": 0,
+    "same": 0,
+    "booked_in_session": 0,
+    "booked_on_a_shut_day": 0,
+    "same_plan_levels": {
+     "same": 0,
+     "moved": 0,
+     "unknown": 0
+    },
+    "book_r": {
+     "same": 0,
+     "closing_scan": 0,
+     "missed": 0
+    },
+    "closing_scan": 0,
+    "closing_scan_born_at_that_close": 0,
+    "closing_scan_listed_with_another_plan": 0,
+    "closing_scan_carried": 0,
+    "missed": 0,
+    "unknown": 0,
+    "missed_fill_scan_at_fault": 0,
+    "first_final_scan": {
+     "asked": 0,
+     "with_one": 0,
+     "none": 0,
+     "listed_in_cell": 0,
+     "is_the_reference_scan": 0
+    },
+    "missed_by_reason": {},
+    "unknown_by_reason": {}
+   }
+  },
+  "crypto": {
+   "hc4-1": {
+    "fills": 3,
+    "same": 2,
+    "booked_in_session": 3,
+    "booked_on_a_shut_day": 0,
+    "same_plan_levels": {
+     "same": 2,
+     "moved": 0,
+     "unknown": 0
+    },
+    "book_r": {
+     "same": -2.27,
+     "closing_scan": 0,
+     "missed": -0.47
+    },
+    "closing_scan": 0,
+    "closing_scan_born_at_that_close": 0,
+    "closing_scan_listed_with_another_plan": 0,
+    "closing_scan_carried": 0,
+    "missed": 1,
+    "unknown": 0,
+    "missed_fill_scan_at_fault": 0,
+    "first_final_scan": {
+     "asked": 0,
+     "with_one": 0,
+     "none": 0,
+     "listed_in_cell": 0,
+     "is_the_reference_scan": 0
+    },
+    "missed_by_reason": {
+     "short_side": 1
+    },
+    "unknown_by_reason": {}
+   },
+   "hc4-2": {
+    "fills": 2,
+    "same": 1,
+    "booked_in_session": 1,
+    "booked_on_a_shut_day": 0,
+    "same_plan_levels": {
+     "same": 1,
+     "moved": 0,
+     "unknown": 0
+    },
+    "book_r": {
+     "same": -1.06,
+     "closing_scan": -0.77,
+     "missed": 0
+    },
+    "closing_scan": 1,
+    "closing_scan_born_at_that_close": 0,
+    "closing_scan_listed_with_another_plan": 0,
+    "closing_scan_carried": 1,
+    "missed": 0,
+    "unknown": 0,
+    "missed_fill_scan_at_fault": 0,
+    "first_final_scan": {
+     "asked": 0,
+     "with_one": 0,
+     "none": 0,
+     "listed_in_cell": 0,
+     "is_the_reference_scan": 0
+    },
+    "missed_by_reason": {},
+    "unknown_by_reason": {}
+   },
+   "hc4-3": {
+    "fills": 0,
+    "same": 0,
+    "booked_in_session": 0,
+    "booked_on_a_shut_day": 0,
+    "same_plan_levels": {
+     "same": 0,
+     "moved": 0,
+     "unknown": 0
+    },
+    "book_r": {
+     "same": 0,
+     "closing_scan": 0,
+     "missed": 0
+    },
+    "closing_scan": 0,
+    "closing_scan_born_at_that_close": 0,
+    "closing_scan_listed_with_another_plan": 0,
+    "closing_scan_carried": 0,
+    "missed": 0,
+    "unknown": 0,
+    "missed_fill_scan_at_fault": 0,
+    "first_final_scan": {
+     "asked": 0,
+     "with_one": 0,
+     "none": 0,
+     "listed_in_cell": 0,
+     "is_the_reference_scan": 0
+    },
+    "missed_by_reason": {},
+    "unknown_by_reason": {}
+   }
+  }
+ },
+ "self_check": {
+  "fills": 187,
+  "fill_scan_found": 187,
+  "fill_scan_reads_the_same_cell": 187,
+  "fill_scan_stop_is_the_book_stop": 187,
+  "fill_scan_plan_levels_read": 187
+ },
+ "history": {
+  "asx": {
+   "scan_commits": 797,
+   "first_commit": "2026-09-07T01:35:25+00:00",
+   "last_commit": "2026-12-22T05:45:30+00:00"
+  },
+  "nasdaq": {
+   "scan_commits": 808,
+   "first_commit": "2026-09-07T01:35:25+00:00",
+   "last_commit": "2026-12-21T21:14:52+00:00"
+  },
+  "crypto": {
+   "scan_commits": 2476,
+   "first_commit": "2026-09-07T01:35:25+00:00",
+   "last_commit": "2026-12-22T09:24:29+00:00"
+  }
+ },
+ "lists": {
+  "asx": {
+   "sessions": 67,
+   "sessions_without_reference": 0,
+   "sessions_compared": 67,
+   "sessions_identical_all_day": 25,
+   "in_session_scans": 347,
+   "reference_names": 883,
+   "only_on_reference_list": 34,
+   "only_in_session_lists": 67,
+   "missing_at_first_scan": 36,
+   "new_at_first_scan": 46,
+   "new_later_in_session": 21,
+   "same_name_other_cell": 0,
+   "by_reference": {
+    "after_bar_final/fresh": {
+     "sessions": 9,
+     "sessions_identical_all_day": 6,
+     "reference_names": 113,
+     "only_on_reference_list": 1,
+     "only_in_session_lists": 2
+    },
+    "after_bar_final/reused": {
+     "sessions": 45,
+     "sessions_identical_all_day": 10,
+     "reference_names": 628,
+     "only_on_reference_list": 29,
+     "only_in_session_lists": 62
+    },
+    "later_day/reused": {
+     "sessions": 13,
+     "sessions_identical_all_day": 9,
+     "reference_names": 142,
+     "only_on_reference_list": 4,
+     "only_in_session_lists": 3
+    }
+   }
+  },
+  "nasdaq": {
+   "sessions": 65,
+   "sessions_without_reference": 0,
+   "sessions_compared": 65,
+   "sessions_identical_all_day": 57,
+   "in_session_scans": 391,
+   "reference_names": 1311,
+   "only_on_reference_list": 2,
+   "only_in_session_lists": 8,
+   "missing_at_first_scan": 2,
+   "new_at_first_scan": 6,
+   "new_later_in_session": 2,
+   "same_name_other_cell": 0,
+   "by_reference": {
+    "before_bar_final/fresh": {
+     "sessions": 39,
+     "sessions_identical_all_day": 34,
+     "reference_names": 757,
+     "only_on_reference_list": 2,
+     "only_in_session_lists": 5
+    },
+    "after_bar_final/fresh": {
+     "sessions": 14,
+     "sessions_identical_all_day": 13,
+     "reference_names": 317,
+     "only_on_reference_list": 0,
+     "only_in_session_lists": 1
+    },
+    "later_day/fresh": {
+     "sessions": 12,
+     "sessions_identical_all_day": 10,
+     "reference_names": 237,
+     "only_on_reference_list": 0,
+     "only_in_session_lists": 2
+    }
+   }
+  }
+ },
+ "closes": {
+  "asx": {
+   "sessions": 67,
+   "by_reference": {
+    "after_bar_final/fresh": {
+     "sessions": 9,
+     "rows": 1930,
+     "same": 1855,
+     "revised": 17,
+     "bar_missing": 25,
+     "bar_added": 14,
+     "other": 19,
+     "unknown": 0,
+     "revised_with_earlier_scan": 17,
+     "revised_equal_to_earlier_scan": 8,
+     "same_with_earlier_scan": 1549,
+     "same_equal_to_earlier_scan": 341,
+     "revised_with_next_reference": 15,
+     "revised_next_reference_sides_with_session": 15,
+     "revised_next_reference_sides_with_reference": 0,
+     "candidate_changed": 2,
+     "candidate_changed_series_same": 0,
+     "revised_median_pct": 0.459,
+     "revised_p90_pct": 2.083
+    },
+    "after_bar_final/reused": {
+     "sessions": 45,
+     "rows": 9398,
+     "same": 7264,
+     "revised": 1548,
+     "bar_missing": 182,
+     "bar_added": 84,
+     "other": 320,
+     "unknown": 0,
+     "revised_with_earlier_scan": 1495,
+     "revised_equal_to_earlier_scan": 1468,
+     "same_with_earlier_scan": 6763,
+     "same_equal_to_earlier_scan": 2337,
+     "revised_with_next_reference": 1358,
+     "revised_next_reference_sides_with_session": 1353,
+     "revised_next_reference_sides_with_reference": 0,
+     "candidate_changed": 94,
+     "candidate_changed_series_same": 5,
+     "revised_median_pct": 0.441,
+     "revised_p90_pct": 1.469,
+     "reused_share_median": 0.237,
+     "reused_share_max": 0.343
+    },
+    "later_day/reused": {
+     "sessions": 13,
+     "rows": 2871,
+     "same": 2723,
+     "revised": 25,
+     "bar_missing": 4,
+     "bar_added": 58,
+     "other": 61,
+     "unknown": 0,
+     "revised_with_earlier_scan": 0,
+     "revised_equal_to_earlier_scan": 0,
+     "same_with_earlier_scan": 0,
+     "same_equal_to_earlier_scan": 0,
+     "revised_with_next_reference": 22,
+     "revised_next_reference_sides_with_session": 17,
+     "revised_next_reference_sides_with_reference": 3,
+     "candidate_changed": 8,
+     "candidate_changed_series_same": 1,
+     "revised_median_pct": 0.424,
+     "revised_p90_pct": 1.575,
+     "reused_share_median": 0.227,
+     "reused_share_max": 0.459
+    }
+   },
+   "all": {
+    "sessions": 67,
+    "rows": 14199,
+    "same": 11842,
+    "revised": 1590,
+    "bar_missing": 211,
+    "bar_added": 156,
+    "other": 400,
+    "unknown": 0,
+    "revised_with_earlier_scan": 1512,
+    "revised_equal_to_earlier_scan": 1476,
+    "same_with_earlier_scan": 8312,
+    "same_equal_to_earlier_scan": 2678,
+    "revised_with_next_reference": 1395,
+    "revised_next_reference_sides_with_session": 1385,
+    "revised_next_reference_sides_with_reference": 3,
+    "candidate_changed": 104,
+    "candidate_changed_series_same": 6
+   },
+   "evening_sessions": 54,
+   "cache_share_vs_revised_correlation": 0.88,
+   "after_bell_scan": {
+    "sessions": 41,
+    "rows": 8173,
+    "same": 1654,
+    "revised": 5944,
+    "bar_missing": 176,
+    "bar_added": 114,
+    "other": 285,
+    "unknown": 0,
+    "revised_median_pct": 0.417
+   }
+  },
+  "nasdaq": {
+   "sessions": 65,
+   "by_reference": {
+    "before_bar_final/fresh": {
+     "sessions": 39,
+     "rows": 13293,
+     "same": 12600,
+     "revised": 210,
+     "bar_missing": 0,
+     "bar_added": 0,
+     "other": 483,
+     "unknown": 0,
+     "revised_with_earlier_scan": 22,
+     "revised_equal_to_earlier_scan": 21,
+     "same_with_earlier_scan": 1711,
+     "same_equal_to_earlier_scan": 1708,
+     "revised_with_next_reference": 165,
+     "revised_next_reference_sides_with_session": 165,
+     "revised_next_reference_sides_with_reference": 0,
+     "candidate_changed": 6,
+     "candidate_changed_series_same": 3,
+     "revised_median_pct": 0.041,
+     "revised_p90_pct": 0.253
+    },
+    "after_bar_final/fresh": {
+     "sessions": 14,
+     "rows": 4419,
+     "same": 4322,
+     "revised": 42,
+     "bar_missing": 0,
+     "bar_added": 0,
+     "other": 55,
+     "unknown": 0,
+     "revised_with_earlier_scan": 40,
+     "revised_equal_to_earlier_scan": 30,
+     "same_with_earlier_scan": 3704,
+     "same_equal_to_earlier_scan": 2942,
+     "revised_with_next_reference": 35,
+     "revised_next_reference_sides_with_session": 35,
+     "revised_next_reference_sides_with_reference": 0,
+     "candidate_changed": 1,
+     "candidate_changed_series_same": 0,
+     "revised_median_pct": 0.019,
+     "revised_p90_pct": 0.059
+    },
+    "later_day/fresh": {
+     "sessions": 12,
+     "rows": 3860,
+     "same": 3848,
+     "revised": 1,
+     "bar_missing": 0,
+     "bar_added": 0,
+     "other": 11,
+     "unknown": 0,
+     "revised_with_earlier_scan": 0,
+     "revised_equal_to_earlier_scan": 0,
+     "same_with_earlier_scan": 0,
+     "same_equal_to_earlier_scan": 0,
+     "revised_with_next_reference": 1,
+     "revised_next_reference_sides_with_session": 1,
+     "revised_next_reference_sides_with_reference": 0,
+     "candidate_changed": 0,
+     "candidate_changed_series_same": 0,
+     "revised_median_pct": 0.071,
+     "revised_p90_pct": 0.071
+    }
+   },
+   "all": {
+    "sessions": 65,
+    "rows": 21572,
+    "same": 20770,
+    "revised": 253,
+    "bar_missing": 0,
+    "bar_added": 0,
+    "other": 549,
+    "unknown": 0,
+    "revised_with_earlier_scan": 62,
+    "revised_equal_to_earlier_scan": 51,
+    "same_with_earlier_scan": 5415,
+    "same_equal_to_earlier_scan": 4650,
+    "revised_with_next_reference": 201,
+    "revised_next_reference_sides_with_session": 201,
+    "revised_next_reference_sides_with_reference": 0,
+    "candidate_changed": 7,
+    "candidate_changed_series_same": 3
+   },
+   "evening_sessions": 53,
+   "cache_share_vs_revised_correlation": null,
+   "after_bell_scan": {
+    "sessions": 52,
+    "rows": 17367,
+    "same": 15602,
+    "revised": 954,
+    "bar_missing": 0,
+    "bar_added": 0,
+    "other": 811,
+    "unknown": 0,
+    "revised_median_pct": 0.061
+   }
+  }
+ },
+ "not_shown_by_history": [
+  "The rows the bot read were in memory; the published rows are a copy.",
+  "The book's own gates (free slots, the sector cap, the re-entry cooldown, the earnings buffer, the liquidity gates, the R:R re-check at the fill) are not replayed. A light run would run the same code on the same book, so they are taken as equal. For the same reason nobody can say whether a name that was only on the previous list would have been booked.",
+  "The price a light run would have fetched is taken to be the full scan's, since both would read the same delayed feed at the same minute. A price run that fires earlier or more often would book sooner, at another price; that is not modelled.",
+  "Which names a scan filled from its frame cache is not published, only how many. That a changed close was an earlier price rests on it matching the scan before.",
+  "Why one download carried different older prices for a name from the next one. Only the result is published.",
+  "What a signal run placed after the bar is final would have listed on the nights no scan was stamped then (before 39 of 65 NASDAQ sessions).",
+  "A scan that ran but never committed is invisible.",
+  "Exits are not tested: a stop, target or time stop needs only a price for a held name, which the light run fetches by design.",
+  "The crypto lists were not compared scan by scan (2,476 scan commits for 5 fills); each crypto fill is judged on its own."
+ ],
+ "fills": [
+  {"id":"GYG:long:3D:2026-09-21","market":"asx","cycle":"hc4-1","symbol":"GYG","cell":"3D reclaim","entry_date":"2026-09-21","opened_at":"2026-09-21T00:23:53+00:00","status":"closed","r":0.3536,"fill_scan":{"at":"2026-09-21T10:21:49+10:00","commit":"688a7580","phase":"in_session","lag_min":2.1,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-21T07:15:11+10:00","commit":"ebe25f74","hours_before_fill":3.1,"listed_in_cell":true,"read":"ok","reused_frames":790,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-18T18:06:43+10:00","commit":"0ccc55e3","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":736,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":25.61000061,"entry_fill_scan":25.61000061,"stop_ref":21.41592497,"stop_fill_scan":21.41592497,"trigger_bar_ref":"2026-09-16","trigger_bar_fill_scan":"2026-09-16","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"NGI:long:3D:2026-09-21","market":"asx","cycle":"hc4-1","symbol":"NGI","cell":"3D reclaim","entry_date":"2026-09-21","opened_at":"2026-09-21T00:23:53+00:00","status":"closed","r":-0.6666,"fill_scan":{"at":"2026-09-21T10:21:49+10:00","commit":"688a7580","phase":"in_session","lag_min":2.1,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-21T07:15:11+10:00","commit":"ebe25f74","hours_before_fill":3.1,"listed_in_cell":true,"read":"ok","reused_frames":790,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-18T18:06:43+10:00","commit":"0ccc55e3","is_reference_scan":false,"listed_in_cell":false,"read":"short_side","reused_frames":736,"series":"revised"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":2.31999993,"entry_fill_scan":2.31999993,"stop_ref":1.97783413,"stop_fill_scan":1.97783413,"trigger_bar_ref":"2026-09-16","trigger_bar_fill_scan":"2026-09-16","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"PMT:long:3D:2026-09-21","market":"asx","cycle":"hc4-1","symbol":"PMT","cell":"3D reclaim","entry_date":"2026-09-21","opened_at":"2026-09-21T00:23:53+00:00","status":"closed","r":-1.1133,"fill_scan":{"at":"2026-09-21T10:21:49+10:00","commit":"688a7580","phase":"in_session","lag_min":2.1,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-21T07:15:11+10:00","commit":"ebe25f74","hours_before_fill":3.1,"listed_in_cell":true,"read":"ok","reused_frames":790,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-18T18:06:43+10:00","commit":"0ccc55e3","is_reference_scan":false,"listed_in_cell":false,"read":"short_side","reused_frames":736,"series":"bar_added"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":0.45500001,"entry_fill_scan":0.45500001,"stop_ref":0.36466361,"stop_fill_scan":0.36466361,"trigger_bar_ref":"2026-09-16","trigger_bar_fill_scan":"2026-09-16","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"SNL:long:3D:2026-09-21","market":"asx","cycle":"hc4-1","symbol":"SNL","cell":"3D reclaim","entry_date":"2026-09-21","opened_at":"2026-09-21T00:23:53+00:00","status":"closed","r":0.2256,"fill_scan":{"at":"2026-09-21T10:21:49+10:00","commit":"688a7580","phase":"in_session","lag_min":2.1,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-21T07:15:11+10:00","commit":"ebe25f74","hours_before_fill":3.1,"listed_in_cell":true,"read":"ok","reused_frames":790,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-18T18:06:43+10:00","commit":"0ccc55e3","is_reference_scan":false,"listed_in_cell":false,"read":"short_side","reused_frames":736,"series":"bar_added"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":34.49000168,"entry_fill_scan":34.49000168,"stop_ref":30.29651229,"stop_fill_scan":30.29651229,"trigger_bar_ref":"2026-09-16","trigger_bar_fill_scan":"2026-09-16","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"CCV:long:3D:2026-09-22","market":"asx","cycle":"hc4-1","symbol":"CCV","cell":"3D reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T01:09:59+00:00","status":"closed","r":-1.1237,"fill_scan":{"at":"2026-09-22T11:08:46+10:00","commit":"14f40817","phase":"in_session","lag_min":1.2,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T08:59:43+10:00","commit":"7795cd2b","hours_before_fill":2.2,"listed_in_cell":true,"read":"ok","reused_frames":10,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:19:59+10:00","commit":"e093af18","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":768,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":0.28,"entry_fill_scan":0.28,"stop_ref":0.25741766,"stop_fill_scan":0.25741766,"trigger_bar_ref":"2026-09-19","trigger_bar_fill_scan":"2026-09-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"EVT:long:3D:2026-09-22","market":"asx","cycle":"hc4-1","symbol":"EVT","cell":"3D reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T01:09:59+00:00","status":"open","r":1.1651,"fill_scan":{"at":"2026-09-22T11:08:46+10:00","commit":"14f40817","phase":"in_session","lag_min":1.2,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T08:59:43+10:00","commit":"7795cd2b","hours_before_fill":2.2,"listed_in_cell":true,"read":"ok","reused_frames":10,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:19:59+10:00","commit":"e093af18","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":768,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":13.46000004,"entry_fill_scan":13.46000004,"stop_ref":12.30695248,"stop_fill_scan":12.30695248,"trigger_bar_ref":"2026-09-19","trigger_bar_fill_scan":"2026-09-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"CCP:long:1W:2026-09-28","market":"asx","cycle":"hc4-1","symbol":"CCP","cell":"1W reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T05:21:56+00:00","status":"closed","r":0.1538,"fill_scan":{"at":"2026-09-28T15:20:00+10:00","commit":"72c172e6","phase":"in_session","lag_min":1.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T07:54:28+10:00","commit":"8801adac","hours_before_fill":7.4,"listed_in_cell":true,"read":"ok","reused_frames":341,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T19:41:11+10:00","commit":"dd2db7f2","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":709,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":14.18999958,"entry_fill_scan":14.18999958,"stop_ref":10.9587841,"stop_fill_scan":10.9587841,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"CTM:long:3D:2026-09-28","market":"asx","cycle":"hc4-1","symbol":"CTM","cell":"3D reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T05:21:56+00:00","status":"closed","r":-1.0341,"fill_scan":{"at":"2026-09-28T15:20:00+10:00","commit":"72c172e6","phase":"in_session","lag_min":1.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T07:54:28+10:00","commit":"8801adac","hours_before_fill":7.4,"listed_in_cell":true,"read":"ok","reused_frames":341,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T19:41:11+10:00","commit":"dd2db7f2","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":709,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":0.465,"entry_fill_scan":0.465,"stop_ref":0.40091335,"stop_fill_scan":0.40091335,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"AAR:long:3D:2026-09-29","market":"asx","cycle":"hc4-1","symbol":"AAR","cell":"3D reclaim","entry_date":"2026-09-29","opened_at":"2026-09-29T01:43:46+00:00","status":"closed","r":-1.0603,"fill_scan":{"at":"2026-09-29T11:42:49+10:00","commit":"3fa9e6e1","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-29T09:57:25+10:00","commit":"da0825ba","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":3,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-28T18:51:31+10:00","commit":"3741ccbe","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":752,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":0.185,"entry_fill_scan":0.185,"stop_ref":0.16091214,"stop_fill_scan":0.16091214,"trigger_bar_ref":"2026-09-28","trigger_bar_fill_scan":"2026-09-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"ASX:long:1W:2026-09-29","market":"asx","cycle":"hc4-1","symbol":"ASX","cell":"1W reclaim","entry_date":"2026-09-29","opened_at":"2026-09-29T01:43:46+00:00","status":"open","r":1.3761,"fill_scan":{"at":"2026-09-29T11:42:49+10:00","commit":"3fa9e6e1","phase":"in_session","lag_min":0.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-29T09:57:25+10:00","commit":"da0825ba","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":3,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-28T18:51:31+10:00","commit":"3741ccbe","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":752,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":57.90999985,"entry_fill_scan":57.90999985,"stop_ref":49.35494877,"stop_fill_scan":49.35494883,"trigger_bar_ref":"2026-10-02","trigger_bar_fill_scan":"2026-10-02","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"GNC:long:3D:2026-09-29","market":"asx","cycle":"hc4-1","symbol":"GNC","cell":"3D reclaim","entry_date":"2026-09-29","opened_at":"2026-09-29T01:43:46+00:00","status":"closed","r":-0.2223,"fill_scan":{"at":"2026-09-29T11:42:49+10:00","commit":"3fa9e6e1","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-29T09:57:25+10:00","commit":"da0825ba","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":3,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-28T18:51:31+10:00","commit":"3741ccbe","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":752,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":6.63999987,"entry_fill_scan":6.63999987,"stop_ref":5.52394432,"stop_fill_scan":5.52394432,"trigger_bar_ref":"2026-09-28","trigger_bar_fill_scan":"2026-09-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"NAB:long:3D:2026-09-29","market":"asx","cycle":"hc4-1","symbol":"NAB","cell":"3D reclaim","entry_date":"2026-09-29","opened_at":"2026-09-29T01:43:46+00:00","status":"closed","r":0.4465,"fill_scan":{"at":"2026-09-29T11:42:49+10:00","commit":"3fa9e6e1","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-29T09:57:25+10:00","commit":"da0825ba","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":3,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-28T18:51:31+10:00","commit":"3741ccbe","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":752,"series":"revised"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":39.11999893,"entry_fill_scan":39.11999893,"stop_ref":36.23369783,"stop_fill_scan":36.23369783,"trigger_bar_ref":"2026-09-28","trigger_bar_fill_scan":"2026-09-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"ORG:long:3D:2026-09-29","market":"asx","cycle":"hc4-1","symbol":"ORG","cell":"3D reclaim","entry_date":"2026-09-29","opened_at":"2026-09-29T01:43:46+00:00","status":"open","r":2.5219,"fill_scan":{"at":"2026-09-29T11:42:49+10:00","commit":"3fa9e6e1","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-29T09:57:25+10:00","commit":"da0825ba","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":3,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-28T18:51:31+10:00","commit":"3741ccbe","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":752,"series":"revised"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":10.94999981,"entry_fill_scan":10.94999981,"stop_ref":10.45528577,"stop_fill_scan":10.45528577,"trigger_bar_ref":"2026-09-28","trigger_bar_fill_scan":"2026-09-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"YAL:long:3D:2026-09-29","market":"asx","cycle":"hc4-1","symbol":"YAL","cell":"3D reclaim","entry_date":"2026-09-29","opened_at":"2026-09-29T01:43:46+00:00","status":"closed","r":0.0837,"fill_scan":{"at":"2026-09-29T11:42:49+10:00","commit":"3fa9e6e1","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-29T09:57:25+10:00","commit":"da0825ba","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":3,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-28T18:51:31+10:00","commit":"3741ccbe","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":752,"series":"revised"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":5.75,"entry_fill_scan":5.75,"stop_ref":5.31081487,"stop_fill_scan":5.31081487,"trigger_bar_ref":"2026-09-28","trigger_bar_fill_scan":"2026-09-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"PPM:long:3D:2026-09-30","market":"asx","cycle":"hc4-1","symbol":"PPM","cell":"3D reclaim","entry_date":"2026-09-30","opened_at":"2026-09-30T00:27:47+00:00","status":"closed","r":-0.1674,"fill_scan":{"at":"2026-09-30T10:27:12+10:00","commit":"be7a73f5","phase":"in_session","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-30T08:40:21+10:00","commit":"fa5e8568","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":790,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-29T17:32:19+10:00","commit":"58364f19","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":312,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":1.73500001,"entry_fill_scan":1.73500001,"stop_ref":1.60113024,"stop_fill_scan":1.60113024,"trigger_bar_ref":"2026-09-28","trigger_bar_fill_scan":"2026-09-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"ELD:long:3D:2026-10-01","market":"asx","cycle":"hc4-1","symbol":"ELD","cell":"3D reclaim","entry_date":"2026-10-01","opened_at":"2026-10-01T01:47:32+00:00","status":"closed","r":-0.1558,"fill_scan":{"at":"2026-10-01T11:46:28+10:00","commit":"e997a206","phase":"in_session","lag_min":1.1,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-01T08:32:04+10:00","commit":"6f7c4d38","hours_before_fill":3.2,"listed_in_cell":true,"read":"ok","reused_frames":799,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-30T18:40:48+10:00","commit":"37655c43","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":595,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":6.48000002,"entry_fill_scan":6.48000002,"stop_ref":5.59245587,"stop_fill_scan":5.59245587,"trigger_bar_ref":"2026-09-28","trigger_bar_fill_scan":"2026-09-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"NCK:long:1W:2026-10-01","market":"asx","cycle":"hc4-1","symbol":"NCK","cell":"1W reclaim","entry_date":"2026-10-01","opened_at":"2026-10-01T03:37:45+00:00","status":"closed","r":-1.1167,"fill_scan":{"at":"2026-10-01T13:36:56+10:00","commit":"7cb9419c","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-01T08:32:04+10:00","commit":"6f7c4d38","hours_before_fill":5.1,"listed_in_cell":true,"read":"ok","reused_frames":799,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-30T18:40:48+10:00","commit":"37655c43","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":595,"series":"revised"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":14.06999969,"entry_fill_scan":14.06999969,"stop_ref":12.18785216,"stop_fill_scan":12.18785216,"trigger_bar_ref":"2026-10-02","trigger_bar_fill_scan":"2026-10-02","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"NHF:long:1W:2026-10-01","market":"asx","cycle":"hc4-1","symbol":"NHF","cell":"1W reclaim","entry_date":"2026-10-01","opened_at":"2026-10-01T03:37:45+00:00","status":"closed","r":0.5927,"fill_scan":{"at":"2026-10-01T13:36:56+10:00","commit":"7cb9419c","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-01T08:32:04+10:00","commit":"6f7c4d38","hours_before_fill":5.1,"listed_in_cell":true,"read":"ok","reused_frames":799,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-30T18:40:48+10:00","commit":"37655c43","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":595,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":6.55999994,"entry_fill_scan":6.55999994,"stop_ref":6.04073908,"stop_fill_scan":6.04073908,"trigger_bar_ref":"2026-10-02","trigger_bar_fill_scan":"2026-10-02","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"JBH:long:1W:2026-10-02","market":"asx","cycle":"hc4-1","symbol":"JBH","cell":"1W reclaim","entry_date":"2026-10-02","opened_at":"2026-10-02T03:33:59+00:00","status":"closed","r":0.2579,"fill_scan":{"at":"2026-10-02T13:33:07+10:00","commit":"c10f9c8e","phase":"in_session","lag_min":0.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-02T09:17:08+10:00","commit":"a5ce2b67","hours_before_fill":4.3,"listed_in_cell":true,"read":"ok","reused_frames":722,"stamped":"later_day"},"first_final_scan":{"at":"2026-10-01T17:55:36+10:00","commit":"1b649764","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":789,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":70.08999634,"entry_fill_scan":70.08999634,"stop_ref":59.22712666,"stop_fill_scan":59.22712681,"trigger_bar_ref":"2026-10-02","trigger_bar_fill_scan":"2026-10-02","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"CEH:long:1W:2026-10-13","market":"asx","cycle":"hc4-1","symbol":"CEH","cell":"1W reclaim","entry_date":"2026-10-13","opened_at":"2026-10-13T02:18:39+00:00","status":"closed","r":-0.5381,"fill_scan":{"at":"2026-10-13T13:17:41+11:00","commit":"095944f5","phase":"in_session","lag_min":1.0,"agrees":true,"read":"1W reclaim","row":{"side":"long","grade":"A+","level":"weekly","trigger":"reclaim","trigger_bar":"2026-10-09","last_close":0.49000001},"stop_is_book_stop":true},"reference_scan":{"at":"2026-10-12T16:45:15+11:00","commit":"f4ef8363","hours_before_fill":20.5,"listed_in_cell":false,"read":"short_side","reused_frames":311,"stamped":"after_bar_final","row":{"side":"short","grade":"A+","level":"weekly","trigger":"reclaim","trigger_bar":"2026-10-16","last_close":0.47499999},"last_close_is_the_earlier_scan_value":false},"first_final_scan":{"at":"2026-10-12T16:45:15+11:00","commit":"f4ef8363","is_reference_scan":true,"listed_in_cell":false,"read":"short_side","reused_frames":311,"series":"bar_missing"},"verdict":"missed","reason":"short_side","why":"the reference scan had it as a short","first_listed":{"at":"2026-10-13T11:15:54+11:00","scans_after_reference":3,"scans_listing_it":3},"series":"bar_missing","series_all_rows":{"rows":193,"same":31,"revised":18,"bar_missing":143,"other":1},"next_scan":{"at":"2026-10-13T14:15:49+11:00","commit":"dd04c1e8","listed_in_cell":true,"series":"same"},"level":{"timeframe":"1W","bars":200,"reference_scan":0.485125,"fill_scan":0.485825,"next_scan":0.485825}},
+  {"id":"PPS:long:1W:2026-10-13","market":"asx","cycle":"hc4-1","symbol":"PPS","cell":"1W reclaim","entry_date":"2026-10-13","opened_at":"2026-10-13T02:18:39+00:00","status":"closed","r":-0.1783,"fill_scan":{"at":"2026-10-13T13:17:41+11:00","commit":"095944f5","phase":"in_session","lag_min":1.0,"agrees":true,"read":"1W reclaim","row":{"side":"long","grade":"A+","level":"weekly","trigger":"reclaim","trigger_bar":"2026-10-09","last_close":0.62},"stop_is_book_stop":true},"reference_scan":{"at":"2026-10-12T16:45:15+11:00","commit":"f4ef8363","hours_before_fill":20.5,"listed_in_cell":false,"read":"not_armed","reused_frames":311,"stamped":"after_bar_final","row":{"side":"long","grade":"A","level":"weekly","trigger":"retest","trigger_bar":"2026-10-16","last_close":0.625},"last_close_is_the_earlier_scan_value":true},"first_final_scan":{"at":"2026-10-12T16:45:15+11:00","commit":"f4ef8363","is_reference_scan":true,"listed_in_cell":false,"read":"not_armed","reused_frames":311,"series":"bar_missing"},"verdict":"missed","reason":"not_armed","why":"the reference scan had no armed plan for it in a bot cell","first_listed":{"at":"2026-10-13T11:15:54+11:00","scans_after_reference":3,"scans_listing_it":3},"series":"bar_missing","series_all_rows":{"rows":193,"same":31,"revised":18,"bar_missing":143,"other":1},"next_scan":{"at":"2026-10-13T14:15:49+11:00","commit":"dd04c1e8","listed_in_cell":true,"series":"same"},"level":{"timeframe":"1W","bars":200,"reference_scan":0.61020521,"fill_scan":0.61079625,"next_scan":0.61079625}},
+  {"id":"NWS:long:3D:2026-10-14","market":"asx","cycle":"hc4-1","symbol":"NWS","cell":"3D reclaim","entry_date":"2026-10-14","opened_at":"2026-10-14T02:15:43+00:00","status":"closed","r":-0.41,"fill_scan":{"at":"2026-10-14T13:14:53+11:00","commit":"c8f4362c","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-14T09:42:55+11:00","commit":"b92a7668","hours_before_fill":3.5,"listed_in_cell":true,"read":"ok","reused_frames":392,"stamped":"later_day"},"first_final_scan":{"at":"2026-10-13T16:45:04+11:00","commit":"6dc97a55","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":473,"series":"other"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":46.91999817,"entry_fill_scan":46.91999817,"stop_ref":39.67362841,"stop_fill_scan":39.67362841,"trigger_bar_ref":"2026-10-13","trigger_bar_fill_scan":"2026-10-13","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"CKF:long:1W:2026-10-16","market":"asx","cycle":"hc4-1","symbol":"CKF","cell":"1W reclaim","entry_date":"2026-10-16","opened_at":"2026-10-16T00:10:11+00:00","status":"closed","r":0.2984,"fill_scan":{"at":"2026-10-16T11:09:36+11:00","commit":"953f0be3","phase":"in_session","lag_min":0.6,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-15T16:46:33+11:00","commit":"5fb002a1","hours_before_fill":18.4,"listed_in_cell":true,"read":"ok","reused_frames":379,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-15T16:46:33+11:00","commit":"5fb002a1","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":379,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":8.72000027,"entry_fill_scan":8.72000027,"stop_ref":7.09830375,"stop_fill_scan":7.09830375,"trigger_bar_ref":"2026-10-16","trigger_bar_fill_scan":"2026-10-16","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"KAR:long:3D:2026-10-16","market":"asx","cycle":"hc4-1","symbol":"KAR","cell":"3D reclaim","entry_date":"2026-10-16","opened_at":"2026-10-16T00:10:11+00:00","status":"closed","r":-0.2863,"fill_scan":{"at":"2026-10-16T11:09:36+11:00","commit":"953f0be3","phase":"in_session","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-15T16:46:33+11:00","commit":"5fb002a1","hours_before_fill":18.4,"listed_in_cell":true,"read":"ok","reused_frames":379,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-15T16:46:33+11:00","commit":"5fb002a1","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":379,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":1.66499996,"entry_fill_scan":1.66499996,"stop_ref":1.28535168,"stop_fill_scan":1.28535168,"trigger_bar_ref":"2026-10-13","trigger_bar_fill_scan":"2026-10-13","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"SUL:long:3D:2026-10-16","market":"asx","cycle":"hc4-1","symbol":"SUL","cell":"3D reclaim","entry_date":"2026-10-16","opened_at":"2026-10-16T00:10:11+00:00","status":"closed","r":-0.0747,"fill_scan":{"at":"2026-10-16T11:09:36+11:00","commit":"953f0be3","phase":"in_session","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-15T16:46:33+11:00","commit":"5fb002a1","hours_before_fill":18.4,"listed_in_cell":true,"read":"ok","reused_frames":379,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-15T16:46:33+11:00","commit":"5fb002a1","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":379,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":13.56999969,"entry_fill_scan":13.56999969,"stop_ref":11.60621155,"stop_fill_scan":11.60621155,"trigger_bar_ref":"2026-10-13","trigger_bar_fill_scan":"2026-10-13","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"WBC:long:3D:2026-10-16","market":"asx","cycle":"hc4-1","symbol":"WBC","cell":"3D reclaim","entry_date":"2026-10-16","opened_at":"2026-10-16T00:16:43+00:00","status":"closed","r":0.899,"fill_scan":{"at":"2026-10-16T11:15:58+11:00","commit":"797bf564","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-15T16:46:33+11:00","commit":"5fb002a1","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":379,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-15T16:46:33+11:00","commit":"5fb002a1","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":379,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":35.70999908,"entry_fill_scan":35.70999908,"stop_ref":32.74030772,"stop_fill_scan":32.74030772,"trigger_bar_ref":"2026-10-13","trigger_bar_fill_scan":"2026-10-13","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"TLS:long:3D:2026-10-16","market":"asx","cycle":"hc4-1","symbol":"TLS","cell":"3D reclaim","entry_date":"2026-10-16","opened_at":"2026-10-16T01:16:44+00:00","status":"closed","r":1.4461,"fill_scan":{"at":"2026-10-16T12:16:14+11:00","commit":"000f8be6","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-15T16:46:33+11:00","commit":"5fb002a1","hours_before_fill":19.5,"listed_in_cell":true,"read":"ok","reused_frames":379,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-15T16:46:33+11:00","commit":"5fb002a1","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":379,"series":"revised"},"verdict":"same","reason":"listed","plan":{"levels":"moved","entry_ref":4.80999994,"entry_fill_scan":4.78999996,"stop_ref":4.48353302,"stop_fill_scan":4.48353302,"trigger_bar_ref":"2026-10-13","trigger_bar_fill_scan":"2026-10-13","entry_diff_pct":0.4175,"stop_diff_pct":0.0}},
+  {"id":"STN:long:3D:2026-10-19","market":"asx","cycle":"hc4-1","symbol":"STN","cell":"3D reclaim","entry_date":"2026-10-19","opened_at":"2026-10-19T00:16:34+00:00","status":"closed","r":-1.102,"fill_scan":{"at":"2026-10-19T11:15:44+11:00","commit":"e2fbfa2e","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-16T16:45:05+11:00","commit":"e2449460","hours_before_fill":66.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-16T16:45:05+11:00","commit":"e2449460","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":0.44999999,"entry_fill_scan":0.44999999,"stop_ref":0.3850337,"stop_fill_scan":0.3850337,"trigger_bar_ref":"2026-10-16","trigger_bar_fill_scan":"2026-10-16","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"AGL:long:3D:2026-10-20","market":"asx","cycle":"hc4-1","symbol":"AGL","cell":"3D reclaim","entry_date":"2026-10-20","opened_at":"2026-10-20T00:15:20+00:00","status":"closed","r":0.2984,"fill_scan":{"at":"2026-10-20T11:14:33+11:00","commit":"2883029b","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-19T16:44:44+11:00","commit":"cb26c7a9","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":440,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-19T16:44:44+11:00","commit":"cb26c7a9","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":440,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":8.86999989,"entry_fill_scan":8.86999989,"stop_ref":7.74631242,"stop_fill_scan":7.74631242,"trigger_bar_ref":"2026-10-19","trigger_bar_fill_scan":"2026-10-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"AMC:long:3D:2026-10-20","market":"asx","cycle":"hc4-1","symbol":"AMC","cell":"3D reclaim","entry_date":"2026-10-20","opened_at":"2026-10-20T00:15:20+00:00","status":"closed","r":0.0599,"fill_scan":{"at":"2026-10-20T11:14:33+11:00","commit":"2883029b","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-19T16:44:44+11:00","commit":"cb26c7a9","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":440,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-19T16:44:44+11:00","commit":"cb26c7a9","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":440,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":62.88000107,"entry_fill_scan":62.88000107,"stop_ref":57.19384484,"stop_fill_scan":57.19384484,"trigger_bar_ref":"2026-10-19","trigger_bar_fill_scan":"2026-10-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"BGD:long:3D:2026-10-20","market":"asx","cycle":"hc4-1","symbol":"BGD","cell":"3D reclaim","entry_date":"2026-10-20","opened_at":"2026-10-20T00:15:20+00:00","status":"closed","r":-1.0276,"fill_scan":{"at":"2026-10-20T11:14:33+11:00","commit":"2883029b","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-19T16:44:44+11:00","commit":"cb26c7a9","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":440,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-19T16:44:44+11:00","commit":"cb26c7a9","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":440,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":0.89999998,"entry_fill_scan":0.89999998,"stop_ref":0.74660047,"stop_fill_scan":0.74660047,"trigger_bar_ref":"2026-10-19","trigger_bar_fill_scan":"2026-10-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"DOW:long:3D:2026-10-22","market":"asx","cycle":"hc4-1","symbol":"DOW","cell":"3D reclaim","entry_date":"2026-10-22","opened_at":"2026-10-22T00:17:23+00:00","status":"closed","r":-0.0074,"fill_scan":{"at":"2026-10-22T11:16:44+11:00","commit":"b17dca33","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-21T16:46:39+11:00","commit":"13edb016","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":1,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-21T16:46:39+11:00","commit":"13edb016","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":1,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":6.88999987,"entry_fill_scan":6.88999987,"stop_ref":6.25420982,"stop_fill_scan":6.25420982,"trigger_bar_ref":"2026-10-19","trigger_bar_fill_scan":"2026-10-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"EOL:long:3D:2026-10-27","market":"asx","cycle":"hc4-1","symbol":"EOL","cell":"3D reclaim","entry_date":"2026-10-27","opened_at":"2026-10-27T00:17:46+00:00","status":"closed","r":-0.6085,"fill_scan":{"at":"2026-10-27T11:17:06+11:00","commit":"5b04f829","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-26T16:46:58+11:00","commit":"9f93b3b6","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":427,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-26T16:46:58+11:00","commit":"9f93b3b6","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":427,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":14.60000038,"entry_fill_scan":14.60000038,"stop_ref":12.48483306,"stop_fill_scan":12.48483306,"trigger_bar_ref":"2026-10-25","trigger_bar_fill_scan":"2026-10-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"BGL:long:1W:2026-10-28","market":"asx","cycle":"hc4-1","symbol":"BGL","cell":"1W reclaim","entry_date":"2026-10-28","opened_at":"2026-10-28T00:16:03+00:00","status":"closed","r":-0.2481,"fill_scan":{"at":"2026-10-28T11:15:27+11:00","commit":"070ee2a3","phase":"in_session","lag_min":0.6,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-27T16:44:53+11:00","commit":"f6cc1bf0","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":508,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-27T16:44:53+11:00","commit":"f6cc1bf0","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":508,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":1.39499998,"entry_fill_scan":1.39499998,"stop_ref":1.12292676,"stop_fill_scan":1.12292676,"trigger_bar_ref":"2026-10-30","trigger_bar_fill_scan":"2026-10-30","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"CSC:long:1W:2026-10-28","market":"asx","cycle":"hc4-1","symbol":"CSC","cell":"1W reclaim","entry_date":"2026-10-28","opened_at":"2026-10-28T00:16:03+00:00","status":"closed","r":-1.0321,"fill_scan":{"at":"2026-10-28T11:15:27+11:00","commit":"070ee2a3","phase":"in_session","lag_min":0.6,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-27T16:44:53+11:00","commit":"f6cc1bf0","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":508,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-27T16:44:53+11:00","commit":"f6cc1bf0","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":508,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":11.75,"entry_fill_scan":11.75,"stop_ref":9.67695777,"stop_fill_scan":9.67695777,"trigger_bar_ref":"2026-10-30","trigger_bar_fill_scan":"2026-10-30","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"KGN:long:3D:2026-10-28","market":"asx","cycle":"hc4-1","symbol":"KGN","cell":"3D reclaim","entry_date":"2026-10-28","opened_at":"2026-10-28T00:16:03+00:00","status":"open","r":1.0421,"fill_scan":{"at":"2026-10-28T11:15:27+11:00","commit":"070ee2a3","phase":"in_session","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-27T16:44:53+11:00","commit":"f6cc1bf0","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":508,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-27T16:44:53+11:00","commit":"f6cc1bf0","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":508,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":3.75,"entry_fill_scan":3.75,"stop_ref":3.03257848,"stop_fill_scan":3.03257848,"trigger_bar_ref":"2026-10-25","trigger_bar_fill_scan":"2026-10-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"ALQ:long:3D:2026-10-29","market":"asx","cycle":"hc4-1","symbol":"ALQ","cell":"3D reclaim","entry_date":"2026-10-29","opened_at":"2026-10-29T00:16:22+00:00","status":"closed","r":-1.9149,"fill_scan":{"at":"2026-10-29T11:15:30+11:00","commit":"88b2f1bc","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-28T17:26:39+11:00","commit":"dd66be5d","hours_before_fill":17.8,"listed_in_cell":true,"read":"ok","reused_frames":1,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-28T17:26:39+11:00","commit":"dd66be5d","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":1,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":20.45000076,"entry_fill_scan":20.45000076,"stop_ref":18.6827138,"stop_fill_scan":18.6827138,"trigger_bar_ref":"2026-10-28","trigger_bar_fill_scan":"2026-10-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"BEN:long:3D:2026-10-30","market":"asx","cycle":"hc4-1","symbol":"BEN","cell":"3D reclaim","entry_date":"2026-10-30","opened_at":"2026-10-30T00:17:18+00:00","status":"closed","r":-0.3953,"fill_scan":{"at":"2026-10-30T11:16:38+11:00","commit":"8ceeafd3","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-29T16:47:10+11:00","commit":"f49d5268","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":417,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-29T16:41:19+11:00","commit":"91c6018d","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":471,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":10.72000027,"entry_fill_scan":10.72000027,"stop_ref":9.69748754,"stop_fill_scan":9.69748754,"trigger_bar_ref":"2026-10-28","trigger_bar_fill_scan":"2026-10-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"ILU:long:3D:2026-10-30","market":"asx","cycle":"hc4-1","symbol":"ILU","cell":"3D reclaim","entry_date":"2026-10-30","opened_at":"2026-10-30T00:17:18+00:00","status":"closed","r":-0.1032,"fill_scan":{"at":"2026-10-30T11:16:38+11:00","commit":"8ceeafd3","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-29T16:47:10+11:00","commit":"f49d5268","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":417,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-29T16:41:19+11:00","commit":"91c6018d","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":471,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":5.9000001,"entry_fill_scan":5.9000001,"stop_ref":4.56517003,"stop_fill_scan":4.56517003,"trigger_bar_ref":"2026-10-28","trigger_bar_fill_scan":"2026-10-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"PPT:long:3D:2026-10-30","market":"asx","cycle":"hc4-1","symbol":"PPT","cell":"3D reclaim","entry_date":"2026-10-30","opened_at":"2026-10-30T00:17:18+00:00","status":"closed","r":0.7009,"fill_scan":{"at":"2026-10-30T11:16:38+11:00","commit":"8ceeafd3","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-29T16:47:10+11:00","commit":"f49d5268","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":417,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-29T16:41:19+11:00","commit":"91c6018d","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":471,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":17.26000023,"entry_fill_scan":17.26000023,"stop_ref":15.80678261,"stop_fill_scan":15.80678261,"trigger_bar_ref":"2026-10-28","trigger_bar_fill_scan":"2026-10-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"BXB:long:3D:2026-11-02","market":"asx","cycle":"hc4-1","symbol":"BXB","cell":"3D reclaim","entry_date":"2026-11-02","opened_at":"2026-11-02T00:15:33+00:00","status":"closed","r":0.3247,"fill_scan":{"at":"2026-11-02T11:14:45+11:00","commit":"4f4d0e34","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-30T16:48:39+11:00","commit":"3390dc06","hours_before_fill":66.4,"listed_in_cell":true,"read":"ok","reused_frames":415,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-30T16:41:39+11:00","commit":"1a152dc7","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":508,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":21.38999939,"entry_fill_scan":21.38999939,"stop_ref":17.8447952,"stop_fill_scan":17.8447952,"trigger_bar_ref":"2026-10-28","trigger_bar_fill_scan":"2026-10-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"MM8:long:3D:2026-11-02","market":"asx","cycle":"hc4-1","symbol":"MM8","cell":"3D reclaim","entry_date":"2026-11-02","opened_at":"2026-11-02T00:15:33+00:00","status":"closed","r":-1.0921,"fill_scan":{"at":"2026-11-02T11:14:45+11:00","commit":"4f4d0e34","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-30T16:48:39+11:00","commit":"3390dc06","hours_before_fill":66.4,"listed_in_cell":true,"read":"ok","reused_frames":415,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-30T16:41:39+11:00","commit":"1a152dc7","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":508,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":0.38999999,"entry_fill_scan":0.38999999,"stop_ref":0.338337,"stop_fill_scan":0.338337,"trigger_bar_ref":"2026-10-28","trigger_bar_fill_scan":"2026-10-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"NHF:long:3D:2026-11-05","market":"asx","cycle":"hc4-2","symbol":"NHF","cell":"3D reclaim","entry_date":"2026-11-05","opened_at":"2026-11-05T00:18:31+00:00","status":"open","r":0.5825,"fill_scan":{"at":"2026-11-05T11:17:38+11:00","commit":"50252197","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-04T16:47:58+11:00","commit":"672984cb","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":190,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-04T16:47:58+11:00","commit":"672984cb","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":190,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":6.67999983,"entry_fill_scan":6.67999983,"stop_ref":6.11720266,"stop_fill_scan":6.11720266,"trigger_bar_ref":"2026-11-03","trigger_bar_fill_scan":"2026-11-03","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"UNI:long:3D:2026-11-05","market":"asx","cycle":"hc4-2","symbol":"UNI","cell":"3D reclaim","entry_date":"2026-11-05","opened_at":"2026-11-05T00:18:31+00:00","status":"closed","r":-0.8746,"fill_scan":{"at":"2026-11-05T11:17:38+11:00","commit":"50252197","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-04T16:47:58+11:00","commit":"672984cb","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":190,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-04T16:47:58+11:00","commit":"672984cb","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":190,"series":"revised"},"verdict":"same","reason":"listed","plan":{"levels":"moved","entry_ref":7.71999979,"entry_fill_scan":7.69999981,"stop_ref":6.69349283,"stop_fill_scan":6.69349283,"trigger_bar_ref":"2026-11-03","trigger_bar_fill_scan":"2026-11-03","entry_diff_pct":0.2597,"stop_diff_pct":0.0}},
+  {"id":"ACF:long:1W:2026-11-11","market":"asx","cycle":"hc4-2","symbol":"ACF","cell":"1W reclaim","entry_date":"2026-11-11","opened_at":"2026-11-11T00:15:16+00:00","status":"closed","r":0.1586,"fill_scan":{"at":"2026-11-11T11:14:31+11:00","commit":"d17ddba3","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-10T16:45:43+11:00","commit":"45e4da0f","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":94,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-10T16:45:43+11:00","commit":"45e4da0f","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":94,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":0.91000003,"entry_fill_scan":0.91000003,"stop_ref":0.76880267,"stop_fill_scan":0.76880267,"trigger_bar_ref":"2026-11-13","trigger_bar_fill_scan":"2026-11-13","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"WHC:long:3D:2026-11-11","market":"asx","cycle":"hc4-2","symbol":"WHC","cell":"3D reclaim","entry_date":"2026-11-11","opened_at":"2026-11-11T00:15:16+00:00","status":"open","r":1.4438,"fill_scan":{"at":"2026-11-11T11:14:31+11:00","commit":"d17ddba3","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-10T16:45:43+11:00","commit":"45e4da0f","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":94,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-10T16:45:43+11:00","commit":"45e4da0f","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":94,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":7.23000002,"entry_fill_scan":7.23000002,"stop_ref":6.59338958,"stop_fill_scan":6.59338958,"trigger_bar_ref":"2026-11-09","trigger_bar_fill_scan":"2026-11-09","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"JHX:long:1W:2026-11-12","market":"asx","cycle":"hc4-2","symbol":"JHX","cell":"1W reclaim","entry_date":"2026-11-12","opened_at":"2026-11-12T00:15:38+00:00","status":"closed","r":-0.2932,"fill_scan":{"at":"2026-11-12T11:14:54+11:00","commit":"2a78aa45","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-11T16:45:05+11:00","commit":"c9ba16b1","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":496,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-11T16:45:05+11:00","commit":"c9ba16b1","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":496,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":42.18000031,"entry_fill_scan":42.18000031,"stop_ref":31.87132621,"stop_fill_scan":31.87132622,"trigger_bar_ref":"2026-11-13","trigger_bar_fill_scan":"2026-11-13","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"GYG:long:1W:2026-11-16","market":"asx","cycle":"hc4-2","symbol":"GYG","cell":"1W reclaim","entry_date":"2026-11-16","opened_at":"2026-11-16T00:15:37+00:00","status":"closed","r":-0.4461,"fill_scan":{"at":"2026-11-16T11:14:50+11:00","commit":"0b938f9d","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-13T16:46:15+11:00","commit":"5ffd06c6","hours_before_fill":66.5,"listed_in_cell":true,"read":"ok","reused_frames":186,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-13T16:46:15+11:00","commit":"5ffd06c6","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":186,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":27.57999992,"entry_fill_scan":27.57999992,"stop_ref":21.64141041,"stop_fill_scan":21.64141041,"trigger_bar_ref":"2026-11-13","trigger_bar_fill_scan":"2026-11-13","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"ELD:long:1W:2026-11-16","market":"asx","cycle":"hc4-2","symbol":"ELD","cell":"1W reclaim","entry_date":"2026-11-16","opened_at":"2026-11-16T05:15:27+00:00","status":"closed","r":0.1503,"fill_scan":{"at":"2026-11-16T16:14:41+11:00","commit":"688b259c","phase":"after_bell","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-13T16:46:15+11:00","commit":"5ffd06c6","hours_before_fill":71.5,"listed_in_cell":false,"read":"not_armed","reused_frames":186,"stamped":"after_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-17","list_at":"2026-11-16T16:46:53+11:00","listed_in_cell":false,"is_this_scan":false}},
+  {"id":"SPK:long:3D:2026-11-17","market":"asx","cycle":"hc4-2","symbol":"SPK","cell":"3D reclaim","entry_date":"2026-11-17","opened_at":"2026-11-17T00:23:14+00:00","status":"closed","r":0.1901,"fill_scan":{"at":"2026-11-17T11:22:40+11:00","commit":"6fc6914f","phase":"in_session","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-16T16:46:53+11:00","commit":"fb66bcc3","hours_before_fill":18.6,"listed_in_cell":true,"read":"ok","reused_frames":1,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-16T16:46:53+11:00","commit":"fb66bcc3","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":1,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":1.79499996,"entry_fill_scan":1.79499996,"stop_ref":1.42408892,"stop_fill_scan":1.42412463,"trigger_bar_ref":"2026-11-15","trigger_bar_fill_scan":"2026-11-15","entry_diff_pct":0.0,"stop_diff_pct":0.0025}},
+  {"id":"RMD:long:3D:2026-11-18","market":"asx","cycle":"hc4-2","symbol":"RMD","cell":"3D reclaim","entry_date":"2026-11-18","opened_at":"2026-11-18T04:16:10+00:00","status":"closed","r":0.3793,"fill_scan":{"at":"2026-11-18T15:15:32+11:00","commit":"b0de61d7","phase":"in_session","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-17T16:44:29+11:00","commit":"645538f1","hours_before_fill":22.5,"listed_in_cell":true,"read":"ok","reused_frames":517,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-17T16:44:29+11:00","commit":"645538f1","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":517,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":35.59000015,"entry_fill_scan":35.59000015,"stop_ref":31.3122346,"stop_fill_scan":31.31223461,"trigger_bar_ref":"2026-11-15","trigger_bar_fill_scan":"2026-11-15","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"HCH:long:3D:2026-11-18","market":"asx","cycle":"hc4-2","symbol":"HCH","cell":"3D reclaim","entry_date":"2026-11-18","opened_at":"2026-11-18T05:14:58+00:00","status":"closed","r":-0.8024,"fill_scan":{"at":"2026-11-18T16:14:18+11:00","commit":"c2a6ce09","phase":"after_bell","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-17T16:44:29+11:00","commit":"645538f1","hours_before_fill":23.5,"listed_in_cell":false,"read":"short_side","reused_frames":517,"stamped":"after_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-19","list_at":"2026-11-18T16:46:47+11:00","listed_in_cell":true,"is_this_scan":false}},
+  {"id":"SHL:long:3D:2026-11-23","market":"asx","cycle":"hc4-2","symbol":"SHL","cell":"3D reclaim","entry_date":"2026-11-23","opened_at":"2026-11-23T00:17:55+00:00","status":"closed","r":0.2642,"fill_scan":{"at":"2026-11-23T11:17:11+11:00","commit":"fc006333","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-20T16:47:18+11:00","commit":"bc523562","hours_before_fill":66.5,"listed_in_cell":true,"read":"ok","reused_frames":1,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-20T16:47:18+11:00","commit":"bc523562","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":1,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":21.64999962,"entry_fill_scan":21.64999962,"stop_ref":17.67258461,"stop_fill_scan":17.67258461,"trigger_bar_ref":"2026-11-18","trigger_bar_fill_scan":"2026-11-18","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"AMC:long:1W:2026-11-23","market":"asx","cycle":"hc4-2","symbol":"AMC","cell":"1W reclaim","entry_date":"2026-11-23","opened_at":"2026-11-23T05:15:24+00:00","status":"closed","r":-0.2243,"fill_scan":{"at":"2026-11-23T16:14:48+11:00","commit":"4a606211","phase":"after_bell","lag_min":0.6,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-20T16:47:18+11:00","commit":"bc523562","hours_before_fill":71.5,"listed_in_cell":false,"read":"short_side","reused_frames":1,"stamped":"after_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-24","list_at":"2026-11-23T16:47:18+11:00","listed_in_cell":true,"is_this_scan":false}},
+  {"id":"AUE:long:1W:2026-11-23","market":"asx","cycle":"hc4-2","symbol":"AUE","cell":"1W reclaim","entry_date":"2026-11-23","opened_at":"2026-11-23T05:15:24+00:00","status":"closed","r":0.3813,"fill_scan":{"at":"2026-11-23T16:14:48+11:00","commit":"4a606211","phase":"after_bell","lag_min":0.6,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-20T16:47:18+11:00","commit":"bc523562","hours_before_fill":71.5,"listed_in_cell":false,"read":"not_armed","reused_frames":1,"stamped":"after_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-24","list_at":"2026-11-23T16:47:18+11:00","listed_in_cell":true,"is_this_scan":false}},
+  {"id":"EHL:long:3D:2026-11-23","market":"asx","cycle":"hc4-2","symbol":"EHL","cell":"3D reclaim","entry_date":"2026-11-23","opened_at":"2026-11-23T05:15:24+00:00","status":"open","r":1.0388,"fill_scan":{"at":"2026-11-23T16:14:48+11:00","commit":"4a606211","phase":"after_bell","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-20T16:47:18+11:00","commit":"bc523562","hours_before_fill":71.5,"listed_in_cell":false,"read":"short_side","reused_frames":1,"stamped":"after_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-24","list_at":"2026-11-23T16:47:18+11:00","listed_in_cell":true,"is_this_scan":false}},
+  {"id":"TNE:long:3D:2026-11-25","market":"asx","cycle":"hc4-2","symbol":"TNE","cell":"3D reclaim","entry_date":"2026-11-25","opened_at":"2026-11-25T00:17:26+00:00","status":"open","r":-0.2538,"fill_scan":{"at":"2026-11-25T11:16:57+11:00","commit":"ac326a16","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-24T16:44:45+11:00","commit":"cabb5c7c","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":512,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-24T16:44:45+11:00","commit":"cabb5c7c","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":512,"series":"revised"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":32.79499817,"entry_fill_scan":32.79000092,"stop_ref":28.8945114,"stop_fill_scan":28.8945114,"trigger_bar_ref":"2026-11-24","trigger_bar_fill_scan":"2026-11-24","entry_diff_pct":0.0152,"stop_diff_pct":0.0}},
+  {"id":"LFG:long:3D:2026-11-26","market":"asx","cycle":"hc4-2","symbol":"LFG","cell":"3D reclaim","entry_date":"2026-11-26","opened_at":"2026-11-26T00:14:39+00:00","status":"open","r":0.2106,"fill_scan":{"at":"2026-11-26T11:14:09+11:00","commit":"363e0acd","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-25T16:44:21+11:00","commit":"b519bf4f","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":24,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-25T16:44:21+11:00","commit":"b519bf4f","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":24,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":3.17000008,"entry_fill_scan":3.17000008,"stop_ref":2.99071905,"stop_fill_scan":2.99071905,"trigger_bar_ref":"2026-11-24","trigger_bar_fill_scan":"2026-11-24","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"PPT:long:1W:2026-11-30","market":"asx","cycle":"hc4-2","symbol":"PPT","cell":"1W reclaim","entry_date":"2026-11-30","opened_at":"2026-11-30T00:15:31+00:00","status":"open","r":-0.235,"fill_scan":{"at":"2026-11-30T11:15:01+11:00","commit":"054e2aaa","phase":"in_session","lag_min":0.5,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-27T16:44:50+11:00","commit":"db038105","hours_before_fill":66.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-27T16:44:50+11:00","commit":"db038105","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":18.37000084,"entry_fill_scan":18.37000084,"stop_ref":15.3196696,"stop_fill_scan":15.31966961,"trigger_bar_ref":"2026-11-27","trigger_bar_fill_scan":"2026-11-27","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"SUL:long:1W:2026-11-30","market":"asx","cycle":"hc4-2","symbol":"SUL","cell":"1W reclaim","entry_date":"2026-11-30","opened_at":"2026-11-30T00:15:31+00:00","status":"open","r":-0.2066,"fill_scan":{"at":"2026-11-30T11:15:01+11:00","commit":"054e2aaa","phase":"in_session","lag_min":0.5,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-27T16:44:50+11:00","commit":"db038105","hours_before_fill":66.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-27T16:44:50+11:00","commit":"db038105","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":12.75,"entry_fill_scan":12.75,"stop_ref":11.22885678,"stop_fill_scan":11.2288568,"trigger_bar_ref":"2026-11-27","trigger_bar_fill_scan":"2026-11-27","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"TWE:long:3D:2026-11-30","market":"asx","cycle":"hc4-2","symbol":"TWE","cell":"3D reclaim","entry_date":"2026-11-30","opened_at":"2026-11-30T00:15:31+00:00","status":"open","r":1.0956,"fill_scan":{"at":"2026-11-30T11:15:01+11:00","commit":"054e2aaa","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-27T16:44:50+11:00","commit":"db038105","hours_before_fill":66.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-27T16:44:50+11:00","commit":"db038105","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":6.07999992,"entry_fill_scan":6.07999992,"stop_ref":5.49902606,"stop_fill_scan":5.49902606,"trigger_bar_ref":"2026-11-27","trigger_bar_fill_scan":"2026-11-27","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"OBL:long:1W:2026-12-01","market":"asx","cycle":"hc4-2","symbol":"OBL","cell":"1W reclaim","entry_date":"2026-12-01","opened_at":"2026-12-01T00:16:56+00:00","status":"open","r":0.2395,"fill_scan":{"at":"2026-12-01T11:16:19+11:00","commit":"c5cfb0c8","phase":"in_session","lag_min":0.6,"agrees":true,"read":"1W reclaim","row":{"side":"long","grade":"A+","level":"weekly","trigger":"reclaim","trigger_bar":"2026-12-04","last_close":1.62},"stop_is_book_stop":true},"reference_scan":{"at":"2026-11-30T16:45:03+11:00","commit":"81cb7b8b","hours_before_fill":18.5,"listed_in_cell":false,"read":"short_side","reused_frames":602,"stamped":"after_bar_final","row":{"side":"short","grade":"A+","level":"weekly","trigger":"retest","trigger_bar":"2026-12-04","last_close":1.61500001},"last_close_is_the_earlier_scan_value":true},"first_final_scan":{"at":"2026-11-30T16:45:03+11:00","commit":"81cb7b8b","is_reference_scan":true,"listed_in_cell":false,"read":"short_side","reused_frames":602,"series":"revised"},"verdict":"missed","reason":"short_side","why":"the reference scan had it as a short","first_listed":{"at":"2026-12-01T11:16:19+11:00","scans_after_reference":1,"scans_listing_it":1},"series":"revised","series_all_rows":{"rows":219,"same":150,"revised":65,"bar_added":1,"other":3},"next_scan":{"at":"2026-12-01T12:17:13+11:00","commit":"b4658529","listed_in_cell":true,"series":"same"},"level":{"timeframe":"1W","bars":200,"reference_scan":1.617075,"fill_scan":1.6171,"next_scan":1.6171}},
+  {"id":"LOV:long:3D:2026-12-04","market":"asx","cycle":"hc4-2","symbol":"LOV","cell":"3D reclaim","entry_date":"2026-12-04","opened_at":"2026-12-04T00:15:12+00:00","status":"open","r":0.0246,"fill_scan":{"at":"2026-12-04T11:14:35+11:00","commit":"6c074069","phase":"in_session","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-03T16:52:48+11:00","commit":"657fa7ab","hours_before_fill":18.4,"listed_in_cell":true,"read":"ok","reused_frames":556,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-12-03T16:47:29+11:00","commit":"dae2b545","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":27.76000023,"entry_fill_scan":27.76000023,"stop_ref":22.26185132,"stop_fill_scan":22.26185132,"trigger_bar_ref":"2026-12-03","trigger_bar_fill_scan":"2026-12-03","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"PPC:long:3D:2026-12-11","market":"asx","cycle":"hc4-2","symbol":"PPC","cell":"3D reclaim","entry_date":"2026-12-11","opened_at":"2026-12-11T00:17:47+00:00","status":"open","r":0.189,"fill_scan":{"at":"2026-12-11T11:17:02+11:00","commit":"231a821b","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-10T16:45:33+11:00","commit":"56800c33","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":496,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-12-10T16:45:33+11:00","commit":"56800c33","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":496,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":1.66999996,"entry_fill_scan":1.66999996,"stop_ref":1.35429136,"stop_fill_scan":1.35429136,"trigger_bar_ref":"2026-12-09","trigger_bar_fill_scan":"2026-12-09","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"IPH:long:3D:2026-12-15","market":"asx","cycle":"hc4-2","symbol":"IPH","cell":"3D reclaim","entry_date":"2026-12-15","opened_at":"2026-12-15T00:14:48+00:00","status":"open","r":0.0201,"fill_scan":{"at":"2026-12-15T11:14:19+11:00","commit":"a40dfd4e","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-14T16:44:53+11:00","commit":"b2281687","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":575,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-12-14T16:44:53+11:00","commit":"b2281687","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":575,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":3.6400001,"entry_fill_scan":3.6400001,"stop_ref":2.76658288,"stop_fill_scan":2.76658288,"trigger_bar_ref":"2026-12-12","trigger_bar_fill_scan":"2026-12-12","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"PME:long:3D:2026-12-15","market":"asx","cycle":"hc4-2","symbol":"PME","cell":"3D reclaim","entry_date":"2026-12-15","opened_at":"2026-12-15T01:15:22+00:00","status":"open","r":1.1978,"fill_scan":{"at":"2026-12-15T12:14:54+11:00","commit":"bb871c5f","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-14T16:44:53+11:00","commit":"b2281687","hours_before_fill":19.5,"listed_in_cell":true,"read":"ok","reused_frames":575,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-12-14T16:44:53+11:00","commit":"b2281687","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":575,"series":"revised"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":215.88999939,"entry_fill_scan":215.72999573,"stop_ref":171.98666356,"stop_fill_scan":171.98666356,"trigger_bar_ref":"2026-12-12","trigger_bar_fill_scan":"2026-12-12","entry_diff_pct":0.0742,"stop_diff_pct":0.0}},
+  {"id":"JBH:long:1W:2026-12-16","market":"asx","cycle":"hc4-2","symbol":"JBH","cell":"1W reclaim","entry_date":"2026-12-16","opened_at":"2026-12-16T00:15:52+00:00","status":"open","r":0.3103,"fill_scan":{"at":"2026-12-16T11:15:22+11:00","commit":"e3cdd381","phase":"in_session","lag_min":0.5,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-15T16:45:02+11:00","commit":"b58b6c75","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":139,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-12-15T16:45:02+11:00","commit":"b58b6c75","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":139,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":71.30000305,"entry_fill_scan":71.30000305,"stop_ref":61.20312567,"stop_fill_scan":61.20312575,"trigger_bar_ref":"2026-12-18","trigger_bar_fill_scan":"2026-12-18","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"CNU:long:3D:2026-12-17","market":"asx","cycle":"hc4-2","symbol":"CNU","cell":"3D reclaim","entry_date":"2026-12-17","opened_at":"2026-12-17T00:18:23+00:00","status":"open","r":0.0866,"fill_scan":{"at":"2026-12-17T11:17:41+11:00","commit":"e91bcfc4","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-16T16:44:29+11:00","commit":"1cf6cece","hours_before_fill":18.6,"listed_in_cell":true,"read":"ok","reused_frames":635,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-12-16T16:44:29+11:00","commit":"1cf6cece","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":635,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":7.48999977,"entry_fill_scan":7.48999977,"stop_ref":6.34002752,"stop_fill_scan":6.34002752,"trigger_bar_ref":"2026-12-15","trigger_bar_fill_scan":"2026-12-15","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"360:long:1W:2026-12-22","market":"asx","cycle":"hc4-2","symbol":"360","cell":"1W reclaim","entry_date":"2026-12-22","opened_at":"2026-12-22T00:17:42+00:00","status":"open","r":-0.0128,"fill_scan":{"at":"2026-12-22T11:16:59+11:00","commit":"d737af8d","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-21T16:45:27+11:00","commit":"e968e81e","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-12-21T16:45:27+11:00","commit":"e968e81e","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":20.40999985,"entry_fill_scan":20.40999985,"stop_ref":15.49685586,"stop_fill_scan":15.49685586,"trigger_bar_ref":"2026-12-25","trigger_bar_fill_scan":"2026-12-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"ACF:long:3D:2026-12-22","market":"asx","cycle":"hc4-2","symbol":"ACF","cell":"3D reclaim","entry_date":"2026-12-22","opened_at":"2026-12-22T00:17:42+00:00","status":"open","r":-0.0068,"fill_scan":{"at":"2026-12-22T11:16:59+11:00","commit":"d737af8d","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-21T16:45:27+11:00","commit":"e968e81e","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-12-21T16:45:27+11:00","commit":"e968e81e","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":0.94499999,"entry_fill_scan":0.94499999,"stop_ref":0.84368848,"stop_fill_scan":0.84368848,"trigger_bar_ref":"2026-12-21","trigger_bar_fill_scan":"2026-12-21","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"FBU:long:3D:2026-12-22","market":"asx","cycle":"hc4-2","symbol":"FBU","cell":"3D reclaim","entry_date":"2026-12-22","opened_at":"2026-12-22T00:17:42+00:00","status":"open","r":-0.075,"fill_scan":{"at":"2026-12-22T11:16:59+11:00","commit":"d737af8d","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-21T16:45:27+11:00","commit":"e968e81e","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-12-21T16:45:27+11:00","commit":"e968e81e","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":2.94000006,"entry_fill_scan":2.94000006,"stop_ref":2.64750995,"stop_fill_scan":2.64750995,"trigger_bar_ref":"2026-12-21","trigger_bar_fill_scan":"2026-12-21","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"CVLT:long:1D:2026-09-21","market":"nasdaq","cycle":"hc4-1","symbol":"CVLT","cell":"1D break","entry_date":"2026-09-21","opened_at":"2026-09-21T15:58:57+00:00","status":"closed","r":0.1441,"fill_scan":{"at":"2026-09-21T11:58:10-04:00","commit":"1458d16f","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1D break","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-21T08:49:25-04:00","commit":"61babdb6","hours_before_fill":3.1,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-18T16:54:14-04:00","commit":"8fc1fe92","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":141.99000549,"entry_fill_scan":141.99000549,"stop_ref":108.29602605,"stop_fill_scan":108.29602605,"trigger_bar_ref":"2026-09-18","trigger_bar_fill_scan":"2026-09-18","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"GLBE:long:3D:2026-09-21","market":"nasdaq","cycle":"hc4-1","symbol":"GLBE","cell":"3D reclaim","entry_date":"2026-09-21","opened_at":"2026-09-21T15:58:57+00:00","status":"closed","r":0.0439,"fill_scan":{"at":"2026-09-21T11:58:10-04:00","commit":"1458d16f","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-21T08:49:25-04:00","commit":"61babdb6","hours_before_fill":3.1,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-18T16:54:14-04:00","commit":"8fc1fe92","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":38.04000092,"entry_fill_scan":38.04000092,"stop_ref":33.35022142,"stop_fill_scan":33.35022142,"trigger_bar_ref":"2026-09-16","trigger_bar_fill_scan":"2026-09-16","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"SMCI:long:3D:2026-09-21","market":"nasdaq","cycle":"hc4-1","symbol":"SMCI","cell":"3D reclaim","entry_date":"2026-09-21","opened_at":"2026-09-21T15:58:57+00:00","status":"closed","r":-0.8102,"fill_scan":{"at":"2026-09-21T11:58:10-04:00","commit":"1458d16f","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-21T08:49:25-04:00","commit":"61babdb6","hours_before_fill":3.1,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-18T16:54:14-04:00","commit":"8fc1fe92","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":39.09000015,"entry_fill_scan":39.09000015,"stop_ref":30.28260061,"stop_fill_scan":30.28260061,"trigger_bar_ref":"2026-09-16","trigger_bar_fill_scan":"2026-09-16","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"BEAM:long:3D:2026-09-22","market":"nasdaq","cycle":"hc4-1","symbol":"BEAM","cell":"3D reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T16:38:24+00:00","status":"closed","r":-0.1742,"fill_scan":{"at":"2026-09-22T12:37:36-04:00","commit":"91fd3887","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T07:41:44-04:00","commit":"7ec2ce54","hours_before_fill":4.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:54:07-04:00","commit":"7795cd2b","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":25.26000023,"entry_fill_scan":25.26000023,"stop_ref":20.30893965,"stop_fill_scan":20.30893965,"trigger_bar_ref":"2026-09-19","trigger_bar_fill_scan":"2026-09-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"FWONA:long:3D:2026-09-22","market":"nasdaq","cycle":"hc4-1","symbol":"FWONA","cell":"3D reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T16:38:24+00:00","status":"closed","r":-0.6538,"fill_scan":{"at":"2026-09-22T12:37:36-04:00","commit":"91fd3887","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T07:41:44-04:00","commit":"7ec2ce54","hours_before_fill":4.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:54:07-04:00","commit":"7795cd2b","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":88.15000153,"entry_fill_scan":88.15000153,"stop_ref":82.0340687,"stop_fill_scan":82.0340687,"trigger_bar_ref":"2026-09-19","trigger_bar_fill_scan":"2026-09-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"FWONK:long:3D:2026-09-22","market":"nasdaq","cycle":"hc4-1","symbol":"FWONK","cell":"3D reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T16:38:24+00:00","status":"closed","r":-0.7099,"fill_scan":{"at":"2026-09-22T12:37:36-04:00","commit":"91fd3887","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T07:41:44-04:00","commit":"7ec2ce54","hours_before_fill":4.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:54:07-04:00","commit":"7795cd2b","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":96.43000031,"entry_fill_scan":96.43000031,"stop_ref":89.80652675,"stop_fill_scan":89.80652675,"trigger_bar_ref":"2026-09-19","trigger_bar_fill_scan":"2026-09-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"HBAN:long:3D:2026-09-22","market":"nasdaq","cycle":"hc4-1","symbol":"HBAN","cell":"3D reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T16:38:24+00:00","status":"closed","r":-0.001,"fill_scan":{"at":"2026-09-22T12:37:36-04:00","commit":"91fd3887","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T07:41:44-04:00","commit":"7ec2ce54","hours_before_fill":4.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:54:07-04:00","commit":"7795cd2b","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":16.04000092,"entry_fill_scan":16.04000092,"stop_ref":14.94430217,"stop_fill_scan":14.94430216,"trigger_bar_ref":"2026-09-19","trigger_bar_fill_scan":"2026-09-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"INTR:long:1W:2026-09-22","market":"nasdaq","cycle":"hc4-1","symbol":"INTR","cell":"1W reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T16:38:24+00:00","status":"closed","r":1.1404,"fill_scan":{"at":"2026-09-22T12:37:36-04:00","commit":"91fd3887","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T07:41:44-04:00","commit":"7ec2ce54","hours_before_fill":4.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:54:07-04:00","commit":"7795cd2b","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":5.57000017,"entry_fill_scan":5.57000017,"stop_ref":4.45345469,"stop_fill_scan":4.45345469,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"MESO:long:3D:2026-09-22","market":"nasdaq","cycle":"hc4-1","symbol":"MESO","cell":"3D reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T16:38:24+00:00","status":"closed","r":-1.0327,"fill_scan":{"at":"2026-09-22T12:37:36-04:00","commit":"91fd3887","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T07:41:44-04:00","commit":"7ec2ce54","hours_before_fill":4.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:54:07-04:00","commit":"7795cd2b","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":15.47999954,"entry_fill_scan":15.47999954,"stop_ref":13.24847124,"stop_fill_scan":13.24847124,"trigger_bar_ref":"2026-09-19","trigger_bar_fill_scan":"2026-09-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"NXST:long:1W:2026-09-22","market":"nasdaq","cycle":"hc4-1","symbol":"NXST","cell":"1W reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T16:38:24+00:00","status":"closed","r":-0.0012,"fill_scan":{"at":"2026-09-22T12:37:36-04:00","commit":"91fd3887","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T07:41:44-04:00","commit":"7ec2ce54","hours_before_fill":4.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:54:07-04:00","commit":"7795cd2b","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":166.1499939,"entry_fill_scan":166.1499939,"stop_ref":139.89500461,"stop_fill_scan":139.89500465,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"RIVN:long:1W:2026-09-22","market":"nasdaq","cycle":"hc4-1","symbol":"RIVN","cell":"1W reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T16:38:24+00:00","status":"closed","r":-1.0108,"fill_scan":{"at":"2026-09-22T12:37:36-04:00","commit":"91fd3887","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T07:41:44-04:00","commit":"7ec2ce54","hours_before_fill":4.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:54:07-04:00","commit":"7795cd2b","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":15.35999966,"entry_fill_scan":15.35999966,"stop_ref":12.49923842,"stop_fill_scan":12.49923842,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"SKYW:long:3D:2026-09-22","market":"nasdaq","cycle":"hc4-1","symbol":"SKYW","cell":"3D reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T16:38:24+00:00","status":"closed","r":-0.5406,"fill_scan":{"at":"2026-09-22T12:37:36-04:00","commit":"91fd3887","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T07:41:44-04:00","commit":"7ec2ce54","hours_before_fill":4.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:54:07-04:00","commit":"7795cd2b","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":100.19999695,"entry_fill_scan":100.19999695,"stop_ref":88.60654267,"stop_fill_scan":88.60654267,"trigger_bar_ref":"2026-09-19","trigger_bar_fill_scan":"2026-09-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"WMT:long:3D:2026-09-22","market":"nasdaq","cycle":"hc4-1","symbol":"WMT","cell":"3D reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T16:38:24+00:00","status":"open","r":1.1153,"fill_scan":{"at":"2026-09-22T12:37:36-04:00","commit":"91fd3887","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T07:41:44-04:00","commit":"7ec2ce54","hours_before_fill":4.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:54:07-04:00","commit":"7795cd2b","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":107.44000244,"entry_fill_scan":107.44000244,"stop_ref":98.72987796,"stop_fill_scan":98.7298779,"trigger_bar_ref":"2026-09-19","trigger_bar_fill_scan":"2026-09-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"TSLA:long:3D:2026-09-22","market":"nasdaq","cycle":"hc4-1","symbol":"TSLA","cell":"3D reclaim","entry_date":"2026-09-22","opened_at":"2026-09-22T16:38:25+00:00","status":"closed","r":0.0916,"fill_scan":{"at":"2026-09-22T12:37:36-04:00","commit":"91fd3887","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-22T07:41:44-04:00","commit":"7ec2ce54","hours_before_fill":4.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-21T18:54:07-04:00","commit":"7795cd2b","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":375.29998779,"entry_fill_scan":375.29998779,"stop_ref":310.30729681,"stop_fill_scan":310.30729681,"trigger_bar_ref":"2026-09-19","trigger_bar_fill_scan":"2026-09-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"AAL:long:1W:2026-09-28","market":"nasdaq","cycle":"hc4-1","symbol":"AAL","cell":"1W reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T13:59:29+00:00","status":"closed","r":-0.4905,"fill_scan":{"at":"2026-09-28T09:58:47-04:00","commit":"5f193e07","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T08:12:00-04:00","commit":"f671db12","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T17:43:44-04:00","commit":"08d547c3","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":13.86999989,"entry_fill_scan":13.86999989,"stop_ref":11.24774878,"stop_fill_scan":11.24774878,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"ZS:long:1D:2026-09-28","market":"nasdaq","cycle":"hc4-1","symbol":"ZS","cell":"1D break","entry_date":"2026-09-28","opened_at":"2026-09-28T13:59:29+00:00","status":"closed","r":0.1257,"fill_scan":{"at":"2026-09-28T09:58:47-04:00","commit":"5f193e07","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1D break","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T08:12:00-04:00","commit":"f671db12","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T17:43:44-04:00","commit":"08d547c3","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":190.47000122,"entry_fill_scan":190.47000122,"stop_ref":150.46300512,"stop_fill_scan":150.46300512,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"BHF:long:1W:2026-09-28","market":"nasdaq","cycle":"hc4-1","symbol":"BHF","cell":"1W reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T13:59:30+00:00","status":"closed","r":-1.0396,"fill_scan":{"at":"2026-09-28T09:58:47-04:00","commit":"5f193e07","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T08:12:00-04:00","commit":"f671db12","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T17:43:44-04:00","commit":"08d547c3","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":53.24000168,"entry_fill_scan":53.24000168,"stop_ref":45.53414141,"stop_fill_scan":45.53414141,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"CMCO:long:3D:2026-09-28","market":"nasdaq","cycle":"hc4-1","symbol":"CMCO","cell":"3D reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T13:59:30+00:00","status":"closed","r":-1.1062,"fill_scan":{"at":"2026-09-28T09:58:47-04:00","commit":"5f193e07","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T08:12:00-04:00","commit":"f671db12","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T17:43:44-04:00","commit":"08d547c3","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":16.82999992,"entry_fill_scan":16.82999992,"stop_ref":14.10363457,"stop_fill_scan":14.10363457,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"DLTR:long:1W:2026-09-28","market":"nasdaq","cycle":"hc4-1","symbol":"DLTR","cell":"1W reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T13:59:30+00:00","status":"closed","r":0.5142,"fill_scan":{"at":"2026-09-28T09:58:47-04:00","commit":"5f193e07","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T08:12:00-04:00","commit":"f671db12","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T17:43:44-04:00","commit":"08d547c3","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":114.06999969,"entry_fill_scan":114.06999969,"stop_ref":101.15421446,"stop_fill_scan":101.15421447,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"IOSP:long:1W:2026-09-28","market":"nasdaq","cycle":"hc4-1","symbol":"IOSP","cell":"1W reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T13:59:30+00:00","status":"closed","r":-0.0031,"fill_scan":{"at":"2026-09-28T09:58:47-04:00","commit":"5f193e07","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T08:12:00-04:00","commit":"f671db12","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T17:43:44-04:00","commit":"08d547c3","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":98.72000122,"entry_fill_scan":98.72000122,"stop_ref":74.95265641,"stop_fill_scan":74.95265641,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"IPAR:long:1W:2026-09-28","market":"nasdaq","cycle":"hc4-1","symbol":"IPAR","cell":"1W reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T13:59:30+00:00","status":"closed","r":-0.2057,"fill_scan":{"at":"2026-09-28T09:58:47-04:00","commit":"5f193e07","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T08:12:00-04:00","commit":"f671db12","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T17:43:44-04:00","commit":"08d547c3","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":117.93000031,"entry_fill_scan":117.93000031,"stop_ref":100.12161193,"stop_fill_scan":100.12161203,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"LKFN:long:3D:2026-09-28","market":"nasdaq","cycle":"hc4-1","symbol":"LKFN","cell":"3D reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T13:59:30+00:00","status":"closed","r":0.6338,"fill_scan":{"at":"2026-09-28T09:58:47-04:00","commit":"5f193e07","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T08:12:00-04:00","commit":"f671db12","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T17:43:44-04:00","commit":"08d547c3","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":59.50999832,"entry_fill_scan":59.50999832,"stop_ref":56.37177522,"stop_fill_scan":56.37177522,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"MGRC:long:3D:2026-09-28","market":"nasdaq","cycle":"hc4-1","symbol":"MGRC","cell":"3D reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T13:59:30+00:00","status":"closed","r":0.6492,"fill_scan":{"at":"2026-09-28T09:58:47-04:00","commit":"5f193e07","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T08:12:00-04:00","commit":"f671db12","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T17:43:44-04:00","commit":"08d547c3","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":113.23000336,"entry_fill_scan":113.23000336,"stop_ref":105.194869,"stop_fill_scan":105.194869,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"NATH:long:3D:2026-09-28","market":"nasdaq","cycle":"hc4-1","symbol":"NATH","cell":"3D reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T13:59:30+00:00","status":"closed","r":0.0406,"fill_scan":{"at":"2026-09-28T09:58:47-04:00","commit":"5f193e07","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T08:12:00-04:00","commit":"f671db12","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T17:43:44-04:00","commit":"08d547c3","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":101.55000305,"entry_fill_scan":101.55000305,"stop_ref":91.75444354,"stop_fill_scan":91.75444354,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"WAFD:long:3D:2026-09-28","market":"nasdaq","cycle":"hc4-1","symbol":"WAFD","cell":"3D reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T13:59:30+00:00","status":"closed","r":-1.1102,"fill_scan":{"at":"2026-09-28T09:58:47-04:00","commit":"5f193e07","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T08:12:00-04:00","commit":"f671db12","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-25T17:43:44-04:00","commit":"08d547c3","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":31.35000038,"entry_fill_scan":31.35000038,"stop_ref":29.41787429,"stop_fill_scan":29.41787429,"trigger_bar_ref":"2026-09-25","trigger_bar_fill_scan":"2026-09-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"AEP:long:3D:2026-09-28","market":"nasdaq","cycle":"hc4-1","symbol":"AEP","cell":"3D reclaim","entry_date":"2026-09-28","opened_at":"2026-09-28T17:27:29+00:00","status":"open","r":1.4197,"fill_scan":{"at":"2026-09-28T13:26:58-04:00","commit":"84fda883","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","row":{"side":"long","grade":"A+","level":"3d","trigger":"reclaim","trigger_bar":"2026-09-25","last_close":118.34999847},"stop_is_book_stop":true},"reference_scan":{"at":"2026-09-28T08:12:00-04:00","commit":"f671db12","hours_before_fill":5.2,"listed_in_cell":false,"read":"not_armed","reused_frames":0,"stamped":"later_day","row":{"side":"long","grade":"A","level":"3d","trigger":"retest","trigger_bar":"2026-09-25","last_close":118.34999847}},"first_final_scan":{"at":"2026-09-25T17:43:44-04:00","commit":"08d547c3","is_reference_scan":false,"listed_in_cell":false,"read":"not_armed","reused_frames":0,"series":"same"},"verdict":"missed","reason":"not_armed","why":"the reference scan had no armed plan for it in a bot cell","first_listed":{"at":"2026-09-28T13:26:58-04:00","scans_after_reference":3,"scans_listing_it":1},"series":"same","series_all_rows":{"rows":314,"same":313,"other":1},"next_scan":{"at":"2026-09-28T15:10:13-04:00","commit":"e57ea98c","listed_in_cell":false,"series":"same"},"level":{"timeframe":"3D","bars":200,"reference_scan":114.8066893,"fill_scan":117.57469986,"next_scan":114.80668922}},
+  {"id":"ANNX:long:3D:2026-09-29","market":"nasdaq","cycle":"hc4-1","symbol":"ANNX","cell":"3D reclaim","entry_date":"2026-09-29","opened_at":"2026-09-29T13:58:36+00:00","status":"closed","r":-0.1407,"fill_scan":{"at":"2026-09-29T09:57:44-04:00","commit":"d6986c82","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-29T08:10:44-04:00","commit":"ef61dd46","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-28T16:45:53-04:00","commit":"98e8a993","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":4.01000023,"entry_fill_scan":4.01000023,"stop_ref":3.21072861,"stop_fill_scan":3.21072861,"trigger_bar_ref":"2026-09-28","trigger_bar_fill_scan":"2026-09-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"CASY:long:3D:2026-09-29","market":"nasdaq","cycle":"hc4-1","symbol":"CASY","cell":"3D reclaim","entry_date":"2026-09-29","opened_at":"2026-09-29T13:58:36+00:00","status":"closed","r":0.8759,"fill_scan":{"at":"2026-09-29T09:57:44-04:00","commit":"d6986c82","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-29T08:10:44-04:00","commit":"ef61dd46","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-28T16:45:53-04:00","commit":"98e8a993","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":606.23999023,"entry_fill_scan":606.23999023,"stop_ref":536.30451875,"stop_fill_scan":536.30451876,"trigger_bar_ref":"2026-09-28","trigger_bar_fill_scan":"2026-09-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"IDXX:long:1W:2026-09-29","market":"nasdaq","cycle":"hc4-1","symbol":"IDXX","cell":"1W reclaim","entry_date":"2026-09-29","opened_at":"2026-09-29T13:58:36+00:00","status":"closed","r":0.6646,"fill_scan":{"at":"2026-09-29T09:57:44-04:00","commit":"d6986c82","phase":"in_session","lag_min":0.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-29T08:10:44-04:00","commit":"ef61dd46","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-28T16:45:53-04:00","commit":"98e8a993","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":529.05999756,"entry_fill_scan":529.05999756,"stop_ref":467.18716223,"stop_fill_scan":467.18716223,"trigger_bar_ref":"2026-10-02","trigger_bar_fill_scan":"2026-10-02","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"ODFL:long:3D:2026-09-29","market":"nasdaq","cycle":"hc4-1","symbol":"ODFL","cell":"3D reclaim","entry_date":"2026-09-29","opened_at":"2026-09-29T13:58:36+00:00","status":"closed","r":-0.1861,"fill_scan":{"at":"2026-09-29T09:57:44-04:00","commit":"d6986c82","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-29T08:10:44-04:00","commit":"ef61dd46","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-28T16:45:53-04:00","commit":"98e8a993","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":176.8500061,"entry_fill_scan":176.8500061,"stop_ref":161.35837561,"stop_fill_scan":161.35837552,"trigger_bar_ref":"2026-09-28","trigger_bar_fill_scan":"2026-09-28","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"PCVX:long:1W:2026-09-29","market":"nasdaq","cycle":"hc4-1","symbol":"PCVX","cell":"1W reclaim","entry_date":"2026-09-29","opened_at":"2026-09-29T13:58:36+00:00","status":"closed","r":0.2966,"fill_scan":{"at":"2026-09-29T09:57:44-04:00","commit":"d6986c82","phase":"in_session","lag_min":0.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-29T08:10:44-04:00","commit":"ef61dd46","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-28T16:45:53-04:00","commit":"98e8a993","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":58.27000046,"entry_fill_scan":58.27000046,"stop_ref":47.69482767,"stop_fill_scan":47.69482767,"trigger_bar_ref":"2026-10-02","trigger_bar_fill_scan":"2026-10-02","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"SBGI:long:1W:2026-09-29","market":"nasdaq","cycle":"hc4-1","symbol":"SBGI","cell":"1W reclaim","entry_date":"2026-09-29","opened_at":"2026-09-29T13:58:36+00:00","status":"closed","r":-0.4902,"fill_scan":{"at":"2026-09-29T09:57:44-04:00","commit":"d6986c82","phase":"in_session","lag_min":0.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-29T08:10:44-04:00","commit":"ef61dd46","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-28T16:45:53-04:00","commit":"98e8a993","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":12.81000042,"entry_fill_scan":12.81000042,"stop_ref":11.40203188,"stop_fill_scan":11.40203189,"trigger_bar_ref":"2026-10-02","trigger_bar_fill_scan":"2026-10-02","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"LSTR:long:1W:2026-09-30","market":"nasdaq","cycle":"hc4-1","symbol":"LSTR","cell":"1W reclaim","entry_date":"2026-09-30","opened_at":"2026-09-30T13:52:34+00:00","status":"closed","r":-1.3619,"fill_scan":{"at":"2026-09-30T09:51:37-04:00","commit":"aaf63eff","phase":"in_session","lag_min":0.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-30T08:04:54-04:00","commit":"812ebffe","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-29T16:46:43-04:00","commit":"c83168d2","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":168.41999817,"entry_fill_scan":168.41999817,"stop_ref":149.59465344,"stop_fill_scan":149.59465316,"trigger_bar_ref":"2026-10-02","trigger_bar_fill_scan":"2026-10-02","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"PPLI:long:1W:2026-09-30","market":"nasdaq","cycle":"hc4-1","symbol":"PPLI","cell":"1W reclaim","entry_date":"2026-09-30","opened_at":"2026-09-30T13:52:34+00:00","status":"closed","r":-0.6791,"fill_scan":{"at":"2026-09-30T09:51:37-04:00","commit":"aaf63eff","phase":"in_session","lag_min":0.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-09-30T08:04:54-04:00","commit":"812ebffe","hours_before_fill":1.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-09-29T16:46:43-04:00","commit":"c83168d2","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":40.74000168,"entry_fill_scan":40.74000168,"stop_ref":32.41668235,"stop_fill_scan":32.41668235,"trigger_bar_ref":"2026-10-02","trigger_bar_fill_scan":"2026-10-02","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"ADP:long:3D:2026-10-07","market":"nasdaq","cycle":"hc4-1","symbol":"ADP","cell":"3D reclaim","entry_date":"2026-10-07","opened_at":"2026-10-07T14:44:40+00:00","status":"open","r":2.2087,"fill_scan":{"at":"2026-10-07T10:43:57-04:00","commit":"fcdb1b34","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-06T16:14:03-04:00","commit":"43570600","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":262.35998535,"entry_fill_scan":262.35998535,"stop_ref":247.41326075,"stop_fill_scan":247.41291851,"trigger_bar_ref":"2026-10-04","trigger_bar_fill_scan":"2026-10-04","entry_diff_pct":0.0,"stop_diff_pct":0.0001}},
+  {"id":"ALRM:long:1W:2026-10-13","market":"nasdaq","cycle":"hc4-1","symbol":"ALRM","cell":"1W reclaim","entry_date":"2026-10-13","opened_at":"2026-10-13T14:44:42+00:00","status":"open","r":1.2716,"fill_scan":{"at":"2026-10-13T10:43:48-04:00","commit":"cd18e289","phase":"in_session","lag_min":0.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-12T16:14:17-04:00","commit":"8543c1d1","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":55.93000031,"entry_fill_scan":55.93000031,"stop_ref":49.1220065,"stop_fill_scan":49.11450653,"trigger_bar_ref":"2026-10-16","trigger_bar_fill_scan":"2026-10-16","entry_diff_pct":0.0,"stop_diff_pct":0.0153}},
+  {"id":"CRUS:long:1W:2026-10-16","market":"nasdaq","cycle":"hc4-1","symbol":"CRUS","cell":"1W reclaim","entry_date":"2026-10-16","opened_at":"2026-10-16T14:44:18+00:00","status":"closed","r":0.5468,"fill_scan":{"at":"2026-10-16T10:43:37-04:00","commit":"558e49d2","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-15T16:13:56-04:00","commit":"5ef0273c","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":108.40000153,"entry_fill_scan":108.40000153,"stop_ref":94.85411124,"stop_fill_scan":94.84875377,"trigger_bar_ref":"2026-10-16","trigger_bar_fill_scan":"2026-10-16","entry_diff_pct":0.0,"stop_diff_pct":0.0056}},
+  {"id":"FFIN:long:1W:2026-10-16","market":"nasdaq","cycle":"hc4-1","symbol":"FFIN","cell":"1W reclaim","entry_date":"2026-10-16","opened_at":"2026-10-16T17:14:12+00:00","status":"closed","r":-0.2849,"fill_scan":{"at":"2026-10-16T13:13:32-04:00","commit":"b244f178","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-15T16:13:56-04:00","commit":"5ef0273c","hours_before_fill":21.0,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":31.59000015,"entry_fill_scan":31.59000015,"stop_ref":28.76033164,"stop_fill_scan":28.76033162,"trigger_bar_ref":"2026-10-16","trigger_bar_fill_scan":"2026-10-16","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"MDLZ:long:1W:2026-10-16","market":"nasdaq","cycle":"hc4-1","symbol":"MDLZ","cell":"1W reclaim","entry_date":"2026-10-16","opened_at":"2026-10-16T18:21:16+00:00","status":"closed","r":0.4435,"fill_scan":{"at":"2026-10-16T14:20:31-04:00","commit":"0e60c4a0","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-15T16:13:56-04:00","commit":"5ef0273c","hours_before_fill":22.1,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":63.02999878,"entry_fill_scan":63.02999878,"stop_ref":54.19164744,"stop_fill_scan":54.19164741,"trigger_bar_ref":"2026-10-16","trigger_bar_fill_scan":"2026-10-16","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"NOVT:long:3D:2026-10-20","market":"nasdaq","cycle":"hc4-1","symbol":"NOVT","cell":"3D reclaim","entry_date":"2026-10-20","opened_at":"2026-10-20T14:44:48+00:00","status":"closed","r":0.5986,"fill_scan":{"at":"2026-10-20T10:43:55-04:00","commit":"64869df7","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-19T16:14:48-04:00","commit":"d09c3c41","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":131.52000427,"entry_fill_scan":131.52000427,"stop_ref":119.78970928,"stop_fill_scan":119.78970928,"trigger_bar_ref":"2026-10-19","trigger_bar_fill_scan":"2026-10-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"TPG:long:1W:2026-10-20","market":"nasdaq","cycle":"hc4-1","symbol":"TPG","cell":"1W reclaim","entry_date":"2026-10-20","opened_at":"2026-10-20T14:44:48+00:00","status":"closed","r":0.1492,"fill_scan":{"at":"2026-10-20T10:43:55-04:00","commit":"64869df7","phase":"in_session","lag_min":0.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-19T16:14:48-04:00","commit":"d09c3c41","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":43.09999847,"entry_fill_scan":43.09999847,"stop_ref":37.469935,"stop_fill_scan":37.46993506,"trigger_bar_ref":"2026-10-23","trigger_bar_fill_scan":"2026-10-23","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"BEAM:long:3D:2026-10-21","market":"nasdaq","cycle":"hc4-1","symbol":"BEAM","cell":"3D reclaim","entry_date":"2026-10-21","opened_at":"2026-10-21T14:43:28+00:00","status":"closed","r":0.1213,"fill_scan":{"at":"2026-10-21T10:43:00-04:00","commit":"8d824350","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-20T19:12:27-04:00","commit":"21d21bf2","hours_before_fill":15.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-20T19:12:27-04:00","commit":"21d21bf2","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":24.93000031,"entry_fill_scan":24.93000031,"stop_ref":20.55052157,"stop_fill_scan":20.55052157,"trigger_bar_ref":"2026-10-19","trigger_bar_fill_scan":"2026-10-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"ISRG:long:1D:2026-10-21","market":"nasdaq","cycle":"hc4-1","symbol":"ISRG","cell":"1D break","entry_date":"2026-10-21","opened_at":"2026-10-21T14:43:28+00:00","status":"closed","r":0.0818,"fill_scan":{"at":"2026-10-21T10:43:00-04:00","commit":"8d824350","phase":"in_session","lag_min":0.5,"agrees":true,"read":"1D break","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-20T19:12:27-04:00","commit":"21d21bf2","hours_before_fill":15.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-20T19:12:27-04:00","commit":"21d21bf2","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":416.51000977,"entry_fill_scan":416.51000977,"stop_ref":378.3934347,"stop_fill_scan":378.3934347,"trigger_bar_ref":"2026-10-20","trigger_bar_fill_scan":"2026-10-20","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"KELYA:long:1W:2026-10-21","market":"nasdaq","cycle":"hc4-1","symbol":"KELYA","cell":"1W reclaim","entry_date":"2026-10-21","opened_at":"2026-10-21T14:43:28+00:00","status":"closed","r":-1.0815,"fill_scan":{"at":"2026-10-21T10:43:00-04:00","commit":"8d824350","phase":"in_session","lag_min":0.5,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-20T19:12:27-04:00","commit":"21d21bf2","hours_before_fill":15.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-20T19:12:27-04:00","commit":"21d21bf2","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":15.81999969,"entry_fill_scan":15.81999969,"stop_ref":13.69743261,"stop_fill_scan":13.69743258,"trigger_bar_ref":"2026-10-23","trigger_bar_fill_scan":"2026-10-23","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"OMCL:long:3D:2026-10-21","market":"nasdaq","cycle":"hc4-1","symbol":"OMCL","cell":"3D reclaim","entry_date":"2026-10-21","opened_at":"2026-10-21T14:43:28+00:00","status":"closed","r":-0.3941,"fill_scan":{"at":"2026-10-21T10:43:00-04:00","commit":"8d824350","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-20T19:12:27-04:00","commit":"21d21bf2","hours_before_fill":15.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-20T19:12:27-04:00","commit":"21d21bf2","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":36.49000168,"entry_fill_scan":36.49000168,"stop_ref":30.18798663,"stop_fill_scan":30.18798663,"trigger_bar_ref":"2026-10-19","trigger_bar_fill_scan":"2026-10-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"TRMB:long:1W:2026-10-21","market":"nasdaq","cycle":"hc4-1","symbol":"TRMB","cell":"1W reclaim","entry_date":"2026-10-21","opened_at":"2026-10-21T14:43:28+00:00","status":"closed","r":-0.7649,"fill_scan":{"at":"2026-10-21T10:43:00-04:00","commit":"8d824350","phase":"in_session","lag_min":0.5,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-20T19:12:27-04:00","commit":"21d21bf2","hours_before_fill":15.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-20T19:12:27-04:00","commit":"21d21bf2","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":62.11999893,"entry_fill_scan":62.11999893,"stop_ref":50.73864127,"stop_fill_scan":50.73864127,"trigger_bar_ref":"2026-10-23","trigger_bar_fill_scan":"2026-10-23","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"TW:long:3D:2026-10-21","market":"nasdaq","cycle":"hc4-1","symbol":"TW","cell":"3D reclaim","entry_date":"2026-10-21","opened_at":"2026-10-21T14:43:28+00:00","status":"closed","r":0.3287,"fill_scan":{"at":"2026-10-21T10:43:00-04:00","commit":"8d824350","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-20T19:12:27-04:00","commit":"21d21bf2","hours_before_fill":15.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-20T19:12:27-04:00","commit":"21d21bf2","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":119.37000275,"entry_fill_scan":119.37000275,"stop_ref":95.28244311,"stop_fill_scan":95.28172867,"trigger_bar_ref":"2026-10-19","trigger_bar_fill_scan":"2026-10-19","entry_diff_pct":0.0,"stop_diff_pct":0.0007}},
+  {"id":"ULCC:long:3D:2026-10-22","market":"nasdaq","cycle":"hc4-1","symbol":"ULCC","cell":"3D reclaim","entry_date":"2026-10-22","opened_at":"2026-10-22T14:44:17+00:00","status":"open","r":2.0656,"fill_scan":{"at":"2026-10-22T10:43:38-04:00","commit":"cc880fad","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-21T16:08:27-04:00","commit":"a485ce7a","hours_before_fill":18.6,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":5.03999996,"entry_fill_scan":5.03999996,"stop_ref":3.96848186,"stop_fill_scan":3.96848186,"trigger_bar_ref":"2026-10-19","trigger_bar_fill_scan":"2026-10-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"WAFD:long:1W:2026-10-23","market":"nasdaq","cycle":"hc4-1","symbol":"WAFD","cell":"1W reclaim","entry_date":"2026-10-23","opened_at":"2026-10-23T17:14:27+00:00","status":"closed","r":-0.7564,"fill_scan":{"at":"2026-10-23T13:13:35-04:00","commit":"6fa45d31","phase":"in_session","lag_min":0.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-22T19:20:43-04:00","commit":"ead9e3c8","hours_before_fill":17.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-22T19:20:43-04:00","commit":"ead9e3c8","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":29.44000053,"entry_fill_scan":29.44000053,"stop_ref":26.37132757,"stop_fill_scan":26.37132758,"trigger_bar_ref":"2026-10-23","trigger_bar_fill_scan":"2026-10-23","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"DOO:long:3D:2026-10-26","market":"nasdaq","cycle":"hc4-1","symbol":"DOO","cell":"3D reclaim","entry_date":"2026-10-26","opened_at":"2026-10-26T16:14:41+00:00","status":"closed","r":0.5201,"fill_scan":{"at":"2026-10-26T12:13:56-04:00","commit":"14958c99","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-23T19:08:43-04:00","commit":"51820e6f","hours_before_fill":65.1,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-23T19:08:43-04:00","commit":"51820e6f","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":58.11999893,"entry_fill_scan":58.11999893,"stop_ref":49.02517141,"stop_fill_scan":49.02517141,"trigger_bar_ref":"2026-10-22","trigger_bar_fill_scan":"2026-10-22","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"TLN:long:3D:2026-10-27","market":"nasdaq","cycle":"hc4-1","symbol":"TLN","cell":"3D reclaim","entry_date":"2026-10-27","opened_at":"2026-10-27T14:44:20+00:00","status":"closed","r":-0.0461,"fill_scan":{"at":"2026-10-27T10:43:36-04:00","commit":"0c2e08c3","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-26T16:07:58-04:00","commit":"2f51e3cc","hours_before_fill":18.6,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":337.77999878,"entry_fill_scan":337.77999878,"stop_ref":262.76491596,"stop_fill_scan":262.73670246,"trigger_bar_ref":"2026-10-25","trigger_bar_fill_scan":"2026-10-25","entry_diff_pct":0.0,"stop_diff_pct":0.0107}},
+  {"id":"WDFC:long:1W:2026-10-27","market":"nasdaq","cycle":"hc4-1","symbol":"WDFC","cell":"1W reclaim","entry_date":"2026-10-27","opened_at":"2026-10-27T14:44:20+00:00","status":"closed","r":0.1324,"fill_scan":{"at":"2026-10-27T10:43:36-04:00","commit":"0c2e08c3","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-26T16:07:58-04:00","commit":"2f51e3cc","hours_before_fill":18.6,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":216.05999756,"entry_fill_scan":216.05999756,"stop_ref":172.80084154,"stop_fill_scan":172.80084151,"trigger_bar_ref":"2026-10-30","trigger_bar_fill_scan":"2026-10-30","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"AVO:long:1W:2026-10-27","market":"nasdaq","cycle":"hc4-1","symbol":"AVO","cell":"1W reclaim","entry_date":"2026-10-27","opened_at":"2026-10-27T14:44:21+00:00","status":"closed","r":-0.5219,"fill_scan":{"at":"2026-10-27T10:43:36-04:00","commit":"0c2e08c3","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-26T16:07:58-04:00","commit":"2f51e3cc","hours_before_fill":18.6,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":11.77000046,"entry_fill_scan":11.77000046,"stop_ref":9.85418444,"stop_fill_scan":9.85418444,"trigger_bar_ref":"2026-10-30","trigger_bar_fill_scan":"2026-10-30","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"UAL:long:3D:2026-10-27","market":"nasdaq","cycle":"hc4-1","symbol":"UAL","cell":"3D reclaim","entry_date":"2026-10-27","opened_at":"2026-10-27T14:44:21+00:00","status":"closed","r":0.2534,"fill_scan":{"at":"2026-10-27T10:43:36-04:00","commit":"0c2e08c3","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-26T16:07:58-04:00","commit":"2f51e3cc","hours_before_fill":18.6,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":100.69000244,"entry_fill_scan":100.69000244,"stop_ref":88.14400473,"stop_fill_scan":88.14400473,"trigger_bar_ref":"2026-10-25","trigger_bar_fill_scan":"2026-10-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"HTLD:long:3D:2026-10-27","market":"nasdaq","cycle":"hc4-1","symbol":"HTLD","cell":"3D reclaim","entry_date":"2026-10-27","opened_at":"2026-10-27T20:14:02+00:00","status":"closed","r":-0.4049,"fill_scan":{"at":"2026-10-27T16:13:30-04:00","commit":"af69c135","phase":"after_bell","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-26T16:07:58-04:00","commit":"2f51e3cc","hours_before_fill":24.1,"listed_in_cell":false,"read":"short_side","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-10-28","list_at":"2026-10-27T16:42:23-04:00","listed_in_cell":true,"is_this_scan":false}},
+  {"id":"LKFN:long:3D:2026-10-27","market":"nasdaq","cycle":"hc4-1","symbol":"LKFN","cell":"3D reclaim","entry_date":"2026-10-27","opened_at":"2026-10-27T20:14:02+00:00","status":"closed","r":0.0052,"fill_scan":{"at":"2026-10-27T16:13:30-04:00","commit":"af69c135","phase":"after_bell","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-26T16:07:58-04:00","commit":"2f51e3cc","hours_before_fill":24.1,"listed_in_cell":false,"read":"level_gate","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-10-28","list_at":"2026-10-27T16:42:23-04:00","listed_in_cell":true,"is_this_scan":false}},
+  {"id":"TYRA:long:3D:2026-10-28","market":"nasdaq","cycle":"hc4-1","symbol":"TYRA","cell":"3D reclaim","entry_date":"2026-10-28","opened_at":"2026-10-28T15:14:24+00:00","status":"closed","r":0.1381,"fill_scan":{"at":"2026-10-28T11:13:35-04:00","commit":"c76fe86c","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-27T16:42:23-04:00","commit":"810f1db3","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-10-27T16:42:23-04:00","commit":"810f1db3","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":21.52000046,"entry_fill_scan":21.52000046,"stop_ref":16.15383991,"stop_fill_scan":16.15383991,"trigger_bar_ref":"2026-10-25","trigger_bar_fill_scan":"2026-10-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"DORM:long:3D:2026-10-28","market":"nasdaq","cycle":"hc4-1","symbol":"DORM","cell":"3D reclaim","entry_date":"2026-10-28","opened_at":"2026-10-28T20:14:47+00:00","status":"closed","r":0.3164,"fill_scan":{"at":"2026-10-28T16:14:06-04:00","commit":"c682d1f4","phase":"after_bell","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-27T16:42:23-04:00","commit":"810f1db3","hours_before_fill":23.5,"listed_in_cell":false,"read":"below_grade","reused_frames":0,"stamped":"after_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-10-29","list_at":"2026-10-28T16:14:06-04:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"IMCR:long:3D:2026-10-28","market":"nasdaq","cycle":"hc4-1","symbol":"IMCR","cell":"3D reclaim","entry_date":"2026-10-28","opened_at":"2026-10-28T20:14:47+00:00","status":"closed","r":-0.4619,"fill_scan":{"at":"2026-10-28T16:14:06-04:00","commit":"c682d1f4","phase":"after_bell","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-27T16:42:23-04:00","commit":"810f1db3","hours_before_fill":23.5,"listed_in_cell":false,"read":"short_side","reused_frames":0,"stamped":"after_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-10-29","list_at":"2026-10-28T16:14:06-04:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"OCFC:long:3D:2026-10-28","market":"nasdaq","cycle":"hc4-1","symbol":"OCFC","cell":"3D reclaim","entry_date":"2026-10-28","opened_at":"2026-10-28T20:14:47+00:00","status":"closed","r":-0.0102,"fill_scan":{"at":"2026-10-28T16:14:06-04:00","commit":"c682d1f4","phase":"after_bell","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-27T16:42:23-04:00","commit":"810f1db3","hours_before_fill":23.5,"listed_in_cell":false,"read":"not_armed","reused_frames":0,"stamped":"after_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-10-29","list_at":"2026-10-28T16:14:06-04:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"KMB:long:3D:2026-10-29","market":"nasdaq","cycle":"hc4-1","symbol":"KMB","cell":"3D reclaim","entry_date":"2026-10-29","opened_at":"2026-10-29T20:15:24+00:00","status":"closed","r":-0.0307,"fill_scan":{"at":"2026-10-29T16:14:27-04:00","commit":"dc393fa3","phase":"after_bell","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-28T16:14:06-04:00","commit":"c682d1f4","hours_before_fill":24.0,"listed_in_cell":false,"read":"short_side","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-10-30","list_at":"2026-10-29T16:14:27-04:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"LKFT:long:1W:2026-10-29","market":"nasdaq","cycle":"hc4-1","symbol":"LKFT","cell":"1W reclaim","entry_date":"2026-10-29","opened_at":"2026-10-29T20:15:24+00:00","status":"closed","r":0.4633,"fill_scan":{"at":"2026-10-29T16:14:27-04:00","commit":"dc393fa3","phase":"after_bell","lag_min":0.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-28T16:14:06-04:00","commit":"c682d1f4","hours_before_fill":24.0,"listed_in_cell":false,"read":"short_side","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-10-30","list_at":"2026-10-29T16:14:27-04:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"MIDD:long:1W:2026-10-29","market":"nasdaq","cycle":"hc4-1","symbol":"MIDD","cell":"1W reclaim","entry_date":"2026-10-29","opened_at":"2026-10-29T20:15:24+00:00","status":"open","r":0.5868,"fill_scan":{"at":"2026-10-29T16:14:27-04:00","commit":"dc393fa3","phase":"after_bell","lag_min":0.9,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-28T16:14:06-04:00","commit":"c682d1f4","hours_before_fill":24.0,"listed_in_cell":false,"read":"short_side","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-10-30","list_at":"2026-10-29T16:14:27-04:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"PPLI:long:3D:2026-11-04","market":"nasdaq","cycle":"hc4-2","symbol":"PPLI","cell":"3D reclaim","entry_date":"2026-11-04","opened_at":"2026-11-04T16:14:20+00:00","status":"closed","r":0.1486,"fill_scan":{"at":"2026-11-04T11:13:34-05:00","commit":"fce85d32","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-03T16:46:01-05:00","commit":"58946f20","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-03T16:46:01-05:00","commit":"58946f20","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":38.5,"entry_fill_scan":38.5,"stop_ref":32.82772763,"stop_fill_scan":32.82772763,"trigger_bar_ref":"2026-11-03","trigger_bar_fill_scan":"2026-11-03","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"BBSI:long:1W:2026-11-05","market":"nasdaq","cycle":"hc4-2","symbol":"BBSI","cell":"1W reclaim","entry_date":"2026-11-05","opened_at":"2026-11-05T15:43:51+00:00","status":"closed","r":-0.4457,"fill_scan":{"at":"2026-11-05T10:43:18-05:00","commit":"ce167468","phase":"in_session","lag_min":0.6,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-04T16:52:44-05:00","commit":"7c4f415c","hours_before_fill":17.8,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-04T16:52:44-05:00","commit":"7c4f415c","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":33.09999847,"entry_fill_scan":33.09999847,"stop_ref":27.46076617,"stop_fill_scan":27.46076617,"trigger_bar_ref":"2026-11-06","trigger_bar_fill_scan":"2026-11-06","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"REYN:long:1W:2026-11-06","market":"nasdaq","cycle":"hc4-2","symbol":"REYN","cell":"1W reclaim","entry_date":"2026-11-06","opened_at":"2026-11-06T21:14:39+00:00","status":"closed","r":0.4075,"fill_scan":{"at":"2026-11-06T16:13:56-05:00","commit":"94a87919","phase":"after_bell","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-05T16:17:40-05:00","commit":"7fc32a2b","hours_before_fill":23.9,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-09","list_at":"2026-11-06T16:30:15-05:00","listed_in_cell":true,"is_this_scan":false},"plan":{"levels":"moved","entry_ref":24.53000069,"entry_fill_scan":24.11000061,"stop_ref":19.75332535,"stop_fill_scan":19.75332534,"trigger_bar_ref":"2026-11-06","trigger_bar_fill_scan":"2026-11-06","entry_diff_pct":1.742,"stop_diff_pct":0.0}},
+  {"id":"OTTR:long:1W:2026-11-10","market":"nasdaq","cycle":"hc4-2","symbol":"OTTR","cell":"1W reclaim","entry_date":"2026-11-10","opened_at":"2026-11-10T16:15:01+00:00","status":"closed","r":-0.6768,"fill_scan":{"at":"2026-11-10T11:14:11-05:00","commit":"360c1cb7","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-09T16:13:51-05:00","commit":"37809113","hours_before_fill":19.0,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":79.86000061,"entry_fill_scan":79.86000061,"stop_ref":73.36755903,"stop_fill_scan":73.36755903,"trigger_bar_ref":"2026-11-13","trigger_bar_fill_scan":"2026-11-13","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"IMMR:long:1W:2026-11-12","market":"nasdaq","cycle":"hc4-2","symbol":"IMMR","cell":"1W reclaim","entry_date":"2026-11-12","opened_at":"2026-11-12T15:44:50+00:00","status":"closed","r":-0.051,"fill_scan":{"at":"2026-11-12T10:44:07-05:00","commit":"05f101c0","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-11T16:33:38-05:00","commit":"4c454ce4","hours_before_fill":18.2,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-11T16:33:38-05:00","commit":"4c454ce4","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":7.03000021,"entry_fill_scan":7.03000021,"stop_ref":6.12813003,"stop_fill_scan":6.12777291,"trigger_bar_ref":"2026-11-13","trigger_bar_fill_scan":"2026-11-13","entry_diff_pct":0.0,"stop_diff_pct":0.0058}},
+  {"id":"SCSC:long:3D:2026-11-12","market":"nasdaq","cycle":"hc4-2","symbol":"SCSC","cell":"3D reclaim","entry_date":"2026-11-12","opened_at":"2026-11-12T15:44:50+00:00","status":"closed","r":-0.4301,"fill_scan":{"at":"2026-11-12T10:44:07-05:00","commit":"05f101c0","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-11T16:33:38-05:00","commit":"4c454ce4","hours_before_fill":18.2,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-11T16:33:38-05:00","commit":"4c454ce4","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":44.68999863,"entry_fill_scan":44.68999863,"stop_ref":36.48722068,"stop_fill_scan":36.48722068,"trigger_bar_ref":"2026-11-09","trigger_bar_fill_scan":"2026-11-09","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"ANDE:long:3D:2026-11-16","market":"nasdaq","cycle":"hc4-2","symbol":"ANDE","cell":"3D reclaim","entry_date":"2026-11-16","opened_at":"2026-11-16T15:43:35+00:00","status":"closed","r":-1.0572,"fill_scan":{"at":"2026-11-16T10:43:08-05:00","commit":"4cc22d65","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-13T16:58:56-05:00","commit":"1a4f051f","hours_before_fill":65.7,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-13T16:58:56-05:00","commit":"1a4f051f","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":55.40000153,"entry_fill_scan":55.40000153,"stop_ref":49.92491247,"stop_fill_scan":49.92491247,"trigger_bar_ref":"2026-11-12","trigger_bar_fill_scan":"2026-11-12","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"EXE:long:1W:2026-11-16","market":"nasdaq","cycle":"hc4-2","symbol":"EXE","cell":"1W reclaim","entry_date":"2026-11-16","opened_at":"2026-11-16T15:43:35+00:00","status":"closed","r":-0.5921,"fill_scan":{"at":"2026-11-16T10:43:08-05:00","commit":"4cc22d65","phase":"in_session","lag_min":0.5,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-13T16:58:56-05:00","commit":"1a4f051f","hours_before_fill":65.7,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-13T16:58:56-05:00","commit":"1a4f051f","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":88.52999878,"entry_fill_scan":88.52999878,"stop_ref":77.20589848,"stop_fill_scan":77.20589837,"trigger_bar_ref":"2026-11-13","trigger_bar_fill_scan":"2026-11-13","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"NCNO:long:3D:2026-11-16","market":"nasdaq","cycle":"hc4-2","symbol":"NCNO","cell":"3D reclaim","entry_date":"2026-11-16","opened_at":"2026-11-16T15:43:35+00:00","status":"closed","r":-1.1018,"fill_scan":{"at":"2026-11-16T10:43:08-05:00","commit":"4cc22d65","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-13T16:58:56-05:00","commit":"1a4f051f","hours_before_fill":65.7,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-11-13T16:58:56-05:00","commit":"1a4f051f","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":22.76000023,"entry_fill_scan":22.76000023,"stop_ref":18.20896986,"stop_fill_scan":18.20896986,"trigger_bar_ref":"2026-11-12","trigger_bar_fill_scan":"2026-11-12","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"BMRN:long:3D:2026-11-17","market":"nasdaq","cycle":"hc4-2","symbol":"BMRN","cell":"3D reclaim","entry_date":"2026-11-17","opened_at":"2026-11-17T21:14:28+00:00","status":"open","r":0.7194,"fill_scan":{"at":"2026-11-17T16:13:45-05:00","commit":"07dd47f8","phase":"after_bell","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-16T16:13:24-05:00","commit":"9b50f9c3","hours_before_fill":24.0,"listed_in_cell":false,"read":"short_side","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-18","list_at":"2026-11-17T16:13:45-05:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"TWFG:long:3D:2026-11-17","market":"nasdaq","cycle":"hc4-2","symbol":"TWFG","cell":"3D reclaim","entry_date":"2026-11-17","opened_at":"2026-11-17T21:14:28+00:00","status":"closed","r":-0.9936,"fill_scan":{"at":"2026-11-17T16:13:45-05:00","commit":"07dd47f8","phase":"after_bell","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-16T16:13:24-05:00","commit":"9b50f9c3","hours_before_fill":24.0,"listed_in_cell":false,"read":"short_side","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-18","list_at":"2026-11-17T16:13:45-05:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"ALGN:long:3D:2026-11-18","market":"nasdaq","cycle":"hc4-2","symbol":"ALGN","cell":"3D reclaim","entry_date":"2026-11-18","opened_at":"2026-11-18T21:15:08+00:00","status":"closed","r":-0.862,"fill_scan":{"at":"2026-11-18T16:14:17-05:00","commit":"0c938c25","phase":"after_bell","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-17T16:13:45-05:00","commit":"07dd47f8","hours_before_fill":24.0,"listed_in_cell":false,"read":"short_side","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-19","list_at":"2026-11-18T16:14:17-05:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"CALM:long:1W:2026-11-18","market":"nasdaq","cycle":"hc4-2","symbol":"CALM","cell":"1W reclaim","entry_date":"2026-11-18","opened_at":"2026-11-18T21:15:08+00:00","status":"closed","r":-0.3459,"fill_scan":{"at":"2026-11-18T16:14:17-05:00","commit":"0c938c25","phase":"after_bell","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-17T16:13:45-05:00","commit":"07dd47f8","hours_before_fill":24.0,"listed_in_cell":false,"read":"not_listed","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-19","list_at":"2026-11-18T16:14:17-05:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"GOOGL:long:3D:2026-11-18","market":"nasdaq","cycle":"hc4-2","symbol":"GOOGL","cell":"3D reclaim","entry_date":"2026-11-18","opened_at":"2026-11-18T21:15:08+00:00","status":"closed","r":-1.0264,"fill_scan":{"at":"2026-11-18T16:14:17-05:00","commit":"0c938c25","phase":"after_bell","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-17T16:13:45-05:00","commit":"07dd47f8","hours_before_fill":24.0,"listed_in_cell":false,"read":"short_side","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-19","list_at":"2026-11-18T16:14:17-05:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"MGEE:long:3D:2026-11-18","market":"nasdaq","cycle":"hc4-2","symbol":"MGEE","cell":"3D reclaim","entry_date":"2026-11-18","opened_at":"2026-11-18T21:15:08+00:00","status":"closed","r":-0.4759,"fill_scan":{"at":"2026-11-18T16:14:17-05:00","commit":"0c938c25","phase":"after_bell","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-17T16:13:45-05:00","commit":"07dd47f8","hours_before_fill":24.0,"listed_in_cell":false,"read":"not_armed","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-19","list_at":"2026-11-18T16:14:17-05:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"DDOG:long:3D:2026-11-19","market":"nasdaq","cycle":"hc4-2","symbol":"DDOG","cell":"3D reclaim","entry_date":"2026-11-19","opened_at":"2026-11-19T15:43:26+00:00","status":"open","r":0.8076,"fill_scan":{"at":"2026-11-19T10:42:59-05:00","commit":"2d90a9f4","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-18T16:14:17-05:00","commit":"0c938c25","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":167.11000061,"entry_fill_scan":167.11000061,"stop_ref":140.79802255,"stop_fill_scan":140.79802255,"trigger_bar_ref":"2026-11-18","trigger_bar_fill_scan":"2026-11-18","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"DNLI:long:3D:2026-11-19","market":"nasdaq","cycle":"hc4-2","symbol":"DNLI","cell":"3D reclaim","entry_date":"2026-11-19","opened_at":"2026-11-19T15:43:26+00:00","status":"open","r":1.235,"fill_scan":{"at":"2026-11-19T10:42:59-05:00","commit":"2d90a9f4","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-18T16:14:17-05:00","commit":"0c938c25","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":18.39999962,"entry_fill_scan":18.39999962,"stop_ref":15.89254641,"stop_fill_scan":15.89254641,"trigger_bar_ref":"2026-11-18","trigger_bar_fill_scan":"2026-11-18","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"JJSF:long:3D:2026-11-20","market":"nasdaq","cycle":"hc4-2","symbol":"JJSF","cell":"3D reclaim","entry_date":"2026-11-20","opened_at":"2026-11-20T15:43:28+00:00","status":"closed","r":-0.2433,"fill_scan":{"at":"2026-11-20T10:42:59-05:00","commit":"183dc320","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-19T16:13:36-05:00","commit":"994985bf","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":94.44000244,"entry_fill_scan":94.44000244,"stop_ref":73.60211928,"stop_fill_scan":73.60211928,"trigger_bar_ref":"2026-11-18","trigger_bar_fill_scan":"2026-11-18","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"HON:long:3D:2026-11-23","market":"nasdaq","cycle":"hc4-2","symbol":"HON","cell":"3D reclaim","entry_date":"2026-11-23","opened_at":"2026-11-23T21:14:09+00:00","status":"open","r":0.2877,"fill_scan":{"at":"2026-11-23T16:13:26-05:00","commit":"530d9eb7","phase":"after_bell","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-20T16:13:14-05:00","commit":"bb647e08","hours_before_fill":72.0,"listed_in_cell":false,"read":"short_side","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-11-24","list_at":"2026-11-23T16:13:26-05:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"ORLY:long:3D:2026-11-24","market":"nasdaq","cycle":"hc4-2","symbol":"ORLY","cell":"3D reclaim","entry_date":"2026-11-24","opened_at":"2026-11-24T15:44:11+00:00","status":"open","r":-0.7525,"fill_scan":{"at":"2026-11-24T10:43:23-05:00","commit":"ab344448","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-23T16:13:26-05:00","commit":"530d9eb7","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":93.62000275,"entry_fill_scan":93.62000275,"stop_ref":84.02567218,"stop_fill_scan":84.02567218,"trigger_bar_ref":"2026-11-21","trigger_bar_fill_scan":"2026-11-21","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"GAIN:long:3D:2026-11-25","market":"nasdaq","cycle":"hc4-2","symbol":"GAIN","cell":"3D reclaim","entry_date":"2026-11-25","opened_at":"2026-11-25T15:44:10+00:00","status":"open","r":-0.3875,"fill_scan":{"at":"2026-11-25T10:43:26-05:00","commit":"c4dd067c","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-24T16:13:19-05:00","commit":"da453666","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":13.89000034,"entry_fill_scan":13.89000034,"stop_ref":12.91977848,"stop_fill_scan":12.9197784,"trigger_bar_ref":"2026-11-24","trigger_bar_fill_scan":"2026-11-24","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"GO:long:3D:2026-11-25","market":"nasdaq","cycle":"hc4-2","symbol":"GO","cell":"3D reclaim","entry_date":"2026-11-25","opened_at":"2026-11-25T15:44:10+00:00","status":"open","r":-0.4107,"fill_scan":{"at":"2026-11-25T10:43:26-05:00","commit":"c4dd067c","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-24T16:13:19-05:00","commit":"da453666","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":11.84000015,"entry_fill_scan":11.84000015,"stop_ref":10.20176401,"stop_fill_scan":10.20140686,"trigger_bar_ref":"2026-11-24","trigger_bar_fill_scan":"2026-11-24","entry_diff_pct":0.0,"stop_diff_pct":0.0035}},
+  {"id":"MSEX:long:1W:2026-11-25","market":"nasdaq","cycle":"hc4-2","symbol":"MSEX","cell":"1W reclaim","entry_date":"2026-11-25","opened_at":"2026-11-25T15:44:10+00:00","status":"open","r":-0.384,"fill_scan":{"at":"2026-11-25T10:43:26-05:00","commit":"c4dd067c","phase":"in_session","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-24T16:13:19-05:00","commit":"da453666","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":57.88000107,"entry_fill_scan":57.88000107,"stop_ref":48.69594632,"stop_fill_scan":48.69237523,"trigger_bar_ref":"2026-11-27","trigger_bar_fill_scan":"2026-11-27","entry_diff_pct":0.0,"stop_diff_pct":0.0073}},
+  {"id":"VNOM:long:3D:2026-11-25","market":"nasdaq","cycle":"hc4-2","symbol":"VNOM","cell":"3D reclaim","entry_date":"2026-11-25","opened_at":"2026-11-25T15:44:10+00:00","status":"open","r":-0.4515,"fill_scan":{"at":"2026-11-25T10:43:26-05:00","commit":"c4dd067c","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-24T16:13:19-05:00","commit":"da453666","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":39.88000107,"entry_fill_scan":39.88000107,"stop_ref":37.25642922,"stop_fill_scan":37.25642923,"trigger_bar_ref":"2026-11-24","trigger_bar_fill_scan":"2026-11-24","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"YORW:long:3D:2026-11-25","market":"nasdaq","cycle":"hc4-2","symbol":"YORW","cell":"3D reclaim","entry_date":"2026-11-25","opened_at":"2026-11-25T15:44:10+00:00","status":"open","r":-0.5958,"fill_scan":{"at":"2026-11-25T10:43:26-05:00","commit":"c4dd067c","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-24T16:13:19-05:00","commit":"da453666","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":31.45000076,"entry_fill_scan":31.45000076,"stop_ref":29.60726336,"stop_fill_scan":29.60726336,"trigger_bar_ref":"2026-11-24","trigger_bar_fill_scan":"2026-11-24","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"GLBE:long:1W:2026-11-26","market":"nasdaq","cycle":"hc4-2","symbol":"GLBE","cell":"1W reclaim","entry_date":"2026-11-26","opened_at":"2026-11-26T15:44:44+00:00","status":"open","r":0.0607,"fill_scan":{"at":"2026-11-26T10:44:02-05:00","commit":"042900eb","phase":"shut_day","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-25T16:13:31-05:00","commit":"d4d556c2","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":38.00999832,"entry_fill_scan":38.00999832,"stop_ref":29.60342449,"stop_fill_scan":29.60342449,"trigger_bar_ref":"2026-11-27","trigger_bar_fill_scan":"2026-11-27","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"GRFS:long:1W:2026-11-26","market":"nasdaq","cycle":"hc4-2","symbol":"GRFS","cell":"1W reclaim","entry_date":"2026-11-26","opened_at":"2026-11-26T15:44:44+00:00","status":"closed","r":-1.0386,"fill_scan":{"at":"2026-11-26T10:44:02-05:00","commit":"042900eb","phase":"shut_day","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-25T16:13:31-05:00","commit":"d4d556c2","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":8.25,"entry_fill_scan":8.25,"stop_ref":6.67315626,"stop_fill_scan":6.67351341,"trigger_bar_ref":"2026-11-27","trigger_bar_fill_scan":"2026-11-27","entry_diff_pct":0.0,"stop_diff_pct":0.0054}},
+  {"id":"HSTM:long:1W:2026-11-26","market":"nasdaq","cycle":"hc4-2","symbol":"HSTM","cell":"1W reclaim","entry_date":"2026-11-26","opened_at":"2026-11-26T15:44:44+00:00","status":"open","r":-0.3846,"fill_scan":{"at":"2026-11-26T10:44:02-05:00","commit":"042900eb","phase":"shut_day","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-25T16:13:31-05:00","commit":"d4d556c2","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":26.61000061,"entry_fill_scan":26.61000061,"stop_ref":23.74351357,"stop_fill_scan":23.74351356,"trigger_bar_ref":"2026-11-27","trigger_bar_fill_scan":"2026-11-27","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"WFRD:long:3D:2026-11-26","market":"nasdaq","cycle":"hc4-2","symbol":"WFRD","cell":"3D reclaim","entry_date":"2026-11-26","opened_at":"2026-11-26T15:44:44+00:00","status":"open","r":0.4942,"fill_scan":{"at":"2026-11-26T10:44:02-05:00","commit":"042900eb","phase":"shut_day","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-25T16:13:31-05:00","commit":"d4d556c2","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":77.44999695,"entry_fill_scan":77.44999695,"stop_ref":67.37275713,"stop_fill_scan":67.37275004,"trigger_bar_ref":"2026-11-24","trigger_bar_fill_scan":"2026-11-24","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"KMB:long:3D:2026-11-27","market":"nasdaq","cycle":"hc4-2","symbol":"KMB","cell":"3D reclaim","entry_date":"2026-11-27","opened_at":"2026-11-27T15:44:24+00:00","status":"open","r":-0.7831,"fill_scan":{"at":"2026-11-27T10:43:50-05:00","commit":"a8b09fb8","phase":"in_session","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-26T16:13:29-05:00","commit":"9c14a787","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-11-26T10:44:02-05:00","commit":"042900eb","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":109.44999695,"entry_fill_scan":109.44999695,"stop_ref":100.59411475,"stop_fill_scan":100.59411475,"trigger_bar_ref":"2026-11-24","trigger_bar_fill_scan":"2026-11-24","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"OCFC:long:3D:2026-11-27","market":"nasdaq","cycle":"hc4-2","symbol":"OCFC","cell":"3D reclaim","entry_date":"2026-11-27","opened_at":"2026-11-27T15:44:24+00:00","status":"open","r":-0.7655,"fill_scan":{"at":"2026-11-27T10:43:50-05:00","commit":"a8b09fb8","phase":"in_session","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-26T16:13:29-05:00","commit":"9c14a787","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"later_day"},"first_final_scan":{"at":"2026-11-26T10:44:02-05:00","commit":"042900eb","is_reference_scan":false,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":17.67000008,"entry_fill_scan":17.67000008,"stop_ref":15.18171432,"stop_fill_scan":15.18171429,"trigger_bar_ref":"2026-11-24","trigger_bar_fill_scan":"2026-11-24","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"HBANP:long:1W:2026-12-03","market":"nasdaq","cycle":"hc4-2","symbol":"HBANP","cell":"1W reclaim","entry_date":"2026-12-03","opened_at":"2026-12-03T15:44:01+00:00","status":"open","r":-0.3427,"fill_scan":{"at":"2026-12-03T10:43:23-05:00","commit":"557d5f5c","phase":"in_session","lag_min":0.6,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-02T16:28:48-05:00","commit":"b2d05ea2","hours_before_fill":18.2,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":15.92000008,"entry_fill_scan":15.92000008,"stop_ref":13.66274728,"stop_fill_scan":13.66274736,"trigger_bar_ref":"2026-12-04","trigger_bar_fill_scan":"2026-12-04","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"CHRW:long:3D:2026-12-04","market":"nasdaq","cycle":"hc4-2","symbol":"CHRW","cell":"3D reclaim","entry_date":"2026-12-04","opened_at":"2026-12-04T15:43:48+00:00","status":"open","r":-0.1244,"fill_scan":{"at":"2026-12-04T10:43:12-05:00","commit":"4d24f686","phase":"in_session","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-03T16:13:30-05:00","commit":"a49826fa","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":147.75,"entry_fill_scan":147.75,"stop_ref":116.90398848,"stop_fill_scan":116.90363098,"trigger_bar_ref":"2026-12-03","trigger_bar_fill_scan":"2026-12-03","entry_diff_pct":0.0,"stop_diff_pct":0.0003}},
+  {"id":"CHDN:long:3D:2026-12-07","market":"nasdaq","cycle":"hc4-2","symbol":"CHDN","cell":"3D reclaim","entry_date":"2026-12-07","opened_at":"2026-12-07T15:43:35+00:00","status":"open","r":-0.376,"fill_scan":{"at":"2026-12-07T10:43:05-05:00","commit":"b3a4429b","phase":"in_session","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-04T16:12:57-05:00","commit":"6972226b","hours_before_fill":66.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"moved","entry_ref":95.41999817,"entry_fill_scan":95.41999817,"stop_ref":87.71045721,"stop_fill_scan":87.24079026,"trigger_bar_ref":"2026-12-03","trigger_bar_fill_scan":"2026-12-03","entry_diff_pct":0.0,"stop_diff_pct":0.5384}},
+  {"id":"CARG:long:3D:2026-12-09","market":"nasdaq","cycle":"hc4-2","symbol":"CARG","cell":"3D reclaim","entry_date":"2026-12-09","opened_at":"2026-12-09T15:44:54+00:00","status":"open","r":-0.0876,"fill_scan":{"at":"2026-12-09T10:43:58-05:00","commit":"7c5e562b","phase":"in_session","lag_min":0.9,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-08T16:13:21-05:00","commit":"20c6ad92","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":33.72000122,"entry_fill_scan":33.72000122,"stop_ref":29.36475308,"stop_fill_scan":29.36475308,"trigger_bar_ref":"2026-12-06","trigger_bar_fill_scan":"2026-12-06","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"HFWA:long:3D:2026-12-10","market":"nasdaq","cycle":"hc4-2","symbol":"HFWA","cell":"3D reclaim","entry_date":"2026-12-10","opened_at":"2026-12-10T15:44:37+00:00","status":"closed","r":-1.1569,"fill_scan":{"at":"2026-12-10T10:43:54-05:00","commit":"5a38c5b6","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-09T16:13:37-05:00","commit":"aa6f10f8","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":25.36000061,"entry_fill_scan":25.36000061,"stop_ref":23.95807839,"stop_fill_scan":23.957007,"trigger_bar_ref":"2026-12-09","trigger_bar_fill_scan":"2026-12-09","entry_diff_pct":0.0,"stop_diff_pct":0.0045}},
+  {"id":"AMAT:long:3D:2026-12-10","market":"nasdaq","cycle":"hc4-2","symbol":"AMAT","cell":"3D reclaim","entry_date":"2026-12-10","opened_at":"2026-12-10T20:14:47+00:00","status":"open","r":0.3259,"fill_scan":{"at":"2026-12-10T15:13:57-05:00","commit":"63b5376c","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-09T16:13:37-05:00","commit":"aa6f10f8","hours_before_fill":23.0,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":325.98001099,"entry_fill_scan":325.98001099,"stop_ref":253.33931092,"stop_fill_scan":253.33966846,"trigger_bar_ref":"2026-12-09","trigger_bar_fill_scan":"2026-12-09","entry_diff_pct":0.0,"stop_diff_pct":0.0001}},
+  {"id":"GIII:long:3D:2026-12-11","market":"nasdaq","cycle":"hc4-2","symbol":"GIII","cell":"3D reclaim","entry_date":"2026-12-11","opened_at":"2026-12-11T15:43:42+00:00","status":"open","r":-0.675,"fill_scan":{"at":"2026-12-11T10:43:09-05:00","commit":"c8703aef","phase":"in_session","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-10T16:30:59-05:00","commit":"197289ba","hours_before_fill":18.2,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-12-10T16:30:59-05:00","commit":"197289ba","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":28.79999924,"entry_fill_scan":28.79999924,"stop_ref":25.20025333,"stop_fill_scan":25.20025333,"trigger_bar_ref":"2026-12-09","trigger_bar_fill_scan":"2026-12-09","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"MMSI:long:1W:2026-12-11","market":"nasdaq","cycle":"hc4-2","symbol":"MMSI","cell":"1W reclaim","entry_date":"2026-12-11","opened_at":"2026-12-11T15:43:42+00:00","status":"open","r":-0.2172,"fill_scan":{"at":"2026-12-11T10:43:09-05:00","commit":"c8703aef","phase":"in_session","lag_min":0.6,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-10T16:30:59-05:00","commit":"197289ba","hours_before_fill":18.2,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"after_bar_final"},"first_final_scan":{"at":"2026-12-10T16:30:59-05:00","commit":"197289ba","is_reference_scan":true,"listed_in_cell":true,"read":"ok","reused_frames":0,"series":"same"},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":86.06999969,"entry_fill_scan":86.06999969,"stop_ref":75.91121969,"stop_fill_scan":75.91121969,"trigger_bar_ref":"2026-12-11","trigger_bar_fill_scan":"2026-12-11","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"BCPC:long:3D:2026-12-15","market":"nasdaq","cycle":"hc4-2","symbol":"BCPC","cell":"3D reclaim","entry_date":"2026-12-15","opened_at":"2026-12-15T15:44:31+00:00","status":"open","r":-0.1248,"fill_scan":{"at":"2026-12-15T10:43:51-05:00","commit":"b5290242","phase":"in_session","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-14T16:13:14-05:00","commit":"2c8aaf32","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":165.86999512,"entry_fill_scan":165.86999512,"stop_ref":151.75199978,"stop_fill_scan":151.75199978,"trigger_bar_ref":"2026-12-12","trigger_bar_fill_scan":"2026-12-12","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"FTRE:long:1W:2026-12-15","market":"nasdaq","cycle":"hc4-2","symbol":"FTRE","cell":"1W reclaim","entry_date":"2026-12-15","opened_at":"2026-12-15T21:14:01+00:00","status":"open","r":0.6537,"fill_scan":{"at":"2026-12-15T16:13:18-05:00","commit":"2d9755d9","phase":"after_bell","lag_min":0.7,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-14T16:13:14-05:00","commit":"2c8aaf32","hours_before_fill":24.0,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":true,"reason":"carried","next_session":{"day":"2026-12-16","list_at":"2026-12-15T16:13:18-05:00","listed_in_cell":true,"is_this_scan":true},"plan":{"levels":"same","entry_ref":20.05999947,"entry_fill_scan":20.06999969,"stop_ref":15.74139871,"stop_fill_scan":15.74139871,"trigger_bar_ref":"2026-12-18","trigger_bar_fill_scan":"2026-12-18","entry_diff_pct":0.0498,"stop_diff_pct":0.0}},
+  {"id":"SSRM:long:3D:2026-12-15","market":"nasdaq","cycle":"hc4-2","symbol":"SSRM","cell":"3D reclaim","entry_date":"2026-12-15","opened_at":"2026-12-15T21:14:01+00:00","status":"open","r":-0.0434,"fill_scan":{"at":"2026-12-15T16:13:18-05:00","commit":"2d9755d9","phase":"after_bell","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-14T16:13:14-05:00","commit":"2c8aaf32","hours_before_fill":24.0,"listed_in_cell":false,"read":"short_side","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-12-16","list_at":"2026-12-15T16:13:18-05:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"DAKT:long:1W:2026-12-16","market":"nasdaq","cycle":"hc4-2","symbol":"DAKT","cell":"1W reclaim","entry_date":"2026-12-16","opened_at":"2026-12-16T15:43:43+00:00","status":"open","r":-0.1428,"fill_scan":{"at":"2026-12-16T10:43:09-05:00","commit":"32574e81","phase":"in_session","lag_min":0.6,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-15T16:13:18-05:00","commit":"2d9755d9","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":14.47999954,"entry_fill_scan":14.47999954,"stop_ref":11.94073537,"stop_fill_scan":11.94002114,"trigger_bar_ref":"2026-12-18","trigger_bar_fill_scan":"2026-12-18","entry_diff_pct":0.0,"stop_diff_pct":0.006}},
+  {"id":"BRKR:long:1W:2026-12-17","market":"nasdaq","cycle":"hc4-2","symbol":"BRKR","cell":"1W reclaim","entry_date":"2026-12-17","opened_at":"2026-12-17T15:44:10+00:00","status":"open","r":0.1737,"fill_scan":{"at":"2026-12-17T10:43:24-05:00","commit":"cfeb7ad9","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-16T16:13:19-05:00","commit":"a57f3a9a","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":57.83000183,"entry_fill_scan":57.83000183,"stop_ref":45.33103899,"stop_fill_scan":45.32889619,"trigger_bar_ref":"2026-12-18","trigger_bar_fill_scan":"2026-12-18","entry_diff_pct":0.0,"stop_diff_pct":0.0047}},
+  {"id":"DLO:long:1W:2026-12-17","market":"nasdaq","cycle":"hc4-2","symbol":"DLO","cell":"1W reclaim","entry_date":"2026-12-17","opened_at":"2026-12-17T15:44:10+00:00","status":"open","r":0.0201,"fill_scan":{"at":"2026-12-17T10:43:24-05:00","commit":"cfeb7ad9","phase":"in_session","lag_min":0.8,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-16T16:13:19-05:00","commit":"a57f3a9a","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":12.60999966,"entry_fill_scan":12.60999966,"stop_ref":10.56483919,"stop_fill_scan":10.56483919,"trigger_bar_ref":"2026-12-18","trigger_bar_fill_scan":"2026-12-18","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"TITN:long:3D:2026-12-17","market":"nasdaq","cycle":"hc4-2","symbol":"TITN","cell":"3D reclaim","entry_date":"2026-12-17","opened_at":"2026-12-17T15:44:10+00:00","status":"open","r":0.053,"fill_scan":{"at":"2026-12-17T10:43:24-05:00","commit":"cfeb7ad9","phase":"in_session","lag_min":0.8,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-16T16:13:19-05:00","commit":"a57f3a9a","hours_before_fill":18.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":19.27000046,"entry_fill_scan":19.27000046,"stop_ref":16.35579363,"stop_fill_scan":16.35579363,"trigger_bar_ref":"2026-12-15","trigger_bar_fill_scan":"2026-12-15","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"EWBC:long:3D:2026-12-17","market":"nasdaq","cycle":"hc4-2","symbol":"EWBC","cell":"3D reclaim","entry_date":"2026-12-17","opened_at":"2026-12-17T21:14:03+00:00","status":"open","r":0.087,"fill_scan":{"at":"2026-12-17T16:13:24-05:00","commit":"c3ce0905","phase":"after_bell","lag_min":0.7,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-16T16:13:19-05:00","commit":"a57f3a9a","hours_before_fill":24.0,"listed_in_cell":false,"read":"short_side","reused_frames":0,"stamped":"before_bar_final"},"verdict":"closing_scan","carried":false,"reason":"born_at_that_close","next_session":{"day":"2026-12-18","list_at":"2026-12-17T16:13:24-05:00","listed_in_cell":true,"is_this_scan":true}},
+  {"id":"CMCSA:long:3D:2026-12-21","market":"nasdaq","cycle":"hc4-2","symbol":"CMCSA","cell":"3D reclaim","entry_date":"2026-12-21","opened_at":"2026-12-21T15:43:40+00:00","status":"open","r":-0.0679,"fill_scan":{"at":"2026-12-21T10:43:06-05:00","commit":"a962148e","phase":"in_session","lag_min":0.6,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-12-18T16:13:31-05:00","commit":"d9cd3718","hours_before_fill":66.5,"listed_in_cell":true,"read":"ok","reused_frames":0,"stamped":"before_bar_final"},"first_final_scan":null,"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":26.62000084,"entry_fill_scan":26.62000084,"stop_ref":23.08637196,"stop_fill_scan":23.08601487,"trigger_bar_ref":"2026-12-18","trigger_bar_fill_scan":"2026-12-18","entry_diff_pct":0.0,"stop_diff_pct":0.0015}},
+  {"id":"GOMINING:long:3D:2026-10-18","market":"crypto","cycle":"hc4-1","symbol":"GOMINING","cell":"3D reclaim","entry_date":"2026-10-18","opened_at":"2026-10-18T07:25:22+00:00","status":"closed","r":-0.4702,"fill_scan":{"at":"2026-10-18T07:25:01+00:00","commit":"903e43f1","phase":"later_in_day","lag_min":0.3,"agrees":true,"read":"3D reclaim","row":{"side":"long","grade":"A+","level":"3d","trigger":"reclaim","trigger_bar":"2026-10-16","last_close":0.374336},"stop_is_book_stop":true},"reference_scan":{"at":"2026-10-18T00:24:55+00:00","commit":"eeac72dc","hours_before_fill":7.0,"listed_in_cell":false,"read":"short_side","reused_frames":5,"row":{"side":"short","grade":"A+","level":"weekly","trigger":"reclaim","trigger_bar":"2026-10-16","last_close":0.370487}},"verdict":"missed","reason":"short_side","why":"the reference scan had it as a short","first_listed":{"at":"2026-10-18T07:25:01+00:00","scans_after_reference":7,"scans_listing_it":1},"series":"bar_added","series_all_rows":{"rows":18,"same":14,"bar_added":4},"next_scan":{"at":"2026-10-18T08:25:12+00:00","commit":"580a091e","listed_in_cell":true,"series":"same"},"level":{"timeframe":"3D","bars":200,"reference_scan":0.37271995,"fill_scan":0.3727392,"next_scan":0.3727392}},
+  {"id":"BNB:long:3D:2026-10-21","market":"crypto","cycle":"hc4-1","symbol":"BNB","cell":"3D reclaim","entry_date":"2026-10-21","opened_at":"2026-10-21T15:25:49+00:00","status":"closed","r":-1.0925,"fill_scan":{"at":"2026-10-21T15:25:24+00:00","commit":"0e2c280e","phase":"later_in_day","lag_min":0.4,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-21T00:25:28+00:00","commit":"2ff9bee0","hours_before_fill":15.0,"listed_in_cell":true,"read":"ok","reused_frames":8},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":741.69,"entry_fill_scan":741.69,"stop_ref":667.07659151,"stop_fill_scan":667.07659151,"trigger_bar_ref":"2026-10-19","trigger_bar_fill_scan":"2026-10-19","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"PAXG:long:3D:2026-10-28","market":"crypto","cycle":"hc4-1","symbol":"PAXG","cell":"3D reclaim","entry_date":"2026-10-28","opened_at":"2026-10-28T15:25:57+00:00","status":"closed","r":-1.1818,"fill_scan":{"at":"2026-10-28T15:25:26+00:00","commit":"6db99bdf","phase":"later_in_day","lag_min":0.5,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-10-28T01:24:55+00:00","commit":"2186a3d6","hours_before_fill":14.0,"listed_in_cell":true,"read":"ok","reused_frames":7},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":4068.94,"entry_fill_scan":4068.94,"stop_ref":3876.00000965,"stop_fill_scan":3876.00000965,"trigger_bar_ref":"2026-10-25","trigger_bar_fill_scan":"2026-10-25","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"TRX:long:3D:2026-11-19","market":"crypto","cycle":"hc4-2","symbol":"TRX","cell":"3D reclaim","entry_date":"2026-11-19","opened_at":"2026-11-19T16:25:30+00:00","status":"closed","r":-1.0615,"fill_scan":{"at":"2026-11-19T16:25:20+00:00","commit":"57f579cb","phase":"later_in_day","lag_min":0.2,"agrees":true,"read":"3D reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-19T00:25:21+00:00","commit":"5d2b9c34","hours_before_fill":16.0,"listed_in_cell":true,"read":"ok","reused_frames":7},"verdict":"same","reason":"listed","plan":{"levels":"same","entry_ref":0.3097,"entry_fill_scan":0.3097,"stop_ref":0.29318313,"stop_fill_scan":0.29318313,"trigger_bar_ref":"2026-11-18","trigger_bar_fill_scan":"2026-11-18","entry_diff_pct":0.0,"stop_diff_pct":0.0}},
+  {"id":"GOMINING:long:1W:2026-12-01","market":"crypto","cycle":"hc4-2","symbol":"GOMINING","cell":"1W reclaim","entry_date":"2026-12-01","opened_at":"2026-12-01T00:01:04+00:00","status":"open","r":-0.7703,"fill_scan":{"at":"2026-12-01T00:00:54+00:00","commit":"18457863","phase":"first_of_day","lag_min":0.2,"agrees":true,"read":"1W reclaim","stop_is_book_stop":true},"reference_scan":{"at":"2026-11-30T00:25:26+00:00","commit":"89461c81","hours_before_fill":23.6,"listed_in_cell":true,"read":"ok","reused_frames":7},"verdict":"closing_scan","carried":true,"reason":"carried","plan":{"levels":"same","entry_ref":0.37697399,"entry_fill_scan":0.37731099,"stop_ref":0.30489611,"stop_fill_scan":0.30489611,"trigger_bar_ref":"2026-12-04","trigger_bar_fill_scan":"2026-12-04","entry_diff_pct":0.0893,"stop_diff_pct":0.0}}
+ ]
+}
