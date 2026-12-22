@@ -22,6 +22,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
+from scanner.spec_run import MARKETS as SPECS_MARKETS
 from tests.test_push_paths import World, needs_shell
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -307,7 +308,7 @@ def test_a_refused_markets_old_ruleset_does_not_block_the_commit(tmp_path):
 # ── lens_backtest.yml: the weekly replays, executed ────────────────────────
 
 PM_STEP = "PhaseMap backtests (5y, all markets)"
-SPECS_STEP = "Specs backtests (5y, ASX + NASDAQ)"
+SPECS_STEP = "Specs backtests (5y, ASX)"
 
 
 def _weekly(tmp_path, step, **rcs):
@@ -326,17 +327,20 @@ def _weekly(tmp_path, step, **rcs):
 
 
 def test_the_specs_replay_reads_the_bars_phasemaps_just_downloaded(tmp_path):
+    """For the markets the nightly Specs screens, and no other: NASDAQ was dropped
+    from the screen on 22 Dec 2026 and this weekly half was missed, so the next
+    Sunday would still have replayed a market nothing reads."""
     rc, out, pm = _weekly(tmp_path, PM_STEP)
     assert (rc, "::warning::" in out) == (0, False)
     bars = "/job/temp/backtest_bars"
-    assert [c for c in pm if "crypto" not in c] == [
-        f"-m phasemap.backtest --market {m} --period 5y --write-stats --frames-out {bars}"
-        for m in ("nasdaq", "asx")]
+    assert pm == [f"-m phasemap.backtest --market {m} --period 5y --write-stats"
+                  + (f" --frames-out {bars}" if m in SPECS_MARKETS else "")
+                  for m in ("nasdaq", "crypto", "asx")]
     (tmp_path / "calls.log").unlink()
     rc, out, specs = _weekly(tmp_path, SPECS_STEP)
     assert (rc, out) == (0, "")
     assert specs == [f"-m scanner.spec_backtest --market {m} --period 5y --frames-in {bars}"
-                     for m in ("asx", "nasdaq")]
+                     for m in SPECS_MARKETS]
 
 
 @pytest.mark.parametrize("market, rc, step_rc", [
@@ -351,5 +355,5 @@ def test_a_starved_weekly_replay_warns_and_only_a_crash_stops_the_job(tmp_path, 
 
 def test_a_specs_replay_that_wrote_nothing_is_said(tmp_path):
     rc, out, calls = _weekly(tmp_path, SPECS_STEP, asx=4)
-    assert rc == 0 and len(calls) == 2
+    assert rc == 0 and len(calls) == len(SPECS_MARKETS)
     assert "::warning::Specs backtest asx wrote nothing (exit 4)" in out and "nasdaq" not in out

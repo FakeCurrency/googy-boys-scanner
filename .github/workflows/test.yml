@@ -378,7 +378,7 @@ jobs:
           npm init -y > /dev/null 2>&1
           npm install --no-save "playwright@${PLAYWRIGHT_VERSION}" "lighthouse@${LIGHTHOUSE_VERSION}" \
             "chrome-launcher@${CHROME_LAUNCHER_VERSION}" "pixelmatch@${PIXELMATCH_VERSION}" \
-            "pngjs@${PNGJS_VERSION}" > /dev/null 2>&1
+            "pngjs@${PNGJS_VERSION}" > /dev/null
           npx playwright install --with-deps chromium
       # SMOKE + MOBILE MATRIX READ FIXTURES (REFINE200, 2026-10-14): both now
       # route /data/ to test/e2e/fixtures/data, like the three gates below. They
