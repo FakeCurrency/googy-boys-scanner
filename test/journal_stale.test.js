@@ -175,7 +175,7 @@ function journalPage(env) {
     + slice("function marketDay(mkt, ms) {", "\n  }") + "\n"
     + slice("function holidayOf(mkt, dayMs, table = HOLIDAYS) {", "\n  }") + "\n"
     + slice("function noSession(mkt, dayMs, table = HOLIDAYS) {", "\n  }") + "\n"
-    + "const scanMeta = new Map(), scanPrice = new Map(), scanAge = new Map(), scanDay = new Map(), scanMiss = new Set();\n"
+    + "const scanMeta = new Map(), scanPrice = new Map(), scanAge = new Map(), scanDay = new Map(), scanAt = new Map(), scanMiss = new Set();\n"
     + slice("const ageOf = (key)", ";\n") + "\n"
     + slice("function shutAge(mkt, day = scanDay.get(mkt), table = HOLIDAYS) {", "\n  }") + "\n"
     + slice("function staleAge(mkt, sym) {", "\n  }") + "\n" + slice("function shutScanNote(rows) {", "\n  }") + "\n"
@@ -184,10 +184,15 @@ function journalPage(env) {
     // the open rows' cycle mix the headline names (finding #38, 22 Dec)
     + "let LIVE_CYCLE = env.live || 'hc4-3';\n"
     + slice("function cyclesIn(d) {", "\n  }") + "\n" + slice("function openMix(open, tail) {", "\n  }") + "\n"
+    + slice("const MARK_LATE_MIN =", ";\n") + "\n" + slice("function marksAge(open, now) {", "\n  }") + "\n"
     + slice("function renderPnlHeadline() {", "\n  }") + "\n"
     + slice("async function loadScanMeta() {", "\n  }") + "\n"
+    // the page's repaint, with every other block it paints stubbed out
+    + "const renderSide = () => {}, renderWeeklyDigest = renderSide, renderRDist = renderSide, renderExitQuality = renderSide,\n"
+    + "  renderEdgeCard = renderSide, paintLoadFailure = renderSide, fxNoteText = () => '';\n"
+    + slice("function renderAll() {", "\n  }") + "\n"
     + "HOLIDAYS = env.holidays;\n"
-    + "return { staleAge, shutScanNote, dueLabel, renderPnlHeadline, loadScanMeta, scanAge, scanDay, scanMiss };")(
+    + "return { staleAge, shutScanNote, dueLabel, renderPnlHeadline, renderAll, marksAge, loadScanMeta, scanAge, scanDay, scanAt, scanMiss };")(
     Object.assign({ holidays: HOLIDAY_TABLE }, env || {}));
 }
 
@@ -233,6 +238,99 @@ test("the headline names which cycle's rules took the open rows, ahead of the cu
   assert.equal(els["#jr-pnl-sub"].textContent, "3 open positions (2 hc4-2 \u00b7 1 hc4-1) \u00b7 US$");
   assert.ok(SRC.includes("`${nOpen} open position${nOpen === 1 ? \"\" : \"s\"}${mix ? ` (${mix})` : \"\"} \u00b7 US$${age}` +"),
     "the headline no longer carries the cycle mix");
+});
+
+// ── how old the marks are (22 Dec 2026) ─────────────────────────────────────
+// Both lines printed the combined book's updated_at, which the hourly crypto
+// run rewrites: "marked 26m ago" over 22 ASX rows marked 7 hours earlier and
+// 37 NASDAQ rows marked 16 hours earlier. Run through the real loader and the
+// real painters; every stamp is an offset from the instant the test runs at.
+// The headline carries the newest and the oldest of the ages, and names each
+// market in its title: journal.css reserves that line's height to the pixel,
+// and the three names put one more line under it on every phone.
+const HELD = (...mkts) => mkts.map((market, i) => ({ market, symbol: "S" + i, unreal_usd: 1 }));
+const back = (min) => new Date(Date.now() - min * 60000).toISOString();
+function agePage(open, bookMin, filesMin) {
+  const els = { "#jr-pnl": { hidden: true, style: {} }, "#jr-pnl-total": {}, "#jr-pnl-sub": {}, "#bot-note": { style: {} } };
+  const FILES = {};
+  const file = (mkt, min) => { FILES[`data/${mkt}_prices.json`] = { generated_at: back(min), prices: {}, rows: {} }; };
+  for (const [mkt, min] of Object.entries(filesMin || {})) file(mkt, min);
+  const state = { bot: { open, closed: [], updated_at: bookMin == null ? null : back(bookMin) } };
+  // no holiday table: the stamps follow the real clock, and on a day the
+  // exchange is shut the headline would add its "shut ..." note (tested above)
+  const J = journalPage({ $: (s) => els[s] || null, state, holidays: {},
+    fetchT: async (url) => (url in FILES ? { ok: true, json: async () => FILES[url] } : { ok: false }) });
+  const paint = async () => {
+    await J.loadScanMeta();
+    J.renderAll();
+    return { head: els["#jr-pnl-sub"].textContent, tip: els["#jr-pnl-sub"].title, note: els["#bot-note"].textContent, amber: els["#bot-note"].style.color !== "" };
+  };
+  return { J, FILES, paint };
+}
+
+test("each market that holds a position shows its OWN marks' age, never the hourly crypto run's stamp for all", async () => {
+  // Tue 22 Dec 2026, 23:50 Melbourne: ASX 7h05m, NASDAQ 15h35m, crypto 26m
+  const p = await agePage(HELD("asx", "nasdaq", "crypto"), 26, { asx: 425, nasdaq: 935, crypto: 26 }).paint();
+  assert.equal(p.note, "marked ASX 7h, NASDAQ 16h, crypto 26m ago");
+  assert.equal(p.head, "3 open positions \u00b7 US$ \u00b7 marked 26m to 16h ago");
+  assert.equal(p.tip, p.note, "the headline's title no longer names each market");
+  assert.equal(p.amber, false, "a shut stock market's old mark is normal");
+});
+
+test("only a market that holds a position is named", async () => {
+  const p = await agePage(HELD("asx", "asx"), 26, { asx: 425, nasdaq: 935, crypto: 26 }).paint();
+  assert.equal(p.note, "marked ASX 7h ago");
+  assert.equal(p.head, "2 open positions \u00b7 US$ \u00b7 marked 7h ago", "one market has one age, not a spread");
+});
+
+test("a weekend's stock marks are days old and still not amber", async () => {
+  const p = await agePage(HELD("asx", "nasdaq", "crypto"), 30, { asx: 3100, nasdaq: 2900, crypto: 30 }).paint();
+  assert.equal(p.note, "marked ASX 2d, NASDAQ 2d, crypto 30m ago");
+  assert.equal(p.amber, false);
+});
+
+test("amber is kept for what has no closing bell: a book, or crypto marks, past two hours", async () => {
+  // crypto's own scan stopped while an ASX session keeps rewriting the book
+  let p = await agePage(HELD("asx", "crypto"), 5, { asx: 5, crypto: 121 }).paint();
+  assert.equal(p.note, "marked ASX 5m, crypto 2h ago");
+  assert.equal(p.amber, true, "a crypto mark over 2h old went unremarked");
+  // the hourly writer stopped: the book has not been rewritten for 3 hours
+  p = await agePage(HELD("asx", "nasdaq"), 180, { asx: 425, nasdaq: 935, crypto: 180 }).paint();
+  assert.equal(p.amber, true, "a book nobody has written for 3h went unremarked");
+  // exactly two hours is not past it, and crypto that is not held is not judged
+  assert.equal((await agePage(HELD("asx", "crypto"), 120, { asx: 425, crypto: 120 }).paint()).amber, false);
+  assert.equal((await agePage(HELD("asx"), 26, { asx: 425, crypto: 600 }).paint()).amber, false);
+});
+
+test("the book's stamp caps every market: a book that has not refreshed holds no newer mark", async () => {
+  const p = await agePage(HELD("asx", "crypto"), 300, { asx: 5, crypto: 4 }).paint();
+  assert.equal(p.note, "marked ASX 5h, crypto 5h ago");
+  assert.ok(p.head.endsWith(" \u00b7 marked 5h ago"), p.head);
+  assert.equal(p.amber, true);
+});
+
+test("a prices file that has not loaded is named as unknown; with none, the line says it is the BOOK's stamp", async () => {
+  const page = agePage(HELD("asx", "nasdaq", "crypto"), 26, { asx: 425, crypto: 26 });
+  const p = await page.paint();
+  assert.equal(p.note, "marked ASX 7h, crypto 26m ago (NASDAQ unknown)");
+  assert.ok(p.head.endsWith(" \u00b7 marked 26m to 7h ago (NASDAQ unknown)"), p.head);
+  // a later failure keeps the last good file's stamp, which only ages
+  delete page.FILES["data/asx_prices.json"];
+  assert.equal((await page.paint()).note, "marked ASX 7h, crypto 26m ago (NASDAQ unknown)");
+  // a file with no stamp drops the market's: an age nobody published is not one
+  page.FILES["data/asx_prices.json"] = { prices: {}, rows: {} };
+  assert.equal((await page.paint()).note, "marked crypto 26m ago (ASX, NASDAQ unknown)");
+  assert.equal((await agePage(HELD("asx", "nasdaq"), 26, {}).paint()).note, "book updated 26m ago");
+  const none = await agePage(HELD("asx"), null, {}).paint();
+  assert.deepEqual([none.note, none.tip, none.head], ["", "", "1 open position \u00b7 US$"], "no stamp at all: no claim");
+});
+
+test("minutes, hours and days switch where they always did, and a clock running ahead reads 0m", () => {
+  const { J } = agePage(HELD("asx"), null, {});
+  const now = Date.parse("2026-12-22T12:50:00Z"), rows = HELD("asx");
+  const at = (min) => { J.scanAt.set("asx", now - min * 60000); return J.marksAge(rows, now).text; };
+  assert.deepEqual([-5, 0, 59, 60, 89, 90, 2879, 2880].map(at),
+    ["0m", "0m", "59m", "1h", "1h", "2h", "48h", "2d"].map((a) => `marked ASX ${a} ago`));
 });
 
 test("the loader files the scan on the market's own date, from generated_at read as an instant", async () => {

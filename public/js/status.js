@@ -127,11 +127,16 @@
       .filter((m) => guard[m] && guard[m].breached)
       .map((m) => ({ market: m, kind: String((guard[m] && guard[m].breach_kind) || "loss limit") }));
     const limit = isFinite(cap) && cap > 0 ? cap : FALLBACK_CAP;
+    const flagged = open.filter((r) => r && r.stale_pinged);
+    const names = (rows) => rows.map((r) => String(r.symbol || "?"));
     return {
       open: open.length,
       cap: limit,
       free: Math.max(0, limit - open.length),
-      stalled: open.filter((r) => r && r.stale_pinged).map((r) => String(r.symbol || "?")),
+      stalled: names(flagged),
+      // the same rows by what closes them: a row past TP1 has no time stop
+      stalledTimed: names(flagged.filter((r) => !r.tp1_hit)),
+      stalledRunners: names(flagged.filter((r) => r.tp1_hit)),
       breached,
       updatedAt: String(b.updated_at || ""),
       closed: Array.isArray(b.closed) ? b.closed.length : 0,
@@ -598,11 +603,15 @@
     h += `<h3 class="sys-h">Book</h3>`;
     if (book) {
       h += row("Open", `<b>${bs.open}</b> / ${bs.cap}`, `${bs.free} slot${bs.free === 1 ? "" : "s"} free · ${bs.closed} closed`);
-      // Information, not a warning: a stamped row is usually waiting on the
-      // 28-day time-stop the rules apply (REFINE200 #189).
+      // Information, not a warning (REFINE200 #189). Split by tp1_hit: until
+      // 22 Dec 2026 the line gave all 25 to the time stop, which does not
+      // apply past TP1 (8 of them).
+      const held = [[bs.stalledTimed, "waiting on the time stop"],
+                    [bs.stalledRunners, "past TP1, on a trailing stop or targets"]]
+        .filter(([names]) => names.length)
+        .map(([names, how]) => `${names.length} ${how}: ${names.join(", ")}`);
       h += row("Stalled", `<b>${bs.stalled.length}</b>`,
-        bs.stalled.length ? `stamped by the stale probe — routine; the rules' time-stop handles them: ${bs.stalled.join(", ")}`
-                          : "no positions stamped by the stale probe");
+        held.length ? `routine · ${held.join(" · ")}` : "no positions stamped by the stale probe");
     } else {
       h += row("Open", unknown, "the book file didn't load here — open positions, stalls and the cycle can't be read");
     }

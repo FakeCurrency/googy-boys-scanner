@@ -165,19 +165,21 @@
   };
 
   // ── the Status column ──────────────────────────────────────────────────────
-  // Three outcomes exist: keep it, let the 28d time-stop take it (pre-TP1
-  // only), or close it in the book to free the slot (an emergency only, since
-  // 2026-10-14). This function only says which of those apply to a row — it
-  // does nothing about any of them. (Headed "Your call" until UI100 #55.)
+  // What closes the row, by the rules: before TP1 its stop or the 28d
+  // time-stop; past TP1 (a runner, no time-stop) its trailing stop or its
+  // targets. This function only says which — it does nothing about it, and it
+  // never points at a hand close: the owner ended those on 2026-10-14, and
+  // "a manual close is the only thing that frees this slot" was untrue (13
+  // runners had closed on their trailing stop by 2026-12-22). (Headed "Your
+  // call" until UI100 #55.)
   // `dueIn` is the journal's own count of days to the time-stop day
   // (journalStop above); without it the count is plain calendar days.
   const framing = (pos, held, maxHold, dueIn) => {
     if (pos.tp1_hit) {
       return {
         kind: "runner",
-        label: "runner · no auto-exit",
-        detail: "Past TP1, so the " + (maxHold || 28) + "d time-stop never applies. " +
-          "Keep it, or close it in the book — a manual close is the only thing that frees this slot.",
+        label: "runner · no time-stop",
+        detail: "Past TP1: its trailing stop or its targets close it.",
       };
     }
     // The engine closes on the first in-session day held is MORE than
@@ -191,16 +193,18 @@
     return {
       kind: due ? "due" : "timed",
       label: due ? "time-stop due" : ("time-stop in " + left + "d"),
-      detail: "Pre-TP1. Keep it, let the " + (maxHold || 28) + "d time-stop close it" +
-        (due ? " (due now)" : " in " + left + " day" + (left === 1 ? "" : "s")) +
-        ", or close it in the book now to free the slot.",
+      detail: "Before TP1: the " + (maxHold || 28) + "d time-stop closes it " +
+        (due ? "at the next scan in market hours (due now)."
+          : "in " + left + " day" + (left === 1 ? "" : "s") + ", unless its stop or TP1 comes first."),
     };
   };
 
   // ── the summary line ───────────────────────────────────────────────────────
   // Slots are the number that matters: the cap is global, so a full book
-  // declines every new setup that passed every quality check, and the stalled rows
-  // are the reclaimable share of it. Risk is stated in both currencies the
+  // declines every new setup that passed every quality check. The stalled rows
+  // are NOT the only slots that can come free: any open row's slot frees when
+  // the rules close it (29 of the 81 rules closes from 2 Nov to 22 Dec 2026
+  // were never stamped), so no line here says so. Risk is stated in both currencies the
   // book itself uses — combined R (comparable across the 2026-07-28 resize)
   // and dollars-at-risk as a share of equity.
   //
@@ -230,12 +234,10 @@
     const maxOpen = fin(rules && rules.max_open_total) || fin(rules && rules.max_positions);
     const open = ((book && book.open) || []).filter((p) => p && p.status === "open").length;
     const free = maxOpen != null ? Math.max(0, maxOpen - open) : null;
-    const grades = Array.isArray(rules && rules.grades) && rules.grades.length
-      ? rules.grades.map(String).join("/") : "A+/A";
     return {
       n: rows.length, totalR, riskUsd, riskUs, riskAud, rate, fxCaption,
       riskPct: equity && riskUsd != null ? 100 * riskUsd / equity : null,
-      open, maxOpen, free, atCap: maxOpen != null && open >= maxOpen, grades,
+      open, maxOpen, free, atCap: maxOpen != null && open >= maxOpen,
     };
   };
 
@@ -264,11 +266,7 @@
   const slotsClause = (s) => {
     if (s.maxOpen == null) return "occupying " + s.n + " book slot" + (s.n === 1 ? "" : "s");
     const base = "occupying <b>" + s.n + " of " + s.maxOpen + "</b> book slots";
-    if (s.atCap) {
-      return base + " — book <b>FULL</b>, so these are the only slots a new " +
-        (s.grades || "A+/A") + " setup can come from";
-    }
-    return base + " (" + s.free + " free besides)";
+    return base + (s.atCap ? " — book <b>FULL</b>" : " (" + s.free + " free besides)");
   };
 
   // The price a close from this strip books at. The row's OWN last_mark, which
@@ -585,7 +583,7 @@
     // opens on a tap. Shut on every load; nothing is remembered.
     host.innerHTML = `
       <details class="st-fold">
-        <summary class="st-head"><span class="st-tag" title="Flagged by the stale probe (≥2 weeks open, minimal movement). Routine: the rules manage these, and most are waiting on the 28-day time-stop. Tap a ticker for its chart. The only write is folded under Emergency close: pick rows there, then its bar's Close N now sends them as ONE run — one commit, one deploy, every row booked at its own last mark (the price its Open R uses). Nothing is sent by picking, and a row only reads closed ✓ once it is actually gone from the published book. Nothing here closes anything on its own.">⏳ <b>${s.n}</b> stalled</span>
+        <summary class="st-head"><span class="st-tag" title="Flagged by the stale probe (≥2 weeks open, minimal movement). Routine: the rules close these. Before TP1 that is the stop or the ${maxHold}-day time-stop; past TP1 the trailing stop or the targets. Tap a ticker for its chart. The only write is folded under Emergency close: pick rows there, then its bar's Close N now sends them as ONE run — one commit, one deploy, every row booked at its own last mark (the price its Open R uses). Nothing is sent by picking, and a row only reads closed ✓ once it is actually gone from the published book. Nothing here closes anything on its own.">⏳ <b>${s.n}</b> stalled</span>
           <span class="st-head-r">· <b class="${s.totalR >= 0 ? "st-up" : "st-down"}">${fmtR(s.totalR)}</b> combined</span></summary>
         <p class="st-sum"><b>${s.n}</b> position${s.n === 1 ? "" : "s"} stalled
           · ${riskClause(s)}

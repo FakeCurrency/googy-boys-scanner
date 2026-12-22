@@ -160,7 +160,7 @@ test("slots blocked are counted against the GLOBAL cap from bot_rules", () => {
   assert.equal(s.atCap, false);
 });
 
-test("a full book reads FULL and names the stalled rows as the only source of slots", () => {
+test("a full book reads FULL, and never that the stalled rows are the only slots", () => {
   const open = Array.from({ length: 30 }, (_, i) => row({ symbol: "S" + i, stale_pinged: i < 8 ? "2026-07-28" : undefined }));
   const s = summarize(stalledRows({ open }), { open }, RULES);
   assert.equal(s.atCap, true);
@@ -170,15 +170,11 @@ test("a full book reads FULL and names the stalled rows as the only source of sl
   assert.ok(clause.includes("FULL"), clause);
   assert.ok(clause.includes("book slots"), clause);
   assert.ok(!clause.includes("A+ slots"), "the bot takes A and A+ since 2026-09-21 — the slots are the book's");
-  assert.ok(clause.includes("only slots a new A+/A setup can come from"), clause);
-});
-
-test("the setup grades come from the published rules", () => {
-  const open = Array.from({ length: 30 }, (_, i) => row({ symbol: "S" + i }));
-  const s = summarize(stalledRows({ open }), { open }, Object.assign({ grades: ["A+", "A"] }, RULES));
-  assert.ok(slotsClause(s).includes("a new A+/A setup"), slotsClause(s));
-  const t = summarize(stalledRows({ open }), { open }, Object.assign({ grades: ["A+"] }, RULES));
-  assert.ok(slotsClause(t).includes("a new A+ setup"), slotsClause(t));
+  // 22 of the 30 rows here are not stalled, and any of them frees its slot
+  // when the rules close it (29 of 81 rules closes since 2 Nov were never
+  // stamped; five of the 17 time stops due by 29 Dec 2026 were not in the list).
+  assert.ok(!/\bonly\b|can come from/.test(clause), "the strip claims these are the only slots again: " + clause);
+  assert.ok(/<b>FULL<\/b>$/.test(clause), "the line ends at FULL: " + clause);
 });
 
 suite("currencies — A$ and US$ are never added at face value (REFINE200 #190)");
@@ -254,7 +250,7 @@ test("a NaN or missing unreal_r contributes zero, not NaN, to the totals", () =>
 });
 
 // ── 3. the framing ───────────────────────────────────────────────────────────
-suite("status — keep / time-stop / free capacity (headed \"Your call\" until UI100 #55)");
+suite("status — what closes the row, by the rules (headed \"Your call\" until UI100 #55)");
 
 test("a pre-TP1 stall names the time-stop and the days remaining", () => {
   // Day 29 is the first the engine closes on (vivek_run: held > max_hold),
@@ -262,8 +258,7 @@ test("a pre-TP1 stall names the time-stop and the days remaining", () => {
   const f = framing(row(), 23, 28);
   assert.equal(f.kind, "timed");
   assert.ok(f.label.includes("time-stop in 6d"), f.label);
-  assert.ok(f.detail.includes("Keep it"), f.detail);
-  assert.ok(f.detail.includes("free the slot"), f.detail);
+  assert.equal(f.detail, "Before TP1: the 28d time-stop closes it in 6 days, unless its stop or TP1 comes first.");
 });
 
 test("day 28 is the last day held, not the time-stop day", () => {
@@ -281,11 +276,23 @@ test("a pre-TP1 stall past the hold limit reads due", () => {
   assert.ok(f.label.includes("due"), f.label);
 });
 
-test("a runner past TP1 says the time-stop never applies and only a manual close frees the slot", () => {
+test("a runner past TP1 has no time-stop, and says what does close it: its trailing stop or its targets", () => {
   const f = framing(row({ tp1_hit: true }), 33, 28);
   assert.equal(f.kind, "runner");
-  assert.ok(f.detail.includes("never applies"), f.detail);
-  assert.ok(f.detail.includes("manual close"), f.detail);
+  assert.equal(f.label, "runner · no time-stop");
+  assert.equal(f.detail, "Past TP1: its trailing stop or its targets close it.");
+});
+
+test("no row points at a hand close: the owner ended those on 14 Oct 2026, and the rules close every one", () => {
+  // The strip said "a manual close is the only thing that frees this slot" on
+  // 8 rows and "or close it in the book now to free the slot" on the other 17.
+  for (const f of [framing(row(), 23, 28), framing(row(), 28, 28), framing(row(), 30, 28), framing(row({ tp1_hit: true }), 33, 28)]) {
+    assert.ok(!/manual|by hand|close it in the book|free(s)? (the|this) slot|keep it|no auto-exit/i.test(f.label + " " + f.detail),
+      f.label + " / " + f.detail);
+  }
+  const tag = /class="st-tag" title="([^"]*)"/.exec(SRC);
+  assert.ok(tag, "the STALLED tag lost its tooltip");
+  assert.ok(/Before TP1 that is the stop or the \$\{maxHold\}-day time-stop; past TP1 the trailing stop or the targets\./.test(tag[1]), tag[1]);
 });
 
 test("the framing never claims an action was or will be taken by this surface", () => {
@@ -353,7 +360,7 @@ test("the journal's count wins over the calendar count; without it the old count
   const f = framing(row(), 29, 28, 3);
   assert.equal(f.kind, "timed");
   assert.equal(f.label, "time-stop in 3d");
-  assert.ok(f.detail.includes("close it in 3 days"), f.detail);
+  assert.ok(f.detail.includes("closes it in 3 days"), f.detail);
   assert.equal(framing(row(), 26, 28, 0).kind, "due");                 // ... and "due" is the journal's too
   assert.equal(framing(row(), 26, 28, 1).label, "time-stop in 1d");
   assert.ok(framing(row(), 26, 28, 1).detail.includes("in 1 day,"));
@@ -403,7 +410,7 @@ test("every case in the shared time-stop table: the strip says due exactly when 
         const ts = journalStop(pos, rulesFor(c), ms);
         const html = rowHTML(pos, "2000-01-01", c.max_hold, ts);     // a book day that is plainly wrong: it must not be read
         const got = statusOf(html), where = `${c.name} @ ${r.at}`;
-        if (c.tp1_hit) { assert.equal(got.label, "runner · no auto-exit", where); continue; }
+        if (c.tp1_hit) { assert.equal(got.label, "runner · no time-stop", where); continue; }
         if (c.due === null) continue;                                 // the rule switched off: no day to name
         assert.equal(heldOf(html), String(r.held), `${where}: days held`);
         const left = Math.round((Date.parse(c.due) - Date.parse(marketDate)) / 864e5);
@@ -467,7 +474,7 @@ test("a runner's row counts its days on the market's own date, like the row besi
     assert.equal(journalDay(row({ market: "crypto" }), now), "2026-12-21");        // UTC
     assert.deepEqual(days(paint(pre)), [27, 4]);
     assert.deepEqual(days(paint(run)), [27, 4], "the runner read the book's day: a day short of its twin");
-    assert.equal(statusOf(paint(run)).label, "runner \u00b7 no auto-exit");
+    assert.equal(statusOf(paint(run)).label, "runner \u00b7 no time-stop");
   });
   // journal.js absent, an older one without marketDay, or a bad answer: the book's day, as before
   withJournal(null, () => assert.equal(journalDay(run, now), undefined));
