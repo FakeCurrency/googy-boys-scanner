@@ -41,6 +41,9 @@ shadow-runs every signal it refused for a full book once per episode, so
 
 Variants re-run phase 2 with ONE delta each -- entry filters and exit rules
 alike, so a longer hold also blocks the entries it would really have blocked.
+V13 to V17 (22 Dec 2026) are the ideas on the owner's decision list that had
+never been replayed; like every variant they are simulation only, and with
+their knobs at the defaults the baseline and V1 to V12 are what they were.
 A variant PASSES only if R/slot-month improves overall, on ASX and NASDAQ and
 on both time halves, the halves split at the BASELINE's median entry date
 (REFINE200 #151). Live bot code is never imported for mutation -- only read.
@@ -64,6 +67,7 @@ import pandas as pd
 
 from . import config, replay_stats, vivek
 from .broker.vivek_bot import _company_key, _is_fund_or_reit, _sector_key, size_position
+from .exchange_data import period_days
 from .replay_summary import exit_of
 from .vivek_backtest import (
     EQUITY,
@@ -92,9 +96,11 @@ log = logging.getLogger("vivek_parity")
 
 MFE_DAYS = tuple(getattr(config, "VIVEK_PARITY_MFE_DAYS", (5, 10, 14, 21)))
 # What a recorded signal keeps of each armed plan (everything _snapshot and
-# the gates read). The rest of a plan (labels, notes) is display.
+# the gates read). The rest of a plan (labels, notes) is display. sma_proxy:
+# the plan's level stands on fewer than 200 of its own bars (V15 and the
+# report's history table read it; the live rules do not).
 _PLAN_KEYS = ("stop", "tp1", "tp2", "tp3", "scale", "entry", "rr", "entry_trigger",
-              "trigger_bar", "structural_tps")
+              "trigger_bar", "structural_tps", "sma_proxy")
 _EPOCH = dt.date(1970, 1, 1)
 
 
@@ -123,6 +129,20 @@ class ParityRules:
     # exit reasons that start the re-entry wait (live: a stop only). V12 adds
     # "time": the owner's untested idea of 22 Dec, replayed before it is used.
     cooldown_reasons: tuple[str, ...] = ("stop",)
+    # V13: the whole position is sold, before or after TP1, at the first close
+    # on or after this many calendar days. None = live (the pre-TP1 time stop).
+    exit_all_day: int | None = None
+    # V14: R:R is measured again at the fill on every setup. False = live (the
+    # triggers in VIVEK_BOT_FILL_RECHECK_TRIGGERS only).
+    fill_rr_every_setup: bool = False
+    # V15: the cell walk passes over a plan whose level stands on fewer than
+    # 200 of its own bars, as it passes over one no cell lists. False = live.
+    full_history_only: bool = False
+    # V16: the shares banked at TP1 / TP2 / TP3. None = the plan's own (live).
+    tp_scale: tuple[float, ...] | None = None
+    # V17: the stop set at the entry stands until TP2 is reached. False = live
+    # (break-even once TP1 is booked).
+    hold_stop_to_tp2: bool = False
     long_only: bool = True
     apply_adv_gate: bool = True
     apply_tradeability: bool = True
@@ -161,6 +181,14 @@ class ParityRules:
     def trades_market(self, market: str) -> bool:
         return market not in (self.drop_markets or ())
 
+    def kind(self) -> str:
+        """"exit_rule" when the rules sell a position differently from live,
+        "entry_rule" when they take other trades."""
+        sells = (self.max_hold_days, self.early_cut_day, self.mae_cut_r,
+                 self.exit_all_day, self.tp_scale)
+        return "exit_rule" if self.hold_stop_to_tp2 or any(x is not None for x in sells) \
+            else "entry_rule"
+
 
 def baseline_rules() -> ParityRules:
     return ParityRules(name="baseline")
@@ -185,7 +213,12 @@ def variant_grid() -> list[ParityRules]:
     questions: A+ only vs A/A+, the 3D reclaim cell (dropped from the live
     rules by hc4-3, so the variants put it BACK), drop ASX, and the 3D reclaim
     off the ASX only. V9..V11 are the next cycle's: no 1W break, the
-    1D break on crypto only, and a cut at -0.5R adverse (an exit rule)."""
+    1D break on crypto only, and a cut at -0.5R adverse (an exit rule).
+    V12..V17 are the owner's untested ideas of 22 Dec 2026: the wait after a
+    time stop, out on day 14 whatever the trade did (V13, exit), the R:R
+    check at every fill (V14, entry), no level on a short history (V15,
+    entry), half banked at TP1 (V16, exit) and the entry stop kept until TP2
+    (V17, exit)."""
     out: list[ParityRules] = []
     for d in getattr(config, "VIVEK_PARITY_V1_HOLD_DAYS", (42, 56, 0)):
         label = "off" if not d else f"{int(d)}d"
@@ -221,6 +254,14 @@ def variant_grid() -> list[ParityRules]:
     # 22 Dec 2026, "Replay first": the re-entry wait after a TIME stop as well
     # (live: 10 of 113 time stops were re-bought inside 7 days). Not a live rule.
     out.append(ParityRules(name="V12_wait_after_time_stop", cooldown_reasons=("stop", "time")))
+    # 22 Dec 2026, the game plan's phase 4. None of these is a live rule.
+    for day in config.VIVEK_PARITY_EXIT_ALL_DAYS:
+        out.append(ParityRules(name=f"V13_exit_all_day{int(day)}", exit_all_day=int(day)))
+    out.append(ParityRules(name="V14_min_rr_every_fill", fill_rr_every_setup=True))
+    out.append(ParityRules(name="V15_full_history_level", full_history_only=True))
+    out.append(ParityRules(name="V16_half_at_tp1",
+                           tp_scale=tuple(config.VIVEK_PARITY_HALF_AT_TP1_SCALE)))
+    out.append(ParityRules(name="V17_stop_holds_to_tp2", hold_stop_to_tp2=True))
     return out
 
 
@@ -244,15 +285,19 @@ def _cell_of(tr: dict) -> str:
     return f"{tr.get('timeframe')} {tr.get('entry_type')}"
 
 
-def _choose_plan(plans: dict, cells: dict, allowed: set[str] | None = None
-                 ) -> tuple[str | None, dict | None]:
+def _choose_plan(plans: dict, cells: dict, allowed: set[str] | None = None,
+                 full_history: bool = False) -> tuple[str | None, dict | None]:
     """Mirror vivek_bot._pick_plan without importing private botside mutation
     surface: walk the CELL table (1W > 3D > 1D) and take the first armed,
     complete plan whose trigger the cell allows. `allowed`, when given by a
-    variant, replaces the cell's trigger set on every timeframe."""
+    variant, replaces the cell's trigger set on every timeframe.
+    `full_history` (V15) passes over a plan whose level is not known to stand
+    on a full 200 of its own bars; the walk goes on to the next one."""
     for tf, triggers in cells.items():
         p = plans.get(tf)
         if not p or not p.get("armed", True):
+            continue
+        if full_history and p.get("sma_proxy") is not False:
             continue
         if any(p.get(k) is None for k in ("stop", "tp1", "tp2", "tp3")):
             continue
@@ -359,15 +404,36 @@ def _mae_cut(tr: dict, high: float, low: float, day: str, costs, rules: ParityRu
     return True
 
 
+def _keep_entry_stop(tr: dict) -> None:
+    """V17: between TP1 and TP2 the stop goes back to where the entry set it.
+
+    The shared marking code moves it to break-even when it books TP1
+    (vivek_bot.manage_position). This runs after the bar has been marked, so
+    nothing inside a bar changes: the bar's low met the stop the trade carried
+    INTO the bar before any target was looked at, and the next bar's low meets
+    the stop put back here. Once TP2 is reached the stop is live's (TP1)."""
+    if tr["status"] == "open" and tr.get("tp1_hit") and not tr.get("tp2_hit"):
+        tr["stop"] = tr["initial_stop"]
+
+
 def _parity_bar(tr: dict, high: float, low: float, close: float, day: str,
                 costs, is_last: bool, rules: ParityRules, open_) -> None:
     if _mae_cut(tr, high, low, day, costs, rules, open_):
         return
     _mark_bar(tr, open_, high, low, day, costs)
+    if rules.hold_stop_to_tp2:
+        _keep_entry_stop(tr)
 
     held = _held_days(tr, day)
     if tr["status"] == "open":
         _stamp_mfe_checkpoints(tr, held, close)
+
+    # V13: out on day N, before or after TP1. A stop or a target inside this
+    # bar has already been booked above; what is left goes at the close, under
+    # the time stop's own reason (so, like the time stop, it starts no wait).
+    if tr["status"] == "open" and rules.exit_all_day is not None and held >= rules.exit_all_day:
+        _close_remaining(tr, close, day, "time", costs)
+        return
 
     # Early momentum cut (variant V2) — pre-TP1 only.
     if (tr["status"] == "open" and rules.early_cut_day and rules.early_cut_mfe is not None
@@ -561,7 +627,7 @@ def _events(series: list[SymbolSeries], rules: ParityRules) -> list[tuple]:
                 continue
             if not level_ok(rec, allow):
                 continue
-            tf, plan = _choose_plan(rec["plans"], cells, allowed)
+            tf, plan = _choose_plan(rec["plans"], cells, allowed, rules.full_history_only)
             if plan is None or float(plan.get("rr") or 0) < min_rr:
                 continue
             if rules.apply_tradeability and _tradeability_ok(
@@ -578,6 +644,8 @@ def _open_at_fill(s: SymbolSeries, j: int, rec: dict, tf: str,
     """The trade the signal on bar j opens at bar j+1's open, or the gate that
     refused it there (the same checks, in the same order, as the old replay)."""
     plan = rec["plans"][tf]
+    if rules.tp_scale is not None:                  # V16: the same levels, other shares
+        plan = {**plan, "scale": list(rules.tp_scale)}
     k = j + 1
     if not np.isfinite(s.o[k]):
         return None, "no_open"
@@ -591,8 +659,10 @@ def _open_at_fill(s: SymbolSeries, j: int, rec: dict, tf: str,
         if code:
             return None, code
     # hc4-2 #152, as vivek_run._ticket_to_position: a break's R:R re-measured
-    # from the fill; under the floor the fill is refused.
-    if plan.get("entry_trigger") in tuple(getattr(config, "VIVEK_BOT_FILL_RECHECK_TRIGGERS", ()) or ()):
+    # from the fill; under the floor the fill is refused. V14 asks it of every
+    # setup.
+    if rules.fill_rr_every_setup or plan.get("entry_trigger") in tuple(
+            getattr(config, "VIVEK_BOT_FILL_RECHECK_TRIGGERS", ()) or ()):
         if float(tr.get("rr") or 0) < float(getattr(config, "VIVEK_BOT_MIN_RR", 1.5) or 1.5):
             return None, "fill_rr"
     adv = None if not np.isfinite(s.adv[j]) else float(s.adv[j])   # known at the prior close
@@ -607,6 +677,8 @@ def _open_at_fill(s: SymbolSeries, j: int, rec: dict, tf: str,
     tr["adv_usd"] = adv
     tr["signal_date"] = s.iso(j)
     tr["structural_tps"] = plan.get("structural_tps")
+    tr["sma_proxy"] = plan.get("sma_proxy")         # the history table's two facts
+    tr["first_bar"] = s.iso(0)
     tr["mfe_r_at"] = {}
     tr["close_r_at"] = {}
     return tr, None
@@ -715,7 +787,8 @@ def run_book(series: list[SymbolSeries], rules: ParityRules | None = None, *,
         heapq.heappush(heap, (_iso_to_int(tr["exit_date"]), seq, key, mk, sk, tr.get("exit_reason")))
         peak = max(peak, len(held))
     out = {"taken": taken, "skipped": dict(skips), "gated": dict(gated), "peak_open": peak,
-           "max_open_total": max_total, "max_per_sector": max_sector, "cooldown_days": cool}
+           "max_open_total": max_total, "max_per_sector": max_sector, "cooldown_days": cool,
+           "newest_bars": newest_bars(series)}
     if shadow:
         out["shadow_book_full"] = shadows
     return out
@@ -731,7 +804,9 @@ def _slim_parity(tr: dict) -> dict:
             "gross_r", "cost_r", "mae_r", "mfe_r", "hold_days", "mfe_r_at", "close_r_at",
             "sector", "tp1_hit", "tp2_hit", "tp3_hit", "adv_usd", "taken",
             # the ladder, so a committed trade can be re-managed from its entry
-            "tp1", "tp2", "tp3", "scale")
+            "tp1", "tp2", "tp3", "scale",
+            # what the history table is counted from
+            "sma_proxy", "first_bar")
     src = {"stop": ("initial_stop", "stop"), "stop_final": ("stop",),
            "exit": ("exit_price",)}
     out = {k: next((tr[s] for s in src.get(k, (k,)) if tr.get(s) is not None), None) for k in keys}
@@ -913,6 +988,72 @@ def report_by_slices(trades: list[dict], split: str | None = None) -> dict:
     }
 
 
+def newest_bars(series: list[SymbolSeries]) -> dict[str, str]:
+    """{market: the newest bar any of its names has, traded or not}."""
+    last: dict[str, int] = {}
+    for s in series:
+        if len(s.days):
+            last[s.market] = max(last.get(s.market, 0), int(s.days[-1]))
+    return {mk: (_EPOCH + dt.timedelta(days=d)).isoformat() for mk, d in sorted(last.items())}
+
+
+def download_starts(newest: dict[str, str], period: str | None) -> dict[str, str]:
+    """{market: about the day its download begins}: its newest bar less the
+    period the run asked for (``period_days`` counts a year as 366 days, so it
+    is a few days early). Never read off the names' own first bars: most
+    shares are older than the download and share its first day, but most coins
+    are not, and over ten years the commonest first day among them is just
+    some day when a few were listed. Empty when the period names no start
+    ("max" cuts nobody's history)."""
+    back = period_days(period)
+    if not back:
+        return {}
+    return {mk: (dt.date.fromisoformat(day) - dt.timedelta(days=back)).isoformat()
+            for mk, day in sorted(newest.items())}
+
+
+def _cut_by_download(t: dict, starts: dict[str, str]) -> bool:
+    """Do this name's bars begin with the download? Then it is taken to have been
+    listed before it, and a short average is the download's doing, not its age."""
+    if not t.get("first_bar") or not starts.get(t.get("market")):
+        return False
+    late = _iso_to_int(t["first_bar"]) - _iso_to_int(starts[t["market"]])
+    return late <= int(config.VIVEK_PARITY_DOWNLOAD_START_DAYS)
+
+
+def history_block(trades: list[dict], starts: dict[str, str]) -> dict:
+    """Trades by what their plan's level stood on: a full 200 of the plan's own
+    bars, or a short history (``sma_proxy``), overall, per market and for the
+    weekly setups alone (a daily plan always has its 200 bars, so "full" holds
+    every daily trade and only the weekly cut compares like with like).
+
+    The short group is two things. A replay reads each name from its first
+    downloaded bar, so a weekly level is short for the first 200 weeks of the
+    download whatever the company's age (``cut_by_download``), while the live
+    scan reads VIVEK_DATA_PERIOD back from every day and stands on more bars
+    there. Only the rest (``young``) is what a full-history rule would refuse
+    live for certain. The entry dates are carried because the first group sits
+    in the early years by construction."""
+
+    def cohort(ts: list[dict]) -> dict:
+        days = sorted(t["entry_date"] for t in ts if t.get("entry_date"))
+        return {**_cohort_stats(ts), "first_entry": days[0] if days else None,
+                "last_entry": days[-1] if days else None}
+
+    def split(ts: list[dict]) -> dict:
+        short = [t for t in ts if t.get("sma_proxy") is True]
+        cut = [t for t in short if _cut_by_download(t, starts)]
+        return {"full": cohort([t for t in ts if t.get("sma_proxy") is False]),
+                "short": cohort(short), "cut_by_download": cohort(cut),
+                "young": cohort([t for t in short if not _cut_by_download(t, starts)]),
+                "not_recorded": sum(1 for t in ts if t.get("sma_proxy") is None)}
+
+    return {"overall": split(trades),
+            "by_market": {mk: split([t for t in trades if t.get("market") == mk])
+                          for mk in sorted({t.get("market") for t in trades if t.get("market")})},
+            "weekly_setups": split([t for t in trades if t.get("timeframe") == "1W"])}
+
+
 def variant_passes(baseline_taken: list[dict], variant_taken: list[dict],
                    skip_markets: tuple[str, ...] = ()) -> dict:
     """PASS only if R/slot-month improves overall, on ASX+NASDAQ and on both
@@ -1090,6 +1231,7 @@ def _published_trades(eligible: list[dict], taken: list[dict]) -> list[dict]:
 
 
 def _caveats() -> list[str]:
+    grid = variant_grid()
     return [
         "Survivorship bias - today's universe excludes delisted names.",
         data_source_caveat(),
@@ -1141,6 +1283,32 @@ def _caveats() -> list[str]:
         "NASDAQ, and on both time halves split at the BASELINE's median entry "
         "date. Crypto is reported but not a pass gate; a market a variant does "
         "not trade is reported, not gated. Every variant re-runs the book.",
+        "When it buys: a signal is read at the close of one bar and filled at "
+        "the OPEN of that name's next bar, so this replay already buys at the next "
+        "session's open. It therefore cannot price two things the live book does: a "
+        "fill booked in the 15 minutes after the bell (live books it at that session's "
+        "last price; the replay never buys at a close) and a fill on a day the name has not "
+        "traded (live has booked the last close; the replay waits for the name's "
+        "next bar). It reads one bar a day, so it cannot set a fill at the first "
+        "scan of a session against the open either. A day the vendor fills in with "
+        "a zero-volume bar at the last close still counts as a bar.",
+        "History (the full-200 table and V15): a plan's level is short when it stands "
+        "on fewer than 200 of the plan's own bars. The replay reads each name from its "
+        "first downloaded bar, so for the first 200 weeks of the download EVERY weekly "
+        "level is short, whatever the company's age, and so is the weekly level the "
+        f"level gate looks at; the live scan reads {config.VIVEK_DATA_PERIOD} back from "
+        "every day, so an old name's is full there. The replay's weekly trades of those "
+        "years are therefore mostly not the ones live would have seen (22 Dec 2026, 12 "
+        "ASX names with their first two years of bars taken away: 1 of 10 trades stayed "
+        "the same), and V15, which refuses them all, mixes its rule with the calendar: "
+        "what it would refuse live is the 'name is young' row of the table.",
+        f"Variants: this grid tries {len(grid)}, and the more are tried the more pass by "
+        "luck, so a pass counts only once it repeats (see Replication). The placebo column "
+        "drops trades at random, as an entry filter would; for the variants that sell "
+        f"differently ({', '.join(r.name for r in grid if r.kind() == 'exit_rule')}) it says "
+        "little, and the 90% band is the figure to read. In V17 a trade stopped at its "
+        "entry stop after TP1 reads as a trail exit, as live labels a stop between TP1 "
+        "and TP3, so it starts no re-entry wait.",
     ]
 
 
@@ -1156,6 +1324,7 @@ def build_parity_report(baseline_trades: list[dict], coverage: dict,
                             book["max_per_sector"], book["cooldown_days"], rules)
     published = _published_trades(baseline_trades, taken)
     split = _split_date(taken)
+    starts = download_starts(book.get("newest_bars") or {}, params.get("period"))
     report = {
         "generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "mode": "parity",
@@ -1179,6 +1348,8 @@ def build_parity_report(baseline_trades: list[dict], coverage: dict,
             "all_signals": report_by_slices(baseline_trades, split),
             "portfolio": port,
             "portfolio_slices": report_by_slices(taken, split),
+            "history": {"download_starts": starts, "book": history_block(taken, starts),
+                        "all_signals": history_block(baseline_trades, starts)},
             "ranking": (ranking_block(taken, book["shadow_book_full"])
                         if "shadow_book_full" in book else None),
         },
@@ -1206,11 +1377,9 @@ def run_variant_books(series: list[SymbolSeries], base_taken: list[dict], *,
                                 book["max_open_total"], book["max_per_sector"],
                                 book["cooldown_days"], rules)
         port.pop("eligible", None)
-        exit_rule = (rules.max_hold_days is not None or rules.early_cut_day is not None
-                     or rules.mae_cut_r is not None)
         results[rules.name] = {
             "delta": _delta_desc(rules),
-            "kind": "exit_rule" if exit_rule else "entry_rule",
+            "kind": rules.kind(),
             "portfolio": port,
             "slices": report_by_slices(taken, split),
             "verdict": variant_passes(base_taken, taken, skip_markets=tuple(rules.drop_markets)),
@@ -1242,7 +1411,25 @@ def _delta_desc(rules: ParityRules) -> str:
                          for mk, cells in (rules.market_cells or ()))
     if rules.name.startswith("V11_"):
         return f"cut pre-TP1 at -{rules.mae_cut_r:g}R adverse"
+    if rules.name.startswith("V12_"):
+        return f"{cooldown_days()}-day wait after a {' or a '.join(rules.cooldown_reasons)} exit (live: a stop)"
+    if rules.name.startswith("V13_"):
+        return f"all sold at the first close on or after day {rules.exit_all_day}, before or after TP1"
+    if rules.name.startswith("V14_"):
+        return (f"R:R under {float(config.VIVEK_BOT_MIN_RR):g} at the fill refused on every setup "
+                f"(live: {', '.join(config.VIVEK_BOT_FILL_RECHECK_TRIGGERS) or 'none'} only)")
+    if rules.name.startswith("V15_"):
+        return f"no plan whose level stands on fewer than {config.VIVEK_SMA} of its own bars"
+    if rules.name.startswith("V16_"):
+        return (f"bank {_shares(rules.tp_scale)} at TP1/TP2/TP3 (live "
+                f"{_shares(config.VIVEK_TP_SCALE_LONG)}), {100 * (1 - sum(rules.tp_scale)):g}% runs on")
+    if rules.name.startswith("V17_"):
+        return "after TP1 the entry stop stands until TP2 (live: break-even at TP1)"
     return rules.name
+
+
+def _shares(scale) -> str:
+    return "/".join(f"{100 * x:g}" for x in scale) + "%"
 
 
 def best_variant(variant_results: dict) -> dict:
@@ -1540,6 +1727,7 @@ def summary_markdown(report: dict) -> str:
               "| cell | n / expR (house) | R/slot-month |", "|---|---|---|"]
     for c in sorted(allsig):
         lines.append(f"| {c} | {_cell_txt(allsig[c])} | {_fmt_r(allsig[c].get('r_per_slot_month'))} |")
+    lines += history_lines(b.get("history") or {})
     er = slices("baseline", "by_exit_reason")
     if er:
         lines += ["", "### Baseline book by exit reason", "", "| exit | n / expR (house) |", "|---|---|"]
@@ -1573,6 +1761,45 @@ def _verdict_label(verdict: dict | None) -> str:
 
 def _pct(x) -> str:
     return "-" if x is None else f"{100 * float(x):.1f}%"
+
+
+def history_lines(history: dict) -> list[str]:
+    """The live rules' trades by what their level stood on (``history_block``),
+    in the book and for every signal. Prints the block's own figures."""
+    if not history:
+        return []
+    book, every = history.get("book") or {}, history.get("all_signals") or {}
+    starts = ", ".join(f"{mk} {d}" for mk, d in sorted((history.get("download_starts") or {}).items()))
+
+    def cells(c: dict | None) -> str:
+        c = c or {}
+        when = f"{c['first_entry']} to {c['last_entry']}" if c.get("first_entry") else "-"
+        return f"{_cell_txt(c)} | {_fmt_r(c.get('r_per_slot_month'))} | {when}"
+
+    out = ["", "### Did the level stand on a full 200 bars? (live rules)", "",
+           "A plan's level is the average of its own last 200 bars (weeks, for a weekly plan), or "
+           "of as many as there are. This run reads each name from its first downloaded bar "
+           f"(the download begins about: {starts or 'not known'}), so in the early years an old company looks "
+           f"short too, where the live scan, reading {config.VIVEK_DATA_PERIOD} back from every day, "
+           "stands on more bars. The short group is therefore split: only the young names are "
+           "sure to be refused live by a full-history rule. Read the entry dates before the gap, "
+           "and the last rows first: a daily plan always has its 200 bars, so only the weekly "
+           "setups compare like with like.", "",
+           "| trades | level stands on | book: n / expR (house) | R/slot-month | entries | "
+           "every signal: n / expR (house) | R/slot-month | entries |",
+           "|---|---|---|---|---|---|---|---|"]
+    mkts = sorted(set(book.get("by_market") or {}) | set(every.get("by_market") or {}))
+    for label, bk, ev in [("all", book.get("overall"), every.get("overall"))] + [
+            (mk, (book.get("by_market") or {}).get(mk), (every.get("by_market") or {}).get(mk))
+            for mk in mkts] + [("1W setups only", book.get("weekly_setups"), every.get("weekly_setups"))]:
+        for words, key in (("a full 200", "full"), ("a short history", "short"),
+                           ("short: the download starts too late", "cut_by_download"),
+                           ("short: the name is young", "young")):
+            out.append(f"| {label} | {words} | {cells((bk or {}).get(key))} | {cells((ev or {}).get(key))} |")
+    missing = (every.get("overall") or {}).get("not_recorded") or 0
+    if missing:
+        out += ["", f"{missing} trades carry no record of it and are in neither group."]
+    return out
 
 
 def slot_scale_lines(scale: dict, port: dict, mix: dict) -> list[str]:

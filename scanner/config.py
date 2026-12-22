@@ -969,6 +969,20 @@ VIVEK_PARITY_V2_CUTS = (
 # first bar its adverse move reaches this many R. Live, 54 closes went -0.5R
 # or worse and 3 of them won; this is the replay's read of cutting there.
 VIVEK_PARITY_MAE_CUTS = (0.5,)
+# V13 (22 Dec 2026): sell the WHOLE position, before or after its first target,
+# at the first close on or after this many calendar days (entry day = 0, the
+# count the 28-day stop uses). Live sells on the clock only before TP1, once
+# MORE than VIVEK_BOT_MAX_HOLD_DAYS have gone by, and lets a runner run.
+VIVEK_PARITY_EXIT_ALL_DAYS = (14,)
+# V16 (22 Dec 2026): the shares banked at TP1 / TP2 / TP3. Live is
+# VIVEK_TP_SCALE_LONG (25% / 50% / 15%, 10% left to run). This moves 25 points
+# from the second target to the first; TP3 and the 10% runner stay as live.
+VIVEK_PARITY_HALF_AT_TP1_SCALE = (0.50, 0.25, 0.15)
+# The report's full-200-bars / short-history table (22 Dec 2026): a name whose
+# bars begin no later than this many days after the download does is taken to
+# have been listed before it, so a short average there is the download's doing
+# and not the company's age.
+VIVEK_PARITY_DOWNLOAD_START_DAYS = 30
 # A variant only PASSES if its R/slot-month improvement holds in BOTH ASX and
 # NASDAQ and in BOTH time halves of the sample (crypto is reported but not a
 # pass gate — thin N).
