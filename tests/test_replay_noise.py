@@ -81,9 +81,12 @@ def test_p_by_month_keeps_the_trades_of_one_month_together():
     assert abs(bunched["p_by_month"] - (1 - 2 / 40) ** 40) < 0.04
 
 
-def test_p_by_month_needs_two_months_and_no_trade_has_none():
-    one = rs._versus([0.5, 0.4], [0.5, 0.4], np.zeros((2, 4)), np.zeros((2, 4)), ["2024-01"] * 2, 1)
-    assert one["p_value"] == 0.0 and one["p_by_month"] is None
+def test_p_by_month_needs_a_year_of_months_and_no_trade_has_none():
+    """Three months that all gained would read as certain, whatever the rules are worth."""
+    def gained(n: int) -> dict:
+        return rs._versus([0.5] * n, [0.5] * n, np.zeros((n, 4)), np.zeros((n, 4)), [f"2024-{m + 1:02d}" for m in range(n)], 1)
+    assert gained(11)["p_value"] == 0.0 and gained(11)["p_by_month"] is None
+    assert gained(12)["p_by_month"] == 0.0
     assert rs._versus([], [], np.zeros((0, 4)), np.zeros((0, 4)), [], 1)["p_by_month"] is None
 
 

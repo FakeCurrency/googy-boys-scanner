@@ -182,7 +182,7 @@ def test_the_report_leads_with_the_live_rules_on_the_whole_list_and_each_half(mo
 
 # -- the plain words ----------------------------------------------------------
 
-def _words(whole: tuple, a: tuple, b: tuple, markets=("asx", "nasdaq"), variants=None) -> str:
+def _words(whole: tuple, a: tuple, b: tuple, markets=("asx", "nasdaq"), variants=None, band=None) -> str:
     """The printed section for (average R, random days' R, P, P by month) on the
     whole list and on each half; a row of three uses its P for both."""
     whole, a, b = (v if len(v) == 4 else (*v, v[2]) for v in (whole, a, b))
@@ -195,12 +195,24 @@ def _words(whole: tuple, a: tuple, b: tuple, markets=("asx", "nasdaq"), variants
     return "\n".join(rh.halves_lines({
         "coverage": {mk: {} for mk in markets},
         "baseline": {"portfolio": {"taken": 10, "r_per_slot_month": 0.0, "r_per_slot_month_house": 0.0,
-                                   "portfolio": {"expectancy_r": whole[0], "expectancy_r_house": whole[0]}}},
+                                   "portfolio": {"expectancy_r": whole[0], "expectancy_r_house": whole[0]}},
+                     **({"stats": {"bootstrap": {"r_per_slot_month": dict(zip(("p5", "p95"), band))}}} if band else {})},
         "versus": {"random_timing": {"draws_per_trade": 20, "overall": {
             "p_value": whole[2], "p_by_month": whole[3],
             "random": {"mean_r": whole[1], "mean_r_house": whole[1]}}}},
         "halves": {"ran": True, "whole_caps": CAPS, "caps": rh.half_caps(CAPS), "variants": variants or {},
                    "baseline": {"A": row(a), "B": row(b)}}}))
+
+
+def test_money_made_that_could_be_none_says_so():
+    """23 Dec 2026: +0.03R a trade read as a plain "yes" while its band ran under zero."""
+    good, bad = (0.05, 0.01, 0.0), (-0.05, 0.01, 1.0)
+    got = _words(good, good, good, band=(-0.01, 0.04))
+    assert ("Whole list: yes (but it could be none: the 90% band of its R/slot-month is -0.010..+0.040). "
+            "Halves: both halves.") in got
+    assert "could be none" not in _words(good, good, good, band=(0.01, 0.04))
+    assert "could be none" not in _words(bad, bad, bad, band=(-0.09, 0.04))
+    assert "could be none" not in _words(good, good, good)
 
 
 def test_a_better_average_alone_is_not_called_better_than_random():

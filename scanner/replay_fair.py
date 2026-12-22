@@ -14,8 +14,13 @@ handed nothing it could not have known:
   nearest the pick in daily jumpiness. ``alike`` is the one to read: a calm share
   seldom reaches a stop 16% away, so against any share at all a rule that picks
   calm ones looks clever for a reason that needs no rule.
-* THE DAY -- the SAME name bought on random days AFTER the signal (``later``),
-  from ``VIVEK_PARITY_FAIR_LATER_FROM`` bars on.
+* THE DAY -- the SAME book bought LATER (``later``): every trade moved the same
+  number of its own bars on, once for each of 60 distances
+  (``VIVEK_PARITY_FAIR_LATER_FROM`` / ``_STEP``, out to the random days' window).
+  Each moved book keeps its months together by itself, so P is simply the share
+  of them that did as well: nothing is resampled, and nothing is drawn. On 132
+  made-up histories it caught a true +0.05R nine times in ten and called no edge
+  an edge (P at or under 0.10) 17 times in 100, so 0.10 there is a little kind.
 
 On the same day both sides have the same weather, so ``alike`` is also the
 sharpest test the replay has: over 2,865 trades its error is about 0.014R, where
@@ -38,7 +43,7 @@ from . import vivek_parity as vp
 #: (key, the question it answers, who the opponent is), in printed order.
 OPPONENTS = (("alike", "the pick", "another share about as jumpy, same day"),
              ("any", "the pick", "any other share, same day"),
-             ("later", "the day", "the same share, bought later"))
+             ("later", "the day", "the same book, bought later"))
 
 
 def _jumpiness(c: np.ndarray) -> np.ndarray:
@@ -92,8 +97,15 @@ class _Market:
         return self.who[keep], self.bar[keep], self.jump[keep]
 
 
+def _later_steps() -> range:
+    """How many bars later each moved book is bought."""
+    return range(int(config.VIVEK_PARITY_FAIR_LATER_FROM), int(config.VIVEK_PARITY_RANDOM_WINDOW_BARS) + 1,
+                 int(config.VIVEK_PARITY_FAIR_LATER_STEP))
+
+
 def _draws(series: list, market: _Market, me: int, j0: int, rng) -> dict[str, tuple[list, tuple | None]]:
-    """{opponent: ([(series index, signal bar)], (the pick's jumpiness, theirs))} for one trade."""
+    """{opponent: ([(series index, signal bar)], (the pick's jumpiness, theirs))} for one trade.
+    ``later`` holds one entry per moved book, None where the name has no such bar to fill at."""
     s, n = series[me], int(config.VIVEK_PARITY_RANDOM_DRAWS)
     least, share = int(config.VIVEK_PARITY_FAIR_MIN_NAMES), float(config.VIVEK_PARITY_FAIR_ALIKE_SHARE)
     out: dict[str, tuple[list, tuple | None]] = {}
@@ -103,31 +115,46 @@ def _draws(series: list, market: _Market, me: int, j0: int, rng) -> dict[str, tu
         near = np.argsort(np.abs(np.log(jump / mine)), kind="stable")[: max(least, int(len(who) * share))]
         for key, k in (("any", rng.integers(0, len(who), n)), ("alike", near[rng.integers(0, len(near), n)])):
             out[key] = (list(zip(who[k], bar[k])), (mine, float(jump[k].mean())))
-    last = min(len(s.days) - 2, j0 + int(config.VIVEK_PARITY_RANDOM_WINDOW_BARS))
-    later = np.arange(j0 + int(config.VIVEK_PARITY_FAIR_LATER_FROM), last + 1)
-    later = later[np.nan_to_num(s.o[later + 1]) > 0]
-    if len(later) >= n:
-        out["later"] = ([(me, j) for j in rng.choice(later, n)], None)
+    out["later"] = ([(me, j0 + k) if j0 + k + 1 < len(s.days) else None for k in _later_steps()], None)
     return out
 
 
-def _block(rows: list[dict], seed: int) -> dict:
-    """One table row. The band and P resample whole entry months."""
-    avg = (lambda k: round(float(np.mean([r[k] for r in rows])), 4) if rows else None)
-    means = replay_noise._month_means(np.array([r["edge"] for r in rows]), [r["month"] for r in rows],
-                                      seed) if rows else None
+def _block(rows: list[dict], moved: bool, seed: int) -> dict:
+    """One table row from trades of (real R, theirs[draw]) pairs (worst print, house).
+
+    Same day: each trade against the average of its own draws; the band and P
+    resample whole entry months. ``moved``: each distance is one whole book against
+    the real one, on the trades that have that later day; the band is how far the
+    real one led the moved ones and P the share that did as well. Neither is given
+    on under ``VIVEK_PARITY_MIN_MONTHS`` entry months."""
+    keys = ("real_r", "real_r_house", "other_r", "other_r_house", "edge", "edge_house")
+    if not rows:
+        return {"n": 0, **dict.fromkeys(keys), "band": None, "p": None, "jumpiness_pct": None}
+    real, other = np.array([r["real"] for r in rows]), np.array([r["other"] for r in rows])
+    months = [r["month"] for r in rows]
+    if moved:                                             # one line per moved book, over the trades it holds
+        has = np.isfinite(other[:, :, 0]).astype(float)
+        held = has.sum(axis=0)
+        mine, theirs = ((x[held > 0] / held[held > 0, None]) for x in (has.T @ real, np.nansum(other, axis=0)))
+    else:                                                 # one line per trade
+        mine, theirs = real, np.nanmean(other, axis=1)
+    lead = mine - theirs
+    if not moved:
+        leads = replay_noise._month_means(lead[:, 0], months, seed)
+    else:
+        leads = lead[:, 0] if len(set(months)) >= int(config.VIVEK_PARITY_MIN_MONTHS) else None
     jump = [r["jump"] for r in rows if r["jump"]]
-    return {"n": len(rows), **{k: avg(k) for k in ("real_r", "real_r_house", "other_r", "other_r_house",
-                                                   "edge", "edge_house")},
-            "band": None if means is None else [round(float(np.percentile(means, q)), 4) for q in (5, 95)],
-            "p_by_month": None if means is None else round(float(np.mean(means <= 0)), 4),
+    return {"n": len(rows),
+            **{k: round(float(v), 4) for k, v in zip(keys, np.concatenate([x.mean(axis=0) for x in (mine, theirs, lead)]))},
+            "band": None if leads is None else [round(float(np.percentile(leads, q)), 4) for q in (5, 95)],
+            "p": None if leads is None else round(float(np.mean(leads <= 0)), 4),
             "jumpiness_pct": [round(100 * float(np.median(x)), 2) for x in zip(*jump)] if jump else None}
 
 
 def fair_opponents(series: list, taken: list[dict], rules=None, seed: int | None = None) -> dict:
     """``{opponent: {"overall": block, "by_market": {...}, "left_out": n}}`` for
     the trades of one book. A trade with fewer than ``VIVEK_PARITY_FAIR_MIN_NAMES``
-    other names that day, or too few later bars, is left out of that opponent's
+    other names that day, or no later day at all, is left out of that opponent's
     block on both sides and counted."""
     rules, seed = rules or vp.baseline_rules(), replay_noise._seed(seed)
     index = {(s.market, s.symbol): i for i, s in enumerate(series)}
@@ -146,18 +173,17 @@ def fair_opponents(series: list, taken: list[dict], rules=None, seed: int | None
         real = _r_pair(tr)
         for name in rows:
             draws, jump = picks.get(name) or ([], None)
-            got = [d for d in (replay_noise._draw_trade(tr, series[int(i)], int(j), rules) for i, j in draws) if d]
-            if not got:
+            got = [replay_noise._draw_trade(tr, series[int(d[0])], int(d[1]), rules) if d else None for d in draws]
+            if not any(got):
                 left_out[name] += 1
                 continue
-            other = np.mean([_r_pair(d) for d in got], axis=0)
             rows[name].setdefault(mk, []).append({
-                "real_r": real[0], "real_r_house": real[1], "other_r": other[0], "other_r_house": other[1],
-                "edge": real[0] - other[0], "edge_house": real[1] - other[1],
+                "real": real, "other": [_r_pair(d) if d else (np.nan, np.nan) for d in got],
                 "month": str(tr.get("entry_date"))[:7], "jump": jump})
-    return {k: {"draws_per_trade": int(config.VIVEK_PARITY_RANDOM_DRAWS), "left_out": left_out[k],
-                "overall": _block([r for mk in sorted(rows[k]) for r in rows[k][mk]], seed),
-                "by_market": {mk: _block(rows[k][mk], seed) for mk in sorted(rows[k])}} for k in rows}
+    return {k: {"draws_per_trade": len(_later_steps()) if k == "later" else int(config.VIVEK_PARITY_RANDOM_DRAWS),
+                "left_out": left_out[k],
+                "overall": _block([r for mk in sorted(rows[k]) for r in rows[k][mk]], k == "later", seed),
+                "by_market": {mk: _block(rows[k][mk], k == "later", seed) for mk in sorted(rows[k])}} for k in rows}
 
 
 def fair_lines(report: dict) -> list[str]:
@@ -165,15 +191,17 @@ def fair_lines(report: dict) -> list[str]:
     fair = (report.get("versus") or {}).get("fair") or {}
     if not fair:
         return []
-    fmt, most = replay_noise._fmt, float(config.VIVEK_PARITY_HALVES_MAX_P)
+    fmt, most, steps = replay_noise._fmt, float(config.VIVEK_PARITY_HALVES_MAX_P), _later_steps()
     out = ["", "### The pick and the day, each against a fair opponent", "",
-           f"Each real trade beside its opponent's average over {config.VIVEK_PARITY_RANDOM_DRAWS} draws, with the "
-           "same stop and target distances and the same exits. Same day = other shares of that market the bot could "
-           "have bought, so both sides had the same weather. Later = the same share bought on random days after the "
-           "signal. Read the first row for the pick: a calm share seldom reaches its stop, so only a share about as "
-           "jumpy is a fair match. The band and P keep each entry month's trades together.", "",
+           "Same stop and target distances, same exits. Same day = each real trade beside "
+           f"{config.VIVEK_PARITY_RANDOM_DRAWS} other shares of that market the bot could have bought, so both sides "
+           "had the same weather; the band and P keep each entry month's trades together. Read the first row for the "
+           "pick: a calm share seldom reaches its stop, so only a share about as jumpy is a fair match. Later = the "
+           f"whole book bought again, every trade the same number of bars on, at {len(steps)} distances from "
+           f"{steps[0]} to {steps[-1]} bars; P is the share of those books that did as well, the band how far the real "
+           "one led them.", "",
            "| question | opponent | market | n | real average R (house) | opponent average R (house) | difference "
-           "(house) | 90% band | P by month | jumpiness a day, pick / opponent |",
+           "(house) | 90% band | P | jumpiness a day, pick / opponent |",
            "|---|---|---|---|---|---|---|---|---|---|"]
     for key, question, what in OPPONENTS:
         for label, b in [("overall", fair[key]["overall"])] + sorted(fair[key]["by_market"].items()):
@@ -181,12 +209,12 @@ def fair_lines(report: dict) -> list[str]:
             jump = "-" if not b["jumpiness_pct"] else "{:.1f}% / {:.1f}%".format(*b["jumpiness_pct"])
             out.append(f"| {question} | {what} | {label} | {b['n']} | {fmt(b['real_r'])} ({fmt(b['real_r_house'])}) | "
                        f"{fmt(b['other_r'])} ({fmt(b['other_r_house'])}) | {fmt(b['edge'])} ({fmt(b['edge_house'])}) | "
-                       f"{band} | {fmt(b['p_by_month'], 2, sign=False)} | {jump} |")
+                       f"{band} | {fmt(b['p'], 2, sign=False)} | {jump} |")
     said = []
-    for key, what in (("alike", "a share about as jumpy, bought the same day"), ("later", "the same share, bought later")):
+    for key, what in (("alike", "a share about as jumpy, bought the same day"), ("later", "the same book, bought later")):
         b = fair[key]["overall"]
-        won = b["p_by_month"] is not None and b["edge"] > 0 and b["p_by_month"] <= most
-        said.append(f"- {what}? {'cannot tell' if b['p_by_month'] is None else 'yes' if won else 'no'}.")
+        won = b["p"] is not None and b["edge"] > 0 and b["p"] <= most
+        said.append(f"- {what}? {'cannot tell' if b['p'] is None else 'yes' if won else 'no'}.")
     out += ["", f"In plain words, did the live rules do better, by more than luck (P at or under {most:.2f}), than:", "",
             *said]
     left = ", ".join(f"{what} {fair[key]['left_out']}" for key, _q, what in OPPONENTS if fair[key]["left_out"])
