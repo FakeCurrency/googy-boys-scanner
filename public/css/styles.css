@@ -2141,6 +2141,9 @@ body { letter-spacing: -0.012em; }
 .row-cap-all { appearance: none; border: 1px solid var(--blue); background: transparent; color: var(--blue-ink);
   font: 700 12.5px/1 var(--sans); padding: 8px 14px; border-radius: 999px; cursor: pointer; }
 .row-cap-all:hover { background: var(--blue); color: #fff; }
+/* The deck's one muted line when a fuller grade tab stands in for the saved
+   one (finding #92, 2026-12-22): it explains the view, it is not a control. */
+.tab-note { font: 600 12px/1.45 var(--sans); color: var(--muted-2); padding: 0 4px; }
 /* ── Wave 6 #65: sprite icon fills ─────────────────────────────────────── */
 .row-expand svg { fill: none; stroke: currentColor; stroke-width: 2.2; }
 

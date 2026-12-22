@@ -328,12 +328,14 @@ suite("by market, three readings (the owner's \"20 more\" #7, 2 Nov)");
 
 /* The page with nav.js's shared loader: the card reads bot_rules.json
  * `evidence_by_market` through window.VivekBook.rules(), never a fetch. */
-function renderWithRules(rules) {
+function renderWithRules(rules, reports) {
   let html = null, fetches = 0;
   const el = { set innerHTML(v) { html = v; }, get innerHTML() { return html; } };
   const doc = { querySelector: (s) => (s === "#sys-backtest" ? el : null) };
+  const lo = reports && "lo" in reports ? reports.lo : REPORT();
+  const both = reports && "both" in reports ? reports.both : null;
   const fetchStub = (f) => { fetches++; return Promise.resolve({ ok: true, json: () => Promise.resolve(
-    f.includes("longonly") ? REPORT() : f.includes("edge_summary") ? EDGE : null) }); };
+    f.includes("longonly") ? lo : f.includes("edge_summary") ? EDGE : both) }); };
   const win = { VivekBook: { rules: () => Promise.resolve(rules) } };
   new Function("document", "fetch", "window", "Promise", "JSON", "Math", "String", "Number",
                "Object", "isFinite", "console", SRC)(doc, fetchStub, win, Promise, JSON, Math, String, Number,
@@ -371,6 +373,97 @@ test("no rules (or no block in them) means no card, and the reports still render
     assert.ok(!/By market, three readings/.test(html));
     assert.ok(/Long-only replay/.test(html));
   }
+});
+
+suite("no time stop in the replay, said in words (22 Dec 2026)");
+
+/* The card put the replay's +0.107R (ASX) and +0.261R (NASDAQ) beside the
+ * live -0.247R and -0.302R under one heading, "replay, avg R". That replay
+ * (the long-only walk-forward backtest) has no time stop, and 116 of the live
+ * book's 169 rules closes were the 28-day time stop: two exit rules, shown as
+ * if they were one. The figure is now labelled at the figure and in the
+ * card's caption, and each report's block says the same when the report
+ * itself lists the time stop as not simulated. */
+const NOT_SIM = ["one_per_company", "fill_rr (a break's R:R at the fill)", "time_stop", "daily_guard",
+  "weekly_guard", "earnings_buffer (no historical calendar)", "adv_gates (no historical ADV)"];
+const withExits = (list, over) => REPORT(Object.assign({ portfolio: { params: { not_simulated: list } } }, over || {}));
+const cardOf = (html) => html.slice(html.indexOf("By market, three readings"), html.indexOf("</table>") + 8);
+const EXITS = (live) => `<p class="bt-cov"><strong>Exits:</strong> no time stop in this replay, so it is not the ` +
+  `live exit rule: ${live}; here it runs until its stop or a target.</p>`;
+const LIVE_28 = "the live book closes a trade that has not reached TP1 after 28 days";
+const LIVE_ANY = "the live book closes a trade that stalls short of TP1 on its time stop";
+
+test("the card labels its replay column at the figure, and its caption says it is not the live exit rule", async () => {
+  const { html } = await renderWithRules({ evidence_by_market: EV, max_hold_days: 28 });
+  const card = cardOf(html);
+  assert.match(card, /<th>market<\/th><th>replay, no time stop, avg R<\/th><th>live rules closes, avg R<\/th>/,
+    "the column heading itself says no time stop, beside the live column");
+  assert.ok(!/<th>replay, avg R<\/th>/.test(html), "the bare heading is gone");
+  assert.ok(card.includes(`<strong>The replay has no time stop, so it is not the live exit rule:</strong> ` +
+    `${LIVE_28}, while the replay holds it until its stop or a target. `), card);
+  assert.ok(card.indexOf("not the live exit rule") < card.indexOf("<table"), "said before the numbers, not under them");
+  assert.ok(card.indexOf("not the live exit rule") > card.indexOf('<p class="bt-lead">'), "inside the card's own caption");
+  assert.match(card, /three witnesses, not one number\.<\/p>/, "the caption keeps its last line");
+  // the figures themselves are untouched: a label, never a recalculation
+  assert.match(card, /<td>ASX<\/td><td class="bt-neg">-0\.031R <span class="bt-note">n 128<\/span><\/td><td class="bt-neg">-0\.347R <span class="bt-note">n 40<\/span><\/td>/);
+});
+
+test("the live day count is the rules file's, never typed; without one the label stays and the count goes", async () => {
+  const other = cardOf((await renderWithRules({ evidence_by_market: EV, max_hold_days: 35 })).html);
+  assert.ok(other.includes("has not reached TP1 after 35 days") && !/28 days/.test(other),
+    "the count follows bot_rules.json max_hold_days");
+  for (const hold of [undefined, null, "28", NaN]) {
+    const card = cardOf((await renderWithRules({ evidence_by_market: EV, max_hold_days: hold })).html);
+    assert.match(card, /<th>replay, no time stop, avg R<\/th>/, `the label stays when the day count is ${hold}`);
+    assert.ok(card.includes(`not the live exit rule:</strong> ${LIVE_ANY}, while the replay holds it`),
+      `no day count is invented when it is ${hold}: ${card.slice(0, 700)}`);
+    assert.ok(!/undefined|NaN|after\s+days/.test(card), "and nothing leaks into the sentence");
+  }
+});
+
+test("a live book with its time stop OFF gets no label: the replay then matches it on this point", async () => {
+  const { html } = await renderWithRules({ evidence_by_market: EV, max_hold_days: 0 }, { lo: withExits(NOT_SIM) });
+  assert.match(html, /<th>market<\/th><th>replay, avg R<\/th>/, "the plain heading");
+  assert.ok(!/no time stop|not the live exit rule|Exits:/.test(html), "nothing claims a difference that is not there");
+  assert.match(html, /<td>ASX<\/td><td class="bt-neg">-0\.031R/, "the card still renders");
+});
+
+test("a report's block says no time stop only when the report itself lists it", async () => {
+  // no rules read on this page load: the fact is still the report's own
+  const bare = await render(withExits(NOT_SIM), null);
+  assert.ok(bare.includes(EXITS(LIVE_ANY)), bare.slice(0, 900));
+  const at = bare.indexOf("<strong>Exits:</strong>");
+  assert.ok(at > bare.indexOf("<strong>Sample:</strong>") && at < bare.indexOf("<table"),
+    "under the sample line, above the block's first table");
+  assert.ok(!/actually traded/.test(bare),
+    "and the long-only block no longer claims to match how the plays are actually traded");
+  // with the rules read: the live day count
+  const ruled = (await renderWithRules({ max_hold_days: 28 }, { lo: withExits(NOT_SIM) })).html;
+  assert.ok(ruled.includes(EXITS(LIVE_28)), "the day count comes off the rules file");
+  // the publisher annotates entries in brackets: still the time stop
+  assert.ok((await render(withExits(["time_stop (not replayed)"]), null)).includes("<strong>Exits:</strong>"));
+  // a report that models the time stop, says nothing about it, or is malformed: no claim
+  for (const [why, rep] of [
+    ["time stop not listed (modelled)", withExits(NOT_SIM.filter((x) => x !== "time_stop"))],
+    ["an empty list", withExits([])],
+    ["no portfolio block (an older report)", REPORT()],
+    ["a list that is not a list", withExits("time_stop")],
+    ["a near-miss name", withExits(["time_stopped_out_rows"])],
+  ]) {
+    assert.ok(!/Exits:|no time stop/.test(await render(rep, null)), `${why}: no line`);
+  }
+});
+
+test("the exits line is per report: one block can carry it and the other not", async () => {
+  const h = await render(withExits(NOT_SIM), withExits(["daily_guard"]));
+  const { lo, both } = blocksOf(h);
+  assert.ok(lo.includes(EXITS(LIVE_ANY)), "the long-only report lists it");
+  assert.ok(!/Exits:/.test(both), "the both-directions report does not, so its block stays silent");
+  const twice = await render(withExits(NOT_SIM), withExits(NOT_SIM));
+  assert.equal(twice.split("<strong>Exits:</strong>").length - 1, 2, "both list it: each block says it once");
+  // and the tables still add up under the new line (REFINE200 #184's reader)
+  const t = tablesOf(blocksOf(twice).lo);
+  assert.deepEqual(Object.keys(t), ["High conviction", "By timeframe", "By grade", "By entry trigger", "Overall"]);
 });
 
 run().then(() => {

@@ -69,6 +69,36 @@
       `This is a SLICE of each market, not the whole of it — the percentages above are the coverage.</p>`;
   }
 
+  /* NO TIME STOP (22 Dec 2026). The walk-forward replay behind these tables,
+   * and behind the by-market card's replay column, never closes a trade on
+   * the clock: a trade leaves at its stop, its trail or its last target
+   * (scanner/vivek_backtest.py), and each report says so itself by listing
+   * `time_stop` under portfolio.params.not_simulated. The live book closes a
+   * trade that has not reached TP1 after max_hold_days, and that one rule made
+   * 116 of its 169 rules closes by 22 Dec 2026. So a replay R is not what the
+   * live exit rule would have made, and the card showed +0.107R and +0.261R
+   * beside -0.247R and -0.302R live with nothing to say the two were not like
+   * for like. The page now says it in words wherever it shows a replay R.
+   * `hold` is bot_rules.json max_hold_days off the page's one rules read: a
+   * number of days; 0 = the live time stop is off, so there is nothing to
+   * say; null = not read (the label stays, without the day count). */
+  const holdOf = (rules) => (rules && num(rules.max_hold_days) != null ? rules.max_hold_days : null);
+  const liveTimeStop = (hold) => (hold > 0
+    ? `the live book closes a trade that has not reached TP1 after ${int(hold)} days`
+    : `the live book closes a trade that stalls short of TP1 on its time stop`);
+  const listsTimeStop = (d) => {
+    const ns = (((d || {}).portfolio || {}).params || {}).not_simulated;
+    return Array.isArray(ns) && ns.some((x) => /^time_stop\b/.test(String(x)));
+  };
+  // One line under a report's sample line, only when THAT report says its
+  // exits had no time stop: a report that models one, or does not say, gets
+  // no line.
+  function exitLine(d, hold) {
+    if (hold === 0 || !listsTimeStop(d)) return "";
+    return `<p class="bt-cov"><strong>Exits:</strong> no time stop in this replay, ` +
+      `so it is not the live exit rule: ${liveTimeStop(hold)}; here it runs until its stop or a target.</p>`;
+  }
+
   /* REFINE200 #184: one report, one population. The long-only report reads
    * the *_long cohorts (falling back to the unsuffixed ones, which in that
    * file ARE long-only); the both-directions report reads the unsuffixed,
@@ -80,7 +110,7 @@
   const pick = (res, key, longOnly) =>
     (longOnly ? (res[key + "_long"] || res[key]) : res[key]) || {};
 
-  function block(d, title, lead, longOnly) {
+  function block(d, title, lead, longOnly, hold) {
     const res = d.results || {};
     const conv = pick(res, "by_conviction", longOnly);
     const gen = d.generated_at ? String(d.generated_at).slice(0, 10) : "—";
@@ -88,6 +118,7 @@
     let html = `<h3 class="bt-h">${esc(title)} <span class="bt-when">run ${esc(gen)}</span></h3>`;
     html += `<p class="bt-lead">${lead}</p>`;
     html += coverageLine(d);
+    html += exitLine(d, hold);
 
     // The cohort the owner actually trades leads the panel. The rule that
     // produced it travels with the report (conviction_rule, since 2026-09-20):
@@ -148,7 +179,7 @@
     const lg = (x && x.long) || null;
     return lg && num(lg.mean) != null ? { n: lg.n, mean: lg.mean } : null;
   };
-  function marketCard(ev, edge) {
+  function marketCard(ev, edge, hold) {
     if (!ev || typeof ev !== "object") return "";
     const mkts = ["asx", "nasdaq", "crypto"].filter((m) => ev[m]);
     if (!mkts.length) return "";
@@ -156,13 +187,21 @@
       : `<td class="${rCls(money ? m.mean : m.avg_r)}">${money ? pctPts(m.mean) : r2(m.avg_r) + "R"}` +
         ` <span class="bt-note">n ${int(m.n)}</span></td>`;
     const bt0 = (ev[mkts[0]] || {}).backtest || {};
+    // The replay column is the long-only walk-forward backtest (scanner/run.py
+    // _evidence_by_market), which has no time stop: said in the column's own
+    // heading, at the figure, and in the lead (tests/test_system_card_labels.py
+    // holds the label to that source).
+    const noTs = hold !== 0;
     return `<h3 class="bt-h">By market, three readings <span class="bt-when">replay run ` +
       `${esc(String(bt0.generated_at || "—").slice(0, 10))}</span></h3>` +
       `<p class="bt-lead">Side by side so a market's story reads in one line: what the ` +
       `${esc(bt0.period || "")} replay of the bot's own entry rule made a trade, what the live ` +
       `paper book's rules closes made, and how A+ longs did against the market's index over 20 ` +
-      `sessions. Different samples and periods — read them as three witnesses, not one number.</p>` +
-      `<table class="sys-t bt-t bt-mkt"><tr><th>market</th><th>replay, avg R</th>` +
+      `sessions. ` +
+      (noTs ? `<strong>The replay has no time stop, so it is not the live exit rule:</strong> ` +
+        `${liveTimeStop(hold)}, while the replay holds it until its stop or a target. ` : "") +
+      `Different samples and periods — read them as three witnesses, not one number.</p>` +
+      `<table class="sys-t bt-t bt-mkt"><tr><th>market</th><th>replay${noTs ? ", no time stop" : ""}, avg R</th>` +
       `<th>live rules closes, avg R</th><th>A+ longs vs the index, 20 sessions</th></tr>` +
       mkts.map((m) => `<tr><td>${esc(m.toUpperCase())}</td>${cell(ev[m].backtest)}` +
         `${cell(ev[m].live)}${cell(indexOf(edge, m), true)}</tr>`).join("") + `</table>`;
@@ -241,7 +280,8 @@
     const isFailed = (x) => x === FAILED;
     const lo = isFailed(lo0) ? null : lo0, both = isFailed(both0) ? null : both0;
     const edge = isFailed(edge0) ? null : edge0;
-    const card = marketCard(rules && rules.evidence_by_market, edge);
+    const hold = holdOf(rules);
+    const card = marketCard(rules && rules.evidence_by_market, edge, hold);
     if (!lo && !both) {
       paint(card + (isFailed(lo0) || isFailed(both0)
         ? failedHTML("The backtest reports")
@@ -252,13 +292,13 @@
     let html = card;
     if (lo) {
       html += block(lo, "Long-only replay",
-        "The one that matches how these plays are actually traded: longs only, " +
-        "no shorts. Read this first.", true);
+        "The one that matches the direction these plays are traded in: longs only, " +
+        "no shorts. Read this first.", true, hold);
     }
     if (both) {
       html += block(both, "Both directions",
         "The canonical record, longs and shorts together. Kept because it is the " +
-        "full picture, not because it is the one being traded.", false);
+        "full picture, not because it is the one being traded.", false, hold);
     }
     if (isFailed(lo0) || isFailed(both0)) {
       html += failedHTML(isFailed(lo0) ? "The long-only report" : "The both-directions report");

@@ -243,15 +243,44 @@
     });
   }
 
-  // "1,732 of 1,928 downloaded" when the file says how much the night saw
-  // (REFINE200 #179); an older file only carries the universe size, which is
-  // NOT how many names were scanned, so it is named as what it is.
-  function coverageText(d) {
+  // COVERAGE, in counts and never as a percentage: the reading momentum.js
+  // coverage() already gives its page. The publisher (scanner/spec_run.py)
+  // writes `universe_size` = the WHOLE ASX list, not the sub-$0.50 names;
+  // `downloaded` = how many of them returned bars that night; and, from
+  // 2026-12-22, `cached` = how many more were screened off the bars an
+  // earlier run saved (the frame cache). The file of 22 Dec read "1,184 of
+  // 2,064 downloaded" beside a green dot: 880 names were never screened.
+  // `line` goes in the header as it always has (REFINE200 #179); `note` is
+  // one sentence, whenever the night's own download was short of the list;
+  // `partial` turns the dot amber with it, so a green dot never sits beside a
+  // short count, even on a night the saved bars filled every gap.
+  // The words say what the file says and no more. The names left over
+  // "returned no bars" that night (Momentum's verb): most are names Yahoo
+  // never answers for, but on a throttled night with nothing saved they are
+  // names that do trade. Saved bars are "saved", never "older": on a weekend
+  // run they can end on the same last bar as the night's download.
+  // The sentence is kept short (two lines on a phone with or without the
+  // saved-bars count) because the row it sits in is reserved at that height
+  // while the file loads. An older file carries the universe size alone,
+  // which is NOT how many names were scanned, so it is named as what it is
+  // and nothing is claimed about the rest.
+  function coverage(d) {
     const n = (v) => (typeof v === "number" && isFinite(v) ? v : null);
     const fmt = (v) => v.toLocaleString("en-AU");
     const got = n(d && d.downloaded), all = n(d && d.universe_size);
-    if (got != null && all != null) return `${fmt(got)} of ${fmt(all)} downloaded`;
-    return all != null ? `universe ${fmt(all)}` : "";
+    if (got == null) return { line: all != null ? `universe ${fmt(all)}` : "", note: "", partial: false };
+    if (all == null) return { line: `${fmt(got)} downloaded`, note: "", partial: false };
+    const line = `${fmt(got)} of ${fmt(all)} downloaded`;
+    if (got >= all) return { line, note: "", partial: false };   // the whole list downloaded
+    const kept = n(d.cached) > 0 ? d.cached : 0;   // absent before 2026-12-22
+    const missing = all - got - kept;
+    const saved = kept ? `, ${fmt(kept)} on saved bars` : "";
+    // missing <= 0 needs kept > 0 here, so the second sentence always names
+    // the saved bars that closed the gap.
+    const note = missing > 0
+      ? `This screen covers ${fmt(got + kept)} of ${fmt(all)} names${saved}; the other ${fmt(missing)} returned no bars.`
+      : `This screen covers all ${fmt(all)} names${saved}.`;
+    return { line, note, partial: true };
   }
 
   async function load() {
@@ -262,12 +291,26 @@
     const m = state.market;
     state.gen = (state.gen || 0) + 1;
     const gen = state.gen;
-    // D4: the status dot follows the load (sync / fresh / stale / failed).
+    // D4: the status dot follows the load (sync / fresh / partial / stale /
+    // failed).
     const setDot = (cls, title) => {
       const dot = typeof document !== "undefined" ? document.getElementById("sp-dot") : null;
       if (!dot) return;
       dot.className = "deck-dot " + cls;
       dot.title = title || "";
+    };
+    // The coverage sentence under the pills. While a file loads the row is
+    // kept, empty, at the height the sentence usually takes (phasemap.css
+    // .sp-cover.is-wait; specs.html starts it that way), so the toolbar and
+    // the list under the deck do not hop when it lands. After that it is
+    // there only when the loaded file's download was short: a switch or a
+    // failed load never leaves the last file's count on screen.
+    const setCover = (text, waiting) => {
+      const cover = $("#sp-cover");
+      if (!cover) return;
+      cover.textContent = text || "";
+      cover.className = "sp-cover" + (waiting ? " is-wait" : "");
+      cover.hidden = !text && !waiting;
     };
     if (state.ctrl) { try { state.ctrl.abort(); } catch (_) { /* already done */ } }
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
@@ -278,6 +321,7 @@
     state.confl = null;
     $("#sp-title").textContent = `SPECS · ${m.toUpperCase()} · loading…`;
     setDot("sync", "Loading the latest scan");
+    setCover("", true);
     renderPills();
     render();
     loadGrads();   // graduation strip rides beside the scan, never gates it
@@ -291,16 +335,21 @@
       state.loading = false;
       $("#sp-title").textContent =
         `SPECS · ${m.toUpperCase()} · ${state.data.results.length} setups`;
-      const cov = coverageText(state.data);
+      const cov = coverage(state.data);
       $("#sp-sub").innerHTML = PM.esc(
-        `${PM.fmtMelb(state.data.generated_at)} · ${cov ? cov + " · " : ""}` +
+        `${PM.fmtMelb(state.data.generated_at)} · ${cov.line ? cov.line + " · " : ""}` +
         `volume-spike breakouts · sub-$0.50 · the discovery lens`)
         + PM.staleBadgeHTML(state.data.generated_at);
       // D4 (audit 2026-12-02): the dot was never set, so a stale file showed
       // the default green "live" dot. Stale = the same rule as the badge.
+      // 22 Dec 2026: a current file whose download was short of the market
+      // is amber too (Momentum's rule), with the count in words under the
+      // pills.
       const isStale = !!PM.staleBadgeHTML(state.data.generated_at);
-      setDot(isStale ? "is-stale warn" : "is-fresh",
-        isStale ? "The last scan is older than expected" : "Scan is current");
+      setDot(isStale ? "is-stale warn" : (cov.partial ? "is-partial warn" : "is-fresh"),
+        isStale ? "The last scan is older than expected"
+          : (cov.partial ? "The scan is current, but its download did not cover the whole market" : "Scan is current"));
+      setCover(cov.note);
       state.confl = null;
       renderPills();
       PM.loadConfluence(m).then((c) => {
@@ -314,6 +363,7 @@
       state.data = null;
       state.loading = false;
       setDot("warn", "The scan could not be loaded");
+      setCover("");
       renderPills();
       $("#sp-title").textContent = `SPECS · ${state.market.toUpperCase()}`;
       // Same split as the other lens pages (2026-07-29): only a 404 means the

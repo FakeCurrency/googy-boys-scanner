@@ -13,6 +13,17 @@
    9  the room to the stop and to the next target, in R of the entry risk, and
       the Now price read from the row's own mark.
 
+   22 Dec 2026, in the "20 more" block at the foot:
+   #38   the cycle switch opens on the live cycle (a saved choice still wins),
+         and the record the tiles print (viewRecord: rules closes, hand closes
+         apart, rules closes plus open rows at booked + open R) is held to
+         scripts/decision_pack.py by a second shared file,
+         tests/fixtures/record_cases.json (tests/test_journal_record_mirror.py
+         re-derives it in Python); the open rows' cycle mix in the header.
+   #102  the sector fold's line counting NASDAQ fills with no earnings date
+         known.
+   What the tiles PRINT is pinned in test/journal_money.test.js.
+
    Every function is sliced out of public/js/journal.js -- re-typing them here
    would test a copy.
 
@@ -453,15 +464,41 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
   vm.runInContext(
     slice("const esc = (s) =>", ";\n") + "\n" + slice("const rfmt = (r) =>", ";\n") + "\n"
     + slice("/* PREREG-BEGIN */", "/* PREREG-END */") + "\n"
-    + "var MAX_OPEN = 60, CAPACITY = null, SECTOR_CAP = 6, LIVE_CYCLE = 'hc4-2', cycleView = 'all';\n"
+    + "var MAX_OPEN = 60, CAPACITY = null, SECTOR_CAP = 6, LIVE_CYCLE = 'hc4-2', cycleView = 'all', cycleSaved = '';\n"
+    // the switch's memory and its repaint, stubbed: a plain object for
+    // localStorage (throwing on demand, as a private window does) and a
+    // renderSide that only records it was asked
+    + "var CYC_KEY = 'gbs:jr-cycle', store = {}, storeThrows = false, paints = [];\n"
+    + "var localStorage = { setItem: (k, v) => { if (storeThrows) throw new Error('denied'); store[k] = String(v); },"
+    + " removeItem: (k) => { if (storeThrows) throw new Error('denied'); delete store[k]; } };\n"
+    + "function renderSide(side) { paints.push(side); }\n"
     + slice("const fmtDue = (iso) => {", "\n  };") + "\n"
     + slice("function capacityText(nOpen) {", "\n  }") + "\n"
     + slice("function sectorLoadHTML() {", "\n  }") + "\n"
     + slice("function d14Sub(t) {", "\n  }") + "\n"
     + slice("function cyclesIn(d) {", "\n  }") + "\n"
+    + slice("function cycleTags(d) {", "\n  }") + "\n"
     + slice("function cyclePick(d) {", "\n  }") + "\n"
     + slice("const inView = ", ";\n") + "\n"
-    + "this.J2 = { capacityText, sectorLoadHTML, d14Sub, cyclesIn, cyclePick, inView,"
+    + slice("function pickCycle(pick) {", "\n  }") + "\n"
+    // the record: decision_pack's mirrors, then the page's own reading of them
+    + slice("const MECHANICAL_EXITS =", ";\n") + "\n"
+    + slice("function pyRound(x, nd) {", "\n  }") + "\n"
+    + slice("const prR = ", ";\n") + "\n"
+    + slice("const prIsRules = ", ";\n") + "\n"
+    + slice("const openRowR = ", ";\n") + "\n"
+    + slice("function viewRecord(d) {", "\n  }") + "\n"
+    + slice("function openMix(open, tail) {", "\n  }") + "\n"
+    // the earnings line in the sector fold
+    + slice("const STOCK_TYPES = ", ";\n") + "\n"
+    + slice("const NONCRYPTO = ", ";\n") + "\n"
+    + slice("function isCryptoTrade(t) {", "\n  }") + "\n"
+    + slice("function marketOf(t) {", "\n  }") + "\n"
+    + slice("function earningsSeen(rows) {", "\n  }") + "\n"
+    + slice("function earningsLineHTML(open, closed) {", "\n  }") + "\n"
+    + "this.J2 = { capacityText, sectorLoadHTML, d14Sub, cyclesIn, cycleTags, cyclePick, inView, pickCycle,"
+    + " pyRound, viewRecord, openRowR, openMix, earningsSeen, earningsLineHTML,"
+    + " view: () => cycleView, saved: () => cycleSaved, store: () => ({ ...store }), paints: () => paints.slice(),"
     + " set: (k, v) => { eval(k + ' = v'); } };", cx);
   const J2 = cx.J2;
   const DUE = [["2026-11-11", 2], ["2026-11-12", 1], ["2026-11-16", 9], ["2026-11-18", 3], ["2026-11-19", 5], ["2026-11-25", 7]];
@@ -501,25 +538,236 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
       "past TP1 the cut never applies");
   });
 
-  test("the cycle switch lists the book's cycles oldest first and filters only when one is picked", () => {
-    const book = { closed: [{ cycle: "hc4-1", entry_date: "2026-09-22" }, { cycle: "w3-1", entry_date: "2026-08-02" }, { entry_date: "2026-07-01" }],
-                   open: [{ cycle: "hc4-2", entry_date: "2026-11-03" }] };
-    assert.deepEqual(JSON.parse(JSON.stringify(J2.cyclesIn(book))), ["w3-1", "hc4-1", "hc4-2"]);
-    const pick = J2.cyclePick(book);
-    assert.match(pick, /data-cyc="all" aria-pressed="true">All<\/button><button type="button" class="jr-cyc-b" data-cyc="w3-1"/);
-    assert.equal(J2.inView(book.closed).length, 3);
-    J2.set("cycleView", "hc4-1");
-    assert.equal(J2.inView(book.closed).length, 1);
-    J2.set("cycleView", "gone");
-    J2.cyclePick(book);
-    assert.equal(J2.inView(book.closed).length, 3, "a remembered cycle the book no longer has falls back to all");
-    assert.equal(J2.cyclePick({ closed: [{ cycle: "hc4-1" }], open: [] }), "", "one cycle: no switch");
+  // Finding #38 (22 Dec): with nothing saved the page opens on the LIVE cycle.
+  const BOOK = { closed: [{ cycle: "hc4-1", entry_date: "2026-09-22" }, { cycle: "w3-1", entry_date: "2026-08-02" }, { entry_date: "2026-07-01" }],
+                 open: [{ cycle: "hc4-2", entry_date: "2026-11-03" }] };
+  const pressed = (html) => (html.match(/data-cyc="([^"]*)" aria-pressed="true"/g) || []).map((m) => m.split('"')[1]);
+  const pills = (html) => (html.match(/aria-pressed="(?:true|false)">([^<]*)</g) || []).map((m) => m.replace(/^[^>]*>|<$/g, ""));
+  const fresh = (live, saved) => { J2.set("LIVE_CYCLE", live); J2.set("cycleSaved", saved || ""); J2.set("cycleView", "all"); };
+  // values built inside the vm realm carry its prototypes: compare plain copies
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+
+  test("with nothing saved the switch opens on the live cycle, and filters to it", () => {
+    fresh("hc4-2");
+    assert.deepEqual(plain(J2.cyclesIn(BOOK)), ["w3-1", "hc4-1", "hc4-2"]);
+    const pick = J2.cyclePick(BOOK);
+    assert.deepEqual(pills(pick), ["All", "w3-1", "hc4-1", "hc4-2 · live"], "oldest first, the live one named");
+    assert.deepEqual(pressed(pick), ["hc4-2"], "exactly one pill pressed: the live cycle");
+    assert.equal(J2.view(), "hc4-2");
+    assert.equal(J2.inView(BOOK.closed).length, 0);
+    assert.equal(J2.inView(BOOK.open).length, 1);
+  });
+
+  test("the live cycle has a pill, and is the default, before its first row", () => {
+    fresh("hc4-3");
+    assert.deepEqual(plain(J2.cycleTags(BOOK)), ["w3-1", "hc4-1", "hc4-2", "hc4-3"]);
+    assert.deepEqual(plain(J2.cyclesIn(BOOK)), ["w3-1", "hc4-1", "hc4-2"], "cyclesIn stays the book's own cycles");
+    const pick = J2.cyclePick(BOOK);
+    assert.deepEqual(pills(pick), ["All", "w3-1", "hc4-1", "hc4-2", "hc4-3 · live"]);
+    assert.deepEqual(pressed(pick), ["hc4-3"]);
+    assert.equal(J2.inView(BOOK.closed).length + J2.inView(BOOK.open).length, 0, "an empty view, said in words by recordEmpty");
+    // one cycle in the book and it is the live one: still a switch, All beside it
+    fresh("hc4-1");
+    assert.deepEqual(pills(J2.cyclePick({ closed: [{ cycle: "hc4-1" }], open: [] })), ["All", "hc4-1 · live"]);
+  });
+
+  test("a saved choice still wins: All, or a cycle the switch offers", () => {
+    fresh("hc4-3", "all");
+    assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["all"]);
+    assert.equal(J2.inView(BOOK.closed).length, 3, "All shows every row, the untagged ones too");
+    fresh("hc4-3", "hc4-1");
+    assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["hc4-1"]);
+    assert.equal(J2.inView(BOOK.closed).length, 1);
+  });
+
+  test("a saved cycle the switch no longer offers falls back to the live cycle, not to All", () => {
+    fresh("hc4-3", "gone");
+    assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["hc4-3"]);
+    assert.equal(J2.view(), "hc4-3");
+    assert.equal(J2.saved(), "gone", "the stored choice itself is left alone: only a tap rewrites it");
+  });
+
+  test("an empty book has no switch and nothing narrowed", () => {
+    fresh("hc4-3", "hc4-1");
+    assert.equal(J2.cyclePick({ closed: [], open: [] }), "");
+    assert.equal(J2.view(), "all");
+    assert.equal(J2.cyclePick({}), "", "a book with no lists at all");
+  });
+
+  test("a tap is remembered, except the live cycle: that clears the memory so the page follows the next cycle", () => {
+    fresh("hc4-3");
+    J2.set("store", {}); J2.set("paints", []);
+    J2.pickCycle("hc4-1");
+    assert.deepEqual(plain(J2.store()), { "gbs:jr-cycle": "hc4-1" });
+    assert.equal(J2.saved(), "hc4-1");
+    J2.pickCycle("all");
+    assert.deepEqual(plain(J2.store()), { "gbs:jr-cycle": "all" });
+    J2.pickCycle("hc4-3");
+    assert.deepEqual(plain(J2.store()), {}, "the live cycle is the default, so nothing is stored for it");
+    assert.equal(J2.saved(), "");
+    assert.deepEqual(plain(J2.paints()), ["bot", "bot", "bot"], "every tap repaints the bot side once");
+    // ... so when hc4-4 starts, a viewer who last tapped the live pill is on hc4-4
+    J2.set("LIVE_CYCLE", "hc4-4");
+    assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["hc4-4"]);
+    // storage refused (a private window): the tap still takes effect for this page
+    fresh("hc4-3");
+    J2.set("storeThrows", true);
+    J2.pickCycle("hc4-2");
+    assert.equal(J2.saved(), "hc4-2");
+    assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["hc4-2"]);
+    J2.set("storeThrows", false);
+  });
+
+  test("renderSide settles the switch before it narrows the rows, and the tiles and the curve read the rules closes alone", () => {
+    const body = slice("function renderSide(side) {", "\n  }");
+    const iPick = body.indexOf('const pickHTML = side === "bot" ? cyclePick(d0) : "";');
+    const iView = body.indexOf("closed: inView(d0.closed || [])");
+    assert.ok(iPick >= 0 && iView > iPick, "cyclePick must run before inView reads cycleView, or the first paint shows the last view");
+    assert.ok(body.includes("const rec = viewRecord(d);"), "the record must be worked out on the narrowed rows");
+    assert.ok(body.includes("const s = stats(rec.rules, d.open.length);"), "the tiles' drawdown and $ must read the rules closes");
+    assert.ok(/drawEquity\(pre \+ "-equity", series\(rec\.rules\),/.test(body), "the curve must read the same rules closes as the tiles");
+    assert.ok(body.includes("statCards(tiles, s, rec)") && body.includes("recordEmpty(cycleView, openMix(d0.open, false))"),
+      "an empty cycle is said in words, any other view gets the tiles");
+    assert.ok(body.includes("recordNote(rec, d0, cycleView)"), "the hand closes and the account value print under the tiles");
+    // and the boot reads the saved choice without assuming storage works
+    assert.ok(/let cycleSaved = "";\n  try \{ cycleSaved = localStorage\.getItem\(CYC_KEY\) \|\| ""; \} catch \(_\) \{/.test(SRC));
+    assert.ok(/if \(cyc\) \{ pickCycle\(cyc\.getAttribute\("data-cyc"\) \|\| "all"\); return; \}/.test(SRC), "the pills are not wired to pickCycle");
+  });
+
+  // ── finding #38: the record the tiles print is the decision pack's maths ──
+  // ONE file of shared cases. tests/test_journal_record_mirror.py re-derives
+  // every `expect` with scripts/decision_pack.py's own helpers; this runs the
+  // SHIPPED viewRecord (through the shipped inView) over the same cases.
+  suite("finding #38 · the record tiles == scripts/decision_pack.py (tests/fixtures/record_cases.json)");
+  const RECORD = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../tests/fixtures/record_cases.json"), "utf8"));
+  const r2 = (v) => J2.pyRound(v, 2), r3 = (v) => (v == null ? null : J2.pyRound(v, 3));
+  const seen = (c) => {
+    J2.set("cycleView", c.view);
+    return J2.viewRecord({ closed: J2.inView(c.closed), open: J2.inView(c.open) });
+  };
+
+  test("the shared file is wide enough to mean something", () => {
+    assert.ok(RECORD.cases.length >= 10, `${RECORD.cases.length} cases`);
+    assert.ok(RECORD.cases.some((c) => c.view !== "all") && RECORD.cases.some((c) => c.view === "all"));
+  });
+
+  for (const c of RECORD.cases) {
+    test(`record · ${c.name}`, () => {
+      const rec = seen(c), e = c.expect;
+      assert.deepEqual(
+        { n: rec.nRules, total: r2(rec.rulesR), avg: r3(rec.rulesAvg), wins: rec.wins,
+          win_pct: rec.nRules ? J2.pyRound(100 * rec.wins / rec.nRules, 0) : null },
+        e.rules, "the rules closes");
+      assert.deepEqual({ n: rec.nHand, total: r2(rec.handR), avg: r3(rec.handAvg) },
+        { n: e.hand.n, total: e.hand.total, avg: e.hand.avg }, "the hand closes, kept apart");
+      assert.equal(rec.nOpen, e.open, "the open rows in view");
+      assert.deepEqual({ n: rec.withOpenN, total: r2(rec.withOpenR), avg: r3(rec.withOpenAvg) },
+        { n: e.with_open.n, total: e.with_open.total, avg: e.with_open.avg }, "rules closes plus open rows at booked + open R");
+      assert.equal(rec.rules.length, rec.nRules, "the rows the curve draws are the rows the tiles count");
+    });
+  }
+
+  test("an open row is worth its booked R plus its open R; a non-number is nothing", () => {
+    assert.equal(J2.openRowR({ realized_r: 1.35, unreal_r: 0.4 }), 1.35 + 0.4);
+    assert.equal(J2.openRowR({ realized_r: 0.6, unreal_r: null }), 0.6);
+    assert.equal(J2.openRowR({ realized_r: "0.9", unreal_r: "1.5" }), 0, "a string is not a number, as isinstance says");
+    assert.equal(J2.openRowR({ realized_r: 0.2, unreal_r: NaN }), 0.2);
+    assert.equal(J2.openRowR({}), 0);
+  });
+
+  test("the hand closes never reach the rules figure, and a null row never throws", () => {
+    J2.set("cycleView", "all");
+    const rec = J2.viewRecord({ closed: [null, { exit_reason: "manual", realized_r: 9 }, { realized_r: 5 }, { exit_reason: "stop", realized_r: -1 }], open: [null] });
+    assert.deepEqual([rec.nRules, rec.rulesR, rec.nHand, rec.handR, rec.nOpen, rec.withOpenN, rec.withOpenR], [1, -1, 2, 14, 0, 1, -1]);
+    const none = J2.viewRecord(undefined);
+    assert.deepEqual([none.nRules, none.rulesAvg, none.nHand, none.handAvg, none.withOpenN, none.withOpenAvg], [0, null, 0, null, 0, null]);
+  });
+
+  // ── finding #38: the open rows' cycle mix in the header ──
+  suite("finding #38 · the open rows' cycle mix");
+  const rowsOf = (spec) => Object.entries(spec).flatMap(([tag, [n, day]]) =>
+    Array.from({ length: n }, () => (tag === "-" ? { entry_date: day } : { cycle: tag, entry_date: day })));
+
+  test("newest cycle first, and the live cycle is named even at none", () => {
+    J2.set("LIVE_CYCLE", "hc4-3");
+    const open = rowsOf({ "hc4-1": [10, "2026-10-01"], "hc4-2": [50, "2026-11-10"] });
+    assert.equal(J2.openMix(open), "50 hc4-2 · 10 hc4-1 · none hc4-3");
+    assert.equal(J2.openMix(open, false), "50 hc4-2 · 10 hc4-1", "the empty view's own sentence drops the tail it already said");
+  });
+
+  test("once the live cycle holds rows it leads and the 'none' goes", () => {
+    J2.set("LIVE_CYCLE", "hc4-3");
+    const open = rowsOf({ "hc4-2": [41, "2026-11-10"], "hc4-3": [7, "2026-12-23"], "hc4-1": [2, "2026-10-01"] });
+    assert.equal(J2.openMix(open), "7 hc4-3 · 41 hc4-2 · 2 hc4-1");
+  });
+
+  test("untagged rows are counted last, and a book with no cycle at all states no mix", () => {
+    J2.set("LIVE_CYCLE", "hc4-1");
+    assert.equal(J2.openMix(rowsOf({ "w3-1": [8, "2026-08-10"], "-": [16, "2026-07-01"] })), "8 w3-1 · 16 untagged · none hc4-1");
+    assert.equal(J2.openMix(rowsOf({ "-": [3, "2026-07-01"] })), "", "nothing to state: the headline keeps its old words");
+    assert.equal(J2.openMix([]), "");
+    assert.equal(J2.openMix(undefined), "");
+    assert.equal(J2.openMix([null, { cycle: "hc4-2", entry_date: "2026-11-10" }]), "1 hc4-2 · none hc4-1", "a null row is skipped");
+  });
+
+  // ── finding #102: the earnings date known at the fill ──
+  suite("finding #102 · NASDAQ fills with no earnings date known");
+  const nas = (earnings) => (earnings === undefined ? { market: "nasdaq" } : { market: "nasdaq", earnings });
+  const OK = nas({ next: "2027-01-28", lookup: "ok" }), NODATE = nas({ next: null, lookup: "ok" }), FAILED = nas({ next: null, lookup: "failed" });
+  const many = (row, n) => Array.from({ length: n }, () => ({ ...row }));
+
+  test("unknown = the lookup failed, or it answered with no date; rows with no stamp sit outside both counts", () => {
+    const open = [...many(OK, 23), ...many(NODATE, 6), ...many(FAILED, 2), ...many(nas(), 6),
+      { market: "asx", earnings: { next: null, lookup: "failed" } }, { market: "crypto" }];
+    assert.deepEqual(plain(J2.earningsSeen(open)), { stamped: 31, unstamped: 6, failed: 2, noDate: 6, unknown: 8 });
+    assert.deepEqual(plain(J2.earningsSeen([])), { stamped: 0, unstamped: 0, failed: 0, noDate: 0, unknown: 0 });
+    assert.deepEqual(plain(J2.earningsSeen(undefined)), { stamped: 0, unstamped: 0, failed: 0, noDate: 0, unknown: 0 });
+    // a failed lookup that still carries a date is unknown once, never twice
+    assert.deepEqual(plain(J2.earningsSeen([nas({ next: "2027-02-01", lookup: "failed" })])),
+      { stamped: 1, unstamped: 0, failed: 1, noDate: 0, unknown: 1 });
+    // a stamp that is not an object is no stamp
+    assert.equal(J2.earningsSeen([nas("ok"), nas(null)]).stamped, 0);
+  });
+
+  test("the line: open positions first, then every stamped fill, the two causes named", () => {
+    const open = [...many(OK, 23), ...many(NODATE, 6), ...many(FAILED, 2), ...many(nas(), 6), { market: "asx" }];
+    const closed = [...many(OK, 7), ...many(NODATE, 10), ...many(nas(), 40), { market: "asx" }];
+    const html = J2.earningsLineHTML(open, closed);
+    assert.equal(html, `<div class="jr-sec-line jr-earn-line"><b>NASDAQ</b> earnings date unknown at the fill on ` +
+      `8 of 31 open positions, 18 of 48 stamped fills in all (lookup failed 2, no date listed 16). ` +
+      `The earnings buffer had nothing to check on those. 6 older open positions carry no stamp.</div>`);
+  });
+
+  test("the line shrinks to what is true: no cause list at zero, no stamp note at none, nothing before the first stamp", () => {
+    assert.equal(J2.earningsLineHTML(many(OK, 4), []), `<div class="jr-sec-line jr-earn-line"><b>NASDAQ</b> earnings date unknown at the fill on ` +
+      `0 of 4 open positions, 0 of 4 stamped fills in all.</div>`, "nothing unknown: no sentence about 'those'");
+    assert.match(J2.earningsLineHTML([...many(FAILED, 1), ...many(nas(), 1)], undefined),
+      /on 1 of 1 open position, 1 of 1 stamped fill in all \(lookup failed 1\)\. The earnings buffer had nothing to check on those\. 1 older open position carries no stamp\.<\/div>$/);
+    assert.equal(J2.earningsLineHTML(many(nas(), 9), many(nas(), 3)), "", "no fill stamped yet: no line");
+    assert.equal(J2.earningsLineHTML([{ market: "asx" }, { market: "crypto" }], []), "", "no NASDAQ row: no line");
+    assert.equal(J2.earningsLineHTML(undefined, undefined), "");
+    // closed fills stamped, none open: no "0 of 0", the total alone
+    assert.match(J2.earningsLineHTML([], many(NODATE, 2)), /at the fill on 2 of 2 stamped fills in all \(no date listed 2\)\. The earnings buffer had nothing to check on those\.<\/div>$/);
+  });
+
+  test("the line rides in the sector fold that already exists: no new box, no badge", () => {
+    const body = slice("function paintCapacity(open) {", "\n  }");
+    assert.ok(body.includes('fold.querySelector(".jr-sec-body").innerHTML = html + earningsLineHTML(open, (state.bot || {}).closed);'),
+      "the earnings line is no longer painted into the sector fold's body");
+    const line = slice("function earningsLineHTML(open, closed) {", "\n  }");
+    assert.ok(!/badge|chip|pill|⚠|warn/i.test(line), "finding #89: a muted line, never another badge");
+    assert.ok(/class="jr-sec-line jr-earn-line"/.test(line));
   });
 
   test("the four displays are inert: no call, no fetch, no storage beyond the switch's own memory", () => {
     const body = slice("function capacityText(nOpen) {", "\n  }") + slice("function sectorLoadHTML() {", "\n  }")
-      + slice("function paintCapacity(open) {", "\n  }") + slice("function d14Sub(t) {", "\n  }");
-    assert.ok(!/fetch\(|\/api\/|localStorage|<button|onclick/.test(body), body.slice(0, 200));
+      + slice("function paintCapacity(open) {", "\n  }") + slice("function d14Sub(t) {", "\n  }")
+      // 22 Dec: the earnings line, the record tiles and their notes, the cycle mix
+      + slice("function earningsSeen(rows) {", "\n  }") + slice("function earningsLineHTML(open, closed) {", "\n  }")
+      + slice("function statCards(host, s, rec) {", "\n  }") + slice("function recordNote(rec, book, view) {", "\n  }")
+      + slice("function recordEmpty(view, mix) {", "\n  }") + slice("function viewRecord(d) {", "\n  }")
+      + slice("function openMix(open, tail) {", "\n  }");
+    assert.ok(!/fetch\(|\/api\/|localStorage|<button|<a |<input|<select|onclick|data-cyc/.test(body), body.slice(0, 200));
   });
 }
 

@@ -58,6 +58,20 @@
 @media (max-width: 680px) {
   .jr-symlink { position: relative; }
   .jr-symlink::before { content: ""; position: absolute; top: -11px; bottom: -16px; left: -12px; right: -8px; }
+  /* A closed-trade card sets its ticker on a 15px line, 3px shorter than the
+     open row's, which left this hit area at 43px (measured 22 Dec, finding
+     #96). Three more pixels, split above and below. The CLOSED list only: an
+     open card has 10px above its ticker, so the same edges there reached
+     3.5px into the card above (the open table is .jr-cardable too). */
+  .jr-closed-wrap .jr-symlink::before { top: -13px; bottom: -17px; }
+}
+/* A touch screen too wide for the cards (a phone on its side, a tablet) gets
+   the tables back, their rows 33-40px apart, and the link's own box was the
+   whole target: 20x21px. There it takes its row's full height. Not 44px: that
+   would reach into the rows above and below, and the wrong chart would open. */
+@media (min-width: 681px) and (pointer: coarse) {
+  .jr-symlink { position: relative; }
+  .jr-symlink::before { content: ""; position: absolute; top: -9px; bottom: -9px; left: -8px; right: -4px; }
 }
 .jr-stamp { font: 600 11px/1.3 var(--mono); color: var(--muted); white-space: nowrap; }
 /* The Opened cell's age after its stamp ("Sep 29 01:58 PM · 21d"); the two are
@@ -535,13 +549,34 @@ details.jr-fold.jr-fold-quiet > summary {
 /* The headline is on screen from first paint with a "—" placeholder and grew
    from 56px to ~160px when the book landed, shoving the whole page down (the
    larger half of the phone's ~0.99 CLS). Reserve the filled height — re-measured
-   without the "🤖 Claude" chip (UI100 #57): 112px / 87px filled, was 162 / 137. */
-@media (max-width: 420px) { .jr-pnl { min-height: 112px; align-content: flex-start; } }
+   without the "🤖 Claude" chip (UI100 #57): 112px / 87px filled, was 162 / 137.
+   22 Dec: the sub-line now names the open rows' cycle mix (finding #38), about
+   430px of text set on one line, so it wraps at many more widths than the two
+   reserves covered: the page jumped 42px on a 430px phone (25px before the
+   mix) and 31px on a 768px tablet (nothing before). Re-measured from
+   320 to 1440px on that day's line ("60 open positions (50 hc4-2 · 10 hc4-1 ·
+   none hc4-3) · US$ · marked 12m ago"); each band reserves its filled height:
+     up to 500px   label / total / sub on two lines     128.6px -> 129
+     501-600px     label + total, sub on one line        86.8px -> 87
+     601-1023px    the same two rows at the PC padding  100.8px -> 101
+     1024px up     one row, 70px: the placeholder's own height
+   A longer line (a stale-close or shut-day note) can still add a row. */
+@media (max-width: 500px) { .jr-pnl { min-height: 129px; align-content: flex-start; } }
 /* At this width a filled hero is three lines — label, total, sub — while the
    "—" placeholder fit all three on one, so they jumped when the book landed
-   (UI100 review, 2026-10-20). Each takes its own line from the first paint. */
-@media (max-width: 420px) { .jr-pnl-label, .jr-pnl-sub { flex-basis: 100%; } }
-@media (min-width: 421px) and (max-width: 680px) { .jr-pnl { min-height: 87px; align-content: flex-start; } }
+   (UI100 review, 2026-10-20). Each takes its own line from the first paint.
+   Up to 500px since 22 Dec: the label and the total stop sharing a line near
+   450-470px (it depends on the total's digits) and the sub-line needs two
+   lines up to 487px, so one layout holds for the whole band. */
+@media (max-width: 500px) { .jr-pnl-label, .jr-pnl-sub { flex-basis: 100%; } }
+@media (min-width: 501px) and (max-width: 600px) { .jr-pnl { min-height: 87px; align-content: flex-start; } }
+/* From 601px the sub-line fits beside the total only near 950-1010px (again
+   the total's digits decide), so up to 1023px it takes the second row from
+   the first paint and the reserve is that row's height. */
+@media (min-width: 601px) and (max-width: 1023px) {
+  .jr-pnl { min-height: 101px; align-content: flex-start; }
+  .jr-pnl-sub { flex-basis: 100%; }
+}
 @media (max-width: 600px) {
   .jr-pnl { padding: 14px 16px; }
   .jr-pnl-total { font-size: 28px; }
@@ -947,12 +982,34 @@ details.jr-sectors[hidden] { display: none; }
 .jr-sec-line { font: 500 12px/1.6 var(--sans); color: var(--muted-2); }
 .jr-sec-line b { color: var(--text-2); margin-right: 4px; }
 .jr-sec-full { color: var(--red-ink); font-weight: 700; }
+/* Finding #102: the earnings-date line rides at the foot of the sector fold,
+   set apart from the per-market sector lines by a little air. */
+.jr-earn-line { margin-top: 6px; font-variant-numeric: tabular-nums lining-nums; }
 .jr-cyc { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
 .jr-cyc-b {
   font: 600 11.5px/1 var(--sans); color: var(--muted-2); background: transparent;
   border: 1px solid var(--border); border-radius: 999px; padding: 5px 10px; cursor: pointer;
 }
 .jr-cyc-b.is-on { color: var(--text); background: var(--fill); border-color: var(--border-2); }
+/* The record tiles (finding #38, 22 Dec): the rules' closes of the cycle the
+   switch shows. .stat-note is a tile's second line (what the figure is over,
+   or its $ twin). .jr-rec-note under the tiles carries what they leave out:
+   the hand closes and the whole book's account value. .jr-rec-empty stands in
+   for the tiles while a new cycle has no row. Muted text, no control. The
+   font shorthand resets the digits, so each sets tabular figures again. */
+.stat-note {
+  display: block; margin-top: 5px; font: 500 11px/1.3 var(--sans); letter-spacing: 0;
+  color: var(--muted); font-variant-numeric: tabular-nums lining-nums;
+}
+.stat-sub { font-variant-numeric: tabular-nums lining-nums; }
+.jr-rec-note { margin: -2px 0 12px; }
+.jr-rec-line { font: 500 12px/1.6 var(--sans); color: var(--muted-2); font-variant-numeric: tabular-nums lining-nums; }
+.jr-rec-line b { color: var(--text-2); font-weight: 700; }
+.stats > .jr-rec-empty {
+  grid-column: 1 / -1; padding: 12px 14px; border-radius: var(--radius-md); background: var(--panel);
+  font: 500 13px/1.5 var(--sans); color: var(--muted-2); font-variant-numeric: tabular-nums lining-nums;
+}
+.jr-rec-empty b { color: var(--text); font-weight: 700; }
 .jr-d14 { display: block; }
 .jr-d14-cut { color: var(--text-2); }
 @media (max-width: 680px) { .jr-d14 { display: inline; margin-left: 4px; } }

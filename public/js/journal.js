@@ -584,18 +584,61 @@
     return pts;
   }
 
-  function statCards(host, s) {
+  // THE RECORD TILES (finding #38, 22 Dec): the RULES' closes of the view the
+  // cycle switch has in force, never pooled with the hand closes (recordNote
+  // prints those on their own line underneath). `s` is stats() over those
+  // rules closes, `rec` the same view through viewRecord (decision_pack's
+  // maths). Beside the rules' R a trade sits the same figure with every open
+  // row added at its mark: closes alone leave the runners out. An empty set
+  // reads as a dash, never a fake +0.00R. Inert: text only.
+  function statCards(host, s, rec) {
     const cell = (label, val, cls) =>
       `<div class="stat-card"><div class="stat-label">${label}</div><div class="stat-value ${cls || ""}">${val}</div></div>`;
-    const equity = startCapital() + s.totalD;         // realised account value
+    const note = (t) => `<span class="stat-note">${t}</span>`;
+    // The pack's own three decimals, for checking a tile against its printout.
+    const r3 = (v) => `${pyRound(v, 3) >= 0 ? "+" : ""}${pyRound(v, 3).toFixed(3)}R`;
+    const any = rec.nRules > 0, anyOpen = rec.nOpen > 0;
+    // The exits are read off the list in force (config's, once the rules file
+    // has landed), never typed again here.
+    const ruleTip = `The average R of the closes the rules made (${esc(MECHANICAL_EXITS.join(", "))}) in this view. Hand closes are not in it.` +
+      (any ? ` ${rfmt(rec.rulesR)} over ${rec.nRules} = ${r3(rec.rulesAvg)} a trade.` : "");
+    const openTip = "The rules closes at their realised R plus every open row at its booked + open R (the last scan's marks), averaged over both, as the decision pack values an open row. Marks are not results." +
+      (rec.withOpenN ? ` ${rfmt(rec.withOpenR)} over ${rec.withOpenN} (${rec.nRules} closes + ${rec.nOpen} open) = ${r3(rec.withOpenAvg)} a trade.` : "");
     host.innerHTML =
-      cell("Account value", `${money0(equity)}<span class="stat-sub"> from ${money0(startCapital())}</span>`, pcls(s.totalD)) +
-      cell("Total $", dfmt(s.totalD), pcls(s.totalD)) +
-      cell("Total R", rfmt(s.totalR), rcls(s.totalR)) +
-      cell("Win rate", s.win == null ? "—" : s.win.toFixed(0) + "%", "") +
-      cell("Trades", `${s.n}<span class="stat-sub"> closed · ${s.open} open</span>`, "") +
-      cell(`<span title="Peak-to-trough of cumulative realised R, walked in exit order. In R, not dollars: position size changed across the book's sizing eras, so a $ drawdown would not be like-for-like.">Max drawdown (R)</span>`,
-        rfmt(s.maxDDR), s.maxDDR < 0 ? "r-neg" : "");
+      cell("Rules closes", `${rec.nRules}<span class="stat-sub">${any ? "" : " yet"} · ${rec.nOpen} open</span>`, "") +
+      cell(`<span title="${ruleTip}">R a trade</span>`, any ? rfmt(rec.rulesAvg) : "—", any ? rcls(rec.rulesAvg) : "") +
+      cell(`<span title="${openTip}">With open rows</span>`,
+        rec.withOpenN ? rfmt(rec.withOpenAvg) + note(anyOpen ? `at their marks, over ${rec.withOpenN}` : "no open rows left") : "—",
+        rec.withOpenN ? rcls(rec.withOpenAvg) : "") +
+      cell("Total R", any ? rfmt(rec.rulesR) + note(dfmt(s.totalD)) : "—", any ? rcls(rec.rulesR) : "") +
+      cell("Win rate", any ? `${pyRound(100 * rec.wins / rec.nRules, 0)}%` + note(`${rec.wins} of ${rec.nRules}`) : "—", "") +
+      cell(`<span title="Peak-to-trough of the rules closes' cumulative realised R, walked in exit order. In R, not dollars: position size changed across the book's sizing eras, so a $ drawdown would not be like-for-like.">Max drawdown (R)</span>`,
+        any ? rfmt(s.maxDDR) : "—", any && s.maxDDR < 0 ? "r-neg" : "");
+  }
+  // Under the tiles: what they leave out. The hand closes of the view, kept
+  // apart, and the account value, which is the WHOLE book whatever the switch
+  // shows (start capital plus every realised close, rules and by hand). The
+  // hand closes carry their $ so that, with every cycle in view, the curve's
+  // closing $ plus this line's $ is the account value's change.
+  function recordNote(rec, book, view) {
+    const where = view === "all" ? "" : ` in ${esc(view)}`;
+    const hand = !(rec.nRules + rec.nHand + rec.nOpen) ? ""      // an empty view: recordEmpty has said it
+      : rec.nHand
+        ? `<div class="jr-rec-line">By hand${where}: <b>${rec.nHand}</b> close${rec.nHand === 1 ? "" : "s"} · ` +
+          `<b>${rfmt(rec.handR)}</b> (${dfmt(stats(rec.hand, 0).totalD)}) · ${rfmt(rec.handAvg)} a trade, ` +
+          `kept apart from the tiles and the curve.</div>`
+        : `<div class="jr-rec-line">By hand${where}: none.</div>`;
+    const all = stats(((book && book.closed) || []).filter(Boolean), 0);
+    return hand + `<div class="jr-rec-line">Account value <b>${money0(startCapital() + all.totalD)}</b> from ` +
+      `${money0(startCapital())}: every close in the book, rules and by hand.</div>`;
+  }
+  // A cycle with no row yet says so in words in place of six dashes, names
+  // what the open rows are instead (`mix` = openMix without its "none" tail)
+  // and where the other records are. Words only: the switch is the control.
+  function recordEmpty(view, mix) {
+    return `<div class="jr-rec-empty"><b>${esc(view)}</b> · 0 closes yet, 0 open.` +
+      (mix ? ` The open rows are ${esc(mix)}.` : "") +
+      ` Each earlier cycle, and All, is on the switch above.</div>`;
   }
 
   // Dual-line equity chart: cumulative $ (filled) + cumulative R (line), each
@@ -604,7 +647,7 @@
     const el = $("#" + elId);
     if (!el) return;
     if (!pts || pts.length < 2) {
-      el.innerHTML = `<div class="jr-empty">No closed trades yet${label ? ` for ${label}` : ""} — the curve appears here.</div>`;
+      el.innerHTML = `<div class="jr-empty">No rules closes yet${label ? ` in ${esc(label)}` : ""} — the curve appears here.</div>`;
       return;
     }
     const w = 1000, h = 120, pad = 8;
@@ -640,7 +683,9 @@
   }
 
   // ── CUMULATIVE R · RULES vs BY HAND (owner item 7, 2026-11-02) ───────────
-  // The curve above pools every close. This one splits them the way the
+  // The curve above draws the rules' closes of the view the cycle switch
+  // shows (finding #38, 22 Dec; it pooled every close before). This one is
+  // the WHOLE book whatever the switch shows, split the way the
   // decider line under "Closed trades" does (MECHANICAL_EXITS = the rules;
   // anything else, an absent reason included, is a hand close) and draws each
   // as its own cumulative-R step line on ONE R axis, by exit date, with a
@@ -1129,6 +1174,17 @@
   function paintCapacity(open) {
     const sec = $("#sec-open");
     if (!sec) return;
+    // Both displays are facts about the OPEN BOOK, so like the table above
+    // (paintOpen) they wait for it (review, 22 Dec). init's first paint runs
+    // on the rules alone with an empty list: on every load, until the rows
+    // landed, the line read "60 of 60 slots free." over a full book, and the
+    // fold painted under "Loading…" was then shoved off the screen by the
+    // rows (most of the page's load shift on the live book). A first load
+    // that FAILED knows no count either: the line printed the same sentence
+    // above paintLoadFailure's "any zero figures are not real". A failed
+    // refresh keeps the last good book (TOP100 #29), and with it both.
+    const failed = !!botLoadErr && !open.length && !((state.bot || {}).closed || []).length;
+    const known = (botTried || open.length > 0) && !failed;
     let line = $("#bot-capacity");
     if (!line) {
       line = document.createElement("div");
@@ -1136,11 +1192,14 @@
       const title = sec.querySelector(".jr-section-title");
       if (title) title.after(line); else sec.prepend(line);
     }
-    const txt = capacityText(open.length);
+    // While the book is still on its way the line holds its place with a
+    // blank (journal.html ships it that way), so the sentence that lands
+    // moves nothing when it fits one line.
+    const txt = known ? capacityText(open.length) : botTried ? "" : "\u00a0";
     line.textContent = txt;
     line.hidden = !txt;
     let fold = $("#bot-sectors");
-    const { html, full } = sectorLoadHTML();
+    const { html, full } = known ? sectorLoadHTML() : { html: "", full: 0 };
     if (!html) { if (fold) fold.hidden = true; return; }
     if (!fold) {
       fold = document.createElement("details");
@@ -1152,7 +1211,34 @@
     fold.hidden = false;
     fold.querySelector("summary").textContent =
       `Sector load (GICS, ${SECTOR_CAP} per sector per market)` + (full ? ` · ${full} full` : "");
-    fold.querySelector(".jr-sec-body").innerHTML = html;
+    fold.querySelector(".jr-sec-body").innerHTML = html + earningsLineHTML(open, (state.bot || {}).closed);
+  }
+  // Finding #102 (22 Dec): the NASDAQ earnings buffer can only act on a date
+  // it knows. One muted line in the sector fold (a fact about the fills, never
+  // a badge: finding #89) counts the fills that had none, read off the
+  // report-only `earnings` stamp (NEXT100 #2): the lookup failed, or it
+  // answered with no `next` date. "No date" can simply mean the next report
+  // was not scheduled yet, so this is the share the buffer had nothing to
+  // check on, not the share inside it. Rows filled before the stamp existed
+  // are left out of both counts and said so.
+  function earningsSeen(rows) {
+    const nas = (rows || []).filter((t) => t && marketOf(t) === "nasdaq");
+    const stamped = nas.filter((t) => t.earnings && typeof t.earnings === "object");
+    const failed = stamped.filter((t) => t.earnings.lookup === "failed").length;
+    const noDate = stamped.filter((t) => t.earnings.lookup !== "failed" && !t.earnings.next).length;
+    return { stamped: stamped.length, unstamped: nas.length - stamped.length, failed, noDate, unknown: failed + noDate };
+  }
+  function earningsLineHTML(open, closed) {
+    const o = earningsSeen(open), all = earningsSeen([...(open || []), ...(closed || [])]);
+    if (!all.stamped) return "";
+    const how = [all.failed ? `lookup failed ${all.failed}` : "", all.noDate ? `no date listed ${all.noDate}` : ""]
+      .filter(Boolean).join(", ");
+    return `<div class="jr-sec-line jr-earn-line"><b>NASDAQ</b> earnings date unknown at the fill on ` +
+      (o.stamped ? `${o.unknown} of ${o.stamped} open position${o.stamped === 1 ? "" : "s"}, ` : "") +
+      `${all.unknown} of ${all.stamped} stamped fill${all.stamped === 1 ? "" : "s"} in all` +
+      (how ? ` (${how})` : "") + `.` + (all.unknown ? ` The earnings buffer had nothing to check on those.` : "") +
+      (o.unstamped ? ` ${o.unstamped} older open position${o.unstamped === 1 ? " carries" : "s carry"} no stamp.` : "") +
+      `</div>`;
   }
 
   function paintOpen(side) {
@@ -1336,6 +1422,12 @@
   // reader is about to look at, immediately above it. Splitting the equity
   // curve itself is a bigger call and is the owner's.
   //
+  // 22 Dec 2026 (finding #38, phase 1 of that day's plan): the record tiles
+  // and the equity curve now read the RULES' closes alone (viewRecord,
+  // statCards) and the hand closes print on their own line under the tiles.
+  // This line still states the composition of the closed list beneath it,
+  // which shows every close; the Performance fold still pools both.
+  //
   // The list is config VIVEK_BOT_RULES_EXITS (NEXT100 #9), published as
   // bot_rules.json rules_exits: loadBotRules adopts it IN PLACE, so every
   // reader below follows config. This literal is the offline FALLBACK only,
@@ -1366,8 +1458,8 @@
     return `<div class="jr-decider">` +
       `<span class="jr-dec-bot">🤖 rules closed <b>${s.bot}</b> · <b>${fmt(s.botR)}</b></span>` +
       `<span class="jr-dec-own">✋ you closed <b>${s.own}</b> · <b>${fmt(s.ownR)}</b></span>` +
-      `<span title="Every stat, curve and drawdown on this page pools both. They are different questions.">` +
-      `the stats below pool both</span></div>` + exitMechHTML(list) + tfLineHTML(list);
+      `<span title="The tiles and the equity curve above read the rules' closes only (22 Dec); this list shows every close. The Performance fold (week review, R distribution, exit quality) pools both. They are different questions.">` +
+      `the tiles and curve above: rules closes only</span></div>` + exitMechHTML(list) + tfLineHTML(list);
   }
 
   // EXIT MECHANISM SHAPE (2026-08-20). deciderSplit answers WHO closed; this
@@ -1477,7 +1569,9 @@
 
   const CLOSED_PREVIEW = 10;
   function closedRows(list, side) {
-    if (!list.length) return `<div class="jr-empty">No closed trades yet.</div>`;
+    // Under one cycle's view an empty list names the cycle: the book's other
+    // closes are a tap away on the switch, not gone.
+    if (!list.length) return `<div class="jr-empty">No closed trades yet${cycleView === "all" ? "" : ` in ${esc(cycleView)}`}.</div>`;
     const head = `<tr><th>Symbol</th><th>Gr</th><th class="num">R</th><th class="num">$</th>
       <th class="num">Opened</th><th class="num">Closed</th><th>Reason</th></tr>`;
     const sorted = list.slice().sort((a, b) => (exitMs(b) || 0) - (exitMs(a) || 0));
@@ -1788,7 +1882,7 @@
       : "";
 
     return `<div class="jr-w3" id="bot-w3">` +
-      `<div class="jr-w3-hd" title="Pre-registered live cycle w3-1 (owner-signed 2026-08-02): rules frozen, readout at ${W3_TARGET} gated closes against the pre-registered band. It ended ${W3_ENDED} when the bot moved to the four-cell rules; its still-open rows keep the tag and keep closing. Every stat on this page still pools pre-cycle history — this strip tracks the experiment only.">` +
+      `<div class="jr-w3-hd" title="Pre-registered live cycle w3-1 (owner-signed 2026-08-02): rules frozen, readout at ${W3_TARGET} gated closes against the pre-registered band. It ended ${W3_ENDED} when the bot moved to the four-cell rules; its still-open rows keep the tag and keep closing. This strip tracks the experiment only; the tiles below read whichever cycle the switch shows, and All takes in the pre-cycle history.">` +
         `🔬 w3-1 · <span class="jr-w3-ended">ended ${W3_ENDED} · ${esc(LIVE_CYCLE)} is current</span> · ` +
         `<b>${openN}</b> ${ro ? "still open" : "gated open"} · ${count}${split}</div>` +
       readout + flag + list +
@@ -2218,14 +2312,21 @@
       `</details>`;
   }
 
-  // THE CYCLE SWITCH (the owner's "20 more" #15, 2 Nov): the stats, the
-  // equity curve and the closed trades for one cycle or for all of them, so
-  // a new cycle's record is not read through the old one's. The cycle lines,
-  // checkpoints and the rules-vs-hand chart above stay whole. The choice is a
-  // per-viewer convenience (localStorage, try/catch); "all" is the default.
+  // THE CYCLE SWITCH (the owner's "20 more" #15, 2 Nov): the record tiles,
+  // the equity curve and the closed trades for one cycle or for all of them,
+  // so a new cycle's record is not read through the old one's. The cycle
+  // lines, checkpoints and the rules-vs-hand chart above stay whole.
+  // Finding #38 (22 Dec): with nothing saved the page opens on the LIVE cycle
+  // (bot_rules.json cycle_tag), which has a pill before its first fill; "All"
+  // stays one tap away. The choice is a per-viewer convenience (localStorage,
+  // try/catch) and a saved one wins while the switch still offers it.
+  // cycleSaved is what this viewer picked ("" = nothing); cycleView is the
+  // view in force, resolved by cyclePick on every paint because the live
+  // cycle arrives with the rules file and the book's cycles with the book.
   const CYC_KEY = "gbs:jr-cycle";
+  let cycleSaved = "";
+  try { cycleSaved = localStorage.getItem(CYC_KEY) || ""; } catch (_) { /* private window */ }
   let cycleView = "all";
-  try { cycleView = localStorage.getItem(CYC_KEY) || "all"; } catch (_) { /* private window */ }
   function cyclesIn(d) {
     const first = {};
     for (const r of [...(d.closed || []), ...(d.open || [])]) {
@@ -2235,19 +2336,78 @@
     }
     return Object.keys(first).sort((a, b) => (first[a] < first[b] ? -1 : 1));
   }
-  function cyclePick(d) {
+  // The pills: the book's cycles oldest first, then the live cycle when no
+  // row carries it yet.
+  function cycleTags(d) {
     const tags = cyclesIn(d);
-    if (!tags.includes(cycleView)) cycleView = "all";
+    if (LIVE_CYCLE && !tags.includes(LIVE_CYCLE)) tags.push(LIVE_CYCLE);
+    return tags;
+  }
+  function cyclePick(d) {
+    const tags = cycleTags(d);
+    // An empty book has nothing to narrow: no switch, every row in view.
+    if (!((d.closed || []).length + (d.open || []).length)) { cycleView = "all"; return ""; }
+    cycleView = cycleSaved === "all" || tags.includes(cycleSaved) ? cycleSaved : LIVE_CYCLE;
     const btn = (v, label) => `<button type="button" class="jr-cyc-b${cycleView === v ? " is-on" : ""}" ` +
       `data-cyc="${esc(v)}" aria-pressed="${cycleView === v}">${esc(label)}</button>`;
-    return tags.length < 2 ? "" : `<span class="jr-cyc" role="group" aria-label="Show one cycle">` +
-      btn("all", "All") + tags.map((t) => btn(t, t)).join("") + `</span>`;
+    return `<span class="jr-cyc" role="group" aria-label="Show one cycle">` +
+      btn("all", "All") + tags.map((t) => btn(t, t === LIVE_CYCLE ? `${t} · live` : t)).join("") + `</span>`;
   }
   const inView = (rows) => cycleView === "all" ? rows : rows.filter((r) => r && r.cycle === cycleView);
+  // A pill was tapped. The live cycle IS the default, so picking it clears
+  // the saved choice: the page then follows the next cycle when this one ends
+  // instead of staying on an ended one. "All" or an older cycle is a choice
+  // and is kept.
+  function pickCycle(pick) {
+    cycleSaved = pick === LIVE_CYCLE ? "" : pick;
+    try {
+      if (cycleSaved) localStorage.setItem(CYC_KEY, cycleSaved); else localStorage.removeItem(CYC_KEY);
+    } catch (_) { /* per-viewer only */ }
+    renderSide("bot");
+  }
+
+  // THE RECORD the tiles print (finding #38, 22 Dec): the view's closes the
+  // RULES made, the hand closes kept apart, and beside the rules figure the
+  // same closes plus every open row at its mark. decision_pack's maths through
+  // its line-for-line mirrors: a rules close is prIsRules, a close is worth
+  // prR, an open row its booked + open R (decision_pack.open_r: realized_r +
+  // unreal_r, a non-number 0), and every total is added left to right.
+  const openRowR = (r) => prR(r) + (typeof r.unreal_r === "number" && r.unreal_r === r.unreal_r ? r.unreal_r : 0);
+  function viewRecord(d) {
+    const closed = ((d && d.closed) || []).filter(Boolean), open = ((d && d.open) || []).filter(Boolean);
+    const rules = closed.filter(prIsRules), hand = closed.filter((r) => !prIsRules(r));
+    const add = (vals) => vals.reduce((a, b) => a + b, 0);
+    const rulesR = add(rules.map(prR)), handR = add(hand.map(prR));
+    const withOpenR = add(rules.map(prR).concat(open.map(openRowR)));
+    const n = rules.length + open.length;
+    return {
+      rules, nRules: rules.length, rulesR, rulesAvg: rules.length ? rulesR / rules.length : null,
+      wins: rules.filter((r) => prR(r) > 0).length,
+      hand, nHand: hand.length, handR, handAvg: hand.length ? handR / hand.length : null,
+      nOpen: open.length, withOpenN: n, withOpenR, withOpenAvg: n ? withOpenR / n : null,
+    };
+  }
+  // The open rows by the cycle that took them, newest cycle first, and (unless
+  // `tail` is false) the live cycle named even at none: the open book is not
+  // the live cycle's until its rows have turned over. "" when no open row
+  // carries a cycle: there is no mix to state.
+  function openMix(open, tail) {
+    const rows = (open || []).filter(Boolean);
+    const n = {};
+    for (const r of rows) { const k = r.cycle ? String(r.cycle) : ""; n[k] = (n[k] || 0) + 1; }
+    const parts = cyclesIn({ open: rows }).reverse().map((t) => `${n[t]} ${t}`);
+    if (!parts.length) return "";
+    if (n[""]) parts.push(`${n[""]} untagged`);
+    if (tail !== false && LIVE_CYCLE && !n[LIVE_CYCLE]) parts.push(`none ${LIVE_CYCLE}`);
+    return parts.join(" · ");
+  }
 
   function renderSide(side) {
     const d0 = state[side], pre = side;
-    // The bot side reads through the cycle switch; the stats, the curve and
+    // The switch is resolved BEFORE the rows are narrowed: cyclePick settles
+    // which view is in force (a saved choice, else the live cycle).
+    const pickHTML = side === "bot" ? cyclePick(d0) : "";
+    // The bot side reads through the cycle switch; the record, the curve and
     // the closed table below see only the chosen cycle.
     const d = side === "bot" ? { ...d0, closed: inView(d0.closed || []), open: inView(d0.open || []) } : d0;
     if (side === "bot") {
@@ -2257,10 +2417,16 @@
         hd.insertAdjacentHTML("beforeend", `<span id="bot-cycle-pick"></span>`);
         return $("#bot-cycle-pick");
       })();
-      if (pick) pick.innerHTML = cyclePick(d0);
+      if (pick) pick.innerHTML = pickHTML;
     }
-    const s = stats(d.closed, d.open.length);
-    statCards($("#" + pre + "-stats"), s);
+    // The record is the RULES' closes of the view (finding #38): the tiles
+    // and the curve read them alone, and the hand closes print apart.
+    const rec = viewRecord(d);
+    const s = stats(rec.rules, d.open.length);
+    const tiles = $("#" + pre + "-stats"), noteEl = $("#" + pre + "-rec");
+    if (rec.nRules + rec.nHand + rec.nOpen || cycleView === "all") statCards(tiles, s, rec);
+    else tiles.innerHTML = recordEmpty(cycleView, openMix(d0.open, false));
+    if (noteEl) noteEl.innerHTML = d0.open.length || d0.closed.length ? recordNote(rec, d0, cycleView) : "";
     if (side === "bot") {
       const host = $("#bot-stats");
       document.querySelectorAll("#bot-w3, #bot-hc").forEach((el) => el.remove());
@@ -2276,7 +2442,9 @@
       if (host) host.insertAdjacentHTML("beforebegin", w3Line(d0));
       renderTide();
     }
-    drawEquity(pre + "-equity", series(d.closed), side === "bot" ? "Claude" : "you");
+    // The same rules closes as the tiles, in the same exit order, so the Max
+    // drawdown tile and this curve cannot describe different sets (TOP100 #30).
+    drawEquity(pre + "-equity", series(rec.rules), cycleView === "all" ? "" : cycleView);
     if (side === "bot") drawRulesHand("bot-rchart", d0);
     paintOpen(side);
     $("#" + pre + "-closed").innerHTML = deciderHTML(d.closed) + closedRows(d.closed, side);
@@ -2362,11 +2530,14 @@
     // ... and a scan that ran on a shut exchange is said once, here, instead
     // of on every row (staleAge leaves the last session's close unbadged).
     const shutNote = shutScanNote(botOpen);
+    // Which cycle's rules took the open rows (finding #38): the figure above
+    // is not the live cycle's until its rows have turned over.
+    const mix = openMix(botOpen);
     // A failed REFRESH over a good copy (TOP100 #29) is said here too: the open
     // table sits straight under this line since UI100 #53, above the book
     // card's own note, and its marks are as old as the last good load.
     $("#jr-pnl-sub").textContent =
-      `${nOpen} open position${nOpen === 1 ? "" : "s"} · US$${age}` +
+      `${nOpen} open position${nOpen === 1 ? "" : "s"}${mix ? ` (${mix})` : ""} · US$${age}` +
       (shutNote ? ` · ${shutNote}` : "") +
       (fossil > 0 ? ` · ${fossil} priced off a stale close` : "") +
       (botLoadErr ? ` · ⚠ refresh failed (${botLoadErr}) — marks frozen` : "");
@@ -2659,7 +2830,7 @@
       }
     }
     // UI100 #58 (2026-10-20): the topbar's "$145,094 · 60 open" stamp is gone —
-    // the P&L hero and the Account value tile say both.
+    // the P&L hero and the Account value line under the tiles say both.
     paintLoadFailure();
     const fxn = $("#fx-note");
     if (fxn) fxn.textContent = fxNoteText();
@@ -2923,12 +3094,7 @@
       const osort = e.target.closest("[data-osort]");
       if (osort) { setOpenSort(osort.getAttribute("data-osort")); return; }
       const cyc = e.target.closest("[data-cyc]");
-      if (cyc) {
-        cycleView = cyc.getAttribute("data-cyc") || "all";
-        try { localStorage.setItem(CYC_KEY, cycleView); } catch (_) { /* per-viewer only */ }
-        renderSide("bot");
-        return;
-      }
+      if (cyc) { pickCycle(cyc.getAttribute("data-cyc") || "all"); return; }
       const all = e.target.closest("[data-closeall]");
       if (all) { closeAllBot(); return; }
     });

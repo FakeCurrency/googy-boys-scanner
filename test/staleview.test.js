@@ -2191,7 +2191,7 @@ test("NEWS page: 'Read updated' prints Sydney's date, digits and abbreviation, w
 
 // ---------------------------------------------------------------------------
 // REFINE200 #175: specs.js applied an in-flight fetch after a market switch.
-// The real load() (and coverageText) are sliced and RUN against stubs: the
+// The real load() (and coverage) are sliced and RUN against stubs: the
 // ASX answer arriving after a switch to NASDAQ must change nothing, on the
 // success path, the failure path and the confluence join alike.
 // ---------------------------------------------------------------------------
@@ -2219,7 +2219,7 @@ function specsRace(outcome) {
   };
   const state = { market: "asx", data: null, confl: null };
   const load = new Function("state", "$", "PM", "loadGrads", "renderPills", "render",
-    specsFn("function coverageText(") + "\nreturn (" + specsFn("async function load(") + ");")(
+    specsFn("function coverage(") + "\nreturn (" + specsFn("async function load(") + ");")(
       state, $, PM, () => {}, () => {}, () => {});
   return { state, els, run: async () => {
     const p = load();
@@ -2227,7 +2227,9 @@ function specsRace(outcome) {
     state.market = "nasdaq"; state.data = NQ; state.confl = "nasdaq-confl";
     $("#sp-title").textContent = "SPECS · NASDAQ · 1 setups";   // the NASDAQ load painted
     $("#sp-sub").innerHTML = "nasdaq sub";
-    if (outcome === "ok") settle.res({ ok: true, json: async () => ({ results: [{ symbol: "AX" }] }) });
+    $("#sp-cover").textContent = "nasdaq cover";
+    // an ASX file that screened part of its list: its sentence must not land
+    if (outcome === "ok") settle.res({ ok: true, json: async () => ({ results: [{ symbol: "AX" }], universe_size: 9, downloaded: 4 }) });
     else settle.rej(new Error("HTTP 503"));
     await p;
     assert.strictEqual(state.data, NQ, `${outcome}: the ASX answer replaced NASDAQ's rows`);
@@ -2235,6 +2237,7 @@ function specsRace(outcome) {
     assert.strictEqual(els["#sp-title"].textContent, "SPECS · NASDAQ · 1 setups",
       `${outcome}: the ASX answer repainted the NASDAQ title`);
     assert.strictEqual(els["#sp-sub"].innerHTML, "nasdaq sub", `${outcome}: ...and its sub line`);
+    assert.strictEqual(els["#sp-cover"].textContent, "nasdaq cover", `${outcome}: ...and its coverage sentence`);
   } };
 }
 for (const outcome of ["ok", "fail"]) {
@@ -2251,10 +2254,13 @@ specsPending.push((async () => {
     loadConfluence: () => new Promise((res) => { confl = res; }) };
   const state = { market: "asx", data: null, confl: null };
   const load = new Function("state", "$", "PM", "loadGrads", "renderPills", "render",
-    specsFn("function coverageText(") + "\nreturn (" + specsFn("async function load(") + ");")(
+    specsFn("function coverage(") + "\nreturn (" + specsFn("async function load(") + ");")(
       state, $, PM, () => {}, () => {}, () => {});
   await load();
   assert.ok(/2 of 3 downloaded/.test(els["#sp-sub"].innerHTML), "REFINE200 #179: coverage in counts");
+  assert.ok(els["#sp-cover"].textContent === "This screen covers 2 of 3 names; the other 1 returned no bars." &&
+    els["#sp-cover"].hidden === false,
+    "and the name it missed is said in words under the pills: " + els["#sp-cover"].textContent);
   state.market = "nasdaq";
   confl("asx-confl");
   await new Promise((r) => setTimeout(r, 0));

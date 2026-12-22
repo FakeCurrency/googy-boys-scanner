@@ -323,7 +323,8 @@
   const state = {
     market: "asx",
     mode: "vivek",      // VIVEK (5.0) is the only scanner now
-    tab: "aplus",       // aplus | a | watch
+    tab: "aplus",       // aplus | a | watch — the CHOSEN tab (saved); tabNow() is the one shown
+    tabExplicit: false, // the tab was picked in this visit to the market (a tap, ?tab=, a saved view)
     sort: "score",      // score | price | rr | mcap | az | sector
     sortDir: null,      // "asc" | "desc"; null = the sort's natural default
     data: null,
@@ -374,6 +375,60 @@
     const u = typeof d === "string" ? d.trim().toUpperCase() : "";
     return u === "LONG" || u === "SHORT" ? u : null;
   };
+  // The grade tabs, best first, and the grades each one lists: ONE table for
+  // the list (buildList) and the empty-tab fallback (tabView).
+  const TAB_GRADES = { aplus: ["A+"], a: ["A"], watch: ["B", "C", "B+", "WATCH"] };
+  const TAB_NAME = { aplus: "A+", a: "A", watch: "WATCH" };
+  // Which grade tab the deck SHOWS (finding #92, 2026-12-22). The saved tab
+  // (A+ unless another was chosen) can hold no row for the side on screen: on
+  // a quiet crypto scan the deck opened on "No setups match these filters"
+  // with two longs sitting one tab along. A tab that was not picked in this
+  // visit and has no row for the side gives way to the first tab that has
+  // one, best grade first — for the payload on screen only. `chosen` (the
+  // saved preference) is never written: savePrefs() still stores state.tab.
+  // A tab that WAS picked here (`explicit`: a tap, ?tab=, a saved view) is
+  // shown even when empty, so a tab can always be looked at.
+  // Pure: rows + side in, {shown, auto, skipped, counts, side, total} out.
+  // `counts` are the rows the list would hold (funds included — they are
+  // listed, dimmed), not the tradeable-only numbers on the tab buttons.
+  const tabView = (chosen, explicit, rows, dir) => {
+    const all = (Array.isArray(rows) ? rows : []).filter(Boolean);
+    const side = dir ? all.filter((r) => r.dir === dir) : all;
+    const order = Object.keys(TAB_GRADES);
+    const counts = {};
+    for (const t of order) counts[t] = side.filter((r) => TAB_GRADES[t].includes(r.grade)).length;
+    const first = order.find((t) => counts[t] > 0);
+    const auto = !explicit && order.includes(chosen) && !counts[chosen] && !!first;
+    const shown = auto ? first : chosen;
+    // the empty tabs passed over: the chosen one, then any better grade
+    const skipped = auto ? [chosen].concat(order.slice(0, order.indexOf(shown)).filter((t) => t !== chosen)) : [];
+    return { shown, auto, skipped, counts, side: side.length, total: all.length };
+  };
+  // The one muted line that says a different tab is showing, and why.
+  const tabNote = (tv, dir) => {
+    if (!tv || !tv.auto) return "";
+    const what = dir === "LONG" ? "longs" : dir === "SHORT" ? "shorts" : "setups";
+    return `No ${tv.skipped.map((t) => TAB_NAME[t]).join(" or ")} ${what} on this scan, so this is the ${TAB_NAME[tv.shown]} tab.`;
+  };
+  // tabView for what is on screen. A head-cache paint that holds only the
+  // FIRST rows of the last payload is too little to call a tab empty
+  // (`partial`): it lists the chosen tab, as it always did, until the full
+  // payload lands. A head that holds every row is the whole payload.
+  function tabNow() {
+    const d = state.data;
+    const partial = !!d && !!d._head && !(Array.isArray(d.results) && d._full_count <= d.results.length);
+    const tv = tabView(state.tab, state.tabExplicit || !d || partial, d && d.results, state.vkDir);
+    tv.partial = partial;
+    return tv;
+  }
+  // The highlighted grade tab is the one whose rows are LISTED.
+  function paintTabs(tab) {
+    document.querySelectorAll("#tabs .seg-btn").forEach((b) => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
   const SORT_LABEL = { score: "SCORE", price: "PRICE", rr: "R:R", mcap: "M.C", az: "A-Z", sector: "SECTOR" };
   function updateSortButtons() {
     const label = document.getElementById("sort-cycle");
@@ -414,7 +469,7 @@
       b.classList.toggle("is-active", b.dataset.market === state.market);
       b.setAttribute("aria-selected", b.dataset.market === state.market ? "true" : "false");
     });
-    document.querySelectorAll("#tabs .seg-btn").forEach((b) => { const on = b.dataset.tab === state.tab; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    paintTabs(state.tab);
     updateSortButtons();
     syncFundDim();
   })();
@@ -921,13 +976,95 @@
     const t = state.data && state.data.generated_at ? Date.parse(state.data.generated_at) : NaN;
     return isFinite(t) ? t : Date.now();
   }
+  // ── a trigger on a bar that is still FORMING (finding #58, 2026-12-22) ────
+  // `trigger_bar` is the plan bar's LABEL, and the label means a different day
+  // per timeframe: a weekly (W-FRI) bar is labelled by the Friday it ENDS on —
+  // a FUTURE date all week — a 3-day bar by the day it STARTS (it ends two
+  // days later), a daily bar is its own day. "scan date minus label" therefore
+  // gave a forming week a NEGATIVE age: it read "recent" only because a
+  // negative number is under the limit. The rule is now said outright: a
+  // trigger on a bar that had not closed when the scan ran is CURRENT.
+  //
+  // The last calendar day a bar covers, as days after its label. Mirror of
+  // scanner/broker/vivek_run.py _BAR_END_OFFSET_DAYS (the book's
+  // trigger_bar_forming stamp), held in step by
+  // tests/test_trigger_bar_forming_mirror.py.
+  const BAR_END_OFFSET_DAYS = {"1D": 0, "3D": 2, "1W": 0};
+  // The instant a bar stops forming: its last day's daily bar is final at the
+  // session close on that day in the market's own zone (SESSION_STALE and
+  // WEEKEND_TZ, the config mirrors above), at the end of that UTC day for
+  // crypto. null = cannot tell (an unknown timeframe or market, an unreadable
+  // date). A scan has a handful of trigger bars, so the answers are kept.
+  const _barFinal = new Map();
+  const barFinalMs = (tf, bar, market) => {
+    const key = `${market}|${tf}|${bar}`;
+    if (_barFinal.has(key)) return _barFinal.get(key);
+    let out = null;
+    const off = Object.prototype.hasOwnProperty.call(BAR_END_OFFSET_DAYS, tf) ? BAR_END_OFFSET_DAYS[tf] : null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(bar || ""));
+    const lab = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+    if (off != null && lab && lab.getUTCMonth() === +m[2] - 1 && lab.getUTCDate() === +m[3]) {
+      const last = new Date(lab.getTime() + off * 86400000);
+      const [Y, M, D] = [last.getUTCFullYear(), last.getUTCMonth() + 1, last.getUTCDate()];
+      const sess = SESSION_STALE[market], tz = WEEKEND_TZ[market];
+      if (market === "crypto") out = Date.UTC(Y, M - 1, D + 1);
+      // a session with no zone is never guessed on the viewer's clock
+      else if (Array.isArray(sess) && typeof tz === "string") out = zonedInstant(Y, M, D, sess[2], sess[3], tz);
+    }
+    if (_barFinal.size > 500) _barFinal.clear();
+    _barFinal.set(key, out);
+    return out;
+  };
+  // Was the bar labelled `bar` on timeframe `tf` still forming at `atMs`?
+  // true / false, or null when it cannot be told. The engine's rule
+  // (vivek_run._trigger_bar_forming); both run
+  // tests/fixtures/trigger_bar_forming_cases.json.
+  const triggerBarForming = (tf, bar, atMs, market) => {
+    const fin = barFinalMs(tf, bar, market);
+    return fin == null || !isFinite(atMs) ? null : atMs < fin;
+  };
+  // { recent, forming, age } for a row's trigger. A trigger on a bar still
+  // forming at the scan is current: age 0, never a negative number. A
+  // COMPLETED bar is aged from its label exactly as before (within
+  // RECENT_DAYS + half a day of the scan = "recent"); so is a row whose
+  // timeframe the deck cannot place.
+  function triggerState(r) {
+    const none = { recent: false, forming: false, age: null };
+    if (!r || !r.trigger_bar) return none;
+    const tb = Date.parse(`${r.trigger_bar}T00:00:00`);
+    if (!isFinite(tb)) return none;
+    const at = scanDateMs();
+    const market = (state.data && state.data.market) || state.market;
+    if (triggerBarForming(r.headline_tf, r.trigger_bar, at, market) === true) {
+      return { recent: true, forming: true, age: 0 };
+    }
+    // The label is read on the viewer's clock (as it always was), so a bar
+    // just closed in a market to the east can still come out a few hours
+    // "ahead": that is age 0, not a negative age.
+    const age = Math.max(0, (at - tb) / 86400000);
+    return { recent: age <= RECENT_DAYS + 0.5, forming: false, age };
+  }
   // A setup's trigger fired on (or within a few days of) the latest scanned bar —
   // i.e. it has just moved, vs an older trigger still sitting in play.
-  function triggeredRecently(r) {
-    if (!r || !r.trigger_bar) return false;
-    const tb = Date.parse(`${r.trigger_bar}T00:00:00`);
-    if (!isFinite(tb)) return false;
-    return (scanDateMs() - tb) / 86400000 <= RECENT_DAYS + 0.5;
+  function triggeredRecently(r) { return triggerState(r).recent; }
+  // "Fri 25 Dec" for a "YYYY-MM-DD" label plus `add` days; "" when unreadable.
+  // By hand (as nextSlots): ICU builds disagree on the comma.
+  function barDay(ymd, add) {
+    const t = Date.parse(`${String(ymd || "").slice(0, 10)}T12:00:00Z`);
+    if (!isFinite(t)) return "";
+    const d = new Date(t + (add || 0) * 86400000);
+    return `${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[d.getUTCDay()]} ${d.getUTCDate()} ` +
+      `${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[d.getUTCMonth()]}`;
+  }
+  // The ⚡ chip's tooltip. A forming bar is named, because its trigger is not
+  // final: a reclaim on a week that has not closed can still be taken back.
+  function triggerTip(r) {
+    if (!triggerState(r).forming) return "Triggered recently: the trigger fired on/near the latest bar";
+    const tf = r.headline_tf, off = BAR_END_OFFSET_DAYS[tf] || 0;
+    const what = tf === "1W" ? `weekly bar still forming (week ending ${barDay(r.trigger_bar, off)})`
+      : tf === "3D" ? `3-day bar still forming (${barDay(r.trigger_bar, 0)} to ${barDay(r.trigger_bar, off)})`
+      : `daily bar still forming (${barDay(r.trigger_bar, 0)})`;
+    return `Triggered on the ${what}. It can change until that bar closes.`;
   }
 
   // HIGH CONVICTION (owner ruling 2026-09-20, off the 600-name long-only
@@ -1063,11 +1200,26 @@
   // label a phone drops (UI100 #32): "⚡ Triggered recently" reads
   // "⚡ Triggered" there, the title still says it all.
   const RB_LONG = (s) => `<span class="rb-long">${s}</span>`;
-  function smaProxyChip(r) {
-    if (!r || r.sma_proxy !== true) return "";
-    const w = +r.sma_window;
-    const bars = w > 0 ? ` · ${Math.round(w)} bars` : "";
-    return `<span class="rbadge proxywarn" title="Not enough history for a true 200-bar SMA: the level was measured on ${w > 0 ? Math.round(w) : "fewer than 200"} bars">SMA proxy${bars}</span>`;
+  // `shown` is proxyPlans(r): every plan the row shows that stands on a short
+  // history (finding #55, 2026-12-22). The HEADLINE plan's own flag keeps the
+  // chip it always had ("SMA proxy · 69 bars": the level on the row), with any
+  // other short plan named in its tooltip; a row whose headline is a true 200
+  // but whose weekly or 3-day plan is not says which ("SMA proxy · W"). Without
+  // `shown` only the headline pair is read, as before.
+  function smaProxyChip(r, shown) {
+    if (!r) return "";
+    const head = r.sma_proxy === true;
+    const headTf = r.headline_tf || "1D";
+    const rest = (Array.isArray(shown) ? shown : []).filter((p) => p && !(head && p.tf === headTf));
+    if (!head && !rest.length) return "";
+    const named = rest.map((p) => (p.bars ? `${p.l} ${p.bars} bars` : p.l)).join(", ");
+    if (head) {
+      const w = +r.sma_window;
+      const bars = w > 0 ? ` · ${Math.round(w)} bars` : "";
+      return `<span class="rbadge proxywarn" title="Not enough history for a true 200-bar SMA: the level was measured on ${w > 0 ? Math.round(w) : "fewer than 200"} bars${rest.length ? esc(`. Also short on history: ${named}`) : ""}">SMA proxy${bars}</span>`;
+    }
+    return `<span class="rbadge proxywarn" title="${esc(`Not enough history for a true 200-bar SMA on another plan this row shows: ${named}. ` +
+      `The entry, stop and targets on the row are the ${headTf} plan's${r.sma_proxy === false ? ", which stands on a full 200" : ""}.`)}">SMA proxy · ${esc(rest.map((p) => p.l).join("+"))}</span>`;
   }
   function vkBadges(r) {
     const out = [];
@@ -1082,13 +1234,14 @@
     const hcb = hiconvBadge(r);
     if (hcb) out.push(hcb);
     if (triggeredRecently(r))
-      out.push(`<span class="rbadge fresh" title="Triggered recently: the trigger fired on/near the latest bar">⚡ Triggered${RB_LONG(" recently")}</span>`);
+      out.push(`<span class="rbadge fresh" title="${esc(triggerTip(r))}">⚡ Triggered${RB_LONG(" recently")}</span>`);
     const trig = r.entry_trigger || (r.armed && (r.entry_types || [])[0]) || null;
     if (trig) out.push(`<span class="rbadge trig" title="Entry trigger">${esc(TRIG_LABEL[trig] || trig)}</span>`);
     // REFINE200 #51 (TOP100 #72's display half): the headline "200-SMA" was
     // measured on fewer bars than 200 because the name lacks the history.
-    // Display-only; the scan publishes the flag, nothing here filters on it.
-    const proxy = smaProxyChip(r);
+    // Finding #55: so was ANY plan the row shows (its W / 3D / D dots).
+    // Display-only; the scan publishes the flags, nothing here filters on them.
+    const proxy = smaProxyChip(r, proxyPlans(r));
     if (proxy) out.push(proxy);
     if (r.level_tf === "weekly")
       out.push(`<span class="rbadge wk" title="Reaction at the Weekly 200 SMA (higher timeframe)">Weekly 200</span>`);
@@ -1177,6 +1330,45 @@
   // The dots' words ("W armed · 3D watching · D quiet"). Shared by the row's
   // tooltip and the expanded panel's header chip, which is where a phone
   // (no hover) reads it — hover-2, 2026-10-13.
+  // ── short-history SMA ("proxy") plans (finding #55, 2026-12-22) ───────────
+  // Which of the plans a row SHOWS (its W / 3D / D dots) stand on fewer bars
+  // than a true 200-SMA: [{ tf, l, bars }] in the dots' order; `bars` is null
+  // when no usable window came with the flag. Two sources, one answer:
+  //   - a FULL plan says so itself, plans[tf].sma_proxy === true with its
+  //     sma_window: the expanded row, whose plans come from the detail sidecar;
+  //   - a SUMMARY row's plans are pruned to the five drift-pin fields
+  //     (config.VIVEK_SUMMARY_PLAN_FIELDS), so it says it in a sparse
+  //     row-level map, sma_proxy_plans {"1W": 102}: only the short plans,
+  //     timeframe -> bars, absent when every plan is a true 200.
+  // The row-level sma_proxy / sma_window pair is the HEADLINE plan's (scan.py
+  // takes it from the plan the row shows) and is folded in at headline_tf.
+  // The 4H plan is left out: the row shows no 4H plan. Display only.
+  const proxyPlans = (r) => {
+    if (!r) return [];
+    const bars = (w) => (typeof w === "number" && isFinite(w) && w > 0 ? Math.round(w) : null);
+    const sparse = r.sma_proxy_plans || {};      // junk has none of the dots' keys of its own
+    const head = r.sma_proxy === true ? (r.headline_tf || "1D") : null;
+    const out = [];
+    for (const [tf, l] of TF_DOTS) {
+      const p = r.plans && r.plans[tf];
+      const own = !!p && p.sma_proxy === true;
+      const listed = Object.prototype.hasOwnProperty.call(sparse, tf);
+      if (!own && !listed && head !== tf) continue;
+      out.push({ tf, l, bars: (own ? bars(p.sma_window) : null) ?? (listed ? bars(sparse[tf]) : null)
+        ?? (head === tf ? bars(r.sma_window) : null) });
+    }
+    return out;
+  };
+  // The expanded row's form of the chip: each short plan by timeframe with its
+  // bars ("SMA proxy · W 102 bars · 3D 151 bars"). The panel has the full
+  // plans, so it says this for every row, whatever the collapsed row knew.
+  function proxyDetailChip(r) {
+    const shown = proxyPlans(r);
+    if (!shown.length) return "";
+    return `<span class="rbadge proxywarn" title="Not enough history for a true 200-bar SMA on ${shown.length > 1 ? "these plans" : "this plan"}: ` +
+      `the level is the average of the bars there are.">SMA proxy · ` +
+      `${esc(shown.map((p) => (p.bars ? `${p.l} ${p.bars} bars` : p.l)).join(" · "))}</span>`;
+  }
   function tfDotsText(r) {
     if (!r.plans) return "";
     return TF_DOTS.map(([k, l]) => {
@@ -1201,7 +1393,8 @@
   // the EXISTING boot path rebuilds every control consistently. The URL gets
   // the view encoded (?tab=&sort=…) so a copied link reproduces the view.
   function captureView() {
-    return { market: state.market, tab: state.tab, sort: state.sort, sortDir: state.sortDir,
+    // the tab ON SCREEN: a view saved while a fuller tab stood in is that view
+    return { market: state.market, tab: tabNow().shown, sort: state.sort, sortDir: state.sortDir,
       dir: state.vkDir, entry: [...state.vkEntry], recent: state.vkRecent,
       hc: state.vkHighConv, confl: state.vkConfl, atLevel: state.vkAtLevel,
       funds: state.dimFunds !== false };
@@ -1235,7 +1428,9 @@
         hc: q.get("hc") === "1", dir: q.get("dirf") || null };
     }
     if (!v || typeof v !== "object") return;
-    if (isTab(v.tab)) state.tab = v.tab;
+    // A tab named by a link or a saved view was ASKED for: it is shown even
+    // when it is empty (tabView), never swapped for a fuller one.
+    if (isTab(v.tab)) { state.tab = v.tab; state.tabExplicit = true; }
     if (isSort(v.sort)) state.sort = v.sort;
     state.sortDir = isSortDir(v.sortDir) ? v.sortDir : null;
     // B16: "all" (CLAUDE.md: both sides) and any junk read as BOTH sides —
@@ -1913,6 +2108,7 @@
           ${r.headline_tf && r.headline_tf !== "1D"
             ? `<span class="vk-tf-chip" title="Entry/SL/TP and R:R shown are the ${esc(r.headline_tf)} plan — the timeframe the trigger armed on (and the one the bot trades)">${esc(r.headline_tf)} PLAN</span>` : ""}
           ${tfDotsText(r) ? `<span class="vk-tf-chip vk-tf-states" title="Plan state on each timeframe (the row's three dots)">${esc(tfDotsText(r))}</span>` : ""}
+          ${proxyDetailChip(r)}
           ${convictionCells(r).map((cell) => {
             // Owner item 10 (2026-11-02): each bot cell this row fires, with
             // the cell's own live record -- where a phone (no hover) reads it.
@@ -2150,17 +2346,12 @@
   }
 
   // ----------------------------------------------------------- list build
-  function buildList() {
+  // `tab` = the grade tab to list (renderRows passes the one tabNow() shows).
+  function buildList(tab) {
     const all = (state.data && state.data.results) || [];
-    let list;
-    if (state.tab === "aplus") {
-      list = all.filter((r) => r.grade === "A+");
-    } else if (state.tab === "a") {
-      list = all.filter((r) => r.grade === "A");
-    } else {
-      // Watch tab: B/C for the daily scanners; B+/WATCH for VIVEK.
-      list = all.filter((r) => ["B", "C", "B+", "WATCH"].includes(r.grade));
-    }
+    // Watch tab: B/C for the daily scanners; B+/WATCH for VIVEK.
+    const grades = TAB_GRADES[tab || state.tab] || TAB_GRADES.watch;
+    let list = all.filter((r) => grades.includes(r.grade));
     // The scan is always VIVEK now, so these apply purely on their toggle state
     // (no `mode` gate — a stale persisted mode must never disable them).
     // Entry-type filter (200 SMA interaction) — union of selected types.
@@ -2729,7 +2920,16 @@
     if (!state.data || state.dataKey !== viewKey()) return;
     refreshAlertSyms();                // Fix-10 #6: ⏰ chips read the live store
     const wrap = $("#results");
-    const list = buildList();
+    // The tab to list (finding #92): the chosen one, or — when it holds no
+    // row for the side on screen and was not picked in this visit — the first
+    // that does. The highlight follows the list; one muted line says why.
+    const tv = tabNow();
+    paintTabs(tv.shown);
+    const note = tabNote(tv, state.vkDir);
+    const noteHtml = note
+      ? `<div class="tab-note" title="${esc(`Your saved tab is still ${TAB_NAME[state.tab]}: it opens again when it has a row. Tap a tab to choose one yourself.`)}">${esc(note)}</div>`
+      : "";
+    const list = buildList(tv.shown);
     _rowsToken++;
     if (!list.length) {
       // Are active toggle-filters the reason it's empty? Point that out so an
@@ -2742,10 +2942,20 @@
         state.vkDir && (state.vkDir === "LONG" ? "Longs only" : "Shorts only"),
         state.vkEntry && state.vkEntry.size ? [...state.vkEntry].join("/") : null,
       ].filter(Boolean);
-      const msg = activeFilters.length
+      // No tab can help (finding #92): the scan has no setups at all, or none
+      // on the side showing. Say THAT, not "these filters". Read off a whole
+      // payload only — a partial head-cache paint holds too few rows to say
+      // "none".
+      const full = !tv.partial;
+      const isLong = state.vkDir === "LONG";
+      const msg = full && !tv.total
+          ? { h: "No setups on this scan", p: "The gates are strict — a quiet tape can pass nothing, and that is the honest reading. Check back after the next scan (ASX and NASDAQ scan only while their market trades; crypto scans around the clock)." }
+          : full && state.vkDir && !tv.side
+          ? { h: `${tv.total} setup${tv.total === 1 ? "" : "s"}, none ${isLong ? "long" : "short"}`, p: `Tap ${isLong ? "▼ Shorts" : "▲ Longs"} to see ${tv.total === 1 ? "it" : "them"}, or tap ${isLong ? "▲ Longs" : "▼ Shorts"} again to list both sides.` }
+          : activeFilters.length
           ? { h: "No setups match these filters", p: `${activeFilters.join(" + ")} has no matches in ${state.market ? state.market.toUpperCase() : "this market"} on this tab — tap a pill or filter to widen, or switch market/tab.` }
           : { h: "No setups in this tab", p: "The gates are strict — a quiet tape can pass nothing, and that is the honest reading. Try another grade tab or market, or check back after the next scan (ASX and NASDAQ scan only while their market trades; crypto scans around the clock)." };
-      wrap.innerHTML = `<div class="placeholder"><h3>${msg.h}</h3><p>${msg.p}</p></div>`;
+      wrap.innerHTML = `${noteHtml}<div class="placeholder"><h3>${msg.h}</h3><p>${msg.p}</p></div>`;
       return;
     }
     // Sticky grade-group headers (#48): shown when the list is in grade order
@@ -2801,7 +3011,7 @@
     const capNotice = () => heldBack > 0
       ? `<div class="row-cap"><span>Showing the top ${WINDOW_CAP} of ${list.length} — refine filters to narrow, or</span> <button class="row-cap-all" type="button">show all ${list.length}</button></div>`
       : "";
-    wrap.innerHTML = renderList.slice(0, FIRST).map((r, idx) => rowOrGroup(r, idx)).join("");
+    wrap.innerHTML = noteHtml + renderList.slice(0, FIRST).map((r, idx) => rowOrGroup(r, idx)).join("");
     // Entrance cascade on the FIRST paint only (UI100 #37, see rowHtml) —
     // later renders (filters, sorts, pills) swap instantly.
     _rowsPainted = true;
@@ -3048,6 +3258,57 @@
              maxOpen, free, atCap: maxOpen != null && open.length >= maxOpen };
   };
 
+  // Pure: book JSON → the fold's newest events, newest first (finding #86,
+  // 2026-12-22). The published book's `closed` list is the per-market books
+  // joined end to end (ASX, then NASDAQ, then crypto), each in the order its
+  // rows closed. `closed.slice(-12)` read that as one timeline, so the twelve
+  // rows it took were crypto's — months old — and no close ever reached the
+  // chips: the fold only ever said "Opened". Every close is now considered and
+  // ordered by WHEN it closed:
+  //   • `closed_at` (the close writer's UTC stamp, opened_at's format) is a
+  //     real instant: it orders the row and the chip reads "3h ago";
+  //   • a row without it carries a market DATE only (`exit_date`). It is
+  //     ordered at that date's 00:00 UTC — the instant this strip always
+  //     gave it, and a LOWER bound: no scheduled scan closes a row earlier
+  //     on its market date (the ASX's first, 11:00 Sydney, is 00:00 UTC in
+  //     summer; the session itself opens an hour before that). So a
+  //     STAMPED event of the same UTC day ranks above it, even when the
+  //     close really came later. The chip prints the DATE: an age worked
+  //     out from a time nobody recorded would be invented (the journal's
+  //     rule, REFINE200 #187).
+  // Date-only closes of one day tie; the row appended to the book last goes
+  // first. Dependency-free and clock-free on purpose: test/deck_truth.test.js
+  // extracts THIS expression and drives it with a market-ordered book.
+  const bookEvents = (b, limit) => {
+    const open = (b && Array.isArray(b.open)) ? b.open : [];
+    const closed = (b && Array.isArray(b.closed)) ? b.closed : [];
+    const MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+    const evts = [];
+    for (const p of open) {
+      const t = Date.parse((p && p.opened_at) || "");
+      if (!isFinite(t)) continue;
+      evts.push({ t, timed: true, seq: 0, kind: "open", sym: p.symbol,
+        txt: `Opened ${p.symbol}`, sub: `${p.timeframe || ""} ${p.entry_type || ""}`.trim() });
+    }
+    closed.forEach((p, i) => {
+      if (!p) return;
+      const at = Date.parse(p.closed_at || "");
+      const timed = isFinite(at);
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(p.exit_date || ""));
+      const t = timed ? at : (m ? Date.parse(`${m[0]}T00:00:00Z`) : NaN);
+      if (!isFinite(t)) return;
+      const day = timed ? "" : `${+m[3]} ${MON[+m[2] - 1]}`;
+      const r = (typeof p.realized_r === "number" && isFinite(p.realized_r)) ? p.realized_r : null;
+      const why = String(p.exit_reason || "");
+      evts.push({ t, timed, day, seq: i + 1, kind: "close", sym: p.symbol, r,
+        txt: `Closed ${p.symbol} ${r != null ? `${r >= 0 ? "+" : ""}${r.toFixed(2)}R` : ""}`.trim(),
+        sub: timed ? why
+          : `${why}${why ? " · " : ""}closed ${day}, the market's date (the row records no time)` });
+    });
+    evts.sort((x, y) => (y.t - x.t) || (y.seq - x.seq));
+    return evts.slice(0, limit > 0 ? limit : 4);
+  };
+
   // "Wed 11 Nov (2)": the first day time stops fall due, from bot_rules.json
   // capacity.time_stops_due; "" without it (never a guessed day).
   function nextSlots(rules) {
@@ -3138,21 +3399,8 @@
         state.skips = skips;
         if ((changed || recChanged || skipsChanged) && state.data) renderRows();
       } catch (_) { /* marking is best-effort, same as HELD above */ }
-      const evts = [];
-      for (const p2 of b.open || []) {
-        const t = Date.parse(p2.opened_at || "");
-        if (isFinite(t)) evts.push({ t, kind: "open", sym: p2.symbol,
-          txt: `Opened ${p2.symbol}`, sub: `${p2.timeframe || ""} ${p2.entry_type || ""}`.trim() });
-      }
-      for (const p2 of (b.closed || []).slice(-12)) {
-        const t = Date.parse(p2.closed_at || `${p2.exit_date || ""}T${p2.exit_time || "00:00"}:00Z`);
-        const r = p2.realized_r;
-        if (isFinite(t)) evts.push({ t, kind: "close", sym: p2.symbol, r,
-          txt: `Closed ${p2.symbol} ${r != null ? `${r >= 0 ? "+" : ""}${(+r).toFixed(2)}R` : ""}`.trim(),
-          sub: p2.exit_reason || "" });
-      }
-      evts.sort((a, b2) => b2.t - a.t);
-      const recent = evts.slice(0, 4);
+      // The newest four events, closes included (finding #86): bookEvents.
+      const recent = bookEvents(b, 4);
       // UI100 review (2026-10-20): the fold is the DECK's child, after the
       // book line — not inside it. Inside, opening it (a 100%-wide line) made
       // the short .deck-bot too wide to sit beside the pills, so the whole
@@ -3219,10 +3467,11 @@
         `<a class="ba-more" href="journal.html">Journal →</a>`;
       fold.innerHTML =
         `<div class="ba-facts">${esc(foldTxt)}</div>` +
+        // A stamped event says how long ago; a date-only close says its date.
         recent.map((e) =>
           `<a class="ba-item" href="journal.html" title="${esc(e.sub)}">` +
-          `<span class="ba-kind-${e.kind}${e.kind === "close" ? (e.r >= 0 ? " pos" : " neg") : ""}">${esc(e.txt)}</span>` +
-          `<span class="ba-ago">${agoText(e.t)}</span></a>`).join("");
+          `<span class="ba-kind-${e.kind}${e.kind === "close" && e.r != null ? (e.r >= 0 ? " pos" : " neg") : ""}">${esc(e.txt)}</span>` +
+          `<span class="ba-ago">${e.timed ? agoText(e.t) : esc(e.day)}</span></a>`).join("");
       fold.hidden = !wasOpen;
       box.classList.toggle("ba-open", wasOpen);
       const sumBtn = box.querySelector(".ba-sum");
@@ -3572,6 +3821,10 @@
         x.setAttribute("aria-selected", x === b ? "true" : "false");
       });
       state.market = b.dataset.market; state._showAll = false;
+      // The tab was picked for the market being left; here it is only the
+      // saved preference again, so an empty one may give way (tabView).
+      state.tabExplicit = false;
+      paintTabs(state.tab);
       savePrefs();
       load();
     }));
@@ -3730,9 +3983,10 @@
     });
 
     document.querySelectorAll("#tabs .seg-btn").forEach((b) => b.addEventListener("click", () => {
-      state.tab = b.dataset.tab; state._showAll = false;
+      // A tapped tab is a choice: saved, and shown even when it is empty.
+      state.tab = b.dataset.tab; state.tabExplicit = true; state._showAll = false;
       savePrefs();
-      document.querySelectorAll("#tabs .seg-btn").forEach((x) => { const on = x === b; x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+      paintTabs(state.tab);
       renderRows();
     }));
 
@@ -3954,7 +4208,7 @@
       if (["INPUT", "TEXTAREA"].includes((document.activeElement || {}).tagName)) return;
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       const order = ["aplus", "a", "watch"];
-      const i = order.indexOf(state.tab);
+      const i = order.indexOf(tabNow().shown);   // from the tab on screen
       if (i < 0) return;
       const next = order[(i + (e.key === "ArrowRight" ? 1 : order.length - 1)) % order.length];
       const btn = document.querySelector(`#tabs .seg-btn[data-tab="${next}"]`);
