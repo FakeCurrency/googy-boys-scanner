@@ -503,13 +503,340 @@ def test_a_day_with_faults_is_reported_line_by_line(tmp_path):
     assert "CLOSED ABC 2026-10-07 by hand (you) -0.20R" in text
     assert "OPENED ABC" not in text and "OPENED XYZ" not in text
     assert "WATCH AAR: 0.21R above its stop" in text
-    assert "WATCH NIC: time stop in 4 day(s)" in text
+    assert "WATCH NIC: time stop in 4 day(s) (Mon 12 Oct)" in text
     assert "total: 4/4 open - book FULL" in text
     assert "crypto: 1 held name(s) had no price on the last run" in wrong and "BNB (2 runs)" in wrong
     assert "A$-393 of -A$4,500" in text
     # confluence: two new since yesterday, one of them a triple; the 1 Oct one is old
     assert "new multi-lens alignments since Wed 17:25: 2" in text
     assert "    TRIPLES (all three lenses agree): asx DOW long\n" in text
+
+
+# -- shut days (owner, 2026-12-22: "stop the bot trading on days the market's shut") ------------------
+
+CASES = json.loads((ROOT / "tests" / "fixtures" / "time_stop_cases.json").read_text(encoding="utf-8"))
+
+
+def test_the_time_stop_day_is_the_engines_on_the_shared_case_table():
+    """The script cannot import scanner/time_stop.py (it runs with -I from any
+    checkout), so it carries a copy of the roll. The engine's own case table
+    goes through it: every case with a time stop lands on the table's `due`."""
+    day = _mod().time_stop_day
+    seen = 0
+    for c in CASES["cases"]:
+        if not c["due"]:
+            continue                      # past TP1, the rule off, no entry date: the script never asks
+        due, past = day(dt.date.fromisoformat(c["entry_date"]), c["market"], c["max_hold"],
+                        CASES["holidays"].get(c["market"], {}))
+        assert due.isoformat() == c["due"], c["name"]
+        raw = dt.date.fromisoformat(c["entry_date"]) + dt.timedelta(days=c["max_hold"] + 1)
+        listed = [d for d in CASES["holidays"].get(c["market"], {}) if raw.isoformat() <= d < c["due"]]
+        assert len(past) == len(listed), (c["name"], past)
+        seen += bool(past)
+    assert seen >= 4, "the table must carry closure cases for this to mean anything"
+
+
+def test_the_time_stop_day_matches_the_engine_for_every_entry_date():
+    """... and against scanner.time_stop.time_stop_due itself, every entry
+    date across the published table's span, three markets, three holds."""
+    from scanner.time_stop import time_stop_due
+    day, mod = _mod().time_stop_day, _mod()
+    rules = {"market_holidays": config.MARKET_HOLIDAYS}
+    d, end, n = dt.date(2026, 8, 1), dt.date(2028, 1, 15), 0
+    while d <= end:
+        for m in ("asx", "nasdaq", "crypto"):
+            for hold in (28, 30, 1):
+                want = time_stop_due({"entry_date": d.isoformat(), "market": m}, hold)
+                assert day(d, m, hold, mod.closures(rules, m))[0] == want, (d, m, hold)
+                n += 1
+        d += dt.timedelta(days=1)
+    assert n > 4000
+    assert mod.closures({}, "asx") == {} and mod.closures({"market_holidays": []}, "asx") == {}
+    assert mod.closures(rules, "crypto") == {} and mod.closures(None, "asx") == {}
+    # a market published as anything but {date: name} is no table at all: a LIST of dates
+    # would answer "in" and then crash the WATCH line on .get()
+    for bad in (["2026-10-08"], "2026-10-08", 20261008, ("2026-10-08",), True):
+        assert mod.closures({"market_holidays": {"asx": bad}}, "asx") == {}, bad
+
+
+def _shut(table):
+    def edit(then, files):
+        files["public/data/bot_rules.json"] = dict(files["public/data/bot_rules.json"], market_holidays=table)
+        book = files["journal/vivek_bot_book.asx.json"]
+        book["open"] = book["open"] + [
+            _pos("a3", "DUE", entry_date="2026-09-09"),      # day 29 = Thu 8 Oct, the check-in's own day
+            _pos("a4", "WKND", entry_date="2026-09-12"),     # day 29 = Sun 11 Oct
+            _pos("a5", "LATE", entry_date="2026-09-01"),     # day 29 = Wed 30 Sep, still open
+            _pos("a6", "RUNNER", entry_date="2026-09-09", tp1_hit=True)]
+    return edit
+
+
+def test_a_market_published_as_a_list_of_dates_never_crashes_the_check_in(tmp_path):
+    """bot_rules.json is the engine's, but the check-in must print its report
+    whatever shape reaches it: a list of dates reads as "no table" (the day
+    counts fall back to the plain weekend roll), never as a crash."""
+    text = _run(tmp_path, faults=True, edit=_shut({"asx": ["2026-10-08"], "nasdaq": "2026-10-08"}))
+    assert "SHUT all day" not in text and "exchange shut today" not in text and "Traceback" not in text
+    assert "WATCH DUE: time stop due today (Thu 08 Oct): it goes at the first in-session scan with a price" in text
+
+
+def test_on_a_shut_day_the_check_in_says_so_and_counts_to_the_next_session(tmp_path):
+    """The engine books nothing on a closure, so "time stop in 0 day(s)" (or a
+    negative count) there would send the check-in looking for a fault. The
+    script reads the closures the engine published and counts to the day the
+    bot can act, and it says the exchange was shut: scans still run that day,
+    so nothing else in the report would."""
+    table = {"asx": {"2026-10-08": "Fixture Day (observed; a note)", "2026-10-12": "Second Day (observed; a test)"},
+             "nasdaq": {"2026-10-09": "Other Market Day"}}
+    text = _run(tmp_path, faults=True, edit=_shut(table))
+    assert "(observed" not in text and "a note" not in text       # the closure's short name, never its note
+    wrong, _ = _verdict(text)
+    assert ("    ASX was SHUT all day on Thu 08 Oct (Fixture Day): the scans ran on the last session's close, "
+            "and the paper bot opens, closes and time-stops nothing on a shut day\n") in text
+    assert text.count("was SHUT all day") == 1 and "NASDAQ was SHUT" not in text      # NASDAQ's session was 7 Oct
+    assert text.count("exchange shut today (Fixture Day)") == 1                       # under the ASX book only
+    assert "WATCH DUE: time stop in 1 day(s) (Fri 09 Oct; shut Thu 08 Oct Fixture Day)" in text
+    assert "WATCH WKND: time stop in 5 day(s) (Tue 13 Oct; shut Mon 12 Oct Second Day)" in text
+    assert "WATCH NIC: time stop in 5 day(s) (Tue 13 Oct; shut Mon 12 Oct Second Day)" in text
+    assert "WATCH LATE: time stop was due Wed 30 Sep and has not fired (8 day(s) late)" in text
+    assert "WATCH RUNNER" not in text                                                 # past TP1: no time stop
+    assert "day(s) (" in text and "in 0 day(s)" not in text and "in -" not in text
+    assert "shut" not in wrong.lower() and "holiday" not in wrong.lower()             # a shut day is not a fault
+
+
+def _paper(text):
+    return text.split("== PAPER BOT")[1].split("\n== ")[0]
+
+
+def test_a_closure_with_no_scans_recorded_never_says_the_scans_ran(tmp_path):
+    """Scans still run on a closure. With none recorded (an outage on a
+    holiday, or the first minutes of the session) the SHUT line must not claim
+    they ran, and the outage stays in LOOKS WRONG."""
+    def edit(then, files):
+        _shut({"asx": {"2026-10-08": "Fixture Day"}})(then, files)
+        _set_asx(files, [])
+    text = _run(tmp_path, edit=edit)
+    wrong, _ = _verdict(text)
+    assert "asx: the Thu 08 Oct session: 0 scans []" in text
+    assert ("    ASX was SHUT all day on Thu 08 Oct (Fixture Day): NO scan is recorded for it (they still run on a "
+            "closure, on the last session's close), and the paper bot opens, closes and time-stops nothing on a shut day\n") in text
+    assert "the scans ran" not in text
+    assert "ASX: no scans at all this session (a public holiday does not stop them" in wrong
+
+
+def test_a_closure_morning_before_the_first_scan_is_due_is_not_called_an_outage(tmp_path):
+    """11:05 Sydney on a closure: the window opened five minutes ago and the
+    first ping is not due until 11:10. "NO scan is recorded" there read like an
+    outage while LOOKS WRONG listed none. The line waits the same 30 minutes
+    the "no scans at all this session" flag does, then says it."""
+    def edit(then, files):
+        _shut({"asx": {"2026-10-08": "Fixture Day"}})(then, files)
+        _set_asx(files, [])
+    then, files = _files()
+    edit(then, files)
+    repo = _repo(tmp_path, then, files)
+    for now in ("2026-10-08T11:05:00+11:00", "2026-10-08T11:25:00+11:00"):
+        text = _status(repo, now)
+        wrong, _ = _verdict(text)
+        assert ("    ASX was SHUT all day on Thu 08 Oct (Fixture Day): its first scan is not in yet (they still "
+                "run on a closure, on the last session's close), and the paper bot opens") in text
+        assert "NO scan is recorded" not in text and "no scans at all this session" not in wrong
+    text = _status(repo, "2026-10-08T11:35:00+11:00")
+    wrong, _ = _verdict(text)
+    assert "(Fixture Day): NO scan is recorded for it (they still run on a closure" in text
+    assert "first scan is not in yet" not in text
+    assert "ASX: no scans at all this session (a public holiday does not stop them" in wrong
+    # the wait is for the closure day's OWN first half hour: before the next morning's open the
+    # session shown is still Thursday's, and by then its scans are missing, not "not in yet"
+    text = _status(repo, "2026-10-09T08:00:00+11:00")
+    assert "asx: the Thu 08 Oct session: 0 scans []" in text
+    assert "(Fixture Day): NO scan is recorded for it (they still run on a closure" in text
+    assert "first scan is not in yet" not in text
+
+
+def test_a_closure_whose_only_scan_ran_outside_trading_hours_says_exactly_that(tmp_path):
+    """A late catch-up at 18:30 Sydney is outside the session window, so the
+    heading counts 0 scans "(+1 outside trading hours)". The SHUT line under
+    it must not then say that NO scan is recorded."""
+    def edit(then, files):
+        _shut({"asx": {"2026-10-08": "Fixture Day"}})(then, files)
+        files["public/data/funnel_history.json"]["markets"]["asx"] = {
+            "t": ["2026-10-08T07:30:00Z"], "trigger": ["manual"]}
+    text = _run(tmp_path, now="2026-10-08T19:00:00+11:00", edit=edit)
+    assert "asx: the Thu 08 Oct session: 0 scans [] (+1 outside trading hours)" in text
+    assert ("    ASX was SHUT all day on Thu 08 Oct (Fixture Day): only 1 scan(s) outside trading hours are "
+            "recorded for it, and the paper bot opens, closes and time-stops nothing on a shut day\n") in text
+    assert "NO scan is recorded" not in text and "the scans ran" not in text
+
+
+def test_each_markets_session_is_labelled_from_its_own_table_and_its_own_day(tmp_path):
+    """The fixture's NASDAQ session is Wed 7 Oct New York; the check-in runs
+    Thu 8 Oct 17:25 Melbourne. The SHUT line reads the SESSION's day in that
+    market's own table, never today's date and never another market's list."""
+    text = _run(tmp_path, edit=_shut({"asx": {"2026-10-09": "Not Today"}, "nasdaq": {"2026-10-07": "Other Market Day"}}))
+    assert "    NASDAQ was SHUT all day on Wed 07 Oct (Other Market Day): the scans ran on the last session's close" in text
+    assert text.count("was SHUT all day") == 1 and "ASX was SHUT" not in text
+    assert "exchange shut today" not in text                 # Thu 8 Oct in Sydney and in New York: neither is shut
+    then, files = _files()
+    _shut({"asx": {"2026-10-07": "ASX Only Day"}, "nasdaq": {}})(then, files)
+    text = _status(_repo(tmp_path, then, files, name="repo2"))
+    assert "was SHUT all day" not in text                    # the ASX session shown is Thu 8 Oct; NASDAQ's 7 Oct is its own
+
+
+def test_shut_today_is_the_markets_own_day_not_melbournes(tmp_path):
+    """09:00 Melbourne on Thu 8 Oct is 18:00 on Wed 7 Oct in New York."""
+    now = "2026-10-08T09:00:00+11:00"
+    text = _run(tmp_path, now=now, edit=_shut({"nasdaq": {"2026-10-07": "Still Today In New York"}}))
+    assert _paper(text).count("exchange shut today (Still Today In New York)") == 1
+    then, files = _files()
+    _shut({"nasdaq": {"2026-10-08": "Tomorrow In New York"}})(then, files)
+    assert "exchange shut today" not in _status(_repo(tmp_path, then, files, name="repo2"), now)
+
+
+def test_two_closures_in_a_row_are_both_named_and_a_closure_with_no_name_is_still_one(tmp_path):
+    """The DATE being listed is what shuts the market (the engine's gate tests
+    membership), so a listed day with an empty name still rolls the time stop,
+    still prints the SHUT lines and is named "exchange closure"."""
+    text = _run(tmp_path, faults=True, edit=_shut({"asx": {"2026-10-08": "Fixture Day", "2026-10-09": "Second Day"}}))
+    assert "WATCH DUE: time stop in 4 day(s) (Mon 12 Oct; shut Thu 08 Oct Fixture Day and Fri 09 Oct Second Day)" in text
+    then, files = _files(faults=True)
+    _shut({"asx": {"2026-10-08": "", "2026-10-09": None}})(then, files)
+    text = _status(_repo(tmp_path, then, files, name="repo2"))
+    assert "    ASX was SHUT all day on Thu 08 Oct (exchange closure): the scans ran" in text
+    assert _paper(text).count("exchange shut today (exchange closure)") == 1
+    assert ("WATCH DUE: time stop in 4 day(s) (Mon 12 Oct; shut Thu 08 Oct exchange closure and "
+            "Fri 09 Oct exchange closure)") in text
+    then, files = _files(faults=True)                       # ... and so is a name that is not text
+    _shut({"asx": {"2026-10-08": 5, "2026-10-09": ["x"]}})(then, files)
+    text = _status(_repo(tmp_path, then, files, name="repo3"))
+    assert _paper(text).count("exchange shut today (exchange closure)") == 1
+    assert "shut Thu 08 Oct exchange closure and Fri 09 Oct exchange closure" in text
+
+
+def test_with_the_time_stop_rule_off_no_time_stop_is_announced(tmp_path):
+    def edit(then, files):
+        _shut({})(then, files)
+        files["public/data/bot_rules.json"]["max_hold_days"] = 0
+    text = _run(tmp_path, faults=True, edit=edit)
+    assert "time stop" not in _paper(text), _paper(text)
+
+
+def test_an_entry_date_is_read_like_the_engine_reads_it_and_an_unreadable_one_is_skipped(tmp_path):
+    """A stamped entry date counts from its day part. A row whose date cannot
+    be read gets no time-stop line: never the previous row's dates, and never
+    a crashed section (reachable only with a short max hold, where "held 0" is
+    already inside the warning window)."""
+    def edit(then, files):
+        _shut({})(then, files)
+        book = files["journal/vivek_bot_book.asx.json"]
+        book["open"] = book["open"] + [_pos("a7", "STAMPED", entry_date="2026-09-09T10:00:00+10:00")]
+    text = _run(tmp_path, faults=True, edit=edit)
+    assert "WATCH STAMPED: time stop due today (Thu 08 Oct)" in text
+
+    def short_hold(then, files):
+        _shut({})(then, files)
+        files["public/data/bot_rules.json"]["max_hold_days"] = 2
+        book = files["journal/vivek_bot_book.asx.json"]
+        nokey = _pos("a10", "NOKEY")
+        del nokey["entry_date"]
+        book["open"] = ([_pos("a8", "NODATE", entry_date="not a date"), nokey] + book["open"]
+                        + [_pos("a9", "BADDATE", entry_date=None)])
+    then, files = _files(faults=True)
+    short_hold(then, files)
+    text = _status(_repo(tmp_path, then, files, name="repo2"))       # _status asserts no section crashed
+    assert "WATCH NODATE" not in text and "WATCH BADDATE" not in text and "WATCH NOKEY" not in text
+    assert "WATCH DUE: time stop was due" in text                       # the readable rows still are
+
+
+def test_the_time_stop_count_runs_from_the_markets_own_date_now_not_the_books_last_save(tmp_path):
+    """Monday 08:00 Melbourne: the ASX book was last saved on Friday. Counted
+    from Friday the lines read "in 3 day(s) (Mon 12 Oct)" on that Monday, the
+    "due today" wording never printed on the morning it is for, and a row
+    three days out was left off the list. The count is from the market's own
+    date now; a book saved AFTER the check-in's clock (an old --now against a
+    newer book) is never counted backwards."""
+    def edit(then, files):
+        _shut({})(then, files)
+        book = files["journal/vivek_bot_book.asx.json"]
+        book["summary"]["updated_day"] = "2026-10-09"                               # Friday
+        book["open"] = book["open"] + [_pos("a7", "TUE", entry_date="2026-09-14"),  # day 29 = Tue 13 Oct
+                                       _pos("a8", "THU", entry_date="2026-09-16")]  # day 29 = Thu 15 Oct
+        us = files["journal/vivek_bot_book.nasdaq.json"]
+        us["summary"]["updated_day"] = "2026-10-09"
+        us["open"] = us["open"] + [_pos("n9", "NYMON", entry_date="2026-09-13")]    # day 29 = Mon 12 Oct
+    text = _run(tmp_path, faults=True, now="2026-10-12T08:00:00+11:00", edit=edit)
+    # each market's OWN date: 08:00 Monday in Melbourne is still 17:00 Sunday in New York
+    assert "WATCH NYMON: time stop in 1 day(s) (Mon 12 Oct)" in text
+    assert "WATCH WKND: time stop due today (Mon 12 Oct): it goes at the first in-session scan with a price" in text
+    assert "WATCH TUE: time stop in 1 day(s) (Tue 13 Oct)" in text
+    assert "WATCH THU: time stop in 3 day(s) (Thu 15 Oct)" in text                  # 26 days held: inside the window
+    assert "WATCH DUE: time stop was due Thu 08 Oct and has not fired (4 day(s) late)" in text
+    then, files = _files(faults=True)
+    edit(then, files)
+    text = _status(_repo(tmp_path, then, files, name="repo2"), "2026-10-07T17:25:00+11:00")
+    assert "WATCH DUE: time stop was due Thu 08 Oct and has not fired (1 day(s) late)" in text   # the book's Friday
+
+
+def test_a_crypto_time_stop_is_counted_on_the_utc_date(tmp_path):
+    """Crypto's own date is UTC's: 08:00 Thursday in Melbourne is still 21:00
+    Wednesday there, so a coin whose day 29 is Wed 7 Oct is due today, not a
+    day late (and crypto has no weekend or closure to roll past)."""
+    def edit(then, files):
+        _shut({})(then, files)
+        b = files["journal/vivek_bot_book.crypto.json"]
+        b["summary"]["updated_day"] = "2026-10-07"
+        b["open"] = b["open"] + [_pos("c7", "CDUE", entry_date="2026-09-08"),      # day 29 = Wed 7 Oct
+                                 _pos("c8", "CSAT", entry_date="2026-09-11")]      # day 29 = Sat 10 Oct
+    then, files = _files(faults=True)
+    edit(then, files)
+    repo = _repo(tmp_path, then, files)
+    text = _status(repo, "2026-10-08T08:00:00+11:00")
+    assert "WATCH CDUE: time stop due today (Wed 07 Oct): it goes at the first in-session scan with a price" in text
+    assert "WATCH CSAT: time stop in 3 day(s) (Sat 10 Oct)" in text               # a Saturday is a crypto day
+    text = _status(repo, "2026-10-08T17:25:00+11:00")                              # 06:25 Thursday UTC
+    assert "WATCH CDUE: time stop was due Wed 07 Oct and has not fired (1 day(s) late)" in text
+
+
+@pytest.mark.parametrize("summary", ["missing", None, {}, {"updated_day": "08/10/2026"}],
+                         ids=["no summary", "a null summary", "no updated_day", "an unreadable save day"])
+def test_a_book_with_no_readable_save_day_still_gets_its_time_stop_lines(tmp_path, summary):
+    """The count needs only the market's own date now. A book whose summary is
+    missing or unreadable used to lose EVERY time-stop line for that market,
+    an overdue stop included, with nothing in LOOKS WRONG."""
+    def edit(then, files):
+        _shut({})(then, files)
+        book = files["journal/vivek_bot_book.asx.json"]
+        if summary == "missing":
+            del book["summary"]
+        else:
+            book["summary"] = summary
+    text = _run(tmp_path, faults=True, edit=edit)              # _status asserts no section crashed
+    assert "WATCH NIC: time stop in 4 day(s) (Mon 12 Oct)" in text
+    assert "WATCH DUE: time stop due today (Thu 08 Oct): it goes at the first in-session scan with a price" in text
+    assert "WATCH WKND: time stop in 4 day(s) (Mon 12 Oct)" in text
+    assert "WATCH LATE: time stop was due Wed 30 Sep and has not fired (8 day(s) late)" in text
+
+
+@pytest.mark.parametrize("table", [None, [], {"asx": "nonsense"}], ids=["no table", "a list", "a market that is not a table"])
+def test_without_a_published_table_only_the_weekend_rolls(tmp_path, table):
+    """A rules file from before 22 Dec 2026 (or an unreadable table) changes
+    nothing but the weekend: day 29 on a Sunday is Monday's, and a stop due
+    today says where it goes instead of "in 0 day(s)"."""
+    text = _run(tmp_path, faults=True, edit=_shut(table))
+    assert "SHUT" not in text and "exchange shut today" not in text
+    assert ("WATCH DUE: time stop due today (Thu 08 Oct): it goes at the first in-session scan "
+            "with a price") in text
+    assert "WATCH WKND: time stop in 4 day(s) (Mon 12 Oct)" in text
+    assert "WATCH NIC: time stop in 4 day(s) (Mon 12 Oct)" in text
+
+
+def test_no_scans_on_a_weekday_is_never_explained_away_as_a_holiday(tmp_path):
+    """Scans run on an exchange holiday too (that is how the bot came to trade
+    Thanksgiving), so a session with no scans at all is a fault to chase."""
+    text = _run(tmp_path, edit=lambda then, files: _set_asx(files, []))
+    wrong, _ = _verdict(text)
+    assert "ASX: no scans at all this session (a public holiday does not stop them" in wrong
+    assert "or broken?" not in text     # the flag's wording before 22 Dec 2026 ("public holiday, or broken?")
 
 
 def test_the_same_day_without_faults_says_nothing_looks_wrong(tmp_path):

@@ -112,6 +112,16 @@
   const scanAge = new Map();
   const ageOf = (key) => scanAge.get(key) || 0;
   const staleWord = (d) => `${d} session${d === 1 ? "" : "s"}`;
+  // "market" → the market's own calendar date of the scan those ages were
+  // measured on (the slim prices file's generated_at). shutAge and staleAge
+  // (beside noSession, below) read it: a scan that ran on a day the exchange
+  // was shut has no close newer than the last session's for ANY name.
+  const scanDay = new Map();
+  // Markets whose prices file failed on the LATEST load. Their scan day and
+  // ages above are then the last good file's: still right for the badge, but
+  // the book is read separately and may be newer, so the headline's "shut
+  // ...: last session's closes" note is left out for them until a good load.
+  const scanMiss = new Set();
 
   // ── VIVEK sizing + cost model (live source: data/bot_rules.json) ───────────
   // ONE book of 60 slots across all three markets, $2,500 a position, $150,000
@@ -145,6 +155,12 @@
   // ONLY: loadBotRules adopts bot_rules.max_hold_days. The open table's
   // countdown reads it (2026-11-02).
   let MAX_HOLD_DAYS = 28;
+  // The exchanges' full-day closures, { market: { "YYYY-MM-DD": name } }
+  // (config MARKET_HOLIDAYS, published as bot_rules.market_holidays and
+  // adopted by loadBotRules). The bot books nothing on one, so the countdown
+  // rolls past it. No fallback copy on purpose: without the rules file only
+  // weekends roll, and a date is never typed twice (2026-12-22).
+  let HOLIDAYS = {};
   // bot_rules.json `capacity` (the owner's "20 more", 2 Nov): the days slots
   // free as time stops fall due, and each market's GICS sector load. null
   // until the rules load -- the lines it feeds then say nothing, never a guess.
@@ -194,6 +210,7 @@
       // The time stop the countdown counts to. 0 is a real value (off), so
       // the test is the type, never truthiness.
       if (typeof j.max_hold_days === "number" && isFinite(j.max_hold_days)) MAX_HOLD_DAYS = j.max_hold_days;
+      adoptHolidays(j);
       CAPACITY = j.capacity && typeof j.capacity === "object" ? j.capacity : null;
       if (typeof j.max_open_total === "number" && j.max_open_total > 0) MAX_OPEN = j.max_open_total;
       if (typeof j.max_per_sector === "number") SECTOR_CAP = j.max_per_sector;
@@ -318,29 +335,109 @@
         year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
     } catch (_) { return new Date(ms).toISOString().slice(0, 10); }
   }
+  // bot_rules.market_holidays -> HOLIDAYS: the days the exchange is shut, the
+  // engine's own table. A missing or malformed one changes nothing (the
+  // weekend-only roll, or the last good table on a refresh).
+  function adoptHolidays(j) {
+    const hol = j && j.market_holidays;
+    if (hol && typeof hol === "object" && !Array.isArray(hol)) HOLIDAYS = hol;
+  }
+  // A SHUT DAY, as the engine reads one (scanner/time_stop.py no_session): a
+  // stock market has no session at all on a weekend or on a full-day closure
+  // in HOLIDAYS; crypto trades every day. `dayMs` is a UTC-midnight date.
+  // holidayOf names the closure (null on any other day, weekends included).
+  // The engine's test is KEY MEMBERSHIP, so a listed day is shut here too
+  // whatever its name holds: one that is empty or not text reads as a plain
+  // "exchange holiday" in the tooltip, never as an open day.
+  // `table` is the adopted HOLIDAYS unless a caller hands in its own copy of
+  // bot_rules.market_holidays (stalled.js does, through timeStopOf below).
+  function holidayOf(mkt, dayMs, table = HOLIDAYS) {
+    const shut = (table || {})[mkt];
+    const iso = new Date(dayMs).toISOString().slice(0, 10);
+    if (!shut || typeof shut !== "object" || !Object.prototype.hasOwnProperty.call(shut, iso)) return null;
+    return typeof shut[iso] === "string" && shut[iso] ? shut[iso] : "exchange holiday";
+  }
+  function noSession(mkt, dayMs, table = HOLIDAYS) {
+    if (mkt === "crypto") return false;
+    const wd = new Date(dayMs).getUTCDay();
+    return wd === 0 || wd === 6 || holidayOf(mkt, dayMs, table) != null;
+  }
+  // A scan still runs on a day the exchange is shut (the bot books nothing on
+  // it), and on that day EVERY name's newest close is the last session's, so
+  // the scan's price_age is 1 or more across the whole market. That is not
+  // the fault the stale badge names (a name dropped from the scan and filled
+  // from the cache), and badging all 60 rows teaches the eye to read past it.
+  // shutAge = how old the newest close CAN be on the day of the latest scan:
+  // 0 unless that day is a LISTED closure, then the days back to the last
+  // session (the closure, plus any weekend or closure before it). A scan on a
+  // plain weekend gets no allowance, as before this existed: scheduled scans
+  // do not run then, and one started by hand still badges every stock row.
+  function shutAge(mkt, day = scanDay.get(mkt), table = HOLIDAYS) {
+    const d0 = Date.parse(day || "");
+    if (!isFinite(d0) || holidayOf(mkt, d0, table) == null) return 0;
+    let n = 0;
+    for (let d = d0; n < 14 && noSession(mkt, d, table); d -= 864e5) n++;
+    return n;
+  }
+  // The age the stale badge shows for a held row: 0 while the mark is no older
+  // than the last session's close, the scan's own figure once it is.
+  function staleAge(mkt, sym) {
+    const d = ageOf(mkt + ":" + String(sym || "").toUpperCase());
+    return d > shutAge(mkt) ? d : 0;
+  }
+  // The headline's one note for it, e.g. "ASX + NASDAQ shut Fri, 25 Dec
+  // (Christmas Day): last session's closes" -- the stock markets among `rows`
+  // whose latest scan ran on a listed closure ("" when none did).
+  function shutScanNote(rows) {
+    const by = new Map();
+    for (const mkt of new Set(rows.map(marketOf))) {
+      const day = scanDay.get(mkt);
+      const name = day ? holidayOf(mkt, Date.parse(day)) : null;
+      // ... and for a market whose BOOK rows are already marked off a later bar
+      // (last_mark_day): a failed load can reach this page as a good one, when
+      // the service worker answers a dead request with its last cached copy.
+      const moved = rows.some((t) => marketOf(t) === mkt && String(t.last_mark_day || "") > day);
+      if (!name || scanMiss.has(mkt) || moved) continue;
+      const k = day + "|" + name.replace(/ \(observed.*$/, " observed");
+      by.set(k, (by.get(k) || []).concat(String(mkt).toUpperCase()));
+    }
+    // Two closures (NASDAQ's Friday and the ASX's Monday, 28 Dec 2026) share
+    // ONE tail: said per closure the line ran to five rows on a phone.
+    const parts = Array.from(by.entries()).sort().map(([k, ms]) => {
+      const [day, name] = k.split("|");
+      return `${ms.sort().join(" + ")} shut ${dueLabel(day)} (${name})`;
+    });
+    return parts.length ? parts.join(" · ") + ": last session's closes" : "";
+  }
   // THE TIME STOP, as the engine applies it (vivek_run.run_market): a row that
   // has not reached TP1 closes at the first IN-SESSION run whose market date
   // is MORE than max_hold_days calendar days after entry_date -- so day
-  // max_hold + 1 (29), never day 28. Time-stop closes in the live book land
-  // ON OR AFTER that day (57 of 58 on it; ADP a day late, a missed run), on
-  // the Monday after when 29 fell on a weekend. Stock holidays are not
-  // modelled either, hence "on or after". null = no time
-  // stop applies: past TP1 (a runner is exempt), the rule switched off, or no
-  // entry date.
-  function timeStopOf(t, ms) {
-    if (!(MAX_HOLD_DAYS > 0) || t.tp1_hit) return null;
+  // max_hold + 1 (29), never day 28 -- and a stock whose day lands on a shut
+  // day (noSession) goes at the next session's run. Time-stop closes in the
+  // live book land ON OR AFTER that day (a missed run is a day late). `shut`
+  // lists the exchange holidays the day rolled past, [[ISO day, name], ...].
+  // null = no time stop applies: past TP1 (a runner is exempt), the rule
+  // switched off, or no entry date.
+  // `hold` and `table` are this page's adopted rules unless a caller hands in
+  // the ones IT read: the STALLED strip does (window.VivekJournal, at the end
+  // of this file), because it can render before loadBotRules has adopted
+  // anything, and it must count to this same day.
+  function timeStopOf(t, ms, hold = MAX_HOLD_DAYS, table = HOLIDAYS) {
+    if (!(hold > 0) || t.tp1_hit) return null;
     const e = Date.parse(String(t.entry_date || "").slice(0, 10));
     if (!isFinite(e)) return null;
     const mkt = marketOf(t);
-    let due = e + (MAX_HOLD_DAYS + 1) * 864e5;
-    if (mkt !== "crypto") {
-      const wd = new Date(due).getUTCDay();
-      if (wd === 6) due += 2 * 864e5; else if (wd === 0) due += 864e5;
+    let due = e + (hold + 1) * 864e5;
+    const shut = [];
+    while (noSession(mkt, due, table)) {
+      const name = holidayOf(mkt, due, table);
+      if (name) shut.push([new Date(due).toISOString().slice(0, 10), name]);
+      due += 864e5;
     }
     const cur = Date.parse(marketDay(mkt, ms));
     if (!isFinite(cur)) return null;
     return { left: Math.round((due - cur) / 864e5), held: Math.round((cur - e) / 864e5),
-             due: new Date(due).toISOString().slice(0, 10) };
+             due: new Date(due).toISOString().slice(0, 10), shut };
   }
 
   // ── rules generation stamp ──
@@ -839,7 +936,7 @@
       // price map comes from — so it inherits the same fossil risk and earns the
       // same badge (TOP100 #24). The class and title are set inline here
       // (this branch returns HTML).
-      const d = ageOf(marketOf(t) + ":" + String(t.symbol || "").toUpperCase());
+      const d = staleAge(marketOf(t), t.symbol);
       const cls = "num jr-now" + (d > 0 ? " jr-stale" : "");
       // batch-100 item 24: distance to the REAL stop rides the Now cell —
       // "how much tide can this survive" per row (the -3% stress line above
@@ -1112,7 +1209,13 @@
         : MAX_HOLD_DAYS > 0 ? "No entry date on this row" : "The time stop is switched off")
       : ts.left <= 0
         ? `Past ${MAX_HOLD_DAYS} days without TP1 (held ${ts.held} days) - the rules close it at the next in-session scan`
-        : `Closes on or after ${dueLabel(ts.due)} unless TP1 is hit first - the ${MAX_HOLD_DAYS}-day time stop (held ${ts.held} days)`;
+        : `Closes on or after ${dueLabel(ts.due)} unless TP1 is hit first - the ${MAX_HOLD_DAYS}-day time stop (held ${ts.held} days)` +
+          // An exchange holiday pushed the day back: say which, so day 29 on
+          // the calendar and the day named here are not a puzzle. Kept short
+          // (a phone shows a tapped tooltip for four seconds) and tenseless
+          // (it is still read after the day has passed); an observed day says
+          // so: "Mon, 28 Dec (Boxing Day observed)".
+          (ts.shut.length ? `. Shut ${ts.shut.map(([d, n]) => `${dueLabel(d)} (${n.replace(/ \(observed.*$/, " observed")})`).join(" and ")}: no trades on a shut day` : "");
     // A week or less to go reads warmer: "what is due this week" at a glance.
     const tsCls = ts && ts.left <= 7 ? " jr-ts-soon" : "";
     return `<td class="num jr-rs" data-label="To stop" title="${esc(stopTip)}">${rm.stop == null ? "—" : fmtRoom(rm.stop)}</td>` +
@@ -2233,13 +2336,16 @@
     // the one number on the page that gets read every time, and a total summed
     // partly from week-old closes should not present itself as today's P&L in
     // silence.
-    const fossil = botOpen.filter(
-      (t) => ageOf(marketOf(t) + ":" + String(t.symbol || "").toUpperCase()) > 0).length;
+    const fossil = botOpen.filter((t) => staleAge(marketOf(t), t.symbol) > 0).length;
+    // ... and a scan that ran on a shut exchange is said once, here, instead
+    // of on every row (staleAge leaves the last session's close unbadged).
+    const shutNote = shutScanNote(botOpen);
     // A failed REFRESH over a good copy (TOP100 #29) is said here too: the open
     // table sits straight under this line since UI100 #53, above the book
     // card's own note, and its marks are as old as the last good load.
     $("#jr-pnl-sub").textContent =
       `${nOpen} open position${nOpen === 1 ? "" : "s"} · US$${age}` +
+      (shutNote ? ` · ${shutNote}` : "") +
       (fossil > 0 ? ` · ${fossil} priced off a stale close` : "") +
       (botLoadErr ? ` · ⚠ refresh failed (${botLoadErr}) — marks frozen` : "");
     // The realised mini-sparkline was retired from this header (UI pass
@@ -2597,13 +2703,17 @@
     await Promise.all(markets.map(async (mkt) => {
       try {
         const r = await fetchT(`data/${mkt}_prices.json`, { cache: "no-cache" });
-        if (!r.ok) return;
+        if (!r.ok) { scanMiss.add(mkt); return; }
         const j = await r.json();
+        scanMiss.delete(mkt);
         const rows = j.rows || {};
         for (const sym in rows) {
           const s = String(sym).toUpperCase(), row = rows[sym] || {};
           if (!scanMeta.has(s)) scanMeta.set(s, { grade: row.grade || null, dir: row.dir || null });
         }
+        // The day the ages below were measured on (the market's own date).
+        const at = Date.parse(j.generated_at || "");
+        if (isFinite(at)) scanDay.set(mkt, marketDay(mkt, at)); else scanDay.delete(mkt);
         const pm = j.prices || {}, ages = j.price_age || {};
         for (const sym in pm) {
           if (pm[sym] == null) continue;
@@ -2618,7 +2728,7 @@
           const a = +ages[sym] || 0;
           if (a > 0) scanAge.set(k, a); else scanAge.delete(k);
         }
-      } catch (_) { /* skip a missing/blocked file */ }
+      } catch (_) { scanMiss.add(mkt); /* a missing/blocked file: keep the last good one */ }
     }));
   }
 
@@ -2845,6 +2955,16 @@
     }
     wire();
   }
+
+  // stalled.js (the next script on journal.html) asks THIS file for a row's
+  // time-stop day and for the market's own date, so the STALLED strip counts
+  // to the same day as the open table WHEN IT IS PAINTED: the engine's day
+  // 29 on the market's own date, rolled past a weekend or an exchange
+  // closure, is defined in timeStopOf alone. (The strip is painted once per
+  // page load and the table every three minutes, so a tab left open across
+  // the market's midnight, or one whose first rules read failed, can show
+  // the strip a refresh behind until it is reloaded.)
+  window.VivekJournal = { timeStopOf, marketDay };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

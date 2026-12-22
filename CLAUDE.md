@@ -58,7 +58,9 @@ breakout on crypto, ASX and NASDAQ.
 - **No hand closes from 2026-10-14** ("I'm no longer going to close anything by
   hand"): hc4-1 was the first clean test of the rules alone; **hc4-2** (live
   from 2 Nov, items 2, 3, 4, 6, 7 approved; 1 and 5 not) is the second. No rule
-  changes mid-cycle; trade-affecting proposals go in
+  changes mid-cycle (one exception, on his own order of 22 Dec inside hc4-2:
+  no trades on a shut market, "Session gate and shut days" below; an hc4-2
+  read can be split on that date); trade-affecting proposals go in
   `docs/DECISIONS_2026-10-14.md` and land together as the next cycle. Which
   trades get taken is always his call.
 - **Removed features stay removed** (write-ups in `docs/claude-history.md`):
@@ -88,6 +90,12 @@ breakout on crypto, ASX and NASDAQ.
   (`×n` for several cells), not a gold 🎯 badge; the Discord digest's wording
   is unchanged.
 - **Review flags inform, never gate.**
+- **No trades on a shut market** (2026-12-22, "stop the bot trading on days the
+  market's shut"): on a full-day exchange closure in `config.MARKET_HOLIDAYS`
+  the bot opens nothing and books no stop, target, trail or time stop; the scan
+  still runs. Rows already booked on one (Thanksgiving, 26 Nov 2026: GLBE,
+  GRFS, HSTM, WFRD opened; DORM, IMCR, OCFC, TYRA time-stopped) are kept as
+  taken. Half days (early closes) are sessions.
 - **Findings, not bugs — do not "fix"**: grade hysteresis never demoting an
   oscillating A+/A (TOP100 #70: each 8 re-earns A+); caching a blank sector
   (#65); the SUN/AFG sector-label divergence (owner decision).
@@ -336,9 +344,9 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   first in-session priced run with held > 28 CALENDAR days counted on the
   market's own date, never market days (`vivek_run._held_days`): day 29, or a
   stock market's first session after it, because the stop fires only in
-  session (`time_stop.time_stop_due` models that weekend roll for display;
-  nothing decides on it); the journal's countdown and the stalled strip count
-  to that day; the boundary is one case table,
+  session (`time_stop.time_stop_due` models that weekend-or-holiday roll for
+  display; nothing decides on it); the journal's countdown and the stalled
+  strip count to that day; the boundary is one case table,
   `tests/fixtures/time_stop_cases.json`, run through `time_stop_due`, a real
   `run_market` and journal.js `timeStopOf`, NEXT100 #3), mark-sanity
   (`VIVEK_MARK_SANITY_PCT` 35%/60%; pauses on a suspect mark, alerts on the 2nd
@@ -362,9 +370,49 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   the rows `decide()` sees (blank fields only; scan rows → universe file →
   cache), seeded from the open book. A sector-less row is exempt from the cap,
   so cache edits are trade changes. Crypto uses `crypto-major`/`crypto-alt`.
+- **Session gate and shut days** (owner, 2026-12-22): every fill, stop, target,
+  trail and time stop sits behind `vivek_journal.market_open` (the delayed
+  session window, `VIVEK_JOURNAL_SESSION` + `VIVEK_JOURNAL_FEED_DELAY_MIN`).
+  `time_stop.no_session` is the ONE definition of a shut DAY: a weekend, or a
+  full-day closure in `config.MARKET_HOLIDAYS`; crypto has none. `market_open`
+  and `time_stop_due` both read it, so the journal counts to a day the engine
+  can act on. The gate holds the RULES, never the owner: an emergency hand
+  close still books on a closure (pinned; the slot it frees waits for the
+  next session). A run on a shut day still prices, guards and SAVES the book
+  (the freshness alarms read `updated_at`) and records no skips; the scan log's
+  bot line says why (`vivek_run.shut_all_day`: "... | NASDAQ is shut all day
+  (Christmas Day): nothing opened, closed or time-stopped"). `bot_rules.json`
+  publishes the table as `market_holidays` and journal.js adopts it
+  (`adoptHolidays`; no date is typed in the browser); the stalled strip asks
+  journal.js for each row's day (`window.VivekJournal.timeStopOf`, handed the
+  strip's own rules read; `marketDay` for a runner's days held), so the strip
+  and the Time stop column count to one day when the strip is painted (once
+  per page load; the table repaints every 3 minutes). A scan that ran on a closure has no close newer than the last
+  session's for any name, so the journal's stale badge waives exactly that
+  much (`staleAge` against `shutAge`, measured from the prices file's
+  `generated_at`) and the headline says once "ASX shut Fri, 25 Dec (Christmas
+  Day): last session's closes". The check-in script carries its own copy of
+  the roll (`time_stop_day`, held to the engine by
+  `tests/test_vivek5_checkin.py`) and prints "was SHUT all day" under that
+  market's scans.
+  The table must not lapse: the watchdog raises CRITICAL `holiday_table`
+  (one finding for the whole table) from `WATCHDOG_HOLIDAY_TABLE_MIN_DAYS`
+  (45) before the earlier market's last listed closure, and a second,
+  `holiday_table_lapsed`, the day after a market's last one. Extending it is
+  ONE edit, in config: the whole year, both markets together (the case
+  table's `holidays` block is a checked subset). Pins:
+  `tests/test_shut_days.py` (a real `run_market` on a closure books nothing;
+  the same run with the table emptied books everything), the case table,
+  `test/time_stop_cases.test.js`. Known gaps on 22 Dec, none of which
+  decides a trade: the deck and the Discord digest do not say a market is
+  shut; the stale probe still stamps `stale_pinged` on a shut day; the
+  journal's stale badge calls calendar days "sessions"; nothing on the
+  journal says a market is shut before that day's first scan. Two limits DO
+  decide trades and are the owner's call (the decision record's "Not
+  covered"): half days and one-off closures are not in the table.
 - **`bot_rules.json`** carries rules AND state (`open_total`, `closed_total`,
-  `entry_quality`; `null` = unreadable) and `rules_exits` (a classification,
-  not a gate); unenforced limits sit under `not_enforced`. Readers: status.js, journal.js, the deck, the evidence brief.
+  `entry_quality`; `null` = unreadable), `rules_exits` (a classification,
+  not a gate) and `market_holidays` (the closure table the session gate reads); unenforced limits sit under `not_enforced`. Readers: status.js, journal.js, the deck, the evidence brief.
   Moving the cap or the notional also moves the close ceilings and fallbacks
   (`close.js`, journal.js, `vivek_run.CLOSE_BATCH_MAX`, close_position.yml,
   status.js `FALLBACK_CAP`, system.html) — `tests/test_close_ceiling_parity.py`
@@ -446,8 +494,9 @@ day-14 cut fail, and on hc4-1's matched trades the replay lost what live lost. *
 act; a rules exit is `config.VIVEK_BOT_RULES_EXITS` (stop/time/trail/target,
 NEXT100 #9), the ONE definition behind every rules-close figure: APPEND-ONLY,
 lowercase, never "manual" (`tests/test_rules_exits.py`; a new close path must
-add its reason there). Python readers import it (decision_pack's one allowed
-scanner import is scanner.config); `bot_rules.json` publishes it as
+add its reason there). Python readers import it (decision_pack's only
+scanner imports are scanner.config and scanner.time_stop); `bot_rules.json`
+publishes it as
 `rules_exits`, and the `MECHANICAL_EXITS` literals in app.js, journal.js and
 status.js are only offline fallbacks pinned to config. The
 two records print separately, never pooled; evidence strips stay INERT (no
@@ -487,10 +536,22 @@ controls or calls-to-action).
   ASX 16:45 and the US digest's 16:05. Shared clock `scripts/_marketclock.py`;
   pins `tests/test_bar_final.py`. Frame ages use the market's calendar.
 - **Holidays:** `config.MARKET_HOLIDAYS` is the dated full-day closure table
-  (asx, nasdaq; 2026-09-01..2027-12-31; early closes not listed; Mon 26 Apr
-  2027 and ASX 2027-12-28 to re-verify). REPORT ONLY (NEXT100 #4): the decision
-  pack flags time stops due on a shut market and audits day_marks stamped on
-  one; nothing in the trade path reads it yet (`tests/test_market_holidays.py`).
+  (asx, nasdaq; from 2026-09-01 to the end of 2027; early closes not listed;
+  re-checked 22 Dec against the price archive's precedents, two calendar
+  libraries and the exchanges' notices: none wrong or missing, the ASX trades
+  Mon 26 Apr 2027; a one-off closure such as a day of mourning has to be
+  added by hand when it is announced, with the same date in `EXTRA` in
+  `tests/test_market_holidays.py`, or CI is red). Since 2026-12-22 the bot's session gate
+  reads it (above: nothing is booked on a closure). The decision pack lists
+  the time stops a closure moved and audits anything the book dated on one
+  (`shut_day_bookings`; after the ruling that is a FAULT line, printed when
+  the pack is run: no workflow runs it). Nothing else DECIDES on it: scans,
+  lenses, the digest's send gate and the freshness probes treat a holiday
+  weekday as a session, so a scan still runs; the displayed time-stop days
+  (the digest's capacity line, `bot_rules.json` `capacity`, the journal)
+  follow `time_stop_due` (`tests/test_market_holidays.py` pins the table,
+  `tests/test_shut_days.py` the gate and the capacity line,
+  `test/time_stop_cases.test.js` the journal).
 - **NaN discipline:** guard with `not (x > 0)`, never `x <= 0` (#63 — a NaN risk
   passed every gate and disarmed the guards; publish-time scrubbing never
   reached the in-memory rows the bot reads). Publish via `output.write_json`.
@@ -631,7 +692,9 @@ counted exclusions).
   market's own clock, DST-safe): past `WATCHDOG_STOCK_SCAN_MAX_SESSION_H` (3)
   it raises CRITICAL `scan_stale_<market>` (NEXT100 #13); crypto keeps the
   `book_stale` rule. The Python helper and health.js `sessionHours` run the
-  same `tests/fixtures/session_hours_cases.json`.
+  same `tests/fixtures/session_hours_cases.json`. CRITICAL `holiday_table`
+  fires when the closure table is about to run out, `holiday_table_lapsed`
+  once it has (the bot book's "Session gate and shut days").
 - **Morning plays** (`scripts/morning_plays.py`): HIGH CONVICTION longs, no
   funds, grouped by market then label, one symbol per line. Slots: ASX after
   its close, NASDAQ + Crypto the next Melbourne morning (`MORNING_PLAYS_SLOTS`
@@ -910,7 +973,8 @@ profitability"* → "Do it all please". The staged list with the evidence for
 each item was reviewed twice against the repo and the book; Stage 1 (items
 1-13) shipped as PR #86 and the first half of Stage 2 (14-18, 20) as the next
 PR, both on 3-4 Nov. No trade rule moved; Stage 7 (83-100) is trade-affecting
-and goes to the hc4-3 decision pack with its replay test first.
+and goes to the hc4-3 decision pack with its replay test first (#96, no
+trades on a shut market, shipped early on the owner's order of 22 Dec).
 
 - **Stage 2, the replay as a fair judge (simulation only):** the decision
   replay runs at LIVE SLOT PRESSURE (`VIVEK_PARITY_SLOT_SCALE` "universe":
@@ -970,9 +1034,10 @@ next-cycle candidates H1–H4). No trade rule, grade, gate or book row moved.
   last in-session run, merged over the last published record) and
   `evidence_by_market` (replay under the bot's own entry rule · live rules
   closes · A+ longs vs the index). `scanner/time_stop.py` `time_stop_due` is
-  the ONE Python definition of the time-stop day (stdlib-only: the digest
-  imports it; `vivek_journal` re-exports it; journal.js `timeStopOf` is the
-  browser's). `vivek_bot.decide()`'s skip records carry the symbol
+  the ONE definition of the time-stop day that repo code imports (stdlib-only:
+  the digest imports it; `vivek_journal` re-exports it; journal.js
+  `timeStopOf` is the browser's; the check-in script, which imports nothing
+  from the repo, holds a copy pinned to it by `tests/test_vivek5_checkin.py`). `vivek_bot.decide()`'s skip records carry the symbol
   (MECHANICAL, flagged).
 - **Site:** deck — the Bot-cell tag carries the bot's own "not taken"
   reason (`NOT_TAKEN`, inside the tag, never a new chip) and the book fold the

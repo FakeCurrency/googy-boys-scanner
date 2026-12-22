@@ -60,12 +60,12 @@ function sliceConst(name) {
 
 // Same-realm sandbox (new Function, not vm) per the Tier 5 note: a vm context
 // is a separate realm and cross-realm deepStrictEqual fails on Array.prototype.
-const NAMES = ["esc", "stalledRows", "daysBetween", "bookDay", "framing", "isAsx",
+const NAMES = ["esc", "stalledRows", "daysBetween", "bookDay", "journalStop", "journalDay", "framing", "isAsx",
                "summarize", "fmtR", "money", "MKT", "riskClause", "slotsClause", "closePrice",
                "fmtPx", "tipFor", "closeCell", "rowHTML", "pickHTML"];
 const body = NAMES.map(sliceConst).join("\n") +
   `\nreturn { ${NAMES.join(", ")} };`;
-const { esc, stalledRows, daysBetween, bookDay, framing, summarize, fmtR, riskClause, slotsClause,
+const { esc, stalledRows, daysBetween, bookDay, journalStop, journalDay, framing, summarize, fmtR, riskClause, slotsClause,
         closePrice, fmtPx, closeCell, rowHTML, pickHTML } = new Function(body)();
 
 // CODE-only view of the shipped file. Every ban below asks whether stalled.js
@@ -293,6 +293,213 @@ test("the framing never claims an action was or will be taken by this surface", 
     assert.ok(!/\b(closed|closing now|will close|I will)\b/i.test(f.label + " " + f.detail),
       f.label + " / " + f.detail);
   }
+});
+
+// ── 3b. the time-stop day is the journal's ───────────────────────────────────
+suite("the time-stop day is journal.js's: weekends and shut days roll (owner, 2026-12-22)");
+
+// The strip counted plain calendar days to day 29 from the book's UTC day. On
+// an exchange closure the engine books nothing (owner: "stop the bot trading
+// on days the market's shut"), so the strip read "time-stop due ... (due now)"
+// for rows the engine was holding to the next session, against the open table
+// above it. It now asks journal.js (window.VivekJournal.timeStopOf, the
+// browser's one definition) and hands in the rules it read itself. The REAL
+// journal function is sliced out of the shipped file below, and the shared
+// case table (tests/fixtures/time_stop_cases.json: time_stop_due, a real
+// run_market and the journal's own countdown read it too) is run through the
+// strip's row, so the strip cannot name a day the engine would not act on.
+const JSRC = fs.readFileSync(path.resolve(__dirname, "../public/js/journal.js"), "utf8");
+const TABLE = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../tests/fixtures/time_stop_cases.json"), "utf8"));
+function jslice(startMarker, endMarker) {
+  const a = JSRC.indexOf(startMarker);
+  assert.ok(a >= 0, `journal.js no longer contains "${startMarker}" — was it renamed?`);
+  const b = JSRC.indexOf(endMarker, a + startMarker.length);
+  assert.ok(b > a, `could not find the end of "${startMarker}"`);
+  return JSRC.slice(a, b + endMarker.length);
+}
+// journal.js as the page leaves it BEFORE loadBotRules has run: the shipped
+// fallbacks, no closure table adopted. Everything the strip needs must
+// therefore arrive through the arguments it passes.
+const { timeStopOf: journalTimeStopOf, marketDay: journalMarketDay } = new Function(
+  jslice("const _fmtMemo = new Map();", "const NF = (loc, o) => _memoFmt(Intl.NumberFormat, \"n\", loc, o);") + "\n"
+  + jslice("const MARKET_TZ =", ";\n") + "\n"
+  + jslice("let MAX_HOLD_DAYS =", ";\n") + "\n"
+  + jslice("let HOLIDAYS =", ";\n") + "\n"
+  + jslice("const STOCK_TYPES =", ";\n") + "\n"
+  + jslice("const NONCRYPTO =", ";\n") + "\n"
+  + jslice("function isCryptoTrade(t) {", "\n  }") + "\n"
+  + jslice("function marketOf(t) {", "\n  }") + "\n"
+  + jslice("function marketDay(mkt, ms) {", "\n  }") + "\n"
+  + jslice("function holidayOf(mkt, dayMs, table = HOLIDAYS) {", "\n  }") + "\n"
+  + jslice("function noSession(mkt, dayMs, table = HOLIDAYS) {", "\n  }") + "\n"
+  + jslice("function timeStopOf(t, ms, hold = MAX_HOLD_DAYS, table = HOLIDAYS) {", "\n  }") + "\n"
+  + "return { timeStopOf, marketDay };")();
+// Run `fn` with the journal on the page (or, with null, without it).
+function withJournal(api, fn) {
+  const had = Object.prototype.hasOwnProperty.call(globalThis, "window"), old = globalThis.window;
+  if (api === null) delete globalThis.window; else globalThis.window = { VivekJournal: api };
+  try { return fn(); } finally { if (had) globalThis.window = old; else delete globalThis.window; }
+}
+const statusOf = (html) => {
+  const m = /<span class="st-call" title="([^"]*)">([^<]*)<\/span>/.exec(html);
+  assert.ok(m, "no Status cell in the row");
+  return { detail: m[1], label: m[2] };
+};
+const heldOf = (html) => (/>\s*(\d+)d <em>held<\/em>/.exec(html) || [])[1];
+const rulesFor = (c) => ({ max_hold_days: c.max_hold, market_holidays: TABLE.holidays });
+
+test("the journal's count wins over the calendar count; without it the old count stands", () => {
+  // 29 calendar days held would read "due"; the journal says 3 days (a closure and a weekend ahead)
+  const f = framing(row(), 29, 28, 3);
+  assert.equal(f.kind, "timed");
+  assert.equal(f.label, "time-stop in 3d");
+  assert.ok(f.detail.includes("close it in 3 days"), f.detail);
+  assert.equal(framing(row(), 26, 28, 0).kind, "due");                 // ... and "due" is the journal's too
+  assert.equal(framing(row(), 26, 28, 1).label, "time-stop in 1d");
+  assert.ok(framing(row(), 26, 28, 1).detail.includes("in 1 day,"));
+  for (const none of [null, undefined]) assert.equal(framing(row(), 23, 28, none).label, "time-stop in 6d");
+  assert.equal(framing(row({ tp1_hit: true }), 33, 28, 0).kind, "runner", "a runner has no time stop to be due");
+});
+
+test("the strip asks journal.js with the rules IT read, and copes when journal.js is not there", () => {
+  const seen = [];
+  const spy = { timeStopOf: (...a) => { seen.push(a); return { left: 4, held: 25 }; } };
+  const rules = { max_hold_days: 28, market_holidays: { asx: { "2026-12-25": "Christmas Day" } } };
+  withJournal(spy, () => {
+    assert.deepEqual(journalStop(row(), rules, 123), { left: 4, held: 25 });
+    assert.deepEqual(seen.pop(), [row(), 123, 28, rules.market_holidays]);
+    journalStop(row(), null, 5);                                       // the rules file failed to load:
+    assert.deepEqual(seen.pop(), [row(), 5, undefined, undefined]);    // journal.js's own adopted values
+    journalStop(row(), { max_hold_days: "28", market_holidays: ["2026-12-25"] }, 5);
+    assert.deepEqual(seen.pop(), [row(), 5, undefined, undefined], "a malformed rules file must not be handed on");
+    journalStop(row(), { max_hold_days: 0, market_holidays: {} }, 5);
+    assert.deepEqual(seen.pop(), [row(), 5, 0, {}], "a hold of 0 (the rule switched off) is a real value");
+    for (const bad of [Infinity, -Infinity, NaN]) {
+      journalStop(row(), { max_hold_days: bad }, 5);
+      assert.equal(seen.pop()[2], undefined, `a hold of ${bad} is not a number of days`);
+    }
+  });
+  withJournal(null, () => assert.equal(journalStop(row(), rules, 123), undefined));
+  withJournal({}, () => assert.equal(journalStop(row(), rules, 123), undefined));
+  withJournal({ timeStopOf: () => null }, () => assert.equal(journalStop(row({ tp1_hit: true }), rules, 1), null));
+});
+
+test("render hands every row the journal's answer; journal.js loads first and exports it", () => {
+  assert.ok(CODE.includes("rowHTML(p, journalDay(p, now) || day, maxHold, journalStop(p, rules, now))"),
+    "render no longer passes the journal's time-stop day and the market's own date to the row");
+  assert.ok(/\n  window\.VivekJournal = \{ timeStopOf, marketDay \};\n/.test(JSRC), "journal.js no longer exports timeStopOf and marketDay");
+  const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
+  assert.ok(html.indexOf('src="js/stalled.js?') > html.indexOf('src="js/journal.js?') && html.includes('src="js/journal.js?'),
+    "stalled.js must load after journal.js");
+});
+
+test("every case in the shared time-stop table: the strip says due exactly when the engine closes", () => {
+  let due = 0, counted = 0, shutHeld = 0;
+  withJournal({ timeStopOf: journalTimeStopOf }, () => {
+    for (const c of TABLE.cases) {
+      const pos = row({ symbol: "TSC", market: c.market, entry_date: c.entry_date, tp1_hit: c.tp1_hit });
+      for (const r of c.runs) {
+        const ms = Date.parse(r.at), marketDate = r.at.slice(0, 10);
+        const ts = journalStop(pos, rulesFor(c), ms);
+        const html = rowHTML(pos, "2000-01-01", c.max_hold, ts);     // a book day that is plainly wrong: it must not be read
+        const got = statusOf(html), where = `${c.name} @ ${r.at}`;
+        if (c.tp1_hit) { assert.equal(got.label, "runner · no auto-exit", where); continue; }
+        if (c.due === null) continue;                                 // the rule switched off: no day to name
+        assert.equal(heldOf(html), String(r.held), `${where}: days held`);
+        const left = Math.round((Date.parse(c.due) - Date.parse(marketDate)) / 864e5);
+        if (left <= 0) { assert.equal(got.label, "time-stop due", where); due++; }
+        else { assert.equal(got.label, `time-stop in ${left}d`, where); counted++; }
+        // the engine closes only on a due day, and the strip never says due on a day it cannot
+        if (r.closes) assert.equal(got.label, "time-stop due", `${where}: the engine closes here`);
+        if ((TABLE.holidays[c.market] || {})[marketDate]) {
+          assert.notEqual(got.label, "time-stop due", `${where}: nothing is booked on a closure`);
+          assert.ok(!/due now/.test(got.detail), where);
+          shutHeld++;
+        }
+      }
+    }
+  });
+  assert.ok(due >= 5 && counted >= 10 && shutHeld >= 2, `the table no longer exercises the strip (${due} due, ${counted} counted, ${shutHeld} on a closure)`);
+});
+
+test("days held and days flagged are counted to one day: the market's own, not the book's last update", () => {
+  // 06:40 Melbourne on Tue 22 Dec: the book was last written on the 21st (its
+  // updated_day), and in Sydney it is already the 22nd, day 29 of a row
+  // entered on 23 Nov and flagged on the 21st.
+  const pos = row({ symbol: "SHL", market: "asx", entry_date: "2026-11-23", stale_pinged: "2026-12-21" });
+  const daysOf = (html) => /class="st-days" title="([^"]*)">\s*([^<]*)</.exec(html);
+  withJournal({ timeStopOf: journalTimeStopOf }, () => {
+    const ts = journalStop(pos, { max_hold_days: 28, market_holidays: TABLE.holidays }, Date.parse("2026-12-21T19:40:00Z"));
+    const html = rowHTML(pos, "2026-12-21", 28, ts);
+    assert.equal(statusOf(html).label, "time-stop due");
+    const m = daysOf(html);
+    assert.ok(m[1].startsWith("Held 29 days since entry on 2026-11-23; the stale probe last flagged it 1 day(s) ago"), m[1]);
+    assert.ok(/flagged 1d ago/.test(html), html);
+  });
+  // without journal.js both counts fall back to the book's day, together
+  withJournal(null, () => {
+    const html = rowHTML(pos, "2026-12-21", 28, journalStop(pos, null, 0));
+    assert.ok(daysOf(html)[1].startsWith("Held 28 days since entry on 2026-11-23; the stale probe last flagged it 0 day(s) ago"), html);
+  });
+  // a row with no flag date keeps its dash, whoever counts
+  withJournal({ timeStopOf: journalTimeStopOf }, () => {
+    const bare = row({ market: "asx", entry_date: "2026-11-23", stale_pinged: "not a date" });
+    const html = rowHTML(bare, "2026-12-21", 28, journalStop(bare, { max_hold_days: 28 }, Date.parse("2026-12-21T19:40:00Z")));
+    assert.ok(/flagged — ago/.test(html), html);
+  });
+});
+
+test("a runner's row counts its days on the market's own date, like the row beside it", () => {
+  // 06:40 Melbourne on Tue 22 Dec: the book's updated_day is still the 21st
+  // and in Sydney it is the 22nd. A runner has no time stop, so journal.js
+  // hands back no count for it; its held and flagged days used to fall back
+  // to the book's day and read a day short of the pre-TP1 row beside it.
+  const now = Date.parse("2026-12-21T19:40:00Z");
+  const pre = row({ symbol: "TNE", market: "asx", entry_date: "2026-11-25", stale_pinged: "2026-12-18" });
+  const run = row({ symbol: "TNERUN", market: "asx", entry_date: "2026-11-25", stale_pinged: "2026-12-18", tp1_hit: true });
+  const rules = { max_hold_days: 28, market_holidays: TABLE.holidays };
+  const days = (html) => [Number(heldOf(html)), Number((/flagged (\d+)d ago/.exec(html) || [])[1])];
+  const paint = (pos) => rowHTML(pos, journalDay(pos, now) || "2026-12-21", 28, journalStop(pos, rules, now));
+  withJournal({ timeStopOf: journalTimeStopOf, marketDay: journalMarketDay }, () => {
+    assert.equal(journalDay(pre, now), "2026-12-22");
+    assert.equal(journalDay(row({ market: "ASX" }), now), "2026-12-22", "the book's market key in any case");
+    assert.equal(journalDay(row({ market: "nasdaq" }), now), "2026-12-21");        // 14:40 on the 21st in New York
+    assert.equal(journalDay(row({ market: "crypto" }), now), "2026-12-21");        // UTC
+    assert.deepEqual(days(paint(pre)), [27, 4]);
+    assert.deepEqual(days(paint(run)), [27, 4], "the runner read the book's day: a day short of its twin");
+    assert.equal(statusOf(paint(run)).label, "runner \u00b7 no auto-exit");
+  });
+  // journal.js absent, an older one without marketDay, or a bad answer: the book's day, as before
+  withJournal(null, () => assert.equal(journalDay(run, now), undefined));
+  withJournal({ timeStopOf: journalTimeStopOf }, () => {
+    assert.equal(journalDay(run, now), undefined);
+    assert.deepEqual(days(paint(run)), [26, 3]);
+  });
+  for (const bad of ["garbage", null, 20261222]) {
+    withJournal({ marketDay: () => bad }, () => assert.equal(journalDay(run, now), undefined, String(bad)));
+  }
+});
+
+test("the four Thanksgiving rows over Christmas 2026: the strip and the engine agree day by day", () => {
+  const rules = { max_hold_days: 28, market_holidays: TABLE.holidays };
+  const label = (market, iso) => withJournal({ timeStopOf: journalTimeStopOf }, () => {
+    const pos = row({ market, entry_date: "2026-11-26" });
+    // midday on that date in the market's own zone (the count is the market's calendar, not UTC's)
+    const noon = { asx: "T02:00:00Z", nasdaq: "T17:00:00Z", crypto: "T12:00:00Z" }[market];
+    return statusOf(rowHTML(pos, iso, 28, journalStop(pos, rules, Date.parse(iso + noon)))).label;
+  });
+  assert.equal(label("nasdaq", "2026-12-22"), "time-stop in 6d");       // Mon 28 Dec, not Fri 25
+  assert.equal(label("nasdaq", "2026-12-25"), "time-stop in 3d");       // Christmas Day: before, "time-stop due"
+  assert.equal(label("nasdaq", "2026-12-28"), "time-stop due");
+  assert.equal(label("asx", "2026-12-25"), "time-stop in 4d");          // ... and the ASX's Boxing Day (observed)
+  assert.equal(label("asx", "2026-12-28"), "time-stop in 1d");
+  assert.equal(label("asx", "2026-12-29"), "time-stop due");
+  assert.equal(label("crypto", "2026-12-25"), "time-stop due");         // a coin has no shut day
+  // without journal.js on the page the strip still renders, on calendar days
+  withJournal(null, () => {
+    const pos = row({ market: "nasdaq", entry_date: "2026-11-26" });
+    assert.equal(statusOf(rowHTML(pos, "2026-12-25", 28, journalStop(pos, rules, 0))).label, "time-stop due");
+  });
 });
 
 // ── audit 2026-12-02: H5 currency, F2 sub-cent precision, F3 no "-0.00R" ────
@@ -566,6 +773,37 @@ test("the host section starts hidden, so a missing file costs nothing", () => {
   const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
   assert.match(html, /id="stalled-strip"[^>]*hidden|hidden[^>]*id="stalled-strip"/,
     "the strip must ship hidden and only appear when the book carries a mark");
+});
+
+// Nothing else here RUNS render: the tests above call rowHTML with a clock of their own, so a render that
+// handed every row the book's day (or any fixed instant) passed them all.
+test("the SHIPPED render counts each row on its market's own date, off the wall clock", () => {
+  const at = SRC.indexOf("  function render(host, book, rules, fx) {");
+  assert.ok(at >= 0, "stalled.js no longer defines render(host, book, rules, fx)");
+  const end = SRC.indexOf("\n  }\n", at);
+  const render = new Function(NAMES.map(sliceConst).join("\n") + "\n" + SRC.slice(at, end + 4) + "\nreturn render;")();
+  const book = { summary: { updated_day: "2026-12-21" }, open: [
+    row({ symbol: "ARUN", market: "asx", entry_date: "2026-11-25", stale_pinged: "2026-12-18", tp1_hit: true }),
+    row({ symbol: "APRE", market: "asx", entry_date: "2026-11-25", stale_pinged: "2026-12-18" }),
+    row({ symbol: "NRUN", market: "nasdaq", entry_date: "2026-11-25", stale_pinged: "2026-12-18", tp1_hit: true }),
+    row({ symbol: "CRUN", market: "crypto", entry_date: "2026-11-25", stale_pinged: "2026-12-18", tp1_hit: true })] };
+  const rules = { max_hold_days: 28, market_holidays: TABLE.holidays };
+  const realNow = Date.now;
+  const paintAt = (iso) => {
+    const host = { hidden: true, innerHTML: "" };
+    Date.now = () => Date.parse(iso);
+    try { withJournal({ timeStopOf: journalTimeStopOf, marketDay: journalMarketDay }, () => render(host, book, rules, null)); }
+    finally { Date.now = realNow; }
+    const out = {};
+    for (const m of host.innerHTML.matchAll(/data-row="([^"]+)">([\s\S]*?)<\/div>/g)) {
+      out[m[1].split(":").pop()] = [Number(heldOf(m[2])), Number((/flagged (\d+)d ago/.exec(m[2]) || [])[1])];
+    }
+    return out;
+  };
+  // 06:40 Melbourne, Tue 22 Dec: Sydney is on the 22nd, New York and UTC still on the 21st
+  assert.deepEqual(paintAt("2026-12-21T19:40:00Z"), { ARUN: [27, 4], APRE: [27, 4], NRUN: [26, 3], CRUN: [26, 3] });
+  // an hour after UTC midnight: crypto has rolled, New York (20:00 on the 21st) has not
+  assert.deepEqual(paintAt("2026-12-22T01:00:00Z"), { ARUN: [27, 4], APRE: [27, 4], NRUN: [26, 3], CRUN: [27, 4] });
 });
 
 // ─────────────────────────────── summary ─────────────────────────────────────

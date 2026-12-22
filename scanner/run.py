@@ -191,6 +191,12 @@ def bot_rules_payload() -> dict:
         "min_adv": dict(config.VIVEK_BOT_MIN_ADV),
         "max_notional_pct_adv": config.VIVEK_BOT_MAX_NOTIONAL_PCT_ADV,
         "max_hold_days": config.VIVEK_BOT_MAX_HOLD_DAYS,
+        # The full-day exchange closures the session gate reads
+        # (config.MARKET_HOLIDAYS through time_stop.no_session; owner,
+        # 2026-12-22): the bot books nothing on one. Published so journal.js
+        # rolls its time-stop countdown past the same days without re-typing
+        # a date; `capacity.time_stops_due` below already carries the roll.
+        "market_holidays": {m: dict(days) for m, days in config.MARKET_HOLIDAYS.items()},
         "reentry_cooldown_days": config.VIVEK_BOT_REENTRY_COOLDOWN_DAYS,
         # Which closes are the RULES' (NEXT100 #9): a classification for the
         # readers, never a gate. journal.js / app.js / status.js count rules vs
@@ -582,8 +588,17 @@ def main() -> None:
                     bo = sum(1 for p in bk["open"] if p.get("market") == market_key)
                     bs = sum(1 for p in bk["open"]
                              if p.get("market") == market_key and p.get("direction") == "short")
+                    # A full-day exchange closure (owner, 2026-12-22): the run
+                    # above priced and saved the book and booked nothing. Said
+                    # HERE because this is the line a scan log always prints.
+                    try:
+                        shut = vivek_run.shut_all_day(market_key)
+                    except Exception:       # wording only: never fail a bot run that worked
+                        shut = None
                     print(f"  bot book: {bo} open | {bs} short"
-                          f"{' | DRY-RUN' if config.VIVEK_BOT_DRY_RUN else ''}")
+                          f"{' | DRY-RUN' if config.VIVEK_BOT_DRY_RUN else ''}"
+                          + (f" | {market_key.upper()} is shut all day ({shut}): nothing "
+                             f"opened, closed or time-stopped" if shut else ""))
                 except Exception as e:
                     # REFINE200 #20. This used to print "skipped" and walk on,
                     # so a run_market crash -- the book not managed, no stop

@@ -28,7 +28,7 @@ from zoneinfo import ZoneInfo
 from . import config
 from .broker.vivek_bot import manage_position, _is_fund_or_reit
 from .journal_common import atomic_write
-from .time_stop import time_stop_due  # noqa: F401  (re-exported; the one definition, stdlib-only)
+from .time_stop import no_session, time_stop_due  # noqa: F401  (time_stop_due re-exported; the one definition, stdlib-only)
 
 log = logging.getLogger(__name__)
 
@@ -176,15 +176,21 @@ def market_open(market_key: str, now: dt.datetime) -> bool:
     """Is `market_key` inside its delay-adjusted trading session at `now`?
 
     `now` must be timezone-aware in the market's own timezone. Crypto (session
-    None) is always open; stock markets are closed on weekends.
+    None) is always open; a stock market is shut ALL DAY on a weekend and on a
+    full-day exchange closure in config.MARKET_HOLIDAYS (time_stop.no_session,
+    the one definition; owner, 2026-12-22: "stop the bot trading on days the
+    market's shut"). Every fill, stop, target, trail and time stop of the bot
+    book is gated on this answer (vivek_run.run_market), so on a shut day a
+    run still prices the book, runs the loss guard and saves, and books no
+    trade: the price it would book at is the last session's close.
     """
     if not config.VIVEK_JOURNAL_MARKET_HOURS:
         return True
     sess = config.VIVEK_JOURNAL_SESSION.get(market_key)
     if sess is None:
         return True                                  # 24/7 (crypto)
-    if now.weekday() >= 5:
-        return False                                 # weekend
+    if no_session(market_key, now.date()):
+        return False                                 # weekend, or the exchange is shut all day
     oh, om, ch, cm = sess
     delay = config.VIVEK_JOURNAL_FEED_DELAY_MIN
     open_min = oh * 60 + om + delay

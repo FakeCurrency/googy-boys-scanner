@@ -18,6 +18,8 @@ this and answers in plain English.
      NORMAL — they scan only while open, plus one closing scan (ASX ~16:45
      Sydney, NASDAQ just after 16:05 New York).
    - Crypto scans every hour, every day: never older than ~1–2 h.
+   - On a public holiday the stock scans still run, at the last session's
+     prices; the paper bot opens and closes nothing on that market that day.
 2. **Open `/api/health`** (bookmark `googy-boys-scanner.pages.dev/api/health`).
    - `"ok": true` and `age_h` under 4 → the whole pipeline heartbeat is good.
    - It reads the PUBLISHED bot book off the live site — scanner, commit and
@@ -53,7 +55,9 @@ All three good → everything is moving. Done.
   doesn't land either, check Actions for red runs.
 - **"Run failed: Kill-switch check"** with a red job named "Watchdog CRITICAL
   (the kill-switch check itself passed)": the watchdog found something stale
-  or missing (the book, the backups, a workflow not running). The kill switch
+  or missing (the book, the backups, a workflow not running), or, once a
+  year in November, the list of market holidays is about to run out (ask
+  Claude to add next year's). The kill switch
   itself is fine. The run's error line names the finding; it fires once per
   episode, and reminders are annotations on later runs. Tap SCAN for a stale
   book; ask Claude for anything else.

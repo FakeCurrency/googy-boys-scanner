@@ -134,6 +134,39 @@ def in_window(m: str, t: dt.datetime) -> bool:
     return lt.weekday() < 5 and h0 <= (lt.hour, lt.minute) <= h1
 
 
+def closures(rules, m: str) -> dict:
+    """The market's full-day exchange closures, {ISO date: name}, as the engine
+    published them (bot_rules.json `market_holidays`). {} for crypto, for a
+    rules file from before 22 Dec 2026 and for anything unreadable."""
+    table = rules.get("market_holidays") if isinstance(rules, dict) else None
+    days = table.get(m) if isinstance(table, dict) else None
+    return days if isinstance(days, dict) else {}
+
+
+def closure_name(shut: dict, iso: str) -> str:
+    """A listed closure's short name ("Boxing Day", never its "(observed; ...)"
+    note). The DATE being listed is what shuts the market, as in the engine's
+    gate, so a day with no usable name is still named."""
+    name = shut.get(iso)
+    return (name.split(" (")[0] if isinstance(name, str) else "") or "exchange closure"
+
+
+def time_stop_day(entry: dt.date, m: str, hold_max: int, shut: dict) -> tuple[dt.date, list[str]]:
+    """The first day the bot CAN time-stop a pre-TP1 row, and the closures that
+    pushed it there: the day after hold_max calendar days, rolled past a stock
+    market's weekend and its listed closures (`shut`), because the bot books
+    nothing on a day with no session (owner, 22 Dec 2026). A copy of
+    scanner/time_stop.py time_stop_due -- this script imports nothing from the
+    repo -- and tests/test_vivek5_checkin.py runs the engine's own case table
+    through it."""
+    day, past = entry + dt.timedelta(days=hold_max + 1), []
+    while m != "crypto" and (day.weekday() >= 5 or day.isoformat() in shut):
+        if day.isoformat() in shut:
+            past.append(f"{day:%a %d %b} {closure_name(shut, day.isoformat())}")
+        day += dt.timedelta(days=1)
+    return day, past
+
+
 FLAGS: list[str] = []      # looks wrong
 WAITING: list[str] = []    # not due yet / normal lag worth saying out loud
 
@@ -146,6 +179,7 @@ def section(title: str) -> None:
 def scans(now: dt.datetime) -> None:
     section("SCANS (Melbourne time; trigger h = cron-job.org heartbeat, c = GitHub cron, m = manual)")
     fh = load("public/data/funnel_history.json") or {"markets": {}}
+    rules = load("public/data/bot_rules.json") or {}
     health = load("data/scan_health.json") or {}
     for m in ("asx", "nasdaq", "crypto"):
         col = fh["markets"].get(m) or {"t": [], "trigger": []}
@@ -186,6 +220,22 @@ def scans(now: dt.datetime) -> None:
             where = "" if m == "asx" else " New York"
             print(f"{m}: the {sess_day:%a %d %b}{where} session: {len(sess)} scans [{times}]"
                   + (f" (+{off_hours} outside trading hours)" if off_hours else ""))
+            listed = closures(rules, m)
+            if sess_day.isoformat() in listed:
+                # Scans still run on a closure (the freshness alarms read their stamps); they read
+                # the last session's close, and the bot books nothing on that day, by rule. The line
+                # never claims a scan that is not recorded. In the first 30 minutes none is due yet
+                # (the same wait the "no scans at all this session" flag below gives the first
+                # ping); after that LOOKS WRONG lists the outage.
+                early = sess_day == now.astimezone(tz).date() and now < open_today + dt.timedelta(minutes=30)
+                ran = ("the scans ran on the last session's close" if sess else
+                       f"only {len(day_rows)} scan(s) outside trading hours are recorded for it" if day_rows else
+                       "its first scan is not in yet (they still run on a closure, on the last "
+                       "session's close)" if early else
+                       "NO scan is recorded for it (they still run on a closure, on the last session's close)")
+                print(f"    {label} was SHUT all day on {sess_day:%a %d %b} "
+                      f"({closure_name(listed, sess_day.isoformat())}): {ran}, "
+                      "and the paper bot opens, closes and time-stops nothing on a shut day")
             # gaps inside the window, up to now or the window end
             win_end = min(now, at(sess_day, h1, tz))
             pts = [at(sess_day, h0, tz)] + [t for t, _ in sess if in_window(m, t)] + [win_end]
@@ -216,7 +266,8 @@ def scans(now: dt.datetime) -> None:
             else:
                 WAITING.append(f"{label} closing scan not due yet (from {mel(close_gate, '%H:%M')} Melbourne)")
             if not sess and now >= open_today + dt.timedelta(minutes=30) and now.astimezone(tz).weekday() < 5:
-                FLAGS.append(f"{label}: no scans at all this session - public holiday, or broken? check before saying broken")
+                FLAGS.append(f"{label}: no scans at all this session (a public holiday does not stop them: they run "
+                             "on the last close) - check the runs before saying broken")
             vivek_meta = load(f"public/data/{m}_vivek.json") or {}
             if vivek_meta:
                 print(f"    last scan data: {vivek_meta.get('scanned')}/{vivek_meta.get('universe_size')} names, "
@@ -319,6 +370,7 @@ def book(now: dt.datetime, since: dt.datetime) -> None:
     rules = load("public/data/bot_rules.json") or {}
     cap = rules.get("max_open_total", 60)
     hold_max = rules.get("max_hold_days", 28)
+    zone = {"asx": SYD, "nasdaq": NY}
     total = 0
     stalled = 0
     for m in ("asx", "nasdaq", "crypto"):
@@ -338,6 +390,11 @@ def book(now: dt.datetime, since: dt.datetime) -> None:
               f"week {cur}{g.get('week_usd', 0):+,.0f} of -{cur}{g.get('week_limit_usd', 0):,.0f}")
         if g.get("breached"):
             FLAGS.append(f"{m} loss guard breached ({g.get('breach_kind')}): the guard working, new entries halted for the day")
+        shut = closures(rules, m)
+        today = now.astimezone(zone[m]).date().isoformat() if m in zone else ""
+        if today in shut:
+            print(f"    exchange shut today ({closure_name(shut, today)}): the bot opens, closes and time-stops "
+                  "nothing on a shut day, by rule; rows are marked at the last session's close")
         if m == "crypto" and now - upd > dt.timedelta(hours=2):
             FLAGS.append(f"crypto bot book not updated for {dur(upd, now)}")
         # exact opens/closes since `since`, from the book's own git history
@@ -371,11 +428,29 @@ def book(now: dt.datetime, since: dt.datetime) -> None:
             if risk and (last - stop) / risk < 0.25:
                 why.append(f"{(last - stop) / risk:.2f}R above its stop")
             try:
-                held = (dt.date.fromisoformat(b["summary"]["updated_day"]) - dt.date.fromisoformat(p["entry_date"])).days
+                # Counted from the market's own date NOW, never older than the book's last
+                # save: on a Monday morning the book was last saved on Friday, and a count
+                # from Friday read "in 4 day(s)" beside a date one day away.
+                mkt_day = now.astimezone(zone.get(m, UTC)).date()
+                try:
+                    book_day = dt.date.fromisoformat(b["summary"]["updated_day"])
+                except (KeyError, TypeError, ValueError):
+                    book_day = mkt_day      # no readable save day: the market's own date
+                cur_day = max(book_day, mkt_day)
+                entry_day = dt.date.fromisoformat(str(p["entry_date"])[:10])
+                held = (cur_day - entry_day).days
             except (KeyError, TypeError, ValueError):
-                held = 0
-            if not p.get("tp1_hit") and held >= hold_max - 3:
-                why.append(f"time stop in {hold_max + 1 - held} day(s)")
+                held, entry_day = 0, None
+            if entry_day is not None and not p.get("tp1_hit") and hold_max > 0 and held >= hold_max - 3:
+                # the day the ENGINE can act: day hold_max + 1, or the next session after a
+                # weekend or a listed closure (never "in 0 days" on a day the market is shut)
+                due, past = time_stop_day(entry_day, m, hold_max, shut)
+                left = (due - cur_day).days
+                moved = f"; shut {' and '.join(past)}" if past else ""
+                why.append(f"time stop in {left} day(s) ({due:%a %d %b}{moved})" if left > 0 else
+                           f"time stop due today ({due:%a %d %b}{moved}): it goes at the first in-session scan "
+                           "with a price" if left == 0 else
+                           f"time stop was due {due:%a %d %b}{moved} and has not fired ({-left} day(s) late)")
             if p.get("stale_pinged"):
                 stalled += 1
             if why:

@@ -162,6 +162,155 @@ def test_content_thresholds_exact(tmp_path):
                     "backup_stale"}
 
 
+# -- the exchange-closure table must not lapse quietly (2026-12-22) ------------
+# The bot books nothing on a closure listed in config.MARKET_HOLIDAYS. A table
+# nobody extended fails in silence (every weekday past its last year reads as
+# a session), so the watchdog raises it while there is still time. The dates
+# are set against NOW here, never against the real calendar: no date bomb.
+
+def _closures(monkeypatch, **last_day_in):
+    monkeypatch.setattr(config, "MARKET_HOLIDAYS", {
+        m: {(NOW.date() + dt.timedelta(days=n)).isoformat(): "Christmas Day"}
+        for m, n in last_day_in.items()})
+
+
+def test_the_shipped_closure_table_is_quiet_far_from_its_end(tmp_path):
+    assert wd.probe_content(_tree(tmp_path), NOW) == []
+    # ... and the notice is long enough to act on: a month or more
+    assert config.WATCHDOG_HOLIDAY_TABLE_MIN_DAYS >= 30
+
+
+def test_the_closure_table_alarm_starts_min_days_ahead_and_is_one_finding(tmp_path, monkeypatch):
+    """ONE finding for the table, from the day the EARLIER market's last listed
+    closure is WATCHDOG_HOLIDAY_TABLE_MIN_DAYS away (that day included): the
+    markets are extended together, so it names every market's last date and
+    is one red run, not one per market."""
+    root = _tree(tmp_path)
+    lead = config.WATCHDOG_HOLIDAY_TABLE_MIN_DAYS
+    _closures(monkeypatch, asx=lead + 4, nasdaq=lead + 1)
+    assert wd.probe_content(root, NOW) == []                 # a day too early: quiet
+    _closures(monkeypatch, asx=lead + 4, nasdaq=lead)
+    probs = wd.probe_content(root, NOW)
+    assert [(p["key"], p["severity"]) for p in probs] == [("holiday_table", "CRITICAL")]
+    msg = probs[0]["msg"]
+    assert f"runs out in {lead} day(s)" in msg, msg
+    for m, n in (("ASX", lead + 4), ("NASDAQ", lead)):
+        assert f"{m} {(NOW.date() + dt.timedelta(days=n)).isoformat()}" in msg, msg
+    assert "for every market" in msg and "scanner/config.py" in msg and msg.isascii()
+    assert "tests/" not in msg, "adding a year is ONE edit, in config (tests/test_time_stop_cases.py holds a subset)"
+    _closures(monkeypatch, asx=3, nasdaq=0)                             # still listed today: not lapsed yet
+    probs = wd.probe_content(root, NOW)
+    assert [p["key"] for p in probs] == ["holiday_table"] and "runs out today" in probs[0]["msg"]
+
+
+def test_the_closure_table_alarm_reads_the_last_listed_closure_not_the_first(tmp_path, monkeypatch):
+    """A table whose FIRST date is long past and whose last is far ahead is
+    quiet (the other closure tests use one-date tables, where first == last)."""
+    far = (NOW.date() + dt.timedelta(days=400)).isoformat()
+    gone = (NOW.date() - dt.timedelta(days=100)).isoformat()
+    monkeypatch.setattr(config, "MARKET_HOLIDAYS", {"asx": {gone: "x", far: "y"}, "nasdaq": {gone: "x", far: "y"}})
+    assert wd.probe_content(_tree(tmp_path), NOW) == []
+
+
+def test_a_closure_table_that_has_run_out_is_a_second_finding_naming_the_market(tmp_path, monkeypatch):
+    """Past a market's last listed closure the bot treats every weekday as a
+    session again, so the lapse is its own key: a NEW episode and a second red
+    run, weeks after the first one was (evidently) missed."""
+    root = _tree(tmp_path)
+    _closures(monkeypatch, asx=3, nasdaq=-1)
+    probs = {p["key"]: p for p in wd.probe_content(root, NOW)}
+    assert sorted(probs) == ["holiday_table", "holiday_table_lapsed"]
+    lapsed = probs["holiday_table_lapsed"]["msg"]
+    assert "cannot be read for NASDAQ (" in lapsed and "ASX and" not in lapsed, lapsed
+    assert (NOW.date() - dt.timedelta(days=1)).isoformat() in lapsed
+    assert "runs out in 3 day(s)" in probs["holiday_table"]["msg"]
+    assert all(p["severity"] == "CRITICAL" and p["msg"].isascii() for p in probs.values())
+    # the red run's message says what happened and the one file to edit
+    assert " - the bot now trades on days that market is shut. " in lapsed
+    assert lapsed.endswith("Add the coming year's closures for every market to config.MARKET_HOLIDAYS "
+                           "(scanner/config.py)"), lapsed
+    _closures(monkeypatch, asx=-3, nasdaq=-10)                          # both behind us: only the lapse
+    probs = wd.probe_content(root, NOW)
+    assert [p["key"] for p in probs] == ["holiday_table_lapsed"]
+    assert "cannot be read for ASX and NASDAQ (" in probs[0]["msg"]
+    assert " - the bot now trades on days those markets are shut. " in probs[0]["msg"]
+
+
+def test_the_day_before_the_last_listed_closure_is_not_called_today(tmp_path, monkeypatch):
+    _closures(monkeypatch, asx=300, nasdaq=1)
+    (p,) = wd.probe_content(_tree(tmp_path), NOW)
+    assert "runs out in 1 day(s)" in p["msg"] and "today" not in p["msg"], p["msg"]
+
+
+@pytest.mark.parametrize("table,who", [
+    ({"asx": {}, "nasdaq": {"not a date": "x"}}, "ASX and NASDAQ"),
+    ({}, "ASX and NASDAQ"),                                             # the whole table emptied
+    (None, "ASX and NASDAQ"),
+    ({"nasdaq": {"GOOD": "Christmas Day"}}, "ASX"),                     # a stock market's key gone
+    ({"asx": None, "nasdaq": {"GOOD": "Christmas Day"}}, "ASX"),
+    # one key the gate can never match is enough: it tests day.isoformat() membership
+    ({"asx": {"1999-99-99": "x", "GOOD": "Christmas Day"}, "nasdaq": {"GOOD": "Christmas Day"}}, "ASX"),
+    ({"asx": {"COMPACT": "New Year", "GOOD": "Christmas Day"}, "nasdaq": {"GOOD": "Christmas Day"}}, "ASX"),
+    ({"asx": {20281225: "Christmas Day"}, "nasdaq": {"GOOD": "Christmas Day"}}, "ASX"),
+    # a LIST of good dates still passes the gate's membership test; shut_all_day and
+    # bot_rules.json cannot read it
+    ({"asx": ["2099-12-25"], "nasdaq": {"GOOD": "Christmas Day"}}, "ASX"),
+    (["2099-12-25"], "ASX and NASDAQ"),                                 # the table itself is not a dict
+    ("asx", "ASX and NASDAQ"),
+    (5, "ASX and NASDAQ"),
+    (("asx", "nasdaq"), "ASX and NASDAQ"),
+], ids=["empty + malformed", "whole table {}", "table None", "asx key missing", "asx None",
+        "a malformed key that sorts first", "a compact date key", "a key that is not text",
+        "a market that is a list of dates", "table a list", "table a string", "table a number", "table a tuple"])
+def test_an_empty_or_unreadable_closure_table_is_critical_not_a_crash(tmp_path, monkeypatch, table, who):
+    """The alarm walks the markets that HAVE A SESSION, not the table's own
+    keys: an emptied table, a market dropped from it, or a key the gate's
+    string test can never match would otherwise read as nothing to check while
+    the bot trades every closure of that market again."""
+    far = NOW.date() + dt.timedelta(days=400)
+
+    def real(v):
+        if not isinstance(v, dict):
+            return v
+        return {{"GOOD": far.isoformat(), "COMPACT": far.strftime("%Y%m%d")}.get(k, k): n for k, n in v.items()}
+
+    monkeypatch.setattr(config, "MARKET_HOLIDAYS",
+                        {m: real(v) for m, v in table.items()} if isinstance(table, dict) else table)
+    probs = wd.probe_content(_tree(tmp_path), NOW)
+    assert [(p["key"], p["severity"]) for p in probs] == [("holiday_table_lapsed", "CRITICAL")], probs
+    msg = probs[0]["msg"]
+    assert f"has run out or cannot be read for {who} (" in msg, msg
+    assert "ASX none readable" in msg and msg.isascii()
+    assert ("NASDAQ none readable" in msg) == ("NASDAQ" in who), msg
+
+
+def test_the_closure_table_alarm_covers_every_market_with_a_session():
+    """Crypto has no session gate and no closures; every other market in
+    VIVEK_JOURNAL_SESSION is one the alarm must walk (a new stock market
+    without a table entry is a lapse from its first day)."""
+    stock = [m for m, hours in config.VIVEK_JOURNAL_SESSION.items() if hours]
+    assert stock == ["asx", "nasdaq"] and config.VIVEK_JOURNAL_SESSION["crypto"] is None
+    assert sorted(config.MARKET_HOLIDAYS) == sorted(stock)
+
+
+def test_the_closure_table_alarm_is_raised_once_as_a_red_run_and_again_on_the_lapse(tmp_path, monkeypatch):
+    """CRITICAL, so kill_switch.yml's watchdog-alarm job turns it into the one
+    alarm that reaches the owner today (a red run): once for the whole table
+    in November, and once more if it is left to run out."""
+    root = _tree(tmp_path)
+    _closures(monkeypatch, asx=14, nasdaq=10)
+    findings = wd.probe_content(root, NOW)
+    state, _, _ = wd.reconcile({}, findings, NOW)
+    env = {"WATCHDOG_RAISE": "1"}
+    assert [f["key"] for f in wd.raise_alarm(state, findings, NOW, env=env)] == ["holiday_table"]
+    assert wd.raise_alarm(state, findings, NOW, env=env) == []          # the same episode: not again
+    _closures(monkeypatch, asx=3, nasdaq=-1)                            # eleven days on, nobody extended it
+    findings = wd.probe_content(root, NOW)
+    state, _, _ = wd.reconcile(state, findings, NOW)
+    assert [f["key"] for f in wd.raise_alarm(state, findings, NOW, env=env)] == ["holiday_table_lapsed"]
+    assert wd.raise_alarm(state, findings, NOW, env=env) == []
+
+
 # ── run-history probes ─────────────────────────────────────────────────────────
 
 def _runs_fetch(by_wf):
@@ -437,7 +586,7 @@ def test_the_backtest_workflows_are_watched_at_their_cadence():
 
 # ── the run page carries it (REFINE200 #77) ────────────────────────────────────
 
-def _live_run(monkeypatch, tmp_path, findings, state=None, env=None, now=NOW):
+def _live_run(monkeypatch, tmp_path, findings, state=None, env=None, now=NOW, said=None, dry_run=False):
     st = tmp_path / "state.json"
     if state is not None:
         st.write_text(json.dumps(state), encoding="utf-8")
@@ -451,9 +600,36 @@ def _live_run(monkeypatch, tmp_path, findings, state=None, env=None, now=NOW):
         monkeypatch.setenv(k, v)
     monkeypatch.setattr(wd, "probe_content", lambda root, n: list(findings))
     monkeypatch.setattr(wd, "probe_runs", lambda fetch, n, notes=None: [])
-    monkeypatch.setattr(wd, "_dispatch", lambda sev, text: [])
-    res = wd.run(now=now)
+    monkeypatch.setattr(wd, "_dispatch", lambda sev, text: (said.append(text) if said is not None else None) or [])
+    res = wd.run(dry_run=dry_run, now=now)
     return res, json.loads(st.read_text(encoding="utf-8")), out.read_text(encoding="utf-8")
+
+
+def test_the_last_market_running_out_is_not_announced_as_a_recovery(monkeypatch, tmp_path, capsys):
+    """The early warning (holiday_table) stops being emitted on the day the
+    last market's list runs out. That is the table lapsing, so no "recovered"
+    notice for it while the lapse is open; once the table is extended both
+    keys recover, truthfully."""
+    state = {"holiday_table": {"first": _iso(100), "last_alert": _iso(1), "raised": _iso(100)},
+             "holiday_table_lapsed": {"first": _iso(90), "last_alert": _iso(1), "raised": _iso(90)}}
+    res, new_state, _ = _live_run(monkeypatch, tmp_path, [_f("holiday_table_lapsed", "CRITICAL")], state=state)
+    assert res["recovered"] == [] and "Watchdog recovered" not in capsys.readouterr().out
+    assert sorted(new_state) == ["holiday_table_lapsed"]
+    res, _, _ = _live_run(monkeypatch, tmp_path, [], state=state)          # the table extended: both recover
+    assert res["recovered"] == ["holiday_table", "holiday_table_lapsed"]
+    assert "::notice title=Watchdog recovered::holiday_table, holiday_table_lapsed" in capsys.readouterr().out
+    # any other key recovering beside an open lapse is still announced, and the TEXT a
+    # channel is sent says the same: one recovery message, never naming the early warning
+    said = []
+    res, _, _ = _live_run(monkeypatch, tmp_path, [_f("holiday_table_lapsed", "CRITICAL")], said=said,
+                          state=dict(state, book_stale={"first": _iso(5), "last_alert": _iso(1)}))
+    assert res["recovered"] == ["book_stale"]
+    rec = [t for t in said if "recovered" in t]
+    assert len(rec) == 1 and "book_stale" in rec[0] and "holiday_table" not in rec[0], said
+    # a dry run reports the same thing (the filter is not part of the sending)
+    capsys.readouterr()
+    res, _, _ = _live_run(monkeypatch, tmp_path, [_f("holiday_table_lapsed", "CRITICAL")], state=state, dry_run=True)
+    assert res["recovered"] == [] and " 0 recovered" in capsys.readouterr().out
 
 
 def test_a_due_finding_is_annotated_on_the_run_page(monkeypatch, tmp_path, capsys):

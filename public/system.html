@@ -253,7 +253,7 @@
         <tr><td>Don’t-chase guard</td><td class="rule">on</td><td>Won’t fill if the live price has run too far past the plan entry</td></tr>
         <tr><td>Daily-loss guard</td><td class="rule red" data-r="max_daily_loss_pct">−3% / market / day</td><td>Halts NEW entries for the session; open positions still managed</td></tr>
         <tr><td>Weekly circuit breaker</td><td class="rule red" data-r="max_weekly_loss_pct">−6% / market / trailing 7 days</td><td>Five max-loss days in a row can’t sail through the daily reset</td></tr>
-        <tr><td>Entry timing</td><td class="rule">market session only</td><td>Fills at the real session price, never a stale pre-market print</td></tr>
+        <tr><td>Entry timing</td><td class="rule">market session only</td><td>Fills at the real session price, never a stale pre-market print. On a day the exchange is shut (a weekend or a listed public holiday) the bot opens, closes and time-stops nothing</td></tr>
         <tr><td>Fill measurement</td><td class="rule">signal vs fill logged</td><td>Every fill records the plan entry vs actual fill (bps) — scan-cadence slippage is measured, not assumed</td></tr>
       </table>
       <p class="sys-note" id="sys-drift" hidden>⚠ This page couldn’t load <code>bot_rules.json</code> — the values above

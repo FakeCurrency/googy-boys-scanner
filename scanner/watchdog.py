@@ -340,6 +340,55 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
                     f"newest backup is {age:.1f}h old (limit "
                     f"{config.WATCHDOG_BACKUP_MAX_AGE_H:.0f}h) - the track "
                     f"record is not being snapshotted"))
+
+    # Exchange closures (2026-12-22): the bot books nothing on a day listed in
+    # config.MARKET_HOLIDAYS, and a table that has run out fails in silence -
+    # past a market's last listed day every weekday reads as a session, so the
+    # bot would trade the next Christmas at the last session's close. ONE
+    # finding for the whole table while there is still time to add the next
+    # year (the markets are extended together, so it names them all: one red
+    # run, not one per market), and a SECOND key once a market's last listed
+    # closure is behind us or cannot be read, so the lapse itself is a new
+    # episode and a second red run.
+    # The markets walked are the ones WITH A SESSION (VIVEK_JOURNAL_SESSION),
+    # never the table's own keys: an emptied table, or one that has lost a
+    # market, is the worst lapse and must not read as nothing to check. A
+    # key the gate cannot match (it tests day.isoformat() membership, so
+    # "20280103" or a typo never matches) makes that market unreadable too.
+    today, ends = now.date(), {}
+    table = config.MARKET_HOLIDAYS if isinstance(config.MARKET_HOLIDAYS, dict) else {}
+    for m in (k for k, hours in config.VIVEK_JOURNAL_SESSION.items() if hours):
+        days = table.get(m)
+        try:
+            # a dict of ISO dates. A LIST of dates still answers the gate's
+            # membership test, but shut_all_day indexes it by date (a TypeError
+            # on the closure day, failing that bot run) and bot_rules_payload
+            # calls dict() on it (a ValueError on every scan)
+            if not isinstance(days, dict) or not days \
+                    or any(dt.date.fromisoformat(k).isoformat() != k for k in days):
+                raise ValueError(m)
+            ends[m] = dt.date.fromisoformat(max(days))
+        except (TypeError, ValueError):
+            ends[m] = None
+    listed = ", ".join(f"{m.upper()} {last.isoformat() if last else 'none readable'}"
+                       for m, last in ends.items())
+    todo = "for every market to config.MARKET_HOLIDAYS (scanner/config.py)"
+    lapsed = [m.upper() for m, last in ends.items() if last is None or last < today]
+    if lapsed:
+        out.append(_finding(
+            "holiday_table_lapsed", "CRITICAL",
+            f"the exchange-closure table has run out or cannot be read for {' and '.join(lapsed)} "
+            f"(last listed closures: {listed}) - the bot now trades on days "
+            f"{'those markets are' if len(lapsed) > 1 else 'that market is'} shut. "
+            f"Add the coming year's closures {todo}"))
+    left = [(last - today).days for last in ends.values() if last is not None and last >= today]
+    if left and min(left) <= config.WATCHDOG_HOLIDAY_TABLE_MIN_DAYS:
+        when = "today" if min(left) == 0 else f"in {min(left)} day(s)"
+        out.append(_finding(
+            "holiday_table", "CRITICAL",
+            f"the exchange-closure table runs out {when} (last listed closures: {listed}) - "
+            f"past them the bot trades on days the market is shut. Add next year's closures "
+            f"{todo}"))
     return out
 
 
@@ -700,6 +749,11 @@ def run(dry_run: bool = False, now: dt.datetime | None = None) -> dict:
         state = {}
 
     new_state, to_alert, recovered = reconcile(state, findings, now)
+    # The early warning stops being emitted on the day the LAST market's list
+    # runs out. That is the table lapsing, not the warning recovering: never
+    # announce "recovered" for it while the lapse itself is open.
+    if any(f["key"] == "holiday_table_lapsed" for f in findings):
+        recovered = [k for k in recovered if k != "holiday_table"]
 
     crit = [f for f in to_alert if f["severity"] == "CRITICAL"]
     warn = [f for f in to_alert if f["severity"] != "CRITICAL"]

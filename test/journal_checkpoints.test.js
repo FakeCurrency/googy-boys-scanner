@@ -74,6 +74,7 @@ vm.runInContext(
   + slice("function prEvaluateShadow(pr, closed) {", "\n  }") + "\n"
   // items 8/9 + the chart's series
   + "let MAX_HOLD_DAYS = 28;\n"
+  + slice("let HOLIDAYS =", ";\n") + "\n"
   + slice("const MARKET_TZ =", ";\n") + "\n"
   + "const STOCK_TYPES = new Set(['asx', 'nasdaq']); const NONCRYPTO = new Set();\n"
   + slice("function isCryptoTrade(t) {", "\n  }") + "\n"
@@ -82,7 +83,9 @@ vm.runInContext(
   + slice("function markOf(t) {", "\n  }") + "\n"
   + slice("function roomOf(t) {", "\n  }") + "\n"
   + slice("function marketDay(mkt, ms) {", "\n  }") + "\n"
-  + slice("function timeStopOf(t, ms) {", "\n  }") + "\n"
+  + slice("function holidayOf(mkt, dayMs, table = HOLIDAYS) {", "\n  }") + "\n"
+  + slice("function noSession(mkt, dayMs, table = HOLIDAYS) {", "\n  }") + "\n"
+  + slice("function timeStopOf(t, ms, hold = MAX_HOLD_DAYS, table = HOLIDAYS) {", "\n  }") + "\n"
   + slice("const round = (v, n)", ";\n") + "\n"
   + slice("const ymd = (d) =>", ";\n") + "\n"
   + slice("function exitMs(t) {", "\n  }") + "\n"

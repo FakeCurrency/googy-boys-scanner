@@ -28,13 +28,19 @@ const path = require("path");
 const vm = require("vm");
 
 let passed = 0, failed = 0;
+const pending = [];                       // async tests (the loader): the summary waits for them
 function test(name, fn) {
-  try { fn(); console.log(`  ✓  ${name}`); passed++; }
-  catch (e) {
+  const ok = () => { console.log(`  ✓  ${name}`); passed++; };
+  const bad = (e) => {
     const loc = (e.stack || "").split("\n").slice(1).find((l) => l.includes("journal_stale.test.js"));
     console.error(`  ✗  ${name}\n     ${e.message}${loc ? "\n     " + loc.trim() : ""}`);
     failed++;
-  }
+  };
+  try {
+    const r = fn();
+    if (r && typeof r.then === "function") { pending.push(r.then(ok, bad)); return; }
+    ok();
+  } catch (e) { bad(e); }
 }
 function suite(name) { console.log(`\n── ${name} ──`); }
 
@@ -135,6 +141,173 @@ test("the P&L headline counts them", () => {
             "the P&L headline no longer reports stale marks");
 });
 
+test("the badge and the headline count leave the last session's close alone on a shut exchange", () => {
+  // A scan still runs on a day the exchange is shut, and every name's newest
+  // close is then the last session's (price_age 1+ for the whole market).
+  // staleAge waives exactly that much; test/time_stop_cases.test.js runs the
+  // arithmetic on the shared closure table. Here: the three places that must
+  // go through it, and the loader that stamps the scan's day.
+  assert.ok(SRC.includes("const d = staleAge(marketOf(t), t.symbol);"),
+            "the bot Now cell no longer asks staleAge for its badge");
+  assert.ok(SRC.includes("const fossil = botOpen.filter((t) => staleAge(marketOf(t), t.symbol) > 0).length;"),
+            "the headline's stale count no longer asks staleAge");
+  assert.ok(SRC.includes("(shutNote ? ` \u00b7 ${shutNote}` : \"\") +"),
+            "the headline no longer says the exchange was shut");
+  assert.ok(SRC.includes("if (isFinite(at)) scanDay.set(mkt, marketDay(mkt, at)); else scanDay.delete(mkt);"),
+            "loadScanMeta no longer records the day its ages were measured on");
+  assert.ok(SRC.includes("return d > shutAge(mkt) ? d : 0;"), "staleAge no longer waives only the shut days");
+});
+
+// The pins above only say the three call sites and the loader's line are still
+// spelled that way. These RUN them: the real loader and the real headline
+// painter, sliced from the shipped file, with the page's fetch and elements
+// stubbed. One realm per call, so each gets its own formatter memo (a
+// memoised formatter keeps the zone it was built in).
+const HOLIDAY_TABLE = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, "../tests/fixtures/time_stop_cases.json"), "utf8")).holidays;
+function journalPage(env) {
+  return new Function("env",
+    slice("const _fmtMemo = new Map();", "const NF = (loc, o) => _memoFmt(Intl.NumberFormat, \"n\", loc, o);") + "\n"
+    + slice("const pcls = (v)", ";\n") + "\n" + slice("const d2   = (v)", ";\n") + "\n"
+    + slice("const MARKET_TZ =", ";\n") + "\n" + slice("let MAX_HOLD_DAYS =", ";\n") + "\n" + slice("let HOLIDAYS =", ";\n") + "\n"
+    + slice("const STOCK_TYPES =", ";\n") + "\n" + slice("const NONCRYPTO =", ";\n") + "\n"
+    + slice("function isCryptoTrade(t) {", "\n  }") + "\n" + slice("function marketOf(t) {", "\n  }") + "\n"
+    + slice("function marketDay(mkt, ms) {", "\n  }") + "\n"
+    + slice("function holidayOf(mkt, dayMs, table = HOLIDAYS) {", "\n  }") + "\n"
+    + slice("function noSession(mkt, dayMs, table = HOLIDAYS) {", "\n  }") + "\n"
+    + "const scanMeta = new Map(), scanPrice = new Map(), scanAge = new Map(), scanDay = new Map(), scanMiss = new Set();\n"
+    + slice("const ageOf = (key)", ";\n") + "\n"
+    + slice("function shutAge(mkt, day = scanDay.get(mkt), table = HOLIDAYS) {", "\n  }") + "\n"
+    + slice("function staleAge(mkt, sym) {", "\n  }") + "\n" + slice("function shutScanNote(rows) {", "\n  }") + "\n"
+    + slice("const dueLabel = ", ";\n") + "\n"
+    + "const { $, state, fetchT } = env; let botTried = true, botLoadErr = null; const fxOf = () => 1;\n"
+    + slice("function renderPnlHeadline() {", "\n  }") + "\n"
+    + slice("async function loadScanMeta() {", "\n  }") + "\n"
+    + "HOLIDAYS = env.holidays;\n"
+    + "return { staleAge, shutScanNote, dueLabel, renderPnlHeadline, loadScanMeta, scanAge, scanDay, scanMiss };")(
+    Object.assign({ holidays: HOLIDAY_TABLE }, env || {}));
+}
+
+test("the painted headline carries the shut note, built from the OPEN rows", () => {
+  const els = { "#jr-pnl": { hidden: true, style: {} }, "#jr-pnl-total": {}, "#jr-pnl-sub": {} };
+  const state = { bot: { open: [{ market: "asx", symbol: "LFG", unreal_usd: 5 }],
+                         closed: [{ market: "nasdaq", symbol: "HSTM" }], updated_at: null } };
+  const J = journalPage({ $: (s) => els[s], state });
+  J.scanDay.set("asx", "2026-12-25"); J.scanDay.set("nasdaq", "2026-12-25");
+  J.scanAge.set("asx:LFG", 1);
+  J.renderPnlHeadline();
+  assert.equal(els["#jr-pnl-sub"].textContent,
+    `1 open position \u00b7 US$ \u00b7 ASX shut ${J.dueLabel("2026-12-25")} (Christmas Day): last session's closes`);
+  J.scanAge.set("asx:LFG", 2);                       // older than the last session's close: counted, after the note
+  J.renderPnlHeadline();
+  assert.ok(els["#jr-pnl-sub"].textContent.endsWith(
+    "(Christmas Day): last session's closes \u00b7 1 priced off a stale close"), els["#jr-pnl-sub"].textContent);
+  J.scanDay.set("asx", "2026-12-24"); J.scanAge.delete("asx:LFG");
+  J.renderPnlHeadline();
+  assert.equal(els["#jr-pnl-sub"].textContent, "1 open position \u00b7 US$",
+    "a scan on a session day says nothing about a shut exchange");
+});
+
+test("the loader files the scan on the market's own date, from generated_at read as an instant", async () => {
+  const FILES = {};
+  const J = journalPage({ fetchT: async (url) => (url in FILES ? { ok: true, json: async () => FILES[url] } : { ok: false }) });
+  const file = (at, ages) => ({ generated_at: at, prices: { LFG: 1, HSTM: 1 }, price_age: ages || {}, rows: {} });
+  FILES["data/asx_prices.json"] = file("2026-12-25T15:16:00+11:00", { LFG: 1 });
+  FILES["data/nasdaq_prices.json"] = file("2026-12-25T16:14:04-05:00", { HSTM: 1 });
+  await J.loadScanMeta();
+  assert.equal(J.scanDay.get("asx"), "2026-12-25"); assert.equal(J.scanDay.get("nasdaq"), "2026-12-25");
+  assert.equal(J.staleAge("asx", "LFG"), 0); assert.equal(J.staleAge("nasdaq", "HSTM"), 0);
+  // the same instants written in UTC: Sydney's 25th is still the 24th in UTC, New York's 25th already the 26th
+  FILES["data/asx_prices.json"] = file("2026-12-24T22:16:00Z", { LFG: 1 });
+  FILES["data/nasdaq_prices.json"] = file("2026-12-26T01:10:00Z", { HSTM: 1 });
+  await J.loadScanMeta();
+  assert.equal(J.scanDay.get("asx"), "2026-12-25"); assert.equal(J.scanDay.get("nasdaq"), "2026-12-25");
+  // the session AFTER a closure must not read as the closure: New York, Tue 19 Jan 2027 (Mon 18 is MLK Day)
+  FILES["data/nasdaq_prices.json"] = file("2027-01-19T16:14:04-05:00", { HSTM: 1 });
+  await J.loadScanMeta();
+  assert.equal(J.scanDay.get("nasdaq"), "2027-01-19");
+  assert.equal(J.staleAge("nasdaq", "HSTM"), 1, "a day-old close on a session day is stale");
+  assert.equal(J.shutScanNote([{ market: "nasdaq" }]), "");
+  // no stamp: the day is dropped and nothing is waived
+  FILES["data/asx_prices.json"] = file(undefined, { LFG: 1 });
+  await J.loadScanMeta();
+  assert.equal(J.scanDay.has("asx"), false); assert.equal(J.staleAge("asx", "LFG"), 1);
+});
+
+test("a prices file that fails to load keeps the last good day and ages, and drops only the headline note", async () => {
+  const FILES = {};
+  let mode = "ok";
+  const J = journalPage({ fetchT: async (url) => {
+    if (!(url in FILES)) return { ok: false };
+    if (mode === "throw" && url.includes("asx")) throw new Error("network");
+    if (mode === "badjson" && url.includes("asx")) return { ok: true, json: async () => { throw new SyntaxError("bad json"); } };
+    return { ok: true, json: async () => FILES[url] };
+  } });
+  const asxRow = [{ market: "asx", symbol: "LFG" }];
+  FILES["data/asx_prices.json"] = { generated_at: "2026-12-28T15:16:00+11:00", prices: { LFG: 1 }, price_age: { LFG: 4 }, rows: {} };
+  await J.loadScanMeta();
+  assert.equal(J.staleAge("asx", "LFG"), 0);
+  assert.equal(J.shutScanNote(asxRow), `ASX shut ${J.dueLabel("2026-12-28")} (Boxing Day observed): last session's closes`);
+  // Tuesday: the book has been re-marked by the session's first scan, and the
+  // prices file fails once. The note would then sit beside fresh marks.
+  for (const how of ["gone", "throw", "badjson"]) {
+    mode = how;
+    const kept = FILES["data/asx_prices.json"];
+    if (how === "gone") delete FILES["data/asx_prices.json"];
+    await J.loadScanMeta();
+    assert.equal(J.scanDay.get("asx"), "2026-12-28", how);
+    assert.equal(J.staleAge("asx", "LFG"), 0, `${how}: the day and its ages stay together`);
+    assert.equal(J.shutScanNote(asxRow), "", `${how}: no note off a file that did not load`);
+    FILES["data/asx_prices.json"] = kept; mode = "ok";
+    await J.loadScanMeta();                                           // the next good load says it again
+    assert.ok(J.shutScanNote(asxRow).startsWith("ASX shut "), how);
+  }
+  assert.equal(J.scanMiss.size, 2, "crypto and nasdaq have no file in this test: they are misses too");
+});
+
+test("one market's failed load costs only ITS note, whenever it lands, and keeps its ages", async () => {
+  const FILES = {};
+  let failing = null, how = "refused";
+  const J = journalPage({ fetchT: async (url) => {
+    const mkt = /data\/(\w+)_prices/.exec(url)[1];
+    if (mkt === failing) {
+      for (let i = 0; i < 12; i++) await null;          // the failure lands AFTER the other market's good load
+      if (how === "throw") throw new Error("network");
+      return { ok: false };
+    }
+    return url in FILES ? { ok: true, json: async () => FILES[url] } : { ok: false };
+  } });
+  const both = [{ market: "asx", symbol: "LFG" }, { market: "nasdaq", symbol: "HSTM" }];
+  FILES["data/asx_prices.json"] = { generated_at: "2026-12-25T15:16:00+11:00", prices: { LFG: 1, OLD: 1 }, price_age: { LFG: 1, OLD: 3 }, rows: {} };
+  FILES["data/nasdaq_prices.json"] = { generated_at: "2026-12-25T16:14:04-05:00", prices: { HSTM: 1, OLDN: 1 }, price_age: { HSTM: 1, OLDN: 3 }, rows: {} };
+  const label = J.dueLabel("2026-12-25");
+  await J.loadScanMeta();
+  assert.equal(J.shutScanNote(both), `ASX + NASDAQ shut ${label} (Christmas Day): last session's closes`);
+  for (const [mkt, other] of [["nasdaq", "ASX"], ["asx", "NASDAQ"]]) for (const h of ["refused", "throw"]) {
+    failing = mkt; how = h;
+    await J.loadScanMeta();
+    assert.equal(J.shutScanNote(both), `${other} shut ${label} (Christmas Day): last session's closes`, `${mkt} ${h}: only the failed market's note goes`);
+    assert.deepEqual(Array.from(J.scanMiss).sort(), ["crypto", mkt].sort(), `${mkt} ${h}`);
+    const old = mkt === "asx" ? "OLD" : "OLDN", fresh = mkt === "asx" ? "LFG" : "HSTM";
+    assert.equal(J.scanAge.get(`${mkt}:${old}`), 3, `${mkt} ${h}: the failed market's ages are kept`);
+    assert.equal(J.staleAge(mkt, old), 3, `${mkt} ${h}: a mark older than the last session still reads stale`);
+    assert.equal(J.staleAge(mkt, fresh), 0, `${mkt} ${h}: the last session's close is still waived`);
+    failing = null;
+    await J.loadScanMeta();
+    assert.equal(J.shutScanNote(both), `ASX + NASDAQ shut ${label} (Christmas Day): last session's closes`, `${mkt} ${h}: back after a good load`);
+  }
+});
+
+test("a closure's day label is the same day west of UTC", () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = "America/Los_Angeles";
+    if (new Date(Date.parse("2026-12-25T00:00:00Z")).getTimezoneOffset() === 0) return;   // no zone switch on this platform
+    const J = journalPage({});                          // a fresh realm: its formatters are built in this zone
+    assert.ok(/\bFri\b/.test(J.dueLabel("2026-12-25")) && /\b25\b/.test(J.dueLabel("2026-12-25")), J.dueLabel("2026-12-25"));
+  } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
+});
+
 test("the badge has a style to render", () => {
   const css = fs.readFileSync(path.resolve(__dirname, "../public/css/journal.css"), "utf8");
   // A RULE, not the name: journal.css:340 names .jr-stale in a comment, which
@@ -155,10 +328,22 @@ test("both assets were version-bumped on the page that loads them", () => {
 });
 
 // ─────────────────────────────── summary ─────────────────────────────────────
-console.log(`\n${"─".repeat(48)}`);
-if (failed) {
-  console.error(`FAILED  ${failed} test(s) failed, ${passed} passed`);
-  process.exit(1);
-} else {
-  console.log(`ALL ${passed} tests passed`);
-}
+// An async test that never settles leaves Node with nothing to do: it would
+// exit 0 with no summary, and every failure counted above would go with it.
+let summarised = false;
+process.on("exit", (code) => {
+  if (!summarised && code === 0) {
+    console.error(`FAILED  an async test never settled: ${pending.length} started, summary not reached`);
+    process.exitCode = 1;
+  }
+});
+Promise.all(pending).then(() => {
+  summarised = true;
+  console.log(`\n${"─".repeat(48)}`);
+  if (failed) {
+    console.error(`FAILED  ${failed} test(s) failed, ${passed} passed`);
+    process.exit(1);
+  } else {
+    console.log(`ALL ${passed} tests passed`);
+  }
+});

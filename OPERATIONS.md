@@ -31,6 +31,18 @@ workflows; **GitHub's own crons** are the backups (GitHub runs them late or not
 at all: in the week to 5 Oct it ran 5/35 ASX, 8/35 NASDAQ and 41/~168 crypto
 scans). Cloudflare Pages serves `public/` on every push to `main`.
 
+**A day an exchange is shut** (a public holiday; owner ruling 2026-12-22).
+Nothing changes in the schedule: the weekday scans still run and still publish
+(at the last session's closing prices), so "Last scanned", `/api/health` and
+the watchdog read as on any other day. What changes is the paper bot: on a
+full-day closure in `config.MARKET_HOLIDAYS` it opens nothing and books no
+stop, target, trail or time stop for that market, and the scan log's bot line
+says so: `bot book: N open | 0 short | NASDAQ is shut all day (Christmas Day):
+nothing opened, closed or time-stopped`. A time stop that falls on the day
+fires at the next session; the journal's countdown shows that day. The
+decision pack (`python scripts/decision_pack.py`, "Market holidays") lists the
+moved time stops and anything the book ever dated on a closure.
+
 ### The cron-job.org jobs
 
 Managed from a session with `ops.yml` (`cronjob-list` / `cronjob-get` /
@@ -213,6 +225,24 @@ and the watchdog stays quiet about it. Thresholds: `WATCHDOG_*` in config.
   session hours, so its stops and time stops are not being checked. Check
   cron-job.org first (`ops.yml cronjob-history` for that market's job ids),
   then the `scan.yml` runs, then tap SCAN for that market.
+- *"the exchange-closure table runs out"* (CRITICAL `holiday_table`,
+  2026-12-22) — the bot books nothing on a day listed in
+  `config.MARKET_HOLIDAYS`, and the list ends (ASX 28 Dec 2027, NASDAQ 24 Dec
+  2027). ONE finding for the whole table, from 45 days before the earlier
+  market's last listed closure. Add the next year's full-day closures, the
+  whole year and both markets together, to `MARKET_HOLIDAYS` in
+  `scanner/config.py` (the one edit), from each exchange's own calendar;
+  early closes are not listed. Until then nothing is wrong. Left alone, a
+  second finding, *"the exchange-closure table has run out"* (CRITICAL
+  `holiday_table_lapsed`), raises a second red run the day after a market's
+  last listed closure: from then the bot trades a holiday at the previous
+  close again. A ONE-OFF closure (a day of mourning: the ASX shut on 22 Sep
+  2022, the US markets on 9 Jan 2025) is in no calendar until days before:
+  when an exchange announces one, add the date to the same table before the
+  day, or the bot treats that day as a session. Add the same date to `EXTRA`
+  in `tests/test_market_holidays.py` with its reason in the same commit: that
+  test holds the table to the exchanges' standing rules, so the checks are red
+  on the table edit alone.
 - Lamp: *"GitHub key expires in N days"* (NEXT100 #12) — regenerate the
   repo-scoped PAT (Actions: read and write) and replace `GH_DISPATCH_TOKEN` in
   Cloudflare (stored as Text). The next heal or scan records the new date on

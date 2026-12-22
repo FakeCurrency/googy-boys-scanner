@@ -3,14 +3,16 @@
 
 Time stops are November's main exit and, under hc4-2, the only way a full book
 frees a slot, so the journal's countdown has to name the day the engine really
-closes on. Three readers answer to ONE table, tests/fixtures/time_stop_cases.json:
+closes on. These readers answer to ONE table, tests/fixtures/time_stop_cases.json:
 
   * scanner/time_stop.py time_stop_due -- the Python definition (the digest's
     next time-stop day and bot_rules.json `capacity` read it);
   * scanner/broker/vivek_run.run_market -- the engine: a pre-TP1 row closes at
     the first IN-SESSION run held MORE than max_hold days (exit_reason "time");
   * public/js/journal.js timeStopOf -- the journal's countdown
-    (test/time_stop_cases.test.js runs the same table on the shipped file).
+    (test/time_stop_cases.test.js runs the same table on the shipped file);
+  * the STALLED strip's row (test/stalled.test.js) and the check-in script's
+    own copy of the roll (tests/test_vivek5_checkin.py), since 22 Dec 2026.
 
 Before this the only run_market time-stop test closed a row held 62 days
 (tests/test_vivek_run.py), which proves the rule exists but not where its edge
@@ -20,6 +22,14 @@ offset is its market's clock, `session` is market_open, `held` is the
 market-date count, `closes` is "in session and on or after `due`" -- then every
 case goes through time_stop_due and every run through a real run_market on a
 one-row book.
+
+SHUT DAYS (owner, 2026-12-22: "stop the bot trading on days the market's
+shut"). The table also carries rows whose day 29 lands on a full-day exchange
+closure (config.MARKET_HOLIDAYS): the engine holds them at every hour of that
+day and closes at the next session's run, and the countdown names that
+session. Its `holidays` block is the table the browser suite hands journal.js;
+every day in it is held to config here (the same date, the same name), so the
+two suites roll past days the engine really sits out.
 """
 from __future__ import annotations
 
@@ -40,7 +50,8 @@ from tests.test_vivek_run import _enable, _mfile, _open_position, _write_market_
 pytestmark = pytest.mark.risk
 
 CASES_FILE = pathlib.Path(__file__).resolve().parent / "fixtures" / "time_stop_cases.json"
-CASES = json.loads(CASES_FILE.read_text(encoding="utf-8"))["cases"]
+TABLE = json.loads(CASES_FILE.read_text(encoding="utf-8"))
+CASES = TABLE["cases"]
 RUNS = [(c, r) for c in CASES for r in c["runs"]]
 RUN_IDS = [f"{c['name']} @ {r['at']}" for c, r in RUNS]
 # +1R on _open_position's 100 / 96 long: under TP1 (106), clear of the stop,
@@ -60,8 +71,23 @@ def _local(case, run) -> dt.datetime:
 
 
 def _day_n(case) -> dt.date:
-    """The calendar day max_hold + 1 lands on, before any weekend roll."""
+    """The calendar day max_hold + 1 lands on, before any weekend or holiday roll."""
     return dt.date.fromisoformat(case["entry_date"]) + dt.timedelta(days=case["max_hold"] + 1)
+
+
+def _closure(market: str, day: dt.date) -> bool:
+    """`day` is a listed full-day closure of `market` (never a weekend: the
+    table lists weekdays only)."""
+    return day.isoformat() in (config.MARKET_HOLIDAYS.get(market) or {})
+
+
+def _in_window(case, run) -> bool:
+    """The run's clock time sits inside the market's ordinary delayed session
+    window -- so only the DAY can be what makes it out of session."""
+    oh, om, ch, cm = config.VIVEK_JOURNAL_SESSION[case["market"]]
+    delay = config.VIVEK_JOURNAL_FEED_DELAY_MIN
+    local = _local(case, run)
+    return oh * 60 + om + delay <= local.hour * 60 + local.minute <= ch * 60 + cm + delay
 
 
 # -- the table cannot be gutted ---------------------------------------------------
@@ -89,6 +115,40 @@ def test_the_table_covers_every_edge_of_the_rule():
     assert any(c["market"] == "crypto" and r["closes"] for c, r in RUNS), "no crypto close"
     assert any(_local(c, r).date() != dt.datetime.fromisoformat(r["at"]).astimezone(dt.timezone.utc).date()
                for c, r in RUNS), "no run whose market date differs from the UTC date"
+    # -- shut days (2026-12-22) --
+    for market in ("asx", "nasdaq"):
+        mine = [c for c in stock if c["market"] == market]
+        assert any(_closure(market, _day_n(c)) and _due(c) > _day_n(c) for c in mine), \
+            f"no {market} case whose day lands on an exchange closure"
+        assert any(not r["session"] and not r["closes"] and _closure(market, _local(c, r).date())
+                   and _in_window(c, r) and _local(c, r).date() >= _day_n(c)
+                   for c in mine for r in c["runs"]), \
+            (f"no {market} run on a closure, inside the ordinary session window, on or after day max_hold + 1: "
+             "the one run that tells a shut day from an open one")
+        other = "nasdaq" if market == "asx" else "asx"
+        assert any(_closure(other, _day_n(c)) and not _closure(market, _day_n(c)) and _due(c) == _day_n(c)
+                   for c in mine), f"no {market} case due on a day only {other} is shut (it must not move)"
+    assert any(_day_n(c).weekday() >= 5 and _closure(c["market"], _due(c) - dt.timedelta(days=1))
+               for c in stock), "no case whose weekend roll lands on a closure and rolls again"
+    assert any(_closure(c["market"], _day_n(c)) and (_due(c) - _day_n(c)).days >= 4 for c in stock), \
+        "no case that rolls past a closure, a weekend and a second closure"
+    assert any(c["market"] == "crypto" and c["due"] and _closure("nasdaq", _due(c)) and _closure("asx", _due(c))
+               for c in CASES), "no crypto case due on a day both stock markets are shut (crypto has no shut day)"
+
+
+def test_every_holiday_in_the_table_is_configs_under_the_same_name():
+    """test/time_stop_cases.test.js hands this block to journal.js the way
+    bot_rules.json does. Every day in it is a closure in config.MARKET_HOLIDAYS
+    under the same name, so both suites roll past days the engine really sits
+    out -- and a date a case stands on cannot leave config without this
+    failing. A SUBSET on purpose: a new year of closures is ONE edit, in
+    scanner/config.py (the rule is the same for every date, so a new year
+    needs no new case here)."""
+    assert list(TABLE["holidays"]) == list(config.MARKET_HOLIDAYS)      # the same markets
+    for market, days in TABLE["holidays"].items():
+        assert days, market
+        for day, name in days.items():
+            assert config.MARKET_HOLIDAYS[market].get(day) == name, (market, day)
 
 
 @pytest.mark.parametrize("case,run", RUNS, ids=RUN_IDS)

@@ -36,8 +36,15 @@ OPEN ROWS AND THE TIME STOP (NEXT100 #4). An open row is valued at what it
 has booked (`realized_r`: a runner's TP legs, less the entry cost) PLUS its
 open part at today's mark (`unreal_r`). Every projected or scheduled
 time-stop day is scanner.time_stop.time_stop_due's -- the engine's day
-max_hold + 1, a stock's weekend rolled to the Monday -- and
-scanner.config.MARKET_HOLIDAYS flags the ones that land on a shut market.
+max_hold + 1, moved on a stock market to the next session when it lands on a
+weekend or on a full-day closure in scanner.config.MARKET_HOLIDAYS.
+
+SHUT DAYS (owner, 2026-12-22: "stop the bot trading on days the market's
+shut"). The engine books nothing on a listed closure, so the pack no longer
+warns of a time stop "on a shut market": it lists the stops a closure moved
+(holiday_stops) and audits what the book booked on a closure
+(shut_day_bookings) -- the Thanksgiving 2026 rows from before the ruling,
+kept as taken, and a fault to chase if one is ever dated after it.
 
 THE REPLAY SUMMARY (NEXT100 #6). Beside every checkpoint read the pack prints
 the standard error of the read's mean R (sample SD / sqrt n), the ISO weeks
@@ -725,7 +732,8 @@ def _hold_days(row):
 def due_day(row):
     """The engine's time-stop day for an open row, ISO, or None (past TP1,
     no entry date): scanner.time_stop.time_stop_due, the ONE definition --
-    day max_hold + 1, a stock's weekend rolled to the Monday."""
+    day max_hold + 1, a stock's weekend or exchange closure rolled to the
+    next session."""
     d = time_stop_due(row, _hold_days(row))
     return d.isoformat() if d else None
 
@@ -754,34 +762,93 @@ def time_stop_schedule(opn, tag=HC41["tag"]):
     return sorted(due.items())
 
 
-def holiday_stops(opn, holidays=None):
-    """Open pre-TP1 rows whose time stop falls on a full-day closure of their
-    market (MARKET_HOLIDAYS). The engine does not model holidays, so each
-    would book at a stale close on a shut market. Report only:
-    [{"day", "market", "symbol", "cycle", "holiday"}] by day."""
-    holidays = MARKET_HOLIDAYS if holidays is None else holidays
+# The day the owner ruled the bot off shut markets. A fill or a rules exit the
+# book dates on a listed closure AFTER it is a fault (the session gate should
+# have held it); on or before it, it is history kept as taken.
+SHUT_DAY_RULING = "2026-12-22"
+
+
+def holiday_stops(opn):
+    """Open pre-TP1 rows whose time stop MOVED off a full-day closure of their
+    market (MARKET_HOLIDAYS): day max_hold + 1 -- or the weekend roll from it
+    -- landed on a shut market, where the engine books nothing, so the stop
+    goes at the next session. Report only: [{"day": the session it moved to,
+    "market", "symbol", "cycle", "holiday": the first closure's name, "shut":
+    [(closure day, name), ...]}] by day."""
     out = []
     for r in opn:
         d = due_day(r)
-        name = (holidays.get(r.get("market")) or {}).get(d) if d else None
-        if name:
+        if not d:
+            continue
+        table = MARKET_HOLIDAYS.get(r.get("market")) or {}
+        day = dt.date.fromisoformat(str(r.get("entry_date"))[:10]) + dt.timedelta(days=_hold_days(r) + 1)
+        shut = []
+        while day.isoformat() < d:
+            if day.isoformat() in table:
+                shut.append((day.isoformat(), table[day.isoformat()]))
+            day += dt.timedelta(days=1)
+        if shut:
             out.append({"day": d, "market": r.get("market"), "symbol": r.get("symbol"),
-                        "cycle": r.get("cycle"), "holiday": name})
+                        "cycle": r.get("cycle"), "holiday": shut[0][1], "shut": shut})
     return sorted(out, key=lambda x: (x["day"], str(x["market"]), str(x["symbol"])))
 
 
-def holiday_marks(rows, holidays=None):
-    """Audit: rows (open or closed) with a day_marks entry dated on a
-    full-day closure of their own market -- a session the book stamped on a
-    shut market. {(market, day): sorted symbols}."""
-    holidays = MARKET_HOLIDAYS if holidays is None else holidays
-    out = defaultdict(set)
+def closure_name(name):
+    """A closure's short name ("Boxing Day", never the table's "(observed; ...)"
+    note). The DATE being listed is what shuts the market, so a day with no
+    usable name still gets a word (as vivek_run.shut_all_day and the check-in
+    script do) and never ends the pack with a traceback."""
+    return str(name or "").split(" (")[0] or "unnamed"
+
+
+def closures_of(moved, dated=False):
+    """The closures a GROUP of moved time stops rolled past: the union of its
+    rows' own, in date order. Two rows landing on one session can come off
+    different closures -- on the ASX a Thursday entry rolls off Christmas Day
+    and Boxing Day, the Friday entry beside it off Boxing Day alone -- so a
+    line labelled from its first row is wrong for the other. Names without
+    the table's "(observed; ...)" note; `dated` adds each closure's day. Two
+    days listed under ONE name are named once (the caller's plural counts the
+    days, never the names)."""
+    seen = sorted({(day, closure_name(name)) for x in moved for day, name in x["shut"]})
+    parts = list(dict.fromkeys(f"{name} {day}" if dated else name for day, name in seen))
+    return ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else "".join(parts)
+
+
+def shut_day_bookings(rows):
+    """Audit: what the book booked on a full-day closure of the row's own
+    market -- a fill (`entry_date`) or an exit leg (`exits[].date`; a closed
+    row with no legs counts its `exit_date`). The rows are kept as taken and
+    never edited. {(market, day): {"opened": [symbols], "exits": ["SYMBOL
+    reason", ...], "fault": bool}}; `fault` = the day is after
+    SHUT_DAY_RULING and the booking is the rules' own (a fill, or an exit in
+    MECHANICAL_EXITS or a target leg), which the session gate should have
+    held. A hand close on a shut day is the owner's act, never a fault."""
+    out = {}
+
+    def slot(market, day):
+        return out.setdefault((market, day), {"opened": [], "exits": [], "fault": False})
+
     for r in rows:
-        shut = holidays.get(r.get("market")) or {}
-        for day in (r.get("day_marks") or {}):
-            if str(day)[:10] in shut:
-                out[(r.get("market"), str(day)[:10])].add(str(r.get("symbol")))
-    return {k: sorted(v) for k, v in sorted(out.items())}
+        market, sym = r.get("market"), str(r.get("symbol"))
+        shut = MARKET_HOLIDAYS.get(market) or {}
+        entered = str(r.get("entry_date") or "")[:10]
+        if entered in shut:
+            s = slot(market, entered)
+            s["opened"].append(sym)
+            s["fault"] = s["fault"] or entered > SHUT_DAY_RULING
+        legs = [(str(e.get("date") or "")[:10], str(e.get("reason") or "").strip().lower())
+                for e in (r.get("exits") or []) if isinstance(e, dict)]
+        if not legs and r.get("status") == "closed":
+            legs = [(str(r.get("exit_date") or "")[:10], str(r.get("exit_reason") or "").strip().lower())]
+        for day, reason in legs:
+            if day in shut:
+                s = slot(market, day)
+                s["exits"].append(f"{sym} {reason or 'hand'}")
+                rules = reason in MECHANICAL_EXITS or reason.startswith("tp")
+                s["fault"] = s["fault"] or (rules and day > SHUT_DAY_RULING)
+    return {k: {"opened": sorted(v["opened"]), "exits": sorted(v["exits"]), "fault": v["fault"]}
+            for k, v in sorted(out.items())}
 
 
 def mae_report(closed, opn, deep=-0.5):
@@ -1193,11 +1260,14 @@ def main(argv=None, root=ROOT, out=sys.stdout):
     def schedule(tag):
         cum = len(cycle_rules_closes(closed, tag))
         w(f"time stops due ({tag}, pre-TP1; scanner.time_stop's day, a stock's weekend "
-          f"rolled to the Monday):")
+          f"or exchange closure rolled to the next session):")
         for d, n in time_stop_schedule(opn, tag):
             cum += n
             shut = [x for x in holiday_stops(opn) if x["day"] == d and x["cycle"] == tag]
-            flag = "".join(f"  ! {len(g)} on a {mk.upper()} holiday ({g[0]['holiday']})"
+            # plural by the closures' own count, never read back off the label
+            # (a closure's name may itself contain " and ")
+            flag = "".join(f"  ({len(g)} moved here off the {mk.upper()} {closures_of(g)} "
+                           f"closure{'s' if len({day for x in g for day, _ in x['shut']}) > 1 else ''})"
                            for mk, g in sorted(group(shut, lambda x: x["market"]).items()))
             w(f"  {d} {n:2}  -> {cum} {tag} closes if nothing stops out first{flag}")
 
@@ -1239,19 +1309,24 @@ def main(argv=None, root=ROOT, out=sys.stdout):
         schedule(HC42["tag"])
 
     w("")
-    w("## Market holidays (scanner.config.MARKET_HOLIDAYS; report only, the engine does "
-      "not model them)")
+    w(f"## Market holidays (scanner.config.MARKET_HOLIDAYS; the bot books nothing on a shut "
+      f"market, owner ruling {SHUT_DAY_RULING})")
     shut = holiday_stops(opn)
     if shut:
         for (d, mk), g in sorted(group(shut, lambda x: (x["day"], x["market"])).items()):
-            w(f"  ! time stop on a shut market: {d} {mk} {g[0]['holiday']}: {len(g)} "
-              f"({', '.join(str(x['symbol']) for x in g)}) -- would book at a stale close")
+            w(f"  time stop moved to the next session: {d} {mk}, off {closures_of(g, dated=True)}: {len(g)} "
+              f"({', '.join(str(x['symbol']) for x in g)})")
     else:
-        w("  no open row's time stop falls on a market holiday")
-    marks = holiday_marks(closed + opn)
-    w("  audit, day_marks dated on a market holiday (a session stamped on a shut market): "
-      + ("; ".join(f"{mk} {d} {(MARKET_HOLIDAYS.get(mk) or {}).get(d)}: {len(s)} rows"
-                   for (mk, d), s in marks.items()) or "none"))
+        w("  no open row's time stop is moved by a market holiday")
+    booked = shut_day_bookings(closed + opn)
+    if booked:
+        for (mk, d), b in booked.items():
+            parts = ([f"opened {len(b['opened'])} ({', '.join(b['opened'])})"] if b["opened"] else []) \
+                + ([f"exits {len(b['exits'])} ({', '.join(b['exits'])})"] if b["exits"] else [])
+            w(f"  {'!! FAULT, after the ruling' if b['fault'] else 'kept as taken'}: booked on a shut "
+              f"market, {mk} {d} {closure_name((MARKET_HOLIDAYS.get(mk) or {}).get(d))}: {'; '.join(parts)}")
+    else:
+        w("  audit: nothing in the book is dated on a market holiday")
 
     try:
         replay = load_replay_summary(root)
