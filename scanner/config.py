@@ -1515,7 +1515,7 @@ WATCHDOG_RENOTIFY_HOURS = 6.0
 WATCHDOG_BOOK_MAX_AGE_H = 4.0          # combined book updated_at (money path)
 WATCHDOG_CRYPTO_SCAN_MAX_AGE_H = 4.0   # crypto_vivek.json generated_at
 # The oldest market counts. This is the probe that sees a starved one: since
-# 2026-12-22 an after-close run is green even then, so phasemap.yml's 26 h entry
+# 2026-12-22 an after-close run is green even then, so phasemap.yml's 34 h entry
 # in WATCHDOG_RUNS only says the workflow is alive.
 WATCHDOG_PHASEMAP_MAX_LAG_DAYS = 2     # latest.json run_date lag
 WATCHDOG_BACKUP_MAX_AGE_H = 26.0       # newest backups/ snapshot dir
@@ -1909,14 +1909,23 @@ WATCHDOG_RUNS = {
     # tests/test_watchdog.py).
     "scan.yml":        {"max_age_h": 12.0, "severity": "WARNING", "session_aware": True,
                         "job": "scan", "queue_job": "gate"},
-    "phasemap.yml":    {"max_age_h": 26.0, "severity": "WARNING"},
+    # THE THREE NIGHTLY JOBS GET 34 h (2026-12-22; they had 26). GitHub starts
+    # their crons hours late, so at 26 h a night that had only started late was
+    # called "skipped". Over each one's last 100 good runs, to 22 Dec 2026, the
+    # gap between two starts passed 26 h 19 times for PhaseMap, 13 for confluence
+    # and 7 for the edge pipeline. The age read here runs on until the next run
+    # has FINISHED: at most 32.5, 32.4 and 30.5 h. A missed night still shows the
+    # next day: any one night taken out of that record leaves 35.4 h or more for
+    # PhaseMap and confluence. For the edge pipeline two nights of the 50 would
+    # have slipped under 34 (29.3 and 33.4 h).
+    "phasemap.yml":    {"max_age_h": 34.0, "severity": "WARNING"},
     # Since 2026-12-08 every finished scan wakes backup_book.yml and most of
     # those runs skip (tonight's snapshot already taken), so this probe only
     # says the workflow is alive. The snapshot itself is measured by the
     # content probe, backup_stale (WATCHDOG_BACKUP_MAX_AGE_H).
     "backup_book.yml": {"max_age_h": 26.0, "severity": "CRITICAL"},
-    "confluence.yml":  {"max_age_h": 26.0, "severity": "WARNING"},
-    "alert_returns.yml": {"max_age_h": 26.0, "severity": "WARNING"},  # confluence forward returns (2026-08-20)
+    "confluence.yml":  {"max_age_h": 34.0, "severity": "WARNING"},
+    "alert_returns.yml": {"max_age_h": 34.0, "severity": "WARNING"},  # confluence forward returns (2026-08-20)
     # The evidence files (REFINE200 #79): a weekly cron (Sunday 08:00 UTC, up to
     # ~6h) gets a week plus a day; a monthly one (the 1st, 08:00 UTC; months
     # run 28-31 days) gets 32 days. Either alarms about a day after a dropped run.
@@ -1935,7 +1944,8 @@ WATCHDOG_JOB_LOOKUPS = 12
 # and stop_watcher.yml existed solely to close MANUAL paper positions inside
 # Cloudflare KV; the manual journal was removed with the rest of the "Me" side,
 # so there was nothing left for them to watch. The bot book has never used them
-# — it is marked and stop-checked by the scan and by kill_switch.yml.
+# — it is marked and stop-checked by the scans, and only by them: the kill
+# switch adds up each market's loss and never looks at a stop.
 
 
 # Confluence push policy (scanner/confluence_alert.py) and the site URL alerts
@@ -2081,7 +2091,8 @@ SCAN_ERROR_LOUD_PCT      = 5.0  # >= this % of names failing prints the '!!' mar
 # downgrades exactly those markets' asserts to a loud warning, leaving the gate
 # hard for every market that claimed to scan. Untracked and per-workspace: CI
 # checks out fresh each run, and the three sequential market processes share one
-# checkout, hence append rather than overwrite.
+# checkout, hence append rather than overwrite. crypto_bot.yml reads it the
+# same way since 2026-12-22.
 SCAN_SKIP_MARKER = ".scan-skipped"
 
 # Consecutive-dry-run alarm (2026-07-29, owner-approved threshold 3). A "dry"

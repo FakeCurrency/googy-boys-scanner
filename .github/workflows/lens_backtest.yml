@@ -49,16 +49,16 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # --frames-out leaves the stock bars in this job's temp folder for the
-      # Specs step. That step used to ask Yahoo for the same two lists again and
-      # got 11-50% of the ASX on 8 of 10 Sundays to 20 Dec 2026.
+      # --frames-out leaves the ASX bars in this job's temp folder for the
+      # Specs step. That step used to ask Yahoo for the same list again and got
+      # 11-50% of the ASX on 8 of 10 Sundays to 20 Dec 2026.
       # Exit 4 = too few names came back: that market keeps last week's files
       # and the other replays still land.
       - name: PhaseMap backtests (5y, all markets)
         run: |
           set +e
           BARS="$RUNNER_TEMP/backtest_bars"
-          python -m phasemap.backtest --market nasdaq --period 5y --write-stats --frames-out "$BARS"
+          python -m phasemap.backtest --market nasdaq --period 5y --write-stats
           RC_NAS=$?
           python -m phasemap.backtest --market crypto --period 5y --write-stats
           RC_CRY=$?
@@ -76,14 +76,14 @@ jobs:
           done
           exit $FAILED
 
-      # Both markets the Specs lens scans (2026-09-23: NASDAQ joined when the R
-      # model landed -- the lens lists NASDAQ names daily and had no evidence
-      # file for them). Each writes its own report + public stats file.
-      - name: Specs backtests (5y, ASX + NASDAQ)
+      # The one market the Specs lens screens (scanner/spec_run.py MARKETS).
+      # NASDAQ was dropped on 2026-12-22 and nothing reads its results: its last
+      # report and stats file stay where they are, no longer refreshed.
+      - name: Specs backtests (5y, ASX)
         continue-on-error: true
         run: |
           set +e
-          for m in asx nasdaq; do
+          for m in asx; do
             python -m scanner.spec_backtest --market $m --period 5y --frames-in "$RUNNER_TEMP/backtest_bars" \
               || echo "::warning::Specs backtest $m wrote nothing (exit $?) - last week's files stand"
           done

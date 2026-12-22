@@ -380,6 +380,20 @@ def test_runs_old_success_fires_with_config_severity(monkeypatch):
     assert got == {"run_backup_book.yml": "CRITICAL", "run_scan.yml": "WARNING"}
 
 
+def test_a_nightly_job_that_started_late_is_not_called_skipped_but_a_missed_one_is():
+    """GitHub starts these three crons hours late. `late` is the oldest the last
+    good run ever got before the next one had finished, over each one's last 100
+    to 22 Dec 2026; at 26 h a check after every scan would have called one of them
+    skipped on 15 of the 49 days to then. A night taken out of PhaseMap's or
+    confluence's record leaves 35.4 h or more."""
+    late = {"phasemap.yml": 32.53, "confluence.yml": 32.39, "alert_returns.yml": 30.47}
+    by = {wf: [_run(late.get(wf, 0.5))] for wf in config.WATCHDOG_RUNS}
+    assert wd.probe_runs(_runs_fetch(by), NOW, repo="x/y") == []
+    by |= {wf: [_run(35.4)] for wf in late}
+    assert {p["key"]: p["severity"] for p in wd.probe_runs(_runs_fetch(by), NOW, repo="x/y")} == {
+        f"run_{wf}": "WARNING" for wf in late}
+
+
 def test_a_weekend_never_alarms_the_scan_workflow_but_a_lost_session_does():
     """The reason session_hours_between exists (owner, 2026-09-21: scans stop
     outside market hours). Friday's last scan to Sunday night is ~50 wall hours

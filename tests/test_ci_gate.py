@@ -17,10 +17,14 @@ convention that nothing checked:
 
 import ast
 import fnmatch
+import os
 import pathlib
 import re
+import subprocess
 
 import pytest
+
+from tests.test_push_paths import needs_shell
 
 yaml = pytest.importorskip("yaml")
 
@@ -157,6 +161,23 @@ def test_the_e2e_tools_are_pinned_and_playwright_keys_the_baselines():
         "the baseline key must carry the Playwright pin: a new Chromium rasterises differently")
     assert "hashFiles('test/e2e/fixtures/data/**')" in key, (
         "the key must digest every fixture, subdirectories included")
+
+
+@needs_shell
+@pytest.mark.parametrize("rc", [0, 1])
+def test_a_toolchain_that_will_not_install_says_why(tmp_path, rc):
+    """npm's errors went to /dev/null with its chatter, so a failed install would
+    have been a red step over an empty log (found 22 Dec 2026)."""
+    for name, body in (("npm", f'[ "$1" = install ] || exit 0\necho added 300 packages\n'
+                               f'echo "npm error 404 Not Found" >&2\nexit {rc}'),
+                       ("npx", 'echo "npx $*"')):
+        (tmp_path / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        (tmp_path / name).chmod(0o755)
+    p = subprocess.run(["bash", "-e", "-c", _step("e2e", "Install Playwright")["run"]],
+                       env={"PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"},
+                       capture_output=True, text=True)
+    assert (p.returncode, p.stderr) == (rc, "npm error 404 Not Found\n")
+    assert p.stdout == ("" if rc else "npx playwright install --with-deps chromium\n")
 
 
 # -- which pushes skip the gate ----------------------------------------------------

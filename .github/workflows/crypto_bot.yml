@@ -265,8 +265,19 @@ jobs:
           # re-stamps the book's updated_at, so a scheduled run staging
           # NOTHING is always a bug (the Phase 3 staging bug ran green 5x
           # exactly this way). Manual dispatches only warn.
-          if [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
-            bash scripts/assert_staged.sh "crypto output" journal/vivek_bot_book.json
+          # One call per file, as scan.yml makes for its market (2026-12-22):
+          # the combined book is a DERIVED view, and asserted alone it would pass
+          # a run that had lost the crypto scan or crypto's own book. When every
+          # source is blocked and nothing is cached, run.py names crypto in
+          # .scan-skipped (config.SCAN_SKIP_MARKER) and publishes no crypto data,
+          # on purpose. That is said, not failed, as in scan.yml, and the count of
+          # such runs (data/scan_health.json) is still pushed.
+          if grep -qx crypto .scan-skipped 2>/dev/null; then
+            echo "::warning::crypto: no data downloaded and no cache to fall back on - scan deliberately published nothing, so crypto data is UNCHANGED from the previous run. Not a staging failure."
+          elif [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
+            bash scripts/assert_staged.sh "scan output [crypto]" public/data/crypto_vivek.json
+            bash scripts/assert_staged.sh "bot book [crypto]" journal/vivek_bot_book.crypto.json
+            bash scripts/assert_staged.sh "combined book (journal)" journal/vivek_bot_book.json
           else
             bash scripts/assert_staged.sh "crypto output (manual)" journal/vivek_bot_book.json \
               || echo "::warning::book not staged (manual run - dry-run or test args?)"

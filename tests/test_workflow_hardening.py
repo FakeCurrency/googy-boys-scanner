@@ -35,6 +35,7 @@ import subprocess
 import pytest
 
 from scanner import config
+from tests.test_push_paths import World, needs_shell
 
 yaml = pytest.importorskip("yaml")
 
@@ -732,6 +733,72 @@ def test_the_skip_marker_is_never_committed():
               if l.startswith("SHARED=") or l.startswith("PATHS=")]
     assert staged, "staging scope moved; re-point this test"
     assert not [l for l in staged if config.SCAN_SKIP_MARKER in l]
+
+
+# --------------------------------------------------------------------------
+# crypto_bot.yml's own save (2026-12-22), run whole in a scratch repo
+# --------------------------------------------------------------------------
+#
+# Its gate asserted the combined book alone, a file derived from the others, and
+# knew nothing of the marker above: a run that had lost the crypto scan would have
+# gone green, and a blocked run red, with its count thrown away.
+
+CRYPTO_SCAN = "public/data/crypto_vivek.json"
+CRYPTO_BOOK = "journal/vivek_bot_book.crypto.json"
+COMBINED = "journal/vivek_bot_book.json"
+MUST_SAVE = (CRYPTO_SCAN, CRYPTO_BOOK, COMBINED)
+DRY_COUNT = "data/scan_health.json"
+
+
+def _crypto_save(tmp_path, changed, *, skipped="", event="schedule"):
+    """The shipped commit step after a run that rewrote only `changed`:
+    (exit code, output, the files that reached main)."""
+    w = World(tmp_path)
+    w.stub("python", "exit 0\n")            # the combined book's rebuild, before the push
+    w.write(w.runner, {p: "last run" for p in (*MUST_SAVE, DRY_COUNT)})
+    w.git(w.runner, "add", "-A")
+    w.git(w.runner, "commit", "-qm", "last run")
+    w.git(w.runner, "push", "-q", "origin", "HEAD:main")
+    w.write(w.runner, {p: "this run" for p in changed})
+    if skipped:
+        w.write(w.runner, {config.SCAN_SKIP_MARKER: skipped,
+                           ".git/info/exclude": config.SCAN_SKIP_MARKER})   # as .gitignore does
+    rc, out = w.sh(_step(_load("crypto_bot.yml"), "crypto", "Commit & push")["run"],
+                   GITHUB_EVENT_NAME=event)
+    return rc, out, [p for p in (*MUST_SAVE, DRY_COUNT) if w.on_main(p) == "this run"]
+
+
+@needs_shell
+def test_a_crypto_run_that_wrote_everything_is_saved_without_a_word(tmp_path):
+    rc, out, saved = _crypto_save(tmp_path, MUST_SAVE)
+    assert (rc, saved) == (0, list(MUST_SAVE)) and "::" not in out, out
+
+
+@needs_shell
+@pytest.mark.parametrize("lost", MUST_SAVE)
+def test_a_crypto_run_that_lost_a_file_it_must_write_is_red(tmp_path, lost):
+    """Each on its own: the other two moving is no proof that this one did."""
+    rc, out, saved = _crypto_save(tmp_path, [p for p in MUST_SAVE if p != lost])
+    assert rc != 0 and saved == [], out
+    assert f"none of [{lost}] has staged changes" in out, out
+
+
+@needs_shell
+@pytest.mark.parametrize("skipped, event, says", [
+    ("crypto\n", "schedule", "UNCHANGED from the previous run"),
+    ("crypto\n", "workflow_dispatch", "UNCHANGED from the previous run"),
+    ("", "workflow_dispatch", "book not staged (manual run"),
+    ("", "schedule", None),                 # nothing said why: the staging bug
+    ("nasdaq\n", "schedule", None),         # another market's excuse is not crypto's
+])
+def test_a_blocked_crypto_run_is_said_and_its_count_still_lands(tmp_path, skipped, event, says):
+    """Every price source blocked and nothing cached: run.py publishes nothing on
+    purpose, names crypto in the marker, counts the run and exits 0. scan.yml has
+    treated that as a note since 28 Jul; here it would have been a red run that
+    threw the count away."""
+    rc, out, saved = _crypto_save(tmp_path, [DRY_COUNT], skipped=skipped, event=event)
+    assert (rc == 0, saved) == ((True, [DRY_COUNT]) if says else (False, [])), out
+    assert ("::warning::" in out and says in out) if says else "ASSERT-STAGED FAILED" in out, out
 
 
 # (The stop_watcher.yml verdict suite lived here — the curl-exit-code guard,
