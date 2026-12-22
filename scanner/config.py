@@ -1913,6 +1913,56 @@ CONF_ALERT_MIN_LENSES  = 3           # only PUSH alignments with at least this m
 # example URLs in functions/api/morning_plays.js's header comment.
 SITE_URL               = "https://googy-boys-scanner.pages.dev"
 
+# THE EIGHT CRON-JOB.ORG JOBS -- the real clock (game plan phase 2, 2026-12-23).
+# Each one starts scans or the digest. cron-job.org switches a job off by itself
+# after a run of failed calls; GitHub's own crons then fill in late and thin, and
+# nothing says why. scripts/cronjob_check.py (clock_check.yml, once a day) reads
+# the account's job list and goes red when a job below is missing, off, has no
+# next run, calls something else or has been quiet for too long.
+#   title  what cron-job.org lists the job as, so a person can find it there
+#   calls  (path on SITE_URL, parameter, its value). The digest jobs' address also
+#          carries a secret key=: never written here, compared or printed.
+#   tz     the job's own time zone, as set on cron-job.org
+#   days   "weekdays" (Monday to Friday in that zone) or "daily"
+#   quiet_max_h  hours without a call before that is wrong. For a weekday job
+#          these are WEEKDAY hours: it is rightly silent for up to 73 hours over
+#          a weekend, and a limit that allowed for that would need three days to
+#          notice a job that stopped on a Tuesday (as WATCHDOG_UNIVERSE_MAX_AGE_H).
+#             6  hourly round the clock: the normal gap is 1 hour
+#            25  several calls a weekday: the normal gap is a night, at most
+#                20.5 hours, so it takes a whole day without a call
+#            50  one call a weekday: the normal gap is 24 hours, so one missed
+#                call is let go and two in a row are not
+# CLAUDE.md's "Scheduling" table names the same eight, both ways, as do
+# OPERATIONS.md and the check-in skill (tests/test_cronjob_check.py). A job that is
+# created again gets a NEW id: change it in all four.
+CLOCK_JOBS = {
+    8587588: {"name": "ASX hourly scans", "title": "scan ASX hourly (Sydney)",
+              "calls": ("/api/heartbeat", "market", "asx"),
+              "tz": "Australia/Sydney", "days": "weekdays", "quiet_max_h": 25},
+    8587590: {"name": "ASX closing scan", "title": "scan ASX close (Sydney)",
+              "calls": ("/api/heartbeat", "market", "asx"),
+              "tz": "Australia/Sydney", "days": "weekdays", "quiet_max_h": 50},
+    8587683: {"name": "ASX closing scan double-check", "title": "scan ASX close probe (Sydney)",
+              "calls": ("/api/heartbeat", "market", "asx"),
+              "tz": "Australia/Sydney", "days": "weekdays", "quiet_max_h": 50},
+    8587599: {"name": "crypto hourly scans", "title": "scan crypto hourly (UTC)",
+              "calls": ("/api/heartbeat", "market", "crypto"),
+              "tz": "UTC", "days": "daily", "quiet_max_h": 6},
+    8587591: {"name": "NASDAQ first scan of the day", "title": "scan NASDAQ open (New York)",
+              "calls": ("/api/heartbeat", "market", "nasdaq"),
+              "tz": "America/New_York", "days": "weekdays", "quiet_max_h": 50},
+    8587598: {"name": "NASDAQ hourly scans", "title": "scan NASDAQ hourly (New York)",
+              "calls": ("/api/heartbeat", "market", "nasdaq"),
+              "tz": "America/New_York", "days": "weekdays", "quiet_max_h": 25},
+    8424425: {"name": "ASX digest", "title": "slot=asx (post-close ladder, UTC)",
+              "calls": ("/api/morning_plays", "slot", "asx"),
+              "tz": "UTC", "days": "weekdays", "quiet_max_h": 25},
+    8424432: {"name": "US digest", "title": "slot=us (post-close ladder, UTC)",
+              "calls": ("/api/morning_plays", "slot", "us"),
+              "tz": "UTC", "days": "weekdays", "quiet_max_h": 25},
+}
+
 # ---------------------------------------------------------------------------
 # Data quality
 # ---------------------------------------------------------------------------

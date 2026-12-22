@@ -1,0 +1,71 @@
+name: Clock check
+
+# Are the cron-job.org jobs that start the scans and the digest still on?
+# (game plan phase 2, 2026-12-23)
+#
+# cron-job.org switches a job off by itself after a run of failed calls. GitHub's
+# own crons then fill in late and thin (about 1 slot in 10) and nothing says why.
+# Once a day this asks cron-job.org for the account's job list (ONE API call: the
+# account allows only so many a day) and checks the jobs in config.CLOCK_JOBS.
+#
+# THE RED RUN IS THE ALARM: GitHub emails the owner, one a day until the job is
+# back. scripts/cronjob_check.py exits 1 only for something wrong with a job. No
+# answer, a 429 or a missing key is "COULD NOT CHECK": a green run with a warning,
+# because a hiccup at cron-job.org is not a fault in the scanner's clock.
+#
+# ON GITHUB'S CLOCK, on purpose: a check that cron-job.org started would stop with
+# the thing it checks. GitHub starts it hours late on most days, which a
+# once-a-day question can afford. 01:33 UTC is around midday in Melbourne: hours
+# before the ASX close and hours after New York's.
+#
+# NO TEXT FROM THE ANSWER IS PRINTED: the digest jobs' addresses carry a secret
+# that GitHub does not hold and so cannot mask (the script's header says what is).
+#
+# READ-ONLY, the evidence_brief.yml pattern: no git, so no assert_staged and no
+# WATCHDOG_RUNS entry, and not in the `scan` group (that one is for book writers).
+
+on:
+  schedule:
+    - cron: "33 1 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clock-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: The cron-job.org jobs that start the scans and the digest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # stdlib-only: no pip install. pipefail, or tee's exit code would hide the
+      # script's and the red run would never come.
+      - name: Read the job list once
+        env:
+          CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
+        run: |
+          set -o pipefail
+          python3 scripts/cronjob_check.py 2>&1 | tee "${RUNNER_TEMP:-/tmp}/clock.txt"
+
+      # The same lines, with the annotations put into words.
+      - name: Step summary
+        if: always()
+        run: |
+          {
+            echo '### Clock check'
+            echo '```'
+            sed -e 's/^::error title=Clock check::/TO DO: /' \
+                -e 's/^::warning title=Clock check::/NOTE: /' \
+                "${RUNNER_TEMP:-/tmp}/clock.txt" 2>/dev/null || echo '(no output)'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
