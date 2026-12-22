@@ -121,7 +121,7 @@ journal/              the books — vivek_bot_book.<market>.json is the track re
 data/                 sector map (feeds the sector cap), edge ledgers, research outputs
 tests/ · test/        Python suites · JS suites
 docs/                 decision pack, REFINE200 ledger, CLAUDE.md history, archived notes
-.github/workflows/    28 workflows; OPERATIONS.md has the schedule
+.github/workflows/    29 workflows; OPERATIONS.md has the schedule
 ```
 
 ## Operating it
