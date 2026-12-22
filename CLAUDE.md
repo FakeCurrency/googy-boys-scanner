@@ -449,7 +449,13 @@ every word comes from config or the script.
   (`VIVEK_MARK_SANITY_PCT` 35%/60%; pauses on a suspect mark, alerts on the 2nd
   hit, accepts on the 3rd; only while the market is open). A split accepted by
   mark-sanity is restated (prices ÷ ratio, units × ratio, R unchanged, audited
-  in `splits`). MAE/MFE fold every accepted mark and exit fill. Held names with
+  in `splits`). A listed ratio is a split only when the vendor's bar for the
+  last mark's own session no longer holds that mark
+  (`mark_sanity._own_bar_still_holds`: Low −3% .. High +6%,
+  `VIVEK_SPLIT_RATIO_TOL` / `VIVEK_SPLIT_REBASE_TOL`, the High side wide enough
+  for a dividend re-base); if it still does, the move was real and is booked as
+  one (`tests/test_split_vs_crash.py`). A bar it cannot read keeps the old
+  answer. MAE/MFE fold every accepted mark and exit fill. Held names with
   a missing/stale frame are refetched first; a mark off a reused cache frame
   older than `VIVEK_BOT_MAX_MARK_AGE_H` (2h) is UNPRICED (`unpriced_runs`; the
   watchdog warns from 3 runs, red at 10).
@@ -1613,9 +1619,8 @@ or book row moved in these phases. Phases 4, 5, 7, 8 and 9 have not started.
   figure on the deck, or moving the amber rule to it, is his call.
 - **The 22 Dec rule changes, reviewed again overnight:** what was fixed, what
   waits for his OK and what needs his ruling is in the decision doc ("22 Dec
-  2026, overnight: the live changes were reviewed again"). `mark_sanity`'s
-  split check still books a REAL late-session halving as a share split; the
-  fix is built and waits as an open pull request.
+  2026, overnight: the live changes were reviewed again"). The fix
+  for a REAL late-session halving booked as a share split came in on his yes.
 - **Rule words on screen follow the rules file:** system.html fills the entry
   cells (`entry_cells`, `entry_cells_list`, `entry_cells_walk`), the cycle tag
   and the listed-product row from `bot_rules.json`; the typed words are the
