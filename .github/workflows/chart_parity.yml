@@ -1,0 +1,100 @@
+# Chart parity (finding #54, 2026-12-22): do the levels the scan published sit
+# where the chart's own bars put them?
+#
+# A VIVEK chart draws the engine's level over candles the BROWSER builds from
+# /api/price. The two agreed to 0.0003% when measured by hand and nothing kept
+# them agreeing. Two layers now do:
+#   * every push: test/chart_engine_parity.test.js runs the shipped chart.js
+#     over the frozen history against the engine's own numbers (the bucketing
+#     and the average, exactly);
+#   * this workflow, nightly: scripts/chart_parity_probe.js takes a few
+#     published rows per market, fetches their history from the LIVE site
+#     through the chart's own functions and rebuilds each published level
+#     (the live data path, which no fixture can cover).
+#
+# READ-ONLY. The probe sends GET only, to the site's published
+# /data/<name>.json files and /api/price: 26 requests on a default run, never
+# more than 60 with its retries. It never reaches an exchange and never touches
+# an endpoint that starts or changes anything. No secrets, a read-only token
+# (the checkout's), no git commands, no Python. The repository is checked out
+# only for the probe and the chart code it slices.
+#
+# WARNING-ONLY FOR ITS FIRST WEEKS. A mismatch is a `::warning::` on the run
+# page and a row in the step summary; the run stays green, and so does a run
+# that could compare nothing (the site down, a throttled feed) or that crashed.
+# So read the last line of the probe's own step, not the colour:
+#   CHART PARITY: OK                every market asked for gave levels, all inside
+#   CHART PARITY: PARTIAL           inside, but a market it names compared nothing
+#   CHART PARITY: MISMATCH          a level is not where the chart's bars put it
+#   CHART PARITY: NOTHING COMPARED  the run proved nothing
+#   CHART PARITY: PROBE FAILED      the probe itself broke
+# (Crypto is the one market an OK may name as not compared: on a day the scan
+# read no coin from Yahoo there is nothing this probe can rebuild.)
+# ONE constant turns it red: FAIL_ON_MISMATCH in scripts/chart_parity_probe.js,
+# for a mismatch, for a run that compared nothing and for a crash. Flip it once
+# the nightly tables have shown the probe does not cry wolf.
+#
+# NOT in the book writers' concurrency group (it writes nothing), no staging
+# gate (it commits nothing) and no WATCHDOG_RUNS entry (the rule binds
+# workflows that COMMIT data; a missed night is one table fewer).
+#
+# 22:47 UTC: after the NASDAQ closing scan in both DST regimes (21:45 UTC at
+# the latest) and before the next ASX session opens (23:00 UTC at the
+# earliest), so both stock files are closing scans and no dividend has gone ex
+# since they were read. A late cron still works: the probe reads each scan's
+# own stamp and rebuilds the bars as that scan saw them.
+#
+# Manual run: `rows` (1-6 per market), `symbols` (market:SYMBOL pairs, e.g.
+# asx:CBA,nasdaq:PEP) and `seed` (repeat a night's sample; the summary prints
+# the seed it used). They reach the probe as environment variables and are
+# pattern-checked there; none is ever written into the script.
+
+name: Chart parity
+
+on:
+  schedule:
+    - cron: "47 22 * * *"
+  workflow_dispatch:
+    inputs:
+      rows:
+        description: "Rows per market, 1-6 (blank = 4)"
+        required: false
+        default: ""
+      symbols:
+        description: "Only these: market:SYMBOL pairs, comma separated (blank = a seeded sample)"
+        required: false
+        default: ""
+      seed:
+        description: "Sample seed (blank = the UTC date)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chart-parity
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    # The probe stops starting work after six minutes of its own (RUN_BUDGET_MS)
+    # and ends inside eleven; this limit is only the backstop behind that.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      # Exit 0 whatever it finds while FAIL_ON_MISMATCH is false. The table goes
+      # to the log and the step summary; a mismatch, and a market that gave
+      # nothing to compare, are each a warning annotation.
+      - name: Chart vs scan levels (read-only, warning-only)
+        env:
+          PROBE_ROWS: ${{ inputs.rows }}
+          PROBE_SYMBOLS: ${{ inputs.symbols }}
+          PROBE_SEED: ${{ inputs.seed }}
+        run: node scripts/chart_parity_probe.js

@@ -142,6 +142,13 @@ jobs:
       - name: Deep chart history tests (stitched windows, reverse switch)
         if: success() || failure()
         run: node test/deep_history.test.js
+      # Finding #54 (2026-12-22): the shipped chart.js rebuilds the engine's
+      # 3-Day / weekly / 4H bars and its 200 SMA from the frozen history, and
+      # the nightly probe's arithmetic is run offline. Its expected file is
+      # held to the engine by tests/test_chart_engine_parity.py.
+      - name: Chart bars and levels are the engine's (finding #54)
+        if: success() || failure()
+        run: node test/chart_engine_parity.test.js
       - name: Chart refinements (REFINE200 #101-#118)
         if: success() || failure()
         run: node test/chart_refine.test.js
