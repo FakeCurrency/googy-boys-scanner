@@ -13,10 +13,17 @@ they enforce is that enrichment only ever WRITES INTO A BLANK FIELD.
 """
 
 import json
+import os
+import pathlib
+import subprocess
+import sys
 
 import pytest
+import yaml
 
 from scanner import sectorcache
+
+WORKFLOWS = pathlib.Path(__file__).resolve().parents[1] / ".github" / "workflows"
 
 
 @pytest.fixture()
@@ -312,3 +319,104 @@ def test_global_sector_load_counts_gics_sectors_across_both_label_sets():
 def test_yf_symbol_suffix():
     assert sectorcache._yf_symbol("asx", "BHP") == "BHP.AX"
     assert sectorcache._yf_symbol("nasdaq", "NVDA") == "NVDA"
+
+
+# ── a failed refresh is SAID (2026-12-22) ─────────────────────────────────────
+#
+# main() swallowed whatever broke the refresh and exited 0, so scan.yml's
+# "sector cache refresh FAILED" warning never printed for any of it.
+
+OLD = {"nasdaq:OLD": {"sector": "Energy", "ts": "t"}}
+
+
+def _refresh_cli(cache_paths, monkeypatch, answers, rows=None):
+    """`python -m scanner.sectorcache` over scripted Yahoo answers: (exit code,
+    the map on disk afterwards). One sector-less scan row per name."""
+    rows = [{"symbol": s, "grade": "A+", "sector": ""} for s in answers] if rows is None else rows
+    (cache_paths / "scan.json").write_text(json.dumps({"results": rows}), encoding="utf-8")
+    sectorcache.CACHE_FILE.write_text(json.dumps(OLD), encoding="utf-8")
+    monkeypatch.setattr(sectorcache, "ROOT", cache_paths)
+    monkeypatch.setattr(sectorcache, "_SCAN_FILES", [("nasdaq", "scan.json")])
+    monkeypatch.setattr(sectorcache, "_PACE_S", 0)
+    monkeypatch.setattr(sectorcache, "_fetch_sector", lambda sym: answers[sym])
+    monkeypatch.setattr(sys, "argv", ["sectorcache"])
+    try:
+        sectorcache.main()
+        code = 0
+    except SystemExit as e:
+        code = e.code
+    return code, sectorcache.load_cache()
+
+
+OK, NONE, FAILED = ("Technology", "ok"), ("", "none"), ("", "failed")
+
+
+@pytest.mark.parametrize("answers,learned", [
+    ({}, []),                                   # every name already has one
+    ({"AAA": OK}, ["AAA"]),
+    # An ordinary run (9 of 27 sampled, 11 to 22 Dec): one name Yahoo has no
+    # sector for.
+    ({"AAA": NONE}, []),
+    # A name or two that failed is a line in the log, not a failed refresh.
+    ({"AAA": OK, "BBB": FAILED}, ["AAA"]),
+    ({"AAA": NONE, "BBB": FAILED}, []),
+], ids=["nothing-to-fetch", "learned", "no-sector-to-give", "one-failed", "none-and-failed"])
+def test_an_ordinary_refresh_exits_0(cache_paths, monkeypatch, capsys, answers, learned):
+    code, cache = _refresh_cli(cache_paths, monkeypatch, answers)
+    assert code == 0 and "refresh failed" not in capsys.readouterr().out
+    assert set(cache) == {"nasdaq:OLD", *(f"nasdaq:{s}" for s in learned)}
+
+
+def test_a_refresh_yahoo_answered_nothing_for_exits_1(cache_paths, monkeypatch, capsys):
+    """A throttled fetch, the failure scan.yml's warning was written for."""
+    code, cache = _refresh_cli(cache_paths, monkeypatch, {"AAA": FAILED, "BBB": FAILED})
+    assert (code, cache) == (1, OLD)
+    assert "refresh failed (Yahoo answered for none of the 2 name(s) asked)" in capsys.readouterr().out
+
+
+def test_a_refresh_that_breaks_exits_1(cache_paths, monkeypatch, capsys):
+    code, cache = _refresh_cli(cache_paths, monkeypatch, {}, rows=["not a row"])
+    assert (code, cache) == (1, OLD)
+    assert "WARNING refresh failed (" in capsys.readouterr().out
+
+
+def test_a_map_that_could_not_be_written_exits_1_and_its_public_copy_does_not(
+        cache_paths, monkeypatch, capsys):
+    """The write was swallowed one level below main(), under a line that said
+    what the cache "now holds". The site's copy is for display only."""
+    real, broken = os.replace, set()
+
+    def replace(src, dst):
+        if dst in broken:
+            raise OSError("No space left on device")
+        real(src, dst)
+    monkeypatch.setattr(sectorcache.os, "replace", replace)
+    broken.add(sectorcache.CACHE_FILE)
+    assert _refresh_cli(cache_paths, monkeypatch, {"AAA": OK}) == (1, OLD)
+    assert not sectorcache.PUBLIC_FILE.exists(), "the copy may not run ahead of the map"
+    assert "refresh failed (No space left on device)" in capsys.readouterr().out
+    broken.clear()
+    broken.add(sectorcache.PUBLIC_FILE)
+    code, cache = _refresh_cli(cache_paths, monkeypatch, {"AAA": OK})
+    assert code == 0 and "nasdaq:AAA" in cache
+
+
+def test_every_workflow_that_refreshes_survives_a_failure_and_says_so(tmp_path):
+    """The step's own commands, under the shell Actions gives them (bash -e),
+    with a `python` that exits as told."""
+    steps = [(wf.name, step["run"]) for wf in sorted(WORKFLOWS.glob("*.yml"))
+             if "scanner.sectorcache" in (text := wf.read_text(encoding="utf-8"))
+             for job in yaml.safe_load(text)["jobs"].values()
+             for step in job.get("steps") or [] if "scanner.sectorcache" in str(step.get("run"))]
+    assert [name for name, _ in steps] == ["scan.yml"]
+    stub = tmp_path / "python"
+    for name, run in steps:
+        for code in (0, 1):
+            stub.write_text(f"#!/bin/sh\nexit {code}\n", encoding="utf-8")
+            stub.chmod(0o755)
+            p = subprocess.run(["bash", "-e", "-c", run], capture_output=True, text=True,
+                               env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"})
+            assert p.returncode == 0, f"{name}: a failed refresh may not cost the scan"
+            assert ("::warning::sector cache refresh FAILED" in p.stdout) == bool(code), (name, code)
+        # It used to send the reader to a figure that no file and no log carries.
+        assert "sector_coverage" not in run, name

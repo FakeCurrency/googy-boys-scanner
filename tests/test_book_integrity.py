@@ -85,13 +85,98 @@ def test_the_stop_check_has_float_slack_not_room(tmp_path, monkeypatch):
     assert any("BELOW the original" in p for p in _probs_for(tmp_path, monkeypatch, bad))
 
 
+# ── the entry date and the dollars of 1R (2026-12-22) ────────────────────────
+
+# The gate fails on a row main holds and on one this very run made: only the first
+# is mended by a restore, and a needless restore drops every trade since the backup.
+RESTORE = ("What to do: OPERATIONS.md, Runbook 2. If main's own copy of the book fails this too, "
+           "put the last good copy back; if it passes, this run made the fault and nothing was "
+           "saved. Never type a value in")
+
+
+@pytest.mark.parametrize("bad", [None, "", "soon", "2024-13-01", 20240101, ["2024-01-01"],
+                                 # The time stop does not cut the time off, so nor may the gate.
+                                 "2024-01-01T10:00:00+11:00", "missing"])
+def test_an_entry_date_the_time_stop_cannot_read_fails(tmp_path, monkeypatch, bad):
+    """The row was managed to its stop and targets for ever and nothing said
+    that its 28-day time stop could not fire."""
+    row = _vpos(id="BHP-1", entry_date=bad)
+    if bad == "missing":
+        del row["entry_date"]
+    assert vr._held_days(row, "2024-03-01") is None, "the premise: no time stop"
+    (prob,) = _probs_for(tmp_path, monkeypatch, row)
+    assert prob.startswith("asx: open BHP-1 'entry_date' does not read as a date (")
+    assert f"its {config.VIVEK_BOT_MAX_HOLD_DAYS}-day time stop would never fire. {RESTORE}" in prob
+    assert prob.isascii()
+
+
+@pytest.mark.parametrize("market,saved,entry_date,ok", [
+    # 23:15 UTC on the 1st is 10:15 on the 2nd in Sydney: a fill of that run.
+    ("asx", "2024-01-01T23:15:00+00:00", "2024-01-02", True),
+    ("asx", "2024-01-01T23:15:00+00:00", "2024-01-03", False),
+    # 00:30 UTC on the 3rd is still the 2nd in New York.
+    ("nasdaq", "2024-01-03T00:30:00+00:00", "2024-01-02", True),
+    ("nasdaq", "2024-01-03T00:30:00+00:00", "2024-01-03", False),
+    ("crypto", "2024-01-02T00:05:00+00:00", "2024-01-02", True),
+    ("crypto", "2024-01-02T00:05:00+00:00", "2025-01-02", False),
+    # No save stamp that reads: nothing to hold a date against.
+    ("asx", None, "2099-01-01", True),
+    ("asx", "not a time", "2099-01-01", True),
+    ("nasdaq", "0001-01-01T00:00:00+00:00", "2024-01-02", True),
+])
+def test_an_entry_date_after_the_book_was_saved_fails_on_the_markets_own_date(
+        tmp_path, monkeypatch, market, saved, entry_date, ok):
+    _enable(monkeypatch, tmp_path)
+    book = {"version": 2, "mode": "paper", "market": market, "closed": [],
+            "open": [_vpos("AAA", market, id="AAA-1", entry_date=entry_date)]}
+    if saved is not None:
+        book["updated_at"] = saved
+    _mfile(tmp_path, market).write_text(json.dumps(book), encoding="utf-8")
+    vr._write_combined()
+    probs = vr.verify_books()
+    if ok:
+        assert probs == []
+        return
+    (prob,) = probs
+    day = "2024-01-02"
+    assert prob.startswith(f"{market}: open AAA-1 'entry_date' {entry_date} is after the day "
+                           f"the book was saved ({day}) - its ")
+    assert f"time stop would fire late. {RESTORE}" in prob and prob.isascii()
+
+
+@pytest.mark.parametrize("bad", [None, 0, 0.0, -100.0, float("nan"), float("inf"), "lots"])
+def test_a_risk_in_dollars_that_is_no_amount_fails(tmp_path, monkeypatch, bad):
+    probs = _probs_for(tmp_path, monkeypatch, _vpos(id="BHP-1", risk_usd=bad))
+    (prob,) = [p for p in probs if "BHP-1" in p]      # a bare NaN also fails the derived view
+    assert prob.startswith("asx: open BHP-1 'risk_usd' is not a finite number > 0 (")
+    assert f"this position's loss would not count. {RESTORE}" in prob and prob.isascii()
+
+
+def test_a_row_with_no_risk_in_dollars_at_all_is_not_one(tmp_path, monkeypatch):
+    row = _vpos(id="BHP-1")
+    del row["risk_usd"]
+    assert _probs_for(tmp_path, monkeypatch, row) == []
+
+
+def test_a_book_a_real_run_filled_and_saved_passes(tmp_path, monkeypatch):
+    """The gate runs behind the bot's own writer in every scan: what that
+    writes has to pass it, on the wall clock it stamps the save with."""
+    _enable(monkeypatch, tmp_path)
+    uni = [{"symbol": "BHP", "yf": "BHP.AX"}]
+    bk = vr.run_market("asx", [_row()], {"BHP.AX": _frame(101.0)}, uni, now=_aest(2024, 1, 2, 11, 0))
+    (row,) = bk["open"]
+    assert row["entry_date"] == "2024-01-02" and row["risk_usd"] > 0
+    assert vr._saved_day("asx", json.loads(_mfile(tmp_path, "asx").read_text(encoding="utf-8")))
+    assert vr.verify_books() == []
+
+
 def test_the_committed_book_verifies_clean():
     """The real book, as committed: zero false alarms (resized rows included)."""
     for m in config.MARKETS:
         f = vr.ROOT / "journal" / f"vivek_bot_book.{m}.json"
         if f.exists():
             book = json.loads(f.read_text(encoding="utf-8"))
-            assert vr._open_row_money_problems(m, book.get("open") or []) == []
+            assert vr._open_row_money_problems(m, book.get("open") or [], vr._saved_day(m, book)) == []
 
 
 # ── #7 (a): append-only against git HEAD ─────────────────────────────────────
