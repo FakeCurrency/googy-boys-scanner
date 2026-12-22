@@ -136,10 +136,11 @@ def _bar_of(s: vp.SymbolSeries, day: str | None) -> int | None:
 
 def _month_means(edges: np.ndarray, months: list[str], seed: int) -> np.ndarray | None:
     """The average of ``edges`` in each of ``VIVEK_PARITY_BOOTSTRAP_N`` resamples
-    of whole entry months. None under two months: nothing to resample."""
+    of whole entry months. None under ``VIVEK_PARITY_MIN_MONTHS`` of them: a
+    handful of months that all gained would read as certain."""
     keys, idx = np.unique(np.asarray(months, dtype=str), return_inverse=True)
     n = int(config.VIVEK_PARITY_BOOTSTRAP_N)
-    if len(keys) < 2 or n <= 0:
+    if len(keys) < max(2, int(config.VIVEK_PARITY_MIN_MONTHS)) or n <= 0:
         return None
     total = np.bincount(idx, weights=np.asarray(edges, dtype=float), minlength=len(keys))
     count = np.bincount(idx, minlength=len(keys))
@@ -151,14 +152,21 @@ def _p_by_month(edges: np.ndarray, months: list[str], seed: int) -> float | None
     """P for trades that come in bunches: the share of entry-month resamples
     (whole months, ``VIVEK_PARITY_BOOTSTRAP_N`` of them) in which the real
     trades did NOT beat their own random days. ``edges`` = each trade's R less
-    the average R of its draws. None under two months.
+    the average R of its draws. None when there are too few months.
 
     Why ``p_value`` is not enough (22 Dec 2026, the first run over every name):
     a random book spreads its days out one trade at a time, so its average is
     steady to about 0.015R over 2,865 trades, while the real trades of one
     month rise and fall together and their average is steady only to about
     0.03R. None of the 20 random books did as well as the live rules (P 0.00);
-    with whole months moved together the gain was gone in 1 resample in 5 (0.21)."""
+    with whole months moved together the gain was gone in 1 resample in 5 (0.21).
+
+    It is the STRICT figure, not the chance of luck (checked 23 Dec on 312 made-up
+    histories with no edge: it reads 0.10 or less in 3 of 100). A trade's random
+    days reach nine months either side, so a good month lifts its neighbours'
+    yardstick too and the months partly cancel. It is kept strict on purpose: the
+    days BEFORE a signal hand the rules about 0.02R for nothing, and the two faults
+    offset. For the chance of luck itself read ``replay_fair``'s moved books."""
     means = _month_means(edges, months, seed)
     return None if means is None else round(float(np.mean(means <= 0)), 4)
 
@@ -416,7 +424,8 @@ def versus_markdown(report: dict) -> list[str]:
              f"bars of the real signal; {rt.get('trades')} trades, {rt.get('draws_total')} draws; "
              f"P = share of random books averaging >= the real mean R (seed {rt.get('seed')}). "
              "P by month = the same question with each entry month's trades kept together, which is "
-             "how real trades win and lose; read the larger of the two.", "",
+             "how real trades win and lose; read the larger of the two. It is a strict bar, not the "
+             "chance of luck: for that read 'the day' in the next section.", "",
              "| market | n | real mean R (house) | random mean R (house) | delta | P | P by month |",
              "|---|---|---|---|---|---|---|"]
     blocks = [("overall", rt.get("overall") or {})] + sorted((rt.get("by_market") or {}).items())

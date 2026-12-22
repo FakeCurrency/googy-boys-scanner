@@ -214,8 +214,11 @@ def halves_lines(report: dict) -> list[str]:
     for h in HALVES:
         out += [line(f"half {h}, {mk}", r) for mk, r in sorted(base[h]["by_market"].items())]
     yes = {True: "yes", False: "no"}
+    band = (((report.get("baseline") or {}).get("stats") or {}).get("bootstrap") or {}).get("r_per_slot_month") or {}
+    unsure = ("" if not _made_money(every) or band.get("p5") is None or band["p5"] > 0 else
+              f" (but it could be none: the 90% band of its R/slot-month is {fmt(band['p5'])}..{fmt(band['p95'])})")
     out += ["", "In plain words, did the live rules:", "",
-            f"- make money (average R above zero)? Whole list: {yes[_made_money(every)]}. Halves: "
+            f"- make money (average R above zero)? Whole list: {yes[_made_money(every)]}{unsure}. Halves: "
             f"{_held(base, _made_money)}.",
             f"- beat random days by more than luck (a better average, and both Ps at or under "
             f"{float(config.VIVEK_PARITY_HALVES_MAX_P):.2f})? Whole list: {yes[_beat_luck(every)]}. "

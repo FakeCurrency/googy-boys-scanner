@@ -1025,7 +1025,9 @@ VIVEK_PARITY_PLACEBO_N = 200            # dropout placebos scored with the real 
 # the same market bought the SAME day, and the same share bought LATER.
 VIVEK_PARITY_FAIR_ALIKE_SHARE = 1 / 3   # "about as jumpy" = this share of that day's names, the nearest
 VIVEK_PARITY_FAIR_MIN_NAMES = 5         # fewer other names than this that day: the trade is left out
-VIVEK_PARITY_FAIR_LATER_FROM = 5        # "later" starts this many bars after the signal
+VIVEK_PARITY_FAIR_LATER_FROM = 3        # "later" starts this many bars after the signal ...
+VIVEK_PARITY_FAIR_LATER_STEP = 3        # ... and goes on in steps of this many, to the window above (60 books)
+VIVEK_PARITY_MIN_MONTHS = 12            # no band and no P on trades from fewer entry months than this
 # NEXT100 #14 (3 Nov 2026): every decision replay also writes a SLIM summary
 # (schema 1, documented in scripts/decision_pack.py: the live-rules arm's
 # taken trades, each variant's verdict and R/slot-month, the run's commit SHA
