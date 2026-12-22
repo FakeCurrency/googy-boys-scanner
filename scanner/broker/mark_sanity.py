@@ -104,7 +104,9 @@ def _mark_sanity(pos: dict, price: float, market: str,
         in the book, like unpriced_runs); ALERT on the 2nd consecutive hit.
       * on the VIVEK_MARK_SANITY_ACCEPT_RUNS-th consecutive hit -> ACCEPT the
         price and resume managing: a REAL crash is delayed a couple of runs,
-        never ignored (and the live-quote kill switch watches it meanwhile).
+        never ignored (and nothing else watches it meanwhile: the kill switch
+        drops the same print and keeps the last accepted mark, as the loss
+        guard does, below).
     Seeding: the first guarded observation of a position (no last_mark yet)
     is accepted unconditionally — legacy runners far from entry must not
     false-positive on rollout.

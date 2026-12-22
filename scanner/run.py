@@ -601,10 +601,18 @@ def main() -> None:
                         shut = vivek_run.shut_all_day(market_key)
                     except Exception:       # wording only: never fail a bot run that worked
                         shut = None
+                    # No price bar for the day (2026-12-22): the run above
+                    # skipped as on a closure and counted the skip on the book.
+                    # A dead price feed looks the same, so it is said here too.
+                    try:
+                        nobar = vivek_run.no_bar_note(market_key)
+                    except Exception:       # wording only, as above
+                        nobar = None
                     print(f"  bot book: {bo} open | {bs} short"
                           f"{' | DRY-RUN' if config.VIVEK_BOT_DRY_RUN else ''}"
                           + (f" | {market_key.upper()} is shut all day ({shut}): nothing "
-                             f"opened, closed or time-stopped" if shut else ""))
+                             f"opened, closed or time-stopped" if shut else "")
+                          + (f" | {nobar}" if nobar else ""))
                 except Exception as e:
                     # REFINE200 #20. This used to print "skipped" and walk on,
                     # so a run_market crash -- the book not managed, no stop

@@ -255,6 +255,10 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
                     f"without a scan behind it; the combined view is fresh, "
                     f"the data in it is not"))
 
+    # A stock market whose in-session runs keep finding no price bar for the
+    # day (2026-12-22): read off each canonical book, on its own clock.
+    out += probe_no_bar(root, now)
+
     # Crypto scan output: generated_at is wall-clock at scan time, hourly 24/7.
     cv = root / "public" / "data" / "crypto_vivek.json"
     if cv.exists():
@@ -392,6 +396,106 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
             f"past them the bot trades on days the market is shut. Add next year's closures "
             f"{todo}"))
     return out
+
+
+def _open_session_hours(market: str, start: dt.datetime, end: dt.datetime) -> float:
+    """market_session_hours, less the hours that fall on a day
+    config.MARKET_HOLIDAYS lists as shut for `market`.
+
+    For the no-bar record only. A run on a listed closure is not in session, so
+    it can neither add to the record nor clear it: to that record a closure is
+    a second weekend, and counting its hours would turn one late skip on
+    Christmas Eve into a red run on Christmas Day. A table that cannot be read
+    gives the plain reading: louder, never quieter.
+    """
+    plain = market_session_hours(market, start, end)
+    if not plain > 0:
+        return 0.0
+    from zoneinfo import ZoneInfo
+    try:
+        table = config.MARKET_HOLIDAYS if isinstance(config.MARKET_HOLIDAYS, dict) else {}
+        listed = table.get(market) or ()
+        tz = ZoneInfo(config.MARKET_SCAN_WINDOWS[market][0])
+        day, last = start.astimezone(tz).date(), end.astimezone(tz).date()
+        shut_h = 0.0
+        for _ in range(SESSION_WALK_DAYS):
+            if day > last:
+                break
+            if day.isoformat() in listed:
+                lo = dt.datetime.combine(day, dt.time.min, tzinfo=tz)
+                hi = dt.datetime.combine(day + dt.timedelta(days=1), dt.time.min, tzinfo=tz)
+                shut_h += market_session_hours(market, max(start, lo), min(end, hi))
+            day += dt.timedelta(days=1)
+    except Exception:                                              # noqa: BLE001
+        return plain
+    return max(plain - shut_h, 0.0)
+
+
+def probe_no_bar(root: pathlib.Path, now: dt.datetime) -> list[dict]:
+    """`no_bar_<market>`: a stock market's in-session bot runs keep finding no
+    price bar for the day (2026-12-22).
+
+    The bot treats such a run as a shut market (vivek_run.no_bar_today): it
+    opens, closes and time-stops nothing. That is right for a closure no
+    calendar lists, and it is exactly what a price feed that has stopped
+    returning the day's bar looks like too -- under which every stop sits
+    untested while every run is green and the book's updated_at keeps moving,
+    so scan_stale_<market> never fires. The run counts each skip on its own
+    canonical book (top-level `no_bar`: runs in a row, `first` and `last` in
+    UTC; the first in-session run with a bar removes it) and this reads it.
+
+    Silent while the skipping has lasted under
+    config.WATCHDOG_NO_BAR_WARN_SESSION_H hours of the market's own session
+    since its first run (one early scan before any name has traded is normal),
+    a WARNING from there, CRITICAL (a red run) once it has lasted more than
+    config.WATCHDOG_STOCK_SCAN_MAX_SESSION_H; recovered when the record is
+    gone. A missing book says nothing here, an unreadable one is
+    book_unreadable_<market>'s to report, and a record with no usable `first`
+    is ignored: fail quiet, as the session clock itself does.
+    """
+    out: list[dict] = []
+    for market in config.MARKET_SCAN_WINDOWS:
+        try:
+            doc = json.loads((root / "journal" / f"vivek_bot_book.{market}.json")
+                             .read_text(encoding="utf-8"))
+            found = _no_bar_finding(market, doc.get("no_bar") if isinstance(doc, dict) else None, now)
+        except Exception:                                          # noqa: BLE001
+            continue        # no book, or a record no reading can be made of
+        if found:
+            out.append(found)
+    return out
+
+
+def _no_bar_finding(market: str, rec, now: dt.datetime) -> dict | None:
+    """One market's `no_bar` record -> its finding, or None while it is silent
+    (see probe_no_bar). Only `first` has to be readable."""
+    if not isinstance(rec, dict):
+        return None
+    first = _parse_ts(rec.get("first"))
+    if first is None:
+        return None
+    lasted = _open_session_hours(market, first, now)
+    limit = config.WATCHDOG_STOCK_SCAN_MAX_SESSION_H
+    if lasted < config.WATCHDOG_NO_BAR_WARN_SESSION_H:
+        return None
+    try:
+        runs = str(int(rec.get("runs")))
+    except Exception:                                              # noqa: BLE001
+        runs = "?"
+    try:
+        last = _parse_ts(rec.get("last"))
+    except Exception:                                              # noqa: BLE001
+        last = None
+    latest = f"{last:%Y-%m-%d %H:%M} UTC" if last is not None else "unknown"
+    return _finding(
+        f"no_bar_{market}", "CRITICAL" if lasted > limit else "WARNING",
+        f"{market.upper()}: {runs} in-session bot run(s) in a row found no price "
+        f"bar for the day (first {first:%Y-%m-%d %H:%M} UTC, latest {latest}; "
+        f"{lasted:.1f} hours of its own trading session, red past {limit:.0f}h) - "
+        f"nothing is opened, closed or time-stopped while it lasts. Either the "
+        f"market is shut on a day the closure table does not list (add the date "
+        f"to config.MARKET_HOLIDAYS in scanner/config.py), or the price feed is "
+        f"not returning the day's bar (stops are untested until it does)")
 
 
 def _default_fetch(url: str) -> dict:

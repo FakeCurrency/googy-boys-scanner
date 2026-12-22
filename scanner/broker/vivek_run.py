@@ -1649,29 +1649,123 @@ def shut_all_day(market: str, now: dt.datetime | None = None) -> str | None:
     return str(days[key] or "").split(" (")[0] or "exchange closure"
 
 
+def _last_bar_date(frame) -> dt.date | None:
+    """The date of a frame's newest bar, or None for no frame, an empty one,
+    or a last index label that is not a real date (NaT, junk). NEVER raises:
+    pandas' NaT answers .date() with NaT, and comparing that with a date is a
+    TypeError, which escaped no_bar_today and failed the whole bot run when
+    such a frame came first (2026-12-22, hardening)."""
+    try:
+        if frame is None or not len(frame):
+            return None
+        last = frame.index[-1]
+        last = last.date() if hasattr(last, "date") else dt.date.fromisoformat(str(last)[:10])
+        return dt.date(last.year, last.month, last.day)   # NaT's fields are NaN: refused here
+    except Exception:                                  # noqa: BLE001
+        return None
+
+
+def _bars_today(frames: dict | None, today: dt.date) -> bool | None:
+    """True when a frame holds a bar dated `today` or later, False when frames
+    hold bars and not one of them is, None when no frame has a readable
+    newest bar at all (nothing to judge by)."""
+    seen = False
+    for f in (frames or {}).values():
+        last = _last_bar_date(f)
+        if last is None:
+            continue
+        if last >= today:
+            return True
+        seen = True
+    return False if seen else None
+
+
+#: {market: this process's `no_bar` record} for a run_market that skipped for
+#: want of the day's bar; emptied for the market at the start of every run, so
+#: it only ever describes the run just made. scanner.run's bot line reads it
+#: through no_bar_note (the book's own copy outlives the run; this does not).
+LAST_NO_BAR: dict[str, dict] = {}
+
+
+def _no_bar_skip(book: dict, market: str, frames: dict | None, now: dt.datetime) -> dict | None:
+    """Judge the no-bar rule for an IN-SESSION run and keep the book's count.
+
+    Returns the record when this run must skip (no_bar_today), else None.
+
+    A skip used to leave no trace outside one log line, and a price feed that
+    has stopped returning the day's bar looks exactly like a closure from in
+    here: stops would go untested for days with every run green. So each skip
+    is COUNTED on the market's own canonical book, top level, never in a row:
+        "no_bar": {"market", "day" (the market's date of the latest skip),
+                   "runs" (in-session runs skipped in a row),
+                   "first", "last" (UTC, of the first and the latest of them)}
+    The scan commit already carries that file, and the watchdog raises
+    `no_bar_<market>` off it. The first in-session run that HAS a bar for the
+    day removes the key (so does one with the rule switched off); a run with
+    no readable frame at all leaves it as it stands. A weekend, a listed
+    closure and an out-of-hours run never get here, so they neither write nor
+    clear it. Why the book file: it is the file this run already saves and the
+    scan already commits, in the same atomic write as the updated_at stamp the
+    watchdog judges; the combined view and its public twin are built from
+    named keys (_combined_view), so no page ever sees it; --verify, the
+    decision pack, the resize script and a hand close read rows only and
+    write the loaded dict back whole, so they keep it."""
+    today = now.date()
+    if no_bar_today(market, frames, today):
+        prev = book.get("no_bar")
+        prev = prev if isinstance(prev, dict) else {}
+        first = prev.get("first")
+        try:
+            # A `first` that is no time starts the count again, like a junk
+            # count does: the watchdog ignores a record it cannot date, so
+            # carrying one would hold its alarm quiet while the feed is dead.
+            dt.datetime.fromisoformat(first.replace("Z", "+00:00"))
+            runs = max(int(prev.get("runs") or 0), 0)
+        except (AttributeError, TypeError, ValueError, OverflowError):  # junk, NaN, Infinity
+            runs = 0
+        at = now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rec = {"market": market, "day": now.strftime("%Y-%m-%d"), "runs": runs + 1,
+               "first": first if runs else at, "last": at}
+        book["no_bar"] = rec
+        LAST_NO_BAR[market] = dict(rec)
+        return rec
+    prev = book.get("no_bar")
+    if prev is not None and _bars_today(frames, today) is not None:
+        book.pop("no_bar", None)
+        if isinstance(prev, dict):
+            log.info("vivek_run [%s]: a price bar for the day is back after %s in-session "
+                     "run(s) without one (the first was %s) - trading as normal",
+                     market, prev.get("runs"), prev.get("first"))
+    return None
+
+
+def no_bar_note(market: str) -> str | None:
+    """Plain ASCII words for the scan's bot line when this process's last run
+    of `market` skipped for want of the day's price bar, else None. The
+    wording follows the listed-closure note beside it (shut_all_day)."""
+    rec = LAST_NO_BAR.get(market)
+    if not rec:
+        return None
+    n = rec.get("runs")
+    return (f"{market.upper()} has no price bar for {rec.get('day')}: "
+            f"{n} in-session run{'' if n == 1 else 's'} in a row found none "
+            f"(the first at {rec.get('first')}), nothing opened, closed or time-stopped")
+
+
 def no_bar_today(market: str, frames: dict | None, today: dt.date) -> bool:
     """True when a STOCK market's frames hold bars and not one of them is dated
     `today` (the market's own date) or later. Off with
     VIVEK_BOT_SKIP_NO_BAR_TODAY False; never for crypto (no session); never
-    with no readable frame at all (nothing can be priced then anyway).
-    Measured before it was switched on: 0 wrong skips in 1,132 in-session
-    scans over 178 ordinary sessions (Aug-Dec 2026), and it fired on every
-    scan of every shut day in that history."""
+    with no readable frame at all (nothing can be priced then anyway). A frame
+    whose newest label is not a real date is ignored (_last_bar_date).
+    Counted before it was switched on, over the bot's own in-session window:
+    in 1,066 scans across 178 ordinary sessions (18 Aug to 22 Dec 2026) it
+    would have fired once, on the ASX at 10:18 on Fri 25 Sep before any name
+    had traded, and nothing was booked on that scan; every weekend and
+    listed-closure scan in the window had no bar."""
     if not config.VIVEK_BOT_SKIP_NO_BAR_TODAY or not config.VIVEK_JOURNAL_SESSION.get(market):
         return False
-    seen = 0
-    for f in (frames or {}).values():
-        try:
-            if f is None or not len(f):
-                continue
-            last = f.index[-1]
-            last = last.date() if hasattr(last, "date") else dt.date.fromisoformat(str(last)[:10])
-        except Exception:                              # noqa: BLE001
-            continue
-        if last >= today:
-            return False
-        seen += 1
-    return seen > 0
+    return _bars_today(frames, today) is False
 
 
 def run_market(market: str, results: list[dict], frames: dict, universe: list[dict],
@@ -1711,15 +1805,9 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
     if shut_today:
         log.info("vivek_run [%s]: the exchange is shut all day (%s) - nothing is "
                  "opened, closed or time-stopped on %s", market, shut_today, day)
-    # NO BAR FOR THE DAY (owner, 2026-12-22: "Switch on the skip rule for stale
-    # markets"). A one-off closure is in no calendar; on one, every frame's
-    # newest bar is a past session's, and the run would trade at that close.
-    # The whole run then behaves as on a listed closure.
-    if is_open and no_bar_today(market, frames, now.date()):
-        is_open = False
-        log.warning("vivek_run [%s]: no price bar dated %s in %d frame(s) - treated as "
-                    "a shut market: nothing is opened, closed or time-stopped",
-                    market, day, len(frames or {}))
+    # The no-bar rule is judged further down, on the frames as they stand AFTER
+    # the held-name refetch. This run's own note starts empty.
+    LAST_NO_BAR.pop(market, None)
     yf_map = {u["symbol"]: u["yf"] for u in universe}
     from ..data import anchor_of, mark_age_h, venue_of  # deferred, like fetch below
     costs = costs_for(market)                         # fees + slippage R-drag (None = off)
@@ -1812,6 +1900,26 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
             log.warning("vivek_run [%s]: could not fetch book symbols %s: %s",
                         market, ", ".join(missing + refetch), e)
 
+    # NO BAR FOR THE DAY (owner, 2026-12-22: "Switch on the skip rule for stale
+    # markets"). A one-off closure is in no calendar; on one, every frame's
+    # newest bar is a past session's, and the run would trade at that close.
+    # The whole run then behaves as on a listed closure.
+    # Judged HERE, on the frames the refetch above has merged in (2026-12-22,
+    # hardening). When the scan's own frames are yesterday's cache, that
+    # refetch is what brings a held name's bar for today; judged before it,
+    # the rule called a live session shut and the stop that bar was through
+    # went unbooked. Nothing between the session gate and this line reads
+    # is_open, and on a real closure the refetched frames end at the last
+    # session too, so a closure skips exactly as it did.
+    # Every skip is counted on the book and said out loud (_no_bar_skip).
+    no_bar = _no_bar_skip(book, market, frames, now) if is_open else None
+    if no_bar:
+        is_open = False
+        log.warning("vivek_run [%s]: no price bar dated %s in %d frame(s) - treated as "
+                    "a shut market: nothing is opened, closed or time-stopped "
+                    "(in-session run %d in a row with no bar for the day; the first was %s)",
+                    market, day, len(frames or {}), no_bar["runs"], no_bar["first"])
+
     # 1) manage open positions for THIS market — mark to the observed price.
     closed_now = 0
     closed_events: list[dict] = []          # for the end-of-run alert digest
@@ -1825,6 +1933,19 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
             still_open.append(pos)
             continue
         price = price_of(pos["symbol"])
+        # A print that is not a finite number above zero is not a price
+        # (2026-12-22, hardening; `not (x > 0)`, never `x <= 0`). It used to
+        # reach mark-sanity, which "accepted" a 0.0 close on the third run and
+        # closed the row at 0; a NaN close became the row's mark. It is no
+        # price at all: the row is UNPRICED this run, exactly like a missing
+        # frame, and the loss guard (which refuses the same print itself)
+        # values it at its stop. This only tightens, on a print the feed has
+        # never yet sent.
+        if price is not None and _finite_pos(price) is None:
+            log.warning("vivek_run [%s]: %s [bad_price] the feed's last close is %r, "
+                        "not a price - treated as UNPRICED, its stop is not tested "
+                        "this run", market, pos["symbol"], price)
+            price = None
         # The venue this mark came from (the chart draws that venue's
         # candles) -- stamped below only if the mark is ACCEPTED, so a
         # suspect print never relabels the position's source.
