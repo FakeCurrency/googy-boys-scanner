@@ -1067,8 +1067,8 @@ def _caveats() -> list[str]:
         "Stop fill: the headline (realized_r, expectancy_r) books a stop at the "
         "bar's worst print; *_house re-prices the same exits at the stop, or at "
         "the open when the bar gapped through it (the owner's house rule).",
-        "Parity mode mirrors the live lifecycle (hc4-2): grades A/A+ (grade_raw, "
-        "graded on the bot's cell plan), long-only, the four-cell walk (one plan "
+        "Parity mode mirrors the live lifecycle (hc4-3): grades A/A+ (grade_raw, "
+        "graded on the bot's cell plan), long-only, the live entry-cell walk (one plan "
         "per symbol), the weekly/3d LEVEL gate (fail-closed), the 28d pre-TP1 "
         "time stop, ADV + tradeability gates at the fill, a break's R:R "
         "re-checked at the fill, one position per company on a market, the 7-day "

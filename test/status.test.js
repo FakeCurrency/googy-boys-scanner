@@ -619,7 +619,7 @@ test("integrity passes only for a loaded book inside the 4h alarm", () => {
 
 // The real sheet, sliced with everything it reads, rendered against a page
 // whose book failed to load while /api/health is fresh and clean.
-const SHEET_NAMES = ["CYCLE_TARGET", "REPO", "pct1", "WORD"];
+const SHEET_NAMES = ["REPO", "pct1", "WORD"];
 const sheetBody = NAMES.map(sliceConst).join("\n") + "\n" + SHEET_NAMES.map(sliceConst).join("\n") + "\n" +
   "let STATE = null;\n" + sliceFn("row") + "\n" + sliceFn("sheetHTML") + "\n" +
   "return (st) => { STATE = st; return sheetHTML(); };";

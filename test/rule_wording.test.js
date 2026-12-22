@@ -1,0 +1,284 @@
+#!/usr/bin/env node
+/* Words that restate the bot's rules follow the rules file (2026-12-22).
+ *
+ * Cycle hc4-3 took the bot from four entry cells to three and added the
+ * listed-product exclusion. The System page still said "four cells", listed
+ * the 3D reclaim in three passages and had no row for the new rule; the status
+ * sheet said "the A/A+ four-cell rules" and showed closes "of 30 ... readout
+ * at the pre-registered count" for a cycle with no register line.
+ *
+ * Two things are run here, each from the SHIPPED file:
+ *
+ *   1. system.html's own rulebook hydrator, against the page's own data-r
+ *      elements: one bot_rules.json fills the rule cell, the cells named in
+ *      prose, the walk order, the cycle tag and the product row, and a key the
+ *      file does not carry leaves the static words (absent is not "allowed").
+ *   2. status.js's sheet: the live cycle's closes are a count, with no target
+ *      and no rule typed beside it.
+ *
+ * The static words themselves are held to scanner/config.py by
+ * tests/test_rule_wording.py. Run with: node test/rule_wording.test.js
+ */
+"use strict";
+const assert = require("assert").strict;
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.resolve(__dirname, "..");
+let passed = 0, failed = 0;
+const PENDING = [];
+function report(name, e) {
+  if (!e) { console.log(`  ✓  ${name}`); passed++; return; }
+  const loc = (e.stack || "").split("\n").slice(1).find((l) => l.includes("rule_wording.test.js"));
+  console.error(`  ✗  ${name}\n     ${e.message}${loc ? "\n     " + loc.trim() : ""}`);
+  failed++;
+}
+// An async test is queued and awaited in order before the summary prints.
+function test(name, fn) {
+  let r;
+  try { r = fn(); } catch (e) { report(name, e); return; }
+  if (r && typeof r.then === "function") PENDING.push(() => r.then(() => report(name), (e) => report(name, e)));
+  else report(name);
+}
+function suite(name) { console.log(`\n── ${name} ──`); }
+
+// ── 1. the System page's rulebook hydrator ──────────────────────────────────
+suite("system.html: one rules file fills every place the cells are named");
+
+const HTML = fs.readFileSync(path.join(ROOT, "public/system.html"), "utf8");
+
+// The page's inline `(async () => { ... })();` that reads bot_rules.json,
+// returned as a callable. Sliced by its own comment, so a rename is loud.
+function hydrator(document, window) {
+  const mark = HTML.indexOf("/* Hydrate the rulebook from bot_rules.json");
+  assert.ok(mark > 0, "system.html no longer carries the rulebook hydrator where this suite looks");
+  const start = HTML.indexOf("(async () => {", mark);
+  const body = HTML.slice(start, HTML.indexOf("</script>", start));
+  const close = body.lastIndexOf("})();");
+  assert.ok(start > mark && close > 0, "could not slice the hydrator out of system.html");
+  const noFetch = () => { throw new Error("the page fetched bot_rules.json itself instead of using VivekBook"); };
+  return new Function("document", "window", "fetch", `return ${body.slice(0, close)}});`)(document, window, noFetch);
+}
+
+// Every element the page marks for hydration, with its static (typed) text.
+function pageCells() {
+  const out = [];
+  const re = /data-r="([a-z_]+)">([^<]*)</g;
+  for (let m = re.exec(HTML); m; m = re.exec(HTML)) out.push({ key: m[1], textContent: m[2] });
+  return out;
+}
+
+async function hydrate(rules, opts) {
+  const cells = pageCells();
+  const live = { textContent: "", title: "", style: {} };
+  const drift = { hidden: true };
+  const document = {
+    getElementById: (id) => (id === "sys-live" ? live : id === "sys-drift" ? drift : null),
+    querySelectorAll: (sel) => {
+      const m = /^\[data-r="([a-z_]+)"\]$/.exec(sel);
+      assert.ok(m, `unexpected selector ${sel}`);
+      return cells.filter((c) => c.key === m[1]);
+    },
+  };
+  const window = { VivekBook: { rules: () => (opts && opts.fail ? Promise.reject(new Error("offline")) : Promise.resolve(rules)) } };
+  await hydrator(document, window)();
+  return { live, drift, of: (k) => cells.filter((c) => c.key === k).map((c) => c.textContent) };
+}
+
+const STATIC = (() => { const c = pageCells(); return (k) => c.filter((x) => x.key === k).map((x) => x.textContent); })();
+
+// A whole rules file in the shape scanner/run.py publishes. Values are this
+// suite's own: nothing below depends on what config says today.
+const rulesFile = (over) => Object.assign({
+  generated_at: "2026-12-22T09:24:26Z", grades: ["A+", "A"], allow_shorts: false,
+  entry_cells: { "1W": ["reclaim", "break"], "1D": ["break"] }, cycle_tag: "hc4-3",
+  min_rr: 1.5, exclude_funds: true, exclude_products: true,
+  max_positions: 60, max_open_total: 60, risk_pct: 0.35, account_equity: 150000,
+  position_notional: 2500, max_portfolio_notional: 150000, max_daily_loss_pct: 3,
+  leverage: { asx: 5, nasdaq: 5, crypto: 3 }, max_per_sector: 6, max_stop_pct: 25, min_stop_pct: 1,
+  min_price: { asx: 0.05, nasdaq: 1 }, min_adv: { asx: 250000, nasdaq: 2000000 },
+  max_notional_pct_adv: 2, max_hold_days: 28, reentry_cooldown_days: 7, earnings_buffer_days: 3,
+  max_weekly_loss_pct: 6, closed_total: 241,
+  commission_bps: { asx: 2, nasdaq: 1, crypto: 6 }, slippage_bps: { asx: 5, nasdaq: 4, crypto: 8 },
+}, over || {});
+
+test("the page marks the cells in prose, the walk order, the cycle and the product row", () => {
+  assert.equal(STATIC("entry_cells").length, 1, "one rule-table cell for the entry cells");
+  assert.ok(STATIC("entry_cells_list").length >= 2, "the grading and evidence passages name the cells");
+  assert.ok(STATIC("entry_cells_walk").length >= 2, "the rule row and the evidence passage give the walk order");
+  assert.ok(STATIC("cycle_tag").length >= 1, "the rulebook names its cycle");
+  assert.equal(STATIC("exclude_products").length, 1, "one rule-table cell for the product exclusion");
+});
+
+test("a three-cell table fills all of them, and the product row reads 'excluded'", async () => {
+  const p = await hydrate(rulesFile());
+  assert.deepEqual(p.of("entry_cells"), ["1W reclaim/break · 1D break"]);
+  assert.deepEqual([...new Set(p.of("entry_cells_list"))], ["1W reclaim, 1W break, 1D break"]);
+  assert.deepEqual([...new Set(p.of("entry_cells_walk"))], ["1W → 1D"]);
+  assert.deepEqual([...new Set(p.of("cycle_tag"))], ["hc4-3"]);
+  assert.deepEqual(p.of("exclude_products"), ["excluded"]);
+  assert.deepEqual(p.of("exclude_funds"), ["excluded"]);
+  assert.ok(/live values/.test(p.live.textContent) || /not refreshed/.test(p.live.textContent), p.live.textContent);
+  assert.equal(p.drift.hidden, true);
+});
+
+test("the next cycle's table moves EVERY span: no typed cell, order or tag is left behind", async () => {
+  const p = await hydrate(rulesFile({
+    entry_cells: { "1W": ["reclaim"], "3D": ["reclaim"], "1D": ["break", "retest"] },
+    cycle_tag: " hc5-1 ", exclude_products: false, exclude_funds: false }));
+  assert.deepEqual(p.of("entry_cells"), ["1W reclaim · 3D reclaim · 1D break/retest"]);
+  assert.deepEqual([...new Set(p.of("entry_cells_list"))], ["1W reclaim, 3D reclaim, 1D break, 1D retest"]);
+  assert.deepEqual([...new Set(p.of("entry_cells_walk"))], ["1W → 3D → 1D"]);
+  assert.deepEqual([...new Set(p.of("cycle_tag"))], ["hc5-1"]);
+  assert.deepEqual(p.of("exclude_products"), ["allowed"]);
+  assert.deepEqual(p.of("exclude_funds"), ["allowed"]);
+});
+
+test("a rules file from before hc4-3 keeps the typed product row and cycle: absent is not 'allowed'", async () => {
+  const old = rulesFile();
+  delete old.exclude_products;
+  delete old.cycle_tag;
+  const p = await hydrate(old);
+  assert.deepEqual(p.of("exclude_products"), STATIC("exclude_products"), "an absent key rewrote the product row");
+  assert.notDeepEqual(p.of("exclude_products"), ["allowed"]);
+  assert.deepEqual(p.of("cycle_tag"), STATIC("cycle_tag"));
+  for (const bad of [null, "yes", 1]) {
+    const q = await hydrate(rulesFile({ exclude_products: bad, cycle_tag: "  " }));
+    assert.deepEqual(q.of("exclude_products"), STATIC("exclude_products"), `exclude_products ${JSON.stringify(bad)}`);
+    assert.deepEqual(q.of("cycle_tag"), STATIC("cycle_tag"), "a blank tag blanked the page");
+  }
+});
+
+test("an empty or malformed cell table leaves the typed words, never a blank", async () => {
+  for (const bad of [{}, { "1W": [] }, { "1W": "reclaim" }, [], null, "1W reclaim"]) {
+    const p = await hydrate(rulesFile({ entry_cells: bad }));
+    for (const k of ["entry_cells", "entry_cells_list", "entry_cells_walk"]) {
+      assert.deepEqual(p.of(k), STATIC(k), `${k} with entry_cells ${JSON.stringify(bad)}`);
+    }
+    assert.equal(p.drift.hidden, true, `a malformed table (${JSON.stringify(bad)}) took the whole page to 'unavailable'`);
+    assert.deepEqual(p.of("exclude_products"), ["excluded"], "the rows after the cells still hydrate");
+  }
+  // a timeframe with no trigger is not a cell; the rest of the table still reads
+  const p = await hydrate(rulesFile({ entry_cells: { "1W": [], "1D": ["break"] } }));
+  assert.deepEqual(p.of("entry_cells"), ["1D break"]);
+  assert.deepEqual([...new Set(p.of("entry_cells_walk"))], ["1D"]);
+});
+
+test("a failed rules read leaves the typed page and says so", async () => {
+  const p = await hydrate(null, { fail: true });
+  for (const k of ["entry_cells", "entry_cells_list", "entry_cells_walk", "cycle_tag", "exclude_products"]) {
+    assert.deepEqual(p.of(k), STATIC(k), k);
+  }
+  assert.equal(p.drift.hidden, false, "the drift note must show");
+  assert.ok(/unavailable/.test(p.live.textContent), p.live.textContent);
+});
+
+// ── 2. the status sheet's cycle section ─────────────────────────────────────
+suite("status.js: the live cycle's closes are a count, with no target and no typed rule");
+
+const SRC = fs.readFileSync(path.join(ROOT, "public/js/status.js"), "utf8");
+
+// The parser decides where a definition ends (the status.test.js pattern).
+function sliceConst(name) {
+  const at = SRC.search(new RegExp(`\\bconst\\s+${name}\\s*=`));
+  assert.ok(at >= 0, `status.js no longer defines "${name}" — was it renamed?`);
+  const start = SRC.indexOf("=", at) + 1;
+  for (let i = SRC.indexOf(";", start); i > 0 && i - start < 12000; i = SRC.indexOf(";", i + 1)) {
+    const candidate = SRC.slice(start, i).trim();
+    try { new Function(`return (${candidate});`); return `const ${name} = ${candidate};`; }
+    catch (_) { /* unbalanced — keep walking */ }
+  }
+  assert.fail(`could not slice "${name}" out of status.js`);
+}
+function sliceFn(name) {
+  const at = SRC.search(new RegExp(`\\n  function\\s+${name}\\s*\\(`));
+  assert.ok(at >= 0, `status.js no longer declares function "${name}" — was it renamed?`);
+  const start = at + 1;
+  for (let i = SRC.indexOf("}", start); i > 0 && i - start < 20000; i = SRC.indexOf("}", i + 1)) {
+    const candidate = SRC.slice(start, i + 1);
+    try { new Function(`return (${candidate});`); return candidate; }
+    catch (_) { /* unbalanced — keep walking */ }
+  }
+  assert.fail(`could not slice function "${name}" out of status.js`);
+}
+
+// Everything sheetHTML reads, as test/status.test.js slices it.
+const NAMES = ["HEALTH_MAX_H", "HEAL_STALE_MIN", "FALLBACK_CAP", "CYCLE_TAG", "MECHANICAL_EXITS",
+               "esc", "agoText", "bookState", "cycleTagOf", "rulesExitsOf", "cohort", "mergeStamps", "marketAges",
+               "uptime", "overall", "triggerMix", "integrity", "healthBreaches",
+               "healthStale", "staleText", "tokenWarning", "tokenText", "kvDownOf", "KV_DOWN_TEXT", "kvRowOf",
+               "REPO", "pct1", "WORD"];
+const sheet = new Function(NAMES.map(sliceConst).join("\n") + "\nlet STATE = null;\n" +
+  sliceFn("row") + "\n" + sliceFn("sheetHTML") + "\n" +
+  "return { render: (st) => { STATE = st; return sheetHTML(); }, bookState };")();
+
+function cycleSection(book, rules) {
+  const h = sheet.render({
+    sig: { healthReachable: true, healthOk: true, bookAgeH: 0.3, bookReadable: !!book, breached: [], stalled: [] },
+    book, rules, health: { ok: true, status: 200, json: { ok: true, age_h: 0.3, breached: [] } }, funnel: null,
+    book_state: book ? sheet.bookState(book, 60) : null,
+  });
+  const from = h.search(/<h3 class="sys-h">[^<]* cycle<\/h3>/);
+  const to = h.indexOf('<h3 class="sys-h">Not visible from here');
+  assert.ok(from > 0 && to > from, "the sheet no longer has a cycle section where this suite looks");
+  return h.slice(from, to);
+}
+const rowOf = (sec, label) => {
+  const m = new RegExp(`<div class="sys-row"><span class="sys-k">${label}</span><span class="sys-v">(.*?)</span>` +
+    `(?:<span class="sys-n">(.*?)</span>)?</div>`).exec(sec);
+  assert.ok(m, `no "${label}" row in: ${sec}`);
+  return { value: m[1], note: m[2] || "" };
+};
+// An updated_at only so the sheet reads the book as loaded: nothing asserted below is an age.
+const BOOK = (closed) => ({ updated_at: "2026-12-22T09:00:00Z",
+  open: [{ symbol: "AAA", cycle: "hc4-3" }, { symbol: "BBB", cycle: "hc4-2" }], closed });
+
+test("no closes yet: the count alone, 'none yet', and no target", () => {
+  const sec = cycleSection(BOOK([{ cycle: "hc4-2", exit_reason: "stop", realized_r: -1 }]), { cycle_tag: "hc4-3" });
+  assert.ok(/^<h3 class="sys-h">hc4-3 cycle<\/h3>/.test(sec), sec);
+  assert.deepEqual(rowOf(sec, "Closes"), { value: "<b>0</b>", note: "none yet in this cycle" });
+  assert.equal(rowOf(sec, "Gated open").value, "<b>1</b>");
+});
+
+test("closes are counted and split rules / hand, still with no target", () => {
+  const sec = cycleSection(BOOK([
+    { cycle: "hc4-3", exit_reason: "stop", realized_r: -1 },
+    { cycle: "hc4-3", exit_reason: "time", realized_r: 0.2 },
+    { cycle: "hc4-3", exit_reason: "manual", realized_r: 1 },
+    { cycle: "hc4-2", exit_reason: "stop", realized_r: -1 }]), { cycle_tag: "hc4-3" });
+  assert.deepEqual(rowOf(sec, "Closes"), { value: "<b>3</b>", note: "2 by the rules · 1 by you" });
+});
+
+test("whatever the count, the section states no 'of N' and no pre-registered read", () => {
+  for (const n of [0, 1, 29, 30, 31, 80]) {
+    const closed = Array.from({ length: n }, () => ({ cycle: "hc4-3", exit_reason: "stop", realized_r: -1 }));
+    const sec = cycleSection(BOOK(closed), { cycle_tag: "hc4-3" });
+    assert.equal(rowOf(sec, "Closes").value, `<b>${n}</b>`, `n=${n}`);
+    assert.ok(!/\bof \d/.test(sec) && !/pre-registered|readout/i.test(sec), `n=${n}: ${sec}`);
+  }
+});
+
+test("the section types no rule: no cell, no cell count, no grade", () => {
+  const sec = cycleSection(BOOK([]), { cycle_tag: "hc4-3" });
+  assert.ok(!/\b(1W|3D|1D|4H)\b|reclaim|break|retest/.test(sec), sec);
+  assert.ok(!/\b(two|three|four|five)[- ]cell/i.test(sec) && !/A\/A\+|A\+/.test(sec), sec);
+  assert.ok(/System doc/.test(rowOf(sec, "Gated open").note), "the note points at the page that lists the rules");
+});
+
+test("the heading and the cohort follow bot_rules.json's cycle_tag", () => {
+  const sec = cycleSection(BOOK([{ cycle: "hc4-2", exit_reason: "stop", realized_r: -1 }]), { cycle_tag: "hc4-2" });
+  assert.ok(/^<h3 class="sys-h">hc4-2 cycle<\/h3>/.test(sec), sec);
+  assert.deepEqual(rowOf(sec, "Closes"), { value: "<b>1</b>", note: "1 by the rules · 0 by you" });
+});
+
+test("a book that did not load is unknown, not zero", () => {
+  const sec = cycleSection(null, { cycle_tag: "hc4-3" });
+  assert.deepEqual(rowOf(sec, "Closes"), { value: "<b>unknown</b>", note: "the book didn&#39;t load" });
+  assert.equal(rowOf(sec, "Gated open").value, "<b>unknown</b>");
+});
+
+(async () => {
+  for (const run of PENDING) await run();
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();

@@ -564,7 +564,7 @@ def main() -> None:
             # Track-record journal RETIRED (owner 2026-07-09): it logged EVERY
             # armed A+/A on every timeframe with no position cap — 200+ open
             # trades whose early expectancy read as noise. The bot book
-            # (A/A+ four-cell longs, a 60-position ceiling across all markets
+            # (A/A+ longs in its entry cells, a 60-position ceiling across all markets
             # at $2,500 a position since 2026-09-27, one per symbol, 6 per
             # sector per market) is the only track record now. vivek_journal.py stays: the backtester and the bot
             # runner import its trade-management primitives.

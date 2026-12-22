@@ -1230,7 +1230,7 @@
     if (ci && ci.side === (String(r.dir || "LONG").toUpperCase() === "SHORT" ? "short" : "long"))
       out.push(PM.confluenceChipHTML(ci, "VIVEK").replace(/( · \+[^<]*)<\/span>$/, (_, t) => RB_LONG(t) + "</span>"));
     if (isFundReit(r))
-      out.push(`<span class="rbadge fundwarn" title="Fund, REIT, LIC, preferred share or listed debt, not an ordinary company share. The bot skips funds and REITs by name, so a preferred share or a LIC can still get through. Most CFD brokers (e.g. CMC) don't list them.">⚠ FUND / REIT</span>`);
+      out.push(`<span class="rbadge fundwarn" title="Fund, REIT, LIC, preferred share or listed debt, not an ordinary company share. The bot takes no new position in funds, REITs, LICs, preferred shares, notes or warrants, matched by name or sector. Most CFD brokers (e.g. CMC) don't list them.">⚠ FUND / REIT</span>`);
     const hcb = hiconvBadge(r);
     if (hcb) out.push(hcb);
     if (triggeredRecently(r))
@@ -2836,7 +2836,7 @@
       `<span class="vkf-legend" title="Chip colour = backtest edge (avg R)">🟢 best · 🟠 ok · 🔴 weak</span>` +
       `<span class="vkf-sep"></span>` +
       `<button class="vkf-chip vkf-highconv${state.vkHighConv ? " is-active" : ""}" data-high="1" ` +
-        `title="Rows the bot could take: armed A/A+ in one of its three entry cells (1W reclaim/break, 1D break; the 3D reclaim went on 2026-12-22). Plain since PR-6 (2026-11-02)">Bot cells <b>${nHigh}</b></button>` +
+        `title="Armed A/A+ rows in one of the bot's three entry cells (1W reclaim/break, 1D break; the 3D reclaim went on 2026-12-22). Shorts, funds and listed products are counted too, and the bot takes none of them. Plain since PR-6 (2026-11-02)">Bot cells <b>${nHigh}</b></button>` +
       `<button class="vkf-chip vkf-recent${state.vkRecent ? " is-active" : ""}" data-recent="1" ` +
         `title="Triggered recently — setups whose trigger fired on or near the latest scanned bar">⚡ Triggered <b>${nRecent}</b></button>` +
       `<span class="vkf-sep"></span>` +

@@ -90,7 +90,6 @@
   // keep counting the dead cohort under the old heading; this literal is the
   // offline fallback only, pinned to config by tests/test_close_ceiling_parity.py.
   const CYCLE_TAG = "hc4-3";
-  const CYCLE_TARGET = 30;     // the pre-registered close count for the cohort
   const REPO = "FakeCurrency/googy-boys-scanner";
   // Mirrors journal.js MECHANICAL_EXITS. test/status.test.js parses BOTH files
   // and fails if they diverge, so this copy cannot drift silently. FALLBACK
@@ -614,13 +613,20 @@
     h += row("Integrity", iv.passed ? `<b>passed</b>` : unknown, iv.why);
 
     h += `<h3 class="sys-h">${esc(tag)} cycle</h3>`;
-    h += row("Gated open", book ? `<b>${ch.open}</b>` : unknown, "opened under the A/A+ four-cell rules (weekly/3d level gate)");
-    h += row("Closes", book ? `<b>${ch.closed}</b> of ${CYCLE_TARGET}` : unknown,
-      !book ? "the book didn't load" : ch.closed ? `${ch.byRules} by the rules · ${ch.byOwner} by you` : "readout at the pre-registered count");
+    // What the sheet can vouch for, and no more (2026-12-22). The note named
+    // "the A/A+ four-cell rules" after hc4-3 went to three cells, and the
+    // closes read "of 30 ... readout at the pre-registered count": 30 was
+    // w3-1's read, and hc4-3 has no register line yet. So the rules are
+    // pointed at (the System doc fills them from bot_rules.json) rather than
+    // re-typed here, and the closes are a count with no target. A cycle's
+    // checkpoint lines, when it has them, are the journal's strip.
+    h += row("Gated open", book ? `<b>${ch.open}</b>` : unknown, "opened under this cycle's rules; the System doc lists the rules");
+    h += row("Closes", book ? `<b>${ch.closed}</b>` : unknown,
+      !book ? "the book didn't load" : ch.closed ? `${ch.byRules} by the rules · ${ch.byOwner} by you` : "none yet in this cycle");
     if (book && ch.closed && !ch.byRules) {
       // Same sentence the journal's w3-1 strip uses, deliberately, so the two
       // surfaces read alike. Note the cohorts differ since 2026-09-21: this
-      // line is the current hc4-1 cycle, the journal's strip lists w3-1 exits.
+      // line is the LIVE cycle, the journal's strip lists w3-1 exits.
       h += `<p class="sys-flag">Every gated close so far is one you took by hand. Until the rules take an exit of their own, this sample measures your timing, not the ruleset's.</p>`;
     }
 
