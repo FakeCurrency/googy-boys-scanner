@@ -340,6 +340,196 @@ test("D4: a stale Specs file shows the stale dot", async () => {
   eq(app.el("#sp-dot").className, "deck-dot is-stale warn");
 });
 
+/* COVERAGE (22 Dec 2026). The ASX file read "1,184 of 2,064 downloaded" beside
+ * a green dot: the dot followed staleness alone, while Momentum's went amber
+ * at 1,848 of 2,064. The publisher's two numbers (scanner/spec_run.py) are the
+ * names Yahoo answered for and the WHOLE ASX list, not the sub-$0.50 names,
+ * so a short night is partial coverage and is said the way Momentum says it.
+ * The words claim only what the file says: the names left over "returned no
+ * bars" that night (on a throttled night they are names that do trade, so
+ * never "have no bars"), and bars an earlier run saved are "saved", never
+ * "older" (on a weekend run they can end on the same last bar). */
+test("Specs coverage(): counts, one sentence when the download was short, never a percentage", () => {
+  const coverage = new Function(`return (${fnSrc(JS("specs.js"), "coverage")});`)();
+  const thin = coverage({ universe_size: 2064, downloaded: 1184 });
+  eq(thin.line, "1,184 of 2,064 downloaded", "the 22 Dec file: downloaded of the whole list, in counts");
+  ok(thin.partial, "1,184 of 2,064 is partial");
+  eq(thin.note, "This screen covers 1,184 of 2,064 names; the other 880 returned no bars.",
+    "the gap is counted and said in words");
+  eq((thin.note.match(/\. /g) || []).length, 0, "one sentence");
+
+  // names screened off the bars an earlier run saved are covered, and said to be on saved bars
+  const kept = coverage({ universe_size: 2064, downloaded: 1184, cached: 666 });
+  eq(kept.note, "This screen covers 1,850 of 2,064 names, 666 on saved bars; the other 214 returned no bars.",
+    "only the names with no bars at all are missing");
+  ok(kept.partial, "214 names short is still partial");
+  eq(kept.line, thin.line, "the header line is the night's download, the same length as it always was");
+
+  const none = coverage({ universe_size: 2064, downloaded: 1850, cached: 0 });
+  eq(none.note, "This screen covers 1,850 of 2,064 names; the other 214 returned no bars.",
+    "nothing screened off saved bars: nothing said about them");
+  for (const bad of [-5, NaN, "12", null])
+    eq(coverage({ universe_size: 2064, downloaded: 1850, cached: bad }).note, none.note,
+      `a kept count that is not a positive number (${bad}) adds nothing`);
+  eq(coverage({ universe_size: 3, downloaded: 2 }).note, "This screen covers 2 of 3 names; the other 1 returned no bars.",
+    "one name short reads as one");
+
+  const full = coverage({ universe_size: 1406, downloaded: 1406, cached: 0 });
+  ok(!full.partial && full.note === "" && full.line === "1,406 of 1,406 downloaded",
+    "a full download: its denominator, no sentence, no amber dot");
+  // the dot's title says the DOWNLOAD fell short, so a whole-list download is
+  // green whatever else the file counts
+  for (const whole of [{ universe_size: 10, downloaded: 10, cached: 2 }, { universe_size: 10, downloaded: 11 }]) {
+    const c = coverage(whole);
+    ok(!c.partial && c.note === "", `the whole list downloaded is never amber: ${JSON.stringify(whole)}`);
+  }
+  // Saved bars filled every gap: every name is covered, but the header still
+  // reads "7 of 10 downloaded", and a green dot beside a short count with no
+  // words was the finding itself. Amber, and the sentence says where the
+  // other three came from.
+  const filled = coverage({ universe_size: 10, downloaded: 7, cached: 3 });
+  eq(filled.line, "7 of 10 downloaded", "the header line is still the night's own download");
+  eq(filled.note, "This screen covers all 10 names, 3 on saved bars.", "covered, and said to be on saved bars");
+  ok(filled.partial, "a short download is amber even when saved bars filled the gap");
+  const over = coverage({ universe_size: 10, downloaded: 9, cached: 3 });
+  eq(over.note, "This screen covers all 10 names, 3 on saved bars.",
+    "counts that overlap never print more names than the list holds, or a negative gap");
+  for (const c of [thin, kept, none, filled, over])
+    ok(c.partial === (c.note !== ""), "the dot is amber exactly when there is a sentence to read");
+  for (const c of [thin, kept, none, filled])
+    ok(!/\bolder\b|\bhave no\b|\bhas no\b/.test(c.note), `no claim the file cannot back: ${c.note}`);
+
+  const older = coverage({ universe_size: 1924 });
+  ok(older.line === "universe 1,924" && !older.partial && older.note === "",
+    "an older file: the universe size named as what it is, no claim about how many were screened");
+  eq(coverage({ downloaded: 60 }).line, "60 downloaded", "no universe: no invented ratio");
+  ok(coverage({}).line === "" && !coverage({}).partial, "no counts: nothing claimed");
+  ok(coverage(undefined).line === "" && coverage(null).note === "", "no file at all is survivable");
+  ok(!coverage({ universe_size: 2064, downloaded: NaN }).partial, "a count that is not a number is no count");
+  for (const c of [thin, kept, none, full, filled, older])
+    ok(!/%/.test(c.line + c.note), "never a percentage");
+  // The row is reserved two lines tall on a phone while the file loads
+  // (phasemap.css .sp-cover.is-wait), and the narrowest phone sets the
+  // limit. Measured on the page at 320px (22 Dec 2026): sentences of this
+  // shape took two lines at 92 to 95 characters and three at 96, which
+  // would move the list when it landed. Where a line breaks depends on the
+  // words, so the count is a guide with a little room, not the exact edge.
+  // The longest real case is 92 characters: the publisher writes no file
+  // under half the list (SPEC_MIN_COVERAGE), so on a list of about 2,000
+  // the saved count and the gap are never both in the thousands.
+  for (const big of [{ universe_size: 2064, downloaded: 1050, cached: 1000 }, { universe_size: 2064, downloaded: 1040, cached: 10 }]) {
+    const longest = coverage(big).note;
+    ok(longest.length <= 94, `the sentence stays within two phone lines (${longest.length} characters): ${longest}`);
+  }
+});
+
+test("Specs: a current file that screened part of the market is amber and says so in words; a full one is green", async () => {
+  const file = (extra) => ({ generated_at: "2026-12-22T05:11:28+11:00", results: [specRow("PEB", "A+")], ...extra });
+  const pend = {};
+  const app = bootSpecs((url) => (url.includes("_spec.json")
+    ? new Promise((r, j) => { pend[url] = { r, j }; }) : res(404)));
+  const dot = app.el("#sp-dot"), cover = app.el("#sp-cover");
+  ok(cover.hidden === false && cover.className === "sp-cover is-wait" && cover.textContent === "",
+    "loading: the row is kept, empty, at its reserved height");
+  pend["data/asx_spec.json"].r({ ok: true, json: async () => file({ universe_size: 2064, downloaded: 1184 }) });
+  await settle(); await settle();
+  eq(dot.className, "deck-dot is-partial warn", "1,184 of 2,064: the dot is amber, not the green it was");
+  ok(/download did not cover the whole market/.test(dot.title), `the dot's title says why: ${dot.title}`);
+  ok(app.el("#sp-sub").innerHTML.includes("1,184 of 2,064 downloaded"), "the header keeps its counts");
+  eq(cover.textContent, "This screen covers 1,184 of 2,064 names; the other 880 returned no bars.",
+    "the sentence is under the pills");
+  ok(cover.hidden === false && cover.className === "sp-cover", "shown, and only as tall as its words (no reserve left on)");
+  // the next load fails: the last file's count must not stay on screen
+  app.tapMarket("nasdaq");
+  ok(cover.textContent === "" && cover.className === "sp-cover is-wait" && cover.hidden === false,
+    "a new load clears the words at once and holds the row");
+  pend["data/nasdaq_spec.json"].j(new Error("HTTP 503"));
+  await settle(); await settle();
+  eq(dot.className, "deck-dot warn", "a failed load: warn dot");
+  ok(cover.hidden === true && cover.textContent === "" && cover.className === "sp-cover",
+    "and no coverage row under the retry line");
+
+  const whole = bootSpecs((url) => (url.includes("_spec.json")
+    ? res200(file({ universe_size: 1406, downloaded: 1406, cached: 0 })) : res(404)));
+  await settle(); await settle();
+  eq(whole.el("#sp-dot").className, "deck-dot is-fresh", "the whole list downloaded: green");
+  ok(whole.el("#sp-cover").hidden === true && whole.el("#sp-cover").textContent === "", "and no row");
+
+  // saved bars filled every gap: the header still reads a short count, so the
+  // dot is not green beside it and the words say where the rest came from
+  const filled = bootSpecs((url) => (url.includes("_spec.json")
+    ? res200(file({ universe_size: 2064, downloaded: 1184, cached: 880 })) : res(404)));
+  await settle(); await settle();
+  ok(filled.el("#sp-sub").innerHTML.includes("1,184 of 2,064 downloaded"), "the header reads the night's own download");
+  eq(filled.el("#sp-dot").className, "deck-dot is-partial warn", "a short download is never green, even fully back-filled");
+  ok(filled.el("#sp-cover").hidden === false &&
+    filled.el("#sp-cover").textContent === "This screen covers all 2,064 names, 880 on saved bars.",
+    `and the row says so: ${filled.el("#sp-cover").textContent}`);
+
+  const olderShape = bootSpecs((url) => (url.includes("_spec.json") ? res200(file({ universe_size: 1924 })) : res(404)));
+  await settle(); await settle();
+  eq(olderShape.el("#sp-dot").className, "deck-dot is-fresh", "a file with no download count claims no gap");
+  ok(olderShape.el("#sp-cover").hidden === true, "and shows no row");
+
+  const old = bootSpecs((url) => (url.includes("_spec.json")
+    ? res200(file({ universe_size: 2064, downloaded: 1184 })) : res(404)),
+  { staleBadgeHTML: () => " <span>OLD</span>" });
+  await settle(); await settle();
+  eq(old.el("#sp-dot").className, "deck-dot is-stale warn", "stale wins the dot, as on Momentum");
+  ok(old.el("#sp-cover").hidden === false && /covers 1,184 of 2,064 names/.test(old.el("#sp-cover").textContent),
+    "and the stale file's short count is still said");
+});
+
+test("Specs: the coverage row sits after the pills, a full row, reserved while loading and never left empty", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "public", "specs.html"), "utf8");
+  const deck = html.slice(html.indexOf('id="deck"'), html.indexOf("</section>", html.indexOf('id="deck"')));
+  ok(/<p class="sp-cover is-wait" id="sp-cover"><\/p>/.test(deck),
+    "specs.html carries the row in the deck, holding its height from the first paint");
+  ok(deck.indexOf('id="sp-cover"') > deck.indexOf('id="sp-pills"'),
+    "after the pills, so landing with the data it cannot push them down");
+  ok(/href="css\/phasemap\.css\?v=\d+"/.test(html), "specs.html loads the stylesheet the rules are in");
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "css", "phasemap.css"), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+  // every rule whose selector is exactly `sel`, with the @media it sits in ("" = none)
+  const rulesOf = (sel) => {
+    const out = [];
+    const walk = (text, media) => {
+      for (let i = 0; i < text.length;) {
+        const open = text.indexOf("{", i);
+        if (open < 0) break;
+        let depth = 0, end = open;
+        for (; end < text.length; end++) {
+          if (text[end] === "{") depth++;
+          else if (text[end] === "}" && --depth === 0) break;
+        }
+        const head = text.slice(i, open).trim(), body = text.slice(open + 1, end);
+        if (head.startsWith("@media")) walk(body, head);
+        else if (head.split(",").map((x) => x.trim()).includes(sel)) out.push({ media, body });
+        i = end + 1;
+      }
+    };
+    walk(css, "");
+    return out;
+  };
+  const base = rulesOf(".sp-cover");
+  ok(base.length >= 1 && base.some((r) => !r.media), "the .sp-cover rule is found");
+  const top = base.find((r) => !r.media).body;
+  ok(/flex:\s*0 0 100%|flex-basis:\s*100%/.test(top) && !/max-width/.test(top),
+    "a full row: an item beside the pills would squeeze them on a PC");
+  ok(/color:\s*var\(--muted\)/.test(top), "the muted text token (contrast-gated in styles.css)");
+  ok(base.every((r) => !/display\s*:/.test(r.body)), "no class-level display, so the hidden attribute still hides it");
+  ok(base.every((r) => !/min-height/.test(r.body)),
+    "a loaded row is only as tall as its words: the reserve is on is-wait alone, never a permanent gap");
+  const wait = rulesOf(".sp-cover.is-wait");
+  const h = (r) => parseFloat((/min-height:\s*([\d.]+)em/.exec(r.body) || [])[1]);
+  const pc = wait.find((r) => !r.media), phone = wait.find((r) => /max-width:\s*\d+px/.test(r.media));
+  ok(pc && h(pc) > 0, "while loading the row holds a line's height on a PC");
+  ok(phone && h(phone) === 2 * h(pc), "and two lines on a phone, where the sentence wraps once");
+  const upTo = phone ? +/max-width:\s*(\d+)px/.exec(phone.media)[1] : 0;
+  ok(upTo >= 430 && upTo < 667,
+    `two lines for every upright phone (to 430px) and one for a phone on its side (from 667px): ${upTo}px`);
+});
+
 test("Specs sorts: R:R high first and price low first, a row with no figure LAST either way", async () => {
   const rows = [specRow("NONE", "A", { rr: null, price: null }), specRow("LO", "A", { rr: 1.2, price: 0.4 }),
     specRow("HI", "A", { rr: 4, price: 0.05 })];

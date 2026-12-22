@@ -659,6 +659,114 @@ test("rows in hand always paint, tried or not", () => {
   assert.ok(/ROWS/.test(host.innerHTML), host.innerHTML);
 });
 
+// THE SLOTS LINE AND THE SECTOR FOLD WAIT FOR THE BOOK TOO (review, 22 Dec).
+// paintOpen calls paintCapacity on every paint, and init's first paint runs on
+// the rules alone with an empty list: on every load, for as long as the book
+// took to arrive, the line under the title read "60 of 60 slots free." over a
+// book that was full, and the sector fold painted under "Loading…" was shoved
+// off the screen when the rows landed (first-load shift on the live 60-row
+// book, book served 1.5s late: 0.53 at 390px, 0.66 at 1280px; 0.03 / 0.08
+// with the two waiting). A first load that FAILED printed the same sentence
+// above "any zero figures are not real".
+function capacityCtx({ tried, err = null, open = [], closed = [], shipped = true }) {
+  // A DOM just deep enough for paintCapacity: the section, its title, the
+  // line journal.html ships (or none, an older page), the emergency fold the
+  // sector fold goes in front of, and elements made on the fly.
+  const made = [];
+  const el = (tag) => {
+    const kids = {};
+    const node = { tag, id: "", className: "", hidden: false, textContent: "", _html: "",
+      set innerHTML(v) { this._html = v; }, get innerHTML() { return this._html; },
+      querySelector: (s) => (kids[s] = kids[s] || el(s)) };
+    made.push(node);
+    return node;
+  };
+  const els = { "#bot-capacity": shipped ? Object.assign(el("div"), { id: "bot-capacity", textContent: "\u00a0" }) : null };
+  const title = { after: (n) => { els["#" + n.id] = n; } };
+  els["#sec-open"] = { querySelector: () => title, prepend: (n) => { els["#" + n.id] = n; }, append: (n) => { els["#" + n.id] = n; } };
+  els["#bot-emergency"] = { before: (n) => { els["#" + n.id] = n; } };
+  const cctx = vm.createContext({ console, ELS: els, MK: el });
+  vm.runInContext(
+    `let botTried = ${tried}, botLoadErr = ${JSON.stringify(err)};\n`
+    + `const state = { bot: { open: ${JSON.stringify(open)}, closed: ${JSON.stringify(closed)} } };\n`
+    + "const $ = (s) => ELS[s] || null;\n"
+    + "const document = { createElement: (t) => MK(t) };\n"
+    + "let MAX_OPEN = 60, SECTOR_CAP = 6, LIVE_CYCLE = 'hc4-3';\n"
+    + "let CAPACITY = { time_stops_due: [['2026-12-23', 1], ['2026-12-24', 6]],"
+    + " sector_load: { nasdaq: { 'health care': 6, financials: 4 }, asx: { financials: 5 } } };\n"
+    + slice("const esc = (s) =>", ";\n") + "\n"
+    + slice("const STOCK_TYPES = ", ";\n") + "\n" + slice("const NONCRYPTO = ", ";\n") + "\n"
+    + slice("function isCryptoTrade(t) {", "\n  }") + "\n" + slice("function marketOf(t) {", "\n  }") + "\n"
+    + slice("const fmtDue = (iso) => {", "\n  };") + "\n"
+    + slice("function capacityText(nOpen) {", "\n  }") + "\n"
+    + slice("function sectorLoadHTML() {", "\n  }") + "\n"
+    + slice("function earningsSeen(rows) {", "\n  }") + "\n"
+    + slice("function earningsLineHTML(open, closed) {", "\n  }") + "\n"
+    + slice("function paintCapacity(open) {", "\n  }") + "\n"
+    + "this.paint = () => paintCapacity(state.bot.open || []);",
+    cctx);
+  cctx.paint();
+  const all = () => made.map((n) => n.textContent + " " + n._html).join(" | ");
+  return { line: els["#bot-capacity"], fold: els["#bot-sectors"] || null, all };
+}
+const sixty = Array.from({ length: 60 }, (_, i) => ({ symbol: "S" + i, market: "nasdaq" }));
+
+test("before the book has been read the slots line is a blank and there is no sector fold — never '60 of 60 slots free.'", () => {
+  const { line, fold, all } = capacityCtx({ tried: false });
+  assert.equal(line.textContent, "\u00a0", `the line spoke before the book was read: "${line.textContent}"`);
+  assert.equal(line.hidden, false, "the blank must keep its line, or the sentence that lands pushes the table down");
+  assert.equal(fold, null, "the sector fold was painted under 'Loading…': the rows then shove it off the screen");
+  assert.ok(!/slots|free|full|Sector load/.test(all()), all());
+  // an older journal.html without the line: paintCapacity makes it, blank too
+  const old = capacityCtx({ tried: false, shipped: false });
+  assert.equal(old.line.textContent, "\u00a0");
+  assert.equal(old.line.id, "bot-capacity");
+});
+
+test("once the book is read the line and the fold say what the book holds", () => {
+  const full = capacityCtx({ tried: true, open: sixty });
+  assert.ok(full.line.textContent.startsWith("60 of 60 slots · full. Slots free as time stops fall due: Wed 23 Dec (1) · Thu 24 Dec (6)"), full.line.textContent);
+  assert.equal(full.line.hidden, false);
+  assert.ok(full.fold && full.fold.hidden === false, "no sector fold over a book that loaded");
+  assert.equal(full.fold.querySelector("summary").textContent, "Sector load (GICS, 6 per sector per market) · 1 full");
+  assert.ok(/health care 6\/6/.test(full.fold.querySelector(".jr-sec-body").innerHTML));
+  // a book that loaded and is EMPTY really has every slot free
+  const empty = capacityCtx({ tried: true });
+  assert.equal(empty.line.textContent, "60 of 60 slots free.");
+  assert.ok(empty.fold && empty.fold.hidden === false);
+});
+
+test("a first load that failed states no slot count and no sector load beside the error", () => {
+  const { line, fold, all } = capacityCtx({ tried: true, err: "HTTP 500" });
+  assert.equal(line.textContent, "", `a count was printed over a book that never loaded: "${line.textContent}"`);
+  assert.equal(line.hidden, true, "the blank placeholder outlived the load");
+  assert.equal(fold, null);
+  assert.ok(!/slots|Sector load/.test(all()), all());
+  // the same test paintLoadFailure applies: the error AND nothing in hand
+  assert.ok(slice("function paintLoadFailure() {", "\n  }").includes("const failed = !!botLoadErr && !state.bot.open.length && !state.bot.closed.length;"));
+  assert.ok(slice("function paintCapacity(open) {", "\n  }").includes("const failed = !!botLoadErr && !open.length && !((state.bot || {}).closed || []).length;"),
+    "paintCapacity no longer reads a failed first load the way paintLoadFailure does");
+});
+
+test("a failed REFRESH keeps the last good book, and with it the line and the fold (TOP100 #29)", () => {
+  const { line, fold } = capacityCtx({ tried: true, err: "timed out", open: sixty });
+  assert.ok(line.textContent.startsWith("60 of 60 slots · full."), line.textContent);
+  assert.ok(fold && fold.hidden === false);
+  // ... and a book with only closed trades in hand is still a book that loaded
+  const closedOnly = capacityCtx({ tried: true, err: "timed out", closed: [{ symbol: "A" }] });
+  assert.equal(closedOnly.line.textContent, "60 of 60 slots free.");
+});
+
+test("journal.html ships the slots line as a blank, between the title and the table", () => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
+  assert.ok(/<div class="jr-cap-line" id="bot-capacity">&nbsp;<\/div>\s*<div class="jr-table-wrap" id="bot-open">/.test(html),
+    "the line is no longer in the page from the first byte: made at the first paint, it pushes 'Loading…' down a line");
+  assert.equal(html.split('id="bot-capacity"').length - 1, 1);
+  // where paintCapacity would have put it: straight after the section's title
+  assert.ok(/<div class="jr-section-title">Open positions[^\n]*<\/div>\s*(?:<!--[\s\S]*?-->\s*)?<div class="jr-cap-line" id="bot-capacity">/.test(html));
+  assert.ok(slice("function paintOpen(side) {", "\n  }").includes('paintCapacity(state.bot.open || [])'), "paintOpen no longer paints the slots line");
+});
+
 test("journal.html ships the loading state, so it holds from the first paint", () => {
   const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
   assert.ok(/<body class="jr-loading">/.test(html), "the body no longer starts in .jr-loading");
@@ -714,6 +822,103 @@ test("on a phone the chart link's hit area is at least 44px tall without moving 
   // 18px is the ticker's own line box on a phone (14px type).
   assert.ok(18 + px("top") + px("bottom") >= 44,
     `hit area ${18 + px("top") + px("bottom")}px tall — under the 44px floor`);
+});
+
+test("the closed-trade card's chart link reaches 44px too (finding #96)", () => {
+  // The closed list is a card per trade at this width and its link sits on a
+  // 15px line (12px type): the phone rule above left it at 43px.
+  const phone = mediaBodies(/^@media \(max-width: 680px\)\s*$/);
+  const m = /\.jr-closed-wrap \.jr-symlink::before\s*\{([^}]*)\}/.exec(phone);
+  assert.ok(m, "no hit area of its own on the closed card's chart link");
+  const px = (k) => { const v = new RegExp(`(?:^|;|\\s)${k}:\\s*(-?\\d+)px`).exec(m[1]); return v ? -Number(v[1]) : 0; };
+  assert.ok(15 + px("top") + px("bottom") >= 44,
+    `hit area ${15 + px("top") + px("bottom")}px tall on a 15px line — under the 44px floor`);
+  // It only moves the edges: the base rule above still supplies the box.
+  assert.ok(!/position|content|left|right/.test(m[1]), m[1]);
+});
+
+test("the taller edges are the CLOSED list's alone: an open card keeps the base rule's (review, 22 Dec)", () => {
+  // Both lists are .jr-cardable. As first written the closed card's rule was
+  // `.jr-cardable .jr-symlink::before`, so it also grew every OPEN card's area
+  // to 13px above a ticker that has 10px of card over it: the bottom 3.5px of
+  // each open card opened the NEXT card's chart (1.5px under the base rule).
+  const phone = mediaBodies(/^@media \(max-width: 680px\)\s*$/);
+  const rules = [...phone.matchAll(/([^{}]*)\.jr-symlink::before\s*\{([^}]*)\}/g)].map((x) => [x[1].trim(), x[2]]);
+  assert.equal(rules.length, 2, `the phone block should carry the base rule and the closed list's: ${rules.map((r) => r[0]).join(" | ")}`);
+  assert.equal(rules[0][0], "", "the base rule is no longer a bare .jr-symlink::before");
+  assert.equal(rules[1][0], ".jr-closed-wrap", "the second rule must name the closed list, never .jr-cardable (the open table is one too)");
+  const top = (body) => -Number((/(?:^|;|\s)top:\s*(-?\d+)px/.exec(body) || [0, 0])[1]);
+  assert.ok(top(rules[0][1]) <= 11, `the open card has 10px over its ticker: ${top(rules[0][1])}px above reaches into the card above`);
+  // ... and the classes mean what the rule assumes: the closed table sits in
+  // .jr-closed-wrap, the open table does not.
+  assert.ok(SRC.includes('`<div class="jr-closed-wrap">` +\n      `<table class="jr-table jr-cardable">'), "closedRows no longer wraps its table in .jr-closed-wrap");
+  assert.ok(SRC.includes('`<table class="jr-table jr-cardable jr-open-tbl">'), "the open table lost its own class");
+  assert.equal(SRC.split('class="jr-closed-wrap"').length - 1, 1, "another list now sits in .jr-closed-wrap: re-measure its chart link");
+});
+
+test("the P&L headline reserves its filled height at every width up to 1023px (review, 22 Dec)", () => {
+  // The headline is on screen before the book lands, so any height it gains
+  // when filled shoves the page down. With the cycle mix in its sub-line
+  // (finding #38) that line is ~430px long and wraps at far more widths than
+  // the two old reserves (<=420, 421-680) covered: measured that day, the page
+  // jumped 42px on a 430px phone and 31px on a 768px tablet. Each band below
+  // was measured filled in a browser (the figures are in journal.css); this
+  // pins that the bands are still there, still meet, and still hold their
+  // layout from the first paint.
+  const band = (q) => mediaBodies(new RegExp(`^@media ${q.replace(/[()]/g, "\\$&")}\\s*$`));
+  const minH = (body) => Number((/\.jr-pnl\s*\{[^}]*min-height:\s*(\d+)px/.exec(body) || [0, 0])[1]);
+  const ownRow = (body, sel) => new RegExp(`${sel.replace(/[.]/g, "\\.")}\\s*\\{[^}]*flex-basis:\\s*100%`).test(body);
+  const phone = band("(max-width: 500px)"), mid = band("(min-width: 501px) and (max-width: 600px)"),
+    wide = band("(min-width: 601px) and (max-width: 1023px)");
+  assert.ok(phone && mid && wide, "a reserve band is gone, or its edges moved: re-measure the headline at every width");
+  assert.deepEqual([minH(phone), minH(mid), minH(wide)], [129, 87, 101]);
+  for (const [name, body] of [["phone", phone], ["mid", mid], ["wide", wide]])
+    assert.ok(/\.jr-pnl\s*\{[^}]*align-content:\s*flex-start/.test(body), `${name}: the reserve would centre the placeholder, and it would move when filled`);
+  // the stacked phone layout and the wide band's second row exist before the book lands
+  assert.ok(/\.jr-pnl-label,\s*\.jr-pnl-sub\s*\{[^}]*flex-basis:\s*100%/.test(phone), "the phone headline no longer stacks label / total / sub from the first paint");
+  assert.ok(ownRow(wide, ".jr-pnl-sub"), "from 601 to 1023px the sub-line must take the second row from the first paint");
+  assert.ok(!ownRow(mid, ".jr-pnl-sub") && !ownRow(mid, ".jr-pnl-label"), "501-600px keeps the label and the total on one line");
+  // no other block still sets a reserve for the headline (the old 421-680 one is gone)
+  const reserves = [...JCSS.matchAll(/@media ([^{]*)\{\s*\.jr-pnl\s*\{[^}]*min-height/g)].map((x) => x[1].trim());
+  assert.deepEqual(reserves, ["(max-width: 500px)", "(min-width: 501px) and (max-width: 600px)", "(min-width: 601px) and (max-width: 1023px)"]);
+  // the empty sub-line still holds its line, or the placeholder is 17px short
+  assert.ok(/\.jr-pnl-sub:empty::before\s*\{\s*content:\s*"\\00a0"/.test(JCSS), "the empty sub-line lost its no-break space");
+});
+
+test("a touch screen in table mode gets the row's height, and a mouse gets nothing new (finding #96)", () => {
+  // Past 680px the open and closed lists are tables with ~40px rows and the
+  // link was a bare 20x21px ticker. 44px would reach into the rows above and
+  // below, so the area is the row's own height; a fine pointer needs none.
+  const touch = mediaBodies(/^@media \(min-width: 681px\) and \(pointer: coarse\)\s*$/);
+  assert.ok(touch, "the coarse-pointer block is gone");
+  assert.ok(/\.jr-symlink\s*\{[^}]*position:\s*relative/.test(touch), "the link is not the pseudo's containing block");
+  const m = /\.jr-symlink::before\s*\{([^}]*)\}/.exec(touch);
+  assert.ok(m && /position:\s*absolute/.test(m[1]) && /content:\s*""/.test(m[1]), "no stretched hit area on a touch table");
+  const px = (k) => { const v = new RegExp(`(?:^|;|\\s)${k}:\\s*(-?\\d+)px`).exec(m[1]); return v ? -Number(v[1]) : 0; };
+  // 20px is the ticker's line box in the table (13px type); a row is ~40px.
+  const tall = 20 + px("top") + px("bottom");
+  assert.ok(tall >= 36 && tall <= 40, `hit area ${tall}px — it must fill a ~40px row without reaching the next one`);
+  // No rule outside a phone or coarse-pointer block: a mouse keeps the bare link.
+  const outside = JCSS.replace(/@media[^{]*\{(?:[^{}]|\{[^{}]*\})*\}/g, "");
+  assert.ok(!/\.jr-symlink::before/.test(outside), "a hit-area rule leaked outside the phone and touch blocks");
+});
+
+test("the record's new lines have styles: muted tokens, tabular figures, no colour literal", () => {
+  // journal.js emits these classes (finding #38, #102). A `font:` shorthand
+  // resets font-variant-numeric, so each rule that sets one says tabular again.
+  for (const sel of [".stat-note", ".jr-rec-line", ".stats > .jr-rec-empty", ".jr-earn-line"]) {
+    const m = new RegExp(`(?:^|\\})\\s*${sel.replace(/[.>]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(JCSS);
+    assert.ok(m, `${sel} has no rule in journal.css`);
+    assert.ok(/font-variant-numeric:\s*tabular-nums lining-nums/.test(m[1]), `${sel} prints figures without tabular digits`);
+    assert.ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(m[1]), `${sel} carries a colour literal: ${m[1]}`);
+  }
+  for (const [sel, cls] of [[".stat-note", "stat-note"], [".jr-rec-line", "jr-rec-line"], [".jr-rec-empty", "jr-rec-empty"], [".jr-earn-line", "jr-earn-line"]])
+    assert.ok(SRC.includes(`class="${cls}"`) || SRC.includes(` ${cls}"`), `journal.js no longer emits ${sel}`);
+  // muted, never an accent: these are notes, not alarms (finding #89)
+  const tone = (sel) => (new RegExp(`${sel.replace(/[.>]/g, "\\$&")}\\s*\\{[^}]*?(?:^|;|\\s)color:\\s*var\\((--[a-z0-9-]+)\\)`).exec(JCSS) || [])[1];
+  assert.equal(tone(".stat-note"), "--muted");
+  assert.equal(tone(".jr-rec-line"), "--muted-2");
+  assert.equal(tone(".stats > .jr-rec-empty"), "--muted-2");
 });
 
 test("a touch phone prints the open row's high-water under its R", () => {
@@ -839,13 +1044,212 @@ test("and it SPEAKS, with both counts and both R totals, when they are mixed", (
   const h = deciderHTML([cl("stop", -3), cl("stop", -1), cl("manual", 0.5)]);
   assert.ok(h.includes("<b>2</b>") && h.includes("-4.00R"), `bot side missing: ${h}`);
   assert.ok(h.includes("<b>1</b>") && h.includes("+0.50R"), `owner side missing: ${h}`);
-  assert.ok(/pool both/.test(h), "must say the stats below pool both");
+  // 22 Dec (finding #38): the tiles and the curve stopped pooling, so the
+  // line says what they read now and its title says what still pools.
+  assert.ok(/the tiles and curve above: rules closes only<\/span>/.test(h), "must say what the tiles and the curve read");
+  assert.ok(!/the stats below pool both/.test(h), "the old pooled wording is back");
+  assert.ok(/title="[^"]*this list shows every close\. The Performance fold[^"]*pools both\./.test(h),
+    "the title no longer says the closed list shows every close and the Performance fold still pools");
 });
 
 test("renderSide actually prints it above the closed table", () => {
   // A caveat computed and never rendered is not a caveat.
   assert.ok(/deciderHTML\(d\.closed\) \+ closedRows\(d\.closed, side\)/.test(SRC),
     "renderSide no longer prefixes the closed table with the decider split");
+});
+
+// ── the record tiles (finding #38, 22 Dec 2026) ─────────────────────────────
+// The six tiles used to pool the rules' closes with the owner's hand closes
+// (-41.87R over 241 on the day this was written, when the rules' own record
+// was -47.99R over 169 and the hand closes +6.12R over 72). They now print the
+// RULES' closes of the view the cycle switch shows, the hand closes on their
+// own line underneath, and beside the rules figure the same closes plus every
+// open row at its mark. The arithmetic (viewRecord) is held to
+// scripts/decision_pack.py by tests/fixtures/record_cases.json in
+// test/journal_checkpoints.test.js; these pins are about what is PRINTED.
+suite("finding #38 — the record tiles print the rules' closes, never the pool");
+
+const recx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console, Intl, BigInt });
+vm.runInContext(
+  "let EQUITY = 150000, FX_AUDUSD = 0.66;\n"
+  + slice("const esc = (s) =>", ";\n") + "\n"
+  + slice("const rcls = (r) =>", ";\n") + "\n"
+  + slice("const rfmt = (r) =>", ";\n") + "\n"
+  + slice("const pcls = (v) =>", ";\n") + "\n"
+  + slice("const dfmt = (v) =>", ";\n") + "\n"
+  + slice("const round = (v, n)", ";\n") + "\n"
+  + slice("const money0 = (v) =>", ";\n") + "\n"
+  + slice("const startCapital = () =>", ";\n") + "\n"
+  + slice("const isAudRow = (t) =>", ";\n") + "\n"
+  + slice("const fxOf = (t) =>", ";\n") + "\n"
+  + slice("const dollarsOf = (t) =>", ";\n") + "\n"
+  + slice("function exitMs(t) {", "\n  }") + "\n"
+  + slice("const byExit = (closed) =>", ";\n") + "\n"
+  + slice("function stats(closed, openN) {", "\n  }") + "\n"
+  + slice("function series(closed) {", "\n  }") + "\n"
+  + slice("const MECHANICAL_EXITS =", "];\n") + "\n"
+  + slice("function pyRound(x, nd) {", "\n  }") + "\n"
+  + slice("const prR = ", ";\n") + "\n"
+  + slice("const prIsRules = ", ";\n") + "\n"
+  + slice("const openRowR = ", ";\n") + "\n"
+  + slice("function viewRecord(d) {", "\n  }") + "\n"
+  + slice("function statCards(host, s, rec) {", "\n  }") + "\n"
+  + slice("function recordNote(rec, book, view) {", "\n  }") + "\n"
+  + slice("function recordEmpty(view, mix) {", "\n  }") + "\n"
+  + "this.REC = { stats, series, viewRecord, statCards, recordNote, recordEmpty, money0, MECHANICAL_EXITS };\n", recx);
+const REC = recx.REC;
+
+// What renderSide does with a view, minus the DOM: the tiles' HTML and text.
+function recTiles(view) {
+  const rec = REC.viewRecord(view);
+  const host = { innerHTML: "" };
+  REC.statCards(host, REC.stats(rec.rules, view.open.length), rec);
+  const cards = host.innerHTML.split('<div class="stat-card">').slice(1).map((c) => {
+    const label = /<div class="stat-label">([\s\S]*?)<\/div><div class="stat-value/.exec(c)[1];
+    const val = /<div class="stat-value ([^"]*)">([\s\S]*)<\/div><\/div>$/.exec(c);
+    return { label: label.replace(/<[^>]+>/g, ""), title: (/title="([^"]*)"/.exec(label) || [])[1] || "",
+             cls: val[1].trim(), text: val[2].replace(/<[^>]+>/g, "|").replace(/\|+/g, "|").replace(/\|$/, "") };
+  });
+  return { rec, html: host.innerHTML, cards, by: Object.fromEntries(cards.map((c) => [c.label, c])) };
+}
+const recClose = (id, reason, r, day, extra) => Object.assign({ id, market: "nasdaq", status: "closed", realized_r: r,
+  risk_usd: 100, exit_date: day, exit_time: "16:00", entry_date: "2026-11-03" }, reason == null ? {} : { exit_reason: reason }, extra);
+const recOpen = (id, booked, unreal, extra) => Object.assign({ id, market: "nasdaq", status: "open", realized_r: booked, unreal_r: unreal }, extra);
+// Three rules closes (+2, -1, -1.5 = -0.5R, one win), two hand closes
+// (+3, +0.5 = +3.5R) and two open rows (a runner at 1.2 + 0.4, a new row at
+// -0.02 - 0.28): with them, (-0.5 + 1.6 - 0.3) over 5 = +0.16R a trade.
+const REC_MIXED = {
+  closed: [recClose("a", "target", 2, "2026-11-10"), recClose("b", "stop", -1, "2026-11-12"), recClose("c", "time", -1.5, "2026-11-20"),
+           recClose("d", "manual", 3, "2026-11-15"), recClose("e", null, 0.5, "2026-11-16")],
+  open: [recOpen("f", 1.2, 0.4), recOpen("g", -0.02, -0.28)],
+};
+
+test("six tiles, in the order the page reads: the rules record first", () => {
+  const t = recTiles(REC_MIXED);
+  assert.deepEqual(t.cards.map((c) => c.label),
+    ["Rules closes", "R a trade", "With open rows", "Total R", "Win rate", "Max drawdown (R)"]);
+  assert.equal(t.by["Rules closes"].text, "3| · 2 open");
+  assert.equal(t.by["R a trade"].text, "-0.17R");
+  assert.equal(t.by["Total R"].text, "-0.50R|-$50");
+  assert.equal(t.by["Win rate"].text, "33%|1 of 3");
+  assert.equal(t.by["Max drawdown (R)"].text, "-2.50R");
+});
+
+test("the hand closes are in none of them", () => {
+  // Pooled, this book reads +3.00R over 5, +0.60R a trade, 60% wins.
+  const t = recTiles(REC_MIXED), all = t.cards.map((c) => c.text).join(" ");
+  assert.ok(!/\+3\.00R|\+0\.60R|60%|\+\$300/.test(all), `a pooled figure is on a tile: ${all}`);
+  const handOnly = recTiles({ closed: [recClose("d", "manual", 3, "2026-11-15")], open: [] });
+  assert.deepEqual(handOnly.cards.map((c) => c.text), ["0| yet · 0 open", "—", "—", "—", "—", "—"],
+    "a view with hand closes alone has no rules record to print");
+});
+
+test("beside the rules figure: the same closes plus the open rows at their marks, labelled plainly", () => {
+  const t = recTiles(REC_MIXED), w = t.by["With open rows"];
+  assert.equal(w.text, "+0.16R|at their marks, over 5");
+  assert.equal(w.cls, "r-pos");
+  assert.equal(t.by["R a trade"].cls, "r-neg", "the two figures can sit on opposite sides of zero, and say so");
+  // the title carries the pack's own three decimals, for checking against its printout
+  assert.match(w.title, /\+0\.80R over 5 \(3 closes \+ 2 open\) = \+0\.160R a trade\.$/);
+  assert.match(w.title, /booked \+ open R/);
+  assert.match(t.by["R a trade"].title, /-0\.50R over 3 = -0\.167R a trade\.$/);
+  assert.match(t.by["R a trade"].title, /Hand closes are not in it\./);
+});
+
+test("the tiles follow the rules-exit list in force, the way loadBotRules adopts it (in place)", () => {
+  // config VIVEK_BOT_RULES_EXITS is APPEND-ONLY and arrives through
+  // bot_rules.json; a new reason must move the tiles and their title with no
+  // edit here (NEXT100 #9).
+  const book = { closed: [recClose("a", "stop", -1, "2026-11-10"), recClose("b", "d14", 0.5, "2026-11-12")], open: [] };
+  assert.match(recTiles(book).by["R a trade"].title, /closes the rules made \(stop, time, trail, target\) in this view\./);
+  assert.equal(recTiles(book).by["Rules closes"].text, "1| · 0 open");
+  REC.MECHANICAL_EXITS.push("d14");
+  try {
+    assert.match(recTiles(book).by["R a trade"].title, /\(stop, time, trail, target, d14\) in this view\./);
+    assert.equal(recTiles(book).by["Rules closes"].text, "2| · 0 open");
+    assert.equal(recTiles(book).by["R a trade"].text, "-0.25R");
+  } finally { REC.MECHANICAL_EXITS.pop(); }
+});
+
+test("an ended cycle with no open row says so instead of repeating itself silently", () => {
+  const t = recTiles({ closed: REC_MIXED.closed, open: [] });
+  assert.equal(t.by["With open rows"].text, "-0.17R|no open rows left");
+  assert.equal(t.by["Rules closes"].text, "3| · 0 open");
+});
+
+test("open rows and no rules close yet: dashes, never a fake +0.00R, and the open figure still reads", () => {
+  const t = recTiles({ closed: [], open: REC_MIXED.open });
+  assert.equal(t.by["Rules closes"].text, "0| yet · 2 open");
+  assert.deepEqual(["R a trade", "Total R", "Win rate", "Max drawdown (R)"].map((k) => t.by[k].text), ["—", "—", "—", "—"]);
+  assert.deepEqual(["R a trade", "Total R", "Win rate", "Max drawdown (R)"].map((k) => t.by[k].cls), ["", "", "", ""],
+    "a dash carries no green or red");
+  assert.equal(t.by["With open rows"].text, "+0.65R|at their marks, over 2");
+  assert.ok(!/\+0\.00R/.test(t.html));
+});
+
+test("the win rate rounds as the decision pack's does (half to even), and the tiles are text only", () => {
+  // 1 of 8 = 12.5%: Python's round() gives 12, toFixed(0) would print 13.
+  const eight = Array.from({ length: 8 }, (_, i) => recClose("w" + i, "stop", i ? -1 : 1, "2026-11-1" + i));
+  assert.equal(recTiles({ closed: eight, open: [] }).by["Win rate"].text, "12%|1 of 8");
+  const html = recTiles(REC_MIXED).html;
+  assert.ok(!/<button|<a |<input|onclick|data-cyc|href=/.test(html), "a control or a link is on the evidence tiles");
+});
+
+test("the curve and the drawdown tile describe the same rows (TOP100 #30)", () => {
+  const rec = REC.viewRecord(REC_MIXED);
+  const pts = REC.series(rec.rules);
+  assert.equal(pts.length, rec.nRules + 1);
+  assert.equal(pts[pts.length - 1].r, -0.5, "the curve ends on the rules total, not the pooled +3.00R");
+  // walked in exit order: +2, +1, -0.5 -> peak 2, trough -0.5
+  assert.equal(REC.stats(rec.rules, 0).maxDDR, -2.5);
+});
+
+test("under the tiles: the hand closes kept apart, then the whole book's account value", () => {
+  const rec = REC.viewRecord(REC_MIXED);
+  const note = REC.recordNote(rec, REC_MIXED, "all").replace(/<\/?b>/g, "").replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
+  // every close in the book: (+2 -1 -1.5 +3 +0.5) x $100 = +$300
+  assert.equal(note, "|By hand: 2 closes · +3.50R (+$350) · +1.75R a trade, kept apart from the tiles and the curve.|" +
+    `Account value ${REC.money0(150300)} from ${REC.money0(150000)}: every close in the book, rules and by hand.|`);
+  // ... and the three $ figures reconcile: the curve's close (the rules'
+  // -$50) plus the hand closes' +$350 is the account value's +$300.
+  const pts = REC.series(rec.rules);
+  assert.equal(pts[pts.length - 1].d + REC.stats(rec.hand, 0).totalD, 300);
+  const one = REC.recordNote(REC.viewRecord({ closed: [recClose("d", "manual", 3, "2026-11-15", { cycle: "hc4-2" })], open: [] }), REC_MIXED, "hc4-2");
+  assert.match(one, /By hand in hc4-2: <b>1<\/b> close · <b>\+3\.00R<\/b> \(\+\$300\) · \+3\.00R a trade,/);
+  const none = REC.recordNote(REC.viewRecord({ closed: [recClose("a", "stop", -1, "2026-11-10")], open: [] }), REC_MIXED, "hc4-2");
+  assert.match(none, /^<div class="jr-rec-line">By hand in hc4-2: none\.<\/div>/);
+});
+
+test("the account value is the WHOLE book whatever the switch shows, and an empty view adds no hand line", () => {
+  const empty = REC.recordNote(REC.viewRecord({ closed: [], open: [] }), REC_MIXED, "hc4-3");
+  assert.ok(!/By hand/.test(empty), "recordEmpty has already said the view is empty");
+  assert.ok(empty.includes(`Account value <b>${REC.money0(150300)}</b> from ${REC.money0(150000)}`), empty);
+  assert.ok(!/<button|<a |onclick|data-cyc/.test(empty));
+  // a hostile cycle tag cannot reach the page as markup
+  assert.ok(!/<img/.test(REC.recordNote(REC.viewRecord(REC_MIXED), REC_MIXED, '<img src=x onerror=1>')));
+});
+
+test("a cycle with no row yet says so in words, names what the open rows are, and points at the switch", () => {
+  assert.equal(REC.recordEmpty("hc4-3", "50 hc4-2 · 10 hc4-1"),
+    `<div class="jr-rec-empty"><b>hc4-3</b> · 0 closes yet, 0 open. The open rows are 50 hc4-2 · 10 hc4-1. ` +
+    `Each earlier cycle, and All, is on the switch above.</div>`);
+  assert.equal(REC.recordEmpty("hc4-3", ""),
+    `<div class="jr-rec-empty"><b>hc4-3</b> · 0 closes yet, 0 open. Each earlier cycle, and All, is on the switch above.</div>`);
+  assert.ok(!/<img/.test(REC.recordEmpty("<img src=x>", "<img src=y>")), "the tag and the mix are escaped");
+  assert.ok(!/<button|<a |onclick|data-cyc/.test(REC.recordEmpty("hc4-3", "x")), "words only: the switch is the control");
+});
+
+test("the page has the note's host under the tiles, and the curve's title says what it draws", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "public", "journal.html"), "utf8");
+  const iTiles = html.indexOf('<section class="stats" id="bot-stats"></section>');
+  const iNote = html.indexOf('<div class="jr-rec-note" id="bot-rec"></div>');
+  const iCurve = html.indexOf('id="bot-equity"');
+  assert.ok(iTiles >= 0 && iNote > iTiles && iCurve > iNote, "the record note must sit between the tiles and the curve");
+  assert.ok(/Equity curve <span class="muted">\(rules closes · cumulative R · \$\)<\/span>/.test(html),
+    "the curve's title no longer says it draws the rules closes");
+  // an empty curve names the set it would draw, and an empty closed list its cycle
+  assert.ok(SRC.includes("`<div class=\"jr-empty\">No rules closes yet${label ? ` in ${esc(label)}` : \"\"} — the curve appears here.</div>`"));
+  assert.ok(SRC.includes("`<div class=\"jr-empty\">No closed trades yet${cycleView === \"all\" ? \"\" : ` in ${esc(cycleView)}`}.</div>`"));
 });
 
 // ── the rules-by-exit shape (2026-08-20) ─────────────────────────────────────
@@ -1285,7 +1689,9 @@ test("the realised figure is said ONCE — the header sparkline is retired", () 
   // drawEquity is what draws the per-book curves. This line used to assert
   // /drawMiniEquity/, the retired header sparkline -- a function with no
   // caller -- so it passed while testing nothing (hygiene map section 8).
-  assert.ok(/\bdrawEquity\(pre \+ "-equity", series\(d\.closed\)/.test(SRC),
+  // 22 Dec (finding #38): the curve reads the rules closes of the view, the
+  // same rows the tiles count (test/journal_checkpoints.test.js pins that).
+  assert.ok(/\bdrawEquity\(pre \+ "-equity", series\(rec\.rules\)/.test(SRC),
     "the per-book equity curves must still be drawn (drawEquity, called per book)");
   assert.ok(/id="jr-pnl-total"/.test(html), "the UNREALISED headline must stay — it is this block's job");
 });

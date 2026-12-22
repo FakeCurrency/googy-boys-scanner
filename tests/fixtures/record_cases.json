@@ -1,0 +1,759 @@
+{
+ "_about": "Shared cases for the journal's record tiles (finding #38, 22 Dec 2026). journal.js viewRecord prints the rules closes of the view the cycle switch shows, the hand closes apart, and the rules closes plus every open row at its booked + open R. Every `expect` was produced by scripts/decision_pack.py's own helpers (is_rules, r_of, open_r, stats: totals to 2 places, averages to 3, added left to right). tests/test_journal_record_mirror.py re-derives them in Python; test/journal_checkpoints.test.js runs the shipped viewRecord over the same file. `view` is the cycle the switch shows (\"all\" = every row).",
+ "cases": [
+  {
+   "name": "rules closes, hand closes and open rows, one view of everything",
+   "view": "all",
+   "closed": [
+    {
+     "symbol": "AAA",
+     "status": "closed",
+     "realized_r": -1.06,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "stop"
+    },
+    {
+     "symbol": "BBB",
+     "status": "closed",
+     "realized_r": 0.31,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "time"
+    },
+    {
+     "symbol": "CCC",
+     "status": "closed",
+     "realized_r": 1.74,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "trail"
+    },
+    {
+     "symbol": "DDD",
+     "status": "closed",
+     "realized_r": 2.2,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "target"
+    },
+    {
+     "symbol": "EEE",
+     "status": "closed",
+     "realized_r": 0.42,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "manual"
+    },
+    {
+     "symbol": "FFF",
+     "status": "closed",
+     "realized_r": -0.3,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20"
+    }
+   ],
+   "open": [
+    {
+     "symbol": "GGG",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": 0.25,
+     "entry_date": "2026-11-20"
+    },
+    {
+     "symbol": "HHH",
+     "status": "open",
+     "realized_r": 0.5,
+     "unreal_r": 0.82,
+     "entry_date": "2026-11-20"
+    },
+    {
+     "symbol": "III",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": -0.6,
+     "entry_date": "2026-11-20"
+    }
+   ],
+   "expect": {
+    "rules": {
+     "n": 4,
+     "total": 3.19,
+     "avg": 0.798,
+     "wins": 3,
+     "win_pct": 75
+    },
+    "hand": {
+     "n": 2,
+     "total": 0.12,
+     "avg": 0.06,
+     "wins": 1,
+     "win_pct": 50
+    },
+    "open": 3,
+    "with_open": {
+     "n": 7,
+     "total": 4.16,
+     "avg": 0.594,
+     "wins": 5,
+     "win_pct": 71
+    }
+   }
+  },
+  {
+   "name": "a runner's booked R counts with its open R (decision_pack.open_r, NEXT100 #4)",
+   "view": "all",
+   "closed": [
+    {
+     "symbol": "AAA",
+     "status": "closed",
+     "realized_r": -1.0,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "stop"
+    }
+   ],
+   "open": [
+    {
+     "symbol": "RUN",
+     "status": "open",
+     "realized_r": 1.35,
+     "unreal_r": 0.4,
+     "entry_date": "2026-11-20"
+    },
+    {
+     "symbol": "NEW",
+     "status": "open",
+     "realized_r": -0.02,
+     "unreal_r": 0.0,
+     "entry_date": "2026-11-20"
+    }
+   ],
+   "expect": {
+    "rules": {
+     "n": 1,
+     "total": -1.0,
+     "avg": -1.0,
+     "wins": 0,
+     "win_pct": 0
+    },
+    "hand": {
+     "n": 0,
+     "total": 0.0,
+     "avg": null,
+     "wins": 0,
+     "win_pct": null
+    },
+    "open": 2,
+    "with_open": {
+     "n": 3,
+     "total": 0.73,
+     "avg": 0.243,
+     "wins": 1,
+     "win_pct": 33
+    }
+   }
+  },
+  {
+   "name": "an unpriced or malformed open row is worth its booked R alone",
+   "view": "all",
+   "closed": [
+    {
+     "symbol": "AAA",
+     "status": "closed",
+     "realized_r": -0.2,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "time"
+    },
+    {
+     "symbol": "BBB",
+     "status": "closed",
+     "realized_r": -1.1,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "stop"
+    }
+   ],
+   "open": [
+    {
+     "symbol": "UNP",
+     "status": "open",
+     "realized_r": 0.6,
+     "unreal_r": null,
+     "entry_date": "2026-11-20"
+    },
+    {
+     "symbol": "STR",
+     "status": "open",
+     "realized_r": "0.9",
+     "unreal_r": "1.5",
+     "entry_date": "2026-11-20"
+    },
+    {
+     "symbol": "BARE",
+     "status": "open",
+     "realized_r": null,
+     "unreal_r": null,
+     "entry_date": "2026-11-20"
+    },
+    {
+     "symbol": "OK",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": 0.33,
+     "entry_date": "2026-11-20"
+    }
+   ],
+   "expect": {
+    "rules": {
+     "n": 2,
+     "total": -1.3,
+     "avg": -0.65,
+     "wins": 0,
+     "win_pct": 0
+    },
+    "hand": {
+     "n": 0,
+     "total": 0.0,
+     "avg": null,
+     "wins": 0,
+     "win_pct": null
+    },
+    "open": 4,
+    "with_open": {
+     "n": 6,
+     "total": -0.37,
+     "avg": -0.062,
+     "wins": 2,
+     "win_pct": 33
+    }
+   }
+  },
+  {
+   "name": "a padded or upper-case reason is a rules close, as is_rules strips and lowers",
+   "view": "all",
+   "closed": [
+    {
+     "symbol": "AAA",
+     "status": "closed",
+     "realized_r": -1.0,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": " Stop "
+    },
+    {
+     "symbol": "BBB",
+     "status": "closed",
+     "realized_r": 0.4,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "TIME"
+    },
+    {
+     "symbol": "CCC",
+     "status": "closed",
+     "realized_r": 2.0,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "Manual"
+    },
+    {
+     "symbol": "DDD",
+     "status": "closed",
+     "realized_r": 1.0,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": ""
+    }
+   ],
+   "open": [],
+   "expect": {
+    "rules": {
+     "n": 2,
+     "total": -0.6,
+     "avg": -0.3,
+     "wins": 1,
+     "win_pct": 50
+    },
+    "hand": {
+     "n": 2,
+     "total": 3.0,
+     "avg": 1.5,
+     "wins": 2,
+     "win_pct": 100
+    },
+    "open": 0,
+    "with_open": {
+     "n": 2,
+     "total": -0.6,
+     "avg": -0.3,
+     "wins": 1,
+     "win_pct": 50
+    }
+   }
+  },
+  {
+   "name": "a rules close with no realised R counts in n at zero",
+   "view": "all",
+   "closed": [
+    {
+     "symbol": "AAA",
+     "status": "closed",
+     "realized_r": null,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "stop"
+    },
+    {
+     "symbol": "BBB",
+     "status": "closed",
+     "realized_r": -2.0,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "stop"
+    },
+    {
+     "symbol": "CCC",
+     "status": "closed",
+     "realized_r": 1.0,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "target"
+    }
+   ],
+   "open": [
+    {
+     "symbol": "GGG",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": 0.5,
+     "entry_date": "2026-11-20"
+    }
+   ],
+   "expect": {
+    "rules": {
+     "n": 3,
+     "total": -1.0,
+     "avg": -0.333,
+     "wins": 1,
+     "win_pct": 33
+    },
+    "hand": {
+     "n": 0,
+     "total": 0.0,
+     "avg": null,
+     "wins": 0,
+     "win_pct": null
+    },
+    "open": 1,
+    "with_open": {
+     "n": 4,
+     "total": -0.5,
+     "avg": -0.125,
+     "wins": 2,
+     "win_pct": 50
+    }
+   }
+  },
+  {
+   "name": "one cycle's view reads that cycle's rows alone",
+   "view": "hc4-2",
+   "closed": [
+    {
+     "symbol": "AAA",
+     "status": "closed",
+     "realized_r": -1.0,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "stop",
+     "cycle": "hc4-1"
+    },
+    {
+     "symbol": "BBB",
+     "status": "closed",
+     "realized_r": 0.2,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "time",
+     "cycle": "hc4-2"
+    },
+    {
+     "symbol": "CCC",
+     "status": "closed",
+     "realized_r": -1.1,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "stop",
+     "cycle": "hc4-2"
+    },
+    {
+     "symbol": "DDD",
+     "status": "closed",
+     "realized_r": 3.0,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "manual",
+     "cycle": "hc4-2"
+    },
+    {
+     "symbol": "EEE",
+     "status": "closed",
+     "realized_r": 0.9,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "trail"
+    },
+    {
+     "symbol": "FFF",
+     "status": "closed",
+     "realized_r": 2.0,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "target",
+     "cycle": "w3-1"
+    }
+   ],
+   "open": [
+    {
+     "symbol": "GGG",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": 0.7,
+     "entry_date": "2026-11-20",
+     "cycle": "hc4-2"
+    },
+    {
+     "symbol": "HHH",
+     "status": "open",
+     "realized_r": 1.2,
+     "unreal_r": 0.3,
+     "entry_date": "2026-11-20",
+     "cycle": "hc4-1"
+    },
+    {
+     "symbol": "III",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": -0.4,
+     "entry_date": "2026-11-20",
+     "cycle": "hc4-2"
+    }
+   ],
+   "expect": {
+    "rules": {
+     "n": 2,
+     "total": -0.9,
+     "avg": -0.45,
+     "wins": 1,
+     "win_pct": 50
+    },
+    "hand": {
+     "n": 1,
+     "total": 3.0,
+     "avg": 3.0,
+     "wins": 1,
+     "win_pct": 100
+    },
+    "open": 2,
+    "with_open": {
+     "n": 4,
+     "total": -0.6,
+     "avg": -0.15,
+     "wins": 2,
+     "win_pct": 50
+    }
+   }
+  },
+  {
+   "name": "the live cycle before its first fill: nothing in view",
+   "view": "hc4-3",
+   "closed": [
+    {
+     "symbol": "AAA",
+     "status": "closed",
+     "realized_r": -1.0,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "stop",
+     "cycle": "hc4-2"
+    },
+    {
+     "symbol": "BBB",
+     "status": "closed",
+     "realized_r": 0.5,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "manual"
+    }
+   ],
+   "open": [
+    {
+     "symbol": "GGG",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": 0.7,
+     "entry_date": "2026-11-20",
+     "cycle": "hc4-2"
+    },
+    {
+     "symbol": "HHH",
+     "status": "open",
+     "realized_r": 1.2,
+     "unreal_r": 0.3,
+     "entry_date": "2026-11-20",
+     "cycle": "hc4-1"
+    }
+   ],
+   "expect": {
+    "rules": {
+     "n": 0,
+     "total": 0.0,
+     "avg": null,
+     "wins": 0,
+     "win_pct": null
+    },
+    "hand": {
+     "n": 0,
+     "total": 0.0,
+     "avg": null,
+     "wins": 0,
+     "win_pct": null
+    },
+    "open": 0,
+    "with_open": {
+     "n": 0,
+     "total": 0.0,
+     "avg": null,
+     "wins": 0,
+     "win_pct": null
+    }
+   }
+  },
+  {
+   "name": "open rows and no close yet",
+   "view": "hc4-3",
+   "closed": [
+    {
+     "symbol": "AAA",
+     "status": "closed",
+     "realized_r": -1.0,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "stop",
+     "cycle": "hc4-2"
+    }
+   ],
+   "open": [
+    {
+     "symbol": "GGG",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": 0.12,
+     "entry_date": "2026-11-20",
+     "cycle": "hc4-3"
+    },
+    {
+     "symbol": "HHH",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": -0.31,
+     "entry_date": "2026-11-20",
+     "cycle": "hc4-3"
+    },
+    {
+     "symbol": "III",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": 0.05,
+     "entry_date": "2026-11-20",
+     "cycle": "hc4-3"
+    }
+   ],
+   "expect": {
+    "rules": {
+     "n": 0,
+     "total": 0.0,
+     "avg": null,
+     "wins": 0,
+     "win_pct": null
+    },
+    "hand": {
+     "n": 0,
+     "total": 0.0,
+     "avg": null,
+     "wins": 0,
+     "win_pct": null
+    },
+    "open": 3,
+    "with_open": {
+     "n": 3,
+     "total": -0.14,
+     "avg": -0.047,
+     "wins": 2,
+     "win_pct": 67
+    }
+   }
+  },
+  {
+   "name": "an ended cycle with no open row left: both figures are the closes",
+   "view": "w3-1",
+   "closed": [
+    {
+     "symbol": "AAA",
+     "status": "closed",
+     "realized_r": -1.2,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "stop",
+     "cycle": "w3-1"
+    },
+    {
+     "symbol": "BBB",
+     "status": "closed",
+     "realized_r": 0.35,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "time",
+     "cycle": "w3-1"
+    },
+    {
+     "symbol": "CCC",
+     "status": "closed",
+     "realized_r": -0.1,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "manual",
+     "cycle": "w3-1"
+    }
+   ],
+   "open": [
+    {
+     "symbol": "GGG",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": 0.7,
+     "entry_date": "2026-11-20",
+     "cycle": "hc4-2"
+    }
+   ],
+   "expect": {
+    "rules": {
+     "n": 2,
+     "total": -0.85,
+     "avg": -0.425,
+     "wins": 1,
+     "win_pct": 50
+    },
+    "hand": {
+     "n": 1,
+     "total": -0.1,
+     "avg": -0.1,
+     "wins": 0,
+     "win_pct": 0
+    },
+    "open": 0,
+    "with_open": {
+     "n": 2,
+     "total": -0.85,
+     "avg": -0.425,
+     "wins": 1,
+     "win_pct": 50
+    }
+   }
+  },
+  {
+   "name": "an average that sits on a rounding half rounds as Python rounds it",
+   "view": "all",
+   "closed": [
+    {
+     "symbol": "AAA",
+     "status": "closed",
+     "realized_r": 0.0625,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "stop"
+    },
+    {
+     "symbol": "BBB",
+     "status": "closed",
+     "realized_r": 0.0625,
+     "exit_date": "2026-11-10",
+     "entry_date": "2026-10-20",
+     "exit_reason": "time"
+    }
+   ],
+   "open": [
+    {
+     "symbol": "GGG",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": 0.3125,
+     "entry_date": "2026-11-20"
+    },
+    {
+     "symbol": "HHH",
+     "status": "open",
+     "realized_r": 0.0,
+     "unreal_r": 0.0625,
+     "entry_date": "2026-11-20"
+    }
+   ],
+   "expect": {
+    "rules": {
+     "n": 2,
+     "total": 0.12,
+     "avg": 0.062,
+     "wins": 2,
+     "win_pct": 100
+    },
+    "hand": {
+     "n": 0,
+     "total": 0.0,
+     "avg": null,
+     "wins": 0,
+     "win_pct": null
+    },
+    "open": 2,
+    "with_open": {
+     "n": 4,
+     "total": 0.5,
+     "avg": 0.125,
+     "wins": 4,
+     "win_pct": 100
+    }
+   }
+  },
+  {
+   "name": "an empty book",
+   "view": "all",
+   "closed": [],
+   "open": [],
+   "expect": {
+    "rules": {
+     "n": 0,
+     "total": 0.0,
+     "avg": null,
+     "wins": 0,
+     "win_pct": null
+    },
+    "hand": {
+     "n": 0,
+     "total": 0.0,
+     "avg": null,
+     "wins": 0,
+     "win_pct": null
+    },
+    "open": 0,
+    "with_open": {
+     "n": 0,
+     "total": 0.0,
+     "avg": null,
+     "wins": 0,
+     "win_pct": null
+    }
+   }
+  }
+ ]
+}

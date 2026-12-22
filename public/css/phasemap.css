@@ -623,6 +623,31 @@ body.pm-gloss-open { overflow: hidden; }
 .pm-wrap.al-page { max-width: var(--page-max, 1320px); }
 .al-page .pm-disclaimer { max-width: 80ch; }
 
+/* SPECS deck: the coverage sentence (specs.js coverage()). One sentence, the
+   deck's last row, only when the night's download was short of the market's
+   list: the amber dot flags it, this is the detail. Momentum's
+   .mo-cover rule for rule (momentum.css is not loaded here): a full row,
+   never an item beside the pills, muted and a size down. The negative margin
+   takes back half of the deck's 16px row gap; on a phone that gap is 8px.
+   Unlike Momentum's deck this one has a toolbar under it, so while the file
+   loads the empty row holds the height the sentence takes (measured 22 Dec
+   2026: two lines from 320 to 430px wide, one line from about 500px up) and
+   the toolbar does not hop when the words land; specs.js drops is-wait with
+   the data, so a loaded row is only as tall as its text. */
+.sp-cover {
+  flex: 0 0 100%;
+  margin: -8px 0 0;
+  font: 500 11.5px/1.45 var(--sans);
+  color: var(--muted);
+}
+.sp-cover.is-wait { min-height: 1.45em; }
+@media (max-width: 680px) {
+  .sp-cover { margin-top: 0; }
+}
+@media (max-width: 520px) {
+  .sp-cover.is-wait { min-height: 2.9em; }
+}
+
 /* SPECS rows */
 .sp-row .row-chips { flex-wrap: wrap; }   /* specs has no "+N" chip: wrap, never clip */
 @media (max-width: 900px) {                 /* a long GICS name squeezed the company name to one letter */

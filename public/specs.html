@@ -18,9 +18,9 @@
   <link rel="preload" as="font" type="font/woff2" href="fonts/inter-500.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="fonts/jbmono-600.woff2" crossorigin />
   <link rel="stylesheet" href="css/fonts.css?v=2" />
-  <link rel="stylesheet" href="css/styles.css?v=139" />
+  <link rel="stylesheet" href="css/styles.css?v=140" />
   <link rel="stylesheet" href="css/status.css?v=8" />
-  <link rel="stylesheet" href="css/phasemap.css?v=28" />
+  <link rel="stylesheet" href="css/phasemap.css?v=29" />
   <script src="js/util.js?v=1"></script>
   <script src="js/nav.js?v=40"></script>
   <script src="js/status.js?v=16"></script>
@@ -59,6 +59,12 @@
         </div>
       </div>
       <div class="deck-pills" id="sp-pills" role="group" aria-label="Spec filters"></div>
+      <!-- The coverage sentence (specs.js coverage()), kept only when the
+           night's download was short of the market's list. The deck's
+           last row, after the pills, as on MOMENTUM: landing late it cannot
+           push them down. It starts as an empty row of the sentence's usual
+           height (is-wait), so the toolbar below does not hop either. -->
+      <p class="sp-cover is-wait" id="sp-cover"></p>
     </section>
 
     <!-- Specs → VIVEK graduation watch (report-only, 2026-07-31): hidden
@@ -91,6 +97,6 @@
     <p class="pm-disclaimer">Specs are speculative by definition: cheap, thin, volatile names breaking out of a base on a volume spike — the backtest says they're a DISCOVERY lens, not an entry system (see Insights). Every mandatory gate (3× volume, beaten-down base, breakout, rising short SMAs, not over-extended) must pass before a name appears. Highest-risk setups in the app — position accordingly.</p>
   </main>
   <script src="js/phasemap-shared.js?v=30"></script>
-  <script src="js/specs.js?v=21"></script>
+  <script src="js/specs.js?v=22"></script>
 </body>
 </html>

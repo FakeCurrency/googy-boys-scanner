@@ -181,6 +181,9 @@ function journalPage(env) {
     + slice("function staleAge(mkt, sym) {", "\n  }") + "\n" + slice("function shutScanNote(rows) {", "\n  }") + "\n"
     + slice("const dueLabel = ", ";\n") + "\n"
     + "const { $, state, fetchT } = env; let botTried = true, botLoadErr = null; const fxOf = () => 1;\n"
+    // the open rows' cycle mix the headline names (finding #38, 22 Dec)
+    + "let LIVE_CYCLE = env.live || 'hc4-3';\n"
+    + slice("function cyclesIn(d) {", "\n  }") + "\n" + slice("function openMix(open, tail) {", "\n  }") + "\n"
     + slice("function renderPnlHeadline() {", "\n  }") + "\n"
     + slice("async function loadScanMeta() {", "\n  }") + "\n"
     + "HOLIDAYS = env.holidays;\n"
@@ -206,6 +209,30 @@ test("the painted headline carries the shut note, built from the OPEN rows", () 
   J.renderPnlHeadline();
   assert.equal(els["#jr-pnl-sub"].textContent, "1 open position \u00b7 US$",
     "a scan on a session day says nothing about a shut exchange");
+});
+
+test("the headline names which cycle's rules took the open rows, ahead of the currency and the notes", () => {
+  // Finding #38: the figure above is not the live cycle's until its rows have
+  // turned over. Untagged rows alone state no mix (the test above).
+  const els = { "#jr-pnl": { hidden: true, style: {} }, "#jr-pnl-total": {}, "#jr-pnl-sub": {} };
+  const row = (sym, cycle, day) => ({ market: "nasdaq", symbol: sym, unreal_usd: 1, cycle, entry_date: day });
+  const state = { bot: { open: [row("A", "hc4-2", "2026-11-10"), row("B", "hc4-1", "2026-10-01"), row("C", "hc4-2", "2026-11-12")],
+                         closed: [], updated_at: null } };
+  const J = journalPage({ $: (s) => els[s], state });
+  J.scanDay.set("nasdaq", "2026-12-22");
+  J.renderPnlHeadline();
+  assert.equal(els["#jr-pnl-sub"].textContent, "3 open positions (2 hc4-2 \u00b7 1 hc4-1 \u00b7 none hc4-3) \u00b7 US$");
+  // the stale count still follows it
+  J.scanAge.set("nasdaq:A", 3);
+  J.renderPnlHeadline();
+  assert.equal(els["#jr-pnl-sub"].textContent,
+    "3 open positions (2 hc4-2 \u00b7 1 hc4-1 \u00b7 none hc4-3) \u00b7 US$ \u00b7 1 priced off a stale close");
+  // once the live cycle holds a row it leads, and nothing says "none"
+  const live = journalPage({ $: (s) => els[s], live: "hc4-2", state });
+  live.renderPnlHeadline();
+  assert.equal(els["#jr-pnl-sub"].textContent, "3 open positions (2 hc4-2 \u00b7 1 hc4-1) \u00b7 US$");
+  assert.ok(SRC.includes("`${nOpen} open position${nOpen === 1 ? \"\" : \"s\"}${mix ? ` (${mix})` : \"\"} \u00b7 US$${age}` +"),
+    "the headline no longer carries the cycle mix");
 });
 
 test("the loader files the scan on the market's own date, from generated_at read as an instant", async () => {

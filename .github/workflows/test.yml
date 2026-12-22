@@ -294,6 +294,12 @@ jobs:
       - name: Deck + small pages (REFINE200 WP7)
         if: success() || failure()
         run: node test/refine_deck.test.js
+      # The deck says what is true (2026-12-22): closes in the bot strip's
+      # recent events, a grade tab that is not empty, a forming bar's trigger
+      # read as current, the SMA-proxy chip for any plan the row shows.
+      - name: Deck truth (feed closes, empty tab, forming trigger, proxy plans)
+        if: success() || failure()
+        run: node test/deck_truth.test.js
       # Audit 2026-12-02 Phase 1 suites (races, timeouts, null-last sorting, SW).
       - name: Deck races, null-last sort, SW fallback (audit 2026-12-02)
         if: success() || failure()
@@ -635,7 +641,7 @@ jobs:
           # headline has its thousands comma, the Opened stamp is Melbourne
           # time, and the journal header now carries the four city clocks
           # (every page does). The other views read 0.00-0.25%.
-          key: screenshot-baselines-v37-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
+          key: screenshot-baselines-v38-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
       - name: Screenshot-diff (desktop, 390px and 320px, <2% drift)
         if: (success() || failure()) && steps.toolchain.outcome == 'success'
         run: |
