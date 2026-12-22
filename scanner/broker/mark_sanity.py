@@ -14,6 +14,7 @@ Each works on one row in memory: no file is read or written, no trade closed.
 """
 
 import logging
+import math
 
 from .. import config
 
@@ -259,6 +260,56 @@ def _close_on_or_before(frame, last_day: str):
     return None
 
 
+def _own_bar_still_holds(frame, last_day: str, ref: float):
+    """(Low, High) of the vendor's bar for the mark's OWN session when that bar
+    still contains the mark `ref`, else None.
+
+    A real move later in the mark's session leaves that session's bar alone,
+    so the mark is still a price of its day: Low <= mark <= High. A split
+    rewrites the bar a whole ratio away from the mark. The Low side allows
+    VIVEK_SPLIT_RATIO_TOL; the High side allows VIVEK_SPLIT_REBASE_TOL, because
+    a dividend going ex after the mark re-bases history DOWN (config has the
+    measurements).
+
+    None means "does not hold" AND every "cannot tell", so that an input this
+    cannot read never changes what `_split_ratio` did before it existed:
+      * no bar dated exactly `last_day` (the session is missing from the frame
+        and the close on/before it is another day's: a later mark need not sit
+        inside an earlier day's range);
+      * no High or Low column, or a High, Low or Close that is NaN, infinite or
+        not above zero, or a High below its Low;
+      * a bar whose own Close sits outside its Low..High (it contradicts
+        itself, so it is no witness: one field re-based and another not).
+    The row read is the one `_close_on_or_before` reads its Close from.
+    """
+    try:
+        highs, lows = frame["High"].tolist(), frame["Low"].tolist()
+        closes = frame["Close"].tolist()
+        for i in range(len(closes) - 1, -1, -1):
+            day = frame.index[i].date().isoformat()
+            if day > last_day:
+                continue
+            if day != last_day:
+                return None
+            lo, hi, close = float(lows[i]), float(highs[i]), float(closes[i])
+            break
+        else:
+            return None
+    except Exception:                                       # noqa: BLE001
+        return None
+    if not (math.isfinite(lo) and math.isfinite(hi) and math.isfinite(close)):
+        return None
+    if not (lo > 0) or not (close > 0) or not (hi >= lo):
+        return None
+    tol = float(config.VIVEK_SPLIT_RATIO_TOL)
+    up = float(config.VIVEK_SPLIT_REBASE_TOL)
+    if not (lo * (1.0 - tol) <= close <= hi * (1.0 + tol)):
+        return None
+    if lo * (1.0 - tol) <= ref <= hi * (1.0 + up):
+        return (lo, hi)
+    return None
+
+
 def _split_ratio(pos: dict, price: float, ref: float, frame,
                  limit: float) -> float | None:
     """The clean split ratio (old price / new price) behind a suspect move, or
@@ -267,15 +318,23 @@ def _split_ratio(pos: dict, price: float, ref: float, frame,
     The test is the vendor's own HISTORY, not the size of the move. With
     auto_adjust a split rewrites every past bar, so the frame's close for the
     session of the last accepted mark sits a clean ratio away from that mark
-    (the same close, in two bases); a crash leaves history alone, so the two
-    agree. Three conditions, all required:
+    (the same close, in two bases). Four conditions, all required:
       1. the last accepted mark belongs to an EARLIER session than the price
          being judged (`last_mark_day` < the frame's last bar; splits happen
          between sessions);
       2. mark / that session's close is within VIVEK_SPLIT_RATIO_TOL of a ratio
          in VIVEK_SPLIT_RATIOS;
       3. the new price is an ordinary move from the restated mark (inside the
-         same sanity band), i.e. the position is consistent in the new basis.
+         same sanity band), i.e. the position is consistent in the new basis;
+      4. that session's bar NO LONGER CONTAINS the mark
+         (`_own_bar_still_holds`). 1 to 3 alone read a REAL move as a split
+         whenever the mark was taken in session and the stock then really
+         moved by a clean ratio before the close: the close sat a ratio from
+         the mark with no history rewritten, and when the move was accepted on
+         a later day the row was restated (a real -50% became a 2-for-1, the
+         loss gone from the book and from the loss guard). A mark still
+         inside its own day's Low..High was really traded that day, so
+         history was not rewritten and the move is real.
 
     RESIDUAL AMBIGUITY, stated rather than hidden: (a) a vendor that does NOT
     back-adjust (or adjusts later than it quotes) makes a split look like a
@@ -286,9 +345,18 @@ def _split_ratio(pos: dict, price: float, ref: float, frame,
     inside the sanity band (3-for-2 is -33%) is never challenged at all, so it
     never reaches this; (d) a row whose last accepted mark came from the SAME
     session's bar (or that predates `last_mark_day`) cannot be checked and is
-    accepted as a move. A crash can only be misread if the vendor's history
-    also moved by a clean ratio for the session before it, which a crash never
-    does.
+    accepted as a move; (e) condition 4 misses a TRUE split only when the
+    rewritten bar still contains the mark, which needs the mark day's own
+    range to span the ratio on the very eve of the split (a 2-for-1 needs the
+    eve's High 1.89x its close: 1 of the 630,792 ASX bars the bot could hold;
+    3-for-2 a High 1.42x the close and 2-for-3 a close 1.46x the Low: 43 bars;
+    no other listed ratio has any), or a vendor that rewrote that bar's Close
+    and not its High or Low (never seen): it is then accepted as a move, i.e.
+    booked as a stop-out or a target that never was; (f) a real move is still
+    restated when 1 to 3 hold and the mark is NOT inside its own day's bar for
+    another reason (a re-base past VIVEK_SPLIT_REBASE_TOL, a bad accepted
+    mark, a row filled before its name traded that day, a bar this cannot
+    read): the behaviour before condition 4, unchanged.
     """
     last_day = str(pos.get("last_mark_day") or "")
     cur_day = _last_bar_day(frame)
@@ -302,6 +370,14 @@ def _split_ratio(pos: dict, price: float, ref: float, frame,
     for r in config.VIVEK_SPLIT_RATIOS:
         r = float(r)
         if abs(seen / r - 1.0) <= tol and abs(price * r / ref - 1.0) <= limit:
+            held = _own_bar_still_holds(frame, last_day, ref)
+            if held is not None:
+                log.warning("vivek_run: %s move %.6g -> %.6g sits a clean %g:1 from "
+                            "the %s close, but that session's own bar still holds the "
+                            "mark (Low %.6g, High %.6g): history was not rewritten - a "
+                            "REAL move in that session, NOT restated as a split",
+                            pos.get("symbol"), ref, price, r, last_day, held[0], held[1])
+                return None
             return r
     return None
 

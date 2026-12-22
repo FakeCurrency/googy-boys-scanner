@@ -1539,6 +1539,34 @@ VIVEK_SPLIT_RATIOS = (2, 3, 4, 5, 8, 10, 15, 20, 25, 50, 100, 3 / 2,
 # rounding of the ratio; 3% leaves room for a mark taken shortly before that
 # close, and stays far from a crash's ~1.0.
 VIVEK_SPLIT_RATIO_TOL = 0.03
+# A REAL MOVE IS NOT A SPLIT (2026-12-22). The comparison above holds only when
+# the mark WAS that session's close. A mark taken in session, then a real
+# halving before the close, left the close a clean 2.0 from the mark with no
+# history rewritten; accepted on a later day, the row was restated as a
+# 2-for-1 and the loss left the book and the loss guard. So a ratio is a split
+# only when the vendor's bar for the mark's own session NO LONGER CONTAINS the
+# mark (mark_sanity._own_bar_still_holds), i.e. the mark is outside
+#   Low x (1 - VIVEK_SPLIT_RATIO_TOL) .. High x (1 + VIVEK_SPLIT_REBASE_TOL).
+# A real move leaves that bar alone; a split moves it a whole ratio away.
+# The High side is wider because a DIVIDEND going ex after the mark re-bases
+# history DOWN (auto_adjust), never up. Measured, ASX: of the 4,969 marks the
+# book took from 15 Oct to 21 Dec 2026 that have a stored bar, 4,134 sit on a
+# bar not re-based since (its close is still the book's own closing mark): 0
+# above its High, 2 below its Low (by 0.1%). The 30 that sit more than 3%
+# outside are all ABOVE the High and all PPM, re-based x0.9591 by its dividend
+# (furthest: 4.3%). Of 29 re-bases seen on ASX names (7 Aug - 21 Dec 2026) the
+# median is 1.5%, five are 3.1% to 4.6% (past what 3% holds with the mark at
+# the day's High; 6% holds all five) and one is 49% (EZL), ratio-sized and
+# restated exactly as before.
+# How often the old reading could bite: on 21 of the 630,792 ASX bars the bot
+# could hold, some price of the day sat past the 35% band and a listed ratio
+# from that day's own close.
+# What the band costs: a TRUE split is taken for a move only if the eve's own
+# bar spans the ratio. Of the same 630,792 bars, with the close as the last
+# mark: 2-for-1 needs a High 1.89x the close (1 bar), 3-for-2 a High 1.42x
+# (32), 2-for-3 a close 1.46x the Low (11); no bar is wide enough for any
+# other listed ratio.
+VIVEK_SPLIT_REBASE_TOL = 0.06
 
 # ── Freshness watchdog (2026-07-20, Phase 5 — scanner/watchdog.py) ────────────
 # Runs inside kill_switch.yml (after every finished scan; its :15/:45 cron is
