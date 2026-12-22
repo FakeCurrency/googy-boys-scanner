@@ -152,8 +152,10 @@ def _block(rows: list[dict], moved: bool, seed: int) -> dict:
 
 
 def fair_opponents(series: list, taken: list[dict], rules=None, seed: int | None = None) -> dict:
-    """``{opponent: {"overall": block, "by_market": {...}, "left_out": n}}`` for
-    the trades of one book. A trade with fewer than ``VIVEK_PARITY_FAIR_MIN_NAMES``
+    """``{opponent: {"overall": block, "full_history": block, "by_market": {...},
+    "left_out": n}}`` for the trades of one book. ``full_history`` = the trades whose
+    level stands on a full 200 bars, the ones most like the live scan's (it reads
+    far enough back; the first years of a replay do not). A trade with fewer than ``VIVEK_PARITY_FAIR_MIN_NAMES``
     other names that day, or no later day at all, is left out of that opponent's
     block on both sides and counted."""
     rules, seed = rules or vp.baseline_rules(), replay_noise._seed(seed)
@@ -179,11 +181,16 @@ def fair_opponents(series: list, taken: list[dict], rules=None, seed: int | None
                 continue
             rows[name].setdefault(mk, []).append({
                 "real": real, "other": [_r_pair(d) if d else (np.nan, np.nan) for d in got],
-                "month": str(tr.get("entry_date"))[:7], "jump": jump})
-    return {k: {"draws_per_trade": len(_later_steps()) if k == "later" else int(config.VIVEK_PARITY_RANDOM_DRAWS),
-                "left_out": left_out[k],
-                "overall": _block([r for mk in sorted(rows[k]) for r in rows[k][mk]], k == "later", seed),
-                "by_market": {mk: _block(rows[k][mk], k == "later", seed) for mk in sorted(rows[k])}} for k in rows}
+                "month": str(tr.get("entry_date"))[:7], "jump": jump, "full": tr.get("sma_proxy") is False})
+    out = {}
+    for k, by_market in rows.items():
+        every, moved = [r for mk in sorted(by_market) for r in by_market[mk]], k == "later"
+        out[k] = {"draws_per_trade": len(_later_steps()) if moved else int(config.VIVEK_PARITY_RANDOM_DRAWS),
+                  "left_out": left_out[k],
+                  "overall": _block(every, moved, seed),
+                  "full_history": _block([r for r in every if r["full"]], moved, seed),
+                  "by_market": {mk: _block(by_market[mk], moved, seed) for mk in sorted(by_market)}}
+    return out
 
 
 def fair_lines(report: dict) -> list[str]:
@@ -200,11 +207,13 @@ def fair_lines(report: dict) -> list[str]:
            f"whole book bought again, every trade the same number of bars on, at {len(steps)} distances from "
            f"{steps[0]} to {steps[-1]} bars; P is the share of those books that did as well, the band how far the real "
            "one led them.", "",
-           "| question | opponent | market | n | real average R (house) | opponent average R (house) | difference "
+           "| question | opponent | trades | n | real average R (house) | opponent average R (house) | difference "
            "(house) | 90% band | P | jumpiness a day, pick / opponent |",
            "|---|---|---|---|---|---|---|---|---|---|"]
     for key, question, what in OPPONENTS:
-        for label, b in [("overall", fair[key]["overall"])] + sorted(fair[key]["by_market"].items()):
+        full = fair[key]["full_history"]
+        for label, b in [("overall", fair[key]["overall"]), *([("level on a full 200 bars", full)] if full["n"] else []),
+                         *sorted(fair[key]["by_market"].items())]:
             band = "-" if not b["band"] else f"{fmt(b['band'][0])}..{fmt(b['band'][1])}"
             jump = "-" if not b["jumpiness_pct"] else "{:.1f}% / {:.1f}%".format(*b["jumpiness_pct"])
             out.append(f"| {question} | {what} | {label} | {b['n']} | {fmt(b['real_r'])} ({fmt(b['real_r_house'])}) | "
@@ -212,9 +221,10 @@ def fair_lines(report: dict) -> list[str]:
                        f"{band} | {fmt(b['p'], 2, sign=False)} | {jump} |")
     said = []
     for key, what in (("alike", "a share about as jumpy, bought the same day"), ("later", "the same book, bought later")):
-        b = fair[key]["overall"]
-        won = b["p"] is not None and b["edge"] > 0 and b["p"] <= most
-        said.append(f"- {what}? {'cannot tell' if b['p'] is None else 'yes' if won else 'no'}.")
+        every, full = ("cannot tell" if b["p"] is None else "yes" if b["edge"] > 0 and b["p"] <= most else "no"
+                       for b in (fair[key]["overall"], fair[key]["full_history"]))
+        like = f" On the trades most like the live ones (a level on a full 200 bars): {full}."
+        said.append(f"- {what}? {every}." + (like if fair[key]["full_history"]["n"] else ""))
     out += ["", f"In plain words, did the live rules do better, by more than luck (P at or under {most:.2f}), than:", "",
             *said]
     left = ", ".join(f"{what} {fair[key]['left_out']}" for key, _q, what in OPPONENTS if fair[key]["left_out"])
