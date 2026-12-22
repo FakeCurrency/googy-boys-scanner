@@ -9,11 +9,12 @@ another lens's artefact, the bot book, the alert history or the funnel ledger.
 A MARKET WITH NO DATA KEEPS ITS LAST GOOD FILE. This copies `scanner/run.py`:
 publishing `"results": []` OVER the previous good file would make the page say
 "nothing set up today" when the truth is "we could not look" (the defect
-`spec_run.py` had until REFINE200 #179). Here an empty download, or one where
-no name can be screened (every bar past MAX_DATA_AGE_DAYS on the Monday of a
-four-day close), is a reported decision -- exit code 3, a `::warning::`-friendly
-line on stdout, nothing written -- and the workflow branches on it instead of
-failing a must-change gate that is correctly unmet.
+`spec_run.py` had until REFINE200 #179). Here an empty download with nothing
+cached, or one where no name can be screened (every bar past MAX_DATA_AGE_DAYS:
+the source is down and the cache has aged out), is a reported decision -- exit
+code 3, a `::warning::`-friendly line on stdout, nothing written -- and the
+workflow branches on it instead of failing a must-change gate that is correctly
+unmet.
 
 EXIT CODES, because the workflow needs to tell three outcomes apart:
     0  screened and published
@@ -29,6 +30,7 @@ import datetime as dt
 import pathlib
 import time
 from typing import Any, Dict, List, Mapping, Optional
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -36,6 +38,7 @@ from scanner import data as sdata
 from scanner import output
 from scanner import scanerrors
 from scanner import universe as suniverse
+from scanner.time_stop import no_session
 
 from . import backtest as bt
 from . import config, gates
@@ -103,6 +106,25 @@ def completed_bars(frame: pd.DataFrame, market: str, now: dt.datetime) -> pd.Dat
     return sdata.completed_bars(frame, now, *_bar_final(market))
 
 
+def newest_session(market: str, now: dt.datetime) -> dt.date:
+    """The newest day `market` has a finished bar for at `now`: back over the
+    bar still forming, weekends and the days its exchange was shut. A bar from
+    that day is never too old to screen.
+
+    The ASX shuts Fri 25 and Mon 28 Dec 2026. On that Monday Thursday's bar is 4
+    days old AND the newest there is. Held to MAX_DATA_AGE_DAYS alone, every
+    name was dropped and nothing written, so each later timer found no new file
+    and downloaded the whole market again (17 runs in the 22 Dec rehearsal), and
+    the page called a right list STALE. Once a session has finished since, the
+    limit is the plain one again: a download blocked on Tue 29 Dec must not put
+    Tuesday's stamp on Thursday's list.
+    """
+    day = now.astimezone(ZoneInfo(_bar_final(market)[0])).date()
+    while bar_is_forming(market, day, now) or no_session(market, day):
+        day -= dt.timedelta(days=1)
+    return day
+
+
 def _last_bar(frame: pd.DataFrame) -> Optional[str]:
     try:
         return str(pd.Timestamp(frame.index[-1]).date())
@@ -162,6 +184,7 @@ def screen_market(market: str, *, cfg=None, limit: int = 0,
     results: List[dict] = []
     skipped: Dict[str, int] = {}
     stale = 0
+    newest = newest_session(market, now or dt.datetime.now(dt.timezone.utc))
 
     for yf_ticker in sorted(frames):
         frame = frames[yf_ticker]
@@ -172,7 +195,8 @@ def screen_market(market: str, *, cfg=None, limit: int = 0,
                                       name=meta.get("name"), sector=meta.get("sector"))
             if reason is None:
                 age = _frame_age_days(frame, market)
-                if age is not None and age > config.MAX_DATA_AGE_DAYS:
+                if age is not None and age > config.MAX_DATA_AGE_DAYS \
+                        and pd.Timestamp(frame.index[-1]).date() < newest:
                     # THE most dangerous silent failure a screener has: a fresh
                     # signal computed off a last bar that is not today's.
                     reason = f"stale frame ({age} days old)"
@@ -202,8 +226,8 @@ def screen_market(market: str, *, cfg=None, limit: int = 0,
         raise RuntimeError(f"no name could be screened and {len(errs)} threw")
     if screened == 0:
         # Frames came back but NONE could be screened: every bar is past the age
-        # ceiling (the Monday of a four-day close, 28 Dec 2026), or the source is
-        # down and the cache has aged out. "Nothing fired" would be false.
+        # ceiling (the source is down and the cache has aged out). "Nothing
+        # fired" would be false.
         print(f"momentum: nothing screenable for {market} ({skipped}) - "
               f"keeping the existing file", flush=True)
         return None

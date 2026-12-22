@@ -387,11 +387,12 @@ def _screen_over_a_good_file(monkeypatch, tmp_path, rows, frames):
 
 def test_a_market_whose_every_bar_is_too_old_keeps_its_last_good_file(
         monkeypatch, tmp_path, capsys, market_fixture):
-    """Monday 28 Dec 2026: the ASX last traded on Thursday the 24th, so every
-    bar is one day past MAX_DATA_AGE_DAYS. An empty list over Friday's would
-    say "nothing fired" when nothing was looked at."""
+    """The source is down and the cache has aged out. An empty list over the
+    last good one would say "nothing fired" when nothing was looked at. (The
+    Monday of a four-day close is NOT this: tests/test_momentum_shut_days.py.)
+    Two weeks, so no run of shut days on the day this runs can bring it back."""
     rows, frames = market_fixture
-    old = {yf: _aged(f, C.MAX_DATA_AGE_DAYS + 1) for yf, f in frames.items()}
+    old = {yf: _aged(f, 14) for yf, f in frames.items()}
     assert _screen_over_a_good_file(monkeypatch, tmp_path, rows, old) == (3, True)
     assert "nothing screenable for asx" in capsys.readouterr().out
 
