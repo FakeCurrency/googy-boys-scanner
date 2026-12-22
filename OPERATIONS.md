@@ -63,11 +63,18 @@ Each job runs in its market's own timezone, so DST never moves it.
 | 8587588 | ASX hourly, :10 11:10–16:10 Sydney, weekdays | `/api/heartbeat?market=asx&stale_min=…` | heals an overdue ASX scan |
 | 8587590 | `scan ASX close (Sydney)`, 16:40 Sydney, weekdays | `/api/heartbeat?market=asx&stale_min=15` | **the on-time ASX closing scan** (the 16:10 ping's scan lands ~16:20, so at 16:40 the ASX is stale and heals on final prices) |
 | 8587683 | `scan ASX close probe (Sydney)`, 17:20 Sydney, weekdays | `/api/heartbeat?market=asx&stale_min=40` | heals only when no scan stamped at/after 16:40 has landed |
-| 8587599 | crypto, :22 every hour UTC, every day | `/api/heartbeat?market=crypto&stale_min=45` | heals crypto when `crypto_bot.yml` was dropped |
+| 8587599 | crypto, :22 every hour UTC, every day | `/api/heartbeat?market=crypto&stale_min=45` | **the hourly crypto scan** (it starts `scan.yml` for crypto; since 15 Dec it has started 164 crypto scans, GitHub 26) |
 | 8587591 | NASDAQ open, 10:40 New York, weekdays | `/api/heartbeat?market=nasdaq…` | the first NASDAQ scan |
 | 8587598 | NASDAQ hourly, :10 11:10–16:10 New York, weekdays | `/api/heartbeat?market=nasdaq…` | heals an overdue NASDAQ scan; the 16:10 one is the post-close scan |
 | 8424425 | `slot=asx (post-close ladder, UTC)`, every 30 min 06:15–10:45 UTC, Mon–Fri | `/api/morning_plays?slot=asx&key=…` | dispatches morning_plays.yml; the first rung after the ASX closing scan sends the ASX digest |
 | 8424432 | `slot=us`, every 30 min 20:15–23:45 UTC, Mon–Fri | `/api/morning_plays?slot=us&key=…` | the NASDAQ + Crypto digest, the same way |
+
+cron-job.org switches a job off by itself after a run of failed calls.
+`clock_check.yml` reads the list once a day and goes red naming any job that is
+off, gone, pointed somewhere else or silent (what to click: HEALTHCHECK.md, "Run
+failed: Clock check"). A job created again gets a new id: change it in
+`config.CLOCK_JOBS`, this table, CLAUDE.md's table and the check-in skill's
+`references/schedule.md`; `tests/test_cronjob_check.py` fails until all four agree.
 
 `/api/heartbeat` dispatches `scan.yml` only when that market's
 `public/data/<m>_prices.json` is older than `stale_min` (floored per market:
@@ -76,12 +83,12 @@ with a 25-minute heal window per market. `scan.yml`'s gate
 (`scripts/scan_gate.py`) then scans only a market that is in its hours (or owes
 its closing scan). Each completed morning_plays run also wakes `momentum.yml`.
 
-### Workflows (all 26)
+### Workflows (all 27)
 
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `scan.yml` | heartbeat dispatches + GitHub superset crons (gate decides) | VIVEK scan of the market(s) in hours + their slice of the paper book + the confluence alert. ASX 11:00–16:45 Sydney, NASDAQ 10:30–16:45 New York, weekdays; never crypto on a schedule |
-| `crypto_bot.yml` | `:22` hourly, every day; `:52` freshness backstop | crypto scan + crypto slice of the book; hosts the watchdog (annotates only) |
+| `crypto_bot.yml` | GitHub's `:22` and `:52`, every day, the backup clock | crypto scan + crypto slice of the book, skipped while the live crypto scan is under 65 min old; hosts the watchdog (annotates only) |
 | `kill_switch.yml` | every completed `scan.yml` / `crypto_bot.yml` run (workflow_run, since 2026-12-21) + a `15,45` cron as the fallback | per-market session-loss check on the book; hosts the watchdog; the `watchdog-alarm` job goes red once per CRITICAL episode |
 | `close_position.yml` | manual | closes bot-book positions (`journal_type=bot`, batch up to 60) — Runbook 4 |
 | `resize_book.yml` | push touching `.github/resize-kick`; manual (dry run by default) | one-shot restatement of the OPEN book at the configured notional + republished `bot_rules.json` — Runbook 7 |
@@ -100,6 +107,7 @@ its closing scan). Each completed morning_plays run also wakes `momentum.yml`.
 | `decision_replay.yml` | push touching `.github/replay-kick`; manual | READ-ONLY replay of the live rules + decision variants; artifact + step summary |
 | `dispatch_scan.yml` | push touching `.github/scan-kick` | dispatches `scan.yml` (market=all) — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org / Cloudflare actions for a Claude session (a failed action is a green run; read the `OPS RESULT` line) |
+| `clock_check.yml` | `33 1` UTC daily; manual | reads cron-job.org's job list once; red when one of the eight jobs above is missing, switched off, has no next run, calls something else or has gone quiet. No key or no usable answer = a green run whose last line says `COULD NOT CHECK` |
 | `test.yml` | push to main (path-filtered) / PR | the CI gate (pytest, JS suites, e2e) |
 | `test_alerts.yml` | manual | alert-path self-test — sends one test message through every configured channel |
 | `commit_sentinel.yml` | every push to main except the workflows' own data pushes (GitHub starts no workflow for a push made with a workflow's token: it ran for 25 of the 1,467 pushes in the 30 days to 22 Dec) | flags unknown pushers / identities, force-pushes and a push of 20 or more commits, which GitHub lists only in part (detection only) |
@@ -120,7 +128,7 @@ through `/api/heartbeat` that dispatches `scan.yml`.
 | ASX intraday scans | cron-job.org **8587588** (hourly :10 Sydney) | GitHub `scan.yml` `7 0-6 * * 1-5` superset; any later heal | deck "Last scanned" for ASX over ~1h in session; status lamp amber past 90 min; watchdog `scan.yml` WARNING after ~12 session-hours |
 | ASX closing scan | cron-job.org **8587590** (16:40 Sydney) | **8587683** probe (17:20 Sydney); GitHub `41 5,6` and `57 5,6`; the next heal ("missed closing scan") | the ASX scan stamped before 16:40 (pre-auction prices on the deck and the bot's ASX marks); the ASX digest waits — the ladder keeps retrying until a post-close scan exists |
 | NASDAQ scans (incl. the post-close one) | cron-job.org **8587591** (10:40 NY) + **8587598** (hourly :10 NY, the 16:10 ping is the closing scan) | GitHub `37 14,15`, `7 16-21`, closing `47 20,21`; any later heal | NASDAQ "Last scanned" over ~1h in session; the US digest waits for a scan stamped after 16:05 NY |
-| Crypto scan + book | GitHub `crypto_bot.yml` `:22` hourly | its own `:52` backstop; cron-job.org **8587599** (heals via `scan.yml` market=crypto when over 45 min) | crypto "Last scanned" over ~1h; `/api/health` goes 503 once the book is 4h old; watchdog crypto scan WARNING at 4h |
+| Crypto scan + book | cron-job.org **8587599** (`:22` every hour UTC, through `/api/heartbeat`, which runs `scan.yml` for crypto) | GitHub `crypto_bot.yml` `:22` and `:52`, skipped while the live crypto scan is under 65 min old | crypto "Last scanned" over ~1h; `/api/health` goes 503 once the book is 4h old; watchdog crypto scan WARNING at 4h |
 | Kill switch + watchdog | every `scan.yml` / `crypto_bot.yml` run that FINISHES wakes `kill_switch.yml` (workflow_run, since 2026-12-21; the first wake-up ran at 02:15 UTC on the 22nd), so it rides cron-job.org's clock: 16 wake-ups in its first 7 hours, the checks (one cron run among them) 3 to 51 min apart, median 22 | GitHub's `15,45` cron, which GitHub ran 3 to 4 times a day in place of 48 (100 runs from 15 Nov to 21 Dec, longest gap 26.4h; 28 runs in the 6.5 days to 22 Dec, median gap 5.3h); `crypto_bot.yml` also runs the watchdog, annotations only | when scans stop, the wake-ups stop with them and only the cron is left, so a "Watchdog CRITICAL" email can wait hours (Runbook 8). The watchdog does not watch `kill_switch.yml`'s own runs (dropped 2026-10-14) |
 | Morning plays — ASX slot | cron-job.org **8424425** ladder (06:15–10:45 UTC) | GitHub `58 5,6`, `50 7,8` | no ASX post in the Discord channel by ~17:30 Melbourne; morning_plays runs that say "not post-close yet" (normal before the closing scan lands) |
 | Morning plays — US slot | cron-job.org **8424432** ladder (20:15–23:45 UTC) | GitHub `50 21,22` | no NASDAQ + Crypto post by the Melbourne morning |
@@ -133,6 +141,7 @@ through `/api/heartbeat` that dispatches `scan.yml`.
 | Confluence ping | `workflow_run` when PhaseMap completes | GitHub `45 8` UTC | no new nightly alignments on the ALERTS page; watchdog WARNING at 26h |
 | Edge pipeline | GitHub `alert_returns.yml` `20 22` UTC | `50 23` (skips when the ledgers are already updated) | `edge_summary.json` older than a day; watchdog WARNING at 26h |
 | Evidence brief | GitHub `evidence_brief.yml` `0 21` UTC | none | no brief in that day's run summary (nothing else depends on it) |
+| Clock check (are the cron-job.org jobs still on?) | GitHub `clock_check.yml` `33 1` UTC, hours late on most days; never cron-job.org, which is what it checks | none; dispatch "Clock check" by hand | no "Clock check" run that day (nothing else depends on it). Green runs that end `CLOCK CHECK: COULD NOT CHECK` for several days in a row: the key was revoked (HTTP 401 or 403 in the log) or the API changed, and nothing is watching the jobs until that is fixed |
 | Nightly backup | the first `scan.yml` / `crypto_bot.yml` run to FINISH after 21:35 UTC wakes `backup_book.yml` (workflow_run; scan.yml is cron-job.org's hourly clock, so it lands ~21:36–22:30 UTC) | GitHub `35 21` and `35 23` UTC (5–23.5h late in Dec 2026); every automated run skips once a snapshot is stamped at/after that night's 21:35Z opening | newest `backups/<stamp>` over 26h → watchdog CRITICAL → a red "Watchdog CRITICAL" run in kill_switch.yml |
 | Weekly lens backtest | GitHub `lens_backtest.yml` Sunday `0 8` UTC | none | Insights numbers a week stale; watchdog WARNING after 8 days. A run Yahoo throttled is green with a warning: that market keeps its last good numbers and the SYSTEM page's sample line names the run they came from |
 | Monthly long-only backtest | GitHub `vivek_backtest.yml` 1st `0 8` UTC | none | watchdog WARNING after 32 days; a throttled market as for the weekly run |
@@ -194,7 +203,8 @@ key are: "Kill switch" below).
   `crypto_bot.yml` in GitHub → Actions → (workflow) → … → Disable workflow, and
   pause the six heartbeat jobs (`ops.yml cronjob-update` with `enabled: false`,
   then `cronjob-get` to confirm) so `/api/heartbeat` stops trying to dispatch a
-  disabled workflow.
+  disabled workflow. While they are paused the daily "Clock check" run is red: that
+  is expected, and it stops once they are back on.
 - **Resume:** re-enable both workflows and the jobs; the next heal catches up.
 - The kill switch never liquidates the paper book; it only flattens the broker
   account a market is mapped to, and the one that can be reached is Alpaca's
@@ -397,7 +407,8 @@ The kill switch drops such quotes the same way. Nothing to do if you see one.
 | `GH_DISPATCH_TOKEN` | Cloudflare Pages | fine-grained PAT, **this repo only**, "Actions: Read and write" — lets `/api/scan`, `/api/heartbeat` and `/api/morning_plays` dispatch workflows |
 | `MORNING_PLAYS_TRIGGER_SECRET` | Cloudflare Pages | the key the cron-job.org digest ladders pass to `/api/morning_plays` |
 | `DISCORD_MORNING_WEBHOOK_URL` | GitHub secret | the morning-plays digest's Discord webhook (absent = a green no-op) |
-| `CRONJOB_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub secrets | read only by `ops.yml` |
+| `CRONJOB_API_KEY` | GitHub secret | read by `ops.yml` and, once a day, by `clock_check.yml` |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub secrets | read only by `ops.yml` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | GitHub secrets | alert channel — muted by `config.TELEGRAM_ENABLED = False` |
 | `GBS_SMTP_HOST/PORT/USER/PASS`, `GBS_ALERT_TO`, `GBS_ALERT_FROM` | GitHub secrets | email alert channel — unset (an owner action, REFINE200 #78) |
 | `BYBIT_API_KEY`/`SECRET`, `BYBIT_TESTNET`, `ALPACA_*` | GitHub secrets | only the kill switch's flatten path. Set: Alpaca's PAPER pair, the Bybit testnet key and its flag. Not set: the Bybit secret and any live key. The owner keeps the Bybit ones (22 Dec 2026) |
@@ -829,6 +840,7 @@ phone; the email is then only the fallback.
 | A loss guard halts new entries (−3% in a day or −6% in a week, per market) | since the 22 Dec alarm change: the same red run and email. Also the status lamp goes amber and the scan log says so | at the first check after the scan that halted |
 | The whole pipeline stops (GitHub and cron-job.org both down, or the site frozen) | `/api/health` answers 503 after 4h | only through an uptime monitor. One is on record from August 2026 and has not been confirmed since: owner step 3 |
 | The GitHub key that starts the scans is about to expire (17 Jun 2027 as read on 22 Dec; `/api/health` shows `token_days_left`) | since the 22 Dec alarm change: a red "Kill-switch check" run from 30 days ahead, repeated weekly → GitHub's email. The status lamp goes amber 14 days ahead | at the first check after the 30-day mark |
+| One of the eight cron-job.org timers is switched off, gone, pointed somewhere else or silent | a red "Clock check" run → GitHub's email (never the phone alert) | at the next daily check, then once a day until it is fixed |
 | The off-site copy fails | a yellow warning on that night's "Backup bot book" run | only when you look (weekly review) |
 | The Discord digest cannot be delivered | GitHub's "Run failed" email for "Morning plays (Discord)" | minutes |
 
@@ -868,8 +880,9 @@ All four good: nothing needs you.
   same way.
 - **What you will then see, and it is expected:** `/api/health` goes 503
   after 4 hours, the status lamp goes red ("DOWN"), an uptime monitor (if you
-  have one) reports it down, and a "Watchdog CRITICAL" email arrives about
-  the book not being saved.
+  have one) reports it down, a "Watchdog CRITICAL" email arrives about the
+  book not being saved, and "Run failed: Clock check" comes once a day while
+  the six jobs are off.
 - **To resume:** switch the six cron-job.org jobs back on and choose **Enable
   workflow** on both workflows. The next ping catches up within the hour.
 - A real emergency on one position: Runbook 4.
