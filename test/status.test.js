@@ -72,6 +72,17 @@ function sliceFn(name) {
   }
   assert.fail(`could not slice function "${name}" out of status.js`);
 }
+// `window.X = ...;`, sliced the same way.
+function sliceGlobal(name) {
+  const head = `window.${name} =`, at = SRC.indexOf(head);
+  assert.ok(at >= 0, `status.js no longer sets window.${name}`);
+  for (let i = SRC.indexOf(";", at); i > 0 && i - at < 4000; i = SRC.indexOf(";", i + 1)) {
+    const candidate = SRC.slice(at + head.length, i).trim();
+    try { new Function(`return (${candidate});`); return `${head} ${candidate};`; }
+    catch (_) { /* unbalanced — keep walking */ }
+  }
+  assert.fail(`could not slice window.${name} out of status.js`);
+}
 
 const NAMES = ["HEALTH_MAX_H", "HEAL_STALE_MIN", "FALLBACK_CAP", "CYCLE_TAG", "MECHANICAL_EXITS",
                "esc", "agoText", "bookState", "cycleTagOf", "rulesExitsOf", "cohort", "mergeStamps", "marketAges",
@@ -695,7 +706,7 @@ test("the Stalled row gives each group what closes it, and never hands a runner 
 // ── the lamp's reads (REFINE200 #68) ────────────────────────────────────────
 suite("one book read per page — the lamp reads health, the sheet reads the book");
 
-function lampHarness(healthJson) {
+function lampHarness(healthJson, getJSON) {
   const calls = [];
   const VB = {
     get: (o) => { calls.push(["book", !!(o && o.fresh)]); return Promise.resolve({ updated_at: "x", open: [], closed: [] }); },
@@ -704,10 +715,11 @@ function lampHarness(healthJson) {
   const bodyL = ["HEALTH_MAX_H", "HEAL_STALE_MIN", "FALLBACK_CAP", "bookState", "healthBreaches",
                  "healthStale", "tokenWarning", "kvDownOf"].map(sliceConst).join("\n") +
     "\nconst window = { VivekBook: VB };\n" +
-    "const getJSON = (u) => { calls.push([u]); return Promise.resolve({ ok: true, status: 200, json: HJ }); };\n" +
-    sliceConst("STATE") + "\n" + sliceConst("shared") + "\n" + sliceFn("loadLight") + "\n" +
-    "return { loadLight, STATE };";
-  const h = new Function("VB", "calls", "HJ", bodyL)(VB, calls, healthJson);
+    "const getJSON = GJ || ((u) => { calls.push([u]); return Promise.resolve({ ok: true, status: 200, json: HJ }); });\n" +
+    sliceConst("STATE") + "\n" + sliceConst("healthFollowers") + "\n" + sliceGlobal("VivekHealth") + "\n" +
+    sliceConst("shared") + "\n" + sliceFn("loadLight") + "\n" +
+    "return { loadLight, STATE, VivekHealth: window.VivekHealth };";
+  const h = new Function("VB", "calls", "HJ", "GJ", bodyL)(VB, calls, healthJson, getJSON);
   return { calls, ...h };
 }
 
@@ -733,6 +745,41 @@ test("opening the sheet re-reads the book and the rules FRESH, through the share
   assert.deepEqual(calls.filter((c) => c[0] === "book"), [["book", true]]);
   assert.deepEqual(calls.filter((c) => c[0] === "rules"), [["rules", true]]);
   assert.equal(STATE.sig.bookReadable, true);
+});
+
+test("one /api/health read per page: the deck's pill is handed the lamp's, and called at each later one", async () => {
+  const hj = { ok: true, age_h: 0.2, breached: [] };
+  const { calls, loadLight, STATE, VivekHealth } = lampHarness(hj);
+  const asked = () => calls.filter((c) => c[0] === "/api/health").length;
+  const got = [];
+  const pill = () => got.push(VivekHealth(pill));      // as the deck does: take the newest, stay on the list
+  assert.equal(VivekHealth(), null, "nothing read yet: the caller asks for itself");
+  const lit = loadLight();
+  pill();
+  assert.equal(asked(), 1, "handing the answer over asked for it again");
+  assert.deepEqual(await got[0], { ok: true, status: 200, json: hj }, "the answer, not a copy of the lamp's verdict");
+  await lit;
+  await loadLight();                                   // the five-minute re-read
+  await loadLight(true);                               // the sheet opens
+  assert.deepEqual([asked(), got.length], [3, 3], "each read of the lamp reaches the pill once, and costs one request");
+  assert.strictEqual(got[2], STATE.healthRead, "the pill is given the newest read, not the last answer");
+  assert.notStrictEqual(got[1], got[2]);
+  assert.equal((CODE.match(/getJSON\("\/api\/health"\)/g) || []).length, 1, "a second read of health in status.js");
+});
+
+test("a health read that hangs and fails after a later one answered changes neither the lamp nor the pill", async () => {
+  const late = [];                                     // each read is answered by hand
+  const good = { ok: true, status: 200, json: { ok: true, age_h: 0.2, breached: [] } };
+  const { loadLight, STATE, VivekHealth } = lampHarness(null, () => new Promise((res) => late.push(res)));
+  const first = loadLight(), seen = VivekHealth();     // the page opens: this read hangs
+  const sheet = loadLight();                           // read again before it gives up
+  late[1](good);
+  await sheet;
+  assert.deepEqual([STATE.sig.healthReachable, STATE.sig.healthOk], [true, true]);
+  late[0](null);                                       // the first one times out now
+  await first;
+  assert.deepEqual([STATE.sig.healthReachable, STATE.health], [true, good], "the old read's failure turned the lamp red");
+  assert.deepEqual(await seen, good, "the deck's pill was handed the old read's failure");
 });
 
 test("the sheet open path asks for the book; the mount path does not", () => {

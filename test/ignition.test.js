@@ -2345,7 +2345,7 @@ function makeBox() {
   return box;
 }
 function deckHarness(ignition, market) {
-  const src = fnSrc("filterRows", APP) + "\n" + fnSrc("renderDeckPills", APP);
+  const src = ["filterRows", "lensLost", "rowsLeft", "renderDeckPills"].map((n) => fnSrc(n, APP)).join("\n");
   const timers = [];
   const counts = {};
   const box = makeBox();

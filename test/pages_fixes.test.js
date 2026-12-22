@@ -282,7 +282,7 @@ function bootSpecs(respond, opts = {}) {
   const store = new Map(Object.entries(opts.store || {}));
   const localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v) };
   const PM = { ...PM_REAL, fmtMelb: (x) => String(x), fetchTimeout: respond,
-    loadConfluence: () => Promise.resolve({ of: () => null, all: () => [] }),
+    loadConfluence: opts.loadConfluence || (() => Promise.resolve({ of: () => null, all: () => [] })),
     staleBadgeHTML: opts.staleBadgeHTML || (() => "") };
   new Function("document", "localStorage", "PM", JS("specs.js"))(document, localStorage, PM);
   const tap = (list, v, key) => list.find((b) => b.dataset[key] === v).listeners.click[0]();
@@ -291,6 +291,24 @@ function bootSpecs(respond, opts = {}) {
 }
 const specRow = (symbol, grade, extra) => Object.assign({ symbol, name: symbol, grade, score: 5, score_max: 9,
   rr: 2, spike_ratio: 3, price: 0.2, entry: 0.2, stop: 0.18, target: 0.3 }, extra || {});
+
+test("Specs: Multi-lens says its files are loading, or which it could not load, never a 0 for 'not known'", async () => {
+  const rows = { ok: true, json: async () => ({ generated_at: "2026-12-01T07:00:00Z", results: [specRow("AAA", "A"), specRow("BBB", "B")] }) };
+  const boot = async (confl) => {
+    const app = bootSpecs((url) => Promise.resolve(url.includes("_spec.json") ? rows : { ok: false, status: 404 }),
+      { loadConfluence: () => confl });
+    await new Promise((r) => setTimeout(r, 0));
+    const pill = () => (/Multi-lens(?: <b>([^<]*)<\/b>)?/.exec(app.el("#sp-pills").innerHTML) || [])[1];
+    return { pill, list: () => app.el("#sp-list").innerHTML, app };
+  };
+  const lens = (missing, on) => Promise.resolve({ missing, of: (t) => (t === on ? { side: "long", lenses: ["VIVEK", "SPECS"], count: 2 } : null), all: () => [] });
+  eq((await boot(new Promise(() => {}))).pill(), "…", "still coming");
+  eq((await boot(lens([]))).pill(), "0", "every file read");
+  eq((await boot(lens(["PhaseMap"]))).pill(), "–", "one not read and nothing found");
+  eq((await boot(lens(["PhaseMap"], "AAA"))).pill(), "1+", "one not read: what was found is a floor");
+  const src = JS("specs.js");
+  ok(/Couldn't load \$\{lost\}/.test(src) && /Loading the lens files…/.test(src), "the empty list names the file, or says loading");
+});
 
 test("R6 + D4: a Specs grade/sort/search tap during a switch draws no old row; the dot follows the load", async () => {
   const pend = {};

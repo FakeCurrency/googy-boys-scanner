@@ -370,7 +370,15 @@
                        : r.json().then((j) => ({ ok: false, status: r.status, json: j }), () => ({ ok: false, status: r.status, json: null }))))
     .catch(() => null);
 
-  const STATE = { sig: null, book: null, bookTried: false, funnel: null, rules: null, health: null, loadedAt: 0 };
+  const STATE = { sig: null, book: null, bookTried: false, funnel: null, rules: null, health: null, healthRead: null, loadedAt: 0 };
+
+  // ONE /api/health answer per page, as window.VivekBook is one book (2026-12-22):
+  // the deck's "Systems go" pill asked again for what the lamp was already
+  // reading. Hands back the lamp's newest read (in flight or answered, in
+  // getJSON's shape; null before the first) and calls `onNew` at every later
+  // one, so the pill moves with the lamp and never shows an older answer.
+  const healthFollowers = new Set();
+  window.VivekHealth = (onNew) => { if (onNew) healthFollowers.add(onNew); return STATE.healthRead; };
 
   // The page's ONE read of the book / the rules (nav.js window.VivekBook,
   // REFINE200 #68), shaped like getJSON's answer so the code below reads both
@@ -441,7 +449,12 @@
   // bot_rules.json for the cap. The book itself is read only when `withBook`
   // (the sheet is opening) or when health did not say about breaches.
   function loadLight(withBook) {
-    return Promise.all([getJSON("/api/health"), shared("rules", withBook)]).then(([h, r]) => {
+    // A read overtaken by a later one (the sheet opened while the first still
+    // hung) hands over the later one's answer: its own late failure must not
+    // turn the lamp red, and hide the pill, over a good newer read.
+    const read = STATE.healthRead = getJSON("/api/health").then((a) => (STATE.healthRead === read ? a : STATE.healthRead));
+    healthFollowers.forEach((f) => f());
+    return Promise.all([read, shared("rules", withBook)]).then(([h, r]) => {
       STATE.health = h;
       STATE.rules = r && r.ok ? r.json : null;
       const hj = h && h.json ? h.json : null;

@@ -23,6 +23,11 @@
  *        every aligned name in the market. A number is now the rows pressing
  *        that button leaves, over the three grade tabs.
  *   "2,064 scanned" was the length of the name list; 1,848 of them had prices.
+ *   With Multi-lens on, the list said nothing matched while the PhaseMap and
+ *        Specs files were still coming, and a file that could not be read was
+ *        counted as an empty one: a 0 for "not known". The loader now names
+ *        the lens it could not read, a number that lens could change is "5+"
+ *        or "–", and the empty list says which it is: loading, or not loaded.
  *
  * Every function is sliced out of the shipped public/js/app.js (the standing
  * rule: a re-typed copy drifts in step with the bug it should catch), and no
@@ -348,7 +353,7 @@ function deckHarness(stateOver, place) {
   const body = "const viewKey = () => `${state.market}:${state.mode}`; let _rowsToken = 0; let _rowsPainted = false;\n" +
     constSrc(APP, "deckHref") + constSrc(APP, "ROW_MIN_PX") + constSrc(APP, "firstBatch") +
     TABS + fnSrc(APP, "tabNow") + fnSrc(APP, "paintTabs") + fnSrc(APP, "filterRows") + fnSrc(APP, "buildList") +
-    fnSrc(APP, "wireCapAll") + fnSrc(APP, "renderRows") + "return { renderRows, tabNow };";
+    fnSrc(APP, "lensLost") + fnSrc(APP, "wireCapAll") + fnSrc(APP, "renderRows") + "return { renderRows, tabNow };";
   const api = new Function("state", "$", "document", "refreshAlertSyms", "sortRows", "sortDirOf", "triggeredRecently",
     "isHighConviction", "esc", "sectorSortKey", "GRADE_VAR", "isFundReit", "rowHtml", "requestAnimationFrame",
     "VivekUtil", "window", body)(
@@ -731,7 +736,7 @@ function buttonsKit(stateOver, aligned) {
     ...["WEEKEND_TZ", "SESSION_STALE", "zonedInstant", "BAR_END_OFFSET_DAYS", "_barFinal", "barFinalMs", "triggerBarForming",
       "RECENT_DAYS", "FUND_NAME_KEYWORDS", "FUND_SECTOR_HINTS", "NON_OPERATING_SECTORS", "FUND_KW_RE", "deckCounts"].map((n) => constSrc(APP, n)),
     ...["scanDateMs", "triggerState", "triggeredRecently", "convictionCells", "isHighConviction", "isFundReit",
-      "filterRows", "buildList", "renderEntryFilters", "renderDeckPills", "blankCounts", "clearViewForSwitch"].map((n) => fnSrc(APP, n)),
+      "filterRows", "buildList", "lensLost", "rowsLeft", "renderEntryFilters", "renderDeckPills", "blankCounts", "clearViewForSwitch"].map((n) => fnSrc(APP, n)),
     "return { buildList, renderEntryFilters, renderDeckPills, clearViewForSwitch };"].join("\n");
   const PM = { CONFLUENCE_UNPROVEN: "note" };
   const api = new Function("state", "$", "document", "window", "PM", "esc", "Date", "sortRows", "sortDirOf",
@@ -910,11 +915,139 @@ test("buttons: a cold market switch leaves no number of the old market on screen
 });
 
 // ---------------------------------------------------------------------------
+// The other lenses' files — coming, or not read: never "nothing matches", never 0
+// ---------------------------------------------------------------------------
+const PMS = fs.readFileSync(path.join(ROOT, "public", "js", "phasemap-shared.js"), "utf8");
+// The shipped loader over a made-up network: `files` maps a url to its body, or
+// to a status, "junk" (a 200 that is not JSON) or "dead" (cut off or timed out).
+function loader(files) {
+  const asked = [];
+  const fetchTimeout = (url) => {
+    asked.push(url);
+    assert.ok(url in files, `asked for ${url}`);
+    const a = files[url];
+    return a === "dead" ? Promise.reject(new Error("timed out"))
+      : Promise.resolve({ ok: typeof a !== "number", status: typeof a === "number" ? a : 200,
+        json: async () => { if (a === "junk" || typeof a === "number") throw new SyntaxError("not JSON"); return a; } });
+  };
+  const loadConfluence = new Function("fetchTimeout", constSrc(PMS, "PM_ACTIVE_STATES") + fnSrc(PMS, "loadPhaseMapRows") +
+    fnSrc(PMS, "loadConfluence") + "return loadConfluence;")(fetchTimeout);
+  return { asked, loadConfluence };
+}
+// AAA lines up on all three lenses, BBB on VIVEK + Specs, CCC (a short) on VIVEK + PhaseMap.
+const PM_ROWS = () => [{ ticker: "AAA", state: "SWEPT", direction: "bullish" }, { ticker: "CCC", state: "RUNNING", direction: "bearish" },
+  { ticker: "BBB", state: "INVALIDATED", direction: "bullish" }];
+const lensFiles = (over, market = "asx") => Object.assign({
+  [`data/${market}_vivek.json`]: { results: [{ symbol: "AAA", dir: "LONG" }, { symbol: "BBB", dir: "LONG" }, { symbol: "CCC", dir: "SHORT" }] },
+  [`data/phasemap/${market}/confluence.json`]: { rows: PM_ROWS() },
+  [`data/phasemap/${market}/latest.json`]: { results: PM_ROWS() },
+  [`data/${market}_spec.json`]: { results: [{ symbol: "AAA" }, { symbol: "BBB" }] } }, over);
+const joined = (c) => c.all().map((x) => `${x.ticker} ${x.side} ${x.lenses.join("+")}`);
+const UNREAD = { "a 404": 404, "a 500": 500, "not JSON": "junk", "cut off": "dead", "null": null, "a bare list": [], "no list": {},
+  "a word for a list": { rows: "x", results: "x" }, "an object for a list": { rows: {}, results: {} } };
+
+test("lens files: the loader names the lens it could not read, and still joins the others", async () => {
+  const all = await loader(lensFiles()).loadConfluence("asx");
+  assert.deepEqual([joined(all), all.missing],
+    [["AAA long VIVEK+PHASEMAP+SPECS", "BBB long VIVEK+SPECS", "CCC short VIVEK+PHASEMAP"], []]);
+  const PM = "data/phasemap/asx/";
+  for (const [how, bad] of Object.entries(UNREAD)) {
+    const read = async (over) => { const c = await loader(lensFiles(over)).loadConfluence("asx"); return [joined(c), c.missing]; };
+    assert.deepEqual(await read({ "data/asx_spec.json": bad }), [["AAA long VIVEK+PHASEMAP", "CCC short VIVEK+PHASEMAP"], ["Specs"]], how);
+    assert.deepEqual(await read({ [PM + "confluence.json"]: bad, [PM + "latest.json"]: bad }),
+      [["AAA long VIVEK+SPECS", "BBB long VIVEK+SPECS"], ["PhaseMap"]], how);
+    assert.deepEqual(await read({ [PM + "confluence.json"]: bad }), [joined(all), []], `${how}: the full PhaseMap file stands in for the slim one`);
+    assert.deepEqual(await read({ [PM + "confluence.json"]: bad, [PM + "latest.json"]: bad, "data/asx_spec.json": bad }),
+      [[], ["PhaseMap", "Specs"]], how);
+    assert.deepEqual((await read({ "data/asx_vivek.json": bad }))[1], ["VIVEK"], how);
+  }
+});
+
+test("lens files: an empty list is an answer, a hole in a list is skipped, and crypto has no Specs file to miss", async () => {
+  const none = await loader(lensFiles({ "data/phasemap/asx/confluence.json": { rows: [] }, "data/asx_spec.json": { results: [] } })).loadConfluence("asx");
+  assert.deepEqual([joined(none), none.missing], [[], []]);
+  const holes = await loader(lensFiles({ "data/phasemap/asx/confluence.json": { rows: [null, ...PM_ROWS()] },
+    "data/asx_spec.json": { results: [null, { symbol: "AAA" }] } })).loadConfluence("asx", { results: [null, { symbol: "AAA", dir: "LONG" }] });
+  assert.deepEqual([joined(holes), holes.missing], [["AAA long VIVEK+PHASEMAP+SPECS"], []]);
+  const files = lensFiles({}, "crypto");
+  delete files["data/crypto_spec.json"];            // the made-up network refuses a url it does not have
+  const ok = loader(files), c = await ok.loadConfluence("crypto", files["data/crypto_vivek.json"]);
+  assert.deepEqual([c.missing, ok.asked], [[], ["data/phasemap/crypto/confluence.json"]]);
+  const down = await loader(Object.assign(files, { "data/phasemap/crypto/confluence.json": 503, "data/phasemap/crypto/latest.json": "dead" }))
+    .loadConfluence("crypto", files["data/crypto_vivek.json"]);
+  assert.deepEqual(down.missing, ["PhaseMap"], "Specs is never named on crypto");
+});
+
+test("buttons: with a lens not read, a number it could change is a floor (5+) or a dash, never a 0", () => {
+  const rows = mixedRows(), aligned = ALIGNED();
+  const seen = new Set();
+  // some names found without the missing lens, then none at all
+  for (const [found, missing, words] of [[aligned, ["PhaseMap"], "PhaseMap"], [{}, ["PhaseMap", "Specs"], "PhaseMap and Specs"]]) {
+    const k = buttonsKit({ data: ASX_PAYLOAD(rows) }, found);
+    k.state.confl.missing = missing;
+    for (const vkConfl of [false, true]) for (const vkDir of ["LONG", "SHORT", null]) for (const types of [[], ["reclaim"]])
+      for (const vkRecent of [false, true]) for (const vkHighConv of [false, true]) for (const vkAtLevel of [false, true]) {
+        const now = { vkDir, vkEntry: new Set(types), vkRecent, vkHighConv, vkConfl, vkAtLevel };
+        Object.assign(k.state, now);
+        k.paint();
+        for (const [name, shown] of Object.entries(k.read())) {
+          const then = { ...now, ...PRESS[name] };
+          const n = (v) => rows.filter((r) => belongs(r, v, found) && !(name === "atlevel" && r.is_product)).length;
+          const got = n(then), most = n({ ...then, vkConfl: false });   // most = the rows there are to ask that lens about
+          const want = !then.vkConfl || got === most ? String(got) : got ? `${got}+` : "–";
+          assert.equal(String(shown), want, `${name} with ${JSON.stringify({ ...now, vkEntry: types })}, ${words} not read`);
+          seen.add(want.replace(/\d+/, (d) => (d === "0" ? "0" : "n")));
+        }
+        assert.equal(k.btn("SHORT").off, k.read().SHORT === "0" && vkDir !== "SHORT", "only a real 0 switches Shorts off");
+        assert.ok(k.btn("confl").title.startsWith(`Couldn't load ${words}, so names may be missing. `), k.btn("confl").title);
+      }
+  }
+  assert.deepEqual([...seen].sort(), ["0", "n", "n+", "–"], "the fixture must reach every kind of answer");
+  // every lens read (or a stand-in that does not say): plain numbers, plain title
+  for (const missing of [[], undefined]) {
+    const k = buttonsKit({ data: ASX_PAYLOAD(rows), vkConfl: true }, {});
+    k.state.confl.missing = missing;
+    k.paint();
+    assert.equal(k.read().confl, "0");
+    assert.ok(!/Couldn't/.test(k.btn("confl").title));
+  }
+});
+
+test("empty list: Multi-lens says its files are loading, or which it could not load, and only then 'no match'", () => {
+  const lens = (missing, side) => ({ of: () => (side ? { side } : null), all: () => [], missing });
+  const h = deckHarness({ vkConfl: true, confl: null });
+  const said = (confl) => { h.state.confl = confl; h.render(); return (/<h3>(.*?)<\/h3><p>(.*?)<\/p>/.exec(h.wrap.innerHTML) || []).slice(1); };
+  const loading = ["Loading the lens files…", "Multi-lens can't tell which setups line up until they are in."];
+  assert.deepEqual(said(null), loading);
+  assert.equal((h.wrap.innerHTML.match(/placeholder/g) || []).length, 1, "in the empty list's own place, nothing added");
+  assert.equal(said(lens([]))[0], "No setups match these filters", "every file read: as before");
+  assert.equal(said({ of: () => null, all: () => [] })[0], "No setups match these filters", "a stand-in that does not say is not a failure");
+  for (const [missing, words] of [[["PhaseMap"], "PhaseMap"], [["PhaseMap", "Specs"], "PhaseMap and Specs"], [["VIVEK", "PhaseMap", "Specs"], "VIVEK, PhaseMap and Specs"]]) {
+    assert.deepEqual(said(lens(missing)), [`Couldn't load ${words}`,
+      "So Multi-lens can't tell if any setup here lines up. It tries again at the next refresh, or tap ⨂ Multi-lens to see the setups without it."]);
+  }
+  // names found with one lens missing: just the names (the pill's "+" says there may be more)
+  assert.deepEqual(said(lens(["Specs"], "long")), []);
+  assert.deepEqual(symsIn(h.wrap.innerHTML), ["QNT"]);
+  assert.ok(!/Couldn't|Loading/.test(h.wrap.innerHTML));
+  // nothing here to ask the lenses about: "no match" is true whatever the files say
+  h.state.vkAtLevel = true;
+  for (const confl of [null, lens(["PhaseMap"])]) assert.equal(said(confl)[0], "No setups match these filters");
+  // a scan with no setups, or none on this side, says that first
+  h.state.vkAtLevel = false; h.state.data = { results: [] };
+  assert.equal(said(null)[0], "No setups on this scan");
+  // Multi-lens off: the list does not wait for the files
+  const off = deckHarness({ confl: null });
+  off.render();
+  assert.deepEqual(symsIn(off.wrap.innerHTML), ["QNT"]);
+});
+
+// ---------------------------------------------------------------------------
 // applyPayload — the scanned count, and another market's alignments
 // ---------------------------------------------------------------------------
 // The shipped applyPayload; every paint it calls is recorded with the
 // alignments (state.confl) it was given at that moment.
-function payloadKit(stateOver) {
+function payloadKit(stateOver, noLoader) {
   const state = Object.assign({ market: "asx", mode: "vivek", data: null, dataKey: null, staleView: false,
     confl: null, vkConfl: false }, stateOver || {});
   const els = {}, paints = [], lens = [];
@@ -926,7 +1059,7 @@ function payloadKit(stateOver) {
     "updateScanTitle", "scanStaleness", "renderFreshness", "renderFunnel", "renderEntryFilters", "renderDeckPills",
     "renderRows", "notifyTriples", "checkPriceAlerts",
     constSrc(APP, "viewKey") + fnSrc(APP, "applyPayload") + "return applyPayload;")(
-    state, $, { PM }, PM, { querySelector: () => null, getElementById: () => null }, noop, noop, noop, noop,
+    state, $, noLoader ? {} : { PM }, PM, { querySelector: () => null, getElementById: () => null }, noop, noop, noop, noop,
     () => ({ weekendNote: "" }), noop, noop, seen("filters"), seen("pills"), seen("rows"), noop, noop);
   return { state, apply, $, paints, lens };
 }
@@ -981,6 +1114,39 @@ test("a market switch: the first paint never uses the last market's alignments; 
   k.lens[3](usLens);
   await null; await null;
   assert.deepEqual(k.paints.slice(3).map((p) => p[0]).sort(), ["pills", "rows"]);
+});
+
+test("lens files: away and back shows the same payload, and the old read's late failure never replaces the new answer", async () => {
+  const k = payloadKit({ vkConfl: true });
+  const asx = HEADER(), us = HEADER();
+  const lens = (missing) => ({ all: () => [], missing });
+  const land = async (i, c) => { k.lens[i](c); await null; await null; return k.state.confl; };
+  k.apply(asx);                                                 // read 0 hangs
+  k.state.market = "nasdaq"; k.apply(us);
+  k.state.market = "asx"; k.apply(asx);                         // the cached payload again: read 2
+  assert.equal(await land(0, lens(["PhaseMap", "Specs"])), null, "read 2 is still out: loading, not failed");
+  const good = lens([]);
+  assert.strictEqual(await land(2, good), good);
+  assert.strictEqual(await land(0, lens(["PhaseMap"])), good);
+  // the refresh after a failed read asks again, and its answer stands
+  k.apply(HEADER());
+  assert.deepEqual((await land(3, lens(["Specs"]))).missing, ["Specs"]);
+  k.apply(HEADER());
+  assert.strictEqual(await land(4, good), good);
+  // a cold switch: the old market's files land while the new scan is still coming
+  k.apply(HEADER());
+  Object.assign(k.state, { market: "crypto", data: null, dataKey: null, confl: null });
+  k.paints.length = 0;
+  assert.equal(await land(5, good), null);
+  assert.deepEqual(k.paints, [], "the old market's numbers were painted under the new button");
+});
+
+test("lens files: with the loader's own script missing the deck says not loaded, never 'loading' for good", () => {
+  const k = payloadKit({ vkConfl: true }, true);
+  k.apply(HEADER());
+  assert.equal(k.lens.length, 0);
+  assert.equal(k.paints.length, 3);
+  for (const [what, confl] of k.paints) assert.deepEqual([confl.missing, confl.of("AAA"), confl.all()], [["the lens files"], null, []], what);
 });
 
 test("the Pipeline fold: the list is 'listed', the names with prices are 'scanned', and no count has two names", async () => {

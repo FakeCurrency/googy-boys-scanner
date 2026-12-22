@@ -637,6 +637,19 @@ test("R8: the lens index is filed under the market it FETCHED, not the one curre
   assert.ok(/if \(market !== state\.market \|\| idx\.market !== market\) return;/.test(APP), "runSearch paints an index of another market");
 });
 
+test("search says 'in any lens' only when every lens file was read", async () => {
+  const src = (/const runSearch = (async \(\) => \{[\s\S]*?\n    \});\n/.exec(APP) || [])[1];
+  const say = async (ok) => {
+    const out = { innerHTML: "" };
+    const run = new Function("state", "searchInput", "searchResults", "loadLensIndex", "renderRecent", "esc", `return (${src});`)(
+      { market: "asx", data: { results: [] } }, { value: "zzz" }, out, async () => ({ market: "asx", phasemap: [], specs: [], ok }), () => {}, String);
+    await run();
+    return out.innerHTML;
+  };
+  assert.match(await say(true), /No results for "zzz" in any lens</);
+  assert.match(await say(false), /No results for "zzz" on this scan\. Not every other lens file loaded/);
+});
+
 test("R8: a failed lens read is retried on the next search (it was cached for the tab's life)", async () => {
   const state = { market: "asx" };
   const calls = [];
@@ -962,6 +975,69 @@ test("B19: the lamp's first paint is neutral, not OK, and it re-polls GET-only",
   assert.ok(/visibilitychange/.test(re) && /document\.hidden/.test(re), "the re-poll runs in hidden tabs");
   assert.ok(/loadLight\(\)\.then\(paintLamp\)/.test(re), "the re-poll reads something other than the lamp's own GETs");
   assert.ok(!/heartbeat|localStorage|sessionStorage|method/.test(re));
+});
+
+// The deck's "Systems go" pill, sliced whole. `lamp` is status.js's window.VivekHealth.
+function sysPillHarness(lamp, answer) {
+  const at = APP.indexOf("let _sysPopover = null;"), end = APP.indexOf("let _sysPopClose = null;");
+  assert.ok(at > 0 && end > at, "the pill's block moved");
+  let pill = null, made = 0;
+  const asked = [];
+  const document = { querySelector: () => ({ appendChild: (el) => { pill = el; made++; } }), getElementById: () => pill,
+    createElement: () => ({ style: {}, setAttribute() {}, addEventListener() {} }) };
+  const ready = deferred();
+  const window = {};
+  const run = new Function("MEASURE", "document", "window", "vbReady", "fetchT", "toggleSysPopover",
+    APP.slice(at, end) + "return renderSystemStatus;")(false, document, window, ready.p,
+    (url) => { asked.push(url); return Promise.resolve(answer); }, () => {});
+  // the deferred scripts have run: nav.js, and status.js where the page has it
+  const loaded = () => { if (lamp) window.VivekHealth = lamp; ready.res(null); };
+  return { run, asked, loaded, made: () => made, text: () => (pill && !pill.hidden && (pill.style || {}).visibility !== "hidden" ? pill.textContent : null) };
+}
+
+test("the 'Systems go' pill shows the lamp's own health answer: no second request, and it moves with the lamp", async () => {
+  let read = deferred(), follow = null;
+  const h = sysPillHarness((f) => { follow = f; return read.p; }, null);
+  h.run();                                             // the deck runs first: status.js is deferred
+  await tick();
+  assert.deepEqual([h.asked, h.text()], [[], null]);
+  h.loaded(); await tick();
+  read.res({ ok: true, status: 200, json: { ok: true, age_h: 0.4 } }); await tick();
+  assert.equal(h.text(), "● Systems go");
+  read = deferred();
+  follow(); await tick();                              // the lamp re-reads: the pill waits for THAT answer
+  assert.equal(h.text(), "● Systems go", "the pill blinked while the lamp was reading");
+  read.res({ ok: false, status: 503, json: { ok: false, age_h: 5.1, max_h: 4 } }); await tick();
+  assert.equal(h.text(), "● Running late");
+  read = deferred(); read.res(null);                   // no answer at all
+  follow(); await tick();
+  assert.equal(h.text(), null, "an unreachable health check hides the pill, as before");
+  read = deferred(); read.res({ ok: false, status: 500, json: { ok: false } });
+  follow(); await tick();
+  assert.equal(h.text(), null, "a server error is not 'Running late'");
+  assert.deepEqual(h.asked, [], "the deck asked /api/health beside the lamp");
+});
+
+test("the 'Systems go' pill is one pill, even when the lamp reads again before the first answer is in", async () => {
+  const first = deferred(), second = deferred();
+  let read = first, follow = null;
+  const h = sysPillHarness((f) => { follow = f; return read.p; }, null);
+  h.loaded(); h.run(); await tick();                   // waiting for the first answer
+  read = second; follow(); await tick();               // the status sheet is opened: a second read
+  const good = { ok: true, status: 200, json: { ok: true, age_h: 0.4 } };
+  second.res(good); await tick();
+  first.res(good); await tick();
+  assert.deepEqual([h.made(), h.text()], [1, "● Systems go"], "the deck shows two of them");
+});
+
+test("the 'Systems go' pill asks for itself on a page whose lamp is missing or has read nothing", async () => {
+  const late = { ok: false, status: 503, json: async () => ({ ok: false, age_h: 5, max_h: 4 }) };
+  for (const lamp of [null, () => null]) {
+    const h = sysPillHarness(lamp, late);
+    h.loaded();
+    await h.run();
+    assert.deepEqual([h.asked, h.text()], [["/api/health"], "● Running late"]);
+  }
 });
 
 test("B19: the re-poll does nothing while the tab is hidden, one GET round once shown", async () => {

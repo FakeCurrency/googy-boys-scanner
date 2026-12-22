@@ -388,36 +388,44 @@ window.PM = (() => {
     if (slim && Array.isArray(slim.rows)) return { results: slim.rows };
     return grab(`data/phasemap/${market}/latest.json`);
   }
+  // `missing` (2026-12-22) names the lenses whose file could not be read: no
+  // answer, an error status, or a body with no list in it. Such a file used to
+  // count as an empty one, so "not known" read as "no names line up" (and a
+  // junk list threw, which left the deck on "…" for good). An empty list is an
+  // answer. A lens with no file for the market (crypto Specs) is not missing.
   async function loadConfluence(market, vivekData = null) {
+    const rowsOf = (d) => (d && Array.isArray(d.results) ? d.results.filter(Boolean) : null);
     const grab = (url) => fetchTimeout(url, { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : null)).catch(() => null);
     // Wave 2 (2026-07-22): the dashboard already holds the full VIVEK payload
     // it just rendered — callers can pass it in so the same file isn't
     // downloaded twice per load. Callers that pass nothing behave as before.
-    const [vivek, pm, spec] = await Promise.all([
+    const [vivek, pm, spec] = (await Promise.all([
       vivekData ? Promise.resolve(vivekData) : grab(`data/${market}_vivek.json`),
       loadPhaseMapRows(market, grab),
       // No crypto Specs file exists — the guard every reader has always used.
       market !== "crypto" ? grab(`data/${market}_spec.json`) : null,
-    ]);
+    ])).map(rowsOf);
+    const missing = [!vivek && "VIVEK", !pm && "PhaseMap", !spec && market !== "crypto" && "Specs"].filter(Boolean);
     const map = {};
     const ent = (t) => (map[t] = map[t] || { long: [], short: [] });
-    ((vivek && vivek.results) || []).forEach((r) => {
+    (vivek || []).forEach((r) => {
       const e = ent(r.symbol);
       const side = String(r.dir || "LONG").toUpperCase() === "SHORT" ? "short" : "long";
       if (!e[side].includes("VIVEK")) e[side].push("VIVEK");
     });
-    ((pm && pm.results) || []).forEach((r) => {
+    (pm || []).forEach((r) => {
       if (!PM_ACTIVE_STATES.includes(r.state)) return;
       const e = ent(r.ticker);
       const side = r.direction === "bearish" ? "short" : "long";
       if (!e[side].includes("PHASEMAP")) e[side].push("PHASEMAP");
     });
-    ((spec && spec.results) || []).forEach((r) => {
+    (spec || []).forEach((r) => {
       const e = ent(r.symbol);
       if (!e.long.includes("SPECS")) e.long.push("SPECS");
     });
     return {
+      missing,
       of(ticker) {
         const e = map[ticker];
         if (!e) return null;

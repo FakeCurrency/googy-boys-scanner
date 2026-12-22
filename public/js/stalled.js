@@ -316,8 +316,9 @@
     const ur = (typeof pos.unreal_r === "number" && isFinite(pos.unreal_r)) ? pos.unreal_r : null;
     const sym = String(pos.symbol || "?").toUpperCase();
     // The ticker opens the chart, same convention as every other surface in the
-    // app (app.js, alerts.js): chart.html?m=<market>&s=<SYM>&mode=vivek.
-    const href = `chart.html?m=${encodeURIComponent(String(pos.market || ""))}&s=${encodeURIComponent(sym)}&mode=vivek`;
+    // app (app.js, alerts.js): chart.html?m=<market>&s=<SYM>&mode=vivek. The
+    // strip is on the journal, so the chart's back arrow goes there.
+    const href = `chart.html?m=${encodeURIComponent(String(pos.market || ""))}&s=${encodeURIComponent(sym)}&mode=vivek&src=journal`;
     return `<div class="st-row st-${f.kind}" data-row="${esc(sym)}">
       <span class="st-sym"><a class="st-chart" href="${esc(href)}" title="Open the ${esc(sym)} chart"><b>${esc(sym)}</b></a>
         <em>${esc(MKT[pos.market] || String(pos.market || "").toUpperCase())}</em></span>
