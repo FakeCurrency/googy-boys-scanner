@@ -75,9 +75,8 @@ All are GET pings to googy-boys-scanner.pages.dev, Mon to Fri unless noted.
 
 ## Open decisions that are Viv's (mention only if one got worse, or he asks)
 
-- **The kill switch's real cadence.** About 5 runs a day instead of 48. A cron-job.org trigger would fix it.
 - **PhaseMap landing hours late, at any hour.** It could be moved to cron-job.org (it needs a small endpoint change).
-- **No alert channel.** Telegram and email are empty, so guard, watchdog, stall and review alerts reach nobody. The check-in is the delivery.
+- **No alert channel is switched on.** A fired kill switch, a loss-guard halt and every other CRITICAL watchdog finding is a red run, so GitHub emails him. A phone push (ntfy) is built and waits for his NTFY_TOPIC secret (OPERATIONS.md, owner step 1). Stall and review alerts still reach nobody; the check-in is their delivery.
 - **Forward-return stamps.** The old worry about pre-5 Oct ASX stamps is closed: it does not reproduce (0 of 10,777 checkable stamps differ). Still open: 67 later stamps that read the 13 Oct bar differ. Pruning old weekend and wrong-token rows is his call.
 - **Refusing "proxied" A+ setups.** Their 200-SMA used fewer than 200 bars.
 - **Pending setup.** The data provider (EODHD or Norgate), Cloudflare Access on /api/close and /api/scan, and deleting the orphaned secrets.
