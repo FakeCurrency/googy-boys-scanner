@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-22T12:59:15+00:00",
+  "generated_at": "2026-12-22T22:28:07+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-21",
@@ -49,8 +49,8 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 175,
-    "screened": 143,
+    "downloaded": 177,
+    "screened": 145,
     "skipped": {
       "short history": 26,
       "stale frame": 6
@@ -68,13 +68,13 @@
       "raw_last": "2026-12-22",
       "expected_completed": "2026-12-21",
       "lagging": 0,
-      "screened": 169,
+      "screened": 171,
       "completed_dist": {
-        "2026-12-21": 169,
+        "2026-12-21": 171,
         "2026-12-13": 6
       },
       "raw_dist": {
-        "2026-12-22": 169,
+        "2026-12-22": 171,
         "2026-12-13": 6
       },
       "rows_lagging": 0
@@ -82,9 +82,9 @@
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 110,
-        "yahoo": 38,
-        "coinbase": 21
+        "binance_vision": 112,
+        "yahoo": 37,
+        "coinbase": 22
       },
       "dead": {
         "binance": "HTTP 451",
@@ -110,9 +110,7 @@
         "CC",
         "COCO",
         "CRCLX",
-        "CRX",
         "DGAI",
-        "EDGE",
         "FLASH",
         "GOMINING",
         "GT",
@@ -142,7 +140,6 @@
         "PI",
         "PIEVERSE",
         "Q",
-        "QQQX",
         "QRL",
         "RAIN",
         "RLB",
@@ -151,15 +148,14 @@
         "SN51",
         "SOON",
         "SOSO",
-        "SPCXX"
+        "SPCXX",
+        "SPYX",
+        "UB",
+        "ULTIMA"
       ],
-      "yahoo_fallback": 38,
+      "yahoo_fallback": 37,
       "identity_rejected": {
         "BR": [
-          "yahoo"
-        ],
-        "EDGE": [
-          "coinbase",
           "yahoo"
         ],
         "M": [
@@ -197,7 +193,6 @@
       "refused": [
         "BR-USD",
         "BTT-USD",
-        "EDGE-USD",
         "HTX-USD",
         "LIT-USD",
         "M-USD",
@@ -208,18 +203,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 169,
+      "fresh": 171,
       "reused": 6,
-      "merged": 175,
+      "merged": 177,
       "universe": 201,
       "stale_dropped": 0,
-      "refused": 3
+      "refused": 2
     },
     "mcap": {
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 120.7
+    "elapsed_s": 129.5
   },
   "results": [],
   "errors": []
