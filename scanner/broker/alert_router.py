@@ -65,11 +65,11 @@ def update_state(mutate) -> dict:
     until the scalp risk stack was removed, 2026-09-17), each of which loaded
     the whole document, mutated its corner and wrote it all back, so an
     interleaving silently reverted the other's change. The one writer left
-    keeps the discipline: this module writes `last_sent` and `acknowledged`.
+    keeps the discipline: this module writes `last_sent`.
 
     Re-reading *inside* this function shrinks the window to the mutate-plus-
-    write, so an interleaving costs at most one repeated alert rather than a
-    lost acknowledgment. `mutate` must be cheap and must not perform IO.
+    write, so an interleaving costs at most one repeated alert. `mutate` must
+    be cheap and must not perform IO.
 
     Returns the written state so callers can log what landed.
     """
@@ -119,11 +119,6 @@ def should_send(event_type: str, commit: bool = True) -> bool:
     state = _load_state()
     now   = dt.datetime.now(dt.timezone.utc)
 
-    # Check acknowledgment — user has seen and dismissed this alert class
-    if _is_acknowledged(event_type, state):
-        log.debug("alert acknowledged (suppressed)  event=%s", event_type)
-        return False
-
     if limit_s > 0:
         last_raw = state.get("last_sent", {}).get(event_type)
         if last_raw:
@@ -159,76 +154,33 @@ def mark_sent(event_type: str, when: dt.datetime | None = None) -> None:
     )
 
 
-# ── acknowledgment ────────────────────────────────────────────────────────────
-
-def acknowledge(event_type: str, duration_h: float = 24.0) -> None:
-    """Suppress an alert type for duration_h hours (user acknowledgment).
-
-    Example: acknowledge("anomaly", 4.0) stops suspect-price alerts for 4
-    hours after the user has reviewed the issue.
-
-    The acknowledgment is stored in journal/alert_state.json under the
-    "acknowledged" key so it persists across GitHub Actions runs.
-    """
-    ack_until = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=duration_h)
-    update_state(
-        lambda st: st.setdefault("acknowledged", {}).__setitem__(
-            event_type, ack_until.isoformat(timespec="seconds")
-        )
-    )
-    log.info(
-        "alert acknowledged  event=%s  until=%s",
-        event_type, ack_until.isoformat(timespec="seconds"),
-    )
-
-
-def _is_acknowledged(event_type: str, state: dict) -> bool:
-    """Return True if event_type is within its acknowledgment window."""
-    ack_until_raw = state.get("acknowledged", {}).get(event_type)
-    if not ack_until_raw:
-        return False
-    try:
-        ack_until = dt.datetime.fromisoformat(ack_until_raw)
-        return dt.datetime.now(dt.timezone.utc) < ack_until
-    except Exception:
-        return False
-
-
 # ── main entry point ──────────────────────────────────────────────────────────
 
-def smart_send(event_type: str, title: str, details: str = "") -> None:
+def smart_send(event_type: str, title: str, details: str = "") -> bool:
     """Route an alert using severity + rate-limit rules.
 
-    INFO  severity → suppressed (logged at DEBUG only)
+    A severity with no channel (INFO, and NOTICE today) → logged at DEBUG only
     WARNING/CRITICAL → routed to the configured channels (if not rate-limited)
 
     Falls back gracefully if alert_dispatch channels are not configured.
+    Returns True only when a channel accepted the message.
     """
     channels = get_channels(event_type)
     if not channels:
         log.debug(
-            "alert suppressed (INFO tier)  event=%s  title=%s", event_type, title
+            "alert suppressed (no channel for its tier)  event=%s  title=%s",
+            event_type, title
         )
-        return
+        return False
 
     # DRY check — the window is only spent once something accepts the message.
     if not should_send(event_type, commit=False):
-        return
+        return False
 
     # Delegate actual delivery to the low-level dispatcher
-    from .alert_dispatch import _telegram, _email, _EMOJI
+    from .alert_dispatch import deliver
 
-    emoji   = _EMOJI.get(event_type, "ℹ️")
-    message = f"{emoji} [Vivek 5.0] {title}"
-    if details:
-        message += f"\n{details}"
-
-    fired: list[str] = []
-    if "telegram" in channels and _telegram(message):
-        fired.append("telegram")
-    if "email" in channels and _email(f"Vivek 5.0 — {title}", message):
-        fired.append("email")
-
+    fired    = deliver(event_type, title, details, channels)
     severity = get_severity(event_type)
     if fired:
         mark_sent(event_type)
@@ -251,3 +203,4 @@ def smart_send(event_type: str, title: str, details: str = "") -> None:
             "2026-08-27 Discord removal)",
             event_type, severity, ",".join(channels),
         )
+    return bool(fired)

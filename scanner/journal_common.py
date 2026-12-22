@@ -32,11 +32,9 @@ def session_day(ts: str | None = None) -> str:
     midnight Sydney time, which never bisects an ASX or crypto session. An
     unparseable timestamp falls back to now rather than raising.
 
-    Moved here from scalp_journal.py (2026-10-14, REFINE200 #91) so the kill
-    switch, which still keys check_and_kill's journal shape by this day, no
-    longer imports the retired scalp journal to get it. scalp_journal
-    re-exports it as `_session_day` for its legacy callers; behaviour is
-    byte-for-byte the old function's.
+    Moved here from scalp_journal.py (2026-10-14, REFINE200 #91), which
+    re-exports it as `_session_day` and is its only user now that the kill
+    switch measures the bot book's own session window.
     """
     from zoneinfo import ZoneInfo
 

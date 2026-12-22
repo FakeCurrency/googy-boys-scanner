@@ -1,44 +1,32 @@
-"""VIVEK-native paper-trade journal — realistic intraday forward test.
+"""Paper-trade primitives: the fill, the mark and the one close writer.
 
-This measures the trigger-based system the way it would actually be traded:
+The bot book (broker/vivek_run.py) opens, marks and closes every position with
+these, and the backtest and the parity replay price their trades with the same
+fill and cost model:
 
-  * Trades are only OPENED during the live (delayed) market session — ASX
-    10:00–16:00 AEST shifted +15 min for the ~15-min feed delay, etc.
-  * Entry is the DELAYED INTRADAY PRICE at the moment the setup is taken during
-    the session — not the historical trigger-bar close. The structural stop and
-    TP1/TP2/TP3 come from the same per-timeframe plan the row/chart/bot use.
-  * Every market-hours scan then marks each open trade to the observed intraday
-    price: it books a scale-out when price reaches a TP, moves the SL by the 5.0
-    rules (BE at TP1, locked structure at TP2, never adverse), and closes at the
-    observed price when the stop is hit. MAE/MFE and realized R are recorded.
+  * market_open: is the market in session, on the delayed feed's clock.
+  * _snapshot: the fill is the DELAYED INTRADAY PRICE at the moment the setup is
+    taken, not the trigger bar's close. The stop and TP1/TP2/TP3 come from the
+    row's own per-timeframe plan (row["plans"][tf]); no level is recomputed.
+  * _mark: marks an open trade to the observed intraday price: books a scale-out
+    when price reaches a TP, moves the SL by the 5.0 rules (BE at TP1, locked
+    structure at TP2, never adverse), and closes at the observed price when the
+    stop is hit. MAE/MFE and realized R are recorded.
+  * _close_remaining: the one writer of a close.
 
 So entries and exits both use the delayed intraday prices a manual trader would
 actually see and act on — there is no look-ahead into a daily bar's full range.
 
-Single source of truth: it consumes the SAME per-timeframe plans the row, chart
-and bot use (row["plans"][tf]) — it never recomputes a level.
+Nothing here keeps a file or any state. The journal of every armed A+/A that
+this module was written for was retired on 2026-07-09 (owner); the bot book is
+the only track record.
 """
 
 import datetime as dt
-import json
-import logging
-import pathlib
-from zoneinfo import ZoneInfo
 
 from . import config
-from .broker.vivek_bot import manage_position, _is_fund_or_reit
-from .journal_common import atomic_write
+from .broker.vivek_bot import manage_position
 from .time_stop import no_session, time_stop_due  # noqa: F401  (time_stop_due re-exported; the one definition, stdlib-only)
-
-log = logging.getLogger(__name__)
-
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-JOURNAL_FILE = ROOT / "journal" / "vivek_journal.json"
-PUBLIC_FILE = ROOT / "public" / "data" / "vivek_journal.json"
-
-JOURNAL_VERSION = 2                 # v2 = intraday entry/exit pricing + market-hours gate
-TIMEFRAMES = ("1D", "1W")          # 4H is browser-only (no server-side intraday)
-MAX_CLOSED = 4000
 
 
 # ── execution-cost model (fees + slippage) ───────────────────────────────────
@@ -117,57 +105,6 @@ def _apply_costs(trade: dict, costs: tuple[float, float] | None) -> None:
     trade["realized_r"] = round(trade["gross_r"] - trade["cost_r"], 4)
 
 
-def _load() -> dict:
-    if JOURNAL_FILE.exists():
-        try:
-            j = json.loads(JOURNAL_FILE.read_text(encoding="utf-8"))
-            j.setdefault("open", [])
-            j.setdefault("closed", [])
-            return j
-        except Exception as e:
-            # A corrupt/half-written file must never crash the run or be silently
-            # overwritten — park it for inspection and start from a clean book.
-            #
-            # BUT IT MUST NOT BE SILENT EITHER (2026-07-28). Parking + a WARNING
-            # log line is a complete recovery on paper and a complete
-            # disappearance in practice: the run goes green, the file it starts
-            # from is empty, and the only notice is one line inside a finished
-            # Actions run nobody opens because nothing looked wrong. Compare
-            # vivek_run.py, which hits the same condition and fails LOUD. The
-            # two paths reading corrupted state should not disagree about
-            # whether that is worth telling somebody. `scan_error` is CRITICAL,
-            # rate limit 0.
-            bad = JOURNAL_FILE.with_suffix(".corrupt.json")
-            try:
-                JOURNAL_FILE.replace(bad)
-                log.error("vivek journal CORRUPT - parked at %s, starting fresh "
-                          "from an EMPTY book (%s)", bad.name, e)
-            except Exception as move_err:
-                log.error("vivek journal CORRUPT and could not be parked (%s) - "
-                          "starting fresh from an EMPTY book (%s)", move_err, e)
-            try:
-                from scanner.broker.alert_router import smart_send as _smart
-                _smart("scan_error",
-                       "VIVEK journal file was corrupt — starting from empty",
-                       f"{JOURNAL_FILE.name} would not parse ({e}). Parked as "
-                       f"{bad.name}; this run began from an EMPTY book, so any "
-                       f"state it held is not in play until the file is restored.")
-            except Exception as alert_err:
-                log.warning("could not send journal-corrupt alert: %s", alert_err)
-    return {"version": JOURNAL_VERSION, "open": [], "closed": []}
-
-
-def _save(j: dict) -> None:
-    j["version"] = JOURNAL_VERSION
-    j["updated_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    if len(j["closed"]) > MAX_CLOSED:
-        j["closed"] = j["closed"][-MAX_CLOSED:]
-    j["expectancy"] = expectancy(j["closed"])
-    payload = json.dumps(j, indent=2)
-    atomic_write(JOURNAL_FILE, payload)
-    atomic_write(PUBLIC_FILE, payload)
-
-
 def _trade_id(symbol: str, direction: str, tf: str, entry_day: str) -> str:
     return f"{symbol}:{direction}:{tf}:{entry_day}"
 
@@ -233,8 +170,8 @@ def _excursion(trade: dict, price: float) -> None:
 #: dropped when a row closes (REFINE200 #24): left behind they froze at the
 #: last pre-close run on every closed row (all 111 at the time), a second,
 #: contradictory P&L beside realized_r. Nothing reads them off a closed row --
-#: every reader (journal.js, app.js, recs.js, stalled.js, the tide script,
-#: data.held_price_kwargs) walks the OPEN list.
+#: every reader (journal.js, app.js, stalled.js, the evidence scripts) walks
+#: the OPEN list.
 #: `day_marks` is deliberately NOT here: the loss guard's closed leg
 #: (vivek_guard.ref_price(..., closed=True), REFINE200 #14) measures the
 #: closing day from the mark the trade carried INTO it. Dropping it at close
@@ -381,49 +318,6 @@ def _mark(trade: dict, price: float, day: str, costs: tuple[float, float] | None
         _apply_costs(trade, costs)
 
 
-def _stats(trades: list[dict]) -> dict:
-    n = len(trades)
-    if not n:
-        return {"n": 0, "win_rate": 0.0, "expectancy_r": 0.0, "total_r": 0.0,
-                "avg_win_r": 0.0, "avg_loss_r": 0.0, "avg_hold_days": 0.0,
-                "avg_mae_r": 0.0, "avg_mfe_r": 0.0,
-                "gross_expectancy_r": 0.0, "avg_cost_r": 0.0}
-    rs = [t.get("realized_r", 0.0) for t in trades]
-    wins = [r for r in rs if r > 0]
-    losses = [r for r in rs if r <= 0]
-    holds = [t["hold_days"] for t in trades if t.get("hold_days") is not None]
-    maes = [t["mae_r"] for t in trades if t.get("mae_r") is not None]
-    mfes = [t["mfe_r"] for t in trades if t.get("mfe_r") is not None]
-    # Net (realized_r) is the headline; gross/cost expose the execution-cost drag.
-    gross = [t.get("gross_r", t.get("realized_r", 0.0)) for t in trades]
-    cost = [t.get("cost_r", 0.0) for t in trades]
-    return {
-        "n": n,
-        "win_rate": round(100 * len(wins) / n, 1),
-        "expectancy_r": round(sum(rs) / n, 3),
-        "total_r": round(sum(rs), 2),
-        "avg_win_r": round(sum(wins) / len(wins), 3) if wins else 0.0,
-        "avg_loss_r": round(sum(losses) / len(losses), 3) if losses else 0.0,
-        "avg_hold_days": round(sum(holds) / len(holds), 1) if holds else 0.0,
-        "avg_mae_r": round(sum(maes) / len(maes), 3) if maes else 0.0,
-        "avg_mfe_r": round(sum(mfes) / len(mfes), 3) if mfes else 0.0,
-        "gross_expectancy_r": round(sum(gross) / n, 3),
-        "avg_cost_r": round(sum(cost) / n, 3),
-    }
-
-
-def expectancy(closed: list[dict]) -> dict:
-    """Expectancy overall and split by grade, entry_type and timeframe."""
-    def split(key, values):
-        return {v: _stats([t for t in closed if t.get(key) == v]) for v in values}
-    return {
-        "overall": _stats(closed),
-        "by_grade": split("grade", ["A+", "A"]),
-        "by_entry_type": split("entry_type", config.VIVEK_TRIGGER_PRIORITY),
-        "by_timeframe": split("timeframe", ["1D", "1W", "4H"]),
-    }
-
-
 def _current_price(frames: dict, yf_ticker: str | None):
     df = frames.get(yf_ticker) if yf_ticker else None
     if df is None or len(df) == 0:
@@ -432,78 +326,3 @@ def _current_price(frames: dict, yf_ticker: str | None):
         return float(df["Close"].iloc[-1])
     except Exception:
         return None
-
-
-def update(market: str, results: list[dict], frames: dict, universe: list[dict],
-           now: dt.datetime | None = None) -> dict:
-    """Open newly-armed A/A+ setups at the current intraday price (market hours
-    only), mark this market's open trades to the observed price, and save.
-
-    `frames` is the deep daily history keyed by yfinance ticker — its last bar's
-    close is the latest (delayed) price during the session. `now` is injectable
-    for testing; it defaults to the market's local wall clock.
-    """
-    mkt = config.MARKETS[market]
-    if now is None:
-        now = dt.datetime.now(ZoneInfo(mkt.timezone))
-    day = now.strftime("%Y-%m-%d")
-    is_open = market_open(market, now)
-    costs = costs_for(market)                         # fees + slippage R-drag (None = off)
-
-    j = _load()
-    known = {t["id"] for t in j["open"]} | {t["id"] for t in j["closed"]}
-    open_keys = {(t["symbol"], t["direction"], t["timeframe"])
-                 for t in j["open"] if t.get("market") == market}
-    yf_map = {u["symbol"]: u["yf"] for u in universe}
-
-    # 1) open new ARMED A/A+ setups at the current intraday price (session only).
-    added = 0
-    if is_open:
-        for row in results:
-            if row.get("grade") not in ("A+", "A"):
-                continue
-            # Keep the forward-test to the same tradeable universe as the bot —
-            # don't let REIT/ETF/fund reactions pad the signal's expectancy.
-            if config.VIVEK_BOT_EXCLUDE_FUNDS and _is_fund_or_reit(row):
-                continue
-            price = _current_price(frames, yf_map.get(row["symbol"]))
-            if price is None:
-                continue
-            direction = "short" if str(row.get("dir", "LONG")).upper() == "SHORT" else "long"
-            plans = row.get("plans") or {}
-            for tf in TIMEFRAMES:
-                plan = plans.get(tf)
-                if not plan or not plan.get("armed"):
-                    continue
-                tid = _trade_id(row["symbol"], direction, tf, day)
-                if tid in known or (row["symbol"], direction, tf) in open_keys:
-                    continue
-                snap = _snapshot(row, tf, plan, market, price, day)
-                if snap is None:                       # don't chase / bad risk
-                    continue
-                j["open"].append(snap)
-                known.add(tid)
-                open_keys.add((row["symbol"], direction, tf))
-                added += 1
-
-    # 2) mark this market's open trades to the observed price (session only).
-    still_open, closed_now = [], 0
-    for t in j["open"]:
-        if t.get("market") != market:
-            still_open.append(t)
-            continue
-        price = _current_price(frames, yf_map.get(t["symbol"]))
-        if is_open and price is not None:
-            _mark(t, price, day, costs)
-        if t["status"] == "closed":
-            j["closed"].append(t)
-            closed_now += 1
-        else:
-            still_open.append(t)
-    j["open"] = still_open
-
-    _save(j)
-    log.info("vivek journal [%s]: %s | +%d new, %d closed this run (%d open, %d closed total)",
-             market, "OPEN" if is_open else "closed-session",
-             added, closed_now, len(j["open"]), len(j["closed"]))
-    return j

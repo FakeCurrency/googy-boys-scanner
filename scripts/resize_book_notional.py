@@ -552,10 +552,8 @@ def restamp(book: dict, market: str) -> tuple[str, bool]:
     Returns (day, guard_restamped). The day is the one the stored guard already
     describes (then the summary's `updated_day`, then the market's local today
     -- close_bot_position's rule), so the restamp restates the SAME session
-    window at the new size rather than opening a new one: a guard re-dated to a
-    day no run has stamped a `day_marks` reference for yet would charge the
-    oldest stored mark to it and publish several sessions of P&L as one. Priced
-    off `last_mark`; `notified` is carried forward by _restamp itself.
+    window at the new size rather than opening a new one. Priced off
+    `last_mark`; `notified` is carried forward by _restamp itself.
 
     `guard_restamped` is False when _restamp swallowed a vivek_guard.check
     failure (it logs a warning and returns without touching the guard). The

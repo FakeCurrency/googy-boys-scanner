@@ -25,7 +25,7 @@ old winners could take a genuinely catastrophic day and still not breach. Both
 directions are the same bug: the number was not a day's P&L.
 
 The fix is a REFERENCE PRICE per window. Every position now records the mark it
-started each session at (`day_marks`, stamped by `vivek_run._stamp_day_ref` from
+started each session at (`day_marks`, stamped by `mark_sanity._stamp_day_ref` from
 the PREVIOUS run's `last_mark`, so an overnight gap is charged to the day it
 gapped into, not to the day before it). P&L for a window is then measured from
 that reference rather than from entry:
@@ -68,8 +68,9 @@ def _unreal_r(pos: dict, price: float) -> float:
     """WHOLE-LIFE unrealised R of an open position at `price` (0 on bad input).
 
     This is the number stamped on the book for display (`unreal_r`/`unreal_usd`)
-    and read by the kill switch — "how is this position doing", measured from
-    entry. The loss guard does NOT use it any more; see `_window_r`.
+    and behind the published `open_total_usd` — "how is this position doing",
+    measured from entry. Neither the loss guard nor the kill switch decides on
+    it any more; see `_window_r`.
 
     Scaled by the REMAINING open fraction (2026-07-20, review C6): once a
     position has booked partial profits (`booked_pct` > 0) only the un-booked

@@ -10,9 +10,8 @@ alert_router.smart_send). The scalp-era daily_loss / order_failed types went
 The Discord sender was REMOVED 2026-08-27 (owner ruling: "get rid of the
 discord aspect, I will work on implementing something new in the future").
 This module is where the replacement channel plugs in: add a `_<channel>`
-sender beside `_telegram`/`_email`, wire it into `send()` below and into
-`alert_router.smart_send`, and add the channel name to
-config.ALERT_CHANNELS' tiers.
+sender beside `_telegram`/`_email`, wire it into `deliver()` below and into
+`watchdog._dispatch`, and add the channel name to config.ALERT_CHANNELS' tiers.
 
 Environment vars (all optional; unused channels are silently skipped):
   TELEGRAM_BOT_TOKEN     Bot API token from @BotFather
@@ -91,13 +90,14 @@ def _email(subject: str, body: str) -> bool:
     to   = _cred("GBS_ALERT_TO")
     if not (host and user and pwd and to):
         return False
-    port = int(os.environ.get("GBS_SMTP_PORT", "587"))
     msg  = MIMEText(body, "plain")
     msg["Subject"] = subject
-    msg["From"]    = os.environ.get("GBS_ALERT_FROM", user)
+    # `or`: a workflow exports a secret nobody has set as "", never as missing.
+    msg["From"]    = _cred("GBS_ALERT_FROM") or user
     msg["To"]      = to
     try:
-        with smtplib.SMTP(host, port) as s:
+        port = int(_cred("GBS_SMTP_PORT") or 587)
+        with smtplib.SMTP(host, port, timeout=10) as s:
             s.starttls()
             s.login(user, pwd)
             s.sendmail(msg["From"], [to], msg.as_string())
@@ -107,6 +107,23 @@ def _email(subject: str, body: str) -> bool:
         return False
 
 
+def deliver(event_type: str, title: str, details: str = "",
+            channels=("telegram", "email")) -> list[str]:
+    """Compose the message and send it down `channels`. Returns the ones that
+    accepted it, so an empty list means nobody was told."""
+    emoji   = _EMOJI.get(event_type, "ℹ️")
+    message = f"{emoji} [Vivek 5.0] {title}"
+    if details:
+        message += f"\n{details}"
+
+    sent: list[str] = []
+    if "telegram" in channels and _telegram(message):
+        sent.append("telegram")
+    if "email" in channels and _email(f"Vivek 5.0 — {title}", message):
+        sent.append("email")
+    return sent
+
+
 def send(event_type: str, title: str, details: str = "") -> None:
     """Fire all configured alert channels for an event.
 
@@ -114,17 +131,7 @@ def send(event_type: str, title: str, details: str = "") -> None:
     title:      short one-line description
     details:    optional extra context (multi-line OK)
     """
-    emoji   = _EMOJI.get(event_type, "ℹ️")
-    message = f"{emoji} [Vivek 5.0] {title}"
-    if details:
-        message += f"\n{details}"
-
-    channels: list[str] = []
-    if _telegram(message):
-        channels.append("telegram")
-    if _email(f"Vivek 5.0 — {title}", message):
-        channels.append("email")
-
+    channels = deliver(event_type, title, details)
     if channels:
         log.info("alert sent via %s  event=%s", ",".join(channels), event_type)
     else:

@@ -169,6 +169,10 @@ When it fires:
 3. The paper book is NOT modified; the runner's own guard halts new entries for
    that market's session.
 
+If the bot book cannot be read, nothing is checked: the run page says so with an
+`::error::` line and a `scan_error` alert goes out. The run stays green. See
+Runbook 2.
+
 ---
 
 ## Watchdog alerts
@@ -313,6 +317,7 @@ No run has SAVED the track record recently.
 
 ### Runbook 2 — Book corrupt or missing
 The runner ABORTS on an unreadable book (BookCorruptError) and touches nothing.
+The alert and the log name the file.
 1. `python -m scanner.broker.vivek_run --verify` — read-only; lists exactly
    what is wrong: an unparseable file, cross-market strays, duplicate opens, a
    stale combined view; an open row's money (entry / risk / units / notional

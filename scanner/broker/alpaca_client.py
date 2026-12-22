@@ -1,4 +1,4 @@
-"""Thin REST wrapper around the Alpaca API v2.
+"""Thin REST wrapper around the Alpaca API v2: the kill switch's flatten path.
 
 Auth via env vars — both must be set:
   ALPACA_API_KEY     Alpaca key ID
@@ -29,18 +29,6 @@ def _headers() -> dict:
     }
 
 
-def get(path: str, params: dict | None = None) -> dict | list:
-    r = requests.get(f"{_base()}{path}", headers=_headers(), params=params, timeout=15)
-    r.raise_for_status()
-    return r.json()
-
-
-def post(path: str, body: dict) -> dict:
-    r = requests.post(f"{_base()}{path}", headers=_headers(), json=body, timeout=15)
-    r.raise_for_status()
-    return r.json()
-
-
 def delete(path: str, params: dict | None = None) -> dict | list:
     r = requests.delete(f"{_base()}{path}", headers=_headers(), params=params, timeout=15)
     if r.status_code in (200, 207):
@@ -50,14 +38,6 @@ def delete(path: str, params: dict | None = None) -> dict | list:
 
 
 # ── convenience wrappers ──────────────────────────────────────────────────────
-
-def account() -> dict:
-    return get("/account")
-
-
-def positions() -> list:
-    return get("/positions")
-
 
 def cancel_all_orders() -> list:
     return delete("/orders")

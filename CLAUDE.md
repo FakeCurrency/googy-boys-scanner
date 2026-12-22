@@ -158,7 +158,8 @@ scanner/            config.py (ALL constants) · vivek.py · scan.py · run.py (
                     (trade primitives + the one close writer) · spec*.py · ignition/ · momentum/
                     watchdog.py · sectorcache.py · marketcaps.py · history_archive.py
 scanner/broker/     vivek_bot.py (decisions, RINGFENCED) · vivek_run.py (the paper book) ·
-                    vivek_guard.py · kill_switch.py (+ bybit/alpaca flatten) · alert_router/dispatch
+                    mark_sanity.py (which prices the book accepts, splits) · vivek_guard.py ·
+                    kill_switch.py (+ bybit/alpaca flatten) · alert_router/dispatch
 phasemap/           PhaseMap package (engine/narrate/output/backtest/tests)
 public/             the site; public/data/ = published JSON
 functions/api/      scan, close, heartbeat, health, morning_plays, price/quote
@@ -435,7 +436,9 @@ market-local day via `vivek_guard.session_pnl` (live quote, else `last_mark`);
 it does NOT value unpriced rows at the stop; limit 0 = off. A breach flattens
 only the broker holding that market (`VIVEK_KILL_SWITCH_BROKERS`; asx is
 paper-only; a missing market falls back to Bybit-then-Alpaca with a WARNING).
-No keys are set, so it alerts and logs; it never edits the book.
+No keys are set, so it alerts and logs; it never edits the book. If the book
+cannot be read it says nothing was checked (an `::error::` line, the run stays
+green), never OK.
 
 **Review flags.** `review_flags()` runs in `plan_trade` AFTER every rule said
 take and only adds a key — **a flag is not a gate**
@@ -695,8 +698,10 @@ counted exclusions).
   needs a literal emitter (`tests/test_alert_blackout.py`). **No channel is
   configured**, so `smart_send` logs "NOBODY WAS TOLD"; the alarms are GitHub's
   red-run emails and run-page annotations. A new channel = a sender in
-  `alert_dispatch`, wired in `smart_send`/`watchdog._dispatch`, named in
-  `ALERT_CHANNELS`, proven with `test_alerts.yml`.
+  `alert_dispatch`, wired in `alert_dispatch.deliver`/`watchdog._dispatch`,
+  named in `ALERT_CHANNELS`, proven with `test_alerts.yml`. `smart_send`
+  returns whether a channel accepted the message, and the loss guard stamps
+  `notified` only then, so an unheard breach is tried again on the next scan.
 - **Every credential goes through `config.clean_secret`** (ends stripped of
   BOM/zero-width chars; `_secrets.js cleanSecret()` is the Functions twin).
   Discord 403s Python's default User-Agent: use a named UA.
@@ -1063,10 +1068,14 @@ next-cycle candidates H1–H4). No trade rule, grade, gate or book row moved.
   `evidence_by_market` (replay under the bot's own entry rule · live rules
   closes · A+ longs vs the index). `scanner/time_stop.py` `time_stop_due` is
   the ONE definition of the time-stop day that repo code imports (stdlib-only:
-  the digest imports it; `vivek_journal` re-exports it; journal.js
-  `timeStopOf` is the browser's; the check-in script, which imports nothing
-  from the repo, holds a copy pinned to it by `tests/test_vivek5_checkin.py`). `vivek_bot.decide()`'s skip records carry the symbol
-  (MECHANICAL, flagged).
+  the digest and the decision pack import the file; `vivek_journal` re-exports
+  it; journal.js `timeStopOf` is the browser's; the check-in script, which
+  imports nothing from the repo, holds a copy pinned to it by
+  `tests/test_vivek5_checkin.py`); `next_slot_day` is the same day for the
+  "next slots" lines (`capacity.time_stops_due`, the digest's "Bot book full"
+  line), moved on to today, or the market's next session day, while a row
+  past its day is still open. `vivek_bot.decide()`'s skip records carry the
+  symbol (MECHANICAL, flagged).
 - **Site:** deck — the Bot-cell tag carries the bot's own "not taken"
   reason (`NOT_TAKEN`, inside the tag, never a new chip) and the book fold the
   next slot day; journal — slots-free line, GICS sector-load fold, day-14

@@ -395,15 +395,37 @@ def test_bot_rules_publishes_the_closure_table_as_it_stands():
 
 
 def test_the_capacity_line_counts_a_time_stop_on_its_first_session(tmp_path, monkeypatch):
-    """bot_rules.json capacity.time_stops_due is time_stop_due's day, so a row
-    whose day 29 is Christmas Day is listed under Monday 28 Dec, the day the
-    engine will act -- the deck and the digest print that list."""
+    """bot_rules.json capacity.time_stops_due is time_stop_due's day (read
+    through next_slot_day, which only moves a day that has already gone by),
+    so a row whose day 29 is Christmas Day is listed under Monday 28 Dec, the
+    day the engine will act -- the deck and the digest print that list."""
     monkeypatch.setattr(vr, "BOOK_DIR", tmp_path)
     pos = _open_position("OLDROW", "nasdaq")
     pos["entry_date"] = "2026-11-26"
     _write_market_book(tmp_path, "nasdaq", open_=[pos])
     cap = scanner_run._capacity(today=dt.date(2026, 12, 22))
     assert cap["time_stops_due"] == [["2026-12-28", 1]]
+
+
+def test_a_time_stop_missed_before_a_closure_waits_for_the_next_session(tmp_path, monkeypatch):
+    """A row past its day and still open (no scan ran that day, or it had no
+    price) is listed on the next day the engine can close it
+    (time_stop.next_slot_day). Asked on Christmas Day or the weekend after it,
+    that is Monday 28 Dec on NASDAQ and Tuesday 29 Dec on the ASX, where
+    Boxing Day is observed on the Monday -- never the shut day itself."""
+    late = {"entry_date": "2026-11-25"}                 # day 29 is Thu 24 Dec, a session
+    for today in (dt.date(2026, 12, 25), dt.date(2026, 12, 26), dt.date(2026, 12, 27)):
+        assert time_stop.next_slot_day(dict(late, market="nasdaq"), 28, today) == dt.date(2026, 12, 28)
+        assert time_stop.next_slot_day(dict(late, market="asx"), 28, today) == dt.date(2026, 12, 29)
+        assert time_stop.next_slot_day(dict(late, market="crypto"), 28, today) == today
+    # a day still ahead is never moved
+    assert time_stop.next_slot_day(dict(late, market="asx"), 28, dt.date(2026, 12, 22)) == dt.date(2026, 12, 24)
+    # and the capacity line, which the deck and the digest print, names the same day
+    monkeypatch.setattr(vr, "BOOK_DIR", tmp_path)
+    pos = _open_position("LATEROW", "asx")
+    pos["entry_date"] = "2026-11-25"
+    _write_market_book(tmp_path, "asx", open_=[pos])
+    assert scanner_run._capacity(today=dt.date(2026, 12, 25))["time_stops_due"] == [["2026-12-29", 1]]
 
 
 # -- the table must not lapse quietly ----------------------------------------------------

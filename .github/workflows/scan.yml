@@ -316,6 +316,7 @@ jobs:
           GBS_SMTP_USER: ${{ secrets.GBS_SMTP_USER }}
           GBS_SMTP_PASS: ${{ secrets.GBS_SMTP_PASS }}
           GBS_ALERT_TO: ${{ secrets.GBS_ALERT_TO }}
+          GBS_ALERT_FROM: ${{ secrets.GBS_ALERT_FROM }}
           # Discord REMOVED 2026-08-27 (owner ruling) — its webhook env line
           # is gone from this block. Telegram + SMTP stay exported so the
           # router's remaining channels work the moment their secrets are

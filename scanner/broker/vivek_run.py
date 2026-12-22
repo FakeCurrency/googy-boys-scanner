@@ -2,25 +2,25 @@
 
 This is the thin orchestration layer that sits between the pure decision engine
 (`vivek_bot.decide`) and a broker. In Phase 1–2 there is NO broker: it keeps a
-persistent PAPER book per market and resolves it with the same intraday
-mark-to-market the journal uses. Live execution is deliberately NOT wired here —
-the runner refuses to place a real order regardless of config (see the hard
-gates below), so this can run on every scan with zero risk.
+persistent PAPER book per market and resolves it with vivek_journal's intraday
+mark-to-market. Live execution is deliberately NOT wired here — the runner
+refuses to place a real order regardless of config (see the hard gates below),
+so this can run on every scan with zero risk.
 
 What it does each run, per market:
 
-  1. Loads the persistent book (journal/vivek_bot_book.json) — Gap 1. The book
-     survives across runs, so the position caps, short-slot reserve and one-per-
-     symbol rules hold over time, not just within a single scan. The book-size
-     ceiling is GLOBAL (config.VIVEK_BOT_MAX_OPEN_TOTAL, 60 open across every
-     market since 2026-09-27; 30 before), so this step also counts the sibling
-     markets' canonical book files via `_open_elsewhere` — and refuses new
-     entries outright if any of them is unreadable, rather than guessing low
-     and blowing the cap.
+  1. Loads the market's persistent book (journal/vivek_bot_book.<market>.json) —
+     Gap 1. The book survives across runs, so the position caps, short-slot
+     reserve and one-per-symbol rules hold over time, not just within a single
+     scan. The book-size ceiling is GLOBAL (config.VIVEK_BOT_MAX_OPEN_TOTAL, 60
+     open across every market since 2026-09-27; 30 before), so this step also
+     counts the sibling markets' canonical book files via `_book_elsewhere` —
+     and refuses new entries outright if any of them is unreadable, rather than
+     guessing low and blowing the cap.
   2. Marks every OPEN position to the observed intraday price (reusing the
      journal's `_mark` / `manage_position`), booking scale-outs and closing on
      stops — but only during the delay-adjusted market session.
-  3. Asks `vivek_bot.decide(..., open_book=...)` what NEW A+ entries to add,
+  3. Asks `vivek_bot.decide(..., open_book=...)` what NEW A/A+ entries to add,
      filling the remaining capacity. New fills enter at the current intraday
      price with the journal's don't-chase guard.
   4. Writes the book back — UNLESS dry-run is on, in which case it logs the
@@ -29,8 +29,8 @@ What it does each run, per market:
 Every position the runner records carries the entry-type label, timeframe and
 grade end-to-end (Gap 3), so the audit trail never loses why a trade was taken.
 
-SAFETY — three independent gates, all must be cleared for a live order, and the
-third is not implemented in this phase so a live order is impossible here:
+SAFETY — four independent gates must all be cleared for a live order, and no
+broker is wired in this phase, so a live order is impossible here:
 
     VIVEK_BOT_ENABLED       master switch (False → runner is a no-op)
     VIVEK_BOT_DRY_RUN       True → decide + log only, never mutate the book
@@ -38,6 +38,7 @@ third is not implemented in this phase so a live order is impossible here:
     VIVEK_LIVE_CONFIRMED    extra hard lock checked by the (future) broker layer
 """
 
+import copy
 import datetime as dt
 import json
 import math
@@ -50,6 +51,8 @@ from zoneinfo import ZoneInfo
 
 from .. import config, output
 from . import vivek_bot, vivek_guard
+from .mark_sanity import (_DAY_MARK_KEEP,  # noqa: F401  (read by the tests)
+                          _mark_sanity, _stamp_day_ref, _stamp_identity)
 from ..vivek_journal import (_close_remaining, _current_price, _excursion, _mark,
                              _snapshot, costs_for, market_open)
 from ..journal_common import atomic_write
@@ -79,13 +82,7 @@ PUBLIC_FILE = ROOT / "public" / "data" / "vivek_bot_book.json"
 UNASSIGNED_FILE = BOOK_DIR / "vivek_bot_book.unassigned.json"
 
 BOOK_VERSION = 2                   # v2 = per-market canonical files
-TIMEFRAMES = ("1D", "1W")          # server-side intraday timeframes (4H is browser-only)
 MAX_CLOSED = 4000                  # per MARKET file now (was: whole book)
-# How many daily reference marks to keep per position (vivek_guard windows).
-# The widest window the guard measures is the trailing SEVEN CALENDAR days, so
-# 9 stored sessions covers it on crypto (7 sessions a week) with slack, and
-# covers it nearly twice over on ASX/NASDAQ (5 a week ~= 13 calendar days).
-_DAY_MARK_KEEP = 9
 # --close-batch ceiling (main()). It TRACKS THE BOOK CAP rather than repeating
 # it (2026-09-27, with the owner's 60-slot resize): the batch was a literal 30
 # while the book was 30, and once the book went to 60 that literal would have
@@ -118,13 +115,13 @@ class BookCorruptError(SystemExit):
     """
 
 
-def _alert_book_corrupt(err: Exception) -> None:
+def _alert_book_corrupt(path: pathlib.Path, err: Exception) -> None:
     """Best-effort CRITICAL alert — must never mask the abort itself."""
     try:
         from .alert_dispatch import send as _alert
         _alert("scan_error",
                "VIVEK bot book CORRUPT — run aborted, book NOT modified",
-               f"{BOOK_FILE} failed to parse: {err}\n"
+               f"{path} failed to parse: {err}\n"
                f"The runner exited before writing anything. Restore or fix the "
                f"book (git history or backups/), then re-run the scan.")
     except Exception as e:                       # alerting must not hide the abort
@@ -142,7 +139,7 @@ def _read_json_or_abort(path: pathlib.Path, what: str) -> dict:
     except Exception as e:
         log.error("vivek %s CORRUPT (%s) - aborting run, file left untouched at %s",
                   what, e, path)
-        _alert_book_corrupt(e)
+        _alert_book_corrupt(path, e)
         raise BookCorruptError(
             f"vivek_run: corrupt {what} at {path} ({e}) - run aborted, "
             f"file left untouched; restore from git/backups before re-running"
@@ -289,11 +286,7 @@ def _combined_view(override: dict | None = None) -> dict:
                                   if p.get("status") != "open"])
         except Exception as e:                     # display-only; never fatal
             log.warning("could not fold unassigned entries into combined view: %s", e)
-    out["summary"] = {
-        "open": len(out["open"]),
-        "unreal_usd": round(sum(p.get("unreal_usd", 0.0) or 0.0 for p in out["open"]), 2),
-        "updated_day": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"),
-    }
+    out["summary"] = _summary_of(out, dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"))
     out["updated_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     return out
 
@@ -312,13 +305,9 @@ def _write_combined() -> None:
     atomic_write(PUBLIC_FILE, payload, newline="\n")
 
 
-def _finite_pos(v) -> float | None:
-    """`v` as a finite float > 0, else None (missing, junk, NaN, inf, <= 0)."""
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) and f > 0 else None
+#: `v` as a finite float > 0, else None (missing, junk, NaN, inf, <= 0): the
+#: guard's own price test, used here on stops, risk and sizes too.
+_finite_pos = vivek_guard._price
 
 
 def _non_finite_fields(book: dict) -> list[str]:
@@ -687,15 +676,22 @@ def _restamp(book: dict, market: str, day: str) -> None:
     whole book unpriced and manufacture an `unmeasured` fail-closed breach out of
     a routine close. `notified` is carried forward verbatim so the recompute
     cannot make the next scan re-announce a breach it has already announced.
+
+    Measured on COPIES carrying the day's reference mark, as the kill switch
+    does: before the day's first run no row has one stamped, and the guard
+    would charge the oldest stored mark, several sessions of P&L, to one day.
+    The rows themselves are left for that run to stamp.
     """
     book["summary"] = _summary_of(book, day)
 
     prev = ((book.get("guard") or {}).get(market) or {})
     try:
         equity = float(config.VIVEK_BOT_ACCOUNT_EQUITY or 0)
-        marks  = {str(p.get("symbol") or "").upper(): _book_mark(p)
-                  for p in book.get("open") or []}
-        guard  = vivek_guard.check(book, market, day, equity,
+        rows   = copy.deepcopy(book.get("open") or [])
+        for p in rows:
+            _stamp_day_ref(p, day, None)
+        marks  = {str(p.get("symbol") or "").upper(): _book_mark(p) for p in rows}
+        guard  = vivek_guard.check({**book, "open": rows}, market, day, equity,
                                    lambda s: marks.get(str(s or "").upper()))
     except Exception as e:                                 # noqa: BLE001
         # A stale guard is worse than a fresh one, but a book that failed to save
@@ -704,336 +700,6 @@ def _restamp(book: dict, market: str, day: str) -> None:
         return
     guard["notified"] = prev.get("notified") or ""
     book.setdefault("guard", {})[market] = guard
-
-
-def _stamp_identity(pos: dict, frame, src: str | None, anchor_of) -> None:
-    """After a crypto mark is ACCEPTED (or a position opened): record the
-    venue that priced it (`data_source`; the chart draws that venue) and the
-    frame's own last COMPLETED close as `anchor` [date, close] -- the evidence
-    the kill switch and the off-universe fetch check every later price
-    against (data.held_price_kwargs). A real past close, not a mark: a mark
-    only moves when a price is accepted, so an anchor built from marks
-    lagged the market after an outage and then refused the real coin for
-    ever (third pre-merge review, 2026-09-28). Only an identity-checked frame
-    may write it (anchor_of enforces that)."""
-    if src:
-        pos["data_source"] = src
-    a = anchor_of(frame)
-    if a:
-        pos["anchor"] = [a[0], round(float(a[1]), 10)]
-
-
-def _stamp_day_ref(pos: dict, day: str, price: float | None) -> None:
-    """Record the mark this position CARRIED INTO `day` (vivek_guard reference).
-
-    WHY (2026-07-28, TOP100 #13). A daily loss guard has to measure a day. To
-    do that it needs to know what each open position was worth when the day
-    began — otherwise the only reference it has is the ENTRY price, and it
-    charges a position's whole life to every session until it closes. So the
-    runner leaves a breadcrumb: `day_marks[day]` = the price the position was
-    last marked at BEFORE this day's first run touched it.
-
-    THE ORDERING IS LOAD-BEARING — this must be called BEFORE `_mark_sanity`,
-    which overwrites `last_mark` with today's observation. The reference has to
-    be the PREVIOUS run's mark, so that an overnight gap is charged to the
-    session it gapped INTO. Stamp it after the mark and the gap lands in no
-    session at all: it would sit between the two references and escape the
-    daily guard entirely, which is precisely the move the guard exists to catch.
-
-    Written once per day and never overwritten (crypto runs 48 scans a day), on
-    priced AND unpriced runs alike — a position nobody could price still
-    carried a value into the session, and `vivek_guard` fails closed against
-    exactly those. Falls back to the observed price only when there is no prior
-    mark at all (a book row that has never been through a stamping run).
-    """
-    if not day:
-        return
-    try:
-        ref = float(pos.get("last_mark") or 0.0)
-    except (TypeError, ValueError):
-        ref = 0.0
-    if ref != ref or ref <= 0:                       # missing, NaN or nonsense
-        ref = float(price) if price is not None else 0.0
-    if ref <= 0:
-        return
-    marks = pos.get("day_marks")
-    if not isinstance(marks, dict):
-        marks = {}
-    marks.setdefault(str(day), round(ref, 8))
-    if len(marks) > _DAY_MARK_KEEP:
-        for stale in sorted(marks)[:-_DAY_MARK_KEEP]:
-            marks.pop(stale, None)
-    pos["day_marks"] = marks
-
-
-def _mark_sanity(pos: dict, price: float, market: str,
-                 session_open: bool = True, frame=None,
-                 day: str | None = None) -> float | None:
-    """Gate an observed price before it may manage `pos`. Returns the price to
-    use, or None to SKIP managing this run (freeze, like an unpriced run).
-
-    WHY (2026-07-21, Phase 6 P1): the data layer runs auto_adjust=True, so a
-    stock SPLIT rewrites the whole price basis overnight while the position's
-    stored entry/stop stay in the OLD basis — the next observed price reads as
-    an impossible collapse/spike against a stale stop and would book a fake
-    catastrophic exit into the ONLY track record. Same for a vendor bad print.
-
-    Discipline (all constants in config, per-market):
-      * move vs the LAST ACCEPTED mark <= VIVEK_MARK_SANITY_PCT -> accept.
-      * beyond it -> reject; count suspect_price_runs on the position (visible
-        in the book, like unpriced_runs); ALERT on the 2nd consecutive hit.
-      * on the VIVEK_MARK_SANITY_ACCEPT_RUNS-th consecutive hit -> ACCEPT the
-        price and resume managing: a REAL crash is delayed a couple of runs,
-        never ignored (and the live-quote kill switch watches it meanwhile).
-    Seeding: the first guarded observation of a position (no last_mark yet)
-    is accepted unconditionally — legacy runners far from entry must not
-    false-positive on rollout.
-
-    `session_open=False` FREEZES BUT DOES NOT SPEND (2026-07-28, TOP100 #18).
-    The accept-run budget is a promise that a real crash is delayed "a couple of
-    runs, never ignored" — and a run is only worth spending if it could have
-    acted. Managing is gated on `is_open` at the call site, so a closed-market
-    run never fills a stop no matter what this returns. Left counting, the three
-    runs of grace were consumed by scans that could not have used them: scan.yml
-    walks all three markets in every window, so while ASX is in session NASDAQ
-    gets scanned CLOSED. A split on a NASDAQ name overnight was therefore
-    auto-accepted after three ASX-window scans, `last_mark` was rebased to the
-    post-split price, and the guard passed the very first in-session tick — into
-    a stop still stored in the pre-split basis, which books a fake catastrophic
-    exit into the one and only track record. That is precisely the sequence this
-    function exists to prevent, arriving through its own escape hatch.
-
-    A closed-market suspect price still freezes (so `unreal_r`/`unreal_usd` are
-    not stamped from a bad print, and the loss guard reads no lie) and still
-    alerts ONCE on the transition into suspect, because a split showing up
-    before the open is worth knowing about before the open. It just does not
-    advance the counter, so the position enters its next session with the full
-    budget it was promised.
-
-    SPLITS ARE RESTATED, NOT ACCEPTED AS MOVES (REFINE200 #8). Accepting used to
-    rebase only `last_mark`: entry/stop/risk/TPs/units stayed in the old basis,
-    so the same run's `_mark` read a 2-for-1 split as a -50% gap through the
-    stop. On the accepting run `_split_ratio` checks whether the vendor rewrote
-    history by a clean ratio (needs `frame`, which run_market passes, and the
-    session of the last accepted mark, `last_mark_day`, stamped on every
-    accept); if so `_apply_split` restates the position into the new basis
-    first. Anything that does not match cleanly is accepted as a real move,
-    exactly as before. `day` only dates the audit entry.
-    """
-    bar_day = _last_bar_day(frame) or day
-    limit = (config.VIVEK_MARK_SANITY_PCT or {}).get(market, 0.0)
-    ref = pos.get("last_mark") or 0.0
-    if limit <= 0 or ref <= 0:
-        pos["last_mark"] = round(price, 8)               # seed; guard from next run
-        _stamp_mark_day(pos, bar_day)
-        return price
-    move = abs(price / ref - 1.0)
-    if move <= limit:
-        pos["last_mark"] = round(price, 8)
-        _stamp_mark_day(pos, bar_day)
-        pos.pop("suspect_price_runs", None)
-        pos.pop("suspect_price", None)
-        pos.pop("suspect_closed", None)
-        return price
-
-    if not session_open:
-        # Freeze without spending the budget. `suspect_closed` is the dedupe for
-        # the announcement, not a counter — there is nothing to count, because
-        # every one of these runs is worth the same zero.
-        first = not pos.get("suspect_closed")
-        pos["suspect_price"]  = round(price, 8)
-        pos["suspect_closed"] = True
-        log.warning("vivek_run: SUSPECT price for %s [%s] while the market is "
-                    "CLOSED: %.6g is %+.0f%% vs last mark %.6g (limit %.0f%%) - "
-                    "frozen, accept-run budget NOT spent",
-                    pos.get("symbol"), market, price, move * 100, ref, limit * 100)
-        if first:
-            try:
-                from .alert_dispatch import send as _alert
-                _alert("anomaly",
-                       f"SUSPECT price on {pos.get('symbol')} [{market}] - "
-                       f"appeared while the market was closed",
-                       f"Observed {price:.6g} vs last mark {ref:.6g} "
-                       f"({move * 100:+.0f}%; limit {limit * 100:.0f}%). Likely a "
-                       f"split/bad print. Marking is frozen and the position will "
-                       f"start its next session with the full "
-                       f"{int(config.VIVEK_MARK_SANITY_ACCEPT_RUNS or 3)}"
-                       f"-run challenge budget - check the stop basis before then.")
-            except Exception as e:
-                log.warning("could not send suspect-price alert: %s", e)
-        return None
-
-    pos.pop("suspect_closed", None)
-    n = int(pos.get("suspect_price_runs") or 0) + 1
-    pos["suspect_price_runs"] = n
-    pos["suspect_price"] = round(price, 8)
-    accept_n = int(config.VIVEK_MARK_SANITY_ACCEPT_RUNS or 3)
-    if n >= accept_n:
-        ratio = _split_ratio(pos, price, ref, frame, limit)
-        if ratio is not None:
-            _apply_split(pos, ratio, day, ref, price, market)
-        else:
-            log.warning("vivek_run: %s [%s] price %.6g is %+.0f%% vs last mark %.6g "
-                        "for the %dth consecutive run - ACCEPTING as real",
-                        pos.get("symbol"), market, price, move * 100, ref, n)
-        pos["last_mark"] = round(price, 8)
-        _stamp_mark_day(pos, bar_day)
-        pos.pop("suspect_price_runs", None)
-        pos.pop("suspect_price", None)
-        return price
-    log.warning("vivek_run: SUSPECT price for %s [%s]: %.6g is %+.0f%% vs last "
-                "mark %.6g (limit %.0f%%) - managing SUSPENDED (%d/%d)",
-                pos.get("symbol"), market, price, move * 100, ref,
-                limit * 100, n, accept_n)
-    if n == 2:                       # second consecutive hit -> tell the owner
-        try:
-            from .alert_dispatch import send as _alert
-            _alert("anomaly",
-                   f"SUSPECT price on {pos.get('symbol')} [{market}] - "
-                   f"managing suspended",
-                   f"Observed {price:.6g} vs last mark {ref:.6g} "
-                   f"({move * 100:+.0f}%; limit {limit * 100:.0f}%). Likely a "
-                   f"split/bad print. Auto-accepts on run {accept_n} if it "
-                   f"persists; stop/TP handling is paused until then.")
-        except Exception as e:
-            log.warning("could not send suspect-price alert: %s", e)
-    return None
-
-
-def _stamp_mark_day(pos: dict, day: str | None) -> None:
-    """Record the session an ACCEPTED mark belongs to (`last_mark_day`): the
-    date of the frame bar the price was read from -- the session whose close
-    `_split_ratio` later looks up in the vendor's history. A pre-market run
-    reads yesterday's bar, so its mark is dated yesterday, not today."""
-    if day:
-        pos["last_mark_day"] = str(day)
-
-
-def _last_bar_day(frame) -> str | None:
-    """ISO date of the frame's last bar (the session its last Close belongs to)."""
-    try:
-        return frame.index[-1].date().isoformat() if frame is not None and len(frame) else None
-    except Exception:                                       # noqa: BLE001
-        return None
-
-
-def _close_on_or_before(frame, last_day: str):
-    """The frame's last Close dated on/before `last_day` (ISO), or None."""
-    try:
-        closes = frame["Close"].tolist()
-        for ts, c in zip(reversed(list(frame.index)), reversed(closes)):
-            if ts.date().isoformat() <= last_day:
-                c = float(c)
-                return c if c == c and c > 0 else None
-    except Exception:                                       # noqa: BLE001
-        return None
-    return None
-
-
-def _split_ratio(pos: dict, price: float, ref: float, frame,
-                 limit: float) -> float | None:
-    """The clean split ratio (old price / new price) behind a suspect move, or
-    None when the move should be accepted as a real one.
-
-    The test is the vendor's own HISTORY, not the size of the move. With
-    auto_adjust a split rewrites every past bar, so the frame's close for the
-    session of the last accepted mark sits a clean ratio away from that mark
-    (the same close, in two bases); a crash leaves history alone, so the two
-    agree. Three conditions, all required:
-      1. the last accepted mark belongs to an EARLIER session than the price
-         being judged (`last_mark_day` < the frame's last bar; splits happen
-         between sessions);
-      2. mark / that session's close is within VIVEK_SPLIT_RATIO_TOL of a ratio
-         in VIVEK_SPLIT_RATIOS;
-      3. the new price is an ordinary move from the restated mark (inside the
-         same sanity band), i.e. the position is consistent in the new basis.
-
-    RESIDUAL AMBIGUITY, stated rather than hidden: (a) a vendor that does NOT
-    back-adjust (or adjusts later than it quotes) makes a split look like a
-    crash -- it is then accepted as a move, the pre-#8 behaviour; (b) a history
-    adjustment that is not a split but lands on a clean ratio (a very large
-    spin-off or special-dividend factor near 1/2) is restated as one, which is
-    still the right basis to hold the row in; (c) a split whose move stays
-    inside the sanity band (3-for-2 is -33%) is never challenged at all, so it
-    never reaches this; (d) a row whose last accepted mark came from the SAME
-    session's bar (or that predates `last_mark_day`) cannot be checked and is
-    accepted as a move. A crash can only be misread if the vendor's history
-    also moved by a clean ratio for the session before it, which a crash never
-    does.
-    """
-    last_day = str(pos.get("last_mark_day") or "")
-    cur_day = _last_bar_day(frame)
-    if not cur_day or not last_day or last_day >= cur_day or ref <= 0:
-        return None
-    hist = _close_on_or_before(frame, last_day)
-    if not hist:
-        return None
-    seen = ref / hist
-    tol = float(config.VIVEK_SPLIT_RATIO_TOL)
-    for r in config.VIVEK_SPLIT_RATIOS:
-        r = float(r)
-        if abs(seen / r - 1.0) <= tol and abs(price * r / ref - 1.0) <= limit:
-            return r
-    return None
-
-
-#: The fields of an open row that are PRICES (or a price distance) and so move
-#: with the share basis. Everything denominated in R or dollars -- realized_r,
-#: gross_r, cost_r, mae_r/mfe_r, risk_usd, notional, review -- is basis-free and
-#: must not move; units moves the other way.
-_SPLIT_PRICE_FIELDS = ("entry", "stop", "risk", "tp1", "tp2", "tp3",
-                       "mae", "mfe", "signal_entry")
-
-
-def _apply_split(pos: dict, ratio: float, day: str | None, ref: float,
-                 price: float, market: str) -> None:
-    """Restate an open position into the post-split basis (REFINE200 #8).
-
-    Prices / ratio, units x ratio, so R, notional and risk_usd are unchanged.
-    The booked exits and the guard's day references are restated too: the
-    cost model re-derives cost_r from entry + exit prices + risk on every mark,
-    and the loss guard measures windows from day_marks, so leaving either in
-    the old basis would move realised R or fake a day's loss. Audited in
-    `splits` [{date, ratio, mark_before, mark_after}]. `units_before` (the
-    2026-09-27 resize's audit) is history in the old basis and is left alone.
-    """
-    k = 1.0 / ratio
-    num = (int, float)
-    for f in _SPLIT_PRICE_FIELDS:
-        v = pos.get(f)
-        if isinstance(v, num) and not isinstance(v, bool):
-            pos[f] = round(float(v) * k, 8)
-    if isinstance(pos.get("units"), num):
-        pos["units"] = round(float(pos["units"]) * ratio, 8)
-    marks = pos.get("day_marks")
-    if isinstance(marks, dict):
-        pos["day_marks"] = {d: (round(float(v) * k, 8) if isinstance(v, num) else v)
-                            for d, v in marks.items()}
-    a = pos.get("anchor")
-    if isinstance(a, list) and len(a) == 2 and isinstance(a[1], num):
-        pos["anchor"] = [a[0], round(float(a[1]) * k, 10)]
-    for e in pos.get("exits") or []:
-        if isinstance(e, dict) and isinstance(e.get("price"), num):
-            e["price"] = round(float(e["price"]) * k, 8)
-    pos.setdefault("splits", []).append(
-        {"date": day, "ratio": round(ratio, 6),
-         "mark_before": round(ref, 8), "mark_after": round(price, 8)})
-    log.warning("vivek_run: %s [%s] SPLIT %g:1 detected (last mark %.6g, vendor "
-                "history rewritten; now %.6g) - position restated into the new "
-                "basis: entry %.6g stop %.6g units %.6g",
-                pos.get("symbol"), market, ratio, ref, price,
-                pos.get("entry") or 0.0, pos.get("stop") or 0.0, pos.get("units") or 0.0)
-    try:
-        from .alert_dispatch import send as _alert
-        _alert("anomaly",
-               f"SPLIT restated on {pos.get('symbol')} [{market}]",
-               f"Last mark {ref:.6g} -> {price:.6g}, and the vendor's history moved "
-               f"by the same clean ratio ({ratio:g}:1), so this was read as a split, "
-               f"not a crash. Prices / {ratio:g}, units x {ratio:g}; R, notional "
-               f"and risk_usd unchanged. Check the new stop "
-               f"({pos.get('stop')}) against the chart.")
-    except Exception as e:                                  # noqa: BLE001
-        log.warning("could not send split alert: %s", e)
 
 
 def _apply_level_gate(results: list[dict]) -> tuple[list[dict], int]:
@@ -1088,7 +754,7 @@ def _ticket_to_position(out: dict, entry_price: float, market: str, day: str,
                  plan.get("symbol"), entry_price, plan.get("stop"))
         return None
     # Reuse the journal's snapshot so the fill model (don't-chase, risk, MAE/MFE,
-    # ids) is identical to the forward-test journal — single source of truth.
+    # ids) is identical to the backtest's — single source of truth.
     row = {
         "symbol": plan["symbol"],
         "name": plan.get("name", plan["symbol"]),
@@ -1105,6 +771,8 @@ def _ticket_to_position(out: dict, entry_price: float, market: str, day: str,
     }
     snap = _snapshot(row, tf, jplan, market, entry_price, day)
     if snap is None:
+        log.info("SKIP  %-8s [no_chase] fill %g is not between the stop %g and TP1 %g",
+                 plan["symbol"], fill_px, stop_px, plan["tp1"])
         return None
     # The row's 1R as stored (8 dp): a fill a hair off its stop can round to 0.
     if _finite_pos(snap.get("risk", abs(fill_px - stop_px))) is None:
@@ -1156,9 +824,9 @@ def _ticket_to_position(out: dict, entry_price: float, market: str, day: str,
     # RISK AT THE FILL (REFINE200 #15). plan["risk_usd"] is units x (signal
     # entry - stop): decide() sizes at the plan entry, the signal close. The
     # row's own `risk` is fill - stop (_snapshot), and every dollar figure the
-    # book derives is R x risk_usd -- unreal_usd, the loss guard,
-    # kill_switch.trade_pnl, the review share -- so a fill-basis R was being
-    # priced with a signal-basis dollar (SMCI stored $563 against a real $692).
+    # book derives is R x risk_usd -- unreal_usd, the loss guard, the kill
+    # switch, the review share -- so a fill-basis R was being priced with a
+    # signal-basis dollar (SMCI stored $563 against a real $692).
     # Units and notional stay exactly as sized; only what one R of THIS fill
     # costs is restated, and risk_pct with it where it is derived from it
     # (fixed notional). Rows opened before this keep their signal-basis figure
@@ -1210,7 +878,7 @@ def _ticket_to_position(out: dict, entry_price: float, market: str, day: str,
     snap["review"] = vivek_bot.review_flags(
         {"risk_usd": fill_risk, "entry": fill, "stop": float(plan["stop"])})
     snap["source"] = "vivek_bot"
-    snap["lens"] = "vivek"     # lens attribution — journal lens tracker reads it
+    snap["lens"] = "vivek"     # lens attribution, audit only
     # AUDIT-ONLY level_tf (n≥30 pack). Prefer the scan-row value the runner
     # passed in; fall back to anything already on the ticket. Never default to
     # a guessed timeframe — missing stays missing so backfill can fill it.
@@ -1281,13 +949,7 @@ def _notify_reviews(market: str, opened: list[dict], send=None) -> list[str]:
         except Exception:                                  # noqa: BLE001
             return []
 
-    limit = 0.0
-    try:
-        from . import vivek_bot as _vb
-        limit = _vb.daily_loss_limit()
-    except Exception:                                      # noqa: BLE001
-        pass
-
+    limit = vivek_bot.daily_loss_limit()
     lines, total = [], 0.0
     for p in flagged:
         risk = float(p.get("risk_usd") or 0)
@@ -1323,7 +985,7 @@ def _notify_reviews(market: str, opened: list[dict], send=None) -> list[str]:
         log.warning("could not send trade-review alert: %s", e)
         return []
     syms = [str(p.get("symbol", "")).upper() for p in flagged]
-    log.info("trade-review alert [%s]: %s", market, ", ".join(syms))
+    log.info("vivek_run [%s]: opened with a review flag: %s", market, ", ".join(syms))
     return syms
 
 
@@ -1347,9 +1009,10 @@ def _stale_probe(market: str, book: dict, day: str, send=None) -> list[str]:
     it commits with the book and survives the container — the same lesson as
     every other alert memory in this repo. Re-pings every REPEAT_DAYS while
     the row still qualifies; a row that starts moving loses its stamp, so a
-    later re-stall is a fresh episode. Rows without `unreal_r` (unpriced this
-    run) are SKIPPED, not flagged — no price means no movement claim, and the
-    unpriced-runs warning above already owns that failure.
+    later re-stall is a fresh episode. A row with no `unreal_r` yet (never
+    priced) is SKIPPED, not flagged — no price means no movement claim. A row
+    unpriced this run keeps its last `unreal_r` and is judged on it; the
+    unpriced-runs warning above owns that failure.
 
     Called after `_save_market_book`; re-saves iff a stamp changed. A save
     that then fails re-pings next run — for a reminder, failing toward
@@ -1421,7 +1084,7 @@ def _stale_probe(market: str, book: dict, day: str, send=None) -> list[str]:
         log.warning("could not send stale-position probe: %s", e)
         return []
     syms = [str(p.get("symbol", "")).upper() for p, _h, _u in stale]
-    log.info("stale-position probe [%s]: %s", market, ", ".join(syms))
+    log.info("vivek_run [%s]: sitting still, flagged for review: %s", market, ", ".join(syms))
     return syms
 
 
@@ -1915,6 +1578,30 @@ def _open_book_view(book: dict, market: str) -> list[dict]:
             for p in book["open"] if p.get("market") == market]
 
 
+def _trade_lines(opened: list[dict], closed: list[dict]) -> list[str]:
+    """One line for each row this run opened and each it closed: the scan log
+    prints them and the (switched-off) trade digest sends them.
+
+    They are written AFTER the book is saved, so nothing here may raise: a row
+    with a missing or non-numeric price prints "?" in its place and the run
+    goes on to its review and stale checks. A close reads `exit_price`, the
+    field every close path writes (REFINE200 #23: this read `exit`, the
+    backtest's name, and printed "@ None")."""
+    def num(v, fmt: str) -> str:
+        try:
+            return format(float(v), fmt)
+        except (TypeError, ValueError):
+            return "?"
+
+    lines = [f"OPEN  {p.get('symbol', '?')} {p.get('direction', '?')} @ {num(p.get('entry'), 'g')} "
+             f"({p.get('timeframe', '?')} {p.get('entry_type', '?')})"
+             for p in opened]
+    lines += [f"CLOSE {p.get('symbol', '?')} {p.get('exit_reason', '?')} @ {num(p.get('exit_price'), 'g')} "
+              f"-> {num(p.get('realized_r') or 0, '+.2f')}R"   # .get default won't catch a stored None
+              for p in closed]
+    return lines
+
+
 # ── per-market run ────────────────────────────────────────────────────────────
 
 
@@ -2166,8 +1853,10 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
             # not the body: "you are down $X" and "I cannot tell what you are
             # down" call for completely different responses from him, and the
             # second one is fixed by a price feed, not by closing anything.
-            hit_usd = guard.get("worst_session_usd", 0.0)
-            hit_lim = guard["limit_usd"]
+            # The figure is the day's, unless only the week's worst case is over.
+            hit_usd, hit_lim = guard["worst_session_usd"], guard["limit_usd"]
+            if not (hit_lim > 0 and hit_usd <= -hit_lim):
+                hit_usd, hit_lim = guard["worst_week_usd"], guard["week_limit_usd"]
             subject = (f"VIVEK loss guard [{market}] — UNMEASURED, halting on the "
                        f"worst case (${hit_usd:.2f})")
             body = (
@@ -2175,10 +1864,10 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                 f"the loss guard cannot rule out a breach and has failed CLOSED. "
                 f"Unpriced: {', '.join(blind) or '?'}.\n"
                 f"Measured P&L today ${guard['session_usd']:.2f} vs limit "
-                f"-${hit_lim:.2f}; worst case if every unpriced name gapped to "
-                f"its own stop ${hit_usd:.2f} today / "
-                f"${guard.get('worst_week_usd', 0.0):.2f} this week (weekly limit "
-                f"-${guard.get('week_limit_usd', 0.0):.2f}).\n"
+                f"-${guard['limit_usd']:.2f}; worst case if every unpriced name "
+                f"gapped to its own stop ${guard['worst_session_usd']:.2f} today / "
+                f"${guard['worst_week_usd']:.2f} this week (weekly limit "
+                f"-${guard['week_limit_usd']:.2f}).\n"
                 f"New entries are halted for {day}. Open positions are still "
                 f"managed — but a position with no price cannot be stopped out, "
                 f"so check these names yourself. "
@@ -2216,8 +1905,8 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         else:
             try:
                 from .alert_router import smart_send as _smart
-                _smart("vivek_guard", subject, body)
-                guard["notified"] = _stamp
+                if _smart("vivek_guard", subject, body):
+                    guard["notified"] = _stamp
             except Exception as e:
                 log.warning("could not send guard alert: %s", e)
 
@@ -2366,7 +2055,7 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                                 cooldown_syms=cooldown, **gate)
 
     # 4) fill new entries at the current intraday price (session only, guard clear).
-    added, chased, earnings_skipped = 0, 0, 0
+    added = 0
     earnings_gate = (market in (config.VIVEK_BOT_EARNINGS_MARKETS or ()))
     earnings_buffer = int(config.VIVEK_BOT_EARNINGS_BUFFER_DAYS or 0)
     opened_events: list[dict] = []          # for the end-of-run alert digest
@@ -2401,6 +2090,7 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                     continue
                 price = _current_price(frames, yf_map.get(sym))
                 if price is None:
+                    log.info("SKIP  %-8s [no_price] no live price this run", sym)
                     skipped_now.add(str(sym).upper())
                     fill_codes[str(sym).upper()] = "no_price"
                     continue
@@ -2408,7 +2098,6 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                 # handful of names actually being filled, never the universe.
                 if earnings_gate and _earnings_within(yf_map.get(sym), earnings_buffer,
                                                       today=now.date(), cache=_EARNINGS_CACHE):
-                    earnings_skipped += 1
                     log.info("SKIP  %-8s [earnings] reports within %dd - gap risk",
                              sym, earnings_buffer)
                     skipped_now.add(str(sym).upper())
@@ -2422,7 +2111,6 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                     trigger_bar=walked.get("trigger_bar"),
                 )
                 if pos is None:                              # don't chase / wide at fill
-                    chased += 1
                     skipped_now.add(str(sym).upper())
                     fill_codes[str(sym).upper()] = "refused_at_fill"
                     continue
@@ -2498,6 +2186,9 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
     log.info("vivek_run [%s]: %s | %s | +%d new, %d closed (%d open, %d short)",
              market, mode.upper(), "OPEN" if is_open else "closed-session",
              added, closed_now, book_open, book_short)
+    trades = _trade_lines(opened_events, closed_events)
+    for line in trades:
+        log.info("vivek_run [%s]: %s", market, line)
 
     _notify_reviews(market, opened_events)
     _stale_probe(market, book, day)
@@ -2506,20 +2197,12 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
     # the scan workflow exports SMTP creds and alert_dispatch fires every
     # configured channel, so this would EMAIL each bot trade event. Flip
     # VIVEK_BOT_NOTIFY_TRADES in config when pushes are wanted.
-    if config.VIVEK_BOT_NOTIFY_TRADES and (opened_events or closed_events):
+    if config.VIVEK_BOT_NOTIFY_TRADES and trades:
         try:
             from .alert_dispatch import send as _alert
-            lines = [f"OPEN  {p['symbol']} {p.get('direction','?')} @ {p.get('entry')} "
-                     f"({p.get('timeframe','?')} {p.get('entry_type','?')})"
-                     for p in opened_events]
-            # `exit_price`, the field every close path writes (REFINE200 #23:
-            # this read `exit`, the backtest's name, and printed "@ None").
-            lines += [f"CLOSE {p['symbol']} {p.get('exit_reason','?')} @ {p.get('exit_price')} "
-                      f"→ {(p.get('realized_r') or 0):+.2f}R"     # .get default won't catch a stored None
-                      for p in closed_events]
             _alert("order_placed",
                    f"VIVEK bot [{market}]: {len(opened_events)} opened, {len(closed_events)} closed",
-                   "\n".join(lines))
+                   "\n".join(trades))
         except Exception as e:                            # alerts must never break a run
             log.warning("could not send trade-event alert: %s", e)
     # Return the cross-market combined view (same shape callers always saw).

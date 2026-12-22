@@ -45,6 +45,7 @@ Several workflows go red in the same window, and the next run of each is green. 
   - A refusal (`slot is waiting for a post-close <market> scan`) is green. It only matters if the LAST rung also refused: 21:45 Melbourne for ASX, and for US the 23:45 UTC rung, 18:45 New York (10:45 Melbourne) this season (set in UTC, so its Melbourne time holds when New York's clocks change).
   - A missing webhook (`::warning::DISCORD_MORNING_WEBHOOK_URL is not set`) is green too.
 - **scan.yml**: a run whose gate printed `-> skip` scanned nothing and is green. A heartbeat run that lost its write only warns (`::warning::book not staged (manual run ...)`). Trust the data stamps.
+- **What the bot did** is in the scan log (runs from late Dec 2026 on; older logs have only the `bot book:` line and the bot's warnings): `vivek_run [<m>]: PAPER | OPEN | +N new, M closed (...)`, then one line a trade, `vivek_run [<m>]: OPEN  <SYM> long @ <price> (3D reclaim)` or `vivek_run [<m>]: CLOSE <SYM> <reason> @ <price> -> <R>`. `SKIP  <SYM> [<code>]` is a plan refused at the fill.
 - **momentum / ignition**: exit 3 (`published nothing - ... the previous file was kept`: an empty download, or every bar too old, as on the Monday of a four-day close) is green by design.
 - **evidence_brief.yml**: exit 1 ("brief names an ISSUE") stays green.
 - **lens_backtest.yml**: `::warning::PhaseMap backtest <m>: Yahoo returned too few names - last week's files stand`, or `Specs backtest <m> wrote nothing (exit N)`, is green by design: that market's numbers on the Insights page are a week older. `::warning::walk-forward [<m>]: N of M names had data (floor 75%) - the last good replay is kept`, there or in vivek_backtest.yml, is green by design too: the SYSTEM page's sample line names the run its numbers came from.
@@ -83,8 +84,9 @@ A heartbeat for crypto prints `scan gate: heartbeat:  -> crypto`.
 
 ## 7. Kill switch and watchdog (kill_switch.yml, job `check`)
 
-- **Kill switch.** Each market prints `kill-switch OK [<m>] - book P&L $<x> / limit -$4500.00 (<n> open, <k> live-priced)`.
-  - Its "book P&L" is whole-life, not the guard's day figure, so the two never match.
+- **Kill switch.** Each market prints `kill-switch OK [<m>] - session P&L $<x> / limit -$4500.00 (<n> open, <k> live-priced, <u> unpriced)`.
+  - The figure is the loss guard's own session P&L at live quotes, so it differs from the book's guard only by price moves since the last scan.
+  - `::error::kill switch could not read the bot book - nothing was checked` means no market was checked. The run stays green.
   - GitHub runs it about every 4 to 7 hours, not every 30 minutes. That is a known gap and Viv's decision.
 - **Watchdog.** `watchdog: N finding(s), M alerted, K recovered (live, host=kill_switch)`, then `watchdog:   [CRITICAL|WARNING] <msg>` lines.
   - "alerted" reaches nobody: Telegram and email are empty.

@@ -1,4 +1,4 @@
-"""VIVEK paper journal — intraday entry/exit pricing + market-hours gating.
+"""The paper-trade primitives: intraday entry/exit pricing + market-hours gating.
 
 Trades open at the delayed intraday price during the session and mark-to-market
 against the observed price each scan (no intrabar look-ahead)."""
@@ -6,7 +6,6 @@ against the observed price each scan (no intrabar look-ahead)."""
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-import pandas as pd
 import pytest
 
 from scanner import config, vivek_journal as vj
@@ -150,72 +149,6 @@ def test_market_open_window_is_delay_adjusted():
     assert vj.market_open("asx", _aest(2024, 1, 2, 16, 10)) is True      # still inside (≤16:15)
     assert vj.market_open("asx", _aest(2024, 1, 6, 11, 0)) is False      # Saturday
     assert vj.market_open("crypto", _aest(2024, 1, 6, 3, 0)) is True     # 24/7
-
-
-# ── update(): gating, entry, idempotency, resolution ────────────────────────────
-
-def _frame(last_close):
-    idx = pd.date_range(end="2024-01-02", periods=5, freq="D")
-    return pd.DataFrame({"Open": last_close, "High": last_close, "Low": last_close,
-                         "Close": last_close, "Volume": 1e6}, index=idx)
-
-
-def _setup(tmp_path, monkeypatch):
-    monkeypatch.setattr(vj, "JOURNAL_FILE", tmp_path / "vivek_journal.json")
-    monkeypatch.setattr(vj, "PUBLIC_FILE", tmp_path / "public_vivek_journal.json")
-
-
-def test_update_does_not_open_outside_market_hours(tmp_path, monkeypatch):
-    _setup(tmp_path, monkeypatch)
-    rows = [_row(plans={"1D": _plan()})]
-    uni = [{"symbol": "X", "yf": "X.AX"}]
-    j = vj.update("asx", rows, {"X.AX": _frame(101.0)}, uni, now=_aest(2024, 1, 2, 9, 0))
-    assert len(j["open"]) == 0                        # 09:00 < 10:15 → nothing opens
-
-
-def test_update_opens_at_intraday_price_in_session_and_is_idempotent(tmp_path, monkeypatch):
-    _setup(tmp_path, monkeypatch)
-    rows = [_row(plans={"1D": _plan()})]
-    uni = [{"symbol": "X", "yf": "X.AX"}]
-    when = _aest(2024, 1, 2, 11, 0)
-    j = vj.update("asx", rows, {"X.AX": _frame(101.0)}, uni, now=when)
-    assert len(j["open"]) == 1 and j["open"][0]["entry"] == 101.0
-    j = vj.update("asx", rows, {"X.AX": _frame(101.0)}, uni, now=when)   # same day re-scan
-    assert len(j["open"]) == 1                        # no duplicate
-
-
-def test_update_skips_fund_and_reit_rows(tmp_path, monkeypatch):
-    _setup(tmp_path, monkeypatch)
-    rows = [_row(name="Charter Hall Long Wale Reit",
-                 sector="Equity Real Estate Investment Trusts (REITs)",
-                 plans={"1D": _plan()})]
-    uni = [{"symbol": "X", "yf": "X.AX"}]
-    j = vj.update("asx", rows, {"X.AX": _frame(101.0)}, uni, now=_aest(2024, 1, 2, 11, 0))
-    assert len(j["open"]) == 0                        # REIT kept out of the signal test
-
-
-def test_update_marks_open_trade_to_observed_price(tmp_path, monkeypatch):
-    _setup(tmp_path, monkeypatch)
-    rows = [_row(plans={"1D": _plan()})]
-    uni = [{"symbol": "X", "yf": "X.AX"}]
-    vj.update("asx", rows, {"X.AX": _frame(101.0)}, uni, now=_aest(2024, 1, 2, 11, 0))
-    # next session, price has fallen through the stop → trade closes at the observed price
-    j = vj.update("asx", [], {"X.AX": _frame(95.0)}, uni, now=_aest(2024, 1, 3, 11, 0))
-    assert len(j["open"]) == 0 and len(j["closed"]) == 1
-    assert j["closed"][0]["status"] == "closed" and j["closed"][0]["realized_r"] < 0
-    assert j["expectancy"]["overall"]["n"] == 1
-
-
-def test_expectancy_splits_by_grade_entry_type_timeframe():
-    closed = [
-        _trade(grade="A+", entry_type="reclaim", timeframe="1D", realized_r=2.0, hold_days=5, mae_r=-0.3, mfe_r=3.0),
-        _trade(grade="A", entry_type="break", timeframe="1W", realized_r=-1.0, hold_days=3, mae_r=-1.2, mfe_r=0.4),
-    ]
-    e = vj.expectancy(closed)
-    assert e["overall"]["n"] == 2 and e["overall"]["expectancy_r"] == pytest.approx(0.5)
-    assert e["by_grade"]["A+"]["expectancy_r"] == pytest.approx(2.0)
-    assert e["by_entry_type"]["reclaim"]["n"] == 1
-    assert e["by_timeframe"]["1D"]["n"] == 1 and e["by_timeframe"]["4H"]["n"] == 0
 
 
 # ── fill-model honesty pins (2026-07-21, Phase 6 P3 — tests ONLY) ──────────────
