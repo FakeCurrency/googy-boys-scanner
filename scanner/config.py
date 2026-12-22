@@ -1801,16 +1801,20 @@ BAR_FINAL = {"asx": ("Australia/Sydney", 16, 40),
 # `holidays` block is a checked subset and needs no new line). The watchdog's
 # holiday_table alarm (WATCHDOG_HOLIDAY_TABLE_MIN_DAYS) says when.
 # bot_rules.json publishes the table as `market_holidays` for the journal's
-# countdown. One lens decides on it as well: PhaseMap's nightly carries its
-# last scan over a closure instead of scanning the same bars again
-# (phasemap/data/session.py latest_trading_session, through the same
-# no_session). Nothing else DECIDES on it: the VIVEK scans, the other lenses,
+# countdown. Three lenses ask the same no_session which finished session is the
+# newest: PhaseMap's nightly carries its last scan over a closure instead of
+# scanning the same bars again (phasemap/data/session.py
+# latest_trading_session), Momentum never calls a bar from that day too old
+# (scanner/momentum/run.py newest_session), and Specs' nightly keeps a list that
+# already reads to it (scanner/spec_run.py newest_session).
+# Nothing else DECIDES on it: the VIVEK scans, Ignition,
 # the digest's send gate and the freshness probes treat a holiday weekday as a
 # session; the DISPLAYED time-stop days (the digest's capacity line, bot_rules
 # `capacity`, the journal and its stalled strip) follow time_stop_due, and the
 # watchdog reads only the table's last dates. The Discord digest reads it as
 # well, only to SAY a market was shut and which session its prices are from
-# (morning_plays.shut_note, through the same no_session).
+# (morning_plays.shut_note, through the same no_session), and sectors.json
+# carries it as each market's `shut`, for the NEWS page's headings (sectors.py).
 # tests/test_market_holidays.py pins the shape and the certain dates;
 # tests/test_shut_days.py pins the gate.
 MARKET_HOLIDAYS = {

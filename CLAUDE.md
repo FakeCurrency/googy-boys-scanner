@@ -454,7 +454,8 @@ every word comes from config or the script.
   older than `VIVEK_BOT_MAX_MARK_AGE_H` (2h) is UNPRICED (`unpriced_runs`; the
   watchdog warns from 3 runs, red at 10).
 - **Closes:** one writer (`vivek_journal._close_remaining`) for stop, time stop
-  and hand close; new closes drop `unreal_*`/`day_marks`; stops record
+  and hand close; new closes drop `unreal_r`/`unreal_usd` and KEEP
+  `day_marks` (the loss guard measures the closing day from it); stops record
   `stop_slip_r`. Hand closes are emergencies only (`close_position.yml`
   `journal_type=bot`, or the journal's collapsed "Emergency close" folds →
   `/api/close`); `swing`/`scalp` edit the retired legacy journals. A hand
@@ -615,7 +616,9 @@ strip is its JS mirror (`journal.js` `PREREG` + `prEvaluate` +
 `prEvaluateShadow`), one fold per cycle, newest first: the register literal is
 pinned key for key and both evaluators run `tests/fixtures/checkpoint_cases.json`
 (`tests/test_checkpoint_mirror.py`, `test/journal_checkpoints.test.js`), so a
-register change edits the doc, the script and the JS together. Items 1 (drop
+register change edits the doc, the script and the JS together. A line whose cell
+is no longer in `bot_rules.json` `entry_cells` ends "already done: the live cycle no
+longer trades this setup" (display only, outside the pinned register). Items 1 (drop
 the 3D reclaim; it waited for the replay-veto figure, and PR-1 has since
 tripped for good) and 5 (crypto slots) were NOT approved. The 3 Nov replay on hc4-2 code (the decision pack's "What the 3
 Nov replay said"): stock 3D reclaims +0.054R/trade over 689 (over the veto's
@@ -705,11 +708,20 @@ controls or calls-to-action).
   the pack is run: no workflow runs it). PhaseMap treats a closure like a
   weekend: no after-close run starts and the nightly carries its last scan
   instead of scanning the same bars again (`session.latest_trading_session`,
-  through the same `no_session`).
+  through the same `no_session`). Momentum never calls a bar from the newest
+  finished session too old (`run.newest_session`, the same way): one run on the
+  last day of a four-day close, while a download blocked on the first day back
+  still keeps the old file and shows STALE.
   Nothing else DECIDES on it: the VIVEK scans, the other lenses, the digest's
   send gate and the freshness probes treat a holiday weekday as a session, so
   a scan still runs and the digest still goes out, with one line saying the
-  market was shut (`morning_plays.shut_note`, below); the displayed time-stop
+  market was shut (`morning_plays.shut_note`, below). The NEWS page's headings
+  read `shut` off each market's block in `sectors.json` (`sectors.py` `_shut`,
+  through the same `no_session`: true from the first day with no session until
+  the next open, weekends included; written every run, never carried), so a
+  shut market reads "What happened (last ASX session)" or "(last US session)",
+  never "in progress" or "overnight" (`tests/fixtures/news_heading_cases.json`,
+  run by the writer's test and the page's). The displayed time-stop
   days (the digest's capacity line, `bot_rules.json` `capacity`, the journal)
   follow `time_stop_due` (`tests/test_market_holidays.py` pins the table,
   `tests/test_shut_days.py` the gate and the capacity line,
@@ -825,8 +837,10 @@ contract in `scanner/ignition/thumbs.py`. Porting a market: the
 (`scripts/momentum_due.py`, stdlib): stocks from their bar-final until the next
 open, crypto from 08:00 UTC, once Yahoo serves the day that closed (at 00:30
 the file was a day behind); completed bars only; a run that can screen nothing
-(a blocked download, or every bar over 3 days old, as on the Monday of a
-four-day close) keeps the last good file (exit 3); own group, assert_staged on
+(a blocked download with nothing cached, or every bar over 3 days old) keeps
+the last good file (exit 3); a bar from the newest finished session is never
+too old (`run.newest_session`), so on the last day of a four-day close the run
+publishes that session's list again; own group, assert_staged on
 its one path, no WATCHDOG entry; shorts labelled from its own replay. The page
 remembers its market (`mo-market`); `?m=` wins.
 
@@ -964,13 +978,15 @@ block unchanged).
   each further position that gets there) and `earnings_blind_nasdaq` (the newest 3
   fills in a row with a failed lookup, CRITICAL once they cover 2 days). They count
   runs or trades, never hours, and move no trade. A probe that could not LOOK (no
-  verdict on crypto_bot's copy, the site unreachable, a crashed probe, or any file in
-  the checkout that is missing or does not read: `unanswered_unread`) leaves its open
-  findings as they were: never recovered, never raised twice, and named on the run
+  verdict on crypto_bot's copy, the site or GitHub unreachable, a crashed probe, or any
+  file in the checkout that is missing or does not read: `unanswered_unread`) leaves its
+  open findings as they were: never recovered, never raised twice, and named on the run
   page ("still open, could not be checked this run"). A new finding read off a file
   adds its line to `_unanswered_records`. The per-market books are read whether or not
-  the combined one is there. Not covered: `run_<workflow>` and `queue_wait_<workflow>`,
-  read off GitHub's API, where one unanswered call still ends the alarm.
+  the combined one is there. `run_<workflow>` and `queue_wait_<workflow>`, read off
+  GitHub's API, start every run as not judged and leave only on what ends them
+  (`probe_runs`): a success inside the limit (scan.yml's is its `scan` job's own) while
+  the newest run has not FAILED, and a newer run that did the work and started on time.
 - **Morning plays** (`scripts/morning_plays.py`): HIGH CONVICTION longs, no
   funds, grouped by market then label, one symbol per line, every new name
   listed (no per-market cut). An empty market reads "(none today)" or "(nothing
@@ -1066,6 +1082,12 @@ block unchanged).
   `missing` beside the alignments. The deck then shows a dash (or "8+", a floor),
   never a 0 the missing file could change, and says "Loading the lens files" until
   they land.
+- **Whose reading it is** (22 Dec 2026): a chart with no scanner plan (`d._pm`) is
+  headed by PhaseMap's grade and side, and wears search's "PM" over the grade (beside
+  it, it takes the ticker's room on a phone). Insights' VIVEK card calls the long-only
+  replay "every armed A+ or A setup" and prints the bot's own share beside it
+  (`evidence_by_market`, through `VivekBook.rules()`) only when both files carry the
+  same `generated_at`.
 
 ## Frontend rules
 
@@ -1103,11 +1125,13 @@ block unchanged).
   And it is the ONE way of keeping the reader's place between a list and a chart
   (2026-12-22): a list page calls `VivekUtil.keepPlace({list, links, view})` once,
   before its first paint, and the chart's < > step `VivekUtil.keptList()` (the
-  rows that were on screen, each with its own link; no such list = the scan file,
-  as before). Two records in the tab's sessionStorage, `gbs:list` and `gbs:place`,
-  are used only on the way back from a chart (its arrow or the browser's back),
-  never on a reload or a fresh visit; storage refused or full = a first visit.
-  After a few steps the way back opens on the chart last looked at (`chartSeen`).
+  rows that were on screen, each with its own link; PhaseMap keeps its own `flt=`
+  stepping; no such list = the scan file, as before). Two records in the tab's
+  sessionStorage: `gbs:list`, which the chart steps, and `gbs:place`, read back only
+  on the way back (a chart's arrow, or the browser's own back button), never on a
+  reload or a fresh visit; storage refused or full = a first visit. A row left by its
+  own "View chart" button is kept by its name link, because the row is shut on the way
+  back. After a few steps the way back opens on the chart last looked at (`chartSeen`).
   Page names are compared without `.html`: the live host redirects /chart.html to
   /chart (`test/keep_place.test.js`).
 - **FX** (S5 ruling, 2 Dec): sizing and trade metrics stay in each market's
@@ -1173,7 +1197,10 @@ block unchanged).
 - **The journal is the bot book only**; a failed book load says so, never a
   fake empty book. Its STALLED strip lists exactly the rows the engine stamped
   `stale_pinged` (no stall logic of its own); it is a one-line fold, shut by
-  default, under the open positions (UI100). It draws once on open, when the book,
+  default, under the open positions (UI100). Its dollars are `risk_usd`, what
+  each whole position stood to lose at its first stop (a resized row's is restated
+  with its size), so the line says "risked at entry", never "at risk". The journal
+  draws it once on open, when the book,
   prices, FX rate and rules have all settled (asked for together). A tap on a cycle
   redraws only the record, its note, the curve and the closed list
   (`renderSide(side, viewOnly)`): a block that starts reading the chosen cycle must
@@ -1319,7 +1346,10 @@ only — no trade rule, grade, gate or book row moved.
   with the other buttons as they stand (an entry type counts its own rows: two
   pressed show both); the list and the numbers share `filterRows` (22 Dec;
   `test/deck_truth.test.js`). The grade tabs and At level leave funds out of their
-  number (owner, 2026-08-13). With no scan loaded for the market every number and
+  number (owner, 2026-08-13). An empty list names the tab that holds the rows ("They
+  are on the WATCH tab"), asked of `buildList` itself; the name is a press of that tab
+  (`data-go-tab`), so it saves what the tab saves, and it carries no number (a tab's
+  header leaves funds out). With no scan loaded for the market every number and
   the Pipeline fold is a dash; with Multi-lens on and the lens files still coming
   the numbers are "…", never 0. "Scanned" is the file's `scanned` (names with
   prices); `universe_size` is called listed. No A+/A/★ pills on the

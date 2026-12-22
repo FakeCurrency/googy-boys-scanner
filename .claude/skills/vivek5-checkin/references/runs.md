@@ -48,7 +48,7 @@ Several workflows go red in the same window, and the next run of each is green. 
   - A missing webhook (`::warning::DISCORD_MORNING_WEBHOOK_URL is not set`) is green too.
 - **scan.yml**: a run whose gate printed `-> skip` scanned nothing and is green. A heartbeat run that lost its write only warns (`::warning::book not staged (manual run ...)`). Trust the data stamps.
 - **What the bot did** is in the scan log (runs from late Dec 2026 on; older logs have only the `bot book:` line and the bot's warnings): `vivek_run [<m>]: PAPER | OPEN | +N new, M closed (...)`, then one line a trade, `vivek_run [<m>]: OPEN  <SYM> long @ <price> (3D reclaim)` or `vivek_run [<m>]: CLOSE <SYM> <reason> @ <price> -> <R>`. `SKIP  <SYM> [<code>]` is a plan refused at the fill.
-- **momentum / ignition**: exit 3 (`published nothing - ... the previous file was kept`: an empty download, or every bar too old, as on the Monday of a four-day close) is green by design.
+- **momentum / ignition**: exit 3 (`published nothing - ... the previous file was kept`: an empty download, or every bar too old) is green by design.
 - **phasemap.yml, titled `PhaseMap after the close - <m>`**: `::warning::phasemap <m> REFUSED to publish` or `failed (exit N)` is green by design. The next rung tries once more, then the nightly; it is news only if that is red too.
 - **evidence_brief.yml**: exit 1 ("brief names an ISSUE") stays green.
 - **clock_check.yml**: `CLOCK CHECK: COULD NOT CHECK` is green by design. One is a hiccup at cron-job.org; several days in a row means the key was refused (HTTP 401 or 403 in the log) or the API changed, and nothing is watching the cron-job.org jobs.
