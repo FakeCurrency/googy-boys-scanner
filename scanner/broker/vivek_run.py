@@ -1977,7 +1977,8 @@ def _record_skips(market: str, decision: dict, fill_codes: dict[str, str],
 #: FILLS a run took that way. It changes no gate and nothing reads it to
 #: decide; scanner/run.py merges it into bot_rules.json `fail_open` the way
 #: LAST_SKIPS becomes `skips`, so a market that did not run in session keeps
-#: its last published record.
+#: its last published record. The watchdog reads it there to SAY so
+#: (watchdog.probe_unanswered), never to decide.
 LAST_FAIL_OPEN: dict[str, dict] = {}
 
 
@@ -1999,9 +2000,17 @@ def _record_fail_open(market: str, opened: list[dict], now: dt.datetime, *,
                               the liquidity gates (the same test plan_trade
                               applies)
       sector_merge_failed     this run's sector merge raised
+      sector_rows,            how many rows the bot was given and how many of
+      sector_rows_blank       them the sector cap could not see. Written ONLY
+                              when the merge raised or most of a real list
+                              came out blank: an unreadable or emptied sector
+                              map raises nothing (load_cache answers {}), and
+                              leaves the cap just as blind
+                              (config.WATCHDOG_SECTOR_MIN_SHARE / _MIN_ROWS)
 
     The earnings figures come from the per-day cache the gate itself filled
-    (_earnings_seen): never a second lookup.
+    (_earnings_seen): never a second lookup. scanner/run.py adds how many runs
+    in a row it has been so, and the watchdog says it (sector_cap_<market>).
     """
     by_sym = {str(r.get("symbol") or "").upper(): r for r in rows or []}
     failed = no_date = blank = no_adv = 0
@@ -2022,7 +2031,7 @@ def _record_fail_open(market: str, opened: list[dict], now: dt.datetime, *,
             known = False
         if not known:
             no_adv += 1
-    LAST_FAIL_OPEN[market] = {
+    rec = {
         "at": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "fills": len(opened),
         "earnings_lookup_failed": failed if earnings_on else None,
@@ -2031,6 +2040,13 @@ def _record_fail_open(market: str, opened: list[dict], now: dt.datetime, *,
         "adv_unknown": no_adv,
         "sector_merge_failed": not sector_merge_ok,
     }
+    given = len(rows or [])
+    unseen = sum(1 for r in rows or []
+                 if not vivek_bot._sector_key(r.get("symbol"), r.get("sector"), market))
+    if not sector_merge_ok or (given >= config.WATCHDOG_SECTOR_MIN_ROWS
+                               and given - unseen < config.WATCHDOG_SECTOR_MIN_SHARE * given):
+        rec["sector_rows"], rec["sector_rows_blank"] = given, unseen
+    LAST_FAIL_OPEN[market] = rec
 
 
 #: decide() skip codes that mean "a cap had no room" -- the only refusals a
