@@ -3,7 +3,10 @@
 Replays the LIVE bot lifecycle over history as ONE chronological book
 across every market -- not the looser Insights walk-forward:
 
-  * grades A/A+ (``VIVEK_BOT_GRADES``, grade_raw), long-only, funds excluded
+  * grades A/A+ (``VIVEK_BOT_GRADES``, grade_raw), long-only, funds excluded,
+    and since hc4-3 the listed products the bot refuses
+    (``VIVEK_BOT_EXCLUDE_PRODUCTS``; taken out of the draw, see
+    ``vivek_backtest.sample_less_products``)
   * one plan per symbol via the bot's cell walk (``VIVEK_BOT_ENTRY_CELLS``:
     1W reclaim/break > 3D reclaim > 1D break; the trigger must sit in its cell)
   * the LEVEL gate (``VIVEK_BOT_LEVEL_TF_ALLOW``: weekly/3d, fail-closed)
@@ -71,16 +74,17 @@ from .vivek_backtest import (
     _house_stop_fill,
     _mark_bar,
     _metrics,
-    _sample,
     _sizing_basis,
     _turnover_series,
     cooldown_days,
+    count_refused_products,
     data_source_caveat,
     fetch_market_frames,
     fx_rates,
     level_allow,
     level_ok,
     replay_params,
+    sample_less_products,
 )
 from .vivek_journal import _close_remaining, _r_of, _snapshot, costs_for
 
@@ -986,17 +990,27 @@ def load_market_series(mk: str, limit: int | None, period: str,
         uni_all = [u for u in uni_all
                    if not _is_fund_or_reit({"name": u.get("name"), "sector": u.get("sector")})]
     excl = {str(s).upper() for s in (exclude_symbols or set())}
-    uni_before = len(uni_all)
+    # hc4-3: the listed products the live bot refuses are not replayed. They
+    # are counted out of the universe here and taken out of the DRAW below --
+    # never out of the list the draw strides over (sample_less_products says
+    # why). Every count is 0, and every number as before, with the switch off.
+    listed = len(uni_all)
+    uni_before = listed - count_refused_products(uni_all)
     if excl:
         uni_all = [u for u in uni_all if str(u.get("symbol") or "").upper() not in excl]
         log.info("[parity] %s - excluded %d in-sample symbols (%d remain)",
-                 mk, uni_before - len(uni_all), len(uni_all))
-    uni = _sample(uni_all, limit)
+                 mk, listed - len(uni_all), len(uni_all) - count_refused_products(uni_all))
+    uni, product_rule = sample_less_products(uni_all, limit)
+    universe = len(uni_all) - (product_rule["universe_removed"] if product_rule else 0)
+    if product_rule:
+        log.info("[parity] %s - product rule: %d names out of the universe, %d of the %d drawn",
+                 mk, product_rule["universe_removed"], product_rule["draw_removed"],
+                 product_rule["drawn"])
     # NEXT100 #20: the NASDAQ directory carries no sectors; fill blanks from
     # the committed sources so the per-market sector cap binds as live.
     sectors = replay_stats.fill_sectors(mk, uni)
     log.info("[parity] %s - downloading %d of %d eligible (%s); sectors %d/%d named",
-             mk, len(uni), len(uni_all), period, sectors["named"], sectors["total"])
+             mk, len(uni), universe, period, sectors["named"], sectors["total"])
     frames, sources = fetch_market_frames(mk, uni, period)
     meta = {u["yf"]: u for u in uni}
     t0 = time.time()
@@ -1004,11 +1018,11 @@ def load_market_series(mk: str, limit: int | None, period: str,
     log.info("[parity] %s - %d symbols, %d signals, %d engine calls in %.1f min",
              mk, len(series), sum(len(s.signals) for s in series),
              sum(s.evaluated for s in series), (time.time() - t0) / 60)
-    return series, {
-        "symbols": len(uni), "universe": len(uni_all),
+    cov = {
+        "symbols": len(uni), "universe": universe,
         "universe_before_exclude": uni_before,
         "excluded": len(excl),
-        "sampled_pct": round(100 * len(uni) / max(len(uni_all), 1), 1),
+        "sampled_pct": round(100 * len(uni) / max(universe, 1), 1),
         "priced": len(frames),
         "replayed": len(series),
         "signals": sum(len(s.signals) for s in series),
@@ -1018,6 +1032,9 @@ def load_market_series(mk: str, limit: int | None, period: str,
         "sectors": sectors,
         "sampled_symbols": [u.get("symbol") for u in uni],
     }
+    if product_rule:
+        cov["product_rule"] = product_rule      # absent = the rule is off
+    return series, cov
 
 
 def _published_trades(eligible: list[dict], taken: list[dict]) -> list[dict]:
@@ -1060,6 +1077,15 @@ def _caveats() -> list[str]:
         "symbol free for the next one), each day's candidates in the live "
         "scan's order (grade, score, R:R). The earnings buffer and the "
         "daily/weekly loss guards are NOT replayed.",
+        *(["Listed products (hc4-3): a name the live bot refuses as a preferred line, "
+           "note, warrant or listed investment company (its own matcher, switch "
+           "VIVEK_BOT_EXCLUDE_PRODUCTS) is not replayed. The draw is made as before the "
+           "rule and those names are then taken out of it, so a market's sample is "
+           "smaller by the product names the draw landed on and the rule moves no other "
+           "name (a directory that gains or loses a listing still re-draws the sample); "
+           "coverage[market].product_rule holds the counts, and symbols, universe and "
+           "the slot scale's share count what is left."]
+          if config.VIVEK_BOT_EXCLUDE_PRODUCTS else []),
         "ranking: a signal refused for a full book is shadow-played once per "
         "symbol; the contested-day split compares it with the trades the same "
         "days filled. It never enters the book.",
@@ -1229,6 +1255,45 @@ def sample_symbol_map(coverage: dict) -> dict[str, list[str]]:
             for mk, cov in (coverage or {}).items()}
 
 
+def drawn_symbol_map(coverage: dict) -> dict[str, list[str]]:
+    """{market: every name its draw LANDED on}: the sampled names plus the
+    product names the rule then took out of the draw (hc4-3). This, never
+    ``sample_symbol_map``, is what a later disjoint draw must leave out: a
+    product left in lengthens the list that draw strides over, and an even
+    stride re-spaces on any change of length (on the 22 Dec 2026 caches it
+    swapped 206 of the 277 ordinary names in NASDAQ's second draw). The two
+    maps are equal while the rule is off."""
+    return {mk: names + list(((coverage.get(mk) or {}).get("product_rule") or {})
+                             .get("draw_removed_symbols") or [])
+            for mk, names in sample_symbol_map(coverage).items()}
+
+
+def products_removed(coverage: dict) -> dict[str, dict]:
+    """{market: the product_rule block} for every market whose load applied
+    the bot's listed-product rule (hc4-3); {} when none did (the switch off)."""
+    return {mk: dict(cov["product_rule"]) for mk, cov in (coverage or {}).items()
+            if isinstance(cov, dict) and cov.get("product_rule")}
+
+
+def product_rule_lines(coverage: dict) -> list[str]:
+    """The header line that tells this run's figures from a run made before
+    the product rule: how many names it took out, per market. Nothing when
+    the rule is off. Prints the coverage's own counts; computes none."""
+    rows = products_removed(coverage)
+    if not rows:
+        return []
+    per = "; ".join(f"{mk} {r.get('universe_removed')} of the universe, "
+                    f"{r.get('draw_removed')} of the {r.get('drawn')} drawn"
+                    for mk, r in sorted(rows.items()))
+    return ["- product rule (`VIVEK_BOT_EXCLUDE_PRODUCTS` on): names the bot refuses as listed "
+            "products (preferred lines, notes, warrants, listed investment companies) are not "
+            f"replayed -- {per}. They leave the draw after it is made, so the rule moved no "
+            "other name in or out (nor in the replication's second draw); 'sampled' and the "
+            "universe above count what is left. These are still not the last run's names: a "
+            "listing added or dropped re-draws a sample by itself. A replay whose header has "
+            "no such line still held the products."]
+
+
 def run_parity(markets: list[str], limit: int | None, period: str,
                run_variants: bool = True,
                exclude_map: dict[str, set[str]] | None = None,
@@ -1265,6 +1330,10 @@ def run_parity(markets: list[str], limit: int | None, period: str,
         "limit": limit,
         "period": period,
         "exclude_funds": True,
+        # hc4-3: the bot's listed-product rule, and what it took out of this
+        # run per market (params are copied whole into the committed summary).
+        "exclude_products": bool(config.VIVEK_BOT_EXCLUDE_PRODUCTS),
+        "products_removed": products_removed(coverage),
         "long_only": True,
         "grades": list(rules.allowed_grades()),
         "level_tf_allow": list(rules.level_allow()),
@@ -1280,8 +1349,13 @@ def run_parity(markets: list[str], limit: int | None, period: str,
     replication = {}
     if variant_results:
         from . import replay_replicate                 # NEXT100 #18, lazy: it imports this module
+        # The second draw leaves out all the first one landed on, the products
+        # the rule removed included, so it too only LOSES names to the rule.
+        landed = drawn_symbol_map(coverage)
+        leave_out = {mk: set(exclude_map.get(mk) or ()) | {str(s).upper() for s in landed.get(mk) or ()}
+                     for mk in markets}
         replication = replay_replicate.replicate_passes(
-            markets, limit, period, exclude_map, workers, variant_results, coverage,
+            markets, limit, period, leave_out, workers, variant_results, coverage,
             {"max_open_total": caps["max_total"], "max_per_sector": caps["max_sector"]})
     report = build_parity_report(eligible, coverage, params, variant_results, book=book)
     from . import replay_noise                   # NEXT100 #16: versus.random_timing + bands
@@ -1345,6 +1419,7 @@ def summary_markdown(report: dict) -> str:
         lines.append(f"- {mk}: {c.get('replayed')} replayed of {c.get('symbols')} sampled "
                      f"({c.get('sampled_pct')}% of {c.get('universe')}); "
                      f"{c.get('signals')} signal bars; sources {src}{sec_txt}")
+    lines += product_rule_lines(cov)
     rt = report.get("runtime_minutes") or {}
     if rt:
         lines.append(f"- runtime {rt.get('total')} min (signals {rt.get('phase1')}, "

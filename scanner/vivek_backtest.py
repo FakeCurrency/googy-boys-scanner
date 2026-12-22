@@ -37,7 +37,7 @@ import numpy as np
 import pandas as pd
 
 from . import config, conviction, output, vivek
-from .broker.vivek_bot import size_position, _is_fund_or_reit
+from .broker.vivek_bot import size_position, _is_fund_or_reit, _is_listed_product
 from .vivek_journal import _snapshot, _mark, _close_remaining, _cost_r, _r_of, costs_for
 
 log = logging.getLogger("vivek_backtest")
@@ -842,6 +842,71 @@ def _sample(items: list[dict], limit: int | None) -> list[dict]:
     return [items[int(i * step)] for i in range(limit)]
 
 
+def refused_as_product(u: dict) -> bool:
+    """Would the live bot refuse this directory name as a LISTED PRODUCT?
+
+    hc4-3 (owner, 22 Dec 2026): the bot skips a row whose name is a preferred
+    line, a note, a warrant or a listed investment company while
+    config.VIVEK_BOT_EXCLUDE_PRODUCTS is on. This is the bot's OWN matcher
+    behind the bot's own switch, read at call time: no pattern is typed here,
+    so a simulated universe cannot drift from the live rule. False for every
+    name while the switch is off.
+    """
+    return bool(config.VIVEK_BOT_EXCLUDE_PRODUCTS) and bool(
+        _is_listed_product({"name": u.get("name"), "sector": u.get("sector")}))
+
+
+def count_refused_products(items: list[dict]) -> int:
+    """How many of ``items`` the product rule refuses (0 with the switch off)."""
+    return sum(1 for u in items if refused_as_product(u))
+
+
+def sample_less_products(uni_all: list[dict], limit: int | None,
+                         apply: bool = True) -> tuple[list[dict], dict | None]:
+    """``_sample``'s draw over ``uni_all``, less the listed products the live
+    bot refuses. Returns ``(names, rule)``.
+
+    ``rule`` is None when the product rule does not apply (the switch is off,
+    or the caller passed ``apply=False``); ``names`` is then
+    ``_sample(uni_all, limit)`` itself -- the behaviour before hc4-3, to the
+    name. When it applies:
+
+      * the draw is made over ``uni_all`` exactly as before and the product
+        names are taken out of it AFTERWARDS, never out of the list the draw
+        strides over. ``_sample`` is an even stride, and a stride re-spaces
+        on any change of length: on the universe caches committed on 22 Dec
+        2026, filtering first would have swapped 166 of the ASX's 300 drawn
+        names for the sake of 5 products and 224 of NASDAQ's 300 for 105,
+        and lifted the decision replay's pooled sample share from 24.5% to
+        25.4%, over the 25% line where its scaled per-sector cap rounds from
+        1 to 2. Done this way the rule can only REMOVE names from a draw. It
+        never moves another name in or out, and the order is kept
+        (tests/test_replay_products.py). The directory's own changes still
+        do: the NASDAQ list the 22 Dec replay read was 3 names shorter than
+        those caches', and the two draws share 57 names. Two runs are not
+        one sample;
+      * so a draw comes back shorter than ``limit`` by the product names it
+        landed on (20 of NASDAQ's 300 on those caches, none of the ASX's).
+        That is deliberate, and it is counted: ``rule`` is
+        {"universe_removed": product names in ``uni_all``, "drawn": the
+        draw's size before the rule, "draw_removed": product names in the
+        draw, "draw_removed_symbols": which}. A caller publishes it in its
+        coverage entry and counts ``symbols`` and ``universe`` AFTER the
+        rule, so the sample share reads tradeable names over tradeable names;
+      * a SECOND draw that leaves the first one out must be handed those
+        ``draw_removed_symbols`` too (``vivek_parity.drawn_symbol_map``), or
+        its own stride runs over a longer list than before and re-spaces.
+    """
+    drawn = _sample(uni_all, limit)
+    if not (apply and config.VIVEK_BOT_EXCLUDE_PRODUCTS):
+        return drawn, None
+    kept = [u for u in drawn if not refused_as_product(u)]
+    gone = [u for u in drawn if refused_as_product(u)]
+    return kept, {"universe_removed": count_refused_products(uni_all),
+                  "drawn": len(drawn), "draw_removed": len(gone),
+                  "draw_removed_symbols": [u.get("symbol") for u in gone]}
+
+
 def fetch_market_frames(mk: str, uni: list[dict], period: str) -> tuple[dict, dict]:
     """({yf: frame}, data_sources) for a replay, through the ONE entry point
     the live scan prices through (REFINE200 #154).
@@ -890,8 +955,15 @@ def run_market_trades(mk: str, limit: int | None, period: str,
     if exclude_funds:
         uni_all = [u for u in uni_all
                    if not _is_fund_or_reit({"name": u.get("name"), "sector": u.get("sector")})]
-    uni = _sample(uni_all, limit)
-    log.info("[%s] downloading %d of %d tickers (%s) ...", mk, len(uni), len(uni_all), period)
+    # hc4-3: with the funds go the listed products the live bot refuses
+    # (--include-funds keeps both). `universe` counts what is left.
+    uni, product_rule = sample_less_products(uni_all, limit, apply=exclude_funds)
+    universe = len(uni_all) - (product_rule["universe_removed"] if product_rule else 0)
+    log.info("[%s] downloading %d of %d tickers (%s) ...", mk, len(uni), universe, period)
+    if product_rule:
+        log.info("[%s] product rule: %d names out of the universe, %d of the %d drawn",
+                 mk, product_rule["universe_removed"], product_rule["draw_removed"],
+                 product_rule["drawn"])
     frames, sources = fetch_market_frames(mk, uni, period)
     meta = {u["yf"]: u for u in uni}
     trades: list[dict] = []
@@ -908,9 +980,9 @@ def run_market_trades(mk: str, limit: int | None, period: str,
     # bare "symbols: 60" invites the reading "the market has 60 names in it";
     # 60 of 1,987 is the same run described honestly, and it is the number a
     # reader needs before deciding what the expectancy below is worth.
-    return [_slim(t) for t in trades], {
-        "symbols": len(uni), "universe": len(uni_all),
-        "sampled_pct": round(100 * len(uni) / max(len(uni_all), 1), 1),
+    cov = {
+        "symbols": len(uni), "universe": universe,
+        "sampled_pct": round(100 * len(uni) / max(universe, 1), 1),
         "trades": len(trades),
         "priced": len(frames), "data_sources": sources,
         "cooldown_blocked": int(stats.get("cooldown_blocked", 0)),
@@ -918,6 +990,9 @@ def run_market_trades(mk: str, limit: int | None, period: str,
         "period": period,
         "generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+    if product_rule:
+        cov["product_rule"] = product_rule      # absent = the rule did not apply
+    return [_slim(t) for t in trades], cov
 
 
 # ── portfolio-level simulation ───────────────────────────────────────────────
@@ -1258,7 +1333,8 @@ def main() -> None:
     ap.add_argument("--period", default=None,
                     help="history period (e.g. 10y, max); default 10y, or "
                          "VIVEK_PARITY_DEFAULT_PERIOD with --parity")
-    ap.add_argument("--include-funds", action="store_true", help="don't exclude REITs/ETFs/funds")
+    ap.add_argument("--include-funds", action="store_true",
+                    help="don't exclude REITs/ETFs/funds, nor the listed products the bot refuses")
     ap.add_argument("--long-only", action="store_true", help="skip short setups (long-only system)")
     ap.add_argument("--merge", action="store_true",
                     help="merge this run's market(s) into the existing results file (streaming)")
@@ -1283,8 +1359,8 @@ def main() -> None:
                     help="with --parity: JSON path of {market:[symbols]} to exclude "
                          "(for out-of-sample runs disjoint from a prior sample)")
     ap.add_argument("--sample-out", default=None,
-                    help="with --parity: write this run's sampled symbols JSON "
-                         "(for later --exclude-from)")
+                    help="with --parity: write the symbols this run's draw landed on as "
+                         "JSON (for later --exclude-from)")
     ap.add_argument("--tag", default=None,
                     help="with --parity: mode/tag stamp on the report "
                          "(e.g. parity_oos)")
@@ -1339,7 +1415,9 @@ def main() -> None:
                 "tag": tag,
                 "params": {"limit": args.limit or None, "period": period,
                            "markets": list(markets)},
-                "by_market": report.get("sampled_symbols") or {},
+                # what a later --exclude-from draw leaves out: every name this
+                # draw landed on, the listed products it then removed included
+                "by_market": parity.drawn_symbol_map(report.get("coverage") or {}),
             }
             output.write_json(sample_path, payload)
             print(f"wrote sample map {sample_path}")
@@ -1377,6 +1455,8 @@ def main() -> None:
     status = args.status or ("complete" if done >= set(config.MARKETS) else "partial")
     params = {"markets": sorted(done), "limit": args.limit or None, "period": args.period,
               "exclude_funds": not args.include_funds, "long_only": args.long_only,
+              # hc4-3: listed products go with the funds while the bot refuses them
+              "exclude_products": bool(config.VIVEK_BOT_EXCLUDE_PRODUCTS) and not args.include_funds,
               **_sizing_basis(),
               **replay_params(), "timeframes": list(TIMEFRAMES)}
     report = build_report(trades, coverage, params, status)

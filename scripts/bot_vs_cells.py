@@ -42,7 +42,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scanner import config  # noqa: E402
-from scanner.broker.vivek_bot import _is_fund_or_reit  # noqa: E402
+from scanner.broker.vivek_bot import _is_fund_or_reit, _is_listed_product  # noqa: E402
 from scanner.journal_common import atomic_write  # noqa: E402
 
 MARKETS = ("asx", "nasdaq", "crypto")
@@ -131,6 +131,11 @@ def classify(r: dict, scan: dict | None = None) -> dict:
         why.append("short")
     if _is_fund_or_reit({"name": r.get("name"), "sector": r.get("sector")}):
         why.append("fund/REIT")
+    # hc4-3: the gate also refuses a listed product (preferred line, note,
+    # warrant, LIC) while its switch is on -- the bot's own matcher, as above.
+    if config.VIVEK_BOT_EXCLUDE_PRODUCTS and _is_listed_product(
+            {"name": r.get("name"), "sector": r.get("sector")}):
+        why.append("listed product")
     day = r.get("entry_date") or ""
     if scan and scan.get("grade_raw"):
         grade, src = scan["grade_raw"], "scan grade_raw"
