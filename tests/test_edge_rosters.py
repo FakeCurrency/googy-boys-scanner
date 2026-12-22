@@ -414,3 +414,190 @@ def test_the_monthly_shards_are_staged_gated_and_carried_through_the_retry():
     assert 'git checkout "$SHA" -- data/edge_rosters 2>/dev/null || true' in commit
     gate = next(l for l in commit.splitlines() if "assert_staged.sh" in l)
     assert " data/edge_rosters " in gate and "data/edge_rosters.json" in gate
+
+
+# ── 2026-12-22: a row says its level and armed plans ─────────────────────────
+
+def _plans(**by_tf):
+    """{"1W": ("reclaim", True)} -> the slim plans a published scan row carries."""
+    return {tf: {"armed": armed, "entry_trigger": trig, "structural_tps": 1, "direction": "long"}
+            for tf, (trig, armed) in by_tf.items()}
+
+
+def test_a_new_row_copies_its_level_and_every_armed_plan():
+    """`hiconv` is one yes/no for the whole tag: the row could not say WHICH
+    cell it sat in or at which level, so the edge report could not cut the
+    bot's own setups out of the A+ list."""
+    scan = _scan([
+        _row(sym="WK", level_tf="weekly",
+             plans=_plans(**{"1W": ("reclaim", True), "3D": ("retest", True), "1D": (None, False),
+                             "4H": ("break", True)})),
+        _row(sym="WATCH", level_tf=" 3D ", plans=_plans(**{"1W": ("reclaim", False)})),
+        _row(sym="BARE"),                                    # plans {} and no level
+    ])
+    wk, watch, bare = er.roster_rows(scan, "asx")
+    assert wk["level_tf"] == "weekly"
+    assert wk["armed_plans"] == {"1W": "reclaim", "3D": "retest", "4H": "break"}, \
+        "every armed plan, copied - an unarmed one is not a plan the row fired on"
+    assert watch["level_tf"] == "3d" and watch["armed_plans"] == {}, "the level is normalised"
+    assert bare["level_tf"] is None and bare["armed_plans"] == {}
+    assert wk["hiconv"] is True and wk["hc_rule"], "the tag and its rule are still stamped"
+
+
+def test_a_scan_row_with_no_plans_at_all_cannot_tell_and_says_null():
+    row = _row()
+    del row["plans"]
+    assert er.setup_facts(row) == {"level_tf": None, "armed_plans": None}, \
+        "null (cannot tell) must never read as {} (nothing armed)"
+    assert er.setup_facts({"plans": "junk", "level_tf": "weekly"}) == \
+        {"level_tf": "weekly", "armed_plans": None}
+
+
+def test_the_facts_are_copied_not_judged():
+    """The roster stores what the scan said; the edge report reads the cell off
+    it under the bot's tables of the day, so the stamp outlives a rule change."""
+    i = SRC.index("def setup_facts(")
+    body = SRC[i:SRC.index("\ndef ", i + 1)]
+    for name in ("conviction", "HC_CELLS", "VIVEK_BOT_ENTRY_CELLS", "VIVEK_BOT_LEVEL_TF_ALLOW"):
+        assert name not in body, f"setup_facts() must not judge the row against {name}"
+    assert "VIVEK_BOT_ENTRY_CELLS" not in SRC and "VIVEK_BOT_LEVEL_TF_ALLOW" not in SRC
+
+
+def _history_rows(tmp_path, commits):
+    """_history(), with each commit's rows given whole: (market, commit UTC
+    iso, generated_at, [scan rows])."""
+    repo = tmp_path / "repo"
+    env = {**_os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x.invalid",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x.invalid",
+           "GIT_CONFIG_GLOBAL": _os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    _sp.run([_GIT, "init", "-q", "-b", "main", str(repo)], check=True, env=env)
+    d = repo / "public" / "data"
+    d.mkdir(parents=True)
+    for market, committed, generated, rows in commits:
+        (d / f"{market}_vivek.json").write_text(json.dumps(_scan(rows, generated=generated)),
+                                                encoding="utf-8")
+        _sp.run([_GIT, "add", "-A"], cwd=repo, check=True, env=env)
+        _sp.run([_GIT, "commit", "-q", "-m", f"{market} {committed}"], cwd=repo, check=True,
+                env={**env, "GIT_AUTHOR_DATE": committed, "GIT_COMMITTER_DATE": committed})
+    return repo
+
+
+def _filed(day, ticker, snapshot_at, side="long", **kw):
+    return dict(_row_at(day, ticker), key=f"{day}|asx|{ticker}|{side}", side=side,
+                snapshot_at=snapshot_at, **kw)
+
+
+CLOSE_13 = "2026-10-13T16:46:00+11:00"
+BACKFILL_HISTORY = [
+    # the mid-session scan: BHP's weekly plan reads as a reclaim
+    ("asx", "2026-10-13T01:20:00+00:00", "2026-10-13T12:15:00+11:00",
+     [dict(_row(sym="BHP", level_tf="3d"), plans=_plans(**{"1W": ("reclaim", True)}))]),
+    # the closing scan the roster filed: by the close it is a retest, on the weekly level
+    ("asx", "2026-10-13T05:55:00+00:00", CLOSE_13,
+     [dict(_row(sym="BHP", level_tf="weekly"), plans=_plans(**{"1W": ("retest", True), "1D": ("break", True)})),
+      dict(_row(sym="CBA", dir="SHORT", level_tf="h4"), plans=_plans(**{"3D": ("reclaim", True)})),
+      dict(_row(sym="DEMOTED", grade_raw="A", level_tf="weekly"), plans=_plans(**{"1W": ("break", True)}))]),
+    # the next morning: a later scan says something else again
+    ("asx", "2026-10-14T01:16:00+00:00", "2026-10-14T12:15:00+11:00",
+     [dict(_row(sym="BHP", level_tf="h4"), plans=_plans(**{"1D": ("reclaim", True)}))]),
+]
+_AT = _dt.datetime(2026, 10, 14, 2, 0, tzinfo=_dt.timezone.utc)
+
+
+@needs_git
+def test_the_backfill_copies_a_rows_facts_from_the_very_scan_it_was_filed_from(tmp_path, monkeypatch):
+    """Same-scan only: not the mid-session scan before it, not the next
+    morning's after it - either would be a different list, and the later one
+    look-ahead."""
+    repo = _history_rows(tmp_path, BACKFILL_HISTORY)
+    monkeypatch.setattr(er, "ROOT", str(repo))
+    led = er._fresh()
+    led["entries"] = [_filed("2026-10-13", "BHP", CLOSE_13),
+                      _filed("2026-10-13", "CBA", CLOSE_13, side="short")]
+    assert er.backfill_setups(led, _AT) == 2
+    bhp, cba = led["entries"]
+    assert bhp["level_tf"] == "weekly" and bhp["armed_plans"] == {"1W": "retest", "1D": "break"}
+    assert cba["level_tf"] == "h4" and cba["armed_plans"] == {"3D": "reclaim"}
+    assert er.backfill_setups(led, _AT) == 0, "a second run fills nothing"
+
+
+@needs_git
+def test_the_backfill_is_blank_only_and_leaves_what_it_cannot_prove(tmp_path, monkeypatch):
+    repo = _history_rows(tmp_path, BACKFILL_HISTORY)
+    monkeypatch.setattr(er, "ROOT", str(repo))
+    stamped = _filed("2026-10-13", "BHP", CLOSE_13, level_tf="3d", armed_plans={"1W": "reclaim"})
+    null = _filed("2026-10-13", "CBA", CLOSE_13, side="short", level_tf=None, armed_plans=None)
+    legacy = dict(_row_at("2026-10-13", "OLD"))                                   # no snapshot_at
+    gone = _filed("2026-10-13", "GONE", CLOSE_13)                                 # not in that scan
+    demoted = _filed("2026-10-13", "DEMOTED", CLOSE_13)                           # there, but not A+
+    wrong_side = _filed("2026-10-13", "CBA", CLOSE_13)                            # the scan's CBA is a short
+    unknown = _filed("2026-10-13", "BHP", "2026-10-13T16:59:00+11:00")            # no such scan
+    led = er._fresh()
+    led["entries"] = [stamped, null, legacy, gone, demoted, wrong_side, unknown]
+    before = json.dumps(led["entries"], sort_keys=True)
+    assert er.backfill_setups(led, _AT) == 0
+    assert json.dumps(led["entries"], sort_keys=True) == before, \
+        "a row that already answered (even null), a row with no snapshot, a name the scan does " \
+        "not list at A+ on that side, and a snapshot git does not hold are all left exactly as they were"
+
+
+@needs_git
+def test_the_backfill_reaches_only_as_far_back_as_it_is_told(tmp_path, monkeypatch):
+    repo = _history_rows(tmp_path, BACKFILL_HISTORY)
+    monkeypatch.setattr(er, "ROOT", str(repo))
+    late = _dt.datetime(2026, 10, 30, 2, 0, tzinfo=_dt.timezone.utc)          # 17 days on
+    led = er._fresh()
+    led["entries"] = [_filed("2026-10-13", "BHP", CLOSE_13)]
+    assert er.backfill_setups(led, late) == 0, "past the roster's own lookback: not looked for"
+    assert "armed_plans" not in led["entries"][0]
+    assert er.backfill_setups(led, late, days=30) == 1, "--backfill-days reaches it"
+    assert led["entries"][0]["armed_plans"] == {"1W": "retest", "1D": "break"}
+
+
+def test_without_git_history_the_backfill_does_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(er, "ROOT", str(tmp_path))
+    led = er._fresh()
+    led["entries"] = [_filed("2026-10-13", "BHP", CLOSE_13)]
+    assert er.backfill_setups(led, _AT) == 0 and "armed_plans" not in led["entries"][0]
+
+
+def test_the_backfill_days_flag_takes_a_whole_number_or_is_named_and_ignored(capsys):
+    assert er._backfill_days([]) is None
+    assert er._backfill_days(["--backfill-days", "75"]) == 75
+    assert er._backfill_days(["--backfill-days", "0"]) == 0
+    assert capsys.readouterr().out == ""
+    for bad in ("soon", "-3", "7.5"):
+        assert er._backfill_days(["--backfill-days", bad]) is None
+        assert "WARNING --backfill-days" in capsys.readouterr().out
+
+
+@needs_git
+def test_a_run_that_only_backfilled_is_a_change_and_says_how_many(tmp_path, monkeypatch, capsys):
+    """The commit step skips on EDGE_ROSTERS_UNCHANGED: a backfill that printed
+    it would be thrown away."""
+    import scanner.data
+    repo = _history_rows(tmp_path, BACKFILL_HISTORY)
+    done = {str(h): 0.01 for h in er.HORIZONS}
+    # the shard layout (a single file holding rows would count as a migration,
+    # which is a change by itself and would hide what this test is about)
+    path = tmp_path / "rosters.json"
+    path.write_text(json.dumps({"schema_version": 2, "updated_at": "", "rows": 1}), encoding="utf-8")
+    (tmp_path / "rosters").mkdir()
+    (tmp_path / "rosters" / "2026-10.json").write_text(json.dumps({"schema_version": 2, "entries": [
+        dict(_filed("2026-10-13", "BHP", CLOSE_13), base_close=1.0, fwd=done)]}), encoding="utf-8")
+    monkeypatch.setattr(er, "LEDGER", str(path))
+    monkeypatch.setattr(er, "ROOT", str(repo))
+    monkeypatch.setattr(er, "ingest_today", lambda ledger, now=None: 0)
+    monkeypatch.setattr(scanner.data, "download", lambda syms, period=None: {})
+    # main() reads the real clock: a window of ~54 years reaches the fixture's
+    # 2026 scan from any run date until 2081 and still starts after 1970.
+    assert er.main(["--dry-run", "--backfill-days", "20000"]) == 0
+    out = capsys.readouterr().out
+    assert "+1 setup backfills" in out and "EDGE_ROSTERS_UNCHANGED" not in out
+    assert "migrating" not in out, "the fixture must not be a change for any other reason"
+    assert "rows that say their level and armed plans (the bot-cell cut): 1/1" in out
+    assert "dry run - not writing" in out
+    # the same run with nothing left to fill is a no-change run again
+    monkeypatch.setattr(er, "backfill_setups", lambda ledger, now=None, days=None: 0)
+    assert er.main(["--dry-run"]) == 0
+    assert "EDGE_ROSTERS_UNCHANGED" in capsys.readouterr().out

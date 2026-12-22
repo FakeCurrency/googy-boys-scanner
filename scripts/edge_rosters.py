@@ -36,11 +36,27 @@ backstop gate reads it), the layout and per-month counts. The first run
 splits the old single file into shards, rows copied unchanged. Nothing is ever
 trimmed; an unreadable shard stops the run rather than rewriting its month.
 
+WHAT A ROW SAYS ABOUT ITS SETUP (2026-12-22). `hiconv` is one yes/no for the
+whole High-conviction tag, so a row could not say WHICH cell it sat in, or at
+which level - and the edge report could not cut the bot's own setups out of
+the A+ list. New rows also COPY two facts off the scan row, nothing derived:
+`level_tf` (the 200-SMA the row reacts at) and `armed_plans` ({timeframe:
+trigger} for every armed plan; null when the scan row carried no plans).
+alert_edge_report.py reads the cell off them under the bot's CURRENT tables,
+so the stamp outlives a rule change. backfill_setups() fills the same two
+fields, BLANK-ONLY, on rows filed before this, from the very scan each row was
+filed from (`snapshot_at`, read out of git history): by default only as far
+back as the roster's own lookback, `--backfill-days N` reaches further on a
+checkout that holds the history. Rows from before 2026-10-14 carry no
+`snapshot_at` and can never be filled. Report-only: nothing reads either
+field to decide anything.
+
 RESEARCH ONLY: reads committed artefacts, writes ONLY its own ledger; nothing
 in scanner/ or broker/ reads it back (test-pinned). Prints
 EDGE_ROSTERS_UNCHANGED when a run changed nothing so the workflow can skip
 its commit. ASCII-only prints; atomic writes via scanner.output.write_json.
 """
+import bisect
 import datetime as dt
 import importlib.util
 import json
@@ -300,6 +316,25 @@ def hc_rule() -> str:
     return f"cells={cells} grades={'/'.join(conviction.HC_GRADES)}"
 
 
+def _side(r: dict) -> str:
+    return "short" if str(r.get("dir", "LONG")).upper() == "SHORT" else "long"
+
+
+def setup_facts(r: dict) -> dict:
+    """What a scan row says about its own setup, COPIED and never derived: the
+    level it reacts at and every armed plan's trigger by timeframe (4H
+    included - it is what the scan published; no cell table reads it).
+    `armed_plans` is null when the row carried no plans at all: "cannot tell"
+    must not read as "nothing armed"."""
+    plans = r.get("plans")
+    armed = None
+    if isinstance(plans, dict):
+        armed = {str(tf): str(p["entry_trigger"]) for tf, p in plans.items()
+                 if isinstance(p, dict) and p.get("armed") and p.get("entry_trigger")}
+    return {"level_tf": str(r.get("level_tf") or "").strip().lower() or None,
+            "armed_plans": armed}
+
+
 def roster_rows(scan: dict, market: str, day: str | None = None) -> list[dict]:
     """A session's A+ cohort from one committed scan payload. `day` is the
     session it is filed under (default: the session its stamp holds)."""
@@ -311,7 +346,7 @@ def roster_rows(scan: dict, market: str, day: str | None = None) -> list[dict]:
     for r in scan.get("results") or []:
         if r.get("grade_raw") != "A+" or not r.get("symbol"):
             continue
-        side = "short" if str(r.get("dir", "LONG")).upper() == "SHORT" else "long"
+        side = _side(r)
         out.append({
             "key": f"{day}|{market}|{r['symbol']}|{side}",
             "market": market,
@@ -323,6 +358,7 @@ def roster_rows(scan: dict, market: str, day: str | None = None) -> list[dict]:
             "strong": "STRONG STRUCTURE" in (r.get("chips") or []),
             "hiconv": high_conviction(r),
             "hc_rule": rule,
+            **setup_facts(r),
             "sector": (r.get("sector") or "").strip() or None,
             "is_product": r.get("is_product"),
             "snapshot_at": scan.get("generated_at"),
@@ -358,6 +394,91 @@ def ingest_today(ledger: dict, now: dt.datetime | None = None) -> int:
     return added
 
 
+# ── setup facts for rows filed before rows carried them ──────────────────────
+
+# How many versions of a scan file one look-up may open before giving up (a
+# scan is committed minutes after it is stamped, so the first is nearly always
+# it). An I/O bound, not a research threshold: a miss is retried next run.
+BACKFILL_PROBES = 6
+
+
+def _scan_stamped(market: str, stamp_iso: str, shas: list, times: list) -> dict | None:
+    """The version of the market's scan whose generated_at IS `stamp_iso`:
+    looked for from the first commit at/after that instant (a scan is
+    committed after it is stamped) until a LATER scan shows it is not there."""
+    t = _parse(stamp_iso)
+    if t is None:
+        return None
+    i = bisect.bisect_left(times, t)
+    for sha in shas[i:i + BACKFILL_PROBES]:
+        scan = _scan_at(sha, market)
+        gen = _parse((scan or {}).get("generated_at"))
+        if gen is None:
+            return None
+        if scan.get("generated_at") == stamp_iso:
+            return scan
+        if gen > t:
+            return None
+    return None
+
+
+def backfill_setups(ledger: dict, now: dt.datetime | None = None, days: int | None = None) -> int:
+    """Fill `level_tf` + `armed_plans` on rows filed before rows carried them.
+    BLANK-ONLY (a row that has the `armed_plans` key, even null, is never
+    touched) and SAME-SCAN ONLY: the facts are copied from the scan the row
+    was filed from - the version in git history whose generated_at IS the
+    row's `snapshot_at` - never from a later one. Reaches `days` back
+    (default: the roster's own lookback, the window the workflow fetches); a
+    row whose scan is not in the readable history stays blank and is looked
+    for again on the next run. Returns the number of rows filled."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    since = now - dt.timedelta(days=(LOOKBACK_DAYS if days is None else days) + 1)
+    want: dict = {}
+    for e in ledger["entries"]:
+        if "armed_plans" in e or not e.get("snapshot_at"):
+            continue
+        t = _parse(e["snapshot_at"])
+        if t is not None and t >= since:
+            want.setdefault((str(e.get("market")), str(e["snapshot_at"])), []).append(e)
+    ref = _history_ref() if want else None
+    if ref is None:
+        return 0
+    filled = 0
+    history: dict = {}
+    for (market, stamp_iso), rows in sorted(want.items()):
+        if market not in history:
+            asc = sorted(_scan_versions(market, since, ref), key=lambda v: v[1])
+            history[market] = ([sha for sha, _ in asc], [t for _, t in asc])
+        scan = _scan_stamped(market, stamp_iso, *history[market])
+        if scan is None:
+            continue
+        by = {(r.get("symbol"), _side(r)): r for r in scan.get("results") or []
+              if isinstance(r, dict) and r.get("grade_raw") == "A+"}
+        for e in rows:
+            r = by.get((e.get("ticker"), e.get("side")))
+            if r is not None:
+                e.update(setup_facts(r))
+                filled += 1
+    return filled
+
+
+def _backfill_days(argv) -> int | None:
+    """--backfill-days N: how far back backfill_setups() reaches (None = the
+    roster's own lookback). A value that is not a whole number >= 0 is named
+    and ignored, never guessed at."""
+    raw = ar.arg_value(argv, "--backfill-days")
+    if raw is None:
+        return None
+    try:
+        days = int(raw)
+    except ValueError:
+        days = -1
+    if days < 0:
+        print(f"WARNING --backfill-days {raw!r} is not a whole number of days - using the lookback")
+        return None
+    return days
+
+
 def main(argv=None) -> int:
     argv = argv if argv is not None else sys.argv[1:]
     dry = "--dry-run" in argv
@@ -374,6 +495,7 @@ def main(argv=None) -> int:
     now = dt.datetime.now(dt.timezone.utc)
     have, have_periods, fetched = ar.load_frames(frames_in, now) if frames_in else ({}, {}, None)
     added = ingest_today(ledger, now)
+    backfilled = backfill_setups(ledger, now, _backfill_days(argv))
     if fetched is not None:
         now = min(now, fetched)
     today = now.date()
@@ -387,13 +509,16 @@ def main(argv=None) -> int:
     entries = ledger["entries"]
     per_h = " | ".join(f"{h}s {sum(1 for e in entries if e['fwd'].get(str(h)) is not None)}/{len(entries)}"
                        for h in HORIZONS)
-    print(f"edge rosters: +{added} ingested, +{stamped} stamps; {len(entries)} tracked "
+    print(f"edge rosters: +{added} ingested, +{stamped} stamps, +{backfilled} setup backfills; "
+          f"{len(entries)} tracked "
           f"(no cap - monthly shards){' - migrating the single file to shards' if migrated else ''}")
     benched = sum(1 for e in entries if any(v is not None for v in (e.get("bench") or {}).values()))
+    told = sum(1 for e in entries if isinstance(e.get("armed_plans"), dict))
     print(f"roster maturity: {per_h}")
     print(f"benchmarked rows (excess returns): {benched}/{len(entries)}")
+    print(f"rows that say their level and armed plans (the bot-cell cut): {told}/{len(entries)}")
 
-    if not (added or stamped or migrated):
+    if not (added or stamped or migrated or backfilled):
         print("EDGE_ROSTERS_UNCHANGED")
         return 0
     if dry:
