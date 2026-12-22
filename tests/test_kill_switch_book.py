@@ -44,7 +44,7 @@ def test_adapter_selects_the_market_and_the_market_day():
 
 
 def test_check_and_kill_honours_custom_limit(stub_alerts):
-    j = {"open": [{"unreal_pnl": -250.0}], "closed": []}
+    j = {"session_usd": -250.0}
     assert ks.check_and_kill(j, dry_run=True, limit_usd=300.0) is False   # -250 > -300
     assert ks.check_and_kill(j, dry_run=True, limit_usd=200.0) is True    # -250 <= -200
 
@@ -82,6 +82,27 @@ def test_run_standalone_all_clear_on_quiet_book(tmp_path, monkeypatch, stub_aler
     monkeypatch.setattr(vr, "BOOK_FILE", p)
     out = ks.run_standalone(dry_run=True)
     assert out["triggered"] == []
+
+
+def test_an_unreadable_book_is_never_reported_as_ok(
+        tmp_path, monkeypatch, stub_alerts, capsys, caplog):
+    """A truncated book was judged as an EMPTY one, so every market read "OK".
+    Nothing was checked, and that is what the run page has to say. The job
+    still ends green: the watchdog step runs after this one."""
+    import scanner.broker.vivek_run as vr
+    p, page = tmp_path / "vivek_bot_book.json", tmp_path / "summary.md"
+    p.write_text('{"open": [', encoding="utf-8")
+    monkeypatch.setattr(vr, "BOOK_FILE", p)
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
+    out = ks.run_standalone()
+    assert (out["checked"], out["triggered"], out["flattened"]) == ([], [], [])
+    with caplog.at_level("INFO"):
+        assert ks.main([]) == 0
+    assert "kill-switch OK" not in caplog.text
+    assert ("::error::kill switch could not read the bot book - nothing was checked"
+            in capsys.readouterr().out)
+    said = page.read_text(encoding="utf-8")
+    assert "OK" not in said and "Nothing was checked" in said
 
 
 # ── live quotes (2026-07-20 Phase 4) ───────────────────────────────────────────
@@ -280,8 +301,8 @@ def both_keyed(monkeypatch):
 
 
 def _breach():
-    """A journal that is unambiguously past any limit these tests pass."""
-    return {"open": [{"unreal_pnl": -5_000.0}], "closed": []}
+    """A session that is unambiguously past any limit these tests pass."""
+    return {"session_usd": -5_000.0}
 
 
 def test_a_paper_market_breach_flattens_nothing_but_still_fires(
@@ -602,10 +623,8 @@ def test_a_nan_quote_never_reaches_the_loss_check(monkeypatch):
     assert ks._live_marks(_book(open_=[_pos("BHP", "asx", last_mark=2.0)])) == {}
 
 
-def test_a_nan_row_does_not_fire_check_and_kill(stub_alerts):
+def test_a_nan_total_does_not_fire_check_and_kill(stub_alerts):
     """A NaN total compares False against `>= -limit`, which FIRED the switch."""
-    j = {"open": [{"unreal_pnl": float("nan")}, {"unreal_pnl": -10.0}], "closed": []}
-    assert ks.check_and_kill(j, dry_run=True, limit_usd=300.0) is False
     assert ks.check_and_kill({"session_usd": float("nan")}, dry_run=True,
                              limit_usd=300.0) is False
 

@@ -171,8 +171,9 @@ def test_book_caps_hold_across_runs(tmp_path, monkeypatch):
     assert len(longs) == 6                                # still capped at 6 across runs
 
 
-def test_open_position_marks_to_market_and_closes_on_stop(tmp_path, monkeypatch):
+def test_open_position_marks_to_market_and_closes_on_stop(tmp_path, monkeypatch, caplog):
     _enable(monkeypatch, tmp_path)
+    caplog.set_level("INFO", logger="vivek_run")
     uni = [{"symbol": "BHP", "yf": "BHP.AX"}]
     vr.run_market("asx", [_row()], {"BHP.AX": _frame(101.0)}, uni,
                   now=_aest(2024, 1, 2, 11, 0))
@@ -181,6 +182,10 @@ def test_open_position_marks_to_market_and_closes_on_stop(tmp_path, monkeypatch)
                        now=_aest(2024, 1, 3, 11, 0))
     assert len(bk["open"]) == 0 and len(bk["closed"]) == 1
     assert bk["closed"][0]["status"] == "closed" and bk["closed"][0]["realized_r"] < 0
+    # each run names what it opened and what it closed, not only how many
+    r = bk["closed"][0]["realized_r"]
+    assert "vivek_run [asx]: OPEN  BHP long @ 101 (1D break)" in caplog.messages
+    assert f"vivek_run [asx]: CLOSE BHP stop @ 95 -> {r:+.2f}R" in caplog.messages
 
 
 # ── daily-loss guardrail + book hardening (Phase 3) ─────────────────────────────
@@ -204,6 +209,67 @@ def test_daily_loss_guard_halts_new_entries(tmp_path, monkeypatch):
     assert all(p["symbol"] != "CBA" for p in bk["open"])   # no new risk added
 
 
+def _two_breached_runs(tmp_path, monkeypatch):
+    """BHP stops out past a $75 daily limit, then one more run the same day.
+    Returns the guard each of the two breached runs saved."""
+    _enable(monkeypatch, tmp_path)
+    monkeypatch.setattr(config, "VIVEK_BOT_MAX_DAILY_LOSS_PCT", 0.05)
+    uni = [{"symbol": "BHP", "yf": "BHP.AX"}]
+    vr.run_market("asx", [_row("BHP")], {"BHP.AX": _frame(101.0)}, uni,
+                  now=_aest(2024, 1, 2, 11, 0))
+    guards = [vr.run_market("asx", [], {"BHP.AX": _frame(95.0)}, uni,
+                            now=_aest(2024, 1, 2, hour, 0))["guard"]["asx"]
+              for hour in (14, 15)]
+    assert all(g["breached"] for g in guards)
+    return guards
+
+
+def test_a_breach_nobody_heard_is_tried_again_on_the_next_run(
+        tmp_path, monkeypatch, caplog):
+    """`notified` is what keeps the next run quiet, so it may only be written
+    once a channel has taken the message. No channel is configured here."""
+    guards = _two_breached_runs(tmp_path, monkeypatch)
+    assert [g["notified"] for g in guards] == ["", ""]
+    assert caplog.text.count("NOBODY WAS TOLD  event=vivek_guard") == 2
+
+
+def test_a_breach_somebody_heard_is_announced_once(tmp_path, monkeypatch):
+    import scanner.broker.alert_router as ar
+    sent: list = []
+    monkeypatch.setattr(ar, "smart_send", lambda *a, **k: sent.append(a[0]) or True)
+    guards = _two_breached_runs(tmp_path, monkeypatch)
+    assert [g["notified"] for g in guards] == ["2024-01-02:daily"] * 2
+    assert sent.count("vivek_guard") == 1
+
+
+def test_an_unmeasured_week_is_announced_with_the_weeks_figures(
+        tmp_path, monkeypatch, caplog):
+    """The day is nowhere near its $4,500 limit. It is the week, $250 lost plus
+    $250 more if CBA (no price) is at its stop, that passes a $450 limit, so
+    the log and the alert must name those two numbers."""
+    import scanner.data
+    import scanner.broker.alert_router as ar
+    from scanner.vivek_journal import _close_remaining
+    _enable(monkeypatch, tmp_path)
+    monkeypatch.setattr(config, "VIVEK_BOT_MAX_WEEKLY_LOSS_PCT", 0.3)
+    monkeypatch.setattr(scanner.data, "download", lambda *a, **k: {})
+    sent: list = []
+    monkeypatch.setattr(ar, "smart_send", lambda *a, **k: sent.append(a) or True)
+    held, lost = _open_position("CBA", "asx"), _open_position("BHP", "asx")
+    held.update(risk_usd=250.0, last_mark=100.0)
+    lost["risk_usd"] = 250.0
+    _close_remaining(lost, 96.0, "2024-01-02", "stop", None)
+    _write_market_book(tmp_path, "asx", [held], [lost])
+    bk = vr.run_market("asx", [], {}, [{"symbol": "CBA", "yf": "CBA.AX"}],
+                       now=_aest(2024, 1, 3, 11, 0))
+    assert bk["guard"]["asx"]["breach_kind"] == "unmeasured"
+    assert "UNMEASURED-LOSS GUARD - P&L $-500.00 <= -$450.00" in caplog.text
+    ((_event, subject, body),) = sent
+    assert "($-500.00)" in subject
+    assert "P&L today $0.00 vs limit -$4500.00" in body
+    assert "$-250.00 today / $-500.00 this week (weekly limit -$450.00)" in body
+
+
 def test_corrupt_book_aborts_loudly_and_leaves_the_file_untouched(tmp_path, monkeypatch):
     """THE track record must never be silently replaced (2026-07-20, review C2):
     an unreadable book aborts the run with a non-zero exit, the file is left
@@ -222,8 +288,12 @@ def test_corrupt_book_aborts_loudly_and_leaves_the_file_untouched(tmp_path, monk
 
 
 def test_corrupt_market_file_aborts_loudly_too(tmp_path, monkeypatch):
-    """Layout v2: a corrupt CANONICAL per-market file must abort the same way."""
+    """Layout v2: a corrupt CANONICAL per-market file must abort the same way,
+    and the alert has to send the reader to THAT file."""
+    import scanner.broker.alert_dispatch as ad
     _enable(monkeypatch, tmp_path)
+    sent: list = []
+    monkeypatch.setattr(ad, "send", lambda *a, **k: sent.append(a), raising=False)
     bad = "{ not json"
     _mfile(tmp_path, "asx").write_text(bad)
     uni = [{"symbol": "BHP", "yf": "BHP.AX"}]
@@ -231,6 +301,7 @@ def test_corrupt_market_file_aborts_loudly_too(tmp_path, monkeypatch):
         vr.run_market("asx", [_row()], {"BHP.AX": _frame(101.0)}, uni,
                       now=_aest(2024, 1, 2, 11, 0))
     assert _mfile(tmp_path, "asx").read_text() == bad              # untouched
+    assert [str(_mfile(tmp_path, "asx")) in a[2] for a in sent] == [True]
 
 
 # ── book layout v2: per-market canonical files (2026-07-20, Phase 3) ───────────
@@ -468,6 +539,23 @@ def test_a_manual_close_moves_the_guard_it_just_changed(tmp_path, monkeypatch):
     assert g["breached"] is False                          # nowhere near the limit
 
 
+def test_a_close_before_the_days_first_run_books_only_its_own_loss(
+        tmp_path, monkeypatch):
+    """No run has stamped a reference for the 5th yet. AXON slid from 100 to 97
+    on the days before, and none of that is the 5th's P&L."""
+    _enable(monkeypatch, tmp_path)
+    axon = _open_position("AXON", "nasdaq")
+    axon.update(last_mark=97.0, day_marks={"2024-01-02": 100.0})
+    read = _seed_book(tmp_path, "nasdaq", [_open_position("MDB", "nasdaq"), axon])
+    vr.close_bot_position("MDB", "nasdaq", 98.0, day="2024-01-05")
+    saved = read()
+    g = saved["guard"]["nasdaq"]
+    assert g["unrealised_usd"] == 0.0
+    assert g["session_usd"] == g["realised_usd"] < 0
+    assert g["week_usd"] < g["session_usd"]                # the slide is the WEEK's
+    assert saved["open"][0]["day_marks"] == {"2024-01-02": 100.0}   # not stamped here
+
+
 def test_the_restamped_guard_does_not_re_announce_an_old_breach(tmp_path, monkeypatch):
     """`notified` is the next scan's dedupe memory. A recompute that dropped it
     would make the following run re-announce a breach already announced."""
@@ -645,14 +733,22 @@ def test_sanity_split_price_rejected_not_managed():
     assert pos["last_mark"] == 100.0                     # reference unchanged
 
 
-def test_sanity_second_hit_alerts_third_accepts(stub_alerts):
+def test_sanity_second_hit_alerts_third_accepts(monkeypatch, caplog):
+    import scanner.broker.alert_dispatch as ad
+    sent: list = []
+    monkeypatch.setattr(ad, "send", lambda *a, **k: sent.append(a), raising=False)
     pos = _sane_pos()
     assert vr._mark_sanity(pos, 10.0, "asx") is None     # 1st: silent freeze
+    assert sent == []
     assert vr._mark_sanity(pos, 10.1, "asx") is None     # 2nd: alert
     assert pos["suspect_price_runs"] == 2
     assert vr._mark_sanity(pos, 10.05, "asx") == 10.05   # 3rd: accepted as real
     assert pos["last_mark"] == 10.05
     assert "suspect_price_runs" not in pos and "suspect_price" not in pos
+    # A fall is reported as a fall, in the alert and on all three log lines.
+    assert len(sent) == 1 and "(-90%; limit 35%)" in sent[0][2]
+    assert caplog.text.count("-90%") == 3 and "+90%" not in caplog.text
+    assert "3 runs in a row - ACCEPTING as real" in caplog.text
 
 
 def test_sanity_recovery_clears_counter():
@@ -737,7 +833,7 @@ def test_a_closed_market_suspect_alerts_exactly_once(monkeypatch):
     for _ in range(8):
         vr._mark_sanity(pos, 10.0, "asx", session_open=False)
     assert len(sent) == 1
-    assert "closed" in sent[0][1]
+    assert "closed" in sent[0][1] and "(-90%; limit 35%)" in sent[0][2]
 
 
 def test_a_sane_closed_market_price_clears_the_closed_flag(stub_alerts):
@@ -1226,6 +1322,40 @@ def test_the_trade_digest_prints_the_exit_price_not_none(tmp_path, monkeypatch):
     assert "CLOSE BHP stop @ 95.5" in body and "None" not in body
 
 
+def test_the_trade_lines_never_raise_on_a_row_without_a_price():
+    """The lines are written after the book is saved, so a row with a missing
+    or junk number prints "?" there instead of raising; an ordinary row reads
+    exactly as it always has."""
+    assert vr._trade_lines(
+        [{"symbol": "BHP", "direction": "long", "entry": 101.0, "timeframe": "1D", "entry_type": "break"}],
+        [{"symbol": "BHP", "exit_reason": "stop", "exit_price": 95.5, "realized_r": -1.1}],
+    ) == ["OPEN  BHP long @ 101 (1D break)", "CLOSE BHP stop @ 95.5 -> -1.10R"]
+    assert vr._trade_lines(
+        [{"symbol": "AAA", "direction": "long", "entry": None, "timeframe": "3D", "entry_type": "reclaim"}, {}],
+        [{"symbol": "BBB", "exit_reason": "stop", "exit_price": None, "realized_r": None},
+         {"symbol": "CCC", "exit_reason": "time", "realized_r": "n/a"}],
+    ) == ["OPEN  AAA long @ ? (3D reclaim)", "OPEN  ? ? @ ? (? ?)",
+          "CLOSE BBB stop @ ? -> +0.00R", "CLOSE CCC time @ ? -> ?R"]
+
+
+def test_a_damaged_row_cannot_fail_the_run_after_the_book_is_saved(tmp_path, monkeypatch, caplog):
+    """A row that reads closed but still sits in the open list, with no exit
+    price: the run files it under closed and saves the book. Naming it in the
+    log must not then raise, or the scan run fails with its book already
+    written and the review and stale checks never run."""
+    _enable(monkeypatch, tmp_path)
+    pos = _open_position("BHP", "asx")
+    pos["status"] = "closed"
+    _write_market_book(tmp_path, "asx", open_=[pos])
+    probed = []
+    monkeypatch.setattr(vr, "_stale_probe", lambda *a, **k: probed.append(a[0]) or [])
+    with caplog.at_level("INFO", logger="vivek_run"):
+        vr.run_market("asx", [], {}, [{"symbol": "BHP", "yf": "BHP.AX"}],
+                      now=_aest(2024, 1, 3, 11, 0))
+    assert "vivek_run [asx]: CLOSE BHP ? @ ? -> +0.00R" in caplog.messages
+    assert probed == ["asx"], "the checks after the save must still run"
+
+
 # ── REFINE200 #10: the earnings window is the MARKET's day, looked up once ────
 
 def _fake_yf(monkeypatch, dates, calls):
@@ -1385,6 +1515,21 @@ def test_refill_off_is_the_old_single_pass(tmp_path, monkeypatch):
     bk = vr.run_market("asx", [_row("AAA"), _row("BBB")], frames, uni,
                        now=_aest(2024, 1, 2, 11, 0))
     assert sorted(p["symbol"] for p in bk["open"]) == ["XXX", "YYY"] and len(calls) == 1
+
+
+def test_a_chased_and_an_unpriced_plan_say_why_in_the_log(tmp_path, monkeypatch, caplog):
+    """Every plan refused at the fill leaves a SKIP line with its reason."""
+    uni, frames, calls = _one_slot_left(tmp_path, monkeypatch, ["AAA", "BBB", "CCC"], set())
+    monkeypatch.setattr(config, "VIVEK_BOT_MAX_OPEN_TOTAL", 10)
+    frames["AAA.AX"] = _frame(130.0)                        # beyond TP1 (106)
+    del frames["BBB.AX"]
+    with caplog.at_level("INFO", logger="vivek_run"):
+        bk = vr.run_market("asx", [_row("AAA"), _row("BBB"), _row("CCC")], frames, uni,
+                           now=_aest(2024, 1, 2, 11, 0))
+    said = [m for m in caplog.messages if m.startswith("SKIP")]
+    assert [m.split()[1:3] for m in said] == [["AAA", "[no_chase]"], ["BBB", "[no_price]"]]
+    assert "fill 130 is not between the stop 96 and TP1 106" in said[0]
+    assert sorted(p["symbol"] for p in bk["open"]) == ["CCC", "XXX", "YYY"]
 
 
 def test_a_wide_stop_at_the_fill_releases_its_slot_too(tmp_path, monkeypatch):

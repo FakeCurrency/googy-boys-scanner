@@ -32,13 +32,22 @@ def test_a_full_book_says_so_with_the_next_time_stop_day(tmp_path):
                     "position closes; its next time stops fall due Mon 9 Nov._")
 
 
-def test_crypto_is_not_rolled_and_runners_past_tp1_and_past_days_are_skipped(tmp_path):
+def test_crypto_is_not_rolled_and_runners_past_tp1_are_skipped(tmp_path):
     rows = [_pos("2026-10-09", market="crypto"),            # Sat 7 Nov, crypto keeps it
-            _pos("2026-10-01", tp1=True),                    # past TP1: no time stop
-            _pos("2026-09-01")]                              # already past `today`
+            _pos("2026-10-01", tp1=True)]                    # past TP1: no time stop
     d = _data(tmp_path, rows=rows)
     assert mp.next_time_stop(d, 28, dt.date(2026, 11, 3)) == dt.date(2026, 11, 7)
     assert mp.next_time_stop(d, 0, dt.date(2026, 11, 3)) is None      # the rule off
+
+
+def test_a_time_stop_missed_on_its_day_is_named_on_the_next_run_day(tmp_path):
+    """Due Fri 13 Nov and still open on the Saturday: it is the next to close,
+    on the Monday for a stock and that same day for crypto."""
+    sat = dt.date(2026, 11, 14)
+    d = _data(tmp_path, rows=[_pos("2026-10-15"), _pos("2026-10-29")])
+    assert mp.bot_capacity_line(d, sat).endswith("its next time stops fall due Mon 16 Nov._")
+    d = _data(tmp_path, rows=[_pos("2026-10-15", market="crypto")])
+    assert mp.next_time_stop(d, 28, sat) == sat
 
 
 def test_a_free_slot_or_an_unreadable_file_prints_nothing(tmp_path):

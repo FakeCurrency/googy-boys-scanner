@@ -59,24 +59,6 @@ def _flatten_alpaca() -> None:
 _FLATTEN_KEYS = {"bybit": "BYBIT_API_KEY", "alpaca": "ALPACA_API_KEY"}
 
 
-def _finite_or_zero(v) -> float:
-    """`v` as a float, or 0.0 when it is missing, junk, NaN or infinite.
-
-    check_and_kill's sums go through this (REFINE200 #19). A NaN term made the
-    session total NaN, and `NaN >= -limit` is False -- so one corrupt row did
-    not disarm this switch, it FIRED it, flattening an account on garbage.
-
-    (`trade_pnl`, the closed-row converter that applied the same rule, went
-    with the whole-life adapter on 2026-10-14 -- REFINE200 #16: a close is now
-    valued inside vivek_guard's window, whose inputs are NaN-safe too.)
-    """
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return 0.0
-    return f if math.isfinite(f) else 0.0
-
-
 def _flatten(name: str) -> None:
     globals()[f"_flatten_{name}"]()
 
@@ -116,20 +98,15 @@ def _armed_brokers(wanted, legacy: bool) -> list[str]:
 
 
 def _session_total(j: dict) -> float:
-    """The session P&L check_and_kill compares with its limit.
+    """The session P&L check_and_kill compares with its limit: vivek_guard's
+    own window figure, set by `_book_market_journal`.
 
-    A bot-book slice carries vivek_guard's own window figure (`session_usd`,
-    set by `_book_market_journal`), used as is. Anything else is the legacy
-    journal shape: today's closed `pnl` (keyed by journal_common.session_day)
-    plus every open row's `unreal_pnl`. Non-finite terms count as 0.
+    Missing, junk, NaN or infinite counts as 0 (REFINE200 #19): `NaN >= -limit`
+    is False, so one corrupt row did not disarm this switch, it FIRED it,
+    flattening an account on garbage.
     """
-    if "session_usd" in j:
-        return _finite_or_zero(j.get("session_usd"))
-    from scanner.journal_common import session_day
-    today = session_day()
-    return (sum(_finite_or_zero(c.get("pnl")) for c in j.get("closed", [])
-                if c.get("session_day") == today)
-            + sum(_finite_or_zero(p.get("unreal_pnl")) for p in j.get("open", [])))
+    from .vivek_guard import _num
+    return _num(j.get("session_usd"))
 
 
 def check_and_kill(j: dict, dry_run: bool = False,
@@ -137,10 +114,8 @@ def check_and_kill(j: dict, dry_run: bool = False,
                    brokers: tuple[str, ...] | None = None) -> bool:
     """Return True if the kill switch fired (caller must abort new orders).
 
-    j          — the session to judge: either a bot-book slice already measured
-                 by vivek_guard (`session_usd`, what run_standalone passes), or
-                 the legacy journal shape open[].unreal_pnl +
-                 closed[].{session_day,pnl}, summed here (`_session_total`)
+    j          — the session to judge: a bot-book slice already measured by
+                 vivek_guard (`session_usd`, see `_book_market_journal`)
     limit_usd  — loss limit; defaults to the VIVEK daily limit
                  (`_vivek_daily_limit`, the figure run_standalone passes). It
                  was the retired scalp journal's SCALP_MAX_DAILY_LOSS until
@@ -363,7 +338,9 @@ def run_standalone(dry_run: bool = False) -> dict:
     (VIVEK_BOT_MAX_DAILY_LOSS_PCT of VIVEK_BOT_ACCOUNT_EQUITY), to the same
     session figure the runner's guard computes (vivek_guard.session_pnl over
     the market-local day; see _book_market_journal, REFINE200 #16).
-    Returns {"triggered": [markets], "checked": [markets], "flattened": [brokers]}.
+    Returns {"triggered": [markets], "checked": [markets], "flattened": [brokers]},
+    plus "unreadable" (the error) when the book could not be read, in which
+    case nothing was checked and all three lists are empty.
 
     EACH BROKER IS FLATTENED AT MOST ONCE PER RUN (2026-07-28). The loop calls
     check_and_kill once per market and the flatten is account-wide, so two
@@ -387,7 +364,7 @@ def run_standalone(dry_run: bool = False) -> dict:
             book = json.loads(BOOK_FILE.read_text(encoding="utf-8"))
         except Exception as e:
             # Fail LOUD (C2 spirit): an unreadable track record must alert,
-            # not silently report "all clear" on an empty dict.
+            # and must never be judged as an EMPTY book, which reads as "OK".
             log.error("kill-switch: could not read bot book (%s)", e)
             try:
                 from .alert_dispatch import send as _alert
@@ -395,6 +372,8 @@ def run_standalone(dry_run: bool = False) -> dict:
                        f"{BOOK_FILE}: {e} - loss guard is flying blind until fixed.")
             except Exception:
                 pass
+            return {"triggered": [], "checked": [], "flattened": [],
+                    "unreadable": f"{type(e).__name__}: {e}"}
     else:
         log.warning("kill-switch: no bot book at %s yet - nothing to guard", BOOK_FILE)
 
@@ -472,7 +451,10 @@ def _write_step_summary(result: dict, dry_run: bool) -> None:
     fired = result.get("triggered") or []
     try:
         with open(path, "a", encoding="utf-8") as fh:
-            if fired:
+            if result.get("unreadable"):
+                fh.write("Kill switch could not read the bot book. Nothing was "
+                         f"checked: {result['unreadable']}\n")
+            elif fired:
                 fh.write("## KILL SWITCH TRIGGERED\n\n")
                 fh.write(f"Markets: **{', '.join(fired)}**\n\n")
                 flat = result.get("flattened") or []
@@ -525,6 +507,10 @@ def main(argv: list[str] | None = None) -> int:
         # the job stays green. See _write_step_summary for why it stays green.
         print("::error::KILL SWITCH TRIGGERED for: "
               + ", ".join(_result["triggered"]))
+    if _result.get("unreadable"):
+        # Green as well: the watchdog is the next step of this same job.
+        print("::error::kill switch could not read the bot book - nothing was "
+              f"checked ({_result['unreadable']})")
     return 0
 
 

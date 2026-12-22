@@ -10,10 +10,8 @@ The findings these lock down:
       nobody suppressed the NEXT one — the real one — for the full interval
   #5  "nobody was told" was logged at DEBUG, below the default level
   #6  the book's loss guard bypassed the router entirely
+  #7  a fired kill switch left no trace outside the log
   #8  the staleness probe read a file its own pipeline re-stamps
-  #10 orphan alerts were unrouted and re-fired every single reconcile
-  #11 a corrupt journal was parked silently and the run went green
-  #12 two modules did read-modify-write on one state file
 
 Nothing here touches which trades get taken.
 """
@@ -76,7 +74,7 @@ class TestRateLimitWindowIsSpentOnDelivery:
                             lambda *_: False)
         monkeypatch.setattr("scanner.broker.alert_dispatch._email",
                             lambda *_: False)
-        ar.smart_send("anomaly", "nobody is listening")
+        assert ar.smart_send("anomaly", "nobody is listening") is False
         assert ar.should_send("anomaly", commit=False) is True
 
     def test_a_send_that_lands_does_spend_the_window(self, state, monkeypatch):
@@ -86,7 +84,7 @@ class TestRateLimitWindowIsSpentOnDelivery:
                             lambda *_: True)
         monkeypatch.setattr("scanner.broker.alert_dispatch._email",
                             lambda *_: False)
-        ar.smart_send("anomaly", "somebody is listening")
+        assert ar.smart_send("anomaly", "somebody is listening") is True
         assert ar.should_send("anomaly", commit=False) is False
 
 
@@ -110,6 +108,20 @@ class TestSilenceIsLoud:
         with caplog.at_level("WARNING"):
             ad.send("kill_switch", "fired")
         assert any(r.levelname == "WARNING" for r in caplog.records)
+
+    def test_a_warning_skips_email_and_a_critical_does_not(self, state, monkeypatch):
+        """One sender serves every tier, so the router must hand it the tier's
+        own channels."""
+        from scanner.broker import alert_router as ar
+        tried = []
+        for ch in ("_telegram", "_email"):
+            monkeypatch.setattr(f"scanner.broker.alert_dispatch.{ch}",
+                                lambda *_, ch=ch: tried.append(ch) or True)
+        assert ar.smart_send("anomaly", "a suspect mark") is True
+        assert tried == ["_telegram"]
+        tried.clear()
+        assert ar.smart_send("kill_switch", "fired") is True
+        assert tried == ["_telegram", "_email"]
 
 
 # ── severity tables: config is the one table, and every key is live ──────────
@@ -178,7 +190,7 @@ class TestRoutingTablesAreLive:
         assert "vivek_guard" in _EMOJI
 
 
-# ── #12: one file, one writer ─────────────────────────────────────────────────
+# ── #8: staleness is read off the canonical books ─────────────────────────────
 
 class TestBookStalenessReadsCanonicalFiles:
     NOW = dt.datetime(2026, 7, 20, 12, 0, tzinfo=dt.timezone.utc)
@@ -237,34 +249,6 @@ class TestBookStalenessReadsCanonicalFiles:
     def test_a_combined_book_with_nothing_behind_it_is_critical(self, tmp_path):
         self._books(tmp_path, combined_h=0.1, canonical_h=None)
         assert "book_canonical_missing" in self._keys(tmp_path)
-
-
-# ── #10: orphans are routed, and deduped on the set rather than a clock ────────
-
-class TestCorruptJournalAlerts:
-    def test_it_alerts_and_still_recovers(self, tmp_path, monkeypatch):
-        from scanner import vivek_journal as vj
-        f = tmp_path / "vivek_journal.json"
-        f.write_text("{ this is not json", encoding="utf-8")
-        monkeypatch.setattr(vj, "JOURNAL_FILE", f)
-        sent = []
-        monkeypatch.setattr("scanner.broker.alert_router.smart_send",
-                            lambda *a, **k: sent.append(a))
-        j = vj._load()
-        assert j["open"] == [] and j["closed"] == []          # still recovers
-        assert len(sent) == 1 and sent[0][0] == "scan_error"  # and says so
-        assert f.with_suffix(".corrupt.json").exists()        # and parks it
-
-    def test_a_healthy_journal_is_quiet(self, tmp_path, monkeypatch):
-        from scanner import vivek_journal as vj
-        f = tmp_path / "vivek_journal.json"
-        f.write_text(json.dumps({"open": [], "closed": []}), encoding="utf-8")
-        monkeypatch.setattr(vj, "JOURNAL_FILE", f)
-        sent = []
-        monkeypatch.setattr("scanner.broker.alert_router.smart_send",
-                            lambda *a, **k: sent.append(a))
-        vj._load()
-        assert sent == []
 
 
 # ── #7: a fired kill switch leaves a trace outside the log ────────────────────

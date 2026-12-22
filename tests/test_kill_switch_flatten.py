@@ -1,4 +1,4 @@
-"""kill_switch.check_and_kill -- the journal-shaped daily-loss gate.
+"""kill_switch.check_and_kill -- the daily-loss gate and its flatten.
 
 Extracted from test_order_path.py on 2026-09-17 when the bracket/reconcile half
 of that file went with the AI BOT page + Bybit execution bot. The kill switch
@@ -8,15 +8,12 @@ import pytest
 
 from scanner import config
 from scanner.broker import kill_switch as ks
-from scanner.journal_common import session_day
 
 pytestmark = pytest.mark.risk
 
 
 def test_kill_switch_quiet_inside_limit():
-    j = {"open": [{"unreal_pnl": -10.0}],
-         "closed": [{"session_day": session_day(), "pnl": -50.0}]}
-    assert ks.check_and_kill(j, dry_run=True) is False
+    assert ks.check_and_kill({"session_usd": -60.0}, dry_run=True) is False
 
 
 def test_kill_switch_fires_past_limit_and_flattens(monkeypatch):
@@ -26,8 +23,7 @@ def test_kill_switch_fires_past_limit_and_flattens(monkeypatch):
     monkeypatch.setattr(bc, "cancel_all_orders", lambda: cancelled.append(1))
     monkeypatch.setattr(bc, "close_all_positions", lambda: closed.append(1))
     over = -(ks._vivek_daily_limit() + 1)
-    j = {"open": [{"unreal_pnl": over}], "closed": []}
-    assert ks.check_and_kill(j, dry_run=False) is True
+    assert ks.check_and_kill({"session_usd": over}, dry_run=False) is True
     assert cancelled and closed                               # actually flattened
 
 
@@ -37,8 +33,7 @@ def test_kill_switch_dry_run_does_not_flatten(monkeypatch):
     monkeypatch.setattr(bc, "cancel_all_orders",
                         lambda: (_ for _ in ()).throw(AssertionError("flattened in dry run")))
     over = -(ks._vivek_daily_limit() + 1)
-    j = {"open": [{"unreal_pnl": over}], "closed": []}
-    assert ks.check_and_kill(j, dry_run=True) is True
+    assert ks.check_and_kill({"session_usd": over}, dry_run=True) is True
 
 
 # -- REFINE200 #91: the default limit is the VIVEK one, not the scalp journal's --
@@ -54,10 +49,9 @@ def test_the_default_limit_is_the_vivek_daily_limit_not_the_scalp_one(
     monkeypatch.setattr(config, "VIVEK_BOT_ACCOUNT_EQUITY", 150_000)
     monkeypatch.setattr(config, "VIVEK_BOT_MAX_DAILY_LOSS_PCT", 3.0)   # $4,500
     assert ks._vivek_daily_limit() == pytest.approx(4_500.0)
-    j = {"open": [{"unreal_pnl": -(config.SCALP_MAX_DAILY_LOSS + 1)}], "closed": []}
+    j = {"session_usd": -(config.SCALP_MAX_DAILY_LOSS + 1)}
     assert ks.check_and_kill(j, dry_run=True) is False      # -$501 is not -$4,500
-    j = {"open": [{"unreal_pnl": -4_501.0}], "closed": []}
-    assert ks.check_and_kill(j, dry_run=True) is True
+    assert ks.check_and_kill({"session_usd": -4_501.0}, dry_run=True) is True
 
 
 def test_the_kill_switch_no_longer_imports_the_scalp_journal():

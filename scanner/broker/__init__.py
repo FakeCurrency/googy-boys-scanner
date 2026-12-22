@@ -1,1 +1,1 @@
-# Alpaca broker integration — paper trading first, live only when ALPACA_LIVE=true
+# The paper bot book, its guards and alerts; bybit/alpaca are the kill switch's flatten path only.

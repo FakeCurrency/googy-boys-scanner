@@ -10,7 +10,9 @@ Examples:
 import argparse
 import datetime as dt
 import json
+import logging
 import pathlib
+import sys
 
 from . import config, output, scan
 from .data import download, fetch, identity_kwargs, merge_with_cache, source_summary
@@ -291,7 +293,7 @@ def _capacity(today: dt.date | None = None) -> dict | None:
         from collections import Counter
 
         from .broker import vivek_bot, vivek_run
-        from .time_stop import time_stop_due
+        from .time_stop import next_slot_day
         hold = int(config.VIVEK_BOT_MAX_HOLD_DAYS or 0)
         today = today or dt.datetime.now(dt.timezone.utc).date()
         due: Counter = Counter()
@@ -301,8 +303,8 @@ def _capacity(today: dt.date | None = None) -> dict | None:
             if not f.exists():
                 continue
             for p in json.loads(f.read_text(encoding="utf-8")).get("open") or []:
-                d = time_stop_due(dict(p, market=p.get("market") or m), hold)
-                if d is not None and d >= today:
+                d = next_slot_day(dict(p, market=p.get("market") or m), hold, today)
+                if d is not None:
                     due[d.isoformat()] += 1
                 k = vivek_bot._sector_key(p.get("symbol"), p.get("sector"), m)
                 if k:
@@ -429,6 +431,13 @@ def main() -> None:
         help="directory to write <market>.json into",
     )
     args = parser.parse_args()
+
+    # The bot and the data layer log what they did (opens, closes, refused
+    # fills, recovered tickers) at INFO: it belongs beside the scan's own lines.
+    # The decision engine stays at WARNING: it logs a SKIP line for every row it
+    # passes over, up to a couple of hundred a market.
+    logging.basicConfig(level=logging.INFO, format="  %(message)s", stream=sys.stdout)
+    logging.getLogger("vivek_bot").setLevel(logging.WARNING)
 
     def tradeable(payload):
         return sum(1 for r in payload["results"] if r["grade"] in config.TRADEABLE_GRADES)
@@ -580,7 +589,8 @@ def main() -> None:
 
             # VIVEK execution/runner layer (Phase 1–2: dry-run + paper book).
             # Gated by VIVEK_BOT_ENABLED — a no-op (and silent) until switched on.
-            # It NEVER places a live order in this phase. Best-effort.
+            # It NEVER places a live order in this phase. A crash in it lets the
+            # publishes below finish, then fails the run.
             if config.VIVEK_BOT_ENABLED:
                 try:
                     from .broker import vivek_run

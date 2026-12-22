@@ -38,14 +38,24 @@ def test_capacity_counts_the_days_slots_free_and_the_gics_sector_load(tmp_path, 
     _books(tmp_path, monkeypatch, {
         "asx": [{"symbol": "NAB", "sector": "Banks", "entry_date": "2026-10-13"},
                 {"symbol": "ASX", "sector": "Financial Services", "entry_date": "2026-10-13"},
-                {"symbol": "BHP", "sector": "Materials", "entry_date": "2026-09-01"},   # due: past
+                {"symbol": "BHP", "sector": "Materials", "entry_date": "2026-09-01"},   # overdue: today
                 {"symbol": "WOW", "sector": "Consumer Staples Distribution & Retail",
                  "entry_date": "2026-10-13", "tp1_hit": True}],                          # runner
         "crypto": [{"symbol": "BTC", "entry_date": "2026-10-09"}]})
     cap = run._capacity(today=dt.date(2026, 11, 3))
-    assert cap["time_stops_due"] == [["2026-11-07", 1], ["2026-11-11", 2]]
+    assert cap["time_stops_due"] == [["2026-11-03", 1], ["2026-11-07", 1], ["2026-11-11", 2]]
     assert cap["sector_load"]["asx"] == {"financials": 2, "consumer staples": 1, "materials": 1}
     assert cap["sector_load"]["crypto"] == {"crypto-major": 1}
+
+
+def test_a_time_stop_missed_on_its_day_still_counts_on_the_next_run_day(tmp_path, monkeypatch):
+    """Due Fri 13 Nov and still open on the Saturday (no scan ran, or there was
+    no price). The row used to drop off the list although it is next to close."""
+    row = {"symbol": "BHP", "entry_date": "2026-10-15"}
+    assert time_stop_due(dict(row, market="asx"), 28) == dt.date(2026, 11, 13)
+    _books(tmp_path, monkeypatch, {"asx": [row], "crypto": [dict(row, symbol="BTC")]})
+    due = run._capacity(today=dt.date(2026, 11, 14))["time_stops_due"]
+    assert due == [["2026-11-14", 1], ["2026-11-16", 1]]     # crypto that day, a stock on Monday
 
 
 def test_an_unreadable_book_gives_null_never_a_guess(tmp_path, monkeypatch):

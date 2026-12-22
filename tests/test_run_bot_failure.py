@@ -11,6 +11,7 @@ network and the heavy layers stubbed out.
 from __future__ import annotations
 
 import json
+import logging
 import sys
 
 import pandas as pd
@@ -84,9 +85,10 @@ def test_a_healthy_bot_run_still_exits_cleanly(harness, monkeypatch, capsys):
 
 def test_the_bot_line_says_when_the_exchange_is_shut_all_day(harness, monkeypatch, capsys):
     """Owner, 2026-12-22: on a full-day exchange closure the bot prices and
-    saves the book and books nothing. A scan run prints none of the bot's own
-    log lines, so THIS line is where the scan log says why -- and on every
-    other day it reads exactly as it always has."""
+    saves the book and books nothing. The runner's own log line says so too,
+    now that a scan prints the bot's lines, but THIS is the line every scan
+    log has always carried, so it says why as well -- and on every other day
+    it reads exactly as it always has."""
     from scanner.broker import vivek_run
     _bot(monkeypatch, lambda *a, **k: {"open": [{"market": "nasdaq", "direction": "long"}]})
     asked = []
@@ -142,3 +144,22 @@ def test_the_bot_failure_is_recorded_not_swallowed():
     assert "failed_markets.append(" in handler
     assert "bot book: skipped" not in handler
     assert output  # imported for the fixture's side effects
+
+
+def test_the_bots_own_lines_reach_the_scan_log(harness, monkeypatch, capsys, caplog):
+    """run.py never set logging up, so a production scan showed the bot's
+    warnings and dropped what it did: no close, no refused fill, no summary.
+    The decision engine's own logger stays quiet: it has a SKIP line for every
+    row it passes over."""
+    def trade(*a, **k):
+        logging.getLogger("vivek_run").info("vivek_run [nasdaq]: TIME-STOP AAA")
+        logging.getLogger("vivek_bot").info("SKIP  BBB")
+        return {"open": []}
+    _bot(monkeypatch, trade)
+    caplog.set_level("WARNING")                      # both levels as a scan starts
+    caplog.set_level("NOTSET", logger="vivek_bot")   # (and put back afterwards)
+    monkeypatch.setattr(logging.root, "handlers", [])
+    runmod.main()
+    out = capsys.readouterr().out
+    assert "  vivek_run [nasdaq]: TIME-STOP AAA\n" in out
+    assert "SKIP" not in out

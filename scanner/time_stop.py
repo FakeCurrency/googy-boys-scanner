@@ -62,3 +62,13 @@ def time_stop_due(pos: dict, max_hold: int) -> dt.date | None:
     except ValueError:
         return None
     return _run_day(due, pos.get("market"))
+
+
+def next_slot_day(pos: dict, max_hold: int, today: dt.date) -> dt.date | None:
+    """The next day this position's time stop can close it: `time_stop_due`,
+    or the next run day from `today` when that day has gone by and the row is
+    still open (no scan ran that day, or the row had no price). Display only."""
+    due = time_stop_due(pos, max_hold)
+    if due is None:
+        return None
+    return _run_day(max(due, today), pos.get("market"))
