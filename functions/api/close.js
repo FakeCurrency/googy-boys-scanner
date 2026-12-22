@@ -30,11 +30,15 @@
  *
  * Access-logged (2026-08-20): every dispatch's envelope goes to KV via
  * _access_log.js — best-effort, never blocks the close. See that file.
+ *
+ * GET (2026-12-22): one constant page saying what this address is, with the way
+ * back (_login_page.js). It takes no argument and closes nothing.
  */
 import { withAccessLog } from "./_access_log.js";
 import { dispatchWorkflow } from "./_dispatch.js";
 import { crossSiteRefusal } from "./_same_origin.js";
 import { cleanSecret } from "./_secrets.js";
+import { loginPage } from "./_login_page.js";
 import { CLOSE_PRICE_BAND, CLOSE_DAILY_CAP, CLOSE_BATCH_MAX, CLOSE_COOLDOWN_SEC,
          CLOSE_REPEAT_SEC, BOOK_MARKETS, dayKey, readDayCounts, claimNonce,
          ghRepo, ghRef } from "./_limits.js";
@@ -52,6 +56,8 @@ const json = (status, body) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
+
+export const onRequestGet = () => loginPage("/api/close");
 
 export const onRequestPost = withAccessLog("/api/close", async ({ request, env }) => {
   const refused = crossSiteRefusal(request);

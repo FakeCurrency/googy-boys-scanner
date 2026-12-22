@@ -127,6 +127,12 @@ jobs:
       - name: Shared frontend helpers (one comparator, one timed fetch)
         if: success() || failure()
         run: node test/shared_util.test.js
+      # The login in front of SCAN and the emergency close (2026-12-22): its
+      # answer gets words and a link, every other answer reads as it did, and
+      # opening either address gives one constant page that starts nothing.
+      - name: Login link (SCAN / emergency close behind Cloudflare's login)
+        if: success() || failure()
+        run: node test/login_link.test.js
       - name: Freshness-probe tests (/api/health per-market mode)
         if: success() || failure()
         run: node test/health.test.js

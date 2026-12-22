@@ -515,20 +515,22 @@
     // writes the ONE track record or nothing.
     fetch("/api/close", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...VivekUtil.loginHeader },
       body: JSON.stringify({
         journal_type: "bot",
         closes: entries.map((e) => ({ symbol: e.sym, market: e.mkt, direction: e.dir, price: e.px })),
       }),
       signal: timeoutSignal(),
+      redirect: "manual",   // this and the header: so a login's answer is not a dead line (util.js)
     })
-      .then((r) => r.json().catch(() => ({})).then((b) => ({ ok: r.ok, b })))
-      .then(({ ok, b }) => {
+      .then((r) => r.json().catch(() => ({})).then((b) => ({ ok: r.ok, b, login: !r.ok && VivekUtil.loginAnswered("/api/close", r, b) })))
+      .then(({ ok, b, login }) => {
         if (ok) { watchLanding(host); return; }
         // Not accepted. A 4xx/502 means nothing was dispatched; a 504 timeout
         // means the dispatch MAY have landed (close.js keeps its cooldown for
-        // that case). Restore the picks either way so one fix (say, a
-        // rate-limit minute) doesn't cost the whole selection.
+        // that case); the login page (util.js) means nothing got that far.
+        // Restore the picks either way so one fix (say, a rate-limit minute)
+        // doesn't cost the whole selection.
         const flight = inFlight; inFlight = null;
         entries.forEach((e) => picked.set(e.mkt + ":" + e.sym, e));
         host.querySelectorAll("button.st-x").forEach((btn) => {
@@ -537,8 +539,9 @@
         });
         paintPicks(host);
         const bar = host.querySelector(".st-bar");
-        if (bar) bar.insertAdjacentHTML("afterbegin",
-          `<span class="st-bar-err">${esc((b && b.message) || "The batch was rejected — try again.")}</span> `);
+        if (bar) bar.insertAdjacentHTML("afterbegin", login
+          ? `<span class="st-bar-err">Nothing was closed: this needs you to log in first. Log in, come back here and pick the rows again.</span> ${VivekUtil.loginLink("/api/close")} `
+          : `<span class="st-bar-err">${esc((b && b.message) || "The batch was rejected — try again.")}</span> `);
         void flight;
       })
       .catch((err) => {

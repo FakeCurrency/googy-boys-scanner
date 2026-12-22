@@ -923,6 +923,9 @@ details.jr-fold.jr-fold-quiet > summary {
 .jr-emergency > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 3px; }
 .jr-emergency-note { margin: 4px 0 8px; font: 500 12px/1.45 var(--sans); color: var(--muted); max-width: 620px; }
 .jr-emergency .jr-close-all { margin-left: 0; }
+/* The way in when the login answered the button (journal.js closeAllLogin). */
+.jr-login-note { display: block; margin: 10px 0 0; font: 600 13px/1.5 var(--sans); color: var(--red-ink); max-width: 620px; }
+.jr-login-note .login-link { display: flex; width: max-content; margin-top: 8px; }
 
 /* ── CLOSED-TRADE PREVIEW (UI pass 2026-08-18) ────────────────────────────
    The closed table was 1,884px of a 5,183px page and grows with every trade.

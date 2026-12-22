@@ -4,6 +4,9 @@
    (seven comparators, eleven timed fetches with three behaviours); a page
    now loads this file first and takes what it needs from the global VivekUtil.
 
+   Also (2026-12-22) the one place that knows a login page answered a POST to
+   /api/scan or /api/close instead of the endpoint, and the link to it.
+
    No DOM, no page state, no network (each page calls its own fetch).
    AbortSignal and AbortController are read at CALL time, so a browser without one of them degrades instead of throwing
    at load.
@@ -91,5 +94,40 @@ window.VivekUtil = (() => {
     return Promise.race([p, cap]).finally(() => clearTimeout(id));
   }
 
-  return { isMissingSortVal, cmpNullLast, DEFAULT_TIMEOUT_MS, deadlineSignal, timeoutSignal, timedInit, withTimeout };
+  /* THE LOGIN ON SCAN AND THE EMERGENCY CLOSE (2026-12-22). The owner can put
+   * a login (Cloudflare Access) in front of these two addresses: OPERATIONS.md,
+   * "Owner steps", step 2. A POST without the login is then answered by the
+   * login page, never by our endpoint, in one of two ways:
+   *   - a redirect to the login's own host. A fetch that follows it is blocked
+   *     by the browser and reads as "couldn't reach the service", so the three
+   *     callers ask with `redirect: "manual"` and get an answer whose type is
+   *     "opaqueredirect" (our endpoints never redirect);
+   *   - a 401, for a request that says it is a script's, which is what
+   *     `loginHeader` says (our endpoints never answer 401 either, and every
+   *     answer of theirs is JSON with an `ok` of true or false, so one of
+   *     those is never taken for the login).
+   * The three callers ask for both. The header is Cloudflare's own advice for a
+   * page like this, and a 401 reads the same in every browser; another project
+   * suspected its iPhone home-screen app of calling the redirect a network
+   * failure. Our endpoints do not read the header.
+   * Everything else, a real network failure included, is not the login's and
+   * keeps its own words. `body` is the parsed JSON answer, or {} (or null)
+   * when there was none. */
+  const LOGIN_PATHS = ["/api/scan", "/api/close"];
+  const loginHeader = { "X-Requested-With": "XMLHttpRequest" };
+  function loginAnswered(path, res, body) {
+    if (!res || !LOGIN_PATHS.includes(path)) return false;
+    if (res.type === "opaqueredirect") return true;
+    return res.status === 401 && !(body && typeof body.ok === "boolean");
+  }
+
+  // The way to the login: the same address, OPENED. Access shows its login to
+  // a browser that opens the address and then lands it on that address, which
+  // answers a GET with a small page and a link back (functions/api/
+  // _login_page.js). Same window on purpose: a new tab of an installed app can
+  // be a different browser, with its own logins.
+  const loginLink = (path) => (LOGIN_PATHS.includes(path) ? `<a class="login-link" href="${path}">Log in</a>` : "");
+
+  return { isMissingSortVal, cmpNullLast, DEFAULT_TIMEOUT_MS, deadlineSignal, timeoutSignal, timedInit, withTimeout,
+           loginHeader, loginAnswered, loginLink };
 })();
