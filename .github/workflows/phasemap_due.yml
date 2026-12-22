@@ -1,0 +1,82 @@
+name: PhaseMap due (after each close)
+
+# Starts phasemap.yml for ONE market once that market's daily bar is final.
+# phasemap.yml's own cron (08:30 UTC, all three markets) lands 2 to 22 hours
+# late: on 22 Dec 2026 the NASDAQ page still read to Friday, and confluence set
+# that day's VIVEK rows beside PhaseMap states one and two sessions old.
+#
+# THE WAKE-UP is every completed morning_plays.yml run. cron-job.org starts those
+# every 30 minutes after each close (06:15-10:45 and 20:15-23:45 UTC, Mon-Fri),
+# on the one clock here that keeps time. workflow_run matches that file's `name:`
+# (renaming it unhooks this silently). scripts/phasemap_due.py then says which
+# market, if any; its docstring has the rules.
+#
+# A WORKFLOW OF ITS OWN, not a gate inside phasemap.yml: confluence.yml runs after
+# EVERY completed phasemap.yml run, inside the `scan` mutex, where GitHub keeps
+# one waiting run per group. A dozen no-op PhaseMap runs a day could each evict a
+# waiting scan or close. phasemap.yml starts only when there is a bar to read.
+#
+# Reads the repo and starts a run; it commits nothing, so no assert_staged and no
+# WATCHDOG_RUNS entry (the commit sentinel's family). A market it never gets done
+# is still scanned by phasemap.yml's cron, whose run is the one that goes red.
+on:
+  workflow_run:
+    workflows: ["Morning plays (Discord)"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write          # reads phasemap.yml's runs and starts one
+
+# Two wake-ups at once would both find the same market due.
+concurrency:
+  group: phasemap-due
+  cancel-in-progress: false
+
+jobs:
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # BEFORE the checkout: a scan that lands between the two is then still going
+      # on this list, and nothing is started. The other way round it is finished
+      # beside the file it has just replaced, and starts a second time for nothing.
+      - name: PhaseMap's recent runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUNS="$RUNNER_TEMP/phasemap_runs.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/phasemap.yml/runs?per_page=100" > "$RUNS" \
+            || rm -f "$RUNS"          # the gate says so and starts nothing
+
+      # main's tip as it is now, not the commit the wake-up was created on.
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      # The runner's own python3, no install: the script is stdlib only.
+      - name: Which market is due
+        id: due
+        run: |
+          set -euo pipefail
+          python3 scripts/phasemap_due.py --runs "$RUNNER_TEMP/phasemap_runs.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Start PhaseMap for that market
+        if: steps.due.outputs.market != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MARKET: ${{ steps.due.outputs.market }}
+        run: |
+          for i in 1 2 3; do
+            if gh workflow run phasemap.yml --repo "$GITHUB_REPOSITORY" --ref main \
+                 -f market="$MARKET" -f after_close=true; then
+              echo "started phasemap.yml for $MARKET"
+              exit 0
+            fi
+            echo "GitHub did not take the start (try $i of 3)"
+            sleep $((i * 5))
+          done
+          echo "::error::phasemap.yml could not be started for $MARKET - the next wake-up asks again, and the nightly scans it either way"
+          exit 1

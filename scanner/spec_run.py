@@ -2,7 +2,8 @@
 
 The engine (spec.py: volume-spike breakouts from a base) survived the VIVEK
 5.0 overhaul; its orchestration didn't. This module is that orchestration,
-kept OFF the 30-minute hot path: it runs nightly (phasemap.yml) and writes
+kept OFF the 30-minute hot path: it runs in phasemap.yml, after the ASX scan
+that follows the close and again overnight if that one did not land, and writes
 public/data/<market>_spec.json for the SPECS page and the chart page's
 `mode=spec` fallback (which expects the legacy row shape).
 
@@ -26,9 +27,19 @@ after. The frame cache (data.merge_with_cache) fills those in while their last
 bar is at most SPEC_MAX_DATA_AGE_DAYS old, and a row priced off an older close
 than the rest of the list carries an AS OF chip.
 
+THE NAMES ARE DOWNLOADED ONCE A SESSION (2026-12-22). With --frames-in and
+nothing in the folder, a list that already reads to the newest finished session
+is left as it is: the night after a day's after-close scan, PhaseMap carries the
+ASX without a download, and this used to ask Yahoo for all ~2,000 names again.
+Only `checked_at` moves: the page's age badge reads it, so a list from Friday is
+not called old on Sunday while the nightly still finds nothing newer.
+--no-download leaves it whatever it reads to: the after-close run passes it, and
+the nightly behind that one downloads a list that is still behind.
+
 EXIT CODES
     0  every requested market published
     3  at least one market had no (or too little) data; its last file stands
+    5  nothing to do: every requested list was left as it is (see above)
     1  a real failure (an exception)
 """
 
@@ -36,12 +47,14 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import json
 import os
 import pickle
 import sys
 import zoneinfo
 
 from . import config, data, output, scanerrors, spec, universe
+from .time_stop import no_session
 
 # ASX only since 2026-12-22 (owner: "Drop the tab"): the NASDAQ half listed
 # nothing on any of 100 published nights (12 Sep - 22 Dec), because almost no
@@ -176,12 +189,35 @@ def _fresh_enough(market_key: str, frames: dict) -> tuple:
     return out, stale
 
 
-def load_frames(folder: str, market_key: str,
-                now: datetime.datetime | None = None) -> dict:
+def newest_session(market_key: str, now: datetime.datetime | None = None) -> datetime.date:
+    """The newest day whose daily bar is final at `now`, back over weekends and
+    the exchange's shut days."""
+    zone, final = _bar_final(market_key)
+    local = (now or datetime.datetime.now(datetime.timezone.utc)).astimezone(zoneinfo.ZoneInfo(zone))
+    day = local.date()
+    if (local.hour, local.minute) < final:
+        day -= datetime.timedelta(days=1)
+    while no_session(market_key, day):
+        day -= datetime.timedelta(days=1)
+    return day
+
+
+def published(market_key: str) -> dict:
+    """The list as it stands on the site ({} when it cannot be read)."""
+    try:
+        with open(os.path.join(OUT_DIR, f"{market_key}_spec.json"), encoding="utf-8") as f:
+            payload = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def load_frames(folder: str, market_key: str, now: datetime.datetime | None = None,
+                otherwise: str = "downloading") -> dict:
     """scan_market's `frames` and `now` from the bars PhaseMap's --frames-out
     left in this job's own temp folder, or {} when there are none fit to use
-    (missing, unreadable, over SPEC_FRAMES_MAX_AGE_H old): then the market is
-    downloaded. `now` is the clock they were asked at, not the reader's.
+    (missing, unreadable, over SPEC_FRAMES_MAX_AGE_H old): `otherwise` says what
+    the caller does then. `now` is the clock they were asked at, not the reader's.
     The weekly replay (spec_backtest) reads PhaseMap's 5-year bars the same way."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     try:
@@ -191,10 +227,10 @@ def load_frames(folder: str, market_key: str,
         frames = handed["frames"]
         age_h = (now - at).total_seconds() / 3600
     except Exception as e:
-        print(f"[{market_key}] specs: no bars handed over ({type(e).__name__}) - downloading")
+        print(f"[{market_key}] specs: no bars handed over ({type(e).__name__}) - {otherwise}")
         return {}
     if not 0 <= age_h <= config.SPEC_FRAMES_MAX_AGE_H:
-        print(f"[{market_key}] specs: the bars handed over are {age_h:.1f}h old - downloading")
+        print(f"[{market_key}] specs: the bars handed over are {age_h:.1f}h old - {otherwise}")
         return {}
     print(f"[{market_key}] specs: reading the {len(frames)} names PhaseMap downloaded")
     return {"frames": frames, "now": at}
@@ -316,15 +352,33 @@ def main(argv=None) -> int:
     ap.add_argument("--limit", type=int)
     ap.add_argument("--frames-in", metavar="DIR",
                     help="read the bars phasemap.run --frames-out left here in this job")
+    ap.add_argument("--no-download", action="store_true",
+                    help="with --frames-in: no bars there = leave the list as it is")
     args = ap.parse_args(argv)
     markets = MARKETS if args.market == "all" else tuple(args.market.split(","))
     for m in markets:
         if m not in MARKETS:
             print(f"unknown/unsupported market: {m}")
             return 2
-    rc = 0
+    rc = left = 0
     for m in markets:
-        handed = load_frames(args.frames_in, m) if args.frames_in else {}
+        handed = {}
+        if args.frames_in:
+            held = published(m)
+            reads_to = str(held.get("last_closed_bar") or "")
+            current = reads_to >= newest_session(m).isoformat()
+            keep = (f"the list already reads to {reads_to}, the newest finished session"
+                    if current else
+                    "the list stands, this run may not download" if args.no_download else "")
+            handed = load_frames(args.frames_in, m, otherwise=keep or "downloading")
+            if keep and not handed:
+                if current:
+                    held["checked_at"] = datetime.datetime.now(
+                        zoneinfo.ZoneInfo("Australia/Melbourne")).isoformat(timespec="seconds")
+                    output.write_json(os.path.join(OUT_DIR, f"{m}_spec.json"), held,
+                                      indent=1, ensure_ascii=False, newline=True)
+                left += 1
+                continue
         payload = scan_market(m, limit=args.limit, **handed)
         if payload is None:
             rc = 3                     # its last good file stands; say so
@@ -340,7 +394,7 @@ def main(argv=None) -> int:
         except (OSError, ValueError, TypeError, KeyError) as e:  # report-only
             print(f"[{m}] WARNING spec graduation update failed: "
                   f"{e.__class__.__name__}: {e}")
-    return rc
+    return 5 if left == len(markets) else rc
 
 
 if __name__ == "__main__":

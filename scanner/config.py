@@ -1514,6 +1514,9 @@ VIVEK_SPLIT_RATIO_TOL = 0.03
 WATCHDOG_RENOTIFY_HOURS = 6.0
 WATCHDOG_BOOK_MAX_AGE_H = 4.0          # combined book updated_at (money path)
 WATCHDOG_CRYPTO_SCAN_MAX_AGE_H = 4.0   # crypto_vivek.json generated_at
+# The oldest market counts. This is the probe that sees a starved one: since
+# 2026-12-22 an after-close run is green even then, so phasemap.yml's 26 h entry
+# in WATCHDOG_RUNS only says the workflow is alive.
 WATCHDOG_PHASEMAP_MAX_LAG_DAYS = 2     # latest.json run_date lag
 WATCHDOG_BACKUP_MAX_AGE_H = 26.0       # newest backups/ snapshot dir
 # Ticker-roster freshness (data/universe_cache/<market>.json saved_at). The ASX

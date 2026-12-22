@@ -999,6 +999,19 @@ def test_phasemap_is_judged_by_run_date_then_by_commit_age(tmp_path, now, run_da
         assert "PhaseMap last ran 46.0 h ago" in wrong
 
 
+def test_a_night_that_only_wrote_another_market_is_still_a_run(tmp_path):
+    """Its after-close run publishes the ASX on the day (22 Dec 2026), and a
+    nightly landing before midnight leaves that file alone: 46 h untouched here."""
+    then, files = _files()
+    then["public/data/phasemap/asx/latest.json"] = {"run_date": "2026-10-08", "as_of": "2026-10-08"}
+    del files["public/data/phasemap/asx/latest.json"]
+    files["public/data/phasemap/crypto/latest.json"] = {"run_date": "2026-10-08", "as_of": "2026-10-07"}
+    text = _status(_repo(tmp_path, then, files), "2026-10-09T10:00:00+11:00")
+    assert "PhaseMap" not in _verdict(text)[0]
+    assert "last ran Thu 08 Oct 17:20" in text
+    assert "; bars to asx 2026-10-08, nasdaq ?, crypto 2026-10-07" in text
+
+
 def test_ignition_crypto_stale_badge_waits_for_its_cron_before_it_is_wrong(tmp_path):
     def edit(then, files):
         files["public/data/ignition/crypto.json"]["last_closed_bar"] = "2026-10-06"

@@ -1,4 +1,4 @@
-"""PhaseMap CLI — nightly scan entry point, one snapshot per market.
+"""PhaseMap CLI — the scan's entry point, one snapshot per market.
 
 Usage:
     python -m phasemap.run                          # all markets (asx, nasdaq, crypto)
@@ -20,7 +20,9 @@ Exit codes (per market; the worst wins when several run):
        #45: weekend runs rescanned identical stock bars and swung 549 -> 773
        -> 475 results on Yahoo coverage alone). A scan that covered less than
        CARRY_MIN_COVERAGE is downloaded again first, and only gives way to one
-       that covers more names
+       that covers more names. Nothing is written when the files already carry
+       today's run_date (the nightly, hours after a market's own after-close
+       run), or when a rescan found exactly what they hold
     4  REFUSED — fetched coverage below PUBLISH_MIN_COVERAGE: the last good
        snapshot and every chart file were kept (REFINE200 #197)
     1  failed (no universe, a crash, or too many per-ticker faults)
@@ -36,17 +38,18 @@ import sys
 import tempfile
 import zoneinfo
 
-from phasemap.config import (CARRY_MIN_COVERAGE, CHART_SIG_FIGS, CONFIG,
-                             DATED_SNAPSHOTS_KEEP, PRODUCT_NAME,
-                             PUBLISH_MIN_COVERAGE, RULESET_VERSION,
+from phasemap.config import (CARRY_MIN_COVERAGE, CARRY_MIN_COVERAGE_CRYPTO,
+                             CHART_SIG_FIGS, CONFIG, DATED_SNAPSHOTS_KEEP,
+                             PRODUCT_NAME, PUBLISH_MIN_COVERAGE, RULESET_VERSION,
                              TICKER_FAULT_MAX_SHARE)
 from phasemap.data import session
 from phasemap.data.provider import YFinanceProvider
 from phasemap.engine.scanner import drop_forming_bar, scan_ticker, sort_records
 from phasemap.engine.zones import round_sig
 from phasemap.narrate.renderer import render, render_next
-from phasemap.output.writer import (atomic_write, build_snapshot,
-                                    write_confluence, write_snapshot)
+from phasemap.output.writer import (atomic_write, build_snapshot, serialise,
+                                    split_narrations, write_confluence,
+                                    write_snapshot)
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATS_DIR = os.path.join(REPO_ROOT, "phasemap", "backtest", "stats")
@@ -221,6 +224,10 @@ def _carry_forward(market: str, prev: dict, run_date: str, data_root: str,
     that night. Narrations are re-rendered (stats/wording may have moved);
     as_of stays the bar the records were computed on, and carried_from names
     the run that computed them, so nothing claims a fresh look."""
+    if prev.get("run_date") == run_date:
+        print(f"[{market}] no completed bar since {prev.get('as_of')} - the scan "
+              f"published earlier today stands")
+        return CARRIED
     out_dir = os.path.join(data_root, market)
     narr = (_read_json(os.path.join(out_dir, "narrations.json")) or {}).get("narrations", {})
     stats = load_stats(market)
@@ -287,18 +294,20 @@ def run_market(market: str, args, run_date: str, data_root: str,
     partial = bool(getattr(args, "tickers", None) or getattr(args, "limit", None))
     out_dir = os.path.join(data_root, market)
 
-    # REFINE200 #45: a stock market with no newly completed bar since the
-    # last snapshot is not rescanned. Never for a partial run, a --force, a
-    # ruleset change (the schema gate requires the current version) or a
-    # previous file without as_of (the first run after this change).
-    expected = session.latest_trading_session(market, now)
+    # REFINE200 #45: a market with no newly completed bar since the last
+    # snapshot is not rescanned (crypto too since 22 Dec 2026, when each market
+    # got its own after-close run: the nightly behind it found the same candle).
+    # Never for a partial run, a --force, a ruleset change (the schema gate
+    # requires the current version) or a previous file without as_of.
+    newest = session.newest_bar(market, now)
     prev = _read_json(os.path.join(out_dir, "latest.json"))
-    no_new_bar = bool(expected is not None and not partial
-                      and not getattr(args, "force", False)
-                      and prev and prev.get("ruleset_version") == RULESET_VERSION
-                      and prev.get("as_of") and prev["as_of"] >= expected.isoformat())
+    stands = bool(prev and not partial and not getattr(args, "force", False)
+                  and prev.get("ruleset_version") == RULESET_VERSION
+                  and prev.get("as_of"))
+    no_new_bar = bool(stands and newest and prev["as_of"] >= newest[0].isoformat())
     had = (prev.get("fetched") or 0) if no_new_bar else 0
-    if no_new_bar and had >= CARRY_MIN_COVERAGE * prev.get("universe_size", 0):
+    enough = CARRY_MIN_COVERAGE_CRYPTO if market == "crypto" else CARRY_MIN_COVERAGE
+    if no_new_bar and had >= enough * prev.get("universe_size", 0):
         return _carry_forward(market, prev, run_date, data_root, now)
 
     symbols = load_symbols(market) if provider is None else \
@@ -382,6 +391,13 @@ def run_market(market: str, args, run_date: str, data_root: str,
                           # passed the scan off as current (16 Dec 2026: 42 of 536).
                           as_of=sorted(last_bars)[len(last_bars) // 2] if last_bars else None,
                           fetched=fetched)
+    # A second look on one day while Yahoo still lacks the new bar: publishing it
+    # would leave latest.json byte for byte as it was, and the workflow's
+    # must-change gate reads that as lost output.
+    if stands and serialise(split_narrations(snap)[0]) == serialise(prev):
+        print(f"[{market}] this download holds exactly what is published (bars to "
+              f"{prev['as_of']}) - nothing to write")
+        return CARRIED
     write_snapshot(snap, out_dir)
     write_confluence(snap, out_dir, _generated_at(now))
 

@@ -230,6 +230,42 @@ async function deliver(app, market, body) {
     eq(SHIPPED_FMT_DAY("2025-12-30"), "30 Dec 2025", "a day in another year says which");
   }
 
+  // 3b. Each market is scanned after its own close (22 Dec 2026), so the three
+  //     tabs carry three days, and one Melbourne day can hold two scans: the
+  //     nightly's, then the one after the close.
+  {
+    const app = boot("asx");
+    const days = { asx: ["2026-10-14", "2026-10-14"], nasdaq: ["2026-10-14", "2026-10-13"],
+                   crypto: ["2026-10-13", "2026-10-12"] };
+    for (const m of Object.keys(days)) {
+      if (m !== "asx") app.click(m);
+      const [run_date, as_of] = days[m];
+      await deliver(app, m, { ...payload(m, ["X"], { as_of }), run_date });
+      const want = `${m.toUpperCase()} · scan ${SHIPPED_FMT_DAY(run_date)} · bars to ${SHIPPED_FMT_DAY(as_of)} ·`;
+      ok(app.els["#pm-sub"].innerHTML.startsWith(want), `each tab says its own days: ${app.els["#pm-sub"].innerHTML}`);
+    }
+
+    const visit = async (seen, tickers, as_of) => {
+      const a = boot("asx", { store: seen ? { "pm-seen:asx": seen } : {} });
+      a.els["#pm-since"] = stubEl("since");
+      a.els["#pm-since"].querySelector = () => stubEl("dismiss");
+      await deliver(a, "asx", payload("asx", tickers, { as_of }));
+      return { said: a.els["#pm-since"].innerHTML, seen: a.store.get("pm-seen:asx") };
+    };
+    const morning = await visit(null, ["BHP"], "2026-10-13");
+    eq(morning.said, "", "a first visit has nothing to compare with");
+    const again = await visit(morning.seen, ["BHP", "CBA"], "2026-10-13");
+    eq(again.said, "", "the same scan a second time is not news");
+    const evening = await visit(morning.seen, ["BHP", "CBA"], "2026-10-14");
+    ok(evening.said.includes("SINCE YOU LAST CHECKED (bars to 13 Oct): <b>1</b> new name "),
+      `the second scan of one day is: ${evening.said}`);
+    const old = JSON.stringify({ run_date: "2026-10-13", states: { "BHP|bullish": "DISPLACED" } });
+    ok((await visit(old, ["BHP", "CBA"], "2026-10-13")).said.includes("(scan 13 Oct): <b>1</b> new name "),
+      "a memory saved before it kept the bar's day still compares");
+    eq((await visit(old.replace("10-13", "10-14"), ["BHP", "CBA"], "2026-10-14")).said, "",
+      "and one from the same day stays quiet");
+  }
+
   // 4. Insights (REFINE200 #200): ALL SIGNALS pools longs with signed
   //    shorts, so its random comparator is the draws signed to the same mix,
   //    not the long-only drift (+0.9% read as a loss to +1.9%).

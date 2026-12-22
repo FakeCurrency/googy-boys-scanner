@@ -22,6 +22,8 @@ never sees a bar that is not finished yet.
 import datetime as dt
 import zoneinfo
 
+from phasemap.config import CONFIG, CRYPTO_DAY_READY_UTC
+
 
 def bar_final(market: str):
     """(tz, hour, minute) when `market`'s daily bar is final, or None."""
@@ -59,8 +61,8 @@ def latest_trading_session(market: str, now: dt.datetime = None):
     """latest_final_session walked back over the exchange's full-day closures
     (scanner.config.MARKET_HOLIDAYS, through scanner.time_stop.no_session, the
     bot's own test of a shut day): the newest bar Yahoo can have printed.
-    Only run.py's carry decision reads it — drop_unfinal_bar keeps the
-    calendar-only answer, so a wrong date in the table never drops a real bar."""
+    Only newest_bar below reads it — drop_unfinal_bar keeps the calendar-only
+    answer, so a wrong date in the table never drops a real bar."""
     day = latest_final_session(market, now)
     if day is None:
         return None
@@ -68,6 +70,29 @@ def latest_trading_session(market: str, now: dt.datetime = None):
     while no_session(market, day):
         day -= dt.timedelta(days=1)
     return day
+
+
+def newest_bar(market: str, now: dt.datetime = None):
+    """(date, instant): the newest daily bar a scan at `now` can read, and when
+    it became readable. A stock market's is its latest trading session, from
+    bar_final on that day; a 24/7 market's is the last UTC day that closed, from
+    CRYPTO_DAY_READY_UTC on the day after it. None without the house tables.
+    The ONE answer to "is there a newer bar than the file has?": run.py's carry
+    and the after-close gate (scripts/phasemap_due.py) both ask it, so the gate
+    never starts a scan that would only carry. Standard library only: the gate
+    runs before any pip install."""
+    if market in CONFIG.drop_forming_bar_markets:
+        now = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc)
+        ready = now.replace(hour=CRYPTO_DAY_READY_UTC[0], minute=CRYPTO_DAY_READY_UTC[1],
+                            second=0, microsecond=0)
+        if ready > now:
+            ready -= dt.timedelta(days=1)
+        return ready.date() - dt.timedelta(days=1), ready
+    day = latest_trading_session(market, now)
+    if day is None:
+        return None
+    tz, hh, mm = bar_final(market)
+    return day, dt.datetime.combine(day, dt.time(hh, mm), tzinfo=tz)
 
 
 def bar_date(v):

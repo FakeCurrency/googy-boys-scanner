@@ -56,11 +56,12 @@ MOMENTUM_FLAG_H = 3
 MOMENTUM_CRYPTO_WEEKEND_FLAG_H = 7
 IGNITION_BAR_FINAL = {"asx": ((16, 40), SYD), "nasdaq": ((16, 30), NY)}  # crypto: UTC daily bar
 IGNITION_FLAG_H = 10       # its GitHub crons land late; past this the screen is missing
-# PhaseMap is nightly and its run_date is the Melbourne date it ran. GitHub's 08:30
-# UTC cron lands at any hour (most often 01:30-07:45 AEDT) and at 19:30 when on
-# time, so a run can carry yesterday's date and still be last night's. A run_date
-# older than YESTERDAY is the depth-proof rule; the commit time (full clones
-# only) catches a missed night about 15 h sooner.
+# PhaseMap scans each market after its close on weekdays and all three overnight
+# (GitHub's 08:30 UTC cron, at any hour, most often 01:30-07:45 AEDT); run_date is
+# the Melbourne date a market was published, so last night's file can carry
+# yesterday's. A run_date older than YESTERDAY is the depth-proof rule; the commit
+# time (full clones only) catches a missed day about 15 h sooner. It is the newest
+# of the three files': one already published that day is not written again.
 PHASEMAP_MAX_AGE_H = 30
 IGNITION_CRYPTO_GRACE_H = 2  # the page's STALE badge lights 6 h past the UTC bar; its cron lands ~16:45-17:00
 
@@ -331,21 +332,23 @@ def lenses(now: dt.datetime) -> None:
             (FLAGS if hrs > IGNITION_FLAG_H else WAITING).append(
                 f"ignition {m.upper()} not screened since the {mel(close)} bar went final ({hrs:.1f} h)"
                 + ("" if hrs > IGNITION_FLAG_H else " - its GitHub cron usually lands within an hour or two, sometimes much later"))
-    pm_path = "public/data/phasemap/asx/latest.json"
-    rd = (load(pm_path) or {}).get("run_date")
+    pm_paths = {m: f"public/data/phasemap/{m}/latest.json" for m in ("asx", "nasdaq", "crypto")}
+    pm = {m: load(p) or {} for m, p in pm_paths.items()}
+    rd = pm["asx"].get("run_date")
     # %P is empty on a shallow clone's boundary commit, which git reports as touching
     # every file: its date is not when PhaseMap ran, so it must not be shown as one.
-    last = git("log", "-1", "--format=%cI %P", REV, "--", pm_path).split()
+    last = git("log", "-1", "--format=%cI %P", REV, "--", *pm_paths.values()).split()
     ran = ts(last[0]) if len(last) >= 2 else None
     print(f"phasemap: run_date {rd}, " + (f"last ran {mel(ran, '%a %d %b %H:%M')} ({ago(ran, now)})" if ran
-                                          else "run time unknown (history too shallow)"))
+                                          else "run time unknown (history too shallow)")
+          + "; bars to " + ", ".join(f"{m} {d.get('as_of') or '?'}" for m, d in pm.items()))
     yesterday = now.astimezone(MEL).date() - dt.timedelta(days=1)
     if not rd:
         FLAGS.append("PhaseMap latest.json has no run_date")
     elif rd < yesterday.isoformat():
-        FLAGS.append(f"PhaseMap has not run since {rd} (nightly; lands at any hour, most often 1:30 to 7:45am Melbourne)")
+        FLAGS.append(f"PhaseMap has not run since {rd} (due after each close on weekdays, and overnight at any hour)")
     elif ran and now - ran > dt.timedelta(hours=PHASEMAP_MAX_AGE_H):
-        FLAGS.append(f"PhaseMap last ran {ago(ran, now)} (nightly; lands at any hour, most often 1:30 to 7:45am Melbourne)")
+        FLAGS.append(f"PhaseMap last ran {ago(ran, now)} (due after each close on weekdays, and overnight at any hour)")
     for path, label, limit_h in (("data/alert_forward_returns.json", "edge ledgers", 30),):
         d = load(path) or {}
         stamp = d.get("updated_at") or d.get("generated_at")

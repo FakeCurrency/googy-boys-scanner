@@ -135,11 +135,15 @@
   }
   function diffSinceLastVisit() {
     const prev = loadSeen();
-    const cur = { run_date: state.data.run_date, states: {} };
+    const cur = { run_date: state.data.run_date, as_of: state.data.as_of, states: {} };
     state.data.results.forEach((r) => { cur.states[`${r.ticker}|${r.direction}`] = r.state; });
-    // same scan as last visit → nothing is "since you last checked"
-    const fresh = prev && prev.run_date !== cur.run_date;
-    state.sinceInfo = fresh ? { date: prev.run_date, added: 0, changed: 0 } : null;
+    // same scan as last visit → nothing is "since you last checked". One
+    // Melbourne day can carry two scans (the nightly's, then the one after the
+    // close, 22 Dec 2026): the bar each read to tells them apart. A memory saved
+    // before then has no as_of.
+    const fresh = prev && (prev.run_date !== cur.run_date || (prev.as_of && prev.as_of !== cur.as_of));
+    state.sinceInfo = fresh ? { seen: prev.as_of ? `bars to ${PM.fmtDay(prev.as_of)}`
+      : `scan ${PM.fmtDay(prev.run_date)}`, added: 0, changed: 0 } : null;
     state.newKeys = new Set();
     state.changedFrom = {};
     if (fresh) {
@@ -522,7 +526,7 @@
     const bits = [];
     if (info.added) bits.push(`<b>${info.added}</b> new name${info.added === 1 ? "" : "s"}`);
     if (info.changed) bits.push(`<b>${info.changed}</b> state change${info.changed === 1 ? "" : "s"}`);
-    el.innerHTML = `<span>SINCE YOU LAST CHECKED (scan ${PM.esc(info.date)}): ${bits.join(" · ")} — look for the NEW / → badges.</span>` +
+    el.innerHTML = `<span>SINCE YOU LAST CHECKED (${PM.esc(info.seen)}): ${bits.join(" · ")} — look for the NEW / → badges.</span>` +
       `<button class="pm-since-x" title="Dismiss" aria-label="Dismiss">✕</button>`;
     $(".pm-since-x", el).addEventListener("click", () => { state.sinceDismissed = true; el.remove(); });
   }

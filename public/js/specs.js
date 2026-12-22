@@ -336,16 +336,19 @@
       $("#sp-title").textContent =
         `SPECS · ${m.toUpperCase()} · ${state.data.results.length} setups`;
       const cov = coverage(state.data);
+      // Its age counts from the last time a run looked: with no newer session
+      // (a weekend, a holiday) the nightly leaves the list and stamps checked_at.
+      const staleBadge = PM.staleBadgeHTML(state.data.checked_at || state.data.generated_at);
       $("#sp-sub").innerHTML = PM.esc(
         `${PM.fmtMelb(state.data.generated_at)} · ${cov.line ? cov.line + " · " : ""}` +
         `volume-spike breakouts · sub-$0.50 · the discovery lens`)
-        + PM.staleBadgeHTML(state.data.generated_at);
+        + staleBadge;
       // D4 (audit 2026-12-02): the dot was never set, so a stale file showed
       // the default green "live" dot. Stale = the same rule as the badge.
       // 22 Dec 2026: a current file whose download was short of the market
       // is amber too (Momentum's rule), with the count in words under the
       // pills.
-      const isStale = !!PM.staleBadgeHTML(state.data.generated_at);
+      const isStale = !!staleBadge;
       setDot(isStale ? "is-stale warn" : (cov.partial ? "is-partial warn" : "is-fresh"),
         isStale ? "The last scan is older than expected"
           : (cov.partial ? "The scan is current, but its download did not cover the whole market" : "Scan is current"));

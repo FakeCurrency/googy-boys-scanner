@@ -2267,6 +2267,35 @@ specsPending.push((async () => {
   assert.notStrictEqual(state.confl, "asx-confl", "ASX confluence joined onto the NASDAQ view");
   passed++; console.log("PASS  specs confluence join is dropped after a switch");
 })());
+// 22 Dec 2026: the ASX list is scanned once a session. Over a weekend the nightly
+// leaves it and stamps checked_at, and the page's REAL 30-hour rule reads that.
+specsPending.push((async () => {
+  const H = 3600000, ago = (h) => new Date(Date.now() - h * H).toISOString();
+  const shared = fs.readFileSync(path.join(__dirname, "..", "public", "js", "phasemap-shared.js"), "utf8");
+  const at = shared.indexOf("function staleBadgeHTML("), end = shared.indexOf("\n  }", at) + 4;
+  const badge = new Function("return (" + shared.slice(at, end) + ");")();
+  const show = async (stamps) => {
+    const els = {}, dot = { className: "" };
+    const $ = (sel) => (els[sel] = els[sel] || { textContent: "", innerHTML: "" });
+    const PM = { fetchTimeout: async () => ({ ok: true, json: async () => ({ results: [], ...stamps }) }),
+      fmtMelb: (x) => "AT " + x, esc: (x) => String(x), staleBadgeHTML: badge,
+      loadFailKind: () => "unreachable", retryHTML: () => "", loadConfluence: async () => null };
+    await new Function("state", "$", "PM", "loadGrads", "renderPills", "render", "document",
+      specsFn("function coverage(") + "\nreturn (" + specsFn("async function load(") + ");")(
+        { market: "asx", data: null, confl: null }, $, PM, () => {}, () => {}, () => {},
+        { getElementById: () => dot })();
+    return { sub: els["#sp-sub"].innerHTML, dot: dot.className };
+  };
+  const scan = ago(56);
+  let v = await show({ generated_at: scan, checked_at: ago(9) });
+  assert.ok(!/OLD/.test(v.sub) && v.dot === "deck-dot is-fresh", "Friday's list, looked at 9 hours ago, is not old: " + v.sub);
+  assert.ok(v.sub.includes("AT " + scan), "the time shown stays the scan's");
+  v = await show({ generated_at: scan, checked_at: ago(33) });
+  assert.ok(/SCAN 33H OLD/.test(v.sub) && v.dot === "deck-dot is-stale warn", "no run for 33 hours is: " + v.sub);
+  v = await show({ generated_at: scan });
+  assert.ok(/SCAN 2 DAYS OLD/.test(v.sub) && v.dot === "deck-dot is-stale warn", "a list left behind has no checked_at: " + v.sub);
+  passed++; console.log("PASS  the Specs list's age counts from the last run that looked");
+})());
 PENDING.push(Promise.all(specsPending).catch((e) => {
   console.error("FAIL  specs load race\n      " + e.message); process.exitCode = 1;
 }));

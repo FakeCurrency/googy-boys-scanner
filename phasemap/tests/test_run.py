@@ -17,7 +17,7 @@ from phasemap import run
 from phasemap.config import PUBLISH_MIN_COVERAGE, RULESET_VERSION
 from phasemap.data.provider import FrameProvider
 from phasemap.data.session import (bar_final, drop_unfinal_bar, latest_final_session,
-                                   latest_trading_session)
+                                   latest_trading_session, newest_bar)
 from phasemap.output.writer import validate_published
 from phasemap.tests import synth
 
@@ -322,11 +322,90 @@ def test_a_closed_exchange_is_a_carry_too(root):
     assert _load(root, "asx", "latest.json")["as_of"] == "2026-12-24"
 
 
-def test_crypto_never_carries(root):
-    frames = {k: _ending(v, dt.date(2026, 10, 9)) for k, v in _frames().items()}
-    for when in (FRI_EVENING, SAT):
-        assert run.run_market("crypto", _args(), "2026-10-10", str(root), now=when,
-                              provider=FrameProvider(frames)) == run.PUBLISHED
+# ── a market's own run after its close, then the nightly (22 Dec 2026) ─────
+
+def _bytes(root):
+    return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*.json")}
+
+
+def test_the_nightly_behind_an_after_close_run_downloads_and_moves_nothing(root):
+    """ASX scanned at 17:15 Melbourne on Tuesday 22 Dec. The nightly lands late
+    the same evening, or the next morning."""
+    tue = dt.date(2026, 12, 22)
+    frames = _frames(last=tue)
+    after_close = dt.datetime(2026, 12, 22, 6, 15, tzinfo=UTC)
+    assert run.run_market("asx", _args(), "2026-12-22", str(root), now=after_close,
+                          provider=FrameProvider(frames)) == run.PUBLISHED
+    first = _load(root, "asx", "latest.json")
+    assert (first["run_date"], first["as_of"]) == ("2026-12-22", "2026-12-22")
+    assert "carried_from" not in first
+    before = _bytes(root)
+    # 23:10 Melbourne: today's file stands, to the byte
+    assert run.run_market("asx", _args(), "2026-12-22", str(root),
+                          now=dt.datetime(2026, 12, 22, 12, 10, tzinfo=UTC),
+                          provider=NoDownload(frames)) == run.CARRIED
+    assert _bytes(root) == before
+    # 05:10 on Wednesday: the same records under Wednesday's date, saying whose they are
+    assert run.run_market("asx", _args(), "2026-12-23", str(root),
+                          now=dt.datetime(2026, 12, 22, 18, 10, tzinfo=UTC),
+                          provider=NoDownload(frames)) == run.CARRIED
+    second = _load(root, "asx", "latest.json")
+    assert (second["run_date"], second["as_of"], second["carried_from"]) == (
+        "2026-12-23", "2026-12-22", "2026-12-22")
+    assert second["results"] == first["results"]
+    dated = sorted(n for n in os.listdir(root / "asx") if n[0] == "2")
+    assert dated == ["2026-12-22.json", "2026-12-23.json"]
+    # 17:15 that day: a new bar under the same run_date is a scan, not a carry
+    wed = _frames(last=dt.date(2026, 12, 23))
+    assert run.run_market("asx", _args(), "2026-12-23", str(root),
+                          now=dt.datetime(2026, 12, 23, 6, 15, tzinfo=UTC),
+                          provider=FrameProvider(wed)) == run.PUBLISHED
+    third = _load(root, "asx", "latest.json")
+    assert third["as_of"] == "2026-12-23" and "carried_from" not in third
+    assert sorted(n for n in os.listdir(root / "asx") if n[0] == "2") == dated
+
+
+def test_a_second_look_that_finds_the_same_bars_writes_nothing(root):
+    """Yahoo still without the day's bar on the second try: a rewrite would be
+    the same bytes, which the workflow's must-change gate calls lost output."""
+    mon = _frames(last=dt.date(2026, 12, 21))
+    for minute in (15, 45):
+        got = run.run_market("asx", _args(), "2026-12-22", str(root),
+                             now=dt.datetime(2026, 12, 22, 6, minute, tzinfo=UTC),
+                             provider=FrameProvider(mon))
+        if minute == 15:
+            assert got == run.PUBLISHED
+            before = _bytes(root)
+    assert got == run.CARRIED and _bytes(root) == before
+    assert _load(root, "asx", "latest.json")["as_of"] == "2026-12-21"
+
+
+def test_crypto_is_scanned_once_for_each_day_that_closed(root):
+    """It used to download on every run. Yahoo never has all of the coin list,
+    so the share that counts as a full scan is its own."""
+    coins = _frames(last=dt.date(2026, 10, 9), n=4) | {"T4": None}
+    morning = dt.datetime(2026, 10, 10, 8, 15, tzinfo=UTC)
+    assert run.run_market("crypto", _args(), "2026-10-10", str(root), now=morning,
+                          provider=FrameProvider(coins | {"T3": None})) == run.PUBLISHED
+    latest = _load(root, "crypto", "latest.json")
+    assert (latest["as_of"], latest["fetched"], latest["universe_size"]) == ("2026-10-09", 3, 5)
+    # the nightly on the same Saturday (UTC) and after midnight: nothing new to read
+    for when, day in ((SAT, "2026-10-11"), (SAT + dt.timedelta(hours=15), "2026-10-11")):
+        assert run.run_market("crypto", _args(), day, str(root), now=when,
+                              provider=NoDownload(coins)) == run.CARRIED
+    assert _load(root, "crypto", "latest.json")["carried_from"] == "2026-10-10"
+    # 08:00 UTC on Sunday: Saturday's candle is there to be read
+    assert run.run_market("crypto", _args(), "2026-10-11", str(root),
+                          now=morning + dt.timedelta(days=1),
+                          provider=FrameProvider(_frames(last=dt.date(2026, 10, 10), n=4))) == run.PUBLISHED
+
+
+def test_a_crypto_scan_yahoo_cut_short_is_downloaded_again(root):
+    coins = _frames(last=dt.date(2026, 10, 9), n=4)
+    assert run.run_market("crypto", _args(), "2026-10-10", str(root), now=SAT,
+                          provider=FrameProvider(_short(coins))) == run.PUBLISHED      # 2 of 4
+    assert run.run_market("crypto", _args(), "2026-10-10", str(root), now=SAT,
+                          provider=FrameProvider(coins)) == run.PUBLISHED
 
 
 # ── #131: a session bar is not scanned before it is final ──────────────────
@@ -368,6 +447,20 @@ def test_latest_trading_session_walks_back_over_the_christmas_closures(day, asx,
     assert latest_trading_session("asx", now) == dt.date(2026, 12, asx)
     assert latest_trading_session("nasdaq", now) == dt.date(2026, 12, nasdaq)
     assert latest_trading_session("crypto", now) is None
+
+
+@pytest.mark.parametrize("market, now, bar, ready", [
+    ("asx", "2026-12-22T05:44:00", "2026-12-21", "2026-12-21T05:45:00"),
+    ("asx", "2026-12-22T05:45:00", "2026-12-22", "2026-12-22T05:45:00"),
+    ("nasdaq", "2026-12-22T21:29:00", "2026-12-21", "2026-12-21T21:30:00"),
+    ("crypto", "2026-12-22T07:59:00", "2026-12-20", "2026-12-21T08:00:00"),
+    ("crypto", "2026-12-22T08:00:00", "2026-12-21", "2026-12-22T08:00:00")])
+def test_the_newest_bar_says_which_day_and_since_when(market, now, bar, ready):
+    """tests/test_phasemap_due.py walks it over weekends, closures and clock
+    changes: the after-close gate and the carry above ask this one function."""
+    def at(text):
+        return dt.datetime.fromisoformat(text).replace(tzinfo=UTC)
+    assert newest_bar(market, at(now)) == (dt.date.fromisoformat(bar), at(ready))
 
 
 def test_a_wrong_closure_in_the_table_never_drops_a_real_bar(monkeypatch):
