@@ -1534,8 +1534,6 @@ def _enrich_adv(results: list[dict], frames: dict, yf_map: dict,
             continue
 
 
-#: decide() skip codes that mean "a cap had no room" -- the only refusals a
-#: plan freed at the fill can change (see the refill in run_market).
 #: WHY EACH CANDIDATE WAS NOT TAKEN, per market, from the last in-session run
 #: of this process (the owner's "20 more" #14, 2 Nov). REPORT ONLY: nothing
 #: reads it to decide; scanner/run.py merges it into bot_rules.json `skips`
@@ -1544,25 +1542,47 @@ def _enrich_adv(results: list[dict], frames: dict, yf_map: dict,
 LAST_SKIPS: dict[str, dict] = {}
 
 
+def _has_cell_tag(row: dict) -> bool:
+    """Does the deck mark this row "Bot cell"? The grade it SHOWS is one the
+    bot buys and a plan is armed in an entry cell (app.js convictionCells)."""
+    return (row.get("grade") in config.VIVEK_BOT_GRADES
+            and vivek_bot._pick_plan(row)[1] is not None)
+
+
 def _record_skips(market: str, decision: dict, fill_codes: dict[str, str],
-                  guard_breached: bool, now: dt.datetime) -> None:
-    """{symbol: code} for every row decide() refused (its own skip code) and
-    every plan this run did not fill (the fill-time code, or `loss_guard`
-    when a breached guard halted new entries)."""
-    reasons: dict[str, str] = {}
-    for s in decision.get("skipped") or []:
-        sym = str(s.get("symbol") or "").upper()
-        if sym and s.get("code"):
-            reasons[sym] = str(s["code"])
-    for out in decision.get("plans") or []:
-        sym = str(((out.get("plan") or {}).get("symbol")) or "").upper()
-        if sym and guard_breached:
-            reasons[sym] = "loss_guard"
+                  guard_breached: bool, now: dt.datetime, *,
+                  rows: list[dict], gated: list[dict]) -> None:
+    """{symbol: code} for every row the deck tags "Bot cell" that this run did
+    not take: decide()'s own skip code, the fill-time code, `loss_guard` when
+    a breached guard halted new entries, `level_gate` for the rows the level
+    gate kept from decide() (`gated`).
+
+    `rows` is the exact list the LAST decide() was given. It files each row
+    once, in order, under `plans` or `skipped`, so walking the three together
+    names every refusal: only decide()'s drop() writes the symbol on its
+    record, evaluate_setup and plan_trade (wide_stop, illiquid, fund_reit...)
+    do not."""
+    def sym(row: dict) -> str:
+        return str(row.get("symbol") or "").upper()
+
+    reasons = {sym(r): "level_gate" for r in gated if _has_cell_tag(r)}
+    plans, skipped = iter(decision["plans"]), iter(decision["skipped"])
+    planned = next(plans, None)
+    for row in rows:
+        if planned and planned["plan"]["symbol"] == row.get("symbol"):
+            code = "loss_guard" if guard_breached else None
+            planned = next(plans, None)
+        else:
+            code = next(skipped)["code"]
+        if code and _has_cell_tag(row):
+            reasons[sym(row)] = code
     reasons.update(fill_codes)
     LAST_SKIPS[market] = {"at": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                           "reasons": dict(sorted(reasons.items()))}
 
 
+#: decide() skip codes that mean "a cap had no room" -- the only refusals a
+#: plan freed at the fill can change (see the refill in run_market).
 _CAPACITY_SKIPS = frozenset({"book_full", "global_cap", "notional_cap",
                              "long_cap", "sector_cap"})
 
@@ -2044,6 +2064,7 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
     # is dropped and counted - an unlabelled level is precisely the row the
     # evidence cannot vouch for. Held positions, exits, time-stops and guards
     # never pass through here (they run in steps 1-2 above off the book).
+    scanned = results
     results, level_gate_skipped = _apply_level_gate(results)
     if level_gate_skipped:
         log.info("vivek_run [%s]: level gate (%s) dropped %d candidate row(s) "
@@ -2053,6 +2074,7 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
     cooldown = _cooldown_symbols(book, market, day)
     decision = vivek_bot.decide(results, equity, market=market, open_book=open_book,
                                 cooldown_syms=cooldown, **gate)
+    asked = results                      # the rows behind `decision` (_record_skips)
 
     # 4) fill new entries at the current intraday price (session only, guard clear).
     added = 0
@@ -2146,9 +2168,9 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                      "freed capacity a cap had refused (%s); re-deciding",
                      market, refills, len(skipped_now), ", ".join(sorted(skipped_now)),
                      ", ".join(sorted(capped)))
+            asked = [r for r in results if str(r.get("symbol") or "").upper() not in refused]
             decision = vivek_bot.decide(
-                [r for r in results if str(r.get("symbol") or "").upper() not in refused],
-                equity, market=market, open_book=_open_book_view(book, market),
+                asked, equity, market=market, open_book=_open_book_view(book, market),
                 cooldown_syms=cooldown, **gate)
             decisions.append(decision)
             plans = decision["plans"]
@@ -2165,7 +2187,12 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                 str(p.get("id")) for p in opened_events), e)
 
     if is_open:
-        _record_skips(market, decision, fill_codes, bool(guard["breached"]), now)
+        try:                     # REPORT ONLY too: it may never cost the save below
+            kept = {id(r) for r in results}
+            _record_skips(market, decision, fill_codes, bool(guard["breached"]), now,
+                          rows=asked, gated=[r for r in scanned or [] if id(r) not in kept])
+        except Exception as e:
+            _stamp_failed(market, "not-taken record", "this run", e)
 
     book_open = sum(1 for p in book["open"] if p.get("market") == market)
     book_short = sum(1 for p in book["open"]

@@ -1,8 +1,8 @@
 """Pine-faithful recursive averages -- the base module of the lens.
 
 WHY THIS EXISTS INSTEAD OF `scanner/indicators.py`. That module's `rsi()` and
-`atr()` would be acceptable here, but its `ema()` is `ewm(span, adjust=False)`,
-which seeds on the FIRST VALUE and emits from bar 0. Pine seeds with the SMA of
+`atr()` would be acceptable here, but pandas' EMA, `ewm(span, adjust=False)`,
+seeds on the FIRST VALUE and emits from bar 0. Pine seeds with the SMA of
 the first `length` values and returns `na` before that. The seed error decays as
 (1-alpha)^n, so it matters in inverse proportion to alpha: irrelevant for RSI 14
 and the EMA 20/50, but the EMA 200 still carries about 0.67% of it at 500 bars

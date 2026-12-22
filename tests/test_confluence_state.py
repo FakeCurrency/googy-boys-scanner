@@ -109,7 +109,7 @@ def wired(tmp_path, monkeypatch):
 
     return type("W", (), {"scan": staticmethod(scan),
                           "state": staticmethod(state),
-                          "run": staticmethod(lambda: ca.main(["--market", "asx"]))})
+                          "run": staticmethod(lambda *a: ca.main(["--market", "asx", *a]))})
 
 
 class TestOwedCounts:
@@ -153,6 +153,27 @@ class TestOwedCounts:
         for _ in range(3):
             assert wired.run() == 0
             assert wired.state()["asx:WES:long"] == -3
+
+
+class TestByHand:
+    """The two options only a person passes: neither may cost the next real run."""
+
+    @pytest.mark.parametrize("count", [2, 3])
+    def test_a_dry_run_writes_nothing(self, wired, count):
+        # 2 lenses is the usual day: nothing push-worthy, still nothing written.
+        wired.scan(count=count)
+        assert wired.run("--dry-run") == 0
+        assert not ca.STATE_FILE.exists() and not ca.HISTORY_FILE.exists()
+        wired.run()
+        assert len(json.loads(ca.HISTORY_FILE.read_text(encoding="utf-8"))["entries"]) == 1
+
+    def test_a_one_market_run_keeps_the_other_markets_counts(self, wired):
+        wired.scan(count=2)
+        ca.STATE_FILE.write_text(json.dumps({"nasdaq:AXON:long": -2, "crypto:BTC:short": 3,
+                                             "asx:OLD:long": -2}), encoding="utf-8")
+        assert wired.run() == 0
+        assert wired.state() == {"nasdaq:AXON:long": -2, "crypto:BTC:short": 3,
+                                 "asx:WES:long": -2}, "asx's own lapsed key still goes"
 
 
 # ── the history dedup day is the MARKET's day ────────────────────────────────

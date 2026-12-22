@@ -5,7 +5,8 @@ scanned -> with-data -> published -> floor-killed -> arriving — to ONE small
 committed artefact, ``public/data/funnel_history.json``, so the snapshot the
 funnel disclosure shows ("299 killed by the floor today, 9 arriving") gains a
 past ("is that tightening or loosening?"). The deck's existing funnel
-disclosure lazy-loads this file and draws the trend; nothing else opens it.
+disclosure lazy-loads this file and draws the trend; the status lamp's sheet
+(``public/js/status.js``) and ``scripts/evidence_brief.py`` read it too.
 
 REPORT-ONLY, and the fence is the point (same construction as the arriving
 list): this module is imported by ``run.py`` alone — never by ``scan.py``,
@@ -55,8 +56,7 @@ def trigger_from_env() -> str:
 
 
 def path_for(out_root: str | pathlib.Path) -> pathlib.Path:
-    return pathlib.Path(out_root) / getattr(
-        config, "SCAN_FUNNEL_HISTORY_FILE", "funnel_history.json")
+    return pathlib.Path(out_root) / config.SCAN_FUNNEL_HISTORY_FILE
 
 
 def row_from(vk: dict, trigger: str | None = None) -> dict:
@@ -119,7 +119,7 @@ def append(market: str, vk: dict, out_root: str | pathlib.Path,
     hist = load(out_root)
     row = row_from(vk, trigger)
     blk = hist["markets"].setdefault(market, {})
-    cap = int(getattr(config, "SCAN_FUNNEL_HISTORY_MAX", 2000) or 0)
+    cap = config.SCAN_FUNNEL_HISTORY_MAX
     cols = ("t",) + _COLS
     # SCHEMA MIGRATION, not corruption: a file written before the `trigger`
     # column existed (2026-08-20) has full-length numeric columns and NO

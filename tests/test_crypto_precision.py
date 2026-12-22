@@ -107,7 +107,7 @@ def _run(monkeypatch, plans, market="crypto"):
     monkeypatch.setattr(vivek, "score_and_grade", lambda s: (6, "B+", []))
     monkeypatch.setattr(vivek, "build_plans", lambda df, s, **kw: dict(plans))
     monkeypatch.setattr(vivek, "build_markers", lambda p: {})
-    monkeypatch.setattr(vivek, "build_detail", lambda df, s, lv: {})
+    monkeypatch.setattr(vivek, "build_detail", lambda s, lv: {})
     monkeypatch.setattr(vivek, "narrative", lambda *a, **k: "n/a")
     monkeypatch.setattr(vivek, "entry_types", lambda s: [])
     monkeypatch.setattr(config, "VIVEK_H4_PLANS", False)
@@ -115,7 +115,7 @@ def _run(monkeypatch, plans, market="crypto"):
     f["Close"] = [1.0 + (i % 7) / 10 for i in range(40)]   # not a peg, not coarse
     return scan.scan_vivek_market(market, universe=[{"yf": "X-USD", "symbol": "X",
                                                      "name": "X", "sector": ""}],
-                                  frames={"X-USD": f}, pulse_data=[], progress=False)
+                                  frames={"X-USD": f}, progress=False)
 
 
 def test_a_row_whose_every_plan_is_degenerate_is_dropped(monkeypatch):

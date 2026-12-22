@@ -364,9 +364,10 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   `journal_type=bot`, or the journal's collapsed "Emergency close" folds →
   `/api/close`); `swing`/`scalp` edit the retired legacy journals.
   `vivek_run._restamp` is the one writer of `summary` + `guard` after a close.
-- **A bot-run crash fails the scan run after publishing.** Broker code reads
+- **A bot-run crash fails the scan run after publishing.** Broker code and
+  the scan engine (`vivek.py`, `scan.py`, `run.py` and their publishers) read
   `config.NAME` directly, never `getattr` with a default
-  (`tests/test_bot_config_reads.py`).
+  (`tests/test_bot_config_reads.py` lists the files).
 - **`scanner/broker/vivek_bot.py` is RINGFENCED** (never autonomous): only
   mechanical or monotonically TIGHTENING changes, flagged in the commit.
 - **`data/sector_map.json` is a SIGNAL path**: `vivek_run` merges sectors into
@@ -574,7 +575,11 @@ controls or calls-to-action).
 - **`sma_proxy`** marks a plan measured on < 200 bars; reported, never filtered.
 - **`is_product`** (`scan.py::_product_tag`): display-only fund/LIC/preferred
   verdict, word-boundary matched (the bot's substring matcher finds "ETF" in
-  "NETFLIX"); LIC pattern plural only. `true`/`false` beat the keyword guess,
+  "NETFLIX"); LIC pattern plural only; preferred units, classes and preference
+  shares and equity units since 2026-12. It is WIDER than the bot's own fund
+  test, so a tagged preferred line or LIC can still be in the book (HBANP);
+  Momentum's product filter borrows the same patterns.
+  `true`/`false` beat the keyword guess,
   absent falls back to it. Fenced both ways (`tests/test_product_flag.py`).
 - **HIGH CONVICTION**: `scanner/conviction.py` is the one definition; Python
   readers import it, app.js/chart.js carry it as a JSON literal pinned by
@@ -1070,8 +1075,9 @@ next-cycle candidates H1–H4). No trade rule, grade, gate or book row moved.
   (ASX split into gap vs scan lag from the archive), the −0.5R cut what-if,
   R per slot-month per cycle.
 - **`bot_rules.json`** gains `capacity` (`time_stops_due`, `sector_load`),
-  `skips` (`vivek_run.LAST_SKIPS`, why each candidate was not taken at the
-  last in-session run, merged over the last published record) and
+  `skips` (`vivek_run.LAST_SKIPS`, why each row the deck tags "Bot cell" was
+  not taken at the last in-session run, merged over the last published
+  record) and
   `evidence_by_market` (replay under the bot's own entry rule · live rules
   closes · A+ longs vs the index). `scanner/time_stop.py` `time_stop_due` is
   the ONE definition of the time-stop day that repo code imports (stdlib-only:
@@ -1081,8 +1087,12 @@ next-cycle candidates H1–H4). No trade rule, grade, gate or book row moved.
   `tests/test_vivek5_checkin.py`); `next_slot_day` is the same day for the
   "next slots" lines (`capacity.time_stops_due`, the digest's "Bot book full"
   line), moved on to today, or the market's next session day, while a row
-  past its day is still open. `vivek_bot.decide()`'s skip records carry the
-  symbol (MECHANICAL, flagged).
+  past its day is still open. Only the refusals `vivek_bot.decide()` makes
+  itself (already held, same company, cooldown, the caps) carry the symbol
+  (MECHANICAL, flagged); `_record_skips` names the earlier ones (stop, thin,
+  grade, fund, side) from the rows `decide()` was given, and records
+  `level_gate` for the rows the level gate kept from it (2026-12). Every code
+  needs its words in app.js `NOT_TAKEN` (pinned).
 - **Site:** deck — the Bot-cell tag carries the bot's own "not taken"
   reason (`NOT_TAKEN`, inside the tag, never a new chip) and the book fold the
   next slot day; journal — slots-free line, GICS sector-load fold, day-14

@@ -96,7 +96,7 @@ MAX_POSITIONS_LONG = 10      # maximum concurrent open long positions across all
 MAX_POSITIONS_SHORT = 10     # maximum concurrent open short positions across all markets
 
 # PULSE constant removed 2026-07-20 — the module was deleted (feature retired
-# 2026-07-03/09); payloads keep an empty "pulse" key for cached-JS back-compat.
+# 2026-07-03/09).
 
 # The REVERSALS and Fib-pullback scanners were retired long ago; their engine
 # code and the constants only it read (GRADE_CUTOFFS, REV_POINTS,
@@ -441,8 +441,9 @@ IGNITION_BT_GRID_MIN_N = 10      # a grid cell with fewer trades is reported, no
 # VIVEK_SUMMARY_PLAN_FIELDS, and the four heavy row groups
 # (VIVEK_DETAIL_ROW_FIELDS) move to `<market>_vivek_detail.json`, keyed by
 # symbol, fetched by the deck on first row-expand. The scheduled bot path is
-# untouched by construction (run_market receives the in-memory FULL rows
-# before publish); the standalone vivek_run CLI re-joins the sidecar.
+# untouched by construction (run_market receives the in-memory FULL rows,
+# which the split never touches); the standalone vivek_run CLI re-joins the
+# sidecar.
 VIVEK_SCHEMA_VERSION   = 5
 
 # THE LITE-PLAN DRIFT-PIN (owner clarification, 2026-07-31 ruling): the exact
@@ -650,9 +651,13 @@ VIVEK_BOT_EXCLUDE_FUNDS = True
 # red on the first reference.
 #
 # Pattern notes, each learned from a live near-miss:
-#   * preferreds match on the WORDS "preferred stock/shares", which also nets
-#     depositary-preferred lines (HBANP-class); bare "Depositary Shares" is
-#     deliberately NOT a pattern — Sanofi/JD/Ryanair ADS are real companies.
+#   * preferreds match on "preferred" plus the word for the line itself
+#     (stock, share, unit, class), which also nets depositary-preferred lines
+#     (HBANP-class); "Preferred Bank" (PFBC) is a real company, and bare
+#     "Depositary Shares" is deliberately NOT a pattern — Sanofi/JD/Ryanair ADS
+#     are real companies.
+#   * equity units (VSECU, NOVTU, BTSGU) are a stock-purchase contract sold
+#     with a note, listed beside the company's ordinary shares.
 #   * the LIC form is "InvestmentS Limited/Ltd" (PLURAL only) plus
 #     "Investment Company/Co": the plural rule is what keeps Australian
 #     Ethical Investment Ltd — an operating fund MANAGER — off the list.
@@ -662,7 +667,9 @@ VIVEK_BOT_EXCLUDE_FUNDS = True
 #     kept because these listing classes appear on NASDAQ routinely and each
 #     would otherwise dress as a stock the moment one grades.
 PRODUCT_NAME_PATTERNS = (
-    r"\bPREFERRED (STOCK|STOCKS|SHARES)\b",
+    r"\bPREFERRED (STOCK|STOCKS|SHARES?|UNITS?|CLASS)\b",
+    r"\bPREFERENCE SHARES?\b",
+    r"\bEQUITY UNITS?\b",
     r"\bINVESTMENTS (LIMITED|LTD)\b",
     r"\bINVESTMENT (COMPANY|CO)\b",
     r"\bNOTES DUE\b",
@@ -1869,7 +1876,8 @@ SCAN_FUNNEL_HISTORY_MAX  = 2000   # rows kept PER MARKET (measured 2026-10:
 # floor into VIVEK eligibility and set up there. Written by scanner/specgrad.py
 # from spec_run's nightly publish path alone; REPORT-ONLY, same fence as the
 # arriving list and the funnel history — nothing in scanner/broker/ reads
-# spec_graduation.json back (test-pinned); the display is public/js/specs.js.
+# spec_graduation.json back (test-pinned). public/js/specs.js displays it and
+# scripts/evidence_brief.py prints it.
 SPEC_GRAD_FILE     = "spec_graduation.json"   # under the publish root
 SPEC_GRAD_SEEN_MAX = 2000   # per-market watch cap (oldest first_seen trimmed;
                             # Specs publishes ~0-10 names a night, so this is

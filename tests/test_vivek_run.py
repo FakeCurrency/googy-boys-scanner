@@ -1541,6 +1541,36 @@ def test_a_wide_stop_at_the_fill_releases_its_slot_too(tmp_path, monkeypatch):
     assert sorted(p["symbol"] for p in bk["open"]) == ["BBB", "XXX", "YYY"]
 
 
+def test_the_not_taken_record_reads_the_rows_the_refill_was_given(tmp_path, monkeypatch):
+    """The refill asks decide() over a SHORTER list, so the record must pair
+    its answers with that list. AAA is refused at the fill, BBB takes the slot,
+    and the refusals around them still name their own rows."""
+    uni, frames, calls = _one_slot_left(
+        tmp_path, monkeypatch, ["AAA", "WID", "BBB", "CCC", "LVL"], {"AAA.AX"})
+    rows = [_row("AAA"), _row("WID", plans={"1D": _plan(stop=50.0)}), _row("BBB"),
+            _row("CCC"), _row("LVL", level_tf="h4")]
+    bk = vr.run_market("asx", rows, frames, uni, now=_aest(2024, 1, 2, 11, 0))
+    assert sorted(p["symbol"] for p in bk["open"]) == ["BBB", "XXX", "YYY"]
+    assert calls == [["AAA", "WID", "BBB", "CCC"], ["WID", "BBB", "CCC"]]
+    assert vr.LAST_SKIPS["asx"]["reasons"] == {
+        "AAA": "earnings", "CCC": "global_cap", "LVL": "level_gate", "WID": "wide_stop"}
+
+
+def test_a_not_taken_record_that_fails_never_costs_the_fill_or_the_save(
+        tmp_path, monkeypatch, caplog):
+    _enable(monkeypatch, tmp_path)
+
+    def boom(*a, **k):
+        raise RuntimeError("no record")
+    monkeypatch.setattr(vr, "_record_skips", boom)
+    with caplog.at_level("WARNING", logger="vivek_run"):
+        vr.run_market("asx", [_row()], {"BHP.AX": _frame(101.0)},
+                      [{"symbol": "BHP", "yf": "BHP.AX"}], now=_aest(2024, 1, 2, 11, 0))
+    saved = json.loads(_mfile(tmp_path, "asx").read_text(encoding="utf-8"))
+    assert [p["symbol"] for p in saved["open"]] == ["BHP"]
+    assert any("not-taken record" in r.getMessage() for r in caplog.records)
+
+
 # ── REFINE200 #8: a split is restated, not booked as a crash ──────────────────
 
 def _dated(closes: dict):

@@ -1596,6 +1596,9 @@ now publishes `is_product` on every result row and the UI trusts it.
   stock/shares · "InvestmentS Limited/Ltd" PLURAL + "Investment Company/Co" ·
   notes-due · debentures · warrants · rights-lines). Each pattern's rationale
   and its measured near-miss live beside it in config.
+  (2026-12: preferred share / units / class, preference shares and equity
+  units added; 11 NASDAQ lines, CHSCN an A+ and VSECU in the digest among
+  them, had read as ordinary companies. PFBC and WAFDP stay untagged.)
 - **IT MUST NOT DELEGATE TO `_is_fund_or_reit`, and this was found by test.**
   The bot's matcher is substring (`"ETF" in "NETFLIX"` is True) — the exact bug
   the front end fixed with `\b` on 2026-08-13 while the bot's ringfenced copy

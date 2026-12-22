@@ -3,7 +3,7 @@ per-timeframe plan -> grade -> rank, per market."""
 
 import datetime as dt
 import json
-import logging
+import math
 import os
 import pathlib
 import re
@@ -11,8 +11,9 @@ import subprocess
 from collections import Counter
 from zoneinfo import ZoneInfo
 
-from . import config, scanerrors   # (pulse import removed 2026-07-20 — module retired & deleted)
+from . import config, scanerrors
 from .data import download, fetch, _frame_age_days
+from .universe import load_universe
 
 
 def _bars(market_key: str, tickers: list, period: str, interval: str = "1d",
@@ -28,9 +29,6 @@ def _bars(market_key: str, tickers: list, period: str, interval: str = "1d",
         return fetch(market_key, tickers, period=period, interval=interval,
                      ref_prices=ref_prices, ref_tol=ref_tol, pin=pin, **identity)[0]
     return download(tickers, period=period, interval=interval)
-from .universe import load_universe
-
-log = logging.getLogger(__name__)
 
 
 def _code_sha() -> str:
@@ -77,8 +75,7 @@ def _fund_tag(info: dict) -> bool:
 
 # Compiled once at import; a bad pattern in config fails HERE, at import time,
 # loudly — not silently per-row inside the scan loop.
-_PRODUCT_RES = tuple(re.compile(p)
-                     for p in getattr(config, "PRODUCT_NAME_PATTERNS", ()) or ())
+_PRODUCT_RES = tuple(re.compile(p) for p in config.PRODUCT_NAME_PATTERNS)
 
 
 def _product_kw_re():
@@ -171,8 +168,7 @@ def _dollar_peg(df) -> bool:
     """True when the last CRYPTO_PEG_BARS closes all sit within CRYPTO_PEG_BAND
     of $1.00 -- a dollar peg the universe's ticker/name rules missed
     (REFINE200 #136). A frame too short to tell is not called a peg."""
-    bars = int(getattr(config, "CRYPTO_PEG_BARS", 0) or 0)
-    band = float(getattr(config, "CRYPTO_PEG_BAND", 0) or 0)
+    bars, band = config.CRYPTO_PEG_BARS, config.CRYPTO_PEG_BAND
     if bars <= 0 or band <= 0:
         return False
     try:
@@ -190,8 +186,7 @@ def _spark(df) -> list[float]:
     float noise of a float32 close (23.55999947) on every point of every row,
     and is too coarse for a sub-millionth coin. A thumbnail only."""
     closes = df["Close"].iloc[-config.SPARK_BARS:].tolist()
-    figs = int(getattr(config, "SPARK_SIG_FIGS", 5))
-    return [float(f"{float(c):.{figs}g}") for c in closes]
+    return [float(f"{float(c):.{config.SPARK_SIG_FIGS}g}") for c in closes]
 
 
 def _load_prev_grades(out_root: str | None, market_key: str) -> dict:
@@ -232,7 +227,6 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
                       out_root: str | None = None, progress: bool = True,
                       universe: list | None = None,
                       frames: dict | None = None,
-                      pulse_data: list | None = None,
                       from_cache: int = 0) -> dict:
     """VIVEK (5.0-style) scan: 200 SMA reactions on the higher timeframes.
 
@@ -241,11 +235,8 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
     an A+/A/B+/WATCH grade with a plain-English reason.
 
     `frames` (deep daily history) may be passed in by the caller to AVOID a second
-    Yahoo download — the runner already pulls this market's 5y history for the
-    daily scanners, so VIVEK reuses it instead of fetching the same data again.
-
-    `pulse_data` is accepted and ignored: PULSE was retired (UI 2026-07-03,
-    fetch 2026-07-20) and its empty payload key went in REFINE200 #72.
+    download — run.py fetches this market's 5y history once, tops it up from the
+    frame cache, and hands the same frames to the paper bot afterwards.
     """
     from . import vivek
     market = config.MARKETS[market_key]
@@ -336,6 +327,10 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
                 funnel["no_setup"] += 1
                 continue
             turnover = _liquidity(df, market)
+            if not math.isfinite(turnover):
+                # NaN < floor is False: it would clear this floor, and the bot
+                # exempts a row with no average from its own volume gates.
+                raise ValueError("20-day turnover is not a number")
             if turnover < market.liquidity_min:
                 funnel["illiquid_setup"] += 1
                 # Volume context for the strategy audit (2026-07-29): is volume
@@ -365,7 +360,7 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
                     # fenced report file only, with no grade/plan/entry fields.
                     today_turnover = _turnover_today(df, market)
                     if (today_turnover >= market.liquidity_min
-                            and rvol >= float(getattr(config, "SCAN_ARRIVING_MIN_RVOL", 3.0))):
+                            and rvol >= config.SCAN_ARRIVING_MIN_RVOL):
                         info = meta.get(yf_ticker, {})
                         arriving.append({
                             "symbol": symbol,
@@ -440,8 +435,8 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
             # otherwise the setup is WATCHING and capped at B+. Also demote on low
             # R:R. Applied to BOTH grades: `grade` (held, displayed) and
             # `grade_raw` (unsmoothed — what the bot is allowed to buy).
-            grade, gate_notes = vivek.gate_grade(grade, sig, gate_rr, armed)
-            grade_raw, _ = vivek.gate_grade(raw_grade, sig, gate_rr, armed)
+            grade, gate_notes = vivek.gate_grade(grade, gate_rr, armed)
+            grade_raw, _ = vivek.gate_grade(raw_grade, gate_rr, armed)
             fired = fired + gate_notes
             # Entry-type chips reflect the FIRED trigger when armed; fall back to
             # the descriptive heuristic for watching setups.
@@ -450,7 +445,7 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
 
             info = meta.get(yf_ticker, {})
             close = sig["close"]
-            detail = vivek.build_detail(df, sig, hp)
+            detail = vivek.build_detail(sig, hp)
             is_long = sig["direction"] == "long"
             results.append({
                 "symbol": info.get("symbol", yf_ticker),
@@ -493,13 +488,12 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
                 "tp1": hp["tp1"], "tp2": hp["tp2"], "tp3": hp["tp3"],
                 "scale": hp["scale"], "risk": hp["risk"],
                 "rr": hp["rr"],
-                "rr_text": f"{hp['rr']:.1f}:1",
-                "turnover": round(turnover),
+                "rr_text": f"{hp['rr']:.2f}:1",
                 "data_age_days": age,   # 0 = fresh; >0 = reused cache (raw-frame age)
                 "spark": _spark(df),
                 "detail": detail,
                 "analysis": vivek.narrative(info.get("symbol", yf_ticker), sig, hp,
-                                            detail, market.currency_symbol),
+                                            market.currency_symbol),
             })
         except Exception as e:
             errors.record(symbol, e)
@@ -538,12 +532,12 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
                 "generated_at": now.isoformat(timespec="seconds"),
                 "rule": {
                     "floor": market.liquidity_min,
-                    "min_rvol": float(getattr(config, "SCAN_ARRIVING_MIN_RVOL", 3.0)),
+                    "min_rvol": config.SCAN_ARRIVING_MIN_RVOL,
                     "note": ("today's turnover alone >= floor AND today's volume >= "
                              "min_rvol x own 20d avg; report-only, never traded"),
                 },
                 "results": sorted(arriving, key=lambda r: -r["turnover_today"])[
-                    :int(getattr(config, "SCAN_ARRIVING_MAX", 12) or 0)],
+                    :config.SCAN_ARRIVING_MAX],
             }, newline=True)
 
     return {
@@ -587,7 +581,7 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
             # for the owner's liquidity-exception decision, never a gate.
             "illiquid_sample": sorted(illiquid_sample,
                                       key=lambda r: -r["rvol"])[
-                :int(getattr(config, "SCAN_FUNNEL_ILLIQUID_SAMPLE_MAX", 12) or 0)],
+                :config.SCAN_FUNNEL_ILLIQUID_SAMPLE_MAX],
             # COUNT only — the rows live in <market>_arriving.json, the fenced
             # report file nothing in scanner/broker/ opens (owner-ruled).
             "arriving": len(arriving),
@@ -795,11 +789,7 @@ def published(vk: dict, market_key: str, caps: dict | None = None,
     return out
 
 
-def _finalize_vivek(results: list[dict]) -> Counter:
-    counts = Counter(r["sector"] for r in results if r["sector"])
-    for r in results:
-        r["sector_count"] = counts.get(r["sector"], 0)
+def _finalize_vivek(results: list[dict]) -> None:
     results.sort(key=lambda r: (_VIVEK_RANK.get(r["grade"], 9), -r["score"], -r["rr"]))
-    return counts
 
 

@@ -692,8 +692,7 @@
   // PULSE fully removed (2026-07-20, hygiene): the UI section went 2026-07-03,
   // the scanner stopped publishing data 2026-07-09, but ~75 lines of render +
   // a 90-second /api/quote polling interval were still shipped and ARMED
-  // whenever old cached data carried a non-empty pulse array. Payloads keep an
-  // empty "pulse" key for one release; nothing reads it here anymore.
+  // whenever old cached data carried a non-empty pulse array.
 
   // Offline visibility (2026-07-20): the service worker serves cached /data
   // when the network is gone — fine for reading, but it must never READ as
@@ -994,6 +993,18 @@
     stale_cache: ["no price", "only a cached price was available, so no fill"],
     no_price: ["no price", "no live price this run"],
     refused_at_fill: ["fill refused", "refused at the fill (chased past TP1, a stop too wide, or the R:R gone)"],
+    level_gate: ["H4 level", "it is reacting at its H4 / daily level, and the bot takes weekly and 3-day levels only"],
+    grade_excluded: ["grade held", "the grade shown is held over from an earlier scan; this one scored it lower than the bot buys"],
+    wide_stop: ["wide stop", "its stop is wider than the bot allows"],
+    stop_too_tight: ["tight stop", "its stop is closer than the bot allows"],
+    low_rr: ["low R:R", "its R:R is under the bot's minimum"],
+    illiquid: ["thin", "its daily trading is under the bot's minimum"],
+    size_vs_adv: ["thin", "a full-size position would be too big a share of its daily trading"],
+    min_price: ["low price", "its price is under the bot's minimum"],
+    stale_data: ["old data", "its prices were too old to trade on"],
+    bad_level_order: ["bad levels", "its entry, stop and targets are out of order"],
+    fund_reit: ["fund", "the bot skips funds and REITs"],
+    shorts_disabled: ["long only", "the bot takes longs only"],
   };
   function notTaken(r) {
     const sym = String((r && r.symbol) || "").toUpperCase();
@@ -1066,7 +1077,7 @@
     if (ci && ci.side === (String(r.dir || "LONG").toUpperCase() === "SHORT" ? "short" : "long"))
       out.push(PM.confluenceChipHTML(ci, "VIVEK").replace(/( · \+[^<]*)<\/span>$/, (_, t) => RB_LONG(t) + "</span>"));
     if (isFundReit(r))
-      out.push(`<span class="rbadge fundwarn" title="REIT / ETF / LIC / managed fund — the bot won't trade these and most CFD brokers (e.g. CMC) don't list them">⚠ FUND / REIT</span>`);
+      out.push(`<span class="rbadge fundwarn" title="Fund, REIT, LIC, preferred share or listed debt, not an ordinary company share. The bot skips funds and REITs by name, so a preferred share or a LIC can still get through. Most CFD brokers (e.g. CMC) don't list them.">⚠ FUND / REIT</span>`);
     const hcb = hiconvBadge(r);
     if (hcb) out.push(hcb);
     if (triggeredRecently(r))
@@ -1412,6 +1423,8 @@
       : "";
     const rrStar = r.target_2r ? "*" : "";
     const rrCls = r.low_rr ? "low" : "";
+    // Rounded DOWN: a 1.49 the grade failed must not print as the 1.5 it needed.
+    const rrTxt = r.rr == null ? "—" : (Math.floor(r.rr * 10) / 10).toFixed(1) + "R" + rrStar;
 
     // Day change (backlog #7): the price block shows today's % beneath the
     // price. Scan-provided fields win when the publisher ships them; until
@@ -1430,7 +1443,7 @@
     const dimmed = state.dimFunds !== false && isFundReit(r);
 
     const chartHref = `chart.html?m=${state.market}&s=${encodeURIComponent(r.symbol)}&mode=${state.mode}`;
-    // v2 #47: FUND/REIT rows dim (default on) — the bot never trades them and
+    // v2 #47: FUND/REIT rows dim (default on) — not ordinary company shares, and
     // they crowd the A+ list. Toggled by the deck's ⊘ products chip; hover/open restores.
     const dimCls = dimmed ? " row-dim" : "";
     // Sector-at-cap rows dim GENTLY (their own class, not the funds toggle —
@@ -1467,7 +1480,7 @@
         <div class="row-kpis">
           <span class="rk-grade">${esc(r.grade)}</span>
           <span class="rk-score">${r.score}<span class="rk-max">/${r.score_max}</span>${heldGrade ? `<span class="rk-held" title="Grade held by hysteresis — this scan earned ${esc(r.grade_raw)}">°</span>` : ""}</span>
-          <span class="rk-rr ${rrCls}">${r.rr == null ? "—" : r.rr.toFixed(1) + "R" + rrStar}</span>
+          <span class="rk-rr ${rrCls}">${rrTxt}</span>
         </div>
         <button class="row-expand" title="Details" aria-label="Toggle details">
           <svg width="18" height="18" aria-hidden="true"><use href="#ic-chevron"/></svg>
@@ -1796,7 +1809,7 @@
       chk(!!r.at_level, "At the level", r.at_level ? "price on the SMA" : "still approaching"),
       chk(reactClean, "Clean reaction", r.reaction === "bounce" ? "bounced" : r.reaction === "reject" ? "rejected" : "no clear turn yet"),
       chk(struct >= 0.5, "Structure", struct >= 0.8 ? "clean" : struct >= 0.5 ? "workable" : "thin"),
-      chk(rrOk, `R:R ≥ ${minRR}`, `${(r.rr || 0).toFixed(1)} to TP2`),
+      chk(rrOk, `R:R ≥ ${minRR}`, `${(r.rr || 0).toFixed(2)} to TP2`),
       chk(nStruct > 0, "Real targets", nStruct > 0 ? `${nStruct}/3 at structure` : "R-multiples only"),
     ].join("");
 
@@ -1813,7 +1826,7 @@
       cell("SL",  "Stop loss",     r.stop,  "sl",    `${sgn(pctFrom(r.stop))} · risk ${cur}${num(r.risk)}`),
       cell("IN",  "Entry",         r.entry, "entry", `${tfTxt} reaction`),
       cell("TP1", "Take profit 1", r.tp1,   "tp",    `${sgn(pctFrom(r.tp1))} · book ${scale[0]}% · SL → BE`),
-      cell("TP2", "Take profit 2", r.tp2,   "tp",    `${sgn(pctFrom(r.tp2))} · book ${scale[1]}% · SL → support`),
+      cell("TP2", "Take profit 2", r.tp2,   "tp",    `${sgn(pctFrom(r.tp2))} · book ${scale[1]}% · SL → TP1`),
       cell("TP3", "Take profit 3", r.tp3,   "tp",    `${sgn(pctFrom(r.tp3))} · book ${scale[2]}%`),
     ];
 
@@ -4061,7 +4074,7 @@
     const cur = state.cur || "$";
     const p = (v) => (v == null || !isFinite(v)) ? "—" : cur + num(v);
     const txt = `${r.symbol} ${r.dir || "LONG"} — entry ${p(r.entry)} · SL ${p(r.stop)} · ` +
-      `TP1 ${p(r.tp1)} / TP2 ${p(r.tp2)} / TP3 ${p(r.tp3)} · R:R ${(r.rr || 0).toFixed(1)} ` +
+      `TP1 ${p(r.tp1)} / TP2 ${p(r.tp2)} / TP3 ${p(r.tp3)} · R:R ${(r.rr || 0).toFixed(2)} ` +
       `(${r.headline_tf || "1D"} plan · ${r.grade || ""} · Vivek 5.0)`;   // no "not advice" tail: owner, 2026-09-28
     const done = (ok) => {
       b.textContent = ok ? "✓ Copied" : "✗ Copy blocked";

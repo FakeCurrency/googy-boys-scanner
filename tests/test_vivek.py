@@ -5,6 +5,9 @@ take/skip rules, sizing (0.25–0.5% risk, ≤5× leverage) and the TP1/TP2/TP3
 scale-out + SL-movement management.
 """
 
+import pathlib
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -85,7 +88,7 @@ def test_vivek_reuses_caller_frames_no_second_download(monkeypatch):
     uni = [{"yf": "BHP.AX", "symbol": "BHP", "name": "BHP Group", "sector": "Materials"}]
     frames = {"BHP.AX": _frame("long_bounce")}
     out = scan.scan_vivek_market("asx", universe=uni, frames=frames,
-                                 pulse_data=[], progress=False)
+                                 progress=False)
     assert out["scanned"] == 1                      # used the provided frame
     assert out["setup_type"] == "vivek"
     assert all(i != "1d" for i in calls), "only non-daily (4H) pulls may be added"
@@ -100,7 +103,7 @@ def test_vivek_payload_carries_freshness_and_schema_stamp():
            {"yf": "CBA.AX", "symbol": "CBA", "name": "Commonwealth Bank", "sector": "Financials"}]
     frames = {"BHP.AX": _frame("long_bounce")}        # only 1 of 2 names "downloaded"
     out = scan.scan_vivek_market("asx", universe=uni, frames=frames,
-                                 pulse_data=[], progress=False)
+                                 progress=False)
     assert out["schema_version"] == config.VIVEK_SCHEMA_VERSION
     assert "code_sha" in out                          # may be "" off a git checkout
     assert out["downloaded"] == 1 and out["universe_size"] == 2
@@ -170,23 +173,28 @@ def test_short_targets_never_go_negative():
 # ── #2 selectivity gate ─────────────────────────────────────────────────────────
 
 def test_gate_keeps_armed_high_rr_setup():
-    grade, notes = vivek.gate_grade("A+", {}, rr=3.0, armed=True)
+    grade, notes = vivek.gate_grade("A+", rr=3.0, armed=True)
     assert grade == "A+" and notes == []
 
 
 def test_gate_demotes_when_not_armed():
-    grade, notes = vivek.gate_grade("A", {}, rr=3.0, armed=False)
+    grade, notes = vivek.gate_grade("A", rr=3.0, armed=False)
     assert grade == "B+" and any("WATCHING" in n for n in notes)
 
 
 def test_gate_demotes_low_rr():
-    grade, notes = vivek.gate_grade("A+", {}, rr=1.0, armed=True)
+    grade, notes = vivek.gate_grade("A+", rr=1.0, armed=True)
     assert grade == "B+" and any("R:R" in n for n in notes)
 
 
+def test_the_low_rr_chip_shows_the_number_that_missed():
+    """1.49 printed as 1.5 reads as meeting the 1.5 it was marked down for."""
+    assert vivek.gate_grade("A+", rr=1.49) == ("B+", ["LOW R:R (1.49)"])
+
+
 def test_gate_leaves_lower_grades_untouched():
-    assert vivek.gate_grade("B+", {}, rr=1.0, armed=False) == ("B+", [])
-    assert vivek.gate_grade("WATCH", {}, rr=0.5, armed=False) == ("WATCH", [])
+    assert vivek.gate_grade("B+", rr=1.0, armed=False) == ("B+", [])
+    assert vivek.gate_grade("WATCH", rr=0.5, armed=False) == ("WATCH", [])
 
 
 # ── grade hysteresis (reduce A+↔A churn from tiny scan-to-scan data wobble) ──────
@@ -297,9 +305,28 @@ def test_build_plans_emits_daily_3day_and_weekly():
         assert p["stop"] < p["entry"] < p["tp1"] < p["tp2"] < p["tp3"]
         assert "armed" in p and "level" in p
     # the 3-Day plan is its OWN timeframe (coarser than daily, finer than weekly).
-    assert plans["1W"]["bars"] < plans["3D"]["bars"] < plans["1D"]["bars"]
+    assert plans["1W"]["sma_window"] < plans["3D"]["sma_window"] < plans["1D"]["sma_window"]
     markers = vivek.build_markers(plans)
     assert set(markers) == set(plans)                      # one marker list per plan TF
+
+
+def test_a_plan_and_its_detail_carry_what_is_read_and_no_dead_weight():
+    """Both are published for every setup, in a file each scan commits. A quarter
+    of it was fields nothing read (2026-12-21)."""
+    def reads(page, fn, var):
+        src = (pathlib.Path(__file__).resolve().parents[1] / "public" / "js" / page).read_text(encoding="utf-8")
+        body = re.search(rf"  function {fn}\(.*?\n  }}\n", src, re.S).group(0)
+        return set(re.findall(rf"\b{var}\.(\w+)", body))
+
+    df = _frame("long_bounce")
+    sig = vivek.evaluate(df)
+    plan = vivek.build_plans(df, sig)["1D"]
+    # In Python: the summary's plan (direction), the markers and the bot's book
+    # row (reaction_bar, trigger_bar), the deck row's short-history note.
+    in_python = {"direction", "reaction_bar", "trigger_bar", "sma_window", "sma_proxy"}
+    assert set(plan) == reads("chart.js", "normalizePlan", "p") | in_python
+    assert set(vivek.build_detail(sig, plan)) == (
+        reads("app.js", "detailHtmlVivek", "d") | {"setup_type"})
 
 
 def test_3day_bins_are_epoch_anchored():
@@ -323,8 +350,37 @@ def test_entry_types_classify_each_interaction():
 
 def test_entry_types_always_returns_at_least_one():
     assert vivek.entry_types({"reaction": "fade", "at_level": False, "structure": 0.1}) == ["retest"]
-    # every code maps to a human label
-    assert set(vivek.ENTRY_TYPES) <= set(vivek.ENTRY_TYPE_LABELS)
+
+
+# ── the explanation in the expanded row ─────────────────────────────────────────
+
+def _story(entry, stop, tp1, tp2, tp3, **sig):
+    sig = {"direction": "long", "reaction": "bounce", "level_tf": "weekly", "level": entry,
+           "dist_pct": 0.5, "confluence": False, "structure": 0.8, **sig}
+    lv = {"entry": entry, "stop": stop, "tp1": tp1, "tp2": tp2, "tp3": tp3,
+          "scale": config.VIVEK_TP_SCALE_LONG, "structural_tps": 3,
+          "rr": round(abs(tp2 - entry) / abs(entry - stop), 2)}
+    return vivek.narrative("X", sig, lv)
+
+
+def test_the_explanation_moves_the_stop_where_the_engine_moves_it():
+    pos = _pos()
+    vivek_bot.manage_position(pos, price=112.5)               # as the journal calls it
+    assert pos["tp2_hit"] is True and pos["stop"] == pos["tp1"]
+    for direction in ("long", "short"):
+        text = _story(100.0, 96.0, 106.0, 112.0, 120.0, direction=direction)
+        assert "break-even at TP1, then to TP1 at TP2." in text
+        assert "support" not in text.split("Scale")[1]
+
+
+def test_the_explanation_prints_each_price_at_its_own_size():
+    """Four decimals on everything read $0.0000 for a sub-cent coin and
+    $381.2000 for a stock."""
+    text = _story(381.2, 360.1234, 402.0, 423.3, 440.0)
+    assert "enter $381.20, stop $360.12 " in text and "TP2 $423.30 /" in text
+    text = _story(3.45e-06, 3.2e-06, 3.7e-06, 3.95e-06, 4.2e-06)
+    assert "$0.0000 " not in text and "$0.0000," not in text
+    assert "enter $0.00000345" in text and "stop $0.00000320" in text
 
 
 # ── bot: take / skip (A+ only, plan-based, entry-type labelled) ─────────────────

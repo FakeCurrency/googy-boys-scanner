@@ -32,7 +32,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
-import os
 import pathlib
 from zoneinfo import ZoneInfo
 
@@ -46,7 +45,6 @@ HISTORY_CAP = 800
 
 MARKETS = ("asx", "nasdaq", "crypto")
 PM_ACTIVE = {"SWEPT", "DISPLACED", "RUNNING"}
-SITE = config.SITE_URL                 # one copy of the address (REFINE200 #129)
 
 
 def _read(path: pathlib.Path):
@@ -222,7 +220,7 @@ def main(argv=None) -> int:
     # triples only). The site still shows every 2-lens alignment visually —
     # state tracks them all (signed, see build_state), so a 2->3 upgrade
     # always earns a ping.
-    min_lenses = getattr(config, "CONF_ALERT_MIN_LENSES", 2)
+    min_lenses = config.CONF_ALERT_MIN_LENSES
     # THE WATCHLIST BYPASS IS GONE (2026-09-21). Starred names and open manual
     # positions used to ping at 2 lenses even while the channel was
     # triples-only, read from the synced journal via GBS_SYNC_CODE. Both the
@@ -248,9 +246,12 @@ def main(argv=None) -> int:
         print(f"confluence: push-worthy (undelivered) {a['market']}:"
               f"{a['ticker']} {a['side'].upper()} {a['count']}-lens - "
               f"{' + '.join(a['labels'])}")
-    if args.dry_run and to_post:
+    if args.dry_run:
         return 0
-    _save_state_if_changed(state, build_state(alignments, state, set()))
+    # A one-market run keeps the other markets' keys: dropped, the next full run
+    # would log every one of their alignments again as new.
+    kept = {k: v for k, v in state.items() if k.split(":", 1)[0] not in markets}
+    _save_state_if_changed(state, {**kept, **build_state(alignments, state, set())})
     return 0
 
 

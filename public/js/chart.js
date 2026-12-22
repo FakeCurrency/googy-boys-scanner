@@ -1206,7 +1206,8 @@
       entry: m.entry, stop: m.stop, target: m.tp2,            // headline target = TP2
       tp1: m.tp1, tp2: m.tp2, tp3: m.tp3, scale: m.scale, risk: m.risk,
       level: m.level, level_tf: m.level_tf, confluence: m.confluence,
-      analysis: m.analysis || "200 SMA reaction setup (5.0 style).",
+      analysis: m.analysis ||
+        "200 SMA reaction setup (5.0 style). Move SL to break-even at TP1, then to TP1 at TP2.",
       default_tf: "1D", level_lines: [], timeframes: {}, _fallback: true, _vivek: true,
     };
     // No `level_lines` here: a VIVEK chart draws its ladder PER TIMEFRAME
@@ -2097,8 +2098,8 @@
     return convictionCells(d).length > 0;
   }
 
-  // REIT / ETF / LIC / managed fund / preferred line — the bot won't trade
-  // these and most CFD brokers (e.g. CMC) don't list them. ONE rule for the
+  // REIT / ETF / LIC / managed fund / preferred line — the bot skips funds and
+  // REITs by name; most CFD brokers (e.g. CMC) list none. ONE rule for the
   // site: PM.isFundReit (phasemap-shared.js, loaded on chart.html before this
   // file). The scanner's published `is_product` wins in EITHER direction, and
   // only a record without it (PhaseMap, a held position, an old payload) falls
@@ -2302,8 +2303,7 @@
       ? `${tfName} view: its candles/SMAs are real ${tfName}, but the trade levels shown are the Daily plan (no separate ${tfKey} plan). `
       : "";
     $("#cf-analysis").textContent =
-      (d.analysis ? d.analysis + "  " : "") + refTxt + trigTxt +
-      "SL management: at TP1 → break-even · at TP2 → below new support · SL never moves against the trade.";
+      (d.analysis ? d.analysis + "  " : "") + refTxt + trigTxt;
     if (d.low_rr) $("#cf-lowrr").innerHTML = `<span class="chip warn">LOW R:R (${d.rr_text})</span>`;
     // Cross-check note: our prices/SMAs are dividend-adjusted; tell the user how
     // to make TradingView match (else dividend-payers read a few % off).
@@ -2665,8 +2665,8 @@
     } else if (realArmed.length === 1) {
       const a = realArmed[0];
       cls = a.rr >= TFS_MIN_RR ? "armed" : "weak";
-      read = `Armed on ${TF_LABEL[a.k]} · ${a.trig || "trigger"} · R:R ${a.rr.toFixed(1)}`;
-      short = `${TF_LABEL[a.k]} armed · R:R ${a.rr.toFixed(1)}`;
+      read = `Armed on ${TF_LABEL[a.k]} · ${a.trig || "trigger"} · R:R ${a.rr.toFixed(2)}`;
+      short = `${TF_LABEL[a.k]} armed · R:R ${a.rr.toFixed(2)}`;
       // An armed TF with another TF also hugging the line = stacking confluence.
       if (realNear.length) {
         read += ` · ${TF_LABEL[realNear[0].k]} approaching (${fmtPct(realNear[0].nearPct)})`;
@@ -2701,7 +2701,7 @@
     // UI100 review (2026-10-20): the trigger word is a span of its own, which
     // a phone hides (chart.css), so 4H + D + 3D + W + ✏ hold ONE line at 360px
     // ("3D 3.0R"); the whole read -- "3D 200-SMA plan · ARMED · retest · R:R
-    // 3.0" -- is on the title. A timeframe that BORROWS the Daily plan
+    // 3.00" -- is on the title. A timeframe that BORROWS the Daily plan
     // (`approx`) gets no state and no sub-label: the Daily plan's green
     // "ret 3.0R" on a 4H button read as a 4H setup of its own (the old strip
     // dimmed that chip as `.ref`). Its title says it is a reference view.
@@ -2715,11 +2715,12 @@
       }
       const near = isNear(i);
       const state = i.armed ? (i.rr >= TFS_MIN_RR ? "armed" : "weak") : (near ? "near" : "watch");
+      // One decimal, rounded DOWN: a 1.49 must not print as the 1.5 minimum.
       const sub = i.armed
-        ? `<span class="tf-trig">${esc((i.trig || "arm").slice(0, 3))} </span>${i.rr.toFixed(1)}R`
+        ? `<span class="tf-trig">${esc((i.trig || "arm").slice(0, 3))} </span>${(Math.floor(i.rr * 10) / 10).toFixed(1)}R`
         : (i.nearPct != null ? esc(fmtPct(i.nearPct)) : "");
       const title = `${TF_LABEL[i.k]} 200-SMA plan` +
-        (i.armed ? ` · ARMED · ${i.trig || "trigger"} · R:R ${i.rr.toFixed(1)}`
+        (i.armed ? ` · ARMED · ${i.trig || "trigger"} · R:R ${i.rr.toFixed(2)}`
                  : (near ? " · approaching" : " · watching")) +
         (i.nearPct != null ? ` · ${fmtPct(i.nearPct)} from the line` : "");
       btn.classList.add("s-" + state);
@@ -3931,7 +3932,7 @@
       const tag = [`${d._activeTf || curTF} ${d._momentum ? "Auto plan" : "plan"}`, d.grade, "Vivek 5.0"]
         .filter(Boolean).join(" · ");
       const txt = `${SYM} ${(lv.dir || d.dir || "LONG").toUpperCase()} — entry ${f(lv.entry)} · SL ${f(lv.stop)} · ` +
-        `TP1 ${f(lv.tp1)} / TP2 ${f(lv.tp2)} / TP3 ${f(lv.tp3)} · R:R ${(+lv.rr || 0).toFixed(1)} (${tag})`;
+        `TP1 ${f(lv.tp1)} / TP2 ${f(lv.tp2)} / TP3 ${f(lv.tp3)} · R:R ${(+lv.rr || 0).toFixed(2)} (${tag})`;
       try { await navigator.clipboard.writeText(txt); planBtn.textContent = "✓ Copied"; }
       catch (_) { planBtn.textContent = "✗ Blocked"; }
       setTimeout(() => { planBtn.textContent = "⧉ Plan"; }, 1600);

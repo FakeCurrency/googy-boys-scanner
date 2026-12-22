@@ -461,7 +461,7 @@
     //
     // It cannot be corrected here at any sensible price. The fund test is a
     // NAME regex (PM.isFundReit / FUND_KW_RE), <m>_prices.json ships no `name`
-    // at all — only grade, grade_raw, dir, headline_tf — and the file that does
+    // at all — only grade, grade_raw and dir — and the file that does
     // is 448 KB, which is not a badge's budget. The remaining options were a
     // THIRD copy of the keyword list in a file loaded on every page (a
     // mirror-drift hazard) or leaving it

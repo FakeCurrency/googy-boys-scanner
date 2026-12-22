@@ -876,7 +876,43 @@ test("#80 one setup line: the MTF read and Claude's position, no boxed banners",
   assert.equal(btns["1W"].html, '<span class="tf-sub"><span class="tf-trig">rec </span>3.0R</span>',
     "the chip's state rides on its button");
   assert.equal(btns["1D"].html, '<span class="tf-sub">0.6%</span>');
-  assert.match(btns["3D"].title, /3D 200-SMA plan · ARMED · retest · R:R 3\.0 · /, "the whole read is on the title");
+  assert.match(btns["3D"].title, /3D 200-SMA plan · ARMED · retest · R:R 3\.00 · /, "the whole read is on the title");
+});
+
+test("an R:R just under the 1.5 minimum never prints as 1.5 (2026-12)", () => {
+  // ASX AAC at 1.49 read "armed · R:R 1.5" in the weak colour.
+  const btn = { cls: [], title: "", html: "", classList: { add: (c) => btn.cls.push(c) },
+    insertAdjacentHTML: (_, h) => { btn.html += h; } };
+  const parts = [];
+  new Function("setLinePart", "onRenderTeardown",
+    `${constSrc("TF_LABEL")} ${constSrc("esc")} ${constSrc("TFS_MIN_RR")} ${constSrc("TFS_NEAR_PCT")}
+     ${fnSrc("renderTFSetups")} return renderTFSetups;`)((...a) => parts.push(a), () => {})(
+    { "1D": { levels: { armed: true, entry_trigger: "retest", rr: 1.49, level: 1.9 }, candles: [{ close: 2 }] } },
+    { querySelector: () => btn });
+  const line = parts.find((p) => p[0] === "csl-mtf");
+  assert.equal(line[1], "s-weak");
+  assert.match(line[2], /Armed on D · retest · R:R 1\.49</);
+  assert.match(line[2], /D armed · R:R 1\.49</, "the phone's short form");
+  assert.match(btn.html, /1\.4R<\/span>$/, "one decimal on the button, rounded down");
+  assert.match(btn.title, /R:R 1\.49 · /);
+  assert.match(CODE, /R:R \$\{\(\+lv\.rr \|\| 0\)\.toFixed\(2\)\}/, "the copied plan carries both decimals");
+});
+
+test("the footer states the stop rule once, as the engine runs it (2026-12)", () => {
+  // The stop goes to TP1 at TP2 (vivek_run manages every row that way). The
+  // footer said "below new support", after the scan's own sentence had
+  // already stated the rule.
+  const els = {};
+  const $ = (sel) => els[sel] || (els[sel] = { classList: { add() {} } });
+  const footer = new Function("$", "fmt", "smaTfCode",
+    `${fnSrc("renderVivekFooter")} return renderVivekFooter;`)($, String, () => "D");
+  footer({ grade: "A+", score: 8, score_max: 8, analysis: "BHP: move SL to break-even at TP1, then to TP1 at TP2." },
+    { level: 1, entry: 1, stop: 0.9, tp1: 1.1, tp2: 1.2, tp3: 1.3, rr: 2, armed: true, entry_trigger: "reclaim" }, "1D");
+  const txt = els["#cf-analysis"].textContent;
+  assert.equal(txt.match(/break-even/g).length, 1, txt);
+  assert.ok(!/support/.test(txt), txt);
+  assert.match(fnSrc("vivekFallback"), /Move SL to break-even at TP1, then to TP1 at TP2\./,
+    "a row that carries no sentence still gets the rule");
 });
 
 test("#82 phones: PhaseMap zones keep their shading but lose their axis tags; held lines go bare", () => {

@@ -67,6 +67,26 @@ def test_preferred_lines_are_products_including_depositary_preferreds():
         assert _product_tag(_row(name)), name
 
 
+def test_preferred_lines_worded_another_way_and_equity_units_are_products():
+    """2026-12: "Preferred" was only read before STOCK or SHARES, so these
+    NASDAQ lines sat on the deck and in the digest as ordinary companies."""
+    for name in (
+        "CHS Inc - Preferred Class B Series 2 Reset Rate",
+        "Brookfield Property Partners L.P. - 6.25% Class A Cumulative "
+        "Redeemable Preferred Units, Series 1",
+        "Arch Capital Group Ltd. - Depositary Shares, each Representing a "
+        "1/1,000th Interest in a 4.550% Non-Cumulative Preferred Share, Series G",
+        "Liberty Latin America Ltd. - 9.0% Fixed Rate Cumulative Perpetual "
+        "Redeemable Series A Preference Shares",
+        "VSE Corporation - Tangible Equity Units",
+        "BrightSpring Health Services, Inc. - Tangible Equity Unit",
+    ):
+        assert _product_tag(_row(name)), name
+    # a bank whose name starts with the word, and a bare depositary wrapper
+    for name in ("Preferred Bank - Common Stock", "WaFd, Inc. - Depositary Shares"):
+        assert not _product_tag(_row(name)), name
+
+
 def test_the_fund_classes_still_come_through_word_bounded():
     assert _product_tag(_row("BetaShares Australia 200 ETF", "Not Applic"))
     assert _product_tag(_row("Charter Hall Retail REIT", "Real Estate"))

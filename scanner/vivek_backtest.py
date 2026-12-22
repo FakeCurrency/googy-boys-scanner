@@ -247,7 +247,7 @@ def _build_row(sig: dict, df_slice: pd.DataFrame, symbol: str, name: str, sector
     if not hp or float(hp.get("rr") or 0) <= 0:
         return None, None, None
     gate_rr = float(hp.get("rr") or 0)
-    grade, _notes = vivek.gate_grade(grade, sig, gate_rr, armed)
+    grade, _notes = vivek.gate_grade(grade, gate_rr, armed)
     if grade is None:
         return None, None, None
     entry_types = ([gate_plan["entry_trigger"]] if armed and gate_plan.get("entry_trigger")

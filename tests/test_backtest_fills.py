@@ -181,7 +181,7 @@ def test_the_mask_reads_the_engines_own_levels(freq, n):
     s3 = bt._htf_sma_each_bar(df["Close"], "72h", config.VIVEK_SMA, config.VIVEK_SMA, origin="epoch")
     seen_w = seen_3 = 0
     for j in range(config.VIVEK_MIN_HISTORY, n, 23):
-        want_w, _ = vivek._weekly_sma200(df.iloc[:j + 1])
+        want_w = vivek._weekly_sma200(df.iloc[:j + 1])
         d3 = vivek._resample_3day_ohlc(df.iloc[:j + 1])
         want_3 = float(sma(d3["Close"], config.VIVEK_SMA).iloc[-1]) if len(d3) >= config.VIVEK_SMA else None
         for want, got in ((want_w, w[j]), (want_3, s3[j])):
@@ -217,7 +217,7 @@ def test_a_bar_near_the_proxied_weekly_level_is_a_candidate():
     mask = bt._candidate_mask(df)
     hits = 0
     for j in range(config.VIVEK_MIN_HISTORY, len(df)):
-        lvl, _ = vivek._weekly_sma200(df.iloc[:j + 1])
+        lvl = vivek._weekly_sma200(df.iloc[:j + 1])
         px = float(df["Close"].iloc[j])
         if lvl and abs(px - lvl) / px <= config.VIVEK_NEAR_TOL:
             hits += 1

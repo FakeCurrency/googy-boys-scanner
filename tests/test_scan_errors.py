@@ -350,9 +350,9 @@ def test_run_main_exits_non_zero_when_a_market_throws():
 
 def test_the_exit_is_the_last_thing_main_does():
     """Placement is the whole design. Raising at the throw site would skip the
-    sectors / breadth / HORIZON / REGIME / FX / bot_rules publishes that follow
-    the loop, so ONE market's bad frame would stop the OTHER markets' surfaces
-    from updating — a fix that costs more than the defect."""
+    sectors / FX / bot_rules publishes that follow the loop, so ONE market's
+    bad frame would stop the OTHER markets' surfaces from updating — a fix
+    that costs more than the defect."""
     main = _fn("scanner/run.py", "main")
     raises = [n for n in ast.walk(main)
               if isinstance(n, ast.Raise) and "SystemExit" in ast.dump(n)]
