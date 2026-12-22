@@ -188,6 +188,27 @@
   let VIVEK_CRYPTO_SRC = "yahoo";
   const cryptoSrcFor = (row) =>
     /^binance/.test(String((row && row.data_source) || "")) ? "binance" : "yahoo";
+  // WHEN THE CHART'S SERIES IS NOT THE SCAN'S (finding #62). The limit above
+  // is deliberate, but it was silent. A coin the scan read on Bybit or
+  // Coinbase is drawn from Yahoo; so is a Binance coin when this browser
+  // cannot reach Binance (the proxy answers with Yahoo's series), when it is
+  // drawn from PhaseMap's saved candles, and when it is opened from the
+  // journal (that route draws Yahoo). Close, but not the same prints, so the
+  // scan's levels can sit slightly off the bars. One muted header line says
+  // so: "scan read: Coinbase; chart: Yahoo". Nothing when the two agree, or
+  // when either side is unknown (an older row carries no data_source).
+  // "cache" is the scan's own word for a coin its fetch missed this run and
+  // its last-good saved frame covered (run.tag_sources).
+  const VENUE_LABEL = { binance: "Binance", yahoo: "Yahoo", bybit: "Bybit", coinbase: "Coinbase",
+                        eodhd: "EODHD", cache: "saved bars" };
+  // "binance_vision" and "binance" are one venue; so are "yahoo-deep" and "yahoo".
+  const venueFamily = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9].*$/, "");
+  function venueNoteText(scanVenue, chartSource) {
+    const a = venueFamily(scanVenue), b = venueFamily(chartSource);
+    if (!a || !b || a === b) return "";
+    const nm = (f) => VENUE_LABEL[f] || f;
+    return `scan read: ${nm(a)}; chart: ${nm(b)}`;
+  }
 
   const GRADE_VAR = { "A+": "var(--grade-aplus)", "A": "var(--grade-a)", "B+": "var(--grade-b)", "B": "var(--grade-b)", "WATCH": "var(--grade-c)", "C": "var(--grade-c)" };
   const TF_LABEL = { "1H": "1H", "4H": "4H", "1D": "D", "3D": "3D", "1W": "W", "1M": "M", "3M": "3M" };
@@ -212,6 +233,23 @@
   // footer that named the right timeframe.
   const SMA_TF_CODE = { "1W": "W", "3D": "3D", "4H": "4H", "1D": "D" };
   const smaTfCode = (key, isRef) => (isRef ? "D·ref" : (SMA_TF_CODE[key] || "D"));
+  // THE LEVEL'S OWN NAME (finding #55, 2026-12-22). The engine measures a plan
+  // against the SMA of min(200, the bars it has) (vivek.build_tf_plan), so a
+  // young listing's Weekly "200 SMA" is the average of the 54-107 weekly bars
+  // it has traded. The chart called that level the 200 SMA and drew no line
+  // under it (the SMA 200 line needs 200 bars). The plan says so itself:
+  // `sma_proxy`, with the window it used in `sma_window`. ONE rule for every
+  // place that names the level -- the on-chart line, the footer metric, the
+  // reaction marker, the legend key, the timeframe buttons, the write-up and
+  // the note under the footer. A plan without the two fields (an older
+  // payload) is the 200 SMA, as before. The engine's verdict is read, never
+  // re-derived here against a second copy of the 200.
+  const smaProxyWin = (lv) => (lv && lv.sma_proxy === true && lv.sma_window > 0 ? +lv.sma_window : 0);
+  const smaLevelName = (lv) => (smaProxyWin(lv) ? `SMA ${smaProxyWin(lv)}` : "200 SMA");
+  // The first bar the engine builds a plan on, so the first bar a proxy level
+  // could have existed at (barsToVivekTF's proxy line starts there).
+  // PARITY: scanner/config.py VIVEK_MIN_TF_BARS (test/chart_honesty.test.js).
+  const VIVEK_MIN_TF_BARS = 30;
   const TF_ORDER = ["1H", "4H", "1D", "3D", "1W", "1M", "3M"];
 
   // ── per-render teardown (TOP100 #80/#81) ──────────────────────────────────
@@ -641,7 +679,10 @@
                         // `undefined` = this response did not say; null = no
                         // recent dividend.
                         yf: yfTicker,
-                        recent_div: Object.prototype.hasOwnProperty.call(j, "recent_div") ? j.recent_div : undefined };
+                        recent_div: Object.prototype.hasOwnProperty.call(j, "recent_div") ? j.recent_div : undefined,
+                        // When these bars were read (the reply is edge-cached
+                        // for 20s at most): the "bars as of" stamp, #61.
+                        at: Date.now() };
         }
         const bars = (j && j.ok && Array.isArray(j.candles)) ? j.candles : [];
         const sess = DAILY_UP_INTERVAL.test(interval) ? tickerSession(yfTicker) : null;
@@ -906,6 +947,9 @@
       swingHigh: p.swing_high ?? null, swingLow: p.swing_low ?? null,
       structural_tps: p.structural_tps ?? 0,
       armed: !!p.armed, entry_trigger: p.entry_trigger || null,
+      // What the level was measured on (finding #55): the SMA window the
+      // engine used, and its own verdict that it is under 200 (smaLevelName).
+      sma_window: p.sma_window ?? null, sma_proxy: p.sma_proxy === true,
     };
   }
 
@@ -938,7 +982,9 @@
 
   // Turn the Python marker list into chart markers (≤2: the 200 SMA reaction and
   // the entry trigger). Deliberately minimal — no swing-pivot thicket.
-  function adaptMarkers(pyMarkers, bars, direction) {
+  // `levelName`: what the reaction dot is called -- the plan's own level name
+  // (smaLevelName: "SMA 86" on a short-history proxy), "200 SMA" when omitted.
+  function adaptMarkers(pyMarkers, bars, direction, levelName) {
     const isLong = direction !== "short";
     const out = [];
     for (const mk of (pyMarkers || [])) {
@@ -946,7 +992,7 @@
       if (!b) continue;
       if (mk.kind === "reaction") {
         out.push({ time: b.time, position: isLong ? "belowBar" : "aboveBar",
-                   color: C("sma200"), shape: "circle", text: "200 SMA" });
+                   color: C("sma200"), shape: "circle", text: levelName || "200 SMA" });
       } else if (mk.kind === "trigger") {
         out.push({ time: b.time, position: isLong ? "belowBar" : "aboveBar",
                    color: isLong ? C("bullInk") : C("bearInk"),
@@ -960,7 +1006,9 @@
   // Build a VIVEK timeframe DISPLAY block: candles + volume + the moving averages
   // the chart draws (10/20/43/200). Display only — the trade plan/levels/markers
   // come from Python, not from here.
-  function barsToVivekTF(bars) {
+  // `proxyWin` (optional): the plan on this timeframe was measured on fewer
+  // than 200 bars, and this is the window it used -- see PROXY LEVEL LINE below.
+  function barsToVivekTF(bars, proxyWin) {
     const candles = bars.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }));
     const cl = bars.map((b) => b.close);
     const vols = bars.map((b) => b.volume || 0);
@@ -987,6 +1035,31 @@
     if (bars.length >= 20)  lines.push(mkSma(20,  "SMA 20",  "sma20"));   // yellow
     if (bars.length >= 43)  lines.push(mkSma(43,  "SMA 43",  "sma43"));   // purple (trend structure)
     if (bars.length >= 200) lines.push(mkSma(200, "SMA 200", "sma200"));  // amber — the level
+    // PROXY LEVEL LINE (finding #55). A plan measured on fewer than 200 bars
+    // keys off the average of the bars the scan HAD (window = min(200, bars)),
+    // and with under 200 bars there is no SMA 200 to draw under its dotted
+    // level. This is that average, bar by bar: the mean of the last
+    // min(window, bars so far) closes, from the first bar the engine would
+    // build a plan on. Where the chart holds the bars the scan did, its last
+    // point IS the plan's level. Named by the window it ends on, flagged
+    // `proxy` (drawn dashed, in the level's colour; the legend says what it is).
+    if (proxyWin > 0) {
+      const data = [];
+      // Each point sums its own window (no running total): the series is
+      // short by nature, and one unpriced bar then costs only the windows
+      // that hold it, not every bar after it.
+      for (let i = VIVEK_MIN_TF_BARS - 1; i < bars.length; i++) {
+        const n = Math.min(proxyWin, i + 1);
+        let sum = 0;
+        for (let j = i - n + 1; j <= i; j++) sum += cl[j];
+        if (isFinite(sum)) data.push({ time: bars[i].time, value: sum / n });
+      }
+      // one point is not a line (lightweight-charts draws nothing for it)
+      if (data.length >= 2) {
+        lines.push(Object.assign({ name: `SMA ${Math.min(proxyWin, bars.length)} (proxy)`, proxy: true },
+          tc("sma200"), { data }));
+      }
+    }
     return { candles, volume, lines };
   }
 
@@ -1208,6 +1281,10 @@
       level: m.level, level_tf: m.level_tf, confluence: m.confluence,
       analysis: m.analysis ||
         "200 SMA reaction setup (5.0 style). Move SL to break-even at TP1, then to TP1 at TP2.",
+      // Whose plan the engine's paragraph describes (scan.py: the timeframe
+      // the trigger armed on, else 1D). The chart opens on Daily, so the
+      // write-up has to know when the two differ -- see vivekWriteup.
+      headline_tf: m.headline_tf || null, analysis_scan: !!m.analysis,
       default_tf: "1D", level_lines: [], timeframes: {}, _fallback: true, _vivek: true,
     };
     // No `level_lines` here: a VIVEK chart draws its ladder PER TIMEFRAME
@@ -1242,9 +1319,13 @@
     // approx=true → this TF has no Python plan of its own; it borrows the Daily
     // plan as reference (flagged on the TF block) and shows no mismatched markers.
     const makeTF = (bars, tfKey, planRaw, approx) => {
-      const tf = barsToVivekTF(bars);                 // candles + volume + SMAs (display)
-      tf.levels = normalizePlan(planRaw);             // the plan (from Python)
-      tf.markers = approx ? [] : adaptMarkers(pyMarkers[tfKey], bars, direction);
+      const lv = normalizePlan(planRaw);              // the plan (from Python)
+      // candles + volume + SMAs (display). A timeframe whose OWN plan was
+      // measured on a short history also draws that plan's average (#55); a
+      // borrowed Daily plan's window says nothing about these bars.
+      const tf = barsToVivekTF(bars, approx ? 0 : smaProxyWin(lv));
+      tf.levels = lv;
+      tf.markers = approx ? [] : adaptMarkers(pyMarkers[tfKey], bars, direction, smaLevelName(lv));
       tf.approx = !!approx;                           // true when this TF borrows the Daily plan
       return tf;
     };
@@ -1295,6 +1376,9 @@
                      `(daily=${daily.length}, intraday=${(intraday || []).length}); ` +
                      `plans=[${Object.keys(plans).join(", ")}]`);
         renderPartialHistory(); renderDataHonesty();
+        // #62: the scan's venue against the series each timeframe came from
+        d._venues = { scan: isCrypto ? m.data_source : "", daily: DATA_META && DATA_META.source,
+                      hourly: intraday && intraday.venue };
         render(d);
       });
     }).catch((e) => fail(chartFailMsg(e, SYM)));
@@ -1314,6 +1398,14 @@
   const BINANCE_DIRECT_PAGES = 4;               // the proxy's own bound: 4 x 1000 bars
   const binanceUsdtPair = (sym) =>
     String(sym || "").toUpperCase().replace(/-USDT?$/, "").replace(/USDT$/, "") + "USDT";
+  // Resolves { bars, partial, missing } (finding #59). `partial`: a LATER page
+  // failed after earlier ones had arrived, so the series is real but starts
+  // later than asked -- one page is 1,000 daily bars, about 143 weeks, under
+  // the 200 the weekly SMA 200 needs. It used to come back as a plain array
+  // and the chart drew it with no note; the proxy path has flagged the same
+  // case since 2 Dec. `missing` = the pages still owed when it stopped (an
+  // upper bound: the listing date may have come first). A short FIRST page or
+  // an empty later one is the listing date -- complete, not partial.
   function binanceDirectBars(sym, interval, want) {
     const pair = binanceUsdtPair(sym);
     const iv = interval === "1h" || interval === "60m" ? "1h" : "1d";
@@ -1329,23 +1421,28 @@
         .map((k) => ({ time: Math.floor(k[0] / 1000), open: +k[1], high: +k[2],
                        low: +k[3], close: +k[4], volume: +k[7] || 0 }));
     };
+    const done = (got, partial) => ({ bars: toBars(got), partial,
+      missing: partial ? Math.max(1, Math.ceil((cap - got.length) / 1000)) : 0 });
     const fromHost = (i) => {
-      if (i >= BINANCE_DIRECT_HOSTS.length) return Promise.resolve([]);
+      if (i >= BINANCE_DIRECT_HOSTS.length) return Promise.resolve({ bars: [], partial: false, missing: 0 });
       const got = [];
       const page = (endTime, n, left) =>
         fetch(`${BINANCE_DIRECT_HOSTS[i]}/api/v3/klines?symbol=${pair}&interval=${iv}&limit=${n}` +
               (endTime == null ? "" : `&endTime=${endTime}`), { cache: "no-store" })
           .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
           .then((rows) => {
-            if (!Array.isArray(rows) || !rows.length) return;
+            // An answer that is not a kline list is a failed page, not the
+            // listing date (an EMPTY list is: nothing older exists).
+            if (!Array.isArray(rows)) throw new Error("not klines");
+            if (!rows.length) return;
             got.unshift(...rows);
             if (rows.length < n || got.length >= cap || left <= 1) return;   // listing date / enough
             return page(rows[0][0] - 1, Math.min(1000, cap - got.length), left - 1);
           });
       return page(null, Math.min(1000, cap), BINANCE_DIRECT_PAGES)
-        .then(() => (got.length ? toBars(got) : fromHost(i + 1)))
-        // a later page failing keeps the pages already fetched
-        .catch(() => (got.length ? toBars(got) : fromHost(i + 1)));
+        .then(() => (got.length ? done(got, false) : fromHost(i + 1)))
+        // a later page failing keeps the pages already fetched -- and says so
+        .catch(() => (got.length ? done(got, true) : fromHost(i + 1)));
     };
     return fromHost(0);
   }
@@ -1380,8 +1477,43 @@
     const r = last / ref;
     return r >= 1 / (1 + CRYPTO_IDENTITY_TOL) && r <= 1 + CRYPTO_IDENTITY_TOL;
   }
-  const venueRefused = (got) => Object.assign(new Error("venue refused"),
-    { venueRefused: true, got, ref: VIVEK_CRYPTO_REF, venue: VIVEK_CRYPTO_SRC });
+  // THE SAME BAND ON THE BROWSER-DIRECT BARS (finding #59), asked of the right
+  // thing. On that path the pair is the scan's own (<SYM>USDT, exactly as
+  // scanner/exchange_data.py builds it) and the row's price is a close that
+  // very series printed. So the LAST close leaving the band there cannot mean
+  // a stranger: it means the coin has moved since the scan read it, and that
+  // chart must still draw (an Ignition name up 60% on the day is the chart
+  // most worth opening). What a stranger cannot have done is TRADE at the
+  // scan's price. The check: the scan's price sits inside the band around the
+  // range the series printed over the last CRYPTO_REF_LOOKBACK_DAYS -- which
+  // contains the last close, so every series the plain check accepts passes.
+  // Fails only for another instrument, or a row over a week stale on a coin
+  // that has since left its whole week's range by more than the band.
+  const CRYPTO_REF_LOOKBACK_DAYS = 7;
+  function cryptoSeriesIdentityOk(bars, ref) {
+    if (!(ref > 0)) return true;                 // nothing to check against
+    if (!bars || !bars.length) return false;
+    const from = bars[bars.length - 1].time - CRYPTO_REF_LOOKBACK_DAYS * 86400;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = bars.length - 1; i >= 0 && bars[i].time >= from; i--) {
+      const b = bars[i];
+      for (const v of [+b.low, +b.high, +b.close]) {
+        // A missing field is skipped. NaN-safe, and a feed's 0 for "no
+        // print" must not count: a 0 low would open the band to any price.
+        if (!(v > 0)) continue;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    }
+    if (!(hi > 0)) return false;                 // nothing priced in the window
+    return ref >= lo / (1 + CRYPTO_IDENTITY_TOL) && ref <= hi * (1 + CRYPTO_IDENTITY_TOL);
+  }
+  // `days` comes only from the browser-direct check above (how far back it
+  // looked): the words differ there, because the browser DID reach Binance
+  // (chartFailMsg). Handed in rather than read here, so this one constant
+  // still stands alone where it is sliced out by name.
+  const venueRefused = (got, days) => Object.assign(new Error("venue refused"),
+    { venueRefused: true, got, ref: VIVEK_CRYPTO_REF, venue: VIVEK_CRYPTO_SRC, direct: days > 0, days: days || 0 });
 
   // VIVEK crypto history from the venue the SCAN read (VIVEK_CRYPTO_SRC, set
   // from the row's data_source) — Binance when the scan confirmed the pair,
@@ -1399,18 +1531,35 @@
         if (capture && j && j.ok) {
           DATA_META = { bars: j.bars || 0, flat: j.flat || 0,
                         basis: j.basis || null, degraded: !!j.degraded,
-                        partial: !!j.partial, missing_windows: +j.missing_windows || 0 };
+                        partial: !!j.partial, missing_windows: +j.missing_windows || 0,
+                        // whose series this is (the proxy answers a Binance
+                        // ask with Yahoo's from Cloudflare) -- the venue note
+                        // (#62) -- and when it was read (#61)
+                        source: j.source || null, at: Date.now() };
         }
-        return bars;
+        return from(bars, j && j.source);
       });
+    // The hourly pull is not captured, and it can come from the other venue
+    // than the daily one, so each list says whose it is (not enumerable: the
+    // bars stay a plain list). renderTfVenue reads it for the 4H view.
+    const from = (bars, venue) =>
+      Object.defineProperty(bars, "venue", { value: venue || null, configurable: true });
     if (VIVEK_CRYPTO_SRC !== "binance") return viaProxy();
     // Depth matches the proxy's targetBars: 5y daily = 1900, 2y hourly = 3300
     // (capped at 4 pages, as the proxy is).
     const want = interval === "1h" || interval === "60m" ? 3300 : 1900;
-    return binanceDirectBars(sym, interval, want).then((bars) => {
+    return binanceDirectBars(sym, interval, want).then((res) => {
+      const bars = res && res.bars;
       if (!bars || bars.length < 6) return viaProxy();
-      if (capture) DATA_META = { bars: bars.length, flat: 0, basis: "adj", degraded: false };
-      return bars;
+      if (!cryptoSeriesIdentityOk(bars, VIVEK_CRYPTO_REF)) {
+        throw venueRefused(+bars[bars.length - 1].close, CRYPTO_REF_LOOKBACK_DAYS);
+      }
+      // A page that failed part-way is the "partial history" note's case too
+      // (renderPartialHistory), in the proxy path's own fields.
+      if (capture) DATA_META = { bars: bars.length, flat: 0, basis: "adj", degraded: false,
+                                 partial: !!res.partial, missing_windows: res.missing || 0,
+                                 source: "binance", at: Date.now() };
+      return from(bars, "binance");
     });
   }
 
@@ -1501,12 +1650,15 @@
     const intradayP = (isCryptoMarket(assetType)
       ? vivekCryptoBars(SYM, "2y", "1h")
       : yahooBars(yfTickerFor(SYM, assetType), "2y", "1h")).catch(() => []);
+    // true once the SAVED PhaseMap candles are the ones drawn (Yahoo's, for a
+    // coin): the venue note below needs to know whose series this is (#62).
+    let savedDaily = false;
     pmChartBars(d.symbol)
       // PhaseMap's committed crypto candles are Yahoo's <SYM>-USD; with a
       // row price to check against, a stranger series is passed over (#115).
       .then((bars) => (bars.length >= 6 &&
         (!isCryptoMarket(assetType) || cryptoIdentityOk(+bars[bars.length - 1].close, VIVEK_CRYPTO_REF))
-        ? bars : liveDaily()))
+        ? ((savedDaily = true), bars) : liveDaily()))
       .then((daily) => {
         if (!daily || daily.length < 6) throw new Error("thin");
         d.timeframes["1D"] = barsToVivekTF(daily);
@@ -1524,6 +1676,9 @@
             if (h4.length >= 6) d.timeframes["4H"] = barsToVivekTF(h4);
           }
           renderPartialHistory(); renderDataHonesty();
+          d._venues = { scan: isCryptoMarket(assetType) ? m.data_source : "",
+                        daily: savedDaily ? "yahoo" : (DATA_META && DATA_META.source),
+                        hourly: intraday && intraday.venue };
           render(d);
         });
       })
@@ -1766,7 +1921,7 @@
       entry: plan.entry, stop: asTaken, trail_stop: trailed ? plan.stop : null, target,
       stop_label: r1 != null ? "SL (as taken)" : "Stop",
       tp1: plan.tp1, tp2: plan.tp2, tp3: plan.tp3,
-      rr, low_rr: rr > 0 && rr < 1.5,
+      rr, low_rr: rr > 0 && rr < 1.5, rr_text: rr > 0 ? rr.toFixed(2) + ":1" : "",   // the scan's own form (scan.py)
       analysis: row
         ? "Claude's position (bot book): entry, the stop as taken (entry " + (isLong ? "−" : "+") +
           " 1R at the fill) and the targets, from the journal — not a live scan read." +
@@ -1800,7 +1955,12 @@
     Promise.all([liveDaily(), fetchJsonOnce("data/vivek_bot_book.json")])
       .then(([daily, book]) => {
         if (!daily || daily.length < 6) throw new Error("thin");
-        const d = heldPlanChart(SYM, plan, bookRowFor(book, SYM, plan));
+        const row = bookRowFor(book, SYM, plan);
+        const d = heldPlanChart(SYM, plan, row);
+        // The book row this link was matched to (null: none). render() draws
+        // the live position over the link's numbers only when the two are the
+        // same trade -- a closed trade's link keeps its own lines.
+        d._heldRow = row;
         d.timeframes["1D"] = barsToVivekTF(daily);
         const d3 = bucketBars(daily, 3 * 86400);
         if (d3.length >= 6) d.timeframes["3D"] = barsToVivekTF(d3);
@@ -1813,10 +1973,170 @@
             if (h4.length >= 6) d.timeframes["4H"] = barsToVivekTF(h4);
           }
           renderPartialHistory(); renderDataHonesty();
+          // #62: the row names the venue the bot's marks came from; this route
+          // draws Yahoo for every coin.
+          d._venues = { scan: isCryptoMarket(assetType) && row ? row.data_source : "",
+                        daily: DATA_META && DATA_META.source, hourly: intraday && intraday.venue };
           render(d);
         });
       })
       .catch(() => fail(`No chart data for ${String(SYM).toUpperCase()} yet, and live history is unavailable right now.`));
+  }
+
+  // ── CLAUDE'S OPEN POSITION, DRAWN ON EVERY ENTRY ROUTE (2026-12-22) ────────
+  // A held name's chart drew the wrong plan (findings #41 / #87). Only a
+  // journal link carries he=/hs=; the deck, the stalled strip, alerts, the
+  // palette and every bare ?s=&m= link drew the SCAN's plan for the ticker,
+  // and the scan re-plans a name the bot already holds. IPH opened on its
+  // Daily retest plan with a stop drawn at 3.267 while the bot's stop sat at
+  // 2.767 -- under a setup line that said "SL 2.77" in words. On the 22 Dec
+  // book the scan still listed 39 of the 60 held names, and on 34 of them the
+  // stop the chart opened on sat more than 2% from the book's.
+  //
+  // The position is now read off the book row itself (the row the banner
+  // reads) and drawn by render() on every route: the bot's entry, its LIVE
+  // stop and the targets it has not banked. Each line is named "BOT ..." (as
+  // PhaseMap's are named "PM ...") and is solid where a plan's is dashed.
+  // They are the default; the lens's own plan stays one tap away on the
+  // setup line and is never drawn at the same time, so no chart shows two
+  // ladders. ONE definition for every route (positionPlan / positionLines),
+  // the journal's included once its link is found open in the book.
+  function openBotPosition(book, sym, mkt) {
+    if (!book) return null;
+    const want = String(sym || "").toUpperCase();
+    return (book.open || []).find((p) => p &&
+      String(p.symbol || "").toUpperCase() === want &&
+      (p.market || mkt) === mkt && p.status !== "closed") || null;
+  }
+  // The open row for THIS page's symbol (null: not held, or no book to read).
+  // It rides the banner's request for the book, so asking costs nothing.
+  // A book that did not load is not "not held": the lens's lines are up either
+  // way, so the setup line says which it is, as the journal and the status
+  // lamp do. Said HERE, by the read that draws the BOT lines, and re-said on
+  // every render: a failed read is asked again (fetchJsonOnce), and a word
+  // left over from the first try would contradict the lines the second drew.
+  function botPositionHere() {
+    return fetchJsonOnce("data/vivek_bot_book.json").then((book) => {
+      const read = !!(book && Array.isArray(book.open));
+      setLinePart("csl-book", "", read ? "" :
+        `<span title="The bot's book file didn't load, so the lines on this chart may not be the bot's own. Reload to try again.">` +
+        `\u26a0 Bot book didn't load: can't tell if ${esc(String(symbol).toUpperCase())} is held</span>`, true);
+      return openBotPosition(book, symbol, market);
+    });
+  }
+  // The view the reader tapped on THIS page load (null: none yet). Memory
+  // only, never stored: a held name's chart always opens on the position, and
+  // a re-entrant render() keeps a choice made since.
+  let planViewPick = null;
+  // The position chart `d` draws for the open row `row` (null: none). Every
+  // route draws it, with one exception: a journal link is its own subject (it
+  // may be a CLOSED trade's, or an earlier fill of a name held again), so the
+  // live row replaces the link's numbers only when it IS that trade.
+  function positionFor(d, row) {
+    if (!row) return null;
+    const linked = d._heldRow;
+    if (d._heldPlan && !(linked && (linked === row || (linked.id != null && linked.id === row.id)))) return null;
+    return positionPlan(row);
+  }
+  // The position's own numbers. `stop` is where the stop sits NOW; `taken` is
+  // the stop the trade was filled with (entry -/+ the row's 1R, REFINE200
+  // #108) and is what R is measured from, so a trailed stop never bends the
+  // R ladder. A row with no usable entry or stop draws nothing.
+  function positionPlan(pos) {
+    const n = (v) => (typeof v === "number" && isFinite(v) ? v : null);
+    if (!pos) return null;
+    const entry = n(pos.entry), stop = n(pos.stop);
+    if (entry == null || stop == null || !(entry > 0)) return null;
+    const isLong = String(pos.direction || "long").toLowerCase() !== "short";
+    const r1 = +pos.risk > 0 ? +pos.risk : null;
+    const taken = r1 != null ? (isLong ? entry - r1 : entry + r1) : stop;
+    const trailed = r1 != null && Math.abs(stop - taken) > 1e-9 * Math.max(1, Math.abs(taken));
+    const hit = new Set((pos.exits || []).map((x) => String((x && x.reason) || "").toLowerCase()));
+    const tps = ["tp1", "tp2", "tp3"]
+      .map((k, i) => ({ key: k, name: k.toUpperCase(), i, price: n(pos[k]),
+                        banked: hit.has(k) || pos[k + "_hit"] === true }))
+      .filter((t) => t.price != null);
+    const risk = Math.abs(entry - taken);
+    const tgt = n(pos.tp2) ?? n(pos.tp1) ?? n(pos.tp3);
+    const rr = risk > 0 && tgt != null ? Math.round((Math.abs(tgt - entry) / risk) * 100) / 100 : 0;
+    return { dir: isLong ? "LONG" : "SHORT", entry, stop, taken, trailed, risk, rr, tps,
+             tf: String(pos.timeframe || ""), trigger: String(pos.entry_type || ""),
+             grade: String(pos.grade || ""), date: String(pos.entry_date || ""),
+             scale: Array.isArray(pos.scale) ? pos.scale : null };
+  }
+  // The lines, in ladder order: the live stop, the entry, the targets LEFT. A
+  // banked target is not drawn (the footer ticks it); a stop that has moved
+  // is named a trail and takes the trail colour. `token` is a CHART_TOKENS
+  // key, read through C() where the line is drawn.
+  function positionLines(pp) {
+    if (!pp) return [];
+    const out = [
+      { key: "stop", price: pp.stop, token: pp.trailed ? "trail" : "bearInk",
+        title: pp.trailed ? "BOT TRAIL SL" : "BOT SL", weight: 2 },
+      { key: "entry", price: pp.entry, token: "entry", title: "BOT ENTRY", weight: 1 },
+    ];
+    pp.tps.filter((t) => !t.banked).forEach((t) =>
+      out.push({ key: t.key, price: t.price, token: "bullInk", title: "BOT " + t.name, weight: 1 }));
+    return out;
+  }
+  // A line's tag: its distance from the position's entry and its R multiple
+  // off the stop AS TAKEN. A narrow chart prints the bare name (UI100 #82).
+  function positionLineTitle(L, pp, bare) {
+    if (bare || L.key === "entry") return L.title;
+    if (L.price === pp.entry) return L.title + " · at entry";
+    const pct = (L.price - pp.entry) / pp.entry * 100;
+    let t = `${L.title} ${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+    if (pp.risk > 0) t += ` · ${(Math.abs(L.price - pp.entry) / pp.risk).toFixed(1)}R`;
+    return t;
+  }
+  // "2026-12-15" -> "15 Dec" (a book date is a market-local calendar day).
+  function bookDay(iso) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(iso || ""))
+      ? new Date(iso + "T00:00:00Z").toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" })
+      : String(iso || "");
+  }
+  // The position in words. `lens` (optional, { name, what }) is the route's
+  // own plan, one tap away on the setup line.
+  function positionWriteup(d, pp, lens) {
+    const f = (v) => fmt(v, d.currency_symbol || "");
+    const how = [VK_TF_NAME[pp.tf] || pp.tf, pp.trigger].filter(Boolean).join(" ");
+    const left = pp.tps.filter((t) => !t.banked), banked = pp.tps.filter((t) => t.banked);
+    let s = `Claude's position (bot book): ${pp.dir}` + (pp.date ? ` taken ${bookDay(pp.date)}` : "") +
+      ` at ${f(pp.entry)}` + (how ? ` as a ${how}` : "") + (pp.grade ? `, grade ${pp.grade} at entry` : "") + ". ";
+    s += pp.trailed
+      ? `The stop is now ${f(pp.stop)}, trailed from ${f(pp.taken)} as taken. `
+      : `The stop is ${f(pp.stop)}, as taken (entry ${pp.dir === "SHORT" ? "+" : "−"} 1R). `;
+    if (banked.length) s += `Banked: ${banked.map((t) => t.name).join(", ")}. `;
+    s += left.length
+      ? `Target${left.length > 1 ? "s" : ""} left: ${left.map((t) => `${t.name} ${f(t.price)}`).join(", ")}` +
+        (pp.rr && left.some((t) => t.key === "tp2") ? `; ${pp.rr.toFixed(2)}R to TP2 from the fill. ` : ". ")
+      : "Every target is banked; the trail manages what is left. ";
+    return s + "The BOT lines are the position's own numbers from the book, not a live scan read." +
+      (lens ? ` Tap "${lens.name}" above the chart for ${lens.what}.` : "");
+  }
+  // The footer strip for the position: the same nine cells as the VIVEK
+  // strip, so a phone lays it out on the same 3-column grid.
+  function renderPositionFooter(d, pp, lens) {
+    const cur = d.currency_symbol || "";
+    const metric = (label, val, cls) =>
+      `<div class="cf-metric"><span class="cfm-label">${label}</span><span class="cfm-val ${cls || ""}">${val}</span></div>`;
+    const sc = (pp.scale || [0.25, 0.50, 0.15]).map((x) => Math.round(x * 100));
+    const el = $("#cf-metrics");
+    el.classList.add("cf-metrics-vk");
+    el.innerHTML = [
+      metric("Bot position", pp.dir, pp.dir === "SHORT" ? "red" : "green"),
+      metric("Taken", esc(bookDay(pp.date)) || "—"),
+      metric("Entry", fmt(pp.entry, cur)),
+      pp.trailed ? metric("Trail SL", fmt(pp.stop, cur), "amber") : metric("SL", fmt(pp.stop, cur), "red"),
+      ...pp.tps.map((t) => metric(`${t.name} · ${sc[t.i]}%${t.banked ? " ✓" : ""}`, fmt(t.price, cur), "green")),
+      metric("R:R → TP2", pp.rr.toFixed(2), pp.rr && pp.rr < 1.5 ? "red" : "green"),
+      pp.trailed ? metric("SL as taken", fmt(pp.taken, cur), "red")
+                 : metric("Setup", esc([pp.tf, pp.trigger].filter(Boolean).join(" ")) || "—"),
+    ].join("");
+    $("#cf-analysis").textContent = positionWriteup(d, pp, lens);
+    // The LOW R:R chip is the scan plan's; the lens footer puts it back.
+    const low = $("#cf-lowrr");
+    if (low) low.innerHTML = "";
   }
 
   // A purple "ENTRY" marker, snapped to the bar the fill falls inside so it lines
@@ -1897,6 +2217,14 @@
   // own state: the data exists, it just is not this coin's.
   function chartFailMsg(e, SYM) {
     const sym = String(SYM).toUpperCase();
+    // Refused on Binance's own bars (cryptoSeriesIdentityOk): the browser DID
+    // reach Binance, so the words below ("could not reach Binance") would be
+    // false. Either cause is possible and the reader is told both.
+    if (e && e.venueRefused && e.direct) {
+      return `Price source unavailable for ${sym}. Binance's ${sym} pair (last ${fmt(e.got)}) has not traded near ` +
+        `the price the scan read (${fmt(e.ref)}) in the last ${e.days} days: a different instrument, or a scan ` +
+        "price that is out of date. Nothing is drawn rather than, possibly, another coin's candles.";
+    }
     if (e && e.venueRefused) {
       return `Price source unavailable for ${sym}. ` +
         (e.venue === "binance"
@@ -2187,6 +2515,91 @@
     el.hidden = false;
   }
 
+  // The venue note's one element (venueNoteText, top of file): made here, not
+  // in chart.html, and only when there is something to say. `scanVenue` is the
+  // row's data_source ("" off a crypto chart), `chartSource` whose series was
+  // drawn. Muted like "partial history": a fact about the bars, not a warning.
+  function renderVenueNote(scanVenue, chartSource) {
+    let el = $("#ct-venue");
+    const text = venueNoteText(scanVenue, chartSource);
+    if (!text) { if (el) el.hidden = true; return; }
+    if (!el) {
+      const extra = $("#ct-extra");
+      if (!extra) return;
+      el = document.createElement("span");
+      el.id = "ct-venue";
+      el.className = "ct-delayed ct-venue";
+      extra.appendChild(el);
+    }
+    const nm = (v) => VENUE_LABEL[venueFamily(v)] || venueFamily(v);
+    el.textContent = text;
+    el.title = `The scan read ${nm(scanVenue)} for this coin; the candles and moving averages drawn here are ` +
+      `${nm(chartSource)}'s series. Close, but not the same prints, so the scan's levels can sit slightly off ` +
+      "these bars. This chart can draw Binance (straight from the browser) or Yahoo, nothing else.";
+    el.hidden = false;
+  }
+  // The note for the timeframe on screen: 4H is bucketed from the hourly pull,
+  // the rest from the daily one, and the two can be different venues (an
+  // Ignition coin with saved PhaseMap candles: Yahoo's days, Binance's hours).
+  function renderTfVenue(d, key) {
+    const v = d._venues || {};
+    renderVenueNote(v.scan, key === "4H" ? v.hourly : v.daily);
+  }
+
+  // BARS AS OF (finding #61, 2026-12-22). A chart left open keeps ticking its
+  // header price (startStockLive, every 20s) while the candles, the volume
+  // strip and the SMA end-points stay exactly as they were loaded: nothing
+  // updates them, and nothing said how old they were. One small stamp beside
+  // the price says when the bars were read, in Melbourne time: "bars as of
+  // 14:32", with the day once that is no longer this Melbourne day ("bars as
+  // of Mon 21 Dec 14:32") -- the tab left open overnight is the case this is
+  // for. No refetch on tab focus: it would mean a second render(), which
+  // resets the timeframe, the zoom and any replay or drawing in progress.
+  // Pure: `at` and `now` are epoch ms, so no test reads the clock.
+  const MELB_TZ = "Australia/Melbourne";
+  function barsAsOfText(at, now) {
+    if (!(at > 0)) return null;
+    const parts = (ms, opts) => {
+      const o = {};
+      new Intl.DateTimeFormat("en-AU", Object.assign({ timeZone: MELB_TZ }, opts))
+        .formatToParts(new Date(ms)).forEach((p) => { o[p.type] = p.value; });
+      return o;
+    };
+    const t = parts(at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "short" });
+    const hm = `${t.hour}:${t.minute}`;
+    const day = (ms) => { const p = parts(ms, { year: "numeric", month: "2-digit", day: "2-digit" }); return `${p.year}-${p.month}-${p.day}`; };
+    const d = parts(at, { weekday: "short", day: "numeric", month: "short" });
+    const dayTxt = `${d.weekday} ${d.day} ${d.month}`;
+    const same = now > 0 && day(at) === day(now);
+    return {
+      text: same ? `bars as of ${hm}` : `bars as of ${dayTxt} ${hm}`,
+      title: `Candles, volume and moving averages were loaded ${dayTxt} at ${hm} ${t.timeZoneName || "Melbourne time"} ` +
+        "(Melbourne) and stay as loaded while this page is open. Only the header price keeps refreshing. " +
+        "Reload the page for fresh bars.",
+    };
+  }
+  // `show` false = this chart's candles ARE live (the 15M / 30M / 1H crypto
+  // stream) or were not read by a captured pull: no stamp.
+  function renderBarsAsOf(show, now) {
+    let el = $("#ct-barsat");
+    const t = show ? barsAsOfText(DATA_META && DATA_META.at, now == null ? Date.now() : now) : null;
+    if (!t) { if (el) el.hidden = true; return; }
+    if (!el) {
+      const extra = $("#ct-extra");
+      if (!extra) return;
+      el = document.createElement("span");
+      el.id = "ct-barsat";
+      el.className = "ct-delayed ct-barsat";
+      // Beside "~15m delayed" in the ⋯ group a phone opens; a PC pulls it up
+      // beside the price (chart.css `order`: the header is one flex row there).
+      const delayed = $("#ct-delayed");
+      if (delayed && delayed.parentNode === extra) delayed.after(el); else extra.appendChild(el);
+    }
+    if (el.textContent !== t.text) el.textContent = t.text;
+    if (el.title !== t.title) el.title = t.title;
+    el.hidden = false;
+  }
+
   // Dividend honesty: scan levels come from a dividend-ADJUSTED series, so a
   // recent ex-div means every level differs from the raw prices your broker
   // shows. Best-effort, stocks only (the proxy edge-caches this request).
@@ -2264,6 +2677,55 @@
       .map((c) => `<span class="chip${String(c).startsWith("WEEKLY") ? " weekly" : ""}">${esc(c)}</span>`).join("");
   }
 
+  // THE WRITE-UP BELONGS TO THE PLAN ON SCREEN (2026-12-22, findings #41/#87).
+  // `d.analysis` is the engine's paragraph for the row's HEADLINE plan: the
+  // timeframe the trigger armed on (`headline_tf`, scan.py), which on half
+  // the deck is not Daily -- and the chart opens on Daily. The paragraph was
+  // printed under every timeframe and closed with "Entry is the RETEST
+  // trigger price on the Daily timeframe", so IPH read "enter A$3.650, stop
+  // A$2.776" (its 3-Day plan) as the Daily plan, whose lines sat at 3.551 /
+  // 3.267 directly above it.
+  //
+  // On the headline plan's own timeframe the engine's paragraph stands as it
+  // was. On any other, the paragraph is built from the numbers of the plan
+  // that is DRAWN, and the engine's follows under its own name ("The scan's
+  // headline plan is the 3-Day one, not these lines: ..."). A row with no
+  // `headline_tf` (an older payload) reads exactly as before. `isRef`: this
+  // timeframe borrows the Daily plan, so the Daily plan is the one drawn.
+  const VK_TF_NAME = { "1W": "Weekly", "3D": "3-Day", "1D": "Daily", "4H": "4H" };
+  function vivekWriteup(d, lv, tfKey, isRef) {
+    const tfName = VK_TF_NAME[tfKey] || "Daily";
+    const planTf = isRef ? "1D" : (VK_TF_NAME[tfKey] ? tfKey : "1D");
+    const planName = VK_TF_NAME[planTf];
+    const trig = lv.entry_trigger ? lv.entry_trigger.toUpperCase() : null;
+    const refTxt = isRef
+      ? `${tfName} view: its candles/SMAs are real ${tfName}, but the trade levels shown are the Daily plan (no separate ${tfKey} plan). `
+      : "";
+    const hl = d.headline_tf || null;
+    if (!hl || hl === planTf) {
+      // The level by its own name (smaLevelName): on a short history the
+      // price is near an 86-bar average, not near a 200 SMA.
+      const lvName = smaProxyWin(lv) ? `${smaLevelName(lv)} proxy level` : "200 SMA";
+      const trigTxt = lv.armed
+        ? `Entry is the ${trig ? trig + " " : ""}trigger price on the ${planName} timeframe — a fired setup. `
+        : `WATCHING: price is near the ${lvName} but no trigger has fired yet; entry shown is indicative. `;
+      return (d.analysis ? d.analysis + "  " : "") + refTxt + trigTxt;
+    }
+    const f = (v) => fmt(v, d.currency_symbol || "");
+    const rr = +lv.rr || 0;
+    const own = `${planName} plan, the lines on this chart: ` +
+      (lv.armed ? `${trig ? trig + " trigger" : "trigger"} fired`
+                : "WATCHING, no trigger has fired yet and the entry is indicative") +
+      ` — entry ${f(lv.entry)}, stop ${f(lv.stop)}, targets TP1 ${f(lv.tp1)} / TP2 ${f(lv.tp2)} / TP3 ${f(lv.tp3)}` +
+      (rr ? `, ${rr.toFixed(2)}R to TP2` : "") + ". ";
+    // Only the ENGINE's paragraph quotes another plan's numbers; the stock
+    // sentence a row without one gets (vivekFallback) names no plan.
+    const other = !d.analysis ? ""
+      : d.analysis_scan === false ? d.analysis
+      : `The scan's headline plan is the ${VK_TF_NAME[hl] || hl} one, not these lines: ${d.analysis}`;
+    return own + refTxt + other;
+  }
+
   // VIVEK footer — the 5.0 metric set for a GIVEN set of levels (so it can be
   // re-rendered when the user switches timeframe). `tfKey` labels the 200 SMA.
   function renderVivekFooter(d, lv, tfKey) {
@@ -2275,8 +2737,8 @@
     // only on a row whose scan carries no real 4H / 3-Day plan. Flagged via
     // the TF block's `approx`, set when the chart built it.
     const isRef = !!((d.timeframes && d.timeframes[tfKey]) || {}).approx;
-    const tfName = tfKey === "1W" ? "Weekly" : tfKey === "4H" ? "4H" : tfKey === "3D" ? "3-Day" : "Daily";
-    const tfTxt = `200 SMA (${smaTfCode(tfKey, isRef)})`;
+    // Named for what the level is: "SMA 86 (W, proxy)" on a short history.
+    const tfTxt = `${smaLevelName(lv)} (${smaTfCode(tfKey, isRef)}${smaProxyWin(lv) ? ", proxy" : ""})`;
     const rr = lv.rr || 0;
     // Trigger state — ARMED (a trigger fired) vs WATCHING (near the level only).
     const trig = lv.entry_trigger ? lv.entry_trigger.toUpperCase() : null;
@@ -2296,22 +2758,105 @@
       metric("R:R → TP2", rr.toFixed(2), rr && rr < 1.5 ? "red" : "green"),
       metric("Grade", `${d.grade} · ${d.score}/${d.score_max}`),
     ].join("");
-    const trigTxt = lv.armed
-      ? `Entry is the ${trig} trigger price on the ${isRef ? "Daily" : tfName} timeframe — a fired setup. `
-      : `WATCHING: price is near the 200 SMA but no trigger has fired yet; entry shown is indicative. `;
-    const refTxt = isRef
-      ? `${tfName} view: its candles/SMAs are real ${tfName}, but the trade levels shown are the Daily plan (no separate ${tfKey} plan). `
-      : "";
-    $("#cf-analysis").textContent =
-      (d.analysis ? d.analysis + "  " : "") + refTxt + trigTxt;
+    // The paragraph is the plan on screen's, never another timeframe's read
+    // as this one (vivekWriteup).
+    $("#cf-analysis").textContent = vivekWriteup(d, lv, tfKey, isRef);
     if (d.low_rr) $("#cf-lowrr").innerHTML = `<span class="chip warn">LOW R:R (${d.rr_text})</span>`;
-    // Cross-check note: our prices/SMAs are dividend-adjusted; tell the user how
-    // to make TradingView match (else dividend-payers read a few % off).
-    const note = $("#cf-tvnote");
-    if (note) {
-      note.hidden = false;
-      note.textContent = "Levels use dividend-adjusted prices. On TradingView, enable “Adjust data for dividends” + set SMA to 43 for best alignment.";
+    // The TradingView cross-check note under the footer is per timeframe now
+    // (renderTfNotes, written on every timeframe paint).
+  }
+
+  // THE NOTES UNDER THE FOOTER, PER TIMEFRAME (2026-12-22, findings #55/#60).
+  // One fixed line used to sit here on every timeframe: "Levels use
+  // dividend-adjusted prices. On TradingView, enable Adjust data for
+  // dividends + set SMA to 43 for best alignment." It promised a match the
+  // reader cannot get on two of the four timeframes, and "set SMA to 43"
+  // named the purple trend line, not the level. What is true, per timeframe:
+  //   Daily, Weekly  the engine and this chart read dividend-adjusted closes,
+  //                  so TradingView's SMA 200 matches once its own dividend
+  //                  adjustment is on;
+  //   3-Day          the engine's 3-Day bars are calendar 72-hour bins from
+  //                  the epoch (vivek._resample_3day_ohlc; bucketBars here),
+  //                  weekends included, so its SMA 200 is not the one a
+  //                  session-counted 3D chart draws (measured on the 12
+  //                  fixtures: a median 6.4% apart);
+  //   4H             UTC 4-hour bins, display only -- no entry cell is a 4H
+  //                  plan -- where a session-cut 4H chart opens its bars with
+  //                  the exchange (reviews/2026-09-23-tf-align.md);
+  //   a timeframe with no plan of its own (`approx`) shows the DAILY plan's
+  //                  level, so Daily is the chart to compare it on.
+  // Crypto trades every day in UTC and pays no dividend: nothing to turn on.
+  // What differs there is the exchange and, on Weekly, the week: these run
+  // Saturday to Friday (W-FRI, resampleWeekly), TradingView's Monday to Sunday.
+  // The words say "this chart's" average, not "this level": in the position
+  // view the scan's level line is not drawn, and the average still is.
+  // A SHORT-HISTORY level (smaProxyWin) gets its own line first: how many bars
+  // the scan had, and that the dashed line is their average. Pure: the lines
+  // for one timeframe block ({ levels, approx, lines }, as applyTF paints
+  // it), nothing read from the page. `raw`: the feed had no adjusted history,
+  // so the daily candles are raw prices (the header's RAW BASIS chip) and
+  // "these prices are dividend-adjusted" would contradict it.
+  const TV_ADJ = "\u201cAdjust data for dividends\u201d";
+  function tfNoteLines(tfKey, tf, isCrypto, raw) {
+    const lv = (tf && tf.levels) || null;
+    const isRef = !!(tf && tf.approx);
+    const name = VK_TF_NAME[tfKey] || "Daily";
+    const out = [];
+    const w = smaProxyWin(lv);
+    if (w) {
+      // A borrowed plan is the Daily one: its bar count is in Daily bars.
+      const planName = isRef ? VK_TF_NAME["1D"] : name;
+      const drawn = ((tf && tf.lines) || []).some((l) => l.proxy);
+      // "What it calls the ... 200 SMA": the scan's own paragraph and chips
+      // still use that name for the level (scan.py's words, printed above).
+      out.push(`Short history: the scan had ${w} ${planName} bars for this name, not the 200 a 200 SMA needs. ` +
+        `What it calls the ${planName} 200 SMA is the average of those ${w} (SMA ${w}), a proxy.` +
+        (drawn && !raw ? " The dashed amber line is that average." : ""));
     }
+    // Which average to put beside this chart's over there.
+    const which = w ? `an SMA of length ${w}` : "its SMA 200";
+    let tv;
+    if (isRef) {
+      tv = "this timeframe has no plan of its own and borrows the Daily plan's level. Compare that on " +
+        "TradingView's Daily chart" + (isCrypto ? "." : `, with ${TV_ADJ} on.`);
+    } else if (tfKey === "3D") {
+      tv = isCrypto
+        ? "these 3-Day bars are 3 UTC days each on a fixed grid. TradingView's 3D bars can start on other days, " +
+          `so ${which} there can differ from this chart's.`
+        : "its 3D chart will not match this one. These bars are 3 calendar days each on a fixed grid, " +
+          "weekends included, so many hold only one or two sessions. TradingView builds 3D bars from " +
+          `trading sessions, so ${which} there sits elsewhere.`;
+    } else if (tfKey === "4H") {
+      tv = isCrypto
+        ? "these are UTC 4-hour bars, display only (the bot takes no 4H plan). Prices differ slightly from one " +
+          `exchange to the next, so ${which} there should sit close to this chart's, not always on it.`
+        : "its 4H chart will not match this one. These are 4-hour bars cut on the UTC clock, display only " +
+          "(the bot takes no 4H plan); TradingView cuts its 4H bars from the exchange's session.";
+    } else if (isCrypto && tfKey === "1W") {
+      tv = "these weekly bars run Saturday to Friday (UTC) and TradingView's run Monday to Sunday, " +
+        `so ${which} there should sit close to this chart's, not on it.`;
+    } else if (isCrypto) {
+      tv = "no dividend adjustment applies to crypto. Prices differ slightly from one exchange to the next, " +
+        `so ${which} there should sit close to this chart's, not always on it.`;
+    } else if (raw) {
+      tv = `adjusted history was unavailable, so these candles are raw prices. Leave ${TV_ADJ} off there and ` +
+        (w ? `set the SMA length to ${w} to compare.` : "its SMA 200 should match this chart's.") +
+        " The scan's levels are dividend-adjusted and can sit off these bars.";
+    } else if (w) {
+      tv = `these prices are dividend-adjusted, and it draws no SMA 200 on ${w} bars. Turn on ${TV_ADJ} there ` +
+        `and set the SMA length to ${w} to compare.`;
+    } else {
+      tv = `these prices are dividend-adjusted. Turn on ${TV_ADJ} there and its SMA 200 should match this chart's.`;
+    }
+    out.push(`TradingView check (${name}): ${tv}`);
+    return out;
+  }
+  function renderTfNotes(d, tfKey, tf) {
+    const note = $("#cf-tvnote");
+    if (!note) return;
+    const lines = tfNoteLines(tfKey, tf, isCryptoMarket(d.asset_type), !!(DATA_META && DATA_META.basis === "raw"));
+    note.textContent = lines.join("\n");      // one per line (chart.css: pre-line)
+    note.hidden = !lines.length;
   }
 
   // The Auto box as a metric strip: direction, the five levels, the fixed
@@ -2370,9 +2915,11 @@
     const tv = $("#cf-tv");
     if (tv) tv.href = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSymbolFor(d.symbol, d.asset_type))}`;
 
-    // VIVEK: render the default-TF levels now; applyTF re-renders per timeframe.
+    // VIVEK: the row's HEADLINE plan now, under the timeframe it belongs to
+    // (it was labelled Daily whatever it was); applyTF re-renders per
+    // timeframe before the page paints.
     if (d._vivek) {
-      renderVivekFooter(d, d, d.default_tf || "1D");
+      renderVivekFooter(d, d, d.headline_tf || d.default_tf || "1D");
       return;
     }
     // MOMENTUM: the Auto box, not the 5.0 strip. The generic footer below
@@ -2441,7 +2988,12 @@
   function wireSizeCalc(d) {
     const host = $("#cf-mysize");
     if (!host) return;
-    if (d.entry == null || d.stop == null) { host.hidden = true; return; }
+    // A chart with no plan of its own still sizes Claude's position once the
+    // book supplies one (render's applyPlanView wires this a second time).
+    const active = d._activeLevels;
+    if ((d.entry == null || d.stop == null) && !(active && active.entry != null && active.stop != null)) {
+      host.hidden = true; return;
+    }
     const cur = d.currency_symbol || "$";
     const LS_ACCT = "gbs:mysize-acct", LS_RISK = "gbs:mysize-risk";
     // Wrapped like every other storage read on this page (audit B11): a
@@ -2490,7 +3042,9 @@
       const notional = shares * plan.entry;
       // NAME the timeframe. The number is only meaningful against one plan, and
       // the whole defect above was that it silently belonged to a different one.
-      const tf = d._activeTf ? ` <span class="ms-tf">${esc(d._activeTf)} plan</span>` : "";
+      // A plan that names itself (`tag`: Claude's position) is named by that.
+      const tf = plan.tag ? ` <span class="ms-tf">${esc(plan.tag)}</span>`
+        : d._activeTf ? ` <span class="ms-tf">${esc(d._activeTf)} plan</span>` : "";
       out.innerHTML = `→ <strong>${units.toLocaleString()}</strong> units ` +
         `≈ ${esc(acctRow.ccy)}${Math.round(notional).toLocaleString()} notional · ` +
         `1R = ${esc(acctRow.ccy)}${riskD.toFixed(0)}${notional > acctRow.amount ? ` · ×${(notional / acctRow.amount).toFixed(1)} leverage` : ""}${tf}` +
@@ -2639,7 +3193,11 @@
       const lvl = +lv.level || null;
       const nearPct = (px && lvl) ? Math.abs(px - lvl) / lvl * 100 : null;
       return { k, approx: !!tfs[k].approx, armed: !!lv.armed, rr: +lv.rr || 0,
-               trig: lv.entry_trigger, nearPct };
+               trig: lv.entry_trigger, nearPct,
+               // what this timeframe's level is called (#55): a short-history
+               // plan is not a 200-SMA plan
+               proxy: smaProxyWin(lv) > 0,
+               lvName: smaProxyWin(lv) ? `${smaLevelName(lv)} (proxy)` : "200-SMA" };
     });
     // A re-render starts clean: no read from the previous pass survives it.
     onRenderTeardown(() => setLinePart("csl-mtf", "", ""));
@@ -2674,13 +3232,13 @@
       }
     } else if (realNear.length >= 2) {
       cls = "near";
-      read = `⚡ 200-SMA cluster forming · ${tfs2(realNear)} ` +
+      read = `⚡ ${realNear.some((i) => i.proxy) ? "Level" : "200-SMA"} cluster forming · ${tfs2(realNear)} ` +
              `within ${fmtPct(realNear[realNear.length - 1].nearPct)} of the line`;
       short = `⚡ ${tfs2(realNear)} near the line`;
     } else if (realNear.length === 1) {
       const a = realNear[0];
       cls = "near";
-      read = `⏳ Approaching a ${TF_LABEL[a.k]} setup · ${fmtPct(a.nearPct)} from the 200-SMA`;
+      read = `⏳ Approaching a ${TF_LABEL[a.k]} setup · ${fmtPct(a.nearPct)} from the ${a.lvName}`;
       short = `⏳ ${TF_LABEL[a.k]} ${fmtPct(a.nearPct)} from the line`;
     } else {
       cls = "watch";
@@ -2719,7 +3277,7 @@
       const sub = i.armed
         ? `<span class="tf-trig">${esc((i.trig || "arm").slice(0, 3))} </span>${(Math.floor(i.rr * 10) / 10).toFixed(1)}R`
         : (i.nearPct != null ? esc(fmtPct(i.nearPct)) : "");
-      const title = `${TF_LABEL[i.k]} 200-SMA plan` +
+      const title = `${TF_LABEL[i.k]} ${i.lvName} plan` +
         (i.armed ? ` · ARMED · ${i.trig || "trigger"} · R:R ${i.rr.toFixed(2)}`
                  : (near ? " · approaching" : " · watching")) +
         (i.nearPct != null ? ` · ${fmtPct(i.nearPct)} from the line` : "");
@@ -3055,10 +3613,15 @@
     }
     let vkFlashes = [], pmFlashes = [];
 
+    // A short-history proxy level line (barsToVivekTF, finding #55) is dashed,
+    // every other indicator solid. The pool below is reused by INDEX across
+    // timeframes, so applyTF re-applies the style on every paint: a series
+    // that drew the dashed proxy on Weekly is the solid SMA 200 on Daily.
+    const lineStyleOf = (l) => (l && l.proxy ? LC.LineStyle.Dashed : LC.LineStyle.Solid);
     // One line series per indicator of the first timeframe; applyTF grows the
     // pool when another timeframe carries more lines and blanks the unused ones.
     const lineSeries = tfs[curTF].lines.map((l) => chart.addLineSeries({
-      color: l.color, lineWidth: l.name === "SuperTrend" ? 1.5 : 2,
+      color: l.color, lineWidth: l.name === "SuperTrend" ? 1.5 : 2, lineStyle: lineStyleOf(l),
       priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
     }));
     // #73: tap a legend name to hide/show that SMA line. Tracked by NAME (line
@@ -3304,29 +3867,48 @@
     // too, as applyVivekLevels does: a held position's "SL (as taken) -24.17% ·
     // 1.0R" ran across a third of a phone's plot. The footer has the numbers.
     const bareLines = el.clientWidth > 0 && el.clientWidth < NARROW_CHART_PX;
-    if (!d._vivek) (d.level_lines || []).forEach((L) => {
-      if (L.price == null) return;
-      let title = L.title || "";
-      const ep = d.entry;
-      if (bareLines) {
-        // no suffix: see NARROW CHARTS above
-      } else if (ep && ep > 0 && L.price !== ep) {
-        const pct = ((L.price - ep) / ep * 100);
-        title += ` ${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
-        const riskDist = d.stop && d.stop > 0 ? Math.abs(ep - d.stop) : 0;
-        if (riskDist > 0) {
-          const rMult = Math.abs(L.price - ep) / riskDist;
-          title += ` · ${rMult.toFixed(1)}R`;
+    // WHICH PLAN IS DRAWN (2026-12-22, see positionPlan). "lens" is the
+    // route's own -- the scan ladder, a Specs row's lines, a journal link's
+    // numbers; "position" is the open book row's, and takes over (below) the
+    // moment the book says this name is held. Declared here because both
+    // line painters read it. The static lines keep their handles so a switch
+    // of view can take them down and put them back.
+    let planView = "lens";
+    let posPlan = null;                      // positionPlan(row) while held
+    let staticHandles = [];
+    const drawStaticLines = () => {
+      if (d._vivek) return;
+      (d.level_lines || []).forEach((L) => {
+        if (L.price == null) return;
+        let title = L.title || "";
+        const ep = d.entry;
+        if (bareLines) {
+          // no suffix: see NARROW CHARTS above
+        } else if (ep && ep > 0 && L.price !== ep) {
+          const pct = ((L.price - ep) / ep * 100);
+          title += ` ${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+          const riskDist = d.stop && d.stop > 0 ? Math.abs(ep - d.stop) : 0;
+          if (riskDist > 0) {
+            const rMult = Math.abs(L.price - ep) / riskDist;
+            title += ` · ${rMult.toFixed(1)}R`;
+          }
+        } else if (ep && L.price === ep && L.title !== "ENTRY") {
+          title += " · at entry";            // e.g. a stop trailed to breakeven
         }
-      } else if (ep && L.price === ep && L.title !== "ENTRY") {
-        title += " · at entry";            // e.g. a stop trailed to breakeven
-      }
-      const isEntry = !bareLines && !!(ep && L.price === ep && L.title === "ENTRY");
-      // #74: ENTRY line shows its gap from the current price (trigger distance).
-      const handle = candle.createPriceLine({ price: L.price, color: L.color, lineWidth: 1,
-        lineStyle: LC.LineStyle.Dashed, axisLabelVisible: true, title: isEntry ? title + vsLive(L.price) : title });
-      if (isEntry) entryTags.push({ handle, price: L.price, base: title });
-    });
+        const isEntry = !bareLines && !!(ep && L.price === ep && L.title === "ENTRY");
+        // #74: ENTRY line shows its gap from the current price (trigger distance).
+        const handle = candle.createPriceLine({ price: L.price, color: L.color, lineWidth: 1,
+          lineStyle: LC.LineStyle.Dashed, axisLabelVisible: true, title: isEntry ? title + vsLive(L.price) : title });
+        staticHandles.push(handle);
+        if (isEntry) entryTags.push({ handle, price: L.price, base: title });
+      });
+    };
+    const clearStaticLines = () => {
+      staticHandles.forEach((h) => { try { candle.removePriceLine(h); } catch (_) {} });
+      staticHandles = [];
+      if (!d._vivek) entryTags.length = 0;   // the static ENTRY line's live tag went with it
+    };
+    drawStaticLines();
 
     // MOMENTUM: the Pine template's AUTO trade box. Same five lines the owner's
     // TradingView layout draws (Entry / SL / TP1-3), from Final_Top_Script.pine's
@@ -3544,9 +4126,14 @@
       // the axis tag still prints the price and the footer carries the
       // distances and the R ladder. Read once per timeframe paint.
       const bare = el.clientWidth > 0 && el.clientWidth < NARROW_CHART_PX;
+      // POSITION VIEW: the ladder is the scanner's CURRENT plan for a name the
+      // bot already holds, so it is not drawn -- the position's own lines are
+      // (applyPlanView). The markers below still are: they mark what the scan
+      // saw on this timeframe's bars, they are not a plan.
+      const held = planView === "position";
       // weight: 2 = the actionable trade (SL/Entry/TP1), 1 = context/secondary.
       const line = (price, color, label, weight, dotted) => {
-        if (price == null || !isFinite(price)) return;
+        if (held || price == null || !isFinite(price)) return;
         let t = label;
         if (bare) {
           // no suffix: see NARROW CHARTS above
@@ -3569,7 +4156,11 @@
       // Visual hierarchy: the trade ladder (SL/Entry/TP1) is loudest; the 200 SMA
       // and the further targets are secondary. Swing lines were dropped — the
       // structure markers already show them, so the chart stays clean.
-      const lvlLabel = "200 SMA·" + smaTfCode(key, !!(tfs[key] || {}).approx);
+      // The level is named for what it IS (smaLevelName): "SMA 86·W (proxy)"
+      // where the scan had 86 weekly bars, "200 SMA·W" otherwise. A phone
+      // keeps the bare name ("SMA 86·W"); the footer says proxy.
+      const lvlLabel = smaLevelName(lv) + "·" + smaTfCode(key, !!(tfs[key] || {}).approx) +
+        (smaProxyWin(lv) && !bare ? " (proxy)" : "");
       line(lv.level, C("sma200"), lvlLabel, 1, true);
       line(lv.stop,  C("bearInk"), "SL",    2);
       line(lv.entry, C("entry"), "ENTRY", 2);
@@ -3577,8 +4168,12 @@
       line(lv.tp2,   C("bullInk"), "TP2",   1);
       line(lv.tp3,   C("bullInk"), "TP3",   1);
       // Markers (200 SMA reaction + entry trigger) for this TF, from Python,
-      // plus the open-position entry marker if there is one.
-      if (typeof candle.setMarkers === "function") {
+      // plus the open-position entry marker if there is one. Not during a
+      // replay: the Position / Scan plan switch is the one repaint that can
+      // land inside one, and the full list drew marks from after the scrub
+      // point on the last replayed candle. rApply has cut them; applyTF puts
+      // them back on the way out.
+      if (typeof candle.setMarkers === "function" && !replayCtl.active) {
         const ivSec = key === "4H" ? 14400 : key === "1W" ? 604800 : 86400;
         const ms = ((tfs[key] || {}).markers || []).slice();
         const em = buildEntryMarker(entryEpoch, ivSec, posDir);
@@ -3588,6 +4183,13 @@
         vkFlashes = ms.map((m) => ({ time: m.time, color: C("accentFill") }));
         setFlashes([...vkFlashes, ...pmFlashes]);
       }
+      // The notes under the footer describe THESE bars (how they compare with
+      // TradingView's, a short-history level), so they follow the timeframe in
+      // both views -- before the position view's early return.
+      renderTfNotes(d, key, tfs[key]);
+      // Position view: the footer, the size line and ⧉ Plan stay the
+      // position's (applyPlanView set them); only the timeframe name moves.
+      if (held) { d._activeTf = key; return; }
       // Expose the active timeframe's plan so the size calc and the ⧉ Plan copy
       // use THIS TF's levels.
       d._activeLevels = lv;
@@ -3623,16 +4225,24 @@
         const last = l.data.length ? l.data[l.data.length - 1].value : null;
         const off = hiddenSmas.has(l.name);
         const label = lead ? String(l.name).slice(lead.length + 1) : l.name;
+        // The dashed proxy line says what it is where its name is read (#55):
+        // on its title, and as "(proxy)" beside the number -- in a span of its
+        // own, which a phone drops so the values stay on one row (chart.css).
+        const tip = `Tap to ${off ? "show" : "hide"} the ${esc(l.name)} line` + (l.proxy
+          ? ": the average of the bars the scan had on this timeframe, which its level here was measured on" : "");
+        const labelHtml = l.proxy && / \(proxy\)$/.test(label)
+          ? `${esc(label.replace(/ \(proxy\)$/, ""))}<span class="cl-px"> (proxy)</span>` : esc(label);
         // #73: each SMA name is a toggle button — tap to hide/show its line.
         return `<span class="cl-item${off ? " is-off" : ""}"><button type="button" class="cl-name" ` +
           `data-sma="${esc(l.name)}" style="color:${l.color}" aria-pressed="${off ? "false" : "true"}" ` +
-          `title="Tap to ${off ? "show" : "hide"} the ${esc(l.name)} line">${esc(label)}</button>` +
+          `title="${tip}">${labelHtml}</button>` +
           `${last != null ? fmt(last) : ""}</span>`;
       }).join("");
       // VIVEK: a small key so the reaction dot, the entry-trigger arrow and the
-      // volume colours are self-explanatory.
+      // volume colours are self-explanatory. The dot is named for the level
+      // this timeframe's plan reacted at ("SMA 86" on a short-history proxy).
       const key = d._vivek
-        ? `<span class="cl-key"><span style="color:var(--chart-ind-sma200)">● 200 SMA reaction</span>` +
+        ? `<span class="cl-key"><span style="color:var(--chart-ind-sma200)">● ${esc(smaLevelName(tf.levels))} reaction</span>` +
           `<span style="color:var(--green-ink)">▲ entry trigger</span>` +
           `<span style="color:var(--chart-vol-spike)">▮ vol ≥1.5×</span>` +
           `<span style="color:var(--green-ink)">▮ rising</span><span style="color:var(--red-ink)">▮ falling</span></span>`
@@ -3711,6 +4321,7 @@
       const tf = tfs[key]; if (!tf) return;
       if (replayCtl.active) replayCtl.abort();   // TF switch ends a replay silently
       curTF = key;
+      renderTfVenue(d, key);
       drawClear();                    // wipe the canvas state for the old TF…
       drawRestore();                  // …then load this TF's SAVED drawings (persistent)
       candle.setData(tf.candles);
@@ -3722,14 +4333,16 @@
       while (lineSeries.length < tf.lines.length) {
         const l = tf.lines[lineSeries.length];
         lineSeries.push(chart.addLineSeries({
-          color: l.color, lineWidth: l.name === "SuperTrend" ? 1.5 : 2,
+          color: l.color, lineWidth: l.name === "SuperTrend" ? 1.5 : 2, lineStyle: lineStyleOf(l),
           priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
         }));
       }
       lineSeries.forEach((s, i) => {
         const l = tf.lines[i];
-        if (l) { s.applyOptions({ color: l.color, visible: !hiddenSmas.has(l.name) }); s.setData(l.data); }
-        else { s.setData([]); }
+        if (l) {
+          s.applyOptions({ color: l.color, lineStyle: lineStyleOf(l), visible: !hiddenSmas.has(l.name) });
+          s.setData(l.data);
+        } else { s.setData([]); }
       });
 
       // Momentum histogram + squeeze on/off markers under the price bars
@@ -3773,7 +4386,9 @@
               `${nm} view — trade levels shown are from the Daily plan (no separate ${key} plan yet). ` +
               `${nm} candles & SMAs are real.`;
           }
-          tfNotice.hidden = !isRef;
+          // ...and only while that borrowed plan is what is drawn: in
+          // position view the lines are the book's, not the Daily plan's.
+          tfNotice.hidden = !isRef || planView === "position";
         }
       }
       if (d._momentum) {
@@ -3880,6 +4495,7 @@
 
     if (pair) {
       // Crypto → live intraday timeframes streamed from Binance (15M / 30M / 1H).
+      renderBarsAsOf(false);                        // these candles ARE live: no stamp
       curTF = "1H";
       if (tfs["1H"]) applyTF("1H");                 // instant paint while REST loads
       const live = makeLive(d, pair, liveCtx);
@@ -3912,8 +4528,134 @@
       // the last scan close. Covers ASX / NASDAQ stocks and scalp index /
       // commodity instruments (NAS100, US30, GOLD, SILVER, OIL).
       startStockLive(d, SYM);
+      // ...while the candles under it stay as loaded: say when that was (#61).
+      // Re-read on each quote tick, so the stamp gains its day once the page
+      // has been open past Melbourne midnight; it writes only on a change.
+      renderBarsAsOf(true);
+      onLiveTick(() => renderBarsAsOf(true));
     }
 
+    // ── CLAUDE'S POSITION LINES, on every entry route (see positionPlan) ─────
+    // Price lines on the candle series, so they ride every timeframe and a
+    // replay untouched. The BOT ENTRY tag keeps its own live-distance list:
+    // applyVivekLevels empties entryTags on each timeframe paint.
+    let posHandles = [];
+    const posTags = [];
+    onLiveTick(() => posTags.forEach((t) => {
+      try { t.handle.applyOptions({ title: t.base + vsLive(t.price) }); } catch (_) { /* line gone */ }
+    }));
+    const clearPosLines = () => {
+      posHandles.forEach((h) => { try { candle.removePriceLine(h); } catch (_) {} });
+      posHandles = [];
+      posTags.length = 0;
+    };
+    const drawPosLines = () => {
+      clearPosLines();
+      const bare = el.clientWidth > 0 && el.clientWidth < NARROW_CHART_PX;
+      // The stop is created LAST, so it is the line left showing where a
+      // trail sits exactly on the entry (a breakeven stop after TP1).
+      const lines = positionLines(posPlan);
+      lines.slice(1).concat(lines.slice(0, 1)).forEach((L) => {
+        const base = positionLineTitle(L, posPlan, bare);
+        const live = !bare && L.key === "entry";
+        const handle = candle.createPriceLine({ price: L.price, color: C(L.token), lineWidth: L.weight,
+          lineStyle: LC.LineStyle.Solid, axisLabelVisible: true, title: live ? base + vsLive(L.price) : base });
+        posHandles.push(handle);
+        if (live) posTags.push({ handle, price: L.price, base });
+      });
+    };
+    // The plan this route drew of its own, as the switch names it; null where
+    // there is none to switch to (a plain chart) or it IS the position (a
+    // journal link). Momentum is null on purpose: the Auto box is that lens's
+    // whole subject, so there the BOT lines are drawn beside it and nothing
+    // of the lens is replaced.
+    const lensPlan = d._momentum || d._heldPlan ? null
+      : d._vivek ? { name: "Scan plan", what: "the scanner's current plan" }
+      : !(d.entry != null && d.stop != null) ? null
+      : d._pm ? { name: "PhaseMap plan", what: "PhaseMap's zone plan" }
+      : mode === "spec" ? { name: "Specs plan", what: "the Specs row's plan" }
+      : { name: "Scan plan", what: "the scanner's current plan" };
+    // The switch: two buttons after Claude's position on the setup line. The
+    // position is the lit one; the lens's plan is the quiet one beside it.
+    const paintPlanSwitch = () => {
+      if (!posPlan || !lensPlan) { setLinePart("csl-plan", "", ""); return; }
+      const held = planView === "position";
+      // The buttons are rebuilt on each paint: a keyboard press must not lose
+      // its place, so focus goes back to the lit button when it was in here.
+      const was = document.querySelector(".csl-plan");
+      const refocus = !!(was && was.contains(document.activeElement));
+      const btn = (view, on, label, title) =>
+        `<button type="button" class="csl-pv${on ? " is-on" : ""}" data-view="${view}" aria-pressed="${on}" ` +
+        `title="${esc(title)}">${esc(label)}</button>`;
+      setLinePart("csl-plan", "",
+        `<span class="csl-pv-lbl">Lines</span>` +
+        btn("position", held, "Position", "Claude's position from the bot book: its entry, its live stop and the targets left") +
+        btn("lens", !held, lensPlan.name, `${lensPlan.what.charAt(0).toUpperCase()}${lensPlan.what.slice(1)} for this name, not the position`),
+        true);
+      const line = document.getElementById("ct-setline");
+      const me = line && line.querySelector(".csl-plan");
+      if (!me) return;
+      me.setAttribute("role", "group");
+      me.setAttribute("aria-label", "Which plan's lines the chart draws");
+      const banner = line.querySelector(".csl-pos");
+      if (banner && banner.nextSibling !== me) banner.after(me);
+      me.onclick = (e) => {
+        const b = e.target && e.target.closest ? e.target.closest(".csl-pv") : null;
+        if (!b || b.dataset.view === planView) return;
+        planViewPick = b.dataset.view;
+        applyPlanView(planViewPick);
+      };
+      if (refocus) { const lit = me.querySelector(".csl-pv.is-on"); if (lit) lit.focus(); }
+    };
+    function applyPlanView(view) {
+      planView = posPlan && view === "position" ? "position" : "lens";
+      const held = planView === "position";
+      if (held) drawPosLines(); else clearPosLines();
+      if (d._momentum) return;
+      if (d._vivek) applyVivekLevels(curTF);   // the ladder and its footer follow the view
+      else { clearStaticLines(); if (!held) { drawStaticLines(); footer(d); } }
+      if (held) {
+        renderPositionFooter(d, posPlan, lensPlan);
+        // What "My size" and ⧉ Plan read: the trade as FILLED (the stop as
+        // taken, so a trailed stop cannot size a position off zero risk).
+        const tp = (k) => { const t = posPlan.tps.find((x) => x.key === k); return t ? t.price : null; };
+        d._activeLevels = { entry: posPlan.entry, stop: posPlan.taken, tp1: tp("tp1"), tp2: tp("tp2"), tp3: tp("tp3"),
+                            rr: posPlan.rr, dir: posPlan.dir, grade: posPlan.grade, tag: "Bot position, as taken" };
+        if (typeof d._recalcMySize !== "function") wireSizeCalc(d);   // a chart with no plan of its own hid it
+      } else if (!d._vivek) {
+        d._activeLevels = undefined;           // back to the route's own top-level plan
+      }
+      // The chips are the LENS's read of the name: under the position's own
+      // numbers they described another trade ("WATCHING (no trigger)" beneath a
+      // LONG with TP1 banked, "CLEAN REACTION" of a SHORT the scan now reads).
+      // They go with the lens's plan. PhaseMap's stay -- its zones are still
+      // drawn, and ILLIQUID / HALT RISK must not drop out -- named as its own
+      // (chart.css), because STALLED beside a position reads as the journal's.
+      const chips = $("#ct-chips");
+      if (chips) { chips.hidden = held && !d._pm; chips.classList.toggle("is-pm", held && !!d._pm); }
+      if (tfNotice) tfNotice.hidden = held || !(tfs[curTF] || {}).approx;
+      if (typeof d._recalcMySize === "function") d._recalcMySize();
+      paintPlanSwitch();
+    }
+    // The book says whether this name is held: the banner's own request, so
+    // it costs nothing, and it never holds up the first paint -- the lens's
+    // plan draws, then the position takes over when the answer is in (before
+    // the first frame when the book was already read). A render that has
+    // been torn down ignores the answer.
+    let posAlive = true;
+    onRenderTeardown(() => {
+      posAlive = false; clearPosLines(); setLinePart("csl-plan", "", "");
+      const chips = $("#ct-chips");            // static markup: the next render starts with it showing
+      if (chips) { chips.hidden = false; chips.classList.remove("is-pm"); }
+    });
+    function adoptPosition(row) {
+      if (!posAlive) return;
+      const pp = positionFor(d, row);
+      if (!pp) return;
+      posPlan = pp;
+      applyPlanView(planViewPick === "lens" && lensPlan ? "lens" : "position");
+    }
+    if (market !== "scalp") botPositionHere().then(adoptPosition).catch(() => { /* the lens's own plan stays drawn */ });
 
     // Fix-10 #4: ⧉ Plan — copy the ACTIVE timeframe's plan as pasteable text.
     const planBtn = $("#cf-plan");
@@ -3929,7 +4671,10 @@
       const f = (v) => (v == null || !isFinite(v)) ? "—" : fmt(v, c);
       // Named for what it is, no disclaimer (owner ruling 2026-09-28), and no
       // empty "· ·" slot when the chart has no grade.
-      const tag = [`${d._activeTf || curTF} ${d._momentum ? "Auto plan" : "plan"}`, d.grade, "Vivek 5.0"]
+      // A plan that names itself (Claude's position) carries its own tag and
+      // the grade it was TAKEN at, not the scan's grade for the name now.
+      const tag = [lv.tag || `${d._activeTf || curTF} ${d._momentum ? "Auto plan" : "plan"}`,
+        lv.tag ? lv.grade : d.grade, "Vivek 5.0"]
         .filter(Boolean).join(" · ");
       const txt = `${SYM} ${(lv.dir || d.dir || "LONG").toUpperCase()} — entry ${f(lv.entry)} · SL ${f(lv.stop)} · ` +
         `TP1 ${f(lv.tp1)} / TP2 ${f(lv.tp2)} / TP3 ${f(lv.tp3)} · R:R ${(+lv.rr || 0).toFixed(2)} (${tag})`;
@@ -5034,9 +5779,9 @@
       const book = await fetchJsonOnce("data/vivek_bot_book.json");
       if (!book) return;
       const want = (symbol || "").toUpperCase();
-      const pos = (book.open || []).find((p) =>
-        String(p.symbol).toUpperCase() === want &&
-        (p.market || market) === market && p.status !== "closed");
+      // The same row render() draws the BOT lines from (openBotPosition), so
+      // the words on this line and the lines under it cannot disagree.
+      const pos = openBotPosition(book, symbol, market);
       if (!pos) return;
       const dirUp = String(pos.direction || "long").toUpperCase();
       let flip = "";

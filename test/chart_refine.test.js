@@ -81,9 +81,15 @@ test("the on-chart tag and the footer share one rule: W / 3D / 4H / D, or D·ref
   assert.equal(f("1D", false), "D");
   assert.equal(f("4H", true), "D·ref", "a 4H view that borrowed the Daily plan says so");
   assert.equal(f("3D", true), "D·ref");
-  assert.match(body("applyVivekLevels"), /const lvlLabel = "200 SMA·" \+ smaTfCode\(key, !!\(tfs\[key\] \|\| \{\}\)\.approx\);/);
-  assert.match(body("renderVivekFooter"), /200 SMA \(\$\{smaTfCode\(tfKey, isRef\)\}\)/,
-    "the footer reads the same helper, so the two cannot disagree again");
+  // Both name the level through smaLevelName since 2026-12-22 ("200 SMA", or
+  // "SMA 86" on a short-history proxy: test/chart_honesty.test.js) and still
+  // take the timeframe code from the one helper.
+  assert.match(body("applyVivekLevels"), /const lvlLabel = smaLevelName\(lv\) \+ "·" \+ smaTfCode\(key, !!\(tfs\[key\] \|\| \{\}\)\.approx\) \+/);
+  assert.match(body("renderVivekFooter"), /\$\{smaLevelName\(lv\)\} \(\$\{smaTfCode\(tfKey, isRef\)\}/,
+    "the footer reads the same helpers, so the two cannot disagree again");
+  const name = new Function(`${constSrc("smaProxyWin")} ${constSrc("smaLevelName")} return smaLevelName;`)();
+  assert.equal(name({ level: 1 }), "200 SMA", "a plan that does not say proxy is the 200 SMA, as before");
+  assert.equal(name(null), "200 SMA");
 });
 
 test("'trade levels are the Daily plan' is said only where it is true", () => {
@@ -862,6 +868,7 @@ test("#80 one setup line: the MTF read and Claude's position, no boxed banners",
   const toggle = { querySelector: (sel) => btns[(/data-tf="([^"]+)"/.exec(sel) || [])[1]] || null };
   const run = new Function("setLinePart", "onRenderTeardown",
     `${constSrc("TF_LABEL")} ${constSrc("esc")} ${constSrc("TFS_MIN_RR")} ${constSrc("TFS_NEAR_PCT")}
+     ${constSrc("smaProxyWin")} ${constSrc("smaLevelName")}
      ${fnSrc("renderTFSetups")} return renderTFSetups;`)((...a) => parts.push(a), () => {});
   const tf = (armed, trig, rr, close, level) => ({ levels: { armed, entry_trigger: trig, rr, level },
     candles: [{ close }] });
@@ -886,6 +893,7 @@ test("an R:R just under the 1.5 minimum never prints as 1.5 (2026-12)", () => {
   const parts = [];
   new Function("setLinePart", "onRenderTeardown",
     `${constSrc("TF_LABEL")} ${constSrc("esc")} ${constSrc("TFS_MIN_RR")} ${constSrc("TFS_NEAR_PCT")}
+     ${constSrc("smaProxyWin")} ${constSrc("smaLevelName")}
      ${fnSrc("renderTFSetups")} return renderTFSetups;`)((...a) => parts.push(a), () => {})(
     { "1D": { levels: { armed: true, entry_trigger: "retest", rr: 1.49, level: 1.9 }, candles: [{ close: 2 }] } },
     { querySelector: () => btn });
@@ -904,8 +912,11 @@ test("the footer states the stop rule once, as the engine runs it (2026-12)", ()
   // already stated the rule.
   const els = {};
   const $ = (sel) => els[sel] || (els[sel] = { classList: { add() {} } });
+  // + vivekWriteup: the paragraph's own function since 2026-12-22 (it is
+  // built from the plan on screen; test/chart_position.test.js).
   const footer = new Function("$", "fmt", "smaTfCode",
-    `${fnSrc("renderVivekFooter")} return renderVivekFooter;`)($, String, () => "D");
+    `${constSrc("VK_TF_NAME")} ${constSrc("smaProxyWin")} ${constSrc("smaLevelName")}
+     ${fnSrc("vivekWriteup")} ${fnSrc("renderVivekFooter")} return renderVivekFooter;`)($, String, () => "D");
   footer({ grade: "A+", score: 8, score_max: 8, analysis: "BHP: move SL to break-even at TP1, then to TP1 at TP2." },
     { level: 1, entry: 1, stop: 0.9, tp1: 1.1, tp2: 1.2, tp3: 1.3, rr: 2, armed: true, entry_trigger: "reclaim" }, "1D");
   const txt = els["#cf-analysis"].textContent;
@@ -1011,6 +1022,7 @@ test("#2 the 3-column phone grid is the VIVEK footer's alone", () => {
   const $ = () => el;
   const fns = new Function("$", "fmt", "TV_PLAN", "smaTfCode", "market",
     `const isCryptoMarket = () => false; const esc = String;
+     ${constSrc("VK_TF_NAME")} ${constSrc("smaProxyWin")} ${constSrc("smaLevelName")} ${fnSrc("vivekWriteup")}
      ${fnSrc("tvSymbolFor")} ${fnSrc("renderVivekFooter")} ${fnSrc("renderMomentumFooter")} ${fnSrc("footer")}
      return { renderVivekFooter, renderMomentumFooter, footer };`)(
     $, String, { autoMaxAge: 60, maxStopPct: 15 }, () => "D", "asx");
@@ -1038,6 +1050,7 @@ test("#3 a timeframe that borrows the Daily plan carries no state and no sub-lab
   const parts = [];
   const run = new Function("setLinePart", "onRenderTeardown",
     `${constSrc("TF_LABEL")} ${constSrc("esc")} ${constSrc("TFS_MIN_RR")} ${constSrc("TFS_NEAR_PCT")}
+     ${constSrc("smaProxyWin")} ${constSrc("smaLevelName")}
      ${fnSrc("renderTFSetups")} return renderTFSetups;`)((...a) => parts.push(a), () => {});
   const daily = { armed: true, entry_trigger: "retest", rr: 3, level: 1.9 };
   run({ "4H": { approx: true, levels: daily, candles: [{ close: 1.905 }] },
