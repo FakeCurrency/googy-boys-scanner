@@ -1552,11 +1552,16 @@ rows keep their tag and run to their exits. For NEW entries and the guards:
 
 **Switched on later the same day ("Switch on the skip rule for stale
 markets"):** a stock market's in-session run with no price bar dated today
-is treated as a shut market. The count that came first: across 1,132
-in-session scans on 178 ordinary sessions (ASX 554 over 90 days, NASDAQ 578
-over 88, Aug to Dec 2026) it would never have skipped one, and on every shut
-day in that history (weekends, Labor Day, Thanksgiving) every scan had no
-bar for the day. This covers a one-off closure that no calendar lists.
+is treated as a shut market. The count, corrected the same night to the
+bot's own trading window: across 1,066 in-session scans on 178 ordinary
+sessions (ASX 496 over 90 days, NASDAQ 570 over 88, Aug to Dec 2026) it would
+have skipped one, the ASX at 10:18 on Fri 25 Sep, before any share had
+traded, and nothing was booked on that scan. On every shut day in that
+history (weekends, Labor Day, Thanksgiving) every scan had no bar for the
+day. This covers a one-off closure that no calendar lists. A price feed that
+stops sending today's bar looks the same to the bot, so each skip is counted
+on the book and becomes an alarm if it lasts: a warning after 1 hour of that
+market's session, a red run after 3.
 
 Not in: a 7-day wait after a time stop. It was replayed the same day (V12)
 and did nothing, so it is not proposed (the figures are below).
@@ -1590,6 +1595,11 @@ its log, and `data/research/decision_replay/summary.json` is now this run).
   310.
 - **No time stop** made +0.266R a trade over 75 trades but did not repeat on
   the second set of names.
+- **Listed products were still in this draw.** It drew 26 NASDAQ names the bot
+  refuses since hc4-3 (21 had prices). None of the 346 trades is in one, so the
+  figures for today's rules stand; the committed summary lists only those
+  trades, so the variants and the no-slot-cap rows were not checked. The next
+  run leaves such names out and its header says how many.
 
 **Why none of this can carry a rule decision yet.** The replay draws 300
 names a market, and each run draws different ones: this run and the 3 Nov run
@@ -1679,3 +1689,98 @@ Today no market passes item 1.
 *Regenerate the live-book figures with `python scripts/decision_pack.py`. It
 is read-only and stdlib-only, and `tests/test_decision_pack.py` checks that the
 register above matches its frozen thresholds.*
+
+## 22 Dec 2026, overnight: the live changes were reviewed again
+
+After the four rule changes of 22 Dec went live (hc4-3, the guard reading,
+the no-bar rule, PhaseMap 1.4.0), four independent reviewers read them on
+main and a second reviewer tried to knock down each finding. No wrong trade
+was found and none is waiting to happen this week. What they did find is in
+three groups.
+
+### Fixed the same night (no trade rule moved)
+
+- **The no-bar rule was silent.** A run it skipped left one log line; the
+  book was still saved, so every "is it running" lamp stayed green. If the
+  price feed ever stopped returning the day's bar on a real session, stops
+  would have gone untested with nothing saying so. A skipped run is now
+  recorded, the scan says so in words, and the watchdog raises
+  `no_bar_<market>`: a warning after one session hour of skipping, a red run
+  after three.
+- **The rule was judged too early.** It looked at the scan's frames before
+  the held names were re-fetched, so on a morning when the big download
+  returned only yesterday's copies it threw away the live prices the
+  re-fetch then got, and a held name through its stop would not have closed.
+  It is now judged on the frames the run ends up with. This puts back, in
+  that one corner, what the bot did before 22 Dec.
+- **A price of zero is no price.** A 0 or not-a-number close on a held name
+  was being treated as a refused print (valued at its last good mark, and
+  accepted as real on the third run: a stop-out at 0). It is now an unpriced
+  row, valued at its stop by the loss guard, as the guard's own rule says.
+  Never seen in the data.
+- **The count beside the switch was on the wrong window.** It is 1,066 scans
+  inside the bot's own hours over 178 ordinary sessions, and the rule would
+  have fired once: the ASX at 10:18 on Fri 25 Sep, before any name had
+  traded. Nothing was booked on that scan, so the skip would have been
+  right. Every weekend and listed-closure scan had no bar.
+- **Wording.** The deck, the chart, the system page and the status sheet
+  still described four cells and said a preferred share could get through.
+- **The replay still traded listed products.** It now drops them when the
+  live switch is on, so the replay and the bot follow one rulebook.
+
+### Waiting for his OK (built and tested, not merged)
+
+- **A real late-session halving is booked as a share split.** The split
+  check compares the last accepted mark with the close of the mark's own
+  day. If the mark was taken at 2 pm and the stock really halved by the
+  close, that looks like a 2-for-1 split: the row is restated (entry and
+  stop halved, units doubled) and a loss of about 5R vanishes from the
+  record and from the loss guards. It needs a move of more than 35% in the
+  last two hours of a session that lands within 3% of a split ratio, and it
+  has never happened in the book. The fix: call it a split only when the
+  vendor's bar for that day no longer contains the mark (history was
+  rewritten); if the stock really traded at the mark that day, the move is
+  real. It changes what the book records in that case, so it waits for him.
+
+### His rulings (nothing changed)
+
+- **The product rule refuses two ordinary companies.** "Investments Limited"
+  in the name catches Premier Investments (PMV, the retailer; the book has
+  traded it) and NZ King Salmon (NZK). It also catches two NASDAQ asset
+  managers' ordinary shares (PAX, VINP), which are a judgement call.
+  Smallest change: apply that name pattern only when the sector is blank or
+  financial. That frees PMV and NZK and keeps every listed investment
+  company out.
+- **Two kinds of product still get through.** WAFDP (WaFd's preferred line,
+  which NASDAQ names only "Depositary Shares") and the business development
+  companies NASDAQ does not label as funds: GAIN (open in the book now, as
+  taken), CSWC, NMFC, HRZN, RWAY. Twelve sister companies are already out
+  through NASDAQ's "Closed End Fund" label. Whether these count as listed
+  investment companies is his call.
+- **A tokenised S&P 500 fund is in the crypto list** (SPYX). It was a
+  High-conviction A+ long on 18 Dec; the book was full. Tokenised shares
+  were kept on purpose because they trend with the share; a fund token was
+  never ruled on.
+- **A fill can still be booked at yesterday's close for one name.** The
+  no-bar rule is all-or-nothing: if any name has a bar for the day, a name
+  that has not traded yet is still filled at its previous close. Since
+  7 Oct that was 1 of 52 ASX fills (LFG, 26 Nov, entered at 3.17 when the
+  stock never traded under 3.22 that day: about 0.28R kinder than real) and
+  none on NASDAQ outside Thanksgiving. A per-name rule (a fill needs the
+  name's own bar for the day) is a new trade rule: a next-cycle candidate.
+- **Both refused prints on record were real moves.** INTR (26 Oct, -38%) and
+  PCVX (5 Oct, +41%). Under the 22 Dec guard ruling a refused print is
+  valued at its last accepted mark for up to two runs, so the guard would
+  have read INTR about $345 kinder twice before charging it in full. No
+  breach would have been missed. The split it protects against has not
+  happened yet. Recorded for the next review of that ruling.
+- **PhaseMap, three small things for a 1.4.1** (each needs his yes and a
+  ruleset bump): a quiet range that ends without a setup is still kept, so
+  about one sweep in five of the old "stale range" problem remains (330
+  cases over 848 ASX names; one live card, PNN, with no visible difference);
+  a band one price wide still prints as "0.110-0.110" and a floored edge as
+  "0.0000000100" (display); and the new zero-volume halt tag fires on STRK,
+  a coin Yahoo carries no volume for (one wrong label).
+
+Every name in question, with the smallest change for each, is in
+`docs/archive/PRODUCT_RULE_NAMES_2026-12-22.md`.

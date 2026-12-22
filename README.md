@@ -36,8 +36,9 @@ front-end mirrors a handful of its constants, and
 ## The bot book — the only track record
 
 `journal/vivek_bot_book.<market>.json` (one canonical file per market) is the
-record. It takes **A/A+ longs in the four high-conviction cells** (1W reclaim,
-1W break, 3D reclaim, 1D break) on rows reacting at a weekly or 3-day level, at
+record. It takes **A/A+ longs in the three high-conviction cells** (1W reclaim,
+1W break, 1D break; the 3D reclaim went on 2026-12-22 with cycle hc4-3), no
+funds or listed products, on rows reacting at a weekly or 3-day level, at
 most 60 open across all markets at a fixed $2,500 each (the same $150,000 book
 as the earlier 30 × $5,000), one position per symbol and per company on each
 market (a name listed on both stock markets can be held on each), six per sector
@@ -119,7 +120,7 @@ journal/              the books — vivek_bot_book.<market>.json is the track re
 data/                 sector map (feeds the sector cap), edge ledgers, research outputs
 tests/ · test/        Python suites · JS suites
 docs/                 decision pack, REFINE200 ledger, CLAUDE.md history, archived notes
-.github/workflows/    25 workflows; OPERATIONS.md has the schedule
+.github/workflows/    26 workflows; OPERATIONS.md has the schedule
 ```
 
 ## Operating it

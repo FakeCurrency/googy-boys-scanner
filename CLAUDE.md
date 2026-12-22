@@ -174,8 +174,9 @@ public/             the site; public/data/ = published JSON
 functions/api/      scan, close, heartbeat, health, morning_plays, price/quote
 journal/            the bot book (canonical per-market files) + state
 data/               sector_map.json (a SIGNAL path), edge ledgers, history archive,
-                    universe cache, research/ (parity/fill/confluence studies; not on the site)
-scripts/            CI-side tools (gates, edge pipeline, ops, digest, resize, decision pack)
+                    universe cache, research/ (parity/fill/confluence/light-run studies; not on the site)
+scripts/            CI-side tools (gates, edge pipeline, ops, digest, resize, decision pack);
+                    research/ (history studies run by hand: stdlib + the git CLI, no workflow)
 tests/ · test/      pytest · JS suites (+ test/e2e Playwright)
 docs/               claude-history.md · DECISIONS_2026-10-14.md · REFINE200 ledger ·
                     REPO_SIZE.md · archive/ (dated working notes)
@@ -191,7 +192,7 @@ them.
 
 ---
 
-## Workflows (25)
+## Workflows (26)
 
 | Workflow | Trigger | Does |
 |---|---|---|
@@ -216,6 +217,7 @@ them.
 | `test.yml` · `test_alerts.yml` | push (path-filtered)/PR · manual | the CI gate · alert-path self-test |
 | `commit_sentinel.yml` | every push to main | unknown pushers/identities, force-pushes, a push of 20+ commits (GitHub lists only 20); detection only |
 | `crypto_source_check.yml` · `data_depth.yml` | manual (+ `.github/crypto-source-kick`) | read-only venue check + dry crypto scan · history-depth probe |
+| `chart_parity.yml` | `47 22` nightly; manual (rows, symbols, seed) | READ-ONLY probe: a few published rows per market, history from `/api/price` through chart.js's own functions, each published 1D/3D/1W/4H level rebuilt as the scan saw it and compared at 0.05%; table in the step summary. WARNING-ONLY (green on a mismatch): read the `CHART PARITY: OK|PARTIAL|MISMATCH|NOTHING COMPARED|PROBE FAILED` line. No WATCHDOG entry, no commit |
 
 Exact crons, backstops and what a missed run looks like: `OPERATIONS.md` →
 "Who triggers what".
@@ -324,11 +326,21 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   keeps the book's mark over a stock quote whose newest bar is older than
   `last_mark_day`. Half days stay ordinary sessions (his call). **No bar for
   the day = a shut market** (`vivek_run.no_bar_today`,
-  `VIVEK_BOT_SKIP_NO_BAR_TODAY`, switched on by him the same day after the
-  count: 0 wrong skips in 1,132 in-session scans over 178 ordinary sessions,
-  and it fired on every scan of every shut day): a stock market's in-session
-  run whose frames hold not one bar dated today opens, closes and time-stops
-  nothing, which covers a one-off closure no calendar lists. A 7-day wait
+  `VIVEK_BOT_SKIP_NO_BAR_TODAY`, switched on by him the same day; the count
+  over the bot's own window: 1,066 scans across 178 ordinary sessions, one
+  firing, ASX 10:18 Fri 25 Sep before any name had traded, nothing booked on
+  that scan; every scan of every shut day had no bar): a stock market's
+  in-session run whose frames hold not one bar dated today opens, closes and
+  time-stops nothing, which covers a one-off closure no calendar lists. It is
+  judged AFTER the held-name refetch (a refetched bar for today keeps the
+  session open and its stop is booked). Every skip is counted on the market's
+  canonical book (top-level `no_bar`: day, runs in a row, first, last; never
+  in the combined book or its public twin; the first in-session run with a
+  bar removes it), is said on the scan's bot line (`vivek_run.no_bar_note`),
+  and a run of them is an alarm (`no_bar_<market>`, the Watchdog bullet). A
+  held row's close that is not a finite number above zero is no price: the
+  row is UNPRICED that run (`[bad_price]`). `tests/test_no_bar_hardening.py`,
+  `tests/test_no_bar_alarm.py`. A 7-day wait
   after a time stop was replayed the same day (V12) and did nothing: NOT
   adopted. hc4-3 has no pre-registered checkpoint lines yet (draft lines and a
   draft go-live bar wait for his ruling in the decision doc).
@@ -357,6 +369,27 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   the first in-session run; hc4-2's entry-cohort reads use it (hc4-1 runners
   already past day 29 are stamped late; nothing reads theirs). Stamps are
   guarded: a failure logs one WARNING and never costs the fill or the save.
+- **Fill-bar and close stamps (22 Dec; report only, each in its own guard,
+  optional on a row, never back-filled):** new fills carry `level` +
+  `sma_window` (of the plan the bot walked to, so the row's `timeframe`, not
+  always its `level_tf`), `level_asof` (the newest daily bar that plan was
+  built on), `fill_bar` {date, open} and, only when the regular session was
+  shut at the fill (in practice 16:00-16:15), `post_bell: true`; a later
+  in-session run then writes `next_open` {date, open} once. Every close
+  carries `closed_at` (UTC, `opened_at`'s format; the journal and the deck
+  date and order closes by it). A close `run_market` books also carries
+  `stop_bar` {date, open, low} (stop and trail exits; the exit day's bar,
+  still forming) and `resting_stop` {hit, px, r} (rows that never reached TP1:
+  what an order resting at the original stop would have got, before costs).
+  Three nulls = never reached; NO key = not known, never "not reached": stock
+  bars are dividend-adjusted, so an earlier touch counts only when the frame
+  reproduces `fill_bar.open` within `VIVEK_BOT_RESTING_STOP_BASIS_TOL`, and
+  rows opened before 22 Dec have no `fill_bar` (the decision pack says how many
+  closes that leaves out; do not judge its table before about 20 Jan). A split
+  divides `level` and both opens once, in `vivek_run._restate_fill_stamps`;
+  never add them to `mark_sanity._SPLIT_PRICE_FIELDS`. A test that compares
+  saved books must drop `closed_at` as it drops `opened_at`. Tests:
+  `tests/test_fill_bar_stamps.py`, `tests/test_close_stamps.py`.
 - **Capacity:** 60 open across ALL markets (`VIVEK_BOT_MAX_OPEN_TOTAL`),
   $150,000 notional, one per symbol PER MARKET, **6 per sector PER MARKET**
   (`sectorcache.global_sector_load` warns when one real sector exceeds it summed
@@ -450,7 +483,10 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   covered"): half days and one-off closures are not in the table.
 - **`bot_rules.json`** carries rules AND state (`open_total`, `closed_total`,
   `entry_quality`; `null` = unreadable), `rules_exits` (a classification,
-  not a gate) and `market_holidays` (the closure table the session gate reads); unenforced limits sit under `not_enforced`. Readers: status.js, journal.js, the deck, the evidence brief.
+  not a gate), `market_holidays` (the closure table the session gate
+  reads) and `fail_open` (per market, the last in-session run only: fills
+  taken past a gate that could not be answered, plus `sector_merge_failed`;
+  counting only, `vivek_run.LAST_FAIL_OPEN`); unenforced limits sit under `not_enforced`. Readers: status.js, journal.js, the deck, the evidence brief.
   Moving the cap or the notional also moves the close ceilings and fallbacks
   (`close.js`, journal.js, `vivek_run.CLOSE_BATCH_MAX`, close_position.yml,
   status.js `FALLBACK_CAP`, system.html) — `tests/test_close_ceiling_parity.py`
@@ -580,6 +616,14 @@ controls or calls-to-action).
   (10), never past (a fossil can fabricate a stop-out); never saves an empty
   dict; a reused frame is a tagged copy whose ORIGINAL `fetched_at` keeps
   ageing (`data.mark_age_h`, unknown = inf). Rows publish a sparse `price_age`.
+  A reused frame also keeps the last bar it was fetched with, and the scan
+  judges that bar by its OWN clock, so after the bell the ASX closing scan
+  reads an earlier price as the close for names its download dropped: 16.5%
+  of rows read a different last close next session after such a scan, 0.9%
+  after one that downloaded every name. The bot refuses to fill off a reused
+  frame; the published list does not. OPEN: judging a reused frame at its own
+  `fetched_at` changes published rows, so it waits for the owner (since the
+  22 Dec sweep fix no ASX scan has reused a frame).
 - **Yahoo takes back daily closes it has already served** (US from about 20:15
   New York, ASX indices yesterday's close during the next session). The NEWS
   page's index and sector cards publish the two `closes` they were measured on,
@@ -592,7 +636,20 @@ controls or calls-to-action).
   auction reaches Yahoo ~20 min late; NASDAQ 16:30 New York); the Ignition,
   Momentum/Specs and digest ASX gates derive from it. Exceptions: the ledger's
   ASX 16:45 and the US digest's 16:05. Shared clock `scripts/_marketclock.py`;
-  pins `tests/test_bar_final.py`. Frame ages use the market's calendar.
+  pins `tests/test_bar_final.py`. Frame ages use the market's calendar. At the
+  after-the-bell scan (16:00 to 16:15) the bar is not final: 72.7% of ASX rows
+  read a different last close a session later, typically by 0.42% (NASDAQ
+  5.5%, 0.061%).
+- **Light-run study** (22 Dec, report only,
+  `data/research/light_run/summary.md`; regenerate with `python3
+  scripts/research/light_run_study.py --write`, helpers with `--self-test`):
+  157 of the 162 hc4 fills booked in session were already on the previous
+  close's list in the same cell (113 of 120 on the first scan stamped once
+  the bar was final). 5 were not (CEH, PPS, OBL, AEP, GOMINING), and for CEH,
+  PPS and AEP the reading the bot followed was the wrong one: a lost bar on
+  13 Oct, one scan's different older prices on 28 Sep. The other 25 fills
+  were booked by the closing scan, 24 of them stock fills in the 15 minutes
+  after the bell, which a signal run placed after bar-final cannot book.
 - **Holidays:** `config.MARKET_HOLIDAYS` is the dated full-day closure table
   (asx, nasdaq; from 2026-09-01 to the end of 2027; early closes not listed;
   re-checked 22 Dec against the price archive's precedents, two calendar
@@ -732,13 +789,28 @@ still current). Push delivery went with Discord.
 baseline: monthly shards `data/edge_rosters/<YYYY-MM>.json`, no cap;
 `data/edge_rosters.json` is the summary the backstop reads) → `book_stress.py`
 → `alert_edge_report.py` (step summary, read-only) → `edge_summary.py`
-(`public/data/edge_summary.json`, schema 2: per market, excess vs index,
-counted exclusions).
+(`public/data/edge_summary.json`, schema 3: per market, excess vs index,
+counted exclusions, plus `bot_setups` and `weekly`; additive, every schema-2
+block unchanged).
 
 - A SIDE LEDGER: the scripts READ `alert_history.json`, never write it; the
   rosters, the summary and the decision pack IMPORT the report's maths — never
   re-type a statistic. `alert_returns.py` stops (exit 2) on an unreadable
   ledger; it never starts a fresh one over the old rows.
+- **Which cell a roster row sat in** (22 Dec): rows carry `level_tf` and
+  `armed_plans` ({timeframe: trigger}; null = cannot tell), copied off the scan
+  row, report-only. `edge_rosters.py` backfills them blank-only from the row's
+  own scan (`generated_at` = `snapshot_at`, never a later one) inside the 5-day
+  lookback; `--backfill-days N` reaches further where git holds the history;
+  rows from before 14 Oct can never be filled. The report's BOT SETUPS cut reads
+  the cell under `VIVEK_BOT_ENTRY_CELLS` + `VIVEK_BOT_LEVEL_TF_ALLOW` as they
+  stand now, so weeks from before those cells were chosen are a look back, not
+  a forward test; products count in its "other" line; its first week is a
+  backlog. BY ISO WEEK prints both SEs (`clustered_se()` in
+  `alert_edge_report.py` is the one home of the week-clustered one; read the
+  larger). The alignment ledger carries no timeframe, trigger or level and
+  cannot be cut by cell. `edge_rosters.py --dry-run` still downloads prices
+  (it only skips the write): it is not an offline check.
 - Returns FREEZE at first measurement and read COMPLETED bars only
   (`ALERT_RETURNS_BAR_FINAL`). New stamps carry `stamped_at`, `base_bar`,
   `price_source`, `bench` (`ALERT_RETURNS_BENCHMARK`). Weekend stock alerts file
@@ -778,7 +850,13 @@ counted exclusions).
   market's own clock, DST-safe): past `WATCHDOG_STOCK_SCAN_MAX_SESSION_H` (3)
   it raises CRITICAL `scan_stale_<market>` (NEXT100 #13); crypto keeps the
   `book_stale` rule. The Python helper and health.js `sessionHours` run the
-  same `tests/fixtures/session_hours_cases.json`. CRITICAL `holiday_table`
+  same `tests/fixtures/session_hours_cases.json`. `no_bar_<market>` reads the
+  `no_bar` record off the same canonical book: session hours since its
+  `first`, less the days `MARKET_HOLIDAYS` lists, WARNING from
+  `WATCHDOG_NO_BAR_WARN_SESSION_H` (1), CRITICAL and one red run past the same
+  3. A closure nobody listed and a price feed with no bar for the day look the
+  same to it, so its message names both; listing the date ends it, and so does
+  the first in-session run with a bar. CRITICAL `holiday_table`
   fires when the closure table is about to run out, `holiday_table_lapsed`
   once it has (the bot book's "Session gate and shut days").
 - **Morning plays** (`scripts/morning_plays.py`): HIGH CONVICTION longs, no
@@ -1113,7 +1191,18 @@ next-cycle candidates H1–H4). No trade rule, grade, gate or book row moved.
 - **Decision replay** (`scanner/vivek_parity.py`): its baseline is the live
   rules, so since hc4-3 it opens no 3D reclaim and V6 / V8 are read the other
   way round (`V6_with_3d_reclaim`, `V8_3d_reclaim_off_asx_only`: the cell put
-  back). It mirrors hc4-2 (a break's
+  back). Since hc4-3 it and both backtests also leave out every name the bot
+  refuses as a listed product (`vivek_backtest.sample_less_products`, the bot's
+  own matcher and switch). The draw is made as before and those names are then
+  taken out of it, so the rule moves no other name, in the first draw or in the
+  replication's second (`vivek_parity.drawn_symbol_map`); a listing added or
+  dropped still re-draws a sample. The header line, `params.products_removed`
+  and `coverage[market].product_rule` say how many went
+  (`tests/test_replay_products.py`). `tests/test_product_rule_universe.py` pins
+  what the bot's two name rules say today about 145 real names: a red line
+  there means the bot's trades changed, which is the owner's ruling (the names
+  he may want to move: `docs/archive/PRODUCT_RULE_NAMES_2026-12-22.md`).
+  It mirrors hc4-2 (a break's
   R:R re-checked at the fill → `fill_rr`; one per company → `dup_company`;
   GICS sectors via the bot's `_sector_key`); a day's candidates go in the
   live scan's order (grade → score → R:R, `_rank_key`; `_build_row` now
@@ -1224,3 +1313,48 @@ or book row moved in these phases. Phases 4, 5, 7, 8 and 9 have not started.
   `tests/test_decision_pack_scoreboard.py`). The checkpoints header says when
   `summary.json`'s cycle is not the live cycle; the evidence brief's
   live-cycle line ends "closes + open: ...".
+- **Chart and engine parity (phase 6):** two suites joined by
+  `tests/fixtures/chart_engine_parity.json`: `tests/test_chart_engine_parity.py`
+  rebuilds it from the engine's own resamplers and SMA over 12 frozen
+  histories and fails on drift; `test/chart_engine_parity.test.js` makes the
+  shipped chart.js reproduce it. After a deliberate engine resampling or SMA
+  change: `python3 tests/test_chart_engine_parity.py --write`, then the node
+  suite; red there means the chart draws other bars than the engine grades.
+  The weekly STAMP differs by design (the engine labels a week by its Friday,
+  the chart by the week's last session); sessions, prices, the distance
+  between the stamps and the marker lookup are pinned instead.
+  `scripts/chart_parity_probe.js` (the nightly `chart_parity.yml`) slices
+  chart.js by name (`SLICED_CONSTS`, `SLICED_FUNCTIONS`, `CHART_CALLS`): a
+  rename in chart.js needs the same edit there; a constant or helper those
+  lean on is taken along by itself (`sliceChart`). `FAIL_ON_MISMATCH` is the
+  one switch that turns a nightly mismatch, or a run that compared nothing,
+  red (his call, after a few weeks of tables). Crypto rows read from Binance
+  and crypto 4H levels are not probed.
+- **ASX coverage (phase 6, report only):** `<market>_vivek.json` carries
+  `priceable`, `not_priceable` and `coverage_priceable_pct`: coverage over
+  the lines a feed can price (a line is left out only when its sector is in
+  `universe.NO_CLASS_SECTORS`, "Not Applic" or "Class Pend", a blank sector
+  is not one, AND it has no frame this scan; about 99.6 on a healthy ASX
+  scan, the same as `coverage_pct` on NASDAQ and crypto). `coverage_pct` is
+  UNCHANGED (about 90 on the ASX) and is still what the deck's amber pill
+  reads: redefining it would loosen that. run.py's "!! LOW" counts every
+  line for itself, before the scan. Both let a scan missing up to 196 real
+  ASX names pass. A reused cached frame counts as data in all of them: read
+  `from_cache` beside them. The rule keeps no memory, so labelled funds lost
+  with a cold cache are left out too and an outage can read high (1.4 points
+  at worst so far, 6.4 at most). Nothing is dropped from the universe on
+  those labels (120 labelled lines price). Fenced: nothing in the trade path
+  reads the keys (`tests/test_coverage_priceable.py`). Showing the new
+  figure on the deck, or moving the amber rule to it, is his call.
+- **The 22 Dec rule changes, reviewed again overnight:** what was fixed, what
+  waits for his OK and what needs his ruling is in the decision doc ("22 Dec
+  2026, overnight: the live changes were reviewed again"). `mark_sanity`'s
+  split check still books a REAL late-session halving as a share split; the
+  fix is built and waits as an open pull request.
+- **Rule words on screen follow the rules file:** system.html fills the entry
+  cells (`entry_cells`, `entry_cells_list`, `entry_cells_walk`), the cycle tag
+  and the listed-product row from `bot_rules.json`; the typed words are the
+  offline fallback, held to config by `tests/test_rule_wording.py`
+  (`test/rule_wording.test.js` runs the page's own hydrator). The status sheet
+  counts a cycle's closes with no target: a cycle's checkpoint lines, when it
+  has them, are the journal's strip.
