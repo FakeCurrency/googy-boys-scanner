@@ -335,25 +335,35 @@ test("#92 ONE table says which grades a tab lists, and buildList reads it", () =
   assert.deepEqual(buildList("watch").map((r) => r.symbol), ["ALGO", "GOMINING", "SPYX"]);
 });
 
+// What a tap on a grade tab does, as shipped.
+const TAB_TAP = (() => {
+  const at = APP.indexOf('document.querySelectorAll("#tabs .seg-btn").forEach((b) => b.addEventListener("click"');
+  assert.ok(at > 0, "app.js no longer wires the grade tabs in one place");
+  return APP.slice(at, APP.indexOf("}));", at) + 4);
+})();
 // The shipped renderRows, tabNow, paintTabs and buildList over fake DOM.
 // `place`: { held, y } the row the reader is being put back on, his scroll.
 function deckHarness(stateOver, place) {
+  const tappable = (b) => { const on = []; return Object.assign(b, { addEventListener: (_t, f) => on.push(f), click: () => on.forEach((f) => f()) }); };
   const mkBtn = (tab) => {
     const b = { dataset: { tab }, on: false, pressed: "false",
       classList: { toggle: (c, v) => { if (c === "is-active") b.on = !!v; } },
       setAttribute: (k, v) => { if (k === "aria-pressed") b.pressed = v; } };
-    return b;
+    return tappable(b);
   };
   const btns = ["aplus", "a", "watch"].map(mkBtn);
   // #results as the page has it: writing the list makes new rows, all shut
-  let html = "", rows = [];
-  const frames = [];
+  let html = "", rows = [], goes = [];
+  const frames = [], saved = [];
   const drawn = (part) => symsIn(part).map((sym) => ({ dataset: { sym }, open: false }));
   const wrap = { isConnected: true, querySelector: () => null,
-    get innerHTML() { return html; }, set innerHTML(v) { html = v; rows = drawn(v); },
+    get innerHTML() { return html; }, set innerHTML(v) { html = v; rows = drawn(v);
+      goes = [...v.matchAll(/data-go-tab="(\w+)">([^<]*)</g)].map(([, goTab, label]) => tappable({ dataset: { goTab }, label })); },
     insertAdjacentHTML(where, part) { html += part; rows.push(...drawn(part)); },
-    querySelectorAll: (s) => rows.filter((r) => r.open === (s === ".row-wrap.open")) };
-  const document = { querySelectorAll: (s) => (s === "#tabs .seg-btn" ? btns : []) };
+    querySelectorAll: (s) => (s === "[data-go-tab]" ? goes : rows.filter((r) => r.open === (s === ".row-wrap.open"))) };
+  const document = { querySelectorAll: (s) => (s === "#tabs .seg-btn" ? btns : []),
+    querySelector: (s) => btns.find((b) => s === `#tabs .seg-btn[data-tab="${b.dataset.tab}"]`) || null };
+  const localStorage = { setItem: (k, v) => saved.push(k + " " + v) };
   const state = Object.assign({ market: "crypto", mode: "vivek", tab: "aplus", tabExplicit: false, sort: "score",
     vkEntry: new Set(), vkDir: "LONG", vkRecent: false, vkHighConv: false, vkConfl: false, vkAtLevel: false,
     data: { results: cryptoRows() }, dataKey: "crypto:vivek" }, stateOver || {});
@@ -361,19 +371,21 @@ function deckHarness(stateOver, place) {
     constSrc(APP, "deckHref") + constSrc(APP, "ROW_MIN_PX") + constSrc(APP, "firstBatch") +
     'let _rowsKey = "";' + fnSrc(APP, "openedRows") + fnSrc(APP, "reopenRows") +
     TABS + fnSrc(APP, "tabNow") + fnSrc(APP, "paintTabs") + fnSrc(APP, "filterRows") + fnSrc(APP, "buildList") +
-    fnSrc(APP, "lensLost") + fnSrc(APP, "wireCapAll") + fnSrc(APP, "renderRows") + "return { renderRows, tabNow };";
+    fnSrc(APP, "lensLost") + fnSrc(APP, "wireCapAll") + fnSrc(APP, "renderRows") +
+    constSrc(APP, "PREFS_KEY") + fnSrc(APP, "savePrefs") + TAB_TAP + "return { renderRows, tabNow };";
   const api = new Function("state", "$", "document", "refreshAlertSyms", "sortRows", "sortDirOf", "triggeredRecently",
     "isHighConviction", "esc", "sectorSortKey", "GRADE_VAR", "isFundReit", "rowHtml", "requestAnimationFrame",
-    "VivekUtil", "window", "toggleRowOpen", body)(
+    "VivekUtil", "window", "toggleRowOpen", "localStorage", body)(
     state, () => wrap, document, () => {}, (l) => l, () => "desc", () => false, () => false, esc,
     () => null, {}, () => false, (r) => `<div class="row-wrap" data-sym="${r.symbol}"></div>`, (fn) => { frames.push(fn); },
     { heldRow: () => (place && place.held) || "" }, { scrollY: (place && place.y) || 0, innerHeight: 844 },
-    (w) => { w.open = !w.open; });
+    (w) => { w.open = !w.open; }, localStorage);
   const active = () => btns.filter((b) => b.on).map((b) => b.dataset.tab + ":" + b.pressed).join(",");
   const opened = () => rows.filter((r) => r.open).map((r) => r.dataset.sym);
   const tap = (sym) => { const r = rows.find((x) => x.dataset.sym === sym); r.open = !r.open; };
   const settle = () => { while (frames.length) frames.shift()(); };
-  return { state, wrap, active, render: api.renderRows, tabNow: api.tabNow, opened, tap, settle };
+  return { state, wrap, active, render: api.renderRows, tabNow: api.tabNow, opened, tap, settle, saved,
+    goes: () => goes, tab: (t) => btns.find((b) => b.dataset.tab === t) };
 }
 const symsIn = (html) => (html.match(/data-sym="[^"]+"/g) || []).map((m) => m.slice(10, -1));
 
@@ -445,6 +457,55 @@ test("#92 a picked tab that is empty shows its own empty state, not another tab"
   assert.ok(!/tab-note/.test(h.wrap.innerHTML));
   assert.ok(h.wrap.innerHTML.includes("<h3>No setups match these filters</h3>"), h.wrap.innerHTML);
   assert.ok(h.wrap.innerHTML.includes("Longs only has no matches in CRYPTO on this tab"));
+});
+
+test("an empty list names the tabs that do hold the rows, better grade first, and a tap opens one with the filters kept", () => {
+  // ASX, 22 Dec 2026: Break said 19 over an empty A+ list. All 19 are on
+  // WATCH, and the message said "switch market/tab" without saying which.
+  const some = (n, grade, type, dir = "LONG") => Array.from({ length: n }, (_, i) =>
+    ({ symbol: `${grade}-${type}-${dir}-${i}`, grade, dir, entry_types: [type] }));
+  const deck = (results, over) => {
+    const h = deckHarness(Object.assign({ market: "asx", dataKey: "asx:vivek", vkEntry: new Set(["break"]), data: { results } }, over));
+    h.render();
+    return h;
+  };
+  const said = (h) => (/<h3>(.*?)<\/h3><p>(.*?)<\/p>/.exec(h.wrap.innerHTML) || []).slice(1).map((x) => x.replace(/<[^>]+>/g, ""));
+  const asx = [...some(24, "A+", "retest"), ...some(20, "A", "reclaim"), ...some(19, "B+", "break"), ...some(9, "B+", "break", "SHORT")];
+  const h = deck(asx);
+  assert.deepEqual(said(h), ["No setups match these filters",
+    "Longs only + break has no matches in ASX on this tab. They are on the WATCH tab"]);
+  assert.deepEqual(h.goes().map((b) => b.label), ["WATCH tab"]);
+  assert.deepEqual(h.saved, [], "drawing the message saves nothing");
+  // the tap is a tap on that tab: same rows, same filters, same thing saved
+  h.goes()[0].click();
+  assert.equal(h.active(), "watch:true");
+  assert.equal(symsIn(h.wrap.innerHTML).length, 19);
+  assert.deepEqual([[...h.state.vkEntry], h.state.vkDir, h.state.tabExplicit], [["break"], "LONG", true]);
+  const direct = deck(asx);
+  direct.tab("watch").click();
+  assert.equal(direct.saved.length, 1);
+  assert.deepEqual(h.saved, direct.saved, "it must save what the tab itself saves, no more");
+  assert.equal(h.wrap.innerHTML, direct.wrap.innerHTML);
+
+  // two tabs have some: the better grade first, whichever tab he is on
+  const two = deck([...some(57, "A+", "retest"), ...some(10, "B+", "break"), ...some(1, "A", "break")]);
+  assert.equal(said(two)[1], "Longs only + break has no matches in ASX on this tab. They are on the A tab and the WATCH tab");
+  two.goes()[0].click();
+  assert.deepEqual(symsIn(two.wrap.innerHTML), ["A-break-LONG-0"]);
+  // the second name is a press of its own tab, not of the first
+  two.tab("aplus").click();
+  two.goes()[1].click();
+  assert.deepEqual([two.active(), symsIn(two.wrap.innerHTML).length], ["watch:true", 10]);
+  const low = deck([...some(3, "WATCH", "retest"), ...some(2, "A", "break"), ...some(2, "A+", "break")], { tab: "watch", tabExplicit: true });
+  assert.deepEqual(low.goes().map((b) => b.label), ["A+ tab", "A tab"]);
+
+  // no tab has any, or only the first rows of the scan are here: the words as they were
+  const old = ["No setups match these filters",
+    "Longs only + break has no matches in ASX on this tab \u2014 tap a pill or filter to widen, or switch market/tab."];
+  const none = deck([...some(24, "A+", "retest"), ...some(9, "B+", "break", "SHORT")]);
+  assert.deepEqual([said(none), none.goes()], [old, []]);
+  const head = deck([], { data: { results: asx, _head: true, _full_count: 200 } });
+  assert.deepEqual([said(head), head.goes()], [old, []], "the first rows of a cached scan cannot say where the rest are");
 });
 
 test("#92 every tab empty for the side: the count and the side, not 'these filters'", () => {

@@ -312,6 +312,45 @@ async function deliver(app, market, body) {
       `the liquidity finding says what was counted: ${page["fi-liquidity"].innerHTML}`);
     eq(page["fi-generated"].textContent, "2026-10-11, ruleset v1.3.1, 1,850 of 2,066 ASX names",
       "the page says how many names the replay had");
+
+    // The VIVEK card called the long-only replay "the trades the bot takes":
+    // 1,841 of them, of which the bot's entry rule takes 252 (22 Dec 2026).
+    const RUN = "2026-12-02T05:34:22Z";
+    const report = { generated_at: RUN, params: { period: "10y" }, portfolio: { params: { not_simulated: ["time_stop", "daily_guard"] } },
+      results: { overall: { n: 1841, win_rate: 47.5, expectancy_r: 0.015, profit_factor: 1.03, total_r: 28.1 } } };
+    const rulesOf = (generated_at) => Promise.resolve({ evidence_by_market: {
+      asx: { backtest: { n: 49, avg_r: 0.107, generated_at }, live: { n: 72, avg_r: -0.247 } },
+      nasdaq: { backtest: { n: 132, avg_r: 0.261, generated_at }, live: null },
+      crypto: { backtest: { n: 71, avg_r: -0.009, generated_at } }, nyse: { backtest: null } } });
+    const card = async (files, book) => {
+      const els = {}, asked = [];
+      const fetch = (url) => { asked.push(url); return Promise.resolve({ ok: url in files, json: async () => files[url] }); };
+      new Function("fetch", "document", "window", INS)(fetch,
+        { getElementById: (id) => (els[id] = els[id] || { innerHTML: "", textContent: "" }) }, book ? { VivekBook: book } : {});
+      await settle(); await settle(); await settle();
+      ok(!asked.some((u) => /bot_rules/.test(u)), "the rules come from nav.js's one read, never a second download");
+      return (els["fi-vivek"] || { innerHTML: "" }).innerHTML;
+    };
+    const LONG = { "data/vivek_backtest_longonly.json": report };
+    const own = await card(LONG, { rules: () => rulesOf(RUN) });
+    ok(own.includes("1841 walk-forward trades (long-only, every armed A+ or A setup; 10y, real engine, next-bar-open fills, " +
+      "stop-first, no time stop, costs included): 47.5% win rate"), `the label says what the trades are: ${own}`);
+    ok(own.includes("+28.1R total. The bot's own rule takes 252 of them: +0.155R expectancy. By signal level"),
+      `and the bot's own figure stands beside it: ${own}`);
+    ok(!/the trades the bot takes/.test(INS.replace(/\/\/[^\n]*/g, "")), "the old label is gone");
+    // no figure to print beside THIS report: say where it is, and keep the card
+    const some = "The bot's own rule takes only some of them: see section 8 of the System page.";
+    for (const book of [{ rules: () => rulesOf("2026-12-30T05:00:00Z") }, { rules: () => Promise.reject(new Error("down")) },
+      { rules: () => Promise.resolve(null) }, { rules: () => Promise.resolve({}) }, {}, null]) {
+      const html = await card(LONG, book);
+      ok(html.includes("1841 walk-forward trades") && html.includes(some) && !/252/.test(html), `no figure of another run: ${html}`);
+    }
+    const both = await card({ "data/vivek_backtest.json": { ...report, generated_at: "2026-12-20T14:15:58Z", portfolio: {} } }, { rules: () => rulesOf(RUN) });
+    ok(both.includes("(both directions, shorts included; 10y") && both.includes(some) && !/252/.test(both), `the fallback report: ${both}`);
+    ok(!/time stop/.test(both), "a report that does not say so is not said to lack a time stop");
+    const SYS = fs.readFileSync(path.join(__dirname, "..", "public", "system.html"), "utf8");
+    ok(/<h2>8 \u00b7 Backtest evidence[\s\S]*?<\/section>/.exec(SYS)[0].includes('id="sys-backtest"'),
+      "section 8 of the System page is still where the bot's figure is");
   }
 
   // 5. UI100 #67: a phone with no saved density opens COMPACT; a saved pick

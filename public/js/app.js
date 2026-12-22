@@ -3067,6 +3067,13 @@
       // could not be read: that is not "no match" (2026-12-22).
       const lost = lensLost();
       const unsure = (!state.confl || lost) && buildList(tv.shown, { confl: false }).length;
+      // The other tabs that do hold rows for these filters, best grade first
+      // (22 Dec 2026): Break pressed over an empty A+ list, all 19 rows on
+      // WATCH, and "switch market/tab" named no tab. Asked of the list itself;
+      // the first rows of a cached payload cannot say. No number in the words:
+      // the tab's own header leaves the funds out: "19" would open a list
+      // headed "11".
+      const elsewhere = full ? Object.keys(TAB_GRADES).filter((t) => t !== tv.shown && buildList(t).length) : [];
       const msg = full && !tv.total
           ? { h: "No setups on this scan", p: "The gates are strict — a quiet tape can pass nothing, and that is the honest reading. Check back after the next scan (ASX and NASDAQ scan only while their market trades; crypto scans around the clock)." }
           : full && state.vkDir && !tv.side
@@ -3076,9 +3083,16 @@
           : unsure
           ? { h: `Couldn't load ${lost}`, p: "So Multi-lens can't tell if any setup here lines up. It tries again at the next refresh, or tap ⨂ Multi-lens to see the setups without it." }
           : activeFilters.length
-          ? { h: "No setups match these filters", p: `${activeFilters.join(" + ")} has no matches in ${state.market ? state.market.toUpperCase() : "this market"} on this tab — tap a pill or filter to widen, or switch market/tab.` }
+          ? { h: "No setups match these filters", p: `${activeFilters.join(" + ")} has no matches in ${state.market ? state.market.toUpperCase() : "this market"} on this tab` + (elsewhere.length
+              ? `. They are on the ${elsewhere.map((t) => `<button class="row-cap-all" style="margin:4px 0" type="button" data-go-tab="${t}">${TAB_NAME[t]} tab</button>`).join(" and the ")}`
+              : " — tap a pill or filter to widen, or switch market/tab.") }
           : { h: "No setups in this tab", p: "The gates are strict — a quiet tape can pass nothing, and that is the honest reading. Try another grade tab or market, or check back after the next scan (ASX and NASDAQ scan only while their market trades; crypto scans around the clock)." };
       wrap.innerHTML = `${noteHtml}<div class="placeholder"><h3>${msg.h}</h3><p>${msg.p}</p></div>`;
+      // A tap on one IS a tap on that tab: it saves what the tab saves, no more.
+      wrap.querySelectorAll("[data-go-tab]").forEach((b) => b.addEventListener("click", () => {
+        const tab = document.querySelector(`#tabs .seg-btn[data-tab="${b.dataset.goTab}"]`);
+        if (tab) tab.click();
+      }));
       return;
     }
     // Sticky grade-group headers (#48): shown when the list is in grade order

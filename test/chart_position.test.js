@@ -969,6 +969,41 @@ test("chart.html's own words for the BOT CELL chip name no setup, so none can go
   assert.ok(!/conviction|\b(1W|3D|1D)\b|reclaim|break|retest/i.test(chip[1] + chip[2]), chip[0]);
 });
 
+test("a header that prints PhaseMap's grade and side says PM; the scanner's own is as it was", () => {
+  // 22 Dec 2026: PME, PPC and GO are held long and off the scan, so their charts
+  // opened under "WATCH" and a red arrow, where every other chart has the
+  // scanner's grade, with nothing to say whose reading that was.
+  const paint = (d) => {
+    const els = {};
+    const mk = () => ({ textContent: "", innerHTML: "", title: "", hidden: false, style: {}, dataset: {},
+      classList: { toggle() {} } });
+    new Function("$", "document", "hideSkeleton", "isFundReit", "checkRecentDividend", "fmt", "convictionCells",
+      "MARKET_LABEL", "market", "chartMarket", "GRADE_VAR", `${constSrc("esc")} ${fnSrc("header")} return header;`)(
+      (sel) => (els[sel] = els[sel] || mk()), {}, () => {}, () => false, () => {}, String, () => [],
+      {}, "asx", "asx", { WATCH: "grey", "A+": "green" })(Object.assign({ symbol: "PME", price: 276.51 }, d));
+    const g = els["#ct-grade"], side = els["#ct-dir"];
+    const words = (e) => (e.hidden ? "" : e.innerHTML.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+    return { grade: words(g), side: words(side), tips: [g.title, side.title], colour: g.style.color, html: g.innerHTML };
+  };
+  assert.match(fnSrc("pmOnlyFallback"), /_vivek: false, _pm: true,/, "the builder of a PhaseMap-only chart marks it");
+  const pme = paint({ _pm: true, grade: "WATCH", dir: "SHORT" });
+  assert.deepEqual([pme.grade, pme.side, pme.colour], ["PM WATCH", "\u25bc SHORT", "grey"]);
+  assert.deepEqual(pme.tips, ["PhaseMap's reading of this name, not the scanner's", "SHORT on PhaseMap, not the scanner"]);
+  assert.match(pme.html, /^<span style="display:block;/, "over the grade: beside it, it takes the ticker's room on a phone");
+  // a record PhaseMap gives no tier (MMSI, stalled): the side alone still says whose it is
+  const mmsi = paint({ _pm: true, grade: "", dir: "LONG" });
+  assert.deepEqual([mmsi.grade, mmsi.side], ["PM", "\u25b2 LONG"]);
+  // no setup in either lens: nothing to name, nothing printed
+  const plain = paint({ _pm: true, grade: "", dir: "" });
+  assert.deepEqual([plain.grade, plain.side, plain.tips[0]], ["", "", ""]);
+  // the scanner's own row, and a journal link's position
+  for (const own of [{ _vivek: true, _pm: false }, { _heldPlan: true, _pm: false }, {}]) {
+    const row = paint(Object.assign({ grade: "A+", dir: "LONG" }, own));
+    assert.deepEqual([row.grade, row.side, row.html, row.tips], ["A+", "\u25b2 LONG", "A+", ["", "LONG"]]);
+  }
+  assert.equal(paint({ grade: "<b>", dir: "LONG" }).html, "&lt;b&gt;", "the file's text is never read as markup");
+});
+
 /* ═══════════════ 6. the wiring ════════════════════════════════════════════ */
 suite("one reader of the book, one drawing of the position");
 
