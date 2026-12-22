@@ -24,6 +24,8 @@ NOW = dt.datetime(2026, 7, 20, 12, 0, tzinfo=dt.timezone.utc)
 # The real site getter, kept for the one test that drives it over a stubbed
 # urlopen; every test gets the refusal below in its place.
 _REAL_HEALTH = wd._default_health
+# The real run-history probe, for a run over a stand-in GitHub (_live_run `github`).
+_REAL_RUNS = wd.probe_runs
 
 
 @pytest.fixture(autouse=True)
@@ -648,7 +650,7 @@ def test_the_backtest_workflows_are_watched_at_their_cadence():
 # ── the run page carries it (REFINE200 #77) ────────────────────────────────────
 
 def _live_run(monkeypatch, tmp_path, findings, state=None, env=None, now=NOW, said=None, dry_run=False,
-              delivers=()):
+              delivers=(), github=None):
     st = tmp_path / "state.json"
     if state is not None:
         st.write_text(json.dumps(state), encoding="utf-8")
@@ -661,7 +663,9 @@ def _live_run(monkeypatch, tmp_path, findings, state=None, env=None, now=NOW, sa
     for k, v in (env or {}).items():
         monkeypatch.setenv(k, v)
     monkeypatch.setattr(wd, "probe_content", lambda root, n: list(findings))
-    monkeypatch.setattr(wd, "probe_runs", lambda fetch, n, notes=None: [])
+    # `github`: what answers for GitHub's API, read by the real probe. None = no run history.
+    monkeypatch.setattr(wd, "probe_runs", _REAL_RUNS if github else lambda *a, **k: [])
+    monkeypatch.setattr(wd, "_default_fetch", github)
     # `delivers`: the channels the stubbed dispatch says accepted each message (none by default).
     monkeypatch.setattr(wd, "_dispatch",
                         lambda sev, text: (said.append(text) if said is not None else None) or list(delivers))
@@ -823,7 +827,7 @@ def test_a_dry_run_raises_nothing_and_writes_nothing(monkeypatch, tmp_path):
     monkeypatch.setenv("WATCHDOG_RAISE", "1")
     monkeypatch.setenv("WATCHDOG_STATE", str(tmp_path / "state.json"))
     monkeypatch.setattr(wd, "probe_content", lambda root, n: [_f("book_stale", "CRITICAL")])
-    monkeypatch.setattr(wd, "probe_runs", lambda fetch, n, notes=None: [])
+    monkeypatch.setattr(wd, "probe_runs", lambda *a, **k: [])
     res = wd.run(dry_run=True, now=NOW)
     assert res["alarm"] == [] and not out.exists()
     assert not (tmp_path / "state.json").exists()
@@ -1911,9 +1915,10 @@ def test_a_bug_in_the_wait_reading_never_costs_the_staleness_verdict(monkeypatch
         assert [f["key"] for f in wd.probe_runs(fetch, LATE_NOW, repo="x/y")] == want
     with monkeypatch.context() as m:
         m.setattr(wd, "_queue_wait", boom)
-        notes = []
-        assert [f["key"] for f in wd.probe_runs(fetch, LATE_NOW, repo="x/y", notes=notes)] == want
+        notes, unjudged = [], set()
+        assert [f["key"] for f in wd.probe_runs(fetch, LATE_NOW, repo="x/y", notes=notes, unjudged=unjudged)] == want
         assert "scan.yml: start wait not judged (RuntimeError)" in notes
+        assert "queue_wait_scan.yml" in unjudged, "not judged, so an open one is not over"
 
 
 def test_measuring_the_wait_costs_no_api_call(monkeypatch):
@@ -1945,6 +1950,119 @@ def test_the_queue_job_is_the_runs_first_job_outside_every_mutex():
         job = doc["jobs"][spec["queue_job"]]
         assert "needs" not in job and "concurrency" not in job and "name" not in job, wf
     assert seen == 1, "only scan.yml is measured today"
+
+
+# ── an alarm is not over because GitHub did not say (2026-12-22) ──────────────
+#
+# run_<workflow> is about the last SUCCESS, queue_wait_<workflow> about a run that
+# started late. Each is over on the one thing that ends it. Whatever else GitHub
+# answers, or does not, leaves it as it was: the hold the files have, further down.
+
+GITHUB = dict(RAISE, GITHUB_REPOSITORY="x/y")
+EVERY = {f"run_{wf}" for wf in config.WATCHDOG_RUNS}
+OLD = _rid(1, 40 * 24.0)                                  # past every limit there is, the monthly one too
+DID = {"gate": "success", "scan": "success"}
+
+
+def _all(*runs, **scan):
+    """The same runs, newest first, for every watched workflow; `scan` = its own."""
+    return {wf: list(runs) for wf in config.WATCHDOG_RUNS} | {"scan.yml": scan.get("scan", list(runs))}
+
+
+def _down(url):
+    raise OSError("HTTP Error 502: Bad Gateway")
+
+
+LATE_ALL = _jobs_fetch(_all(OLD), {1: DID})
+GOOD_ALL = _jobs_fetch(_all(_rid(3, 0.2)), {3: DID})
+SAYS_NOTHING = {
+    "the API is down": _down,
+    "a page with no runs": lambda url: {"workflow_runs": []},
+    "a page that is null": lambda url: {"workflow_runs": None},
+    "a reply of another shape": lambda url: {"message": "Not Found"},
+    "one run, still going": _jobs_fetch(_all(_rid(2, 0.1, None)), {}),
+    **{f"the newest run: {c}": _jobs_fetch(_all(_rid(2, 0.5, c), OLD), {2: {"scan": c}, 1: DID})
+       for c in sorted(wd._NOISY_CONCLUSIONS)},
+    # a success is behind it, and still not a word while the newest run is red: the next good run says it
+    "a failed run on top of a good one": _jobs_fetch(
+        _all(_rid(4, 0.3, "failure"), _rid(3, 0.6), OLD), {4: {"scan": "failure"}, 3: DID, 1: DID}),
+    # scan.yml's gate skips the work and the run still says "success": only its `scan` job can end this one
+    "the jobs call alone is down": _jobs_fetch(_all(OLD, scan=[_rid(2, 0.5), OLD]), {}, boom_jobs=True),
+    "the jobs without that job": _jobs_fetch(_all(OLD, scan=[_rid(2, 0.5), OLD]), {2: {"gate": "success"}}),
+    "no run in the window did the work": _jobs_fetch(
+        _all(OLD, scan=[_rid(i, 0.2 * i) for i in range(2, 20)] + [OLD]),
+        {i: {"gate": "success", "scan": "skipped"} for i in range(2, 20)}),
+}
+
+
+@pytest.mark.parametrize("answer", SAYS_NOTHING)
+def test_an_open_run_alarm_is_over_on_a_success_and_on_nothing_less(monkeypatch, tmp_path, answer):
+    """A call GitHub did not answer announced that workflow's open run_<workflow>
+    alarm as over, and the next answer raised the CRITICAL one again: a second red
+    run and a second email for one outage. A newest run that FAILED did the same,
+    beside GitHub's own email about it."""
+    def check(github, minutes):
+        res, state, _ = _live_run(monkeypatch, tmp_path, [], env=GITHUB, github=github,
+                                  now=NOW + dt.timedelta(minutes=minutes))
+        return state, [a["key"] for a in res["alarm"]], res["recovered"]
+    opened, red, over = check(LATE_ALL, 0)
+    assert (set(opened), red, over) == (EVERY, ["run_backup_book.yml"], [])
+    assert check(SAYS_NOTHING[answer], 30) == (opened, [], [])
+    assert check(LATE_ALL, 60) == (opened, [], []), "the same outage: no second red run"
+    assert check(GOOD_ALL, 90) == ({}, [], sorted(EVERY)), "a success inside the limit"
+
+
+def test_each_run_alarm_is_held_or_over_on_its_own(monkeypatch, tmp_path):
+    for wf in config.WATCHDOG_RUNS:
+        def one_is_silent(url, wf=wf):
+            return (_down if f"/workflows/{wf}/" in url else GOOD_ALL)(url)
+        _live_run(monkeypatch, tmp_path, [], state={}, env=GITHUB, github=LATE_ALL)
+        res, state, _ = _live_run(monkeypatch, tmp_path, [], env=GITHUB, github=one_is_silent)
+        assert set(state) == {f"run_{wf}"} and res["recovered"] == sorted(EVERY - {f"run_{wf}"})
+
+
+def test_a_late_start_is_over_when_a_newer_run_did_the_work_on_time(monkeypatch, tmp_path):
+    """queue_wait_scan.yml is read off the runs' JOBS, one call a run, and any of
+    them can go unanswered while the list of runs is answered."""
+    late, key = LATE["id"], "queue_wait_scan.yml"
+    skip, skip_jobs = _on_time(9, "2026-12-20T23:05:00Z", scan="skipped")
+    real, real_jobs = _on_time(10, "2026-12-20T23:06:00Z")
+    fail, fail_jobs = _on_time(11, "2026-12-20T23:07:00Z", scan="failure")
+    jobs = {late: LATE_JOBS, 9: skip_jobs, 10: real_jobs, 11: fail_jobs}
+
+    def unread(rid, *runs):
+        return lambda url: (_down if f"/actions/runs/{rid}/" in url else _timed_fetch(list(runs), jobs))(url)
+
+    def over(github):
+        first = _live_run(monkeypatch, tmp_path, [], state={}, env=GITHUB, now=LATE_NOW,
+                          github=_timed_fetch([LATE], jobs))[1]
+        assert set(first) == {key}
+        res, state, _ = _live_run(monkeypatch, tmp_path, [], env=GITHUB, github=github,
+                                  now=LATE_NOW + dt.timedelta(minutes=15))
+        assert (state, res["recovered"]) in [(first, []), ({}, [key])]
+        return res["recovered"] == [key]
+
+    assert not over(_down)
+    assert not over(unread(10, real, LATE)), "the newer run's jobs did not come"
+    assert not over(unread(late, skip, LATE)), "nor the late run's own, behind a skip that was on time"
+    assert not over(_timed_fetch([real, LATE], jobs | {10: real_jobs[:1]})), "on time, but its `scan` job is not listed"
+    for scan in ("skipped", "failure"):               # more of them than the probe looks back over
+        many = [_on_time(i, f"2026-12-20T23:08:{i}Z", scan=scan) for i in range(20, 40)]
+        assert not over(_timed_fetch([r for r, _ in many] + [LATE], jobs | {r["id"]: j for r, j in many})), \
+            f"newer runs, on time, and none did the work: {scan}"
+    assert not over(_timed_fetch([dict(LATE, run_started_at="2026-12-20T23:09:00Z")], jobs)), "re-run: not measured"
+    assert not over(_timed_fetch([fail, LATE], jobs)), "the newer run failed: the late one still did the work last"
+    assert over(_timed_fetch([real, LATE], jobs))
+    assert over(_timed_fetch([fail, skip, real, LATE], jobs)), "a failed run on top says nothing about a start"
+
+
+def test_every_run_key_is_not_judged_until_github_has_been_read(monkeypatch):
+    """So a workflow added to WATCHDOG_RUNS, or a new way out of the probe, holds
+    an open alarm with nothing to remember."""
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    unjudged = {"kill_switch_asx"}
+    assert wd.probe_runs(pytest.fail, NOW, unjudged=unjudged) == []
+    assert unjudged == {"kill_switch_asx", "queue_wait_scan.yml"} | EVERY
 
 
 # ── the workflow wiring for the three above ───────────────────────────────────

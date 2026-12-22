@@ -32,7 +32,8 @@ Noise rules (the whole point — high signal, low volume):
     then ONE recovery notice when it clears. Never a message per check.
   * If a workflow's latest concluded run FAILED, the watchdog stays silent
     about that workflow — GitHub already emailed the failure; this tool only
-    speaks for problems that are otherwise invisible.
+    speaks for problems that are otherwise invisible. Silent both ways: its
+    open "last successful run" alarm is not called over either (probe_runs).
   * Thresholds live in scanner/config.py (config-first). They measure what
     the pipelines produce wherever they can, because GitHub's crons run hours
     late: a workflow whose own late runs prove nothing is not in
@@ -92,8 +93,8 @@ kinds of finding ride the same first-alert / reminder / recovery cadence:
     the host that sets WATCHDOG_SITE_HEALTH=1 (probe_token).
   * queue_wait_<workflow> (WARNING): a scan run waited too long for GitHub to
     start it, read off the jobs the run-history probe already fetched.
-A probe that could NOT LOOK (no verdict file on this host, the site
-unreachable, a file in the checkout that does not read: unanswered_unread)
+A probe that could NOT LOOK (no verdict file on this host, the site or GitHub's
+API silent, a file in the checkout that does not read: unanswered_unread)
 says nothing either way: its open findings ride through unchanged
 (_hold_unjudged), named in a note, and are never "recovered" by an outage.
 None of this decides anything: the guard and the kill switch act exactly as
@@ -1231,7 +1232,8 @@ def _judge_by_job(fetch, repo: str, wf: str, concluded: list[dict], job: str,
 
     Fail-quiet, like the runs API: when the jobs cannot be read (an API error,
     or no job of that name) the run keeps its OWN conclusion -- the pre-#80
-    reading, never a finding invented out of an outage.
+    reading, never a finding invented out of an outage -- and is marked
+    `job_read` False, so that it is never the end of one either.
     """
     out: list[dict] = []
     waits: list[dict] = []
@@ -1258,7 +1260,7 @@ def _judge_by_job(fetch, repo: str, wf: str, concluded: list[dict], job: str,
         c = _job_conclusion(jobs, job)
         if c == "skipped":
             continue
-        out.append(dict(r, conclusion=c or r.get("conclusion")))
+        out.append(dict(r, conclusion=c or r.get("conclusion"), job_read=c is not None))
         if out[-1]["conclusion"] == "success":
             break
     return out, _parse_ts(oldest), examined, waits
@@ -1297,7 +1299,7 @@ def _queue_wait(wf: str, queue_job: str, waits: list[dict],
 
 
 def probe_runs(fetch, now: dt.datetime, repo: str | None = None,
-               notes: list | None = None) -> list[dict]:
+               notes: list | None = None, unjudged: set | None = None) -> list[dict]:
     """GitHub Actions run history per critical workflow — the heartbeat.
 
     For each workflow: find the newest CONCLUDED run and the newest SUCCESS
@@ -1313,9 +1315,22 @@ def probe_runs(fetch, now: dt.datetime, repo: str | None = None,
     when even that breaches, note and stay quiet when it does not.
 
     A workflow that also names a `queue_job` gets a second, separate finding
-    off the same jobs lookups (_queue_wait): a run GitHub was slow to start."""
+    off the same jobs lookups (_queue_wait): a run GitHub was slow to start.
+
+    WHAT ENDS AN OPEN ONE (2026-12-22). `run_<wf>` is about the last SUCCESS, so
+    a success inside the limit ends it -- unless the newest run FAILED, when
+    "recovered" would say the opposite of GitHub's email about that run.
+    `queue_wait_<wf>` ends on a newer run that did the work and started on
+    time, whether or not a later one failed. Every key goes into `unjudged`
+    first and only that takes it out, so anything else leaves the finding as
+    it was (_hold_unjudged): no answer from GitHub, an empty page, a job whose
+    result did not come, no success in the runs looked at."""
     repo = repo or os.environ.get("GITHUB_REPOSITORY", "")
     out: list[dict] = []
+    unjudged = set() if unjudged is None else unjudged
+    unjudged.update(f"run_{wf}" for wf in config.WATCHDOG_RUNS)
+    unjudged.update(f"queue_wait_{wf}" for wf, spec in config.WATCHDOG_RUNS.items()
+                    if spec.get("queue_job"))
     if not repo:
         if notes is not None:
             notes.append("run-history probes skipped (no GITHUB_REPOSITORY)")
@@ -1326,12 +1341,12 @@ def probe_runs(fetch, now: dt.datetime, repo: str | None = None,
         url = (f"https://api.github.com/repos/{repo}/actions/workflows/"
                f"{wf}/runs?per_page={per_page}&exclude_pull_requests=true")
         try:
-            runs = fetch(url).get("workflow_runs", [])
+            concluded = [r for r in fetch(url).get("workflow_runs", [])
+                         if r.get("conclusion")]
         except Exception as e:
             if notes is not None:
                 notes.append(f"{wf}: run-history fetch failed ({e})")
             continue
-        concluded = [r for r in runs if r.get("conclusion")]
         if not concluded:
             if notes is not None:
                 notes.append(f"{wf}: no recorded runs yet")
@@ -1345,6 +1360,11 @@ def probe_runs(fetch, now: dt.datetime, repo: str | None = None,
             # late whether or not it then failed, and no email says so.
             try:
                 late = _queue_wait(wf, queue_job, waits, notes) if queue_job else None
+                # Every start was read, back to a run whose job is known to have
+                # done the work.
+                if len(waits) == examined and concluded and concluded[-1]["job_read"] \
+                        and concluded[-1]["conclusion"] == "success":
+                    unjudged.discard(f"queue_wait_{wf}")
             except Exception as e:                                 # noqa: BLE001
                 late = None                # never the staleness verdict below
                 if notes is not None:
@@ -1402,6 +1422,8 @@ def probe_runs(fetch, now: dt.datetime, repo: str | None = None,
                 f"{wf}: last successful run {shown}{extra} (limit "
                 f"{spec['max_age_h']:.0f}{unit}) - schedule skipped or silently "
                 f"doing nothing"))
+        elif succ.get("job_read", True):
+            unjudged.discard(f"run_{wf}")
     return out
 
 
@@ -1637,12 +1659,12 @@ def _hold_unjudged(state: dict, new_state: dict, recovered: list[str],
                    unjudged) -> list[str]:
     """Keep the state of every finding this run could NOT judge (2026-12-22).
 
-    reconcile() reads an absent finding as recovered. For a key whose probe
-    could not look this run (`unjudged`: no kill-switch verdict on this host,
-    the site unreachable, a file that does not read) that is wrong twice over:
-    it announces a recovery nobody measured, and it drops the entry, so the
-    next run that CAN look opens a new episode and raises a second red run for
-    the same event. Such a key's entry is carried into `new_state` exactly as
+    reconcile() reads an absent finding as recovered. For a key that got no
+    verdict this run (`unjudged`: no kill-switch file on this host, the site or
+    GitHub silent, a file that does not read, a newest run that FAILED) that is
+    wrong twice over: it announces a recovery nobody measured, and it drops the
+    entry, so the next run that CAN judge opens a new episode and raises a second
+    red run for the same event. Such a key's entry is carried into `new_state` as
     it was (its `raised` stamp included) and it is taken off the recovered
     list. Returns that list.
     """
@@ -1855,7 +1877,7 @@ def run(dry_run: bool = False, now: dt.datetime | None = None) -> dict:
     now = now or _utcnow()
     host = os.environ.get("WATCHDOG_HOST", "unknown")
     notes: list[str] = []
-    # Keys a probe could not look at this run: see _hold_unjudged.
+    # Keys that got no verdict this run: see _hold_unjudged.
     unjudged: set[str] = set()
     # The kill switch first: on a run where it fired, its line leads the log,
     # the run-page table and the alarm.
@@ -1864,7 +1886,7 @@ def run(dry_run: bool = False, now: dt.datetime | None = None) -> dict:
                      notes, unjudged)
     findings += probe_content(ROOT, now)
     unjudged |= unanswered_unread(ROOT)
-    findings += probe_runs(_default_fetch, now, notes=notes)
+    findings += probe_runs(_default_fetch, now, notes=notes, unjudged=unjudged)
     findings += _soft("GitHub key", _TOKEN_KEYS,
                       lambda: probe_token(_default_health, now, notes=notes,
                                           unjudged=unjudged),
