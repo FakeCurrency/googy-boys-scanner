@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T15:25:01Z",
+  "generated_at": "2026-12-22T15:44:01Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -160,7 +160,7 @@
     ]
   },
   "open_total": 60,
-  "closed_total": 241,
+  "closed_total": 242,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
     "generated_at": "2026-12-02T05:34:22Z",
@@ -187,10 +187,6 @@
   },
   "capacity": {
     "time_stops_due": [
-      [
-        "2026-12-22",
-        1
-      ],
       [
         "2026-12-23",
         1
@@ -234,6 +230,10 @@
       [
         "2027-01-13",
         4
+      ],
+      [
+        "2027-01-14",
+        2
       ]
     ],
     "sector_load": {
@@ -253,13 +253,13 @@
         "health care": 6,
         "information technology": 6,
         "consumer discretionary": 5,
-        "industrials": 5,
         "financials": 4,
+        "industrials": 4,
         "consumer staples": 3,
         "utilities": 3,
+        "communication services": 2,
         "energy": 2,
-        "materials": 2,
-        "communication services": 1
+        "materials": 2
       },
       "crypto": {
         "crypto-alt": 1
@@ -300,16 +300,27 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-21T21:14:45Z",
+      "at": "2026-12-22T15:43:57Z",
       "reasons": {
-        "AGNCZ": "global_cap",
-        "ANGO": "global_cap",
-        "CARG": "dup_symbol",
+        "BLLN": "shorts_disabled",
+        "CAR": "wide_stop",
         "CHRD": "global_cap",
-        "CLMT": "global_cap",
-        "MDGL": "global_cap",
-        "OPRA": "global_cap",
-        "SVRA": "global_cap"
+        "DAKT": "shorts_disabled",
+        "DHC": "level_gate",
+        "FNKO": "shorts_disabled",
+        "GBDC": "fund_reit",
+        "HBANL": "level_gate",
+        "HTO": "shorts_disabled",
+        "HWKN": "level_gate",
+        "ICLR": "wide_stop",
+        "JCAP": "shorts_disabled",
+        "KMTS": "shorts_disabled",
+        "MFIC": "fund_reit",
+        "NOVTU": "level_gate",
+        "SVRA": "global_cap",
+        "SWKS": "shorts_disabled",
+        "TTEK": "shorts_disabled",
+        "TUSK": "shorts_disabled"
       }
     }
   },
@@ -319,6 +330,15 @@
       "fills": 0,
       "earnings_lookup_failed": null,
       "earnings_no_date": null,
+      "blank_sector": 0,
+      "adv_unknown": 0,
+      "sector_merge_failed": false
+    },
+    "nasdaq": {
+      "at": "2026-12-22T15:43:57Z",
+      "fills": 1,
+      "earnings_lookup_failed": 0,
+      "earnings_no_date": 0,
       "blank_sector": 0,
       "adv_unknown": 0,
       "sector_merge_failed": false
@@ -345,8 +365,8 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 87,
-        "avg_r": -0.302
+        "n": 88,
+        "avg_r": -0.296
       }
     },
     "crypto": {
