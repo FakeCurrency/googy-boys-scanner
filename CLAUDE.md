@@ -362,7 +362,10 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   and hand close; new closes drop `unreal_*`/`day_marks`; stops record
   `stop_slip_r`. Hand closes are emergencies only (`close_position.yml`
   `journal_type=bot`, or the journal's collapsed "Emergency close" folds →
-  `/api/close`); `swing`/`scalp` edit the retired legacy journals.
+  `/api/close`); `swing`/`scalp` edit the retired legacy journals. A hand
+  close at a price that is not a finite number above zero is refused with the
+  book untouched (`close_bot_position` and the batch pre-check; `/api/close`
+  already refused one, a "nan" typed into close_position.yml did not).
   `vivek_run._restamp` is the one writer of `summary` + `guard` after a close.
 - **A bot-run crash fails the scan run after publishing.** Broker code and
   the scan engine (`vivek.py`, `scan.py`, `run.py` and their publishers) read

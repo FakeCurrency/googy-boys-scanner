@@ -124,11 +124,18 @@ def _mark_sanity(pos: dict, price: float, market: str,
     function exists to prevent, arriving through its own escape hatch.
 
     A closed-market suspect price still freezes (so `unreal_r`/`unreal_usd` are
-    not stamped from a bad print, and the loss guard reads no lie) and still
+    not stamped from a bad print) and still
     alerts ONCE on the transition into suspect, because a split showing up
     before the open is worth knowing about before the open. It just does not
     advance the counter, so the position enters its next session with the full
     budget it was promised.
+
+    The freeze does NOT reach the loss guard. `vivek_guard.check` is handed
+    run_market's raw price reader, not the price this function returns, so on a
+    run that refuses a print the guard still values the row at the refused
+    price, in session or out: a refused collapse counts as that much loss (and
+    can halt new entries), a refused spike as that much gain. Changing that is
+    an owner item; nothing here does.
 
     SPLITS ARE RESTATED, NOT ACCEPTED AS MOVES (REFINE200 #8). Accepting used to
     rebase only `last_mark`: entry/stop/risk/TPs/units stayed in the old basis,

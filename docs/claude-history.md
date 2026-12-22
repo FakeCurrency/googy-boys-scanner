@@ -733,6 +733,13 @@ REFINE200 on 2026-10-14):
 - The dated root notes (TOP100.md, REFINEMENTS.md, BATCH100, PROPOSALS, the
   handoffs, ...) moved to `docs/archive/`; the parity / fill / confluence
   research files moved from `public/data/` to `data/research/`.
+- **One per symbol is PER MARKET, and always was** (found 2026-12; never true
+  as written). The copy below says "Positions (60), notional ($150,000) and
+  one-per-symbol are all cross-market". Only the count and the notional are:
+  `decide()` is shown this market's open rows alone
+  (`vivek_run._open_book_view`), so the symbol rule, and since hc4-2 the
+  one-per-company rule, hold inside one market's book. A name listed on both
+  stock markets can be held on each (it has not happened).
 
 Sections in this copy, in the old order:
 

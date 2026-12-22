@@ -332,6 +332,44 @@ def test_market_isolation_by_construction(tmp_path, monkeypatch):
     assert len(combined["open"]) == 2 and len(combined["closed"]) == 1
 
 
+def test_one_per_symbol_and_company_read_one_markets_book_and_the_manual_says_so(
+        tmp_path, monkeypatch):
+    """decide() is shown THIS market's open rows (`_open_book_view`); the other
+    markets' books reach it only as a count and a notional. So "one per symbol"
+    and "one per company" hold inside one market's book: a name listed on both
+    stock markets can be held on each. CLAUDE.md said the symbol rule was
+    cross-market. This holds the manual's two sentences to what a run does, so
+    a change to either side has to change the other."""
+    _enable(monkeypatch, tmp_path)
+    _write_market_book(tmp_path, "nasdaq", open_=[
+        _held("NWS", market="nasdaq", name="News Corporation - Class B Common Stock"),
+        _held("MESO", market="nasdaq",
+              name="Mesoblast Limited - American Depositary Shares")])
+    uni = [{"symbol": "NWS", "yf": "NWS.AX"}, {"symbol": "MSB", "yf": "MSB.AX"}]
+    rows = [_row("NWS", name="News Corporation"), _row("MSB", name="Mesoblast Limited")]
+    frames = {"NWS.AX": _frame(101.0), "MSB.AX": _frame(101.0)}
+    def asx_open(view):          # run_market hands back the combined view
+        return sorted(p["symbol"] for p in view["open"] if p["market"] == "asx")
+
+    bk = vr.run_market("asx", rows, frames, uni, now=_aest(2024, 1, 2, 11, 0))
+    assert asx_open(bk) == ["MSB", "NWS"], "a row in NASDAQ's book blocked an ASX entry"
+    assert len(bk["open"]) == 4          # NASDAQ's two are untouched beside them
+    # inside its own market's book both rules bite: the same symbol, and a
+    # second line of a held company
+    rows.append(_row("MSBN", name="Mesoblast Limited - Notes"))
+    uni.append({"symbol": "MSBN", "yf": "MSBN.AX"})
+    frames["MSBN.AX"] = _frame(101.0)
+    again = vr.run_market("asx", rows, frames, uni, now=_aest(2024, 1, 2, 12, 0))
+    assert asx_open(again) == ["MSB", "NWS"]
+
+    import pathlib
+    manual = " ".join((pathlib.Path(__file__).resolve().parents[1] / "CLAUDE.md")
+                      .read_text(encoding="utf-8").split())
+    assert "one per symbol PER MARKET" in manual
+    assert "one per symbol cross-market" not in manual
+    assert "one position per company on a market" in manual
+
+
 def test_migration_splits_legacy_and_preserves_unknown_markets(tmp_path, monkeypatch):
     import json
     _enable(monkeypatch, tmp_path)
@@ -449,6 +487,21 @@ def test_close_bot_position_without_match_leaves_book_unwritten(tmp_path, monkey
     _enable(monkeypatch, tmp_path)
     assert vr.close_bot_position("XYZ", "asx", 10.0) is None
     assert not (tmp_path / "vivek_bot_book.json").exists()  # nothing created/saved
+
+
+@pytest.mark.parametrize("px", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0])
+def test_a_hand_close_refuses_a_price_that_is_not_a_positive_number(px, tmp_path, monkeypatch):
+    """`price <= 0` is False for NaN and for +inf, so both used to pass the
+    guard: the row left the open book with an exit price and an R that are not
+    numbers (written as null), a closed row nothing can repair. Refused before
+    the book is even read, and the file stays byte for byte as it was."""
+    _enable(monkeypatch, tmp_path)
+    _write_market_book(tmp_path, "nasdaq", open_=[
+        dict(_open_position("AAA", "nasdaq"), entry_date="2026-12-10")])
+    before = _mfile(tmp_path, "nasdaq").read_bytes()
+    with pytest.raises(ValueError, match="close price must be positive"):
+        vr.close_bot_position("AAA", "nasdaq", px, day="2026-12-22")
+    assert _mfile(tmp_path, "nasdaq").read_bytes() == before
 
 
 # ── a saved book has to agree with itself (#21) ───────────────────────────────
@@ -907,6 +960,30 @@ def test_sanity_guard_prevents_fake_stop_out_in_run_market(tmp_path, monkeypatch
     assert bk["open"][0]["suspect_price_runs"] == 1
 
 
+def test_a_refused_price_still_reaches_the_loss_guard_and_the_docstring_says_so(
+        tmp_path, monkeypatch):
+    """A refused price freezes the ROW (no mark, no unrealised figure). It does
+    not freeze the loss guard: `vivek_guard.check` is handed run_market's raw
+    price reader, so it values the row at the refused print. `_mark_sanity`'s
+    docstring said "the loss guard reads no lie". What the guard SHOULD read is
+    the owner's call and is not decided here; this holds the docstring to what
+    the run does, so a change to one has to change the other."""
+    _enable(monkeypatch, tmp_path)
+    uni = [{"symbol": "BHP", "yf": "BHP.AX"}]
+    vr.run_market("asx", [_row()], {"BHP.AX": _frame(101.0)}, uni,
+                  now=_aest(2024, 1, 2, 11, 0))
+    bk = vr.run_market("asx", [], {"BHP.AX": _frame(10.1)}, uni,
+                       now=_aest(2024, 1, 3, 11, 0))
+    pos = bk["open"][0]
+    assert pos["suspect_price_runs"] == 1 and pos["last_mark"] == 101.0
+    assert pos.get("unreal_r") is None, "the refused print was stamped on the row"
+    # ...and the guard's session figure is that print: units x (10.1 - 101)
+    assert bk["guard"]["asx"]["session_usd"] == pytest.approx((10.1 - 101.0) * pos["units"])
+    doc = " ".join((vr._mark_sanity.__doc__ or "").split())
+    assert "The freeze does NOT reach the loss guard" in doc
+    assert "reads no lie" not in doc
+
+
 # ── sector back-fill sources on the OPEN BOOK (2026-07-28) ─────────────────────
 
 
@@ -1174,6 +1251,23 @@ class TestCloseBatch:
         book = json.loads(_mfile(tmp_path, "asx").read_text())
         assert len(book["open"]) == 2, "an all-failed batch must leave the book untouched"
 
+    def test_a_price_that_is_not_a_number_is_a_bad_entry_not_a_close(self, tmp_path, monkeypatch):
+        # NaN and inf are not <= 0, so the pre-check passed them on; the JSON
+        # the workflow hands over can spell either (NaN, "nan", "inf").
+        _enable(monkeypatch, tmp_path)
+        _batch_book(tmp_path)
+        closed, failed = vr.close_bot_batch([
+            {"symbol": "AAA", "market": "asx", "price": float("nan")},
+            {"symbol": "AAA", "market": "asx", "price": "inf"},
+            {"symbol": "AAA", "market": "asx", "price": "nan"},
+            {"symbol": "BBB", "market": "asx", "price": 4.75},      # fine
+        ])
+        assert [c["symbol"] for c in closed] == ["BBB"]
+        assert [f["why"] for f in failed] == ["invalid entry (symbol/market/price)"] * 3
+        book = json.loads(_mfile(tmp_path, "asx").read_text())
+        assert [p["symbol"] for p in book["open"]] == ["AAA"]
+        assert book["open"][0].get("exit_price") is None and book["open"][0]["status"] == "open"
+
 
 class TestCloseBatchCLI:
     """The CLI wrapper itself — because on 2026-08-13 it shipped broken while
@@ -1224,6 +1318,21 @@ class TestCloseBatchCLI:
             main()
         assert e.value.code == 2
         assert _mfile(tmp_path, "asx").read_text() == before
+
+    @pytest.mark.parametrize("raw", ['[{"symbol":"AAA","market":"asx","price":NaN}]',
+                                     '[{"symbol":"AAA","market":"asx","price":Infinity}]',
+                                     '[{"symbol":"AAA","market":"asx","price":"inf"}]',
+                                     '[{"symbol":"AAA","market":"asx","price":"nan"}]'])
+    def test_cli_refuses_a_close_at_a_price_that_is_not_a_number(
+            self, raw, tmp_path, monkeypatch, capsys):
+        _batch_book(tmp_path)
+        before = _mfile(tmp_path, "asx").read_bytes()
+        main = self._cli(monkeypatch, tmp_path, raw)
+        with pytest.raises(SystemExit) as e:
+            main()
+        assert e.value.code == 2, "nothing closed, so the run must not read as a success"
+        assert "SKIPPED AAA [asx]: invalid entry (symbol/market/price)" in capsys.readouterr().out
+        assert _mfile(tmp_path, "asx").read_bytes() == before
 
     def test_cli_missing_or_bad_env_is_a_usage_error(self, tmp_path, monkeypatch):
         for raw in (None, "", "not json", "{}", "[]"):

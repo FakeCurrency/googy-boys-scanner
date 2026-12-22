@@ -39,9 +39,10 @@ front-end mirrors a handful of its constants, and
 record. It takes **A/A+ longs in the four high-conviction cells** (1W reclaim,
 1W break, 3D reclaim, 1D break) on rows reacting at a weekly or 3-day level, at
 most 60 open across all markets at a fixed $2,500 each (the same $150,000 book
-as the earlier 30 × $5,000), one position per symbol, six per sector per market,
-behind windowed daily/weekly loss guards and a 28-day time stop. It is marked to
-market server-side every scan.
+as the earlier 30 × $5,000), one position per symbol and per company on each
+market (a name listed on both stock markets can be held on each), six per sector
+per market, behind windowed daily/weekly loss guards and a 28-day time stop. It
+is marked to market server-side every scan.
 
 It is deliberately boring to change. Trade-rule edits need explicit owner
 sign-off, and while a cycle is running the rules are frozen — every mid-cycle
