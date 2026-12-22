@@ -544,6 +544,13 @@ suite("20 more · the deck's \"not taken\" reason and next free slot (app.js)");
     assert.equal(A.notTaken({ symbol: "HELD" }), null);
     assert.equal(A.notTaken({ symbol: "NEW" }), null);
     assert.equal(A.notTaken({ symbol: "X" }).short, "not taken", "an unknown code says so, never a guess");
+    // the refusals decide() makes before its capacity checks (2026-12)
+    A.state.skips = { nasdaq: { at: "2026-11-02T15:41:00Z", reasons: { AXON: "wide_stop", MU: "level_gate", LFCR: "illiquid", GBDC: "fund_reit" } } };
+    assert.equal(A.notTaken({ symbol: "AXON" }).short, "wide stop");
+    assert.match(A.notTaken({ symbol: "MU" }).long, /weekly and 3-day levels only$/);
+    assert.equal(A.notTaken({ symbol: "LFCR" }).short, "thin");
+    assert.equal(A.notTaken({ symbol: "GBDC" }).short, "fund",
+      "a fund row wears FUND / REIT already: a longer word folds this tag away on a phone");
     A.state.market = "asx";
     assert.equal(A.notTaken({ symbol: "AAPL" }), null, "another market's record never leaks");
   });

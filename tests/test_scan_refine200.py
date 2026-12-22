@@ -37,7 +37,7 @@ def _stub_engine(monkeypatch, plans, raw=("A+", 8)):
     monkeypatch.setattr(vivek, "score_and_grade", lambda sig: (raw[1], raw[0], ["CHIP"]))
     monkeypatch.setattr(vivek, "build_plans", lambda df, sig, **kw: dict(plans))
     monkeypatch.setattr(vivek, "build_markers", lambda plans: {})
-    monkeypatch.setattr(vivek, "build_detail", lambda df, sig, lv: {})
+    monkeypatch.setattr(vivek, "build_detail", lambda sig, lv: {})
     monkeypatch.setattr(vivek, "narrative", lambda *a, **k: "n/a")
     monkeypatch.setattr(vivek, "entry_types", lambda sig: ["reclaim"])
     monkeypatch.setattr(config, "VIVEK_H4_PLANS", False)     # no live 4H download
@@ -57,7 +57,7 @@ def test_crypto_arriving_turnover_is_the_usd_volume_not_price_times_it(monkeypat
     f = _frame(close=0.01, vol=1_000_000.0)
     f.loc[f.index[-1], "Volume"] = 5_000_000.0
     out = scan.scan_vivek_market("crypto", universe=_uni("THN", suffix="-USD"),
-                                 frames={"THN-USD": f}, pulse_data=[], progress=False,
+                                 frames={"THN-USD": f}, progress=False,
                                  out_root=str(tmp_path))
     arr = json.loads((tmp_path / "crypto_arriving.json").read_text(encoding="utf-8"))
     assert out["funnel"]["illiquid_setup"] == 1          # avg $1.2M < $3M floor
@@ -100,7 +100,7 @@ def test_spark_keeps_the_last_spark_bars_in_order():
 def test_dead_top_level_and_row_fields_are_not_published(monkeypatch):
     _stub_engine(monkeypatch, {"1W": _plan(103.0)})
     out = scan.scan_vivek_market("asx", universe=_uni("BHP", suffix=".AX"),
-                                 frames={"BHP.AX": _frame()}, pulse_data=[], progress=False)
+                                 frames={"BHP.AX": _frame()}, progress=False)
     for k in ("sector_counts", "pulse"):
         assert k not in out, f"{k} had no reader anywhere"
     (row,) = out["results"]
@@ -119,7 +119,7 @@ def test_grade_held_runs_is_read_back_by_the_next_scan(tmp_path):
 def test_the_runner_keeps_prices_but_the_published_file_does_not(monkeypatch):
     _stub_engine(monkeypatch, {"1W": _plan(103.0)})
     vk = scan.scan_vivek_market("asx", universe=_uni("BHP", suffix=".AX"),
-                                frames={"BHP.AX": _frame()}, pulse_data=[], progress=False)
+                                frames={"BHP.AX": _frame()}, progress=False)
     assert vk["prices"] == {"BHP": 100.0}, "run.py builds the slim prices file from this"
     pub = scan.published(vk, "asx", caps={}, sectors={})
     assert "prices" not in pub and "price_age" not in pub
@@ -193,7 +193,7 @@ def test_a_dollar_peg_is_skipped_by_behaviour(monkeypatch):
     coin.loc[coin.index[-30], "Close"] = 1.08                              # left the band once
     out = scan.scan_vivek_market("crypto", universe=_uni("PEG", "COIN", suffix="-USD"),
                                  frames={"PEG-USD": peg, "COIN-USD": coin},
-                                 pulse_data=[], progress=False)
+                                 progress=False)
     assert [r["symbol"] for r in out["results"]] == ["COIN"]
     assert out["funnel"]["no_setup"] == 1
 
@@ -202,7 +202,7 @@ def test_the_peg_band_is_crypto_only_and_needs_the_full_window(monkeypatch):
     _stub_engine(monkeypatch, {"1W": _plan(1.0, risk=0.04)})
     out = scan.scan_vivek_market("asx", universe=_uni("ONE", suffix=".AX"),
                                  frames={"ONE.AX": _frame(close=1.0, n=120)},
-                                 pulse_data=[], progress=False)
+                                 progress=False)
     assert [r["symbol"] for r in out["results"]] == ["ONE"], "a $1 stock is not a peg"
     assert not scan._dollar_peg(_frame(close=1.0, n=config.CRYPTO_PEG_BARS - 1))
     assert scan._dollar_peg(_frame(close=1.0, n=config.CRYPTO_PEG_BARS))

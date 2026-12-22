@@ -52,7 +52,7 @@ def _stub_engine(monkeypatch, plans, raw=("A+", 8), held=None):
                             lambda *a, **k: (held, 1))
     monkeypatch.setattr(vivek, "build_plans", lambda df, sig, **kw: dict(plans))
     monkeypatch.setattr(vivek, "build_markers", lambda plans: {})
-    monkeypatch.setattr(vivek, "build_detail", lambda df, sig, lv: {})
+    monkeypatch.setattr(vivek, "build_detail", lambda sig, lv: {})
     monkeypatch.setattr(vivek, "narrative", lambda *a, **k: "n/a")
     monkeypatch.setattr(vivek, "entry_types", lambda sig: ["reclaim"])
 
@@ -61,7 +61,7 @@ def _run():
     uni = [{"yf": "BHP.AX", "symbol": "BHP", "name": "BHP", "sector": "Materials"}]
     out = scan.scan_vivek_market("asx", universe=uni,
                                  frames={"BHP.AX": _frame()},
-                                 pulse_data=[], progress=False)
+                                 progress=False)
     return out["results"]
 
 
@@ -73,6 +73,14 @@ def test_headline_follows_the_armed_traded_plan(monkeypatch):
     assert row["entry"] == 103.0 and row["stop"] == 99.0     # weekly numbers
     assert row["entry_trigger"] == "reclaim"
     assert row["grade"] == "A+" and row["grade_raw"] == "A+"
+
+
+def test_the_row_prints_the_rr_the_gate_read(monkeypatch):
+    """16 rows under the 1.5 floor printed "1.5:1" (2026-12-21)."""
+    _stub_engine(monkeypatch, {"1W": {**_plan(103.0, armed=True), "rr": 1.49}})
+    (row,) = _run()
+    assert row["rr"] == 1.49 and row["rr_text"] == "1.49:1"
+    assert row["grade"] == "B+" and "LOW R:R (1.49)" in row["chips"]
 
 
 def test_watching_setup_keeps_1d_headline_and_caps_at_b_plus(monkeypatch):
@@ -145,7 +153,7 @@ def _run_full(monkeypatch, frames=None, uni=None):
     uni = uni or [{"yf": "BHP.AX", "symbol": "BHP", "name": "BHP", "sector": "Materials"}]
     return scan.scan_vivek_market("asx", universe=uni,
                                   frames=frames or {"BHP.AX": _frame()},
-                                  pulse_data=[], progress=False)
+                                  progress=False)
 
 
 def test_funnel_counts_a_clean_setup_through_to_grades(monkeypatch):
@@ -170,6 +178,16 @@ def test_funnel_counts_an_illiquid_setup_separately(monkeypatch):
     monkeypatch.setattr(scan, "_liquidity", lambda df, m: 0.0)
     f = _run_full(monkeypatch)["funnel"]
     assert f["illiquid_setup"] == 1 and f["no_setup"] == 0 and f["setups"] == 0
+
+
+@pytest.mark.parametrize("volume", [float("nan"), float("inf")])
+def test_a_name_whose_volume_is_not_a_number_is_an_error_never_a_row(monkeypatch, volume):
+    # NaN < floor is False and infinity is over any floor, so either would pass
+    # as liquid and reach the bot as a graded row.
+    _stub_engine(monkeypatch, {"1W": _plan(103.0, armed=True)})
+    out = _run_full(monkeypatch, frames={"BHP.AX": _frame().assign(Volume=volume)})
+    assert out["results"] == []
+    assert out["funnel"]["errors"] == 1 and out["funnel"]["illiquid_setup"] == 0
 
 
 def test_funnel_counts_below_score_and_no_plan(monkeypatch):
@@ -233,7 +251,7 @@ def test_tz_label_names_the_zone_at_the_scan_instant(monkeypatch, freeze_now, ma
     freeze_now(scan, at)
     out = scan.scan_vivek_market(
         market, universe=[{"yf": ticker, "symbol": ticker, "name": ticker, "sector": ""}],
-        frames={ticker: _frame()}, pulse_data=[], progress=False)
+        frames={ticker: _frame()}, progress=False)
     assert out["tz_label"] == label
     assert out["generated_at"].endswith(offset)
     assert dt.datetime.fromisoformat(out["generated_at"]) == at
@@ -248,7 +266,7 @@ def test_illiquid_sample_carries_volume_context(monkeypatch):
     spiky.loc[spiky.index[-1], "Volume"] = 5_000_000.0   # 5M vs 19x1M history
     out = scan.scan_vivek_market(
         "asx", universe=[{"yf": "THN.AX", "symbol": "THN", "name": "Thin", "sector": "Energy"}],
-        frames={"THN.AX": spiky}, pulse_data=[], progress=False)
+        frames={"THN.AX": spiky}, progress=False)
     sample = out["funnel"]["illiquid_sample"]
     assert len(sample) == 1
     row = sample[0]
@@ -269,7 +287,7 @@ def test_illiquid_sample_is_sorted_by_rvol_and_capped(monkeypatch):
         "asx",
         universe=[{"yf": "AAA.AX", "symbol": "AAA", "name": "A", "sector": "Energy"},
                   {"yf": "BBB.AX", "symbol": "BBB", "name": "B", "sector": "Energy"}],
-        frames={"AAA.AX": quiet, "BBB.AX": spiky}, pulse_data=[], progress=False)
+        frames={"AAA.AX": quiet, "BBB.AX": spiky}, progress=False)
     sample = out["funnel"]["illiquid_sample"]
     assert [r["symbol"] for r in sample] == ["BBB"], \
         "the cap must keep the HIGHEST-rvol name, not the first-iterated one"
@@ -304,7 +322,7 @@ def _run_arriving(monkeypatch, tmp_path, frames, uni=None):
     # fence below failed on data, not code (CI, 2026-09-30).
     monkeypatch.setattr(scan.config, "VIVEK_H4_PLANS", False)
     out = scan.scan_vivek_market("asx", universe=uni, frames=frames,
-                                 pulse_data=[], progress=False, out_root=str(tmp_path))
+                                 progress=False, out_root=str(tmp_path))
     import json as _json
     arr = _json.loads((tmp_path / "asx_arriving.json").read_text(encoding="utf-8"))
     return out, arr

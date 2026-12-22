@@ -14,8 +14,9 @@ The rules, the same fencing standard as its siblings:
     ``public/data/<m>_vivek.json``. No data downloads, no engine calls.
   * FEEDS nothing — imported by ``spec_run.py`` alone, called AFTER the specs
     publish under a narrow try, and nothing in scanner/ or broker/ reads
-    ``spec_graduation.json`` back. The display is ``public/js/specs.js``,
-    full stop. ``tests/test_specgrad.py`` pins both directions.
+    ``spec_graduation.json`` back. ``public/js/specs.js`` displays it and
+    ``scripts/evidence_brief.py`` prints it. ``tests/test_specgrad.py`` pins
+    both directions.
 
 Mechanics. Per market the registry keeps ``seen`` — names Specs surfaced
 that were NOT in that day's published VIVEK results (a name VIVEK already
@@ -168,13 +169,13 @@ def update(market: str, out_dir: str, spec_payload: dict) -> None:
     # 3. Caps — a report file must stay small. The watch trims its OLDEST
     #    first_seen entries; the graduates list keeps its NEWEST tail (the
     #    lifetime tally lives on in graduated_total).
-    cap = int(getattr(config, "SPEC_GRAD_SEEN_MAX", 0) or 0)
+    cap = config.SPEC_GRAD_SEEN_MAX
     if cap > 0 and len(seen) > cap:
         oldest = sorted(seen.items(),
                         key=lambda kv: (str((kv[1] or {}).get("first_seen") or ""), kv[0]))
         for sym, _ in oldest[:len(seen) - cap]:
             del seen[sym]
-    gcap = int(getattr(config, "SPEC_GRAD_MAX", 0) or 0)
+    gcap = config.SPEC_GRAD_MAX
     if gcap > 0 and len(grads) > gcap:
         mk["graduates"] = grads[len(grads) - gcap:]
 

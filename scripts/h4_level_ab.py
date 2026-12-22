@@ -69,7 +69,7 @@ def outcome(df, h4=None) -> dict:
                or next((tf for tf in ("1W", "3D", "1D")
                         if (plans.get(tf) or {}).get("armed")), None))
     hp = plans.get(gate_tf) or plans.get("1D") or {}
-    graded, _why = vivek.gate_grade(raw_grade, sig, float(hp.get("rr") or 0),
+    graded, _why = vivek.gate_grade(raw_grade, float(hp.get("rr") or 0),
                                     armed=gate_tf is not None)
     return {"setup": True, "tf": sig["level_tf"], "level": sig["level"],
             "dir": sig["direction"], "reaction": sig["reaction"],

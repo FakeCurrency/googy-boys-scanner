@@ -5,7 +5,7 @@ Four families:
   1. `split_vivek` properties — the summary drops exactly the heavy groups,
      the lite plans are exactly the drift-pin tuple, the detail carries what
      moved, and THE INPUT IS NEVER MUTATED (the bot fence: run_market gets the
-     in-memory rows before publish, so mutation here would be a trade change).
+     same in-memory rows after publish, so mutation here would be a trade change).
   2. The drift-pin itself — the owner's clarification, verbatim: the five
      lite fields are named and pinned so they cannot drift.
   3. The plumbing — run.py publishes the pair, the standalone vivek_run CLI
@@ -103,11 +103,16 @@ def test_both_schema_gates_carry_the_pairing_check():
         assert src.count("generated_at") >= 2, f"{wf}: pairing check must compare stamps"
 
 
-def test_both_staging_lists_carry_the_detail_path():
+def test_both_staging_lists_carry_every_file_a_market_scan_writes():
+    """A file the scan rewrites but the job does not stage stays at its last
+    committed version under a newer scan: crypto_arriving.json did."""
     scan = (ROOT / ".github" / "workflows" / "scan.yml").read_text(encoding="utf-8")
     crypto = (ROOT / ".github" / "workflows" / "crypto_bot.yml").read_text(encoding="utf-8")
-    assert "public/data/${m}_vivek_detail.json" in scan
-    assert "public/data/crypto_vivek_detail.json" in crypto
+    line = next(ln for ln in crypto.splitlines() if ln.strip().startswith('PATHS="'))
+    crypto_paths = line.split('"')[1].split()
+    for name in ("vivek", "vivek_detail", "prices", "arriving"):
+        assert f"public/data/${{m}}_{name}.json " in scan, name
+        assert f"public/data/crypto_{name}.json" in crypto_paths, name
 
 
 def test_every_fixture_summary_has_a_paired_detail_fixture():

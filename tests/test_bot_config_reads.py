@@ -1,5 +1,5 @@
-"""The bot path reads config DIRECTLY, so a renamed constant fails loudly
-(REFINE200 #124).
+"""The bot path and the scan engine read config DIRECTLY, so a renamed constant
+fails loudly (REFINE200 #124).
 
 `getattr(config, "VIVEK_BOT_MAX_STOP_PCT", 0)` is a second, silent copy of a
 rule: rename or mistype the constant and the gate falls back to its default --
@@ -9,7 +9,11 @@ encoded RETIRED rulings (A+ only, shorts allowed). Every name existed in
 config, so no default was reachable; they only ever stood ready to disarm a
 gate on the day someone renamed one.
 
-Two static pins over the bot/run/guard path, plus one behavioural example:
+The scan engine and its publishers joined on 2026-12-21: there a silent default
+would have dropped the 3-Day level, switched the dollar-peg net off, or
+published every row with empty plans.
+
+Two static pins over both, plus one behavioural example:
   * no `getattr(<config module>, "<literal>", ...)` remains;
   * every `<config module>.NAME` attribute read names a real config constant,
     so a rename fails HERE, at test time, even on a branch no test executes.
@@ -25,6 +29,9 @@ from scanner import config
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BOT_PATH = sorted(p for p in (ROOT / "scanner" / "broker").glob("*.py")) + [
     ROOT / "scanner" / "vivek_journal.py"]
+SCAN_PATH = [ROOT / "scanner" / f for f in (
+    "vivek.py", "scan.py", "run.py", "output.py", "confluence_alert.py",
+    "funnelhistory.py", "specgrad.py")]
 
 
 def _config_aliases(tree: ast.AST) -> set[str]:
@@ -43,20 +50,20 @@ def _config_aliases(tree: ast.AST) -> set[str]:
 
 
 def _trees():
-    for p in BOT_PATH:
+    for p in BOT_PATH + SCAN_PATH:
         tree = ast.parse(p.read_text(encoding="utf-8"))
         yield p, tree, _config_aliases(tree)
 
 
-def test_the_bot_path_has_config_aliases_to_check():
+def test_every_file_has_config_aliases_to_check():
     """Guard against the scan going vacuous (a renamed alias, a moved file)."""
     seen = {p.name: al for p, _t, al in _trees()}
     for name in ("vivek_bot.py", "vivek_run.py", "vivek_guard.py",
-                 "kill_switch.py", "vivek_journal.py"):
+                 "kill_switch.py", "vivek_journal.py", *(p.name for p in SCAN_PATH)):
         assert seen.get(name), f"{name}: no config import found"
 
 
-@pytest.mark.parametrize("path", BOT_PATH, ids=lambda p: p.name)
+@pytest.mark.parametrize("path", BOT_PATH + SCAN_PATH, ids=lambda p: p.name)
 def test_no_fail_open_getattr_on_config(path):
     tree = ast.parse(path.read_text(encoding="utf-8"))
     al = _config_aliases(tree)
@@ -72,7 +79,7 @@ def test_no_fail_open_getattr_on_config(path):
                        f"fails loudly instead of disarming the rule: {bad}")
 
 
-@pytest.mark.parametrize("path", BOT_PATH, ids=lambda p: p.name)
+@pytest.mark.parametrize("path", BOT_PATH + SCAN_PATH, ids=lambda p: p.name)
 def test_every_config_attribute_read_names_a_real_constant(path):
     tree = ast.parse(path.read_text(encoding="utf-8"))
     al = _config_aliases(tree)

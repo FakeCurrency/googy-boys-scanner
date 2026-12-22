@@ -11,14 +11,16 @@
 
 Data note: the daily scan pipeline gives daily bars. We compute a true Weekly
 200 SMA (resampled from a long daily history) and use the Daily 200 SMA as the
-"higher-timeframe-below-weekly" proxy for 5.0's H4 level. A real H4 200 SMA needs
-intraday infrastructure and is a future upgrade (see ROADMAP); the rules and
-grading below are written so that swap is a drop-in.
+"higher-timeframe-below-weekly" proxy for 5.0's H4 level. Real 4H bars feed only
+the display-only 4H plan (build_h4_plan); the level that is scored is still the
+Daily proxy, and scripts/h4_level_ab.py measures the swap.
 
 Grading: A+ (clear Weekly/H4 200 SMA reaction + strong structure) · A (good
 interaction + solid structure) · B+ (some relevance, weaker structure) · WATCH
 (near the level but missing a clean reaction or structure).
 """
+
+import math
 
 import numpy as np
 import pandas as pd
@@ -28,17 +30,17 @@ from .grading import grade_from_points
 from .indicators import atr as calc_atr, pivot_highs, pivot_lows, sma
 
 
-def _weekly_sma200(df: pd.DataFrame) -> tuple[float | None, int]:
-    """Weekly 200 SMA from a daily frame (resampled W-FRI). Returns (value, n_weeks)."""
+def _weekly_sma200(df: pd.DataFrame) -> float | None:
+    """Weekly 200 SMA from a daily frame (resampled W-FRI)."""
     try:
         wk = df["Close"].resample("W-FRI").last().dropna()
     except Exception:
-        return None, 0
+        return None
     n = len(wk)
     if n < config.VIVEK_MIN_WEEKLY_BARS:
-        return None, n
+        return None
     window = min(config.VIVEK_SMA, n)         # use full 200 when available, else best effort
-    return float(sma(wk, window).iloc[-1]), n
+    return float(sma(wk, window).iloc[-1])
 
 
 def _structure(df: pd.DataFrame, direction: str) -> float:
@@ -91,7 +93,7 @@ def evaluate(df: pd.DataFrame, h4_sma: float | None = None,
         return None
 
     daily_sma = float(sma(close, config.VIVEK_SMA).iloc[-1])      # H4 proxy
-    weekly_sma, n_weeks = _weekly_sma200(df)
+    weekly_sma = _weekly_sma200(df)
     if not np.isfinite(daily_sma) or daily_sma <= 0:
         return None
 
@@ -105,7 +107,7 @@ def evaluate(df: pd.DataFrame, h4_sma: float | None = None,
     # 3D-200 while being far from both the Weekly and Daily 200s — previously
     # invisible. Same epoch-anchored resample the 3-Day plan/chart uses.
     sma_3d = None
-    if getattr(config, "VIVEK_INCLUDE_3D_LEVEL", False):
+    if config.VIVEK_INCLUDE_3D_LEVEL:
         d3 = _resample_3day_ohlc(df)
         if resampled is not None:
             resampled["3D"] = d3
@@ -176,9 +178,6 @@ def evaluate(df: pd.DataFrame, h4_sma: float | None = None,
 
     return {
         "close": price,
-        "weekly_sma200": round(weekly_sma, 8) if weekly_sma else None,
-        "daily_sma200": round(daily_sma, 8),
-        "weekly_bars": n_weeks,
         "atr": round(atr, 8),
         "swing_low": round(swing_low, 8),
         "swing_high": round(swing_high, 8),
@@ -190,7 +189,6 @@ def evaluate(df: pd.DataFrame, h4_sma: float | None = None,
         "reaction": best["reaction"],
         "structure": best["structure"],
         "confluence": confluence,
-        "uptrend": best["direction"] == "long",   # for frontend filters that read `uptrend`
     }
 
 
@@ -351,11 +349,9 @@ def _build_levels(df: pd.DataFrame, direction: str, entry: float, level: float,
 
     struct = _structural_targets(df, direction, entry, risk)
     tps: list[float] = []
-    basis: list[str] = []
     for i in range(3):
         if i < len(struct):
             tps.append(struct[i])
-            basis.append("structural")
             continue
         # Fallback R-multiple, forced strictly beyond the previous TP.
         cand = entry + sign * risk * config.VIVEK_TP_R[i]
@@ -363,7 +359,6 @@ def _build_levels(df: pd.DataFrame, direction: str, entry: float, level: float,
             min_next = tps[-1] + sign * risk * 0.5
             cand = max(cand, min_next) if direction == "long" else min(cand, min_next)
         tps.append(cand)
-        basis.append("measured")
 
     # A short's price can't go below zero, so a far R-multiple fallback must not
     # imply a negative target. Floor short TPs at a small fraction of entry while
@@ -386,11 +381,7 @@ def _build_levels(df: pd.DataFrame, direction: str, entry: float, level: float,
         "rr": rr,
         "direction": direction,
         "scale": scale,                      # fraction booked at TP1/TP2/TP3
-        "target": rnd(tps[1]),               # generic field for shared row code
-        "trail": rnd(entry),                 # SL→BE after TP1 (5.0 rule)
-        "tp_basis": basis,                   # per-TP: "structural" vs "measured"
-        "target_basis": basis[1],            # how the headline target was set
-        "structural_tps": sum(1 for b in basis if b == "structural"),
+        "structural_tps": len(struct),       # how many TPs sit on real structure
     }
 
 
@@ -646,14 +637,14 @@ def build_tf_plan(frame: pd.DataFrame, direction: str, stamp_time: bool = False)
         "trigger_bar": _date(trigger["bar"]) if trigger else None,
         "reaction_bar": _date(react_i) if react_i is not None else None,
         **stamps,
-        "bars": n,
     }
 
 
 def build_plans(df: pd.DataFrame, sig: dict, resampled: dict | None = None) -> dict:
-    """Per-timeframe plans for a signal's direction. The Daily plan is the row/bot
-    headline; the 3-Day and Weekly plans each get their OWN 200-SMA reaction so
-    the chart's 3D and W toggles surface real setups (not a Daily reference).
+    """Per-timeframe plans for a signal's direction. Each timeframe gets its OWN
+    200-SMA reaction, so the chart's 3D and W toggles surface real setups (not a
+    Daily reference). scan.py headlines the row with the plan the bot walks to
+    (first_cell_tf), else the first armed one, else the Daily.
 
     `resampled`: the dict `evaluate(df, resampled=...)` filled for this SAME
     frame -- its 3-Day frame is reused rather than rebuilt (#97)."""
@@ -718,7 +709,7 @@ def first_cell_tf(plans: dict, cells: dict | None) -> str | None:
     return None
 
 
-def gate_grade(grade: str | None, sig: dict, rr: float, armed: bool = True) -> tuple[str | None, list[str]]:
+def gate_grade(grade: str | None, rr: float, armed: bool = True) -> tuple[str | None, list[str]]:
     """Apply 5.0's hard requirements the raw structural score can't see.
 
     A tradeable grade (A+/A) needs BOTH a fired trigger (ARMED — not price merely
@@ -734,7 +725,7 @@ def gate_grade(grade: str | None, sig: dict, rr: float, armed: bool = True) -> t
         notes.append("WATCHING (no trigger)")
     if rr < config.VIVEK_MIN_TRADEABLE_RR:
         grade = "B+"
-        notes.append(f"LOW R:R ({rr:.1f})")
+        notes.append(f"LOW R:R ({rr:.2f})")
     return grade, notes
 
 
@@ -762,8 +753,7 @@ def apply_grade_hysteresis(score: int, raw_grade: str | None, prev_grade: str | 
     """
     cutoffs = config.VIVEK_GRADE_CUTOFFS if cutoffs is None else cutoffs
     margin = config.VIVEK_GRADE_HYSTERESIS if margin is None else margin
-    max_runs = (getattr(config, "VIVEK_GRADE_HYSTERESIS_MAX_RUNS", 3)
-                if max_runs is None else max_runs)
+    max_runs = config.VIVEK_GRADE_HYSTERESIS_MAX_RUNS if max_runs is None else max_runs
     if not prev_grade or prev_grade == raw_grade or margin <= 0:
         return raw_grade, 0
     if prev_dir and cur_dir and prev_dir != cur_dir:
@@ -781,19 +771,9 @@ def apply_grade_hysteresis(score: int, raw_grade: str | None, prev_grade: str | 
     return raw_grade, 0
 
 
-# Entry-type categories — how price is interacting with the 200 SMA. Used by the
-# dashboard's filter chips so the user can sort setups by the trade trigger and
-# read overall market behaviour around the level. A setup can match more than one.
-ENTRY_TYPES = ["reclaim", "retest", "break"]
-ENTRY_TYPE_LABELS = {
-    "reclaim": "Close back above 200 SMA after rejection",
-    "retest":  "Retest with confirmation",
-    "break":   "Break of small structure near 200 SMA",
-}
-
-
 def entry_types(sig: dict) -> list[str]:
     """Classify a 200-SMA interaction into one or more entry types (heuristic).
+    The dashboard's filter chips sort setups by them.
 
     * reclaim — a clean reaction at the level: price was pushed to the 200 SMA and
       closed back through it (bounce off support / rejection at resistance).
@@ -817,32 +797,27 @@ def entry_types(sig: dict) -> list[str]:
     return types
 
 
-def build_detail(df: pd.DataFrame, sig: dict, lv: dict) -> dict:
-    """Detail payload for the VIVEK ticker view."""
+def build_detail(sig: dict, lv: dict) -> dict:
+    """What the expanded row shows that the row itself does not carry."""
     return {
         "setup_type": "vivek",
-        "level_tf": sig["level_tf"],
-        "level": sig["level"],
-        "weekly_sma200": sig["weekly_sma200"],
-        "daily_sma200": sig["daily_sma200"],
-        "dist_pct": sig["dist_pct"],
-        "at_level": sig["at_level"],
-        "reaction": sig["reaction"],
         "structure": sig["structure"],
-        "confluence": sig["confluence"],
-        "weekly_bars": sig["weekly_bars"],
-        "atr": sig["atr"],
-        "entry": lv.get("entry"), "stop": lv.get("stop"),
-        "tp1": lv.get("tp1"), "tp2": lv.get("tp2"), "tp3": lv.get("tp3"),
         "scale": lv.get("scale"),
-        "risk": lv.get("risk"),
-        "tp_basis": lv.get("tp_basis"),
         "structural_tps": lv.get("structural_tps"),
-        "rr": lv.get("rr"),
     }
 
 
-def narrative(symbol: str, sig: dict, lv: dict, detail: dict, currency_symbol: str = "$") -> str:
+def _px(v: float) -> str:
+    """A price at the decimals the chart prints it with (chart.js fmt): four on
+    everything read 0.0000 for a sub-cent coin and 381.2000 for a stock."""
+    a = abs(v)
+    dp = (2 if a >= 100 else 3 if a >= 1 else 4 if a >= 0.1 else 5 if a >= 0.01
+          else 6 if a >= 0.001
+          else min(12, max(8, math.floor(-math.log10(a)) + 3)) if a > 0 else 2)
+    return f"{v:,.{dp}f}"
+
+
+def narrative(symbol: str, sig: dict, lv: dict, currency_symbol: str = "$") -> str:
     """Plain-English explanation of the setup and why it earned its grade."""
     cur = currency_symbol
     tf = {"weekly": "Weekly", "3d": "3-Day"}.get(sig["level_tf"], "H4 (daily proxy)")
@@ -862,10 +837,10 @@ def narrative(symbol: str, sig: dict, lv: dict, detail: dict, currency_symbol: s
     tgt_txt = (f"targets set at {where} ({n_struct}/3 from real structure)"
                if n_struct else "targets set by R-multiples (no clear structure nearby)")
     return (
-        f"{symbol} is {react} the {tf} 200 SMA ({cur}{sig['level']:.4f}), "
+        f"{symbol} is {react} the {tf} 200 SMA ({cur}{_px(sig['level'])}), "
         f"{abs(sig['dist_pct']):.1f}% away{conf}, with {struct}. "
-        f"A {side} reaction setup: enter {cur}{lv['entry']:.4f}, stop {cur}{lv['stop']:.4f} "
-        f"(beyond the reaction); {tgt_txt}. Scale {sc_txt} into TP1 {cur}{lv['tp1']:.4f} / "
-        f"TP2 {cur}{lv['tp2']:.4f} / TP3 {cur}{lv['tp3']:.4f}; move SL to break-even at TP1, "
-        f"then below new support at TP2. {lv['rr']:.1f}R to TP2."
+        f"A {side} reaction setup: enter {cur}{_px(lv['entry'])}, stop {cur}{_px(lv['stop'])} "
+        f"(beyond the reaction); {tgt_txt}. Scale {sc_txt} into TP1 {cur}{_px(lv['tp1'])} / "
+        f"TP2 {cur}{_px(lv['tp2'])} / TP3 {cur}{_px(lv['tp3'])}; move SL to break-even at TP1, "
+        f"then to TP1 at TP2. {lv['rr']:.2f}R to TP2."
     )

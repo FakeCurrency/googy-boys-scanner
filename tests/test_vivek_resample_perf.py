@@ -176,7 +176,7 @@ def test_a_whole_scan_payload_is_byte_identical(monkeypatch):
 
     def run():
         out = scan.scan_vivek_market("asx", universe=uni, frames=frames,
-                                     pulse_data=[], progress=False)
+                                     progress=False)
         out = scan.published(out, "asx", caps={}, sectors={})
         for k in ("generated_at", "code_sha"):
             out.pop(k, None)
@@ -201,6 +201,6 @@ def test_the_scan_builds_each_3day_frame_once(monkeypatch):
         return real(df)
     monkeypatch.setattr(vivek, "_resample_3day_ohlc", counting)
     out = scan.scan_vivek_market("asx", universe=uni, frames=frames,
-                                 pulse_data=[], progress=False)
+                                 progress=False)
     assert out["results"], "need setups for build_plans to run"
     assert calls["n"] == len(frames), "one 3-Day resample per name, not two per setup"

@@ -66,7 +66,7 @@ def _scan_health(market_key: str, published: bool, send=None) -> int:
     scan down. Returns the consecutive-dry count after this run (0 when
     published), which is also what the tests assert on.
     """
-    path = REPO_ROOT / getattr(config, "SCAN_HEALTH_FILE", "data/scan_health.json")
+    path = REPO_ROOT / config.SCAN_HEALTH_FILE
     try:
         try:
             health = json.loads(path.read_text(encoding="utf-8"))
@@ -87,7 +87,7 @@ def _scan_health(market_key: str, published: bool, send=None) -> int:
         health[market_key] = row
         output.write_json(path, health, sort_keys=True, newline=True)
 
-        threshold = int(getattr(config, "SCAN_DRY_ALERT_RUNS", 3) or 0)
+        threshold = config.SCAN_DRY_ALERT_RUNS
         if not published and threshold and row["dry"] == threshold:
             if send is None:
                 try:
@@ -99,8 +99,9 @@ def _scan_health(market_key: str, published: bool, send=None) -> int:
                  f"{market_key.upper()} scans running dry",
                  f"{threshold} consecutive scans returned no data - the "
                  f"dashboard is still showing the artefact from {last}. "
-                 f"The source (Yahoo) is likely throttling; scheduled runs "
-                 f"keep retrying, or press SCAN on the site to force one.")
+                 f"The data source is likely throttling or refusing this "
+                 f"runner; scheduled runs keep retrying, or press SCAN on "
+                 f"the site to force one.")
         return row["dry"]
     except Exception as e:   # noqa: BLE001 - bookkeeping must never kill the scan
         print(f"  (scan-health bookkeeping failed for {market_key}: "
@@ -129,9 +130,10 @@ def tag_sources(vk: dict, market_key: str, src_report: dict) -> None:
 def bot_rules_payload() -> dict:
     """The executing bot's rules as published to public/data/bot_rules.json.
 
-    Reads config, the clock and two committed files (the canonical per-market
-    books for `open_total`, the long-only backtest for `entry_quality`); writes
-    nothing. ONE builder, two writers
+    Reads config, the clock and three kinds of committed file (the canonical
+    per-market books for the counts, `capacity` and the live evidence; the
+    long-only backtest for `entry_quality` and the replay evidence; the last
+    bot_rules.json for `skips`); writes nothing. ONE builder, two writers
     (2026-09-28). main() publishes it after every scan; resize_book.yml's
     resize loop republishes it in the SAME commit as the restated open book.
     Before that second writer existed, the restatement landed first and the
@@ -408,7 +410,7 @@ def _entry_quality(path: pathlib.Path = ENTRY_QUALITY_SOURCE):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Fibonacci-EMA market scanner")
+    parser = argparse.ArgumentParser(description="Vivek 5.0 market scan")
     parser.add_argument(
         "--market", action="append", choices=[*config.MARKETS, "all"],
         help="market to scan: asx | nasdaq | crypto | all (repeatable); default = all",
@@ -428,7 +430,7 @@ def main() -> None:
     # manual swing/scalp pages only.
     parser.add_argument(
         "--out", default=str(DEFAULT_OUT),
-        help="directory to write <market>.json into",
+        help="directory to publish into (<market>_vivek.json and the files beside it)",
     )
     args = parser.parse_args()
 
@@ -446,8 +448,6 @@ def main() -> None:
     # stock-level winners/losers & rotation depth (ASX scan -> "asx" page,
     # NASDAQ scan -> "us" page).
     mover_inputs: dict[str, tuple] = {}
-    MOVER_MIN_DVOL = getattr(config, "SECTOR_MOVER_MIN_DVOL",
-                             {"asx": 1_000_000, "us": 10_000_000})
     # TOP100 #67. A market that THREW used to print one line and let main() run
     # to completion, so the process exited 0 — a scan that scanned nothing was
     # indistinguishable in CI from a scan that found nothing, which is the one
@@ -464,9 +464,7 @@ def main() -> None:
             if args.limit:
                 universe = universe[:args.limit]
             # The app is VIVEK-only: download the deep (5y) history VIVEK needs for
-            # a Weekly 200 SMA, ONCE. The retired daily scanners are opt-in
-            # (--legacy-scans) and reuse a ~1y tail-slice of the same frames — no
-            # second Yahoo pass either way.
+            # a Weekly 200 SMA, ONCE.
             dl_period = config.VIVEK_DATA_PERIOD
             print(f"  downloading {len(universe)} tickers ({dl_period}) ...", flush=True)
             # data.fetch (2026-09-28, owner: "make the VIVEK crypto scan and
@@ -486,8 +484,8 @@ def main() -> None:
                 rejected_venues=src_report.get("rejected_venues"))
             cov = 100 * len(deep_frames) // max(len(universe), 1)
             reused_note = f" (+{cache_stats['reused']} cached)" if cache_stats["reused"] else ""
-            low = (cov < getattr(config, "SCAN_COVERAGE_LOW_PCT", 80)
-                   and len(universe) > getattr(config, "SCAN_COVERAGE_MIN_UNIVERSE", 50))
+            low = (cov < config.SCAN_COVERAGE_LOW_PCT
+                   and len(universe) > config.SCAN_COVERAGE_MIN_UNIVERSE)
             print(f"  coverage: {len(deep_frames)}/{len(universe)} ({cov}%)  "
                   f"{cache_stats['fresh']} fresh{reused_note}"
                   f"{'  !! LOW' if low else ''}", flush=True)
@@ -502,12 +500,6 @@ def main() -> None:
                     print(f"  scan-health: {dry} consecutive dry run(s) for "
                           f"{market_key}", flush=True)
                 continue
-            # PULSE fully retired (UI 2026-07-03; fetch finally removed
-            # 2026-07-20, hygiene pass): this was still a Yahoo macro download
-            # on EVERY scheduled scan for a feature nobody renders. The payload
-            # keeps an empty "pulse" key one release so stale cached JS can't
-            # break. Restore by re-importing scanner.pulse and calling fetch().
-            pulse_data = []
             # Sector movers read recent bars; the deep tail is fine for them.
             frames = {t: df.tail(config.DATA_DAILY_BARS) for t, df in deep_frames.items()}
             if market_key in ("asx", "nasdaq"):
@@ -517,7 +509,7 @@ def main() -> None:
             # only scan the app consumes.
             vk = scan.scan_vivek_market(market_key, out_root=args.out,
                                         universe=universe, frames=deep_frames,
-                                        pulse_data=pulse_data, progress=False,
+                                        progress=False,
                                         from_cache=cache_stats["reused"])
             tag_sources(vk, market_key, src_report)
             # v5 payload split (owner-ruled payload diet): summary + detail
@@ -558,8 +550,7 @@ def main() -> None:
                 "price_age": vk.get("price_age") or {},
                 "rows": {r["symbol"]: {"grade": r["grade"],
                                        "grade_raw": r.get("grade_raw"),
-                                       "dir": r["dir"],
-                                       "headline_tf": r.get("headline_tf")}
+                                       "dir": r["dir"]}
                          for r in vk["results"]},
             }
             output.write_json(pathlib.Path(args.out) / f"{market_key}_prices.json",
@@ -636,8 +627,8 @@ def main() -> None:
     for page_key, (frames, universe) in mover_inputs.items():
         if page_key in sec["markets"]:
             _sectors.enrich(sec["markets"][page_key], frames, universe,
-                            MOVER_MIN_DVOL.get(page_key, getattr(
-                                config, "SECTOR_MOVER_MIN_DVOL_DEFAULT", 1_000_000)),
+                            config.SECTOR_MOVER_MIN_DVOL.get(
+                                page_key, config.SECTOR_MOVER_MIN_DVOL_DEFAULT),
                             market_key=page_key)
     # Keep the enrichment this run could not recompute (see sectors.carry_forward).
     sec_file = pathlib.Path(args.out) / "sectors.json"
@@ -658,8 +649,7 @@ def main() -> None:
         fx_frames = download(["AUDUSD=X"], period="5d")
         fx_df = fx_frames.get("AUDUSD=X")
         rate = float(fx_df["Close"].dropna().iloc[-1]) if fx_df is not None else None
-        if rate and (getattr(config, "FX_AUDUSD_SANITY_MIN", 0.4) < rate
-                     < getattr(config, "FX_AUDUSD_SANITY_MAX", 1.2)):
+        if rate and config.FX_AUDUSD_SANITY_MIN < rate < config.FX_AUDUSD_SANITY_MAX:
             output.write_json(pathlib.Path(args.out) / "fx.json", {
                 "audusd": round(rate, 4),
                 "generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -675,8 +665,8 @@ def main() -> None:
                       newline=True)
 
     # TOP100 #67 — the exit, placed HERE rather than inside the loop on purpose.
-    # Raising at the throw site would skip the sectors / breadth / HORIZON /
-    # FX / bot_rules publishes below it, so one market's bad frame
+    # Raising at the throw site would skip the sectors / FX / bot_rules
+    # publishes below it, so one market's bad frame
     # would silently stop the OTHER markets' surfaces from updating: a fix that
     # costs more than the defect. Everything publishes first; the process then
     # reports what actually happened.

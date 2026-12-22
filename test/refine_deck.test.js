@@ -174,6 +174,31 @@ test("#51 sma_proxy rows wear the chip with their window; others do not", () => 
 });
 
 // ---------------------------------------------------------------------------
+// 2026-12 — the row's R:R, and the stop rule on the expanded ladder
+// ---------------------------------------------------------------------------
+test("the row's R:R rounds down, so 1.49 never reads as the 1.5 minimum", () => {
+  const row = fnSrc(APP, "rowHtml");
+  const rrTxt = new Function("r", "rrStar", constSrc(row, "rrTxt") + "return rrTxt;");
+  const cell = (rr) => rrTxt({ rr }, "");
+  assert.equal(cell(1.49), "1.4R");
+  assert.equal(cell(1.5), "1.5R");
+  assert.equal(cell(null), "—");
+  for (let k = 0; k <= 3000; k++) {   // every two-decimal R:R up to 30
+    assert.equal(cell(k / 100), `${Math.floor(k / 100)}.${Math.floor(k / 10) % 10}R`);
+  }
+  assert.ok(/rk-rr \$\{rrCls\}">\$\{rrTxt\}</.test(row), "the cell must print it");
+  const detail = fnSrc(APP, "detailHtmlVivek");
+  assert.ok(/R:R ≥ \$\{minRR\}`, `\$\{\(r\.rr \|\| 0\)\.toFixed\(2\)\} to TP2`/.test(detail), "the checklist prints both decimals");
+  assert.ok(/R:R \$\{\(r\.rr \|\| 0\)\.toFixed\(2\)\} `/.test(APP), "so does the copied plan");
+});
+
+test("the ladder moves the stop to TP1 at TP2, as the engine does", () => {
+  const detail = fnSrc(APP, "detailHtmlVivek");
+  assert.ok(/cell\("TP1",[^\n]*SL → BE`/.test(detail));
+  assert.ok(/cell\("TP2",[^\n]*SL → TP1`/.test(detail));
+});
+
+// ---------------------------------------------------------------------------
 // #169 — the SCAN poll window
 // ---------------------------------------------------------------------------
 test("#169 the poll waits 5 min, then probes every minute, out to ~25 min", () => {

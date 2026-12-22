@@ -131,9 +131,9 @@ def split_vivek(vk: dict) -> tuple[dict, dict]:
     """(summary, detail) for the v5 payload split.
 
     NEVER mutates ``vk`` — the fence the design note promises: ``run_market``
-    receives the in-memory FULL rows *before* publish, so the split cannot
-    change what the bot sees, and ``tests/test_payload_split.py`` pins that
-    this function leaves its input byte-identical.
+    receives the same in-memory FULL rows *after* this publish, so the split
+    must not change what the bot sees, and ``tests/test_payload_split.py`` pins
+    that this function leaves its input byte-identical.
 
     Summary rows keep every field under its existing name; ``plans`` keeps its
     shape but each timeframe is pruned to ``config.VIVEK_SUMMARY_PLAN_FIELDS``
@@ -143,8 +143,8 @@ def split_vivek(vk: dict) -> tuple[dict, dict]:
     """
     from . import config
 
-    lite = tuple(getattr(config, "VIVEK_SUMMARY_PLAN_FIELDS", ()))
-    heavy = tuple(getattr(config, "VIVEK_DETAIL_ROW_FIELDS", ()))
+    lite = config.VIVEK_SUMMARY_PLAN_FIELDS
+    heavy = config.VIVEK_DETAIL_ROW_FIELDS
     srows, drows = [], {}
     for r in vk.get("results") or []:
         if not isinstance(r, dict):

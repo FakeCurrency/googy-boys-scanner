@@ -7,11 +7,6 @@ import numpy as np
 import pandas as pd
 
 
-def ema(series: pd.Series, span: int) -> pd.Series:
-    """Exponential moving average (recursive form, no warm-up bias)."""
-    return series.ewm(span=span, adjust=False).mean()
-
-
 def sma(series: pd.Series, window: int) -> pd.Series:
     """Simple moving average."""
     return series.rolling(window).mean()

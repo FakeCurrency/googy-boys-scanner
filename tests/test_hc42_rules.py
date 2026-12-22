@@ -111,7 +111,7 @@ def _stub(monkeypatch, plans):
     monkeypatch.setattr(vivek, "score_and_grade", lambda sig: (9, "A+", ["CHIP"]))
     monkeypatch.setattr(vivek, "build_plans", lambda df, sig, **kw: dict(plans))
     monkeypatch.setattr(vivek, "build_markers", lambda plans: {})
-    monkeypatch.setattr(vivek, "build_detail", lambda df, sig, lv: {})
+    monkeypatch.setattr(vivek, "build_detail", lambda sig, lv: {})
     monkeypatch.setattr(vivek, "narrative", lambda *a, **k: "n/a")
     monkeypatch.setattr(vivek, "entry_types", lambda sig: ["reclaim"])
 
@@ -122,7 +122,7 @@ def _scan_row():
                        "Volume": 1_000_000.0}, index=idx)
     uni = [{"yf": "BHP.AX", "symbol": "BHP", "name": "BHP", "sector": "Materials"}]
     (row,) = scan.scan_vivek_market("asx", universe=uni, frames={"BHP.AX": df},
-                                    pulse_data=[], progress=False)["results"]
+                                    progress=False)["results"]
     return row
 
 
