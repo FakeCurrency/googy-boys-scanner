@@ -665,6 +665,10 @@ def _live_run(monkeypatch, tmp_path, findings, state=None, env=None, now=NOW, sa
     # `delivers`: the channels the stubbed dispatch says accepted each message (none by default).
     monkeypatch.setattr(wd, "_dispatch",
                         lambda sev, text: (said.append(text) if said is not None else None) or list(delivers))
+    # The findings are the ones handed in. The two readers left would open THIS checkout's
+    # book, which every scan rewrites: a halted share in it is a finding of its own.
+    monkeypatch.setattr(wd, "probe_held_prices", lambda *a: [])
+    monkeypatch.setattr(wd, "unanswered_unread", lambda root: set())
     res = wd.run(dry_run=dry_run, now=now)
     return res, json.loads(st.read_text(encoding="utf-8")), out.read_text(encoding="utf-8")
 
@@ -1977,3 +1981,135 @@ def test_the_alarm_job_no_longer_says_the_kill_switch_passed():
     assert "passed" not in said.lower()
     assert "kill switch" in alarm["name"] and "loss-guard halt" in alarm["name"]
     assert "${{" not in alarm["name"], "a static name: a skipped job shows an expression raw"
+
+
+# ── an alarm is not over because its file could not be read (2026-12-22) ──────
+#
+# Every finding probe_content reads off a file in the checkout, through the real
+# run(). The ones tests/test_quiet_failures.py, test_no_bar_alarm.py and
+# test_held_prices.py hold in the same way are not repeated here.
+
+JUNK_STAMPS = json.dumps({k: "soon" for k in ("updated_at", "generated_at", "saved_at", "run_date", "guard")})
+UNREADABLE = (None, "", "<<<<<<< HEAD", "[]", "{}", JUNK_STAMPS)      # None = the file is not there
+
+
+def test_a_file_nobody_can_read_ends_no_alarm_and_raises_none_twice(monkeypatch, tmp_path):
+    """Until 2026-12-22 a book that did not read for one check announced a
+    standing loss-guard halt as over, then raised it again as a second red run.
+    One file at a time, then the three books, then all of them, every way a
+    file can fail to answer."""
+    root = _tree(tmp_path / "root", book_age_h=100, combined_age_h=0, crypto_age_h=100,
+                 backup_age_h=100, universe_age_h=400)
+    (root / "public" / "data" / "phasemap" / "nasdaq" / "latest.json").write_text(
+        json.dumps({"run_date": "2026-07-15"}), encoding="utf-8")            # one market of the three
+    for m in config.MARKETS:
+        _set_guard(root, m, {"breached": True})
+    memory = tmp_path / "state.json"
+    monkeypatch.setattr(wd, "ROOT", root)
+    monkeypatch.setattr(wd, "probe_runs", lambda *a, **k: [])
+    monkeypatch.setattr(wd, "_dispatch", lambda *a, **k: [])
+    monkeypatch.setenv("WATCHDOG_STATE", str(memory))
+    monkeypatch.setenv("WATCHDOG_RAISE", "1")
+    for name in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "WATCHDOG_SITE_HEALTH", "KILL_SWITCH_RESULT"):
+        monkeypatch.delenv(name, raising=False)
+
+    def check(minutes):
+        res = wd.run(now=NOW + dt.timedelta(minutes=minutes))
+        return set(json.loads(memory.read_text(encoding="utf-8"))), \
+            {f["key"] for f in res["alarm"]}, set(res["recovered"])
+
+    def each(*kinds, of=config.MARKETS):
+        return {f"{k}_{m}" for k in kinds for m in of}
+
+    standing, red, _ = check(0)
+    assert standing == {"book_stale", "book_combined_ahead", "crypto_scan_stale", "phasemap_stale", "backup_stale",
+                        *each("loss_guard", "universe_stale"), *each("scan_stale", of=config.MARKET_SCAN_WINDOWS)}
+    assert red == {"book_stale", "backup_stale", *each("loss_guard"),
+                   *each("scan_stale", of=config.MARKET_SCAN_WINDOWS)}
+
+    before = memory.read_text(encoding="utf-8")
+    good = {f: f.read_text(encoding="utf-8") for f in sorted(root.rglob("*.json"))}
+    assert len(good) == 11, "the combined book, three books, the crypto scan, three PhaseMap, three rosters"
+    books = [root / "journal" / f"vivek_bot_book.{m}.json" for m in config.MARKETS]
+    for broken in [*([f] for f in good), books, list(good)]:
+        for text in UNREADABLE:
+            for f in broken:
+                f.unlink() if text is None else f.write_text(text, encoding="utf-8")
+            still, _, over = check(15)
+            assert (over, standing - still) == (set(), set()), (text, broken)
+            for f in broken:
+                f.write_text(good[f], encoding="utf-8")
+            still, red, over = check(30)
+            assert (red & standing, over & standing, standing - still) == (set(), set(), set()), (text, broken)
+            memory.write_text(before, encoding="utf-8")
+
+    # the backups folder: gone, empty, or its newest name is not a time
+    held = root / "backups"
+    held.rename(tmp_path / "away")
+    assert "backup_stale" not in check(15)[2]
+    held.mkdir()
+    assert "backup_stale" not in check(20)[2]
+    (held / "2026-99-99T99-99-99").mkdir()
+    assert "backup_stale" not in check(25)[2]
+
+    # the ones that SAY a file does not read are over when it reads, not when it has gone
+    for f in good:
+        f.write_text("<<<<<<< HEAD", encoding="utf-8")
+    says = {"book_unreadable", "crypto_scan_unreadable", *each("book_unreadable", "universe_unreadable")}
+    assert says <= check(30)[0]
+    for f in good:
+        f.unlink()
+    still, _, over = check(35)
+    assert (says - still, over & (says | standing)) == (set(), set())
+    was = still
+
+    # and files that read, with nothing wrong in them, end every one -- each market on its own
+    fine = _tree(tmp_path / "fine")
+    for m in config.MARKETS:
+        _set_guard(fine, m, {"breached": False})
+    asx = fine / "journal" / "vivek_bot_book.asx.json"
+    reads = asx.read_text(encoding="utf-8")
+    asx.write_text("{", encoding="utf-8")
+    monkeypatch.setattr(wd, "ROOT", fine)
+    still, _, over = check(40)
+    assert still == {"loss_guard_asx", "scan_stale_asx", "book_unreadable_asx"} and over == was - still
+    asx.write_text(reads, encoding="utf-8")
+    assert check(45) == (set(), set(), still)
+
+
+def test_a_missing_combined_book_hides_no_halt_and_no_dead_clock(tmp_path):
+    """The combined book is only a view of the per-market ones. While it was the
+    way in to them, a day without it was a day no halt could be announced."""
+    root = _tree(tmp_path, book_age_h=100)
+    _set_guard(root, "asx", {"breached": True})
+    _set_guard(root, "nasdaq", {"breached": False})
+    (root / "journal" / "vivek_bot_book.json").unlink()
+    assert {f["key"] for f in wd.probe_content(root, NOW)} == {
+        "book_missing", "book_stale", "loss_guard_asx", "scan_stale_asx", "scan_stale_nasdaq"}
+
+
+def test_an_alarm_that_is_held_is_named_and_the_page_is_no_all_clear(monkeypatch, tmp_path, capsys):
+    """Held is not over. With nothing else wrong the run page said "All monitored
+    pipelines fresh." over an alarm that was still standing."""
+    page = tmp_path / "page.md"
+
+    def said(state):
+        page.write_text("", encoding="utf-8")
+        _live_run(monkeypatch, tmp_path, [], state=state, env={"GITHUB_STEP_SUMMARY": str(page)})
+        return page.read_text(encoding="utf-8"), capsys.readouterr().out
+
+    shown, log = said({"kill_switch_asx": {"first": _iso(1), "last_alert": _iso(1)}})     # no verdict on this host
+    line = "still open, could not be checked this run: kill_switch_asx"
+    assert f"- note: {line}" in shown and f"(note) {line}" in log and "fresh" not in shown
+    shown, log = said({})
+    assert "All monitored pipelines fresh." in shown and "still open" not in shown + log
+
+
+def test_three_books_that_do_not_read_are_not_called_missing(tmp_path):
+    """The alarm for the per-market books said none of them "exists", and told him
+    to rebuild from files that were there and could not be read."""
+    root = _tree(tmp_path)
+    for m in config.MARKETS:
+        (root / "journal" / f"vivek_bot_book.{m}.json").write_text("{", encoding="utf-8")
+    msg = {f["key"]: f["msg"] for f in wd.probe_content(root, NOW)}["book_canonical_missing"]
+    assert "is there, or none can be read" in msg and "--rebuild-combined" not in msg

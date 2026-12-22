@@ -746,6 +746,8 @@ def test_a_fired_switch_reaches_the_owner_as_one_red_run(
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     monkeypatch.delenv("WATCHDOG_SITE_HEALTH", raising=False)         # no site read in a test
     monkeypatch.setattr(wd, "probe_content", lambda root, n: [])     # not the live journal/
+    monkeypatch.setattr(wd, "probe_held_prices", lambda *a: [])
+    monkeypatch.setattr(wd, "unanswered_unread", lambda root: set())
     monkeypatch.setattr(wd, "probe_runs", lambda fetch, n, notes=None: [])
     monkeypatch.setattr(wd, "_dispatch", lambda sev, text: [])
 

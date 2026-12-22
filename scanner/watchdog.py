@@ -93,9 +93,11 @@ kinds of finding ride the same first-alert / reminder / recovery cadence:
   * queue_wait_<workflow> (WARNING): a scan run waited too long for GitHub to
     start it, read off the jobs the run-history probe already fetched.
 A probe that could NOT LOOK (no verdict file on this host, the site
-unreachable) says nothing either way: its open findings ride through
-unchanged (_hold_unjudged) and are never "recovered" by an outage. None of
-this decides anything: the guard and the kill switch act exactly as before.
+unreachable, a file in the checkout that does not read: unanswered_unread)
+says nothing either way: its open findings ride through unchanged
+(_hold_unjudged), named in a note, and are never "recovered" by an outage.
+None of this decides anything: the guard and the kill switch act exactly as
+before.
 
 THE CHECKS THAT GOT NO ANSWER (2026-12-22). Some of the bot's checks carry on
 when their answer cannot be had, and a green run was the only trace. Three are
@@ -299,6 +301,7 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
     # that its own pipeline resets, which is the one shape of monitor that is
     # worse than no monitor: it reports health it has not measured.
     book = root / "journal" / "vivek_bot_book.json"
+    combined_ts = None
     if not book.exists():
         out.append(_finding("book_missing", "CRITICAL",
                             "journal/vivek_bot_book.json MISSING - the track "
@@ -308,99 +311,100 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
             combined_ts = _parse_ts(json.loads(
                 book.read_text(encoding="utf-8")).get("updated_at"))
         except Exception as e:
-            combined_ts = None
             out.append(_finding("book_unreadable", "CRITICAL",
                                 f"combined book unreadable ({e}) - see "
                                 f"--verify / OPERATIONS.md"))
 
-        # Freshest canonical write across all markets == "some run saved the
-        # book". Missing per-market files are not an error on their own: a
-        # market that has never run has nothing to write.
-        ages: dict[str, float] = {}
-        stamps: dict[str, dt.datetime] = {}
-        newest: dt.datetime | None = None
-        for market in config.MARKETS:
-            mf = root / "journal" / f"vivek_bot_book.{market}.json"
-            if not mf.exists():
-                continue
-            try:
-                doc = json.loads(mf.read_text(encoding="utf-8"))
-                ts = _parse_ts(doc.get("updated_at"))
-            except Exception:
-                out.append(_finding(f"book_unreadable_{market}", "CRITICAL",
-                                    f"canonical book vivek_bot_book.{market}.json "
-                                    f"unreadable - see --verify / OPERATIONS.md"))
-                continue
-            # A loss-guard halt is read off the same file, whatever its age:
-            # the stamp is the guard's last word on this market (2026-12-22).
-            halt = _guard_halt(market, doc)
-            if halt:
-                out.append(halt)
-            age_m = _age_h(ts, now)
-            if age_m is None:
-                continue
-            ages[market] = age_m
-            stamps[market] = ts
-            if ts is not None and (newest is None or ts > newest):
-                newest = ts
+    # Freshest canonical write across all markets == "some run saved the
+    # book". Missing per-market files are not an error on their own: a
+    # market that has never run has nothing to write. Read whether or not the
+    # combined view is there: a halt or a dead scan clock does not end with it.
+    ages: dict[str, float] = {}
+    stamps: dict[str, dt.datetime] = {}
+    newest: dt.datetime | None = None
+    for market in config.MARKETS:
+        mf = root / "journal" / f"vivek_bot_book.{market}.json"
+        if not mf.exists():
+            continue
+        try:
+            doc = json.loads(mf.read_text(encoding="utf-8"))
+            ts = _parse_ts(doc.get("updated_at"))
+        except Exception:
+            out.append(_finding(f"book_unreadable_{market}", "CRITICAL",
+                                f"canonical book vivek_bot_book.{market}.json "
+                                f"unreadable - see --verify / OPERATIONS.md"))
+            continue
+        # A loss-guard halt is read off the same file, whatever its age:
+        # the stamp is the guard's last word on this market (2026-12-22).
+        halt = _guard_halt(market, doc)
+        if halt:
+            out.append(halt)
+        age_m = _age_h(ts, now)
+        if age_m is None:
+            continue
+        ages[market] = age_m
+        stamps[market] = ts
+        if ts is not None and (newest is None or ts > newest):
+            newest = ts
 
-        if not ages:
-            # Combined exists but no canonical file does: layout v2 says the
-            # per-market files ARE the book, so this is not "no runs yet".
-            out.append(_finding("book_canonical_missing", "CRITICAL",
-                                "no journal/vivek_bot_book.<market>.json exists "
-                                "- the combined book is derived from files that "
-                                "are not there; run --rebuild-combined/--verify"))
-        else:
-            age = min(ages.values())
-            if age > config.WATCHDOG_BOOK_MAX_AGE_H:
-                detail = ", ".join(f"{m} {a:.1f}h" for m, a in sorted(ages.items()))
-                out.append(_finding("book_stale", "CRITICAL",
-                                    f"bot book updated_at is {age:.1f}h old "
-                                    f"(limit {config.WATCHDOG_BOOK_MAX_AGE_H:.0f}h) - "
-                                    f"no run has saved the track record recently "
-                                    f"[{detail}]"))
+    if not ages:
+        # Not one canonical file is there, or not one gives a save time: layout
+        # v2 says the per-market files ARE the book, so this is not "no runs yet".
+        out.append(_finding("book_canonical_missing", "CRITICAL",
+                            "no journal/vivek_bot_book.<market>.json is there, "
+                            "or none can be read - they ARE the track record and "
+                            "the combined book is only derived from them; run "
+                            "--verify, see OPERATIONS.md Runbook 2"))
+    else:
+        age = min(ages.values())
+        if age > config.WATCHDOG_BOOK_MAX_AGE_H:
+            detail = ", ".join(f"{m} {a:.1f}h" for m, a in sorted(ages.items()))
+            out.append(_finding("book_stale", "CRITICAL",
+                                f"bot book updated_at is {age:.1f}h old "
+                                f"(limit {config.WATCHDOG_BOOK_MAX_AGE_H:.0f}h) - "
+                                f"no run has saved the track record recently "
+                                f"[{detail}]"))
 
-            # EACH STOCK MARKET ON ITS OWN CLOCK (NEXT100 #13, 2026-11-03).
-            # The min() above asks "did ANY run save the book?", and crypto's
-            # hourly run answers yes 24/7 -- so a dead ASX or NASDAQ clock never
-            # reached it, while their rows' stops and time stops fire only in
-            # an in-session scan. Each stock market is judged on its OWN
-            # canonical book's updated_at: _save_market_book stamps it on every
-            # non-dry run of that market, after the run has marked the book and
-            # run its stops (so it is the stamp of the thing at stake, not just
-            # of a publish), and no other market's run touches it. The site's
-            # twin (functions/api/health.js) cannot see journal/, so it reads
-            # the market's published prices sidecar, which the same scan writes
-            # a minute earlier. Measured in SESSION hours, so the night and the
-            # weekend never count. Crypto keeps the rule above.
-            for market in config.MARKET_SCAN_WINDOWS:
-                ts = stamps.get(market)
-                if ts is None:
-                    continue
-                sh = market_session_hours(market, ts, now)
-                limit = config.WATCHDOG_STOCK_SCAN_MAX_SESSION_H
-                if sh > limit:
-                    out.append(_finding(
-                        f"scan_stale_{market}", "CRITICAL",
-                        f"{market.upper()} book last saved by a scan "
-                        f"{ts:%Y-%m-%d %H:%M} UTC - {sh:.1f} hours of its own "
-                        f"trading session ago (limit {limit:.0f}h) - no "
-                        f"in-session scan is running its stops and time stops"))
-
-            # The combined view running AHEAD of every file it is derived from
-            # means a rebuild ran with no scan behind it - harmless in itself,
-            # and the exact thing that used to hide the finding above.
-            if (combined_ts is not None and newest is not None
-                    and (combined_ts - newest).total_seconds() / 3600.0
-                    > config.WATCHDOG_BOOK_MAX_AGE_H):
-                lead = (combined_ts - newest).total_seconds() / 3600.0
+        # EACH STOCK MARKET ON ITS OWN CLOCK (NEXT100 #13, 2026-11-03).
+        # The min() above asks "did ANY run save the book?", and crypto's
+        # hourly run answers yes 24/7 -- so a dead ASX or NASDAQ clock never
+        # reached it, while their rows' stops and time stops fire only in
+        # an in-session scan. Each stock market is judged on its OWN
+        # canonical book's updated_at: _save_market_book stamps it on every
+        # non-dry run of that market, after the run has marked the book and
+        # run its stops (so it is the stamp of the thing at stake, not just
+        # of a publish), and no other market's run touches it. The site's
+        # twin (functions/api/health.js) cannot see journal/, so it reads
+        # the market's published prices sidecar, which the same scan writes
+        # a minute earlier. Measured in SESSION hours, so the night and the
+        # weekend never count. Crypto keeps the rule above.
+        for market in config.MARKET_SCAN_WINDOWS:
+            ts = stamps.get(market)
+            if ts is None:
+                continue
+            sh = market_session_hours(market, ts, now)
+            limit = config.WATCHDOG_STOCK_SCAN_MAX_SESSION_H
+            if sh > limit:
                 out.append(_finding(
-                    "book_combined_ahead", "WARNING",
-                    f"combined book is {lead:.1f}h NEWER than the freshest "
-                    f"canonical per-market file - a --rebuild-combined ran "
-                    f"without a scan behind it; the combined view is fresh, "
-                    f"the data in it is not"))
+                    f"scan_stale_{market}", "CRITICAL",
+                    f"{market.upper()} book last saved by a scan "
+                    f"{ts:%Y-%m-%d %H:%M} UTC - {sh:.1f} hours of its own "
+                    f"trading session ago (limit {limit:.0f}h) - no "
+                    f"in-session scan is running its stops and time stops"))
+
+        # The combined view running AHEAD of every file it is derived from
+        # means a rebuild ran with no scan behind it - harmless in itself,
+        # and the exact thing that used to hide the finding above.
+        if (combined_ts is not None and newest is not None
+                and (combined_ts - newest).total_seconds() / 3600.0
+                > config.WATCHDOG_BOOK_MAX_AGE_H):
+            lead = (combined_ts - newest).total_seconds() / 3600.0
+            out.append(_finding(
+                "book_combined_ahead", "WARNING",
+                f"combined book is {lead:.1f}h NEWER than the freshest "
+                f"canonical per-market file - a --rebuild-combined ran "
+                f"without a scan behind it; the combined view is fresh, "
+                f"the data in it is not"))
 
     # A stock market whose in-session runs keep finding no price bar for the
     # day (2026-12-22): read off each canonical book, on its own clock.
@@ -428,17 +432,7 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
 
     # PhaseMap nightly: run_date is a date; >=2 days behind = a missed night
     # plus a full day (alerts the following morning, never intra-day noise).
-    lags = []
-    for m in config.MARKETS:
-        f = root / "public" / "data" / "phasemap" / m / "latest.json"
-        if not f.exists():
-            continue
-        try:
-            rd = json.loads(f.read_text(encoding="utf-8")).get("run_date")
-            d = dt.date.fromisoformat(str(rd))
-            lags.append((now.date() - d).days)
-        except Exception:
-            continue
+    lags = [(now.date() - d).days for d in _phasemap_days(root) if d]
     if lags and max(lags) >= config.WATCHDOG_PHASEMAP_MAX_LAG_DAYS:
         out.append(_finding(
             "phasemap_stale", "WARNING",
@@ -479,24 +473,13 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
 
     # Backups: newest timestamped dir. No dirs at all -> the run-history probe
     # owns that case (first backup may simply not have happened yet).
-    bdir = root / "backups"
-    if bdir.exists():
-        dated = sorted(d.name for d in bdir.iterdir()
-                       if d.is_dir() and len(d.name) == 19 and d.name[4] == "-")
-        if dated:
-            # dir names are %Y-%m-%dT%H-%M-%S (dashes in the time part)
-            try:
-                newest = dt.datetime.strptime(
-                    dated[-1], "%Y-%m-%dT%H-%M-%S").replace(tzinfo=dt.timezone.utc)
-            except ValueError:
-                newest = None
-            age = _age_h(newest, now)
-            if age is not None and age > config.WATCHDOG_BACKUP_MAX_AGE_H:
-                out.append(_finding(
-                    "backup_stale", "CRITICAL",
-                    f"newest backup is {age:.1f}h old (limit "
-                    f"{config.WATCHDOG_BACKUP_MAX_AGE_H:.0f}h) - the track "
-                    f"record is not being snapshotted"))
+    age = _age_h(_newest_backup(root), now)
+    if age is not None and age > config.WATCHDOG_BACKUP_MAX_AGE_H:
+        out.append(_finding(
+            "backup_stale", "CRITICAL",
+            f"newest backup is {age:.1f}h old (limit "
+            f"{config.WATCHDOG_BACKUP_MAX_AGE_H:.0f}h) - the track "
+            f"record is not being snapshotted"))
 
     # Exchange closures (2026-12-22): the bot books nothing on a day listed in
     # config.MARKET_HOLIDAYS, and a table that has run out fails in silence -
@@ -550,6 +533,31 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
             f"Add next year's closures "
             f"{todo}"))
     return out
+
+
+def _phasemap_days(root: pathlib.Path) -> list:
+    """Each market's PhaseMap run_date, None where its file does not give one."""
+    days = []
+    for market in config.MARKETS:
+        f = root / "public" / "data" / "phasemap" / market / "latest.json"
+        try:
+            days.append(dt.date.fromisoformat(str(json.loads(
+                f.read_text(encoding="utf-8")).get("run_date"))))
+        except Exception:                                          # noqa: BLE001
+            days.append(None)
+    return days
+
+
+def _newest_backup(root: pathlib.Path) -> dt.datetime | None:
+    """When the newest backups/<stamp>/ was taken, or None when none says."""
+    try:
+        dated = sorted(d.name for d in (root / "backups").iterdir()
+                       if d.is_dir() and len(d.name) == 19 and d.name[4] == "-")
+        # dir names are %Y-%m-%dT%H-%M-%S (dashes in the time part)
+        return dt.datetime.strptime(
+            dated[-1], "%Y-%m-%dT%H-%M-%S").replace(tzinfo=dt.timezone.utc)
+    except (OSError, IndexError, ValueError):
+        return None
 
 
 def _open_session_hours(market: str, start: dt.datetime, end: dt.datetime) -> float:
@@ -838,22 +846,35 @@ def _few(names: list, limit: int = 8) -> str:
 
 
 def _unanswered_records(root: pathlib.Path) -> dict:
-    """{finding key: what it is judged on} for every finding probe_unanswered
-    can make, and for probe_no_bar's, which is read off the same book. None =
-    nothing there to judge: the file or the record in it is missing, unreadable
-    or the wrong shape."""
-    def read(*parts) -> dict:
+    """{finding key: what it is judged on} for every finding read off a file in
+    the checkout, probe_content's own included. None = nothing there to judge:
+    the file or the record in it is missing, unreadable or the wrong shape.
+    A NEW FINDING READ OFF A FILE ADDS ITS LINE HERE, or one bad read ends it.
+    Not here: book_missing and book_canonical_missing (a file that is not there
+    IS their answer), probe_held_prices and probe_kill_switch (each says so
+    itself)."""
+    out: dict = {}
+
+    def read(*parts, unread: str = "") -> dict:
+        """The file as a mapping, {} when it is not one. `unread` is the finding
+        that says so: it is over once the file reads, not once it has gone."""
+        f = root.joinpath(*parts)
+        if unread:
+            out[unread] = f.exists() or None
         try:
-            doc = json.loads(root.joinpath(*parts).read_text(encoding="utf-8"))
+            doc = json.loads(f.read_text(encoding="utf-8"))
         except Exception:                                          # noqa: BLE001
             return {}
         return doc if isinstance(doc, dict) else {}
 
+    def stamp(doc: dict, field: str):
+        """The time an age is counted from, None when it is not a time."""
+        return None if _when(doc.get(field)) == "unknown" else doc[field]
+
     fail_open = read("public", "data", "bot_rules.json").get("fail_open")
-    out: dict = {}
     for market in config.MARKETS:
         rec = fail_open.get(market) if isinstance(fail_open, dict) else None
-        book = read("journal", f"vivek_bot_book.{market}.json")
+        book = read("journal", f"vivek_bot_book.{market}.json", unread=f"book_unreadable_{market}")
         rows = book.get("open") if isinstance(book.get("open"), list) else None
         out[f"sector_cap_{market}"] = rec if isinstance(rec, dict) else None
         out[f"unpriced_{market}"] = rows
@@ -863,14 +884,30 @@ def _unanswered_records(root: pathlib.Path) -> dict:
         first = skips.get("first") if isinstance(skips, dict) else None
         lost = skips is not None and _when(first) == "unknown"
         out[f"no_bar_{market}"] = None if rows is None or lost else [skips]
+        # The guard stamps every run, halted or not: no stamp is no word on it.
+        guard = book.get("guard")
+        verdict = guard.get(market) if isinstance(guard, dict) else None
+        out[f"loss_guard_{market}"] = verdict if isinstance(verdict, dict) else None
+        out[f"scan_stale_{market}"] = stamp(book, "updated_at")
+        roster = read("data", "universe_cache", f"{market}.json", unread=f"universe_unreadable_{market}")
+        out[f"universe_stale_{market}"] = stamp(roster, "saved_at")
+    # The newest of the three books decides, so one of them is an answer ...
+    out["book_stale"] = any(out[f"scan_stale_{m}"] for m in config.MARKETS) or None
+    combined = read("journal", "vivek_bot_book.json", unread="book_unreadable")
+    out["book_combined_ahead"] = out["book_stale"] and stamp(combined, "updated_at")
+    crypto = read("public", "data", "crypto_vivek.json", unread="crypto_scan_unreadable")
+    out["crypto_scan_stale"] = stamp(crypto, "generated_at")
+    # ... and the market furthest behind decides here, so it takes all three.
+    out["phasemap_stale"] = all(_phasemap_days(root)) or None
+    out["backup_stale"] = _newest_backup(root)
     return out
 
 
 def unanswered_unread(root: pathlib.Path) -> set[str]:
-    """The probe_unanswered and no_bar_<market> keys with nothing to judge this
-    run. run() holds their open findings as they were (_hold_unjudged): a file
-    nobody could read must neither announce a standing fault as over nor, once
-    it reads again, raise a second red run for it."""
+    """The keys above with nothing to judge this run. run() holds their open
+    findings as they were (_hold_unjudged): a file nobody could read must
+    neither announce a standing fault as over nor, once it reads again, raise a
+    second red run for it."""
     return {key for key, seen in _unanswered_records(root).items() if seen is None}
 
 
@@ -1602,11 +1639,12 @@ def _hold_unjudged(state: dict, new_state: dict, recovered: list[str],
 
     reconcile() reads an absent finding as recovered. For a key whose probe
     could not look this run (`unjudged`: no kill-switch verdict on this host,
-    the site unreachable) that is wrong twice over: it announces a recovery
-    nobody measured, and it drops the entry, so the next run that CAN look
-    opens a new episode and raises a second red run for the same event. Such
-    a key's entry is carried into `new_state` exactly as it was (its `raised`
-    stamp included) and it is taken off the recovered list. Returns that list.
+    the site unreachable, a file that does not read) that is wrong twice over:
+    it announces a recovery nobody measured, and it drops the entry, so the
+    next run that CAN look opens a new episode and raises a second red run for
+    the same event. Such a key's entry is carried into `new_state` exactly as
+    it was (its `raised` stamp included) and it is taken off the recovered
+    list. Returns that list.
     """
     still = []
     for key in recovered:
@@ -1855,6 +1893,11 @@ def run(dry_run: bool = False, now: dt.datetime | None = None) -> dict:
     # itself is open.
     open_keys = {f["key"] for f in findings}
     recovered = [k for k in recovered if _LAPSES_AS.get(k) not in open_keys]
+    # Held is not over: named here, or a page with nothing else on it would
+    # read as the all-clear for an alarm that is still standing.
+    held = sorted(set(new_state) - open_keys)
+    if held:
+        notes.append(f"still open, could not be checked this run: {', '.join(held)}")
 
     # Is a CRITICAL channel switched on (its secrets set and usable)? With
     # none, every line the answer touches below is what it was before a
@@ -1945,7 +1988,7 @@ def run(dry_run: bool = False, now: dt.datetime | None = None) -> dict:
                 fh.write("| Severity | Problem |\n|---|---|\n")
                 for f in findings:
                     fh.write(f"| {f['severity']} | {f['msg']} |\n")
-            else:
+            elif not held:
                 fh.write("All monitored pipelines fresh.\n")
             for n in notes:
                 fh.write(f"\n- note: {n}")

@@ -735,6 +735,22 @@ def test_the_skip_marker_is_never_committed():
     assert not [l for l in staged if config.SCAN_SKIP_MARKER in l]
 
 
+@needs_shell
+@pytest.mark.parametrize("wf, job", [("scan.yml", "scan"), ("crypto_bot.yml", "crypto")])
+def test_every_scan_saves_the_bot_rules(tmp_path, wf, job):
+    """public/data/bot_rules.json is where the site and the watchdog read the bot's
+    rules and state. The staging loop drops a path git refuses without a word and
+    no gate asks for this one, so losing it from the list would freeze the file
+    under green runs. The step's own lines as far as the staging, with a git that
+    only says what it was asked to add."""
+    staging, then, _ = _step(_load(wf), job, "Commit & push")["run"].partition("git diff --cached --stat")
+    assert then, "the staging moved; re-point this test"
+    p = subprocess.run(["bash", "-e"], input='git() { if [ "$1" = add ]; then echo "ADD ${@: -1}"; fi; }\n' + staging,
+                       cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr
+    assert "ADD public/data/bot_rules.json" in p.stdout.splitlines(), p.stdout
+
+
 # --------------------------------------------------------------------------
 # crypto_bot.yml's own save (2026-12-22), run whole in a scratch repo
 # --------------------------------------------------------------------------

@@ -560,6 +560,9 @@ def run(monkeypatch, tmp_path):
     monkeypatch.setenv("WATCHDOG_STATE", str(st))
     monkeypatch.setenv("GITHUB_OUTPUT", str(out))
     monkeypatch.setattr(wd, "probe_runs", lambda fetch, n, notes=None: [])
+    # nothing is read off this checkout: its book changes with every scan
+    monkeypatch.setattr(wd, "probe_held_prices", lambda *a: [])
+    monkeypatch.setattr(wd, "unanswered_unread", lambda root: set())
     phone = _Phone()
     monkeypatch.setattr(ad, "_ntfy", phone)
 
@@ -847,6 +850,9 @@ def test_with_no_topic_the_watchdog_is_what_it_was_to_the_byte(monkeypatch, tmp_
     monkeypatch.setenv("NTFY_TOPIC", "")
     monkeypatch.setenv("NTFY_SERVER", "")
     monkeypatch.setattr(wd, "probe_runs", lambda fetch, n, notes=None: [])
+    # nothing is read off this checkout: its book changes with every scan
+    monkeypatch.setattr(wd, "probe_held_prices", lambda *a: [])
+    monkeypatch.setattr(wd, "unanswered_unread", lambda root: set())
     monkeypatch.setattr(ad.urllib.request, "urlopen",
                         lambda *a, **k: pytest.fail("a request was made with no topic set"))
 
