@@ -113,6 +113,21 @@ const MIXED = {
   "/data/crypto_prices.json": { generated_at: hoursAgo(0.2), market: "crypto" },
 };
 
+// The scenario ?strict=1 exists for, at the frozen clock (Tue 10:00 AEDT / Mon
+// 18:00 EST): the combined book is fresh, the ASX last scanned Mon 12:00 AEDT
+// (4.75 session hours ago), NASDAQ Mon 15:00 EST (1.75), and NASDAQ's loss
+// guard has halted entries.
+const QUIET_ASX = {
+  "/data/vivek_bot_book.json": { updated_at: hoursAgo(0.2), open: [1, 2, 3],
+    guard: { nasdaq: { breached: true, breach_kind: "daily" } } },
+  "/data/asx_prices.json": { generated_at: "2026-11-02T12:00:00+11:00" },
+  "/data/nasdaq_prices.json": { generated_at: "2026-11-02T15:00:00-05:00" },
+};
+const OLD_BOOK = {
+  "/data/vivek_bot_book.json": { updated_at: hoursAgo(5), open: [] },
+  "/data/asx_prices.json": { generated_at: "2026-11-02T12:00:00+11:00" },
+};
+
 const tests = [
   test("default probe answers for the whole pipeline, unchanged", async () => {
     const { status, body } = await call("?max_h=1", MIXED);
@@ -318,6 +333,163 @@ const tests = [
   test("the per-market answer is unchanged: no token, no stale list", async () => {
     const { body } = await call("?market=asx&max_h=24", MIXED, fakeKV({ gh_token_expiry: daysFromNow(3) }));
     assert.ok(!("token_expires" in body) && !("breached" in body), JSON.stringify(body));
+  }),
+
+  // ---- ?strict=1: the same answer, 503 on a quiet stock market (2026-12-22) --
+  //
+  // For a SECOND uptime monitor. The default answer's status is the combined
+  // book's age and nothing else, and crypto's hourly commit keeps that fresh,
+  // so a monitor on the default URL never hears that the ASX stopped scanning.
+  test("the DEFAULT answer is byte for byte what it was before strict existed", async () => {
+    // Golden bytes, produced by the handler as committed before the mode was
+    // added (same fixtures, same frozen clock). The lamp, the deck, the
+    // watchdog and the first uptime monitor all read this answer.
+    const raw = async (qs, assets, kv) => {
+      const res = await onRequestGet(ctx(BASE + qs, assets, kv));
+      return [res.status, await res.text()];
+    };
+    assert.deepEqual(await raw("", QUIET_ASX, fakeKV({ gh_token_expiry: daysFromNow(10.5) })), [200,
+      '{"ok":true,"age_h":0.2,"max_h":4,"updated_at":"2026-11-02T22:48:00.000Z","open":3,"breached":[{"market":"nasdaq",' +
+      '"kind":"daily"},{"market":"asx","kind":"stale","session_h":4.75,"updated_at":"2026-11-02T12:00:00+11:00"}],' +
+      '"token_expires":"2026-11-13T11:00:00Z","token_days_left":10,"kv_read_ok":true,"token_expiring":true,' +
+      '"token_warn_days":14}']);
+    assert.deepEqual(await raw("?max_h=1", MIXED), [200,
+      '{"ok":true,"age_h":0.2,"max_h":1,"updated_at":"2026-11-02T22:48:00.000Z","open":3,"breached":[],' +
+      '"token_expires":null,"token_days_left":null,"kv_read_ok":null,"token_expiring":false,"token_warn_days":14}']);
+    assert.deepEqual(await raw("?max_h=4", OLD_BOOK, fakeKV({})), [503,
+      '{"ok":false,"age_h":5,"max_h":4,"updated_at":"2026-11-02T18:00:00.000Z","open":0,"breached":[{"market":"asx",' +
+      '"kind":"stale","session_h":4.75,"updated_at":"2026-11-02T12:00:00+11:00"}],"token_expires":null,' +
+      '"token_days_left":null,"kv_read_ok":true,"token_expiring":false,"token_warn_days":14}']);
+    assert.deepEqual(await raw("?market=asx&max_h=1", MIXED), [503,
+      '{"ok":false,"age_h":9,"max_h":1,"updated_at":"2026-11-02T14:00:00.000Z","market":"asx"}']);
+    assert.deepEqual(await raw("", {}), [503, '{"ok":false,"error":"asset /data/vivek_bot_book.json HTTP 404"}']);
+    assert.deepEqual(await raw("?market=nope", MIXED), [400, '{"ok":false,"error":"unknown market \'nope\'"}']);
+    // strict switched OFF by value is the default answer too, to the byte
+    for (const off of ["?strict=0", "?strict=false", "?strict=%20FALSE%20"]) {
+      assert.deepEqual(await raw(off, QUIET_ASX), await raw("", QUIET_ASX), off);
+    }
+  }),
+
+  test("strict=1: a stock market gone quiet in its session is a 503, and the body says which", async () => {
+    const kv = () => fakeKV({ gh_token_expiry: daysFromNow(10.5) });
+    const plain = await call("", QUIET_ASX, kv());
+    const strict = await call("?strict=1", QUIET_ASX, kv());
+    assert.equal(plain.status, 200, "the default answer: a 200 with the market listed");
+    assert.equal(strict.status, 503);
+    assert.equal(strict.body.ok, false, "ok follows the status, so a keyword monitor agrees with a status monitor");
+    assert.deepEqual([strict.body.strict, strict.body.book_ok, strict.body.stale_markets, strict.body.unjudged_markets],
+      [true, true, ["asx"], []]);
+    // otherwise identical: every default key, same value, same order, then the four strict keys
+    const { strict: _s, book_ok: _b, stale_markets: _m, unjudged_markets: _u, ...rest } = strict.body;
+    assert.deepEqual({ ...rest, ok: true }, plain.body);
+    assert.deepEqual(Object.keys(strict.body), Object.keys(plain.body).concat(
+      ["book_ok", "strict", "stale_markets", "unjudged_markets"]));
+    // NASDAQ quiet too: both are named, in the order the answer lists them
+    const both = await call("?strict=1", { ...QUIET_ASX, "/data/nasdaq_prices.json": { generated_at: "2026-11-02T11:00:00-05:00" } });
+    assert.deepEqual([both.status, both.body.stale_markets], [503, ["asx", "nasdaq"]]);
+  }),
+
+  test("strict=1 with every market scanning is a 200 that differs from the default only by its read-back", async () => {
+    const fresh = {
+      "/data/vivek_bot_book.json": { updated_at: hoursAgo(0.2), open: [1] },
+      "/data/asx_prices.json": { generated_at: "2026-11-02T16:45:00+11:00" },    // the close: no session since
+      "/data/nasdaq_prices.json": { generated_at: "2026-11-02T13:45:00-05:00" }, // exactly 3.0h: on the line, not past it
+    };
+    const plain = await call("", fresh);
+    for (const on of ["?strict=1", "?strict=true", "?strict=%20TRUE", "?max_h=6&strict=1"]) {
+      const strict = await call(on, fresh);
+      assert.equal(strict.status, 200, on);
+      assert.deepEqual(strict.body, { ...plain.body, max_h: strict.body.max_h, book_ok: true, strict: true,
+                                      stale_markets: [], unjudged_markets: [] }, on);
+    }
+    assert.ok(!("strict" in plain.body), "the default answer carries no trace of the mode");
+  }),
+
+  test("strict=1: an old book is still the 503, and a loss-guard halt alone never is", async () => {
+    const old = await call("?strict=1&max_h=4", { ...OLD_BOOK, "/data/nasdaq_prices.json": { generated_at: hoursAgo(1) },
+                                                 "/data/asx_prices.json": { generated_at: "2026-11-02T16:45:00+11:00" } });
+    assert.deepEqual([old.status, old.body.ok, old.body.book_ok, old.body.stale_markets], [503, false, false, []]);
+    // the guard halting entries is the machine working: the lamp is amber, the watchdog raises it itself
+    const halted = await call("?strict=1", {
+      "/data/vivek_bot_book.json": { updated_at: hoursAgo(0.2), open: [],
+        guard: { asx: { breached: true, breach_kind: "weekly" }, crypto: { breached: true } } },
+      "/data/asx_prices.json": { generated_at: "2026-11-02T16:45:00+11:00" },
+      "/data/nasdaq_prices.json": { generated_at: "2026-11-02T15:00:00-05:00" },
+    });
+    assert.deepEqual([halted.status, halted.body.ok, halted.body.breached.length], [200, true, 2]);
+    // a missing or unreadable book answers exactly as the default mode does
+    for (const book of [undefined, 500, { updated_at: "garbage" }]) {
+      const assets = book === undefined ? {} : { "/data/vivek_bot_book.json": book };
+      const [a, b] = [await call("?strict=1", assets), await call("", assets)];
+      assert.equal(a.status, 503);
+      assert.deepEqual(a.body, b.body);
+    }
+  }),
+
+  test("strict=1: a market that cannot be judged fails closed (the default leaves it silent)", async () => {
+    for (const side of [404, 500, { generated_at: "garbage" }, { nope: 1 }]) {
+      const assets = {
+        "/data/vivek_bot_book.json": { updated_at: hoursAgo(0.2), open: [] },
+        "/data/asx_prices.json": side,
+        "/data/nasdaq_prices.json": { generated_at: "2026-11-02T15:00:00-05:00" },
+      };
+      const plain = await call("", assets);
+      const strict = await call("?strict=1", assets);
+      assert.deepEqual([plain.status, plain.body.breached], [200, []], "default: not invented into a finding");
+      assert.equal(strict.status, 503, JSON.stringify(side));
+      assert.deepEqual([strict.body.ok, strict.body.book_ok, strict.body.stale_markets, strict.body.unjudged_markets],
+        [false, true, [], ["asx"]], JSON.stringify(side));
+      assert.deepEqual(strict.body.breached, [], "still not invented into a stale entry");
+    }
+    // crypto has no session window: its sidecar is never part of the strict question
+    const noCrypto = await call("?strict=1", {
+      "/data/vivek_bot_book.json": { updated_at: hoursAgo(0.2), open: [] },
+      "/data/asx_prices.json": { generated_at: "2026-11-02T16:45:00+11:00" },
+      "/data/nasdaq_prices.json": { generated_at: "2026-11-02T15:00:00-05:00" },
+    });
+    assert.deepEqual([noCrypto.status, noCrypto.body.unjudged_markets], [200, []]);
+  }),
+
+  test("a mistyped strict fails at set-up: any other value is a 400, and so is strict with market", async () => {
+    for (const bad of ["?strict", "?strict=", "?strict=yes", "?strict=2", "?strict=on", "?strict=1%201"]) {
+      const { status, body } = await call(bad, QUIET_ASX);
+      assert.equal(status, 400, bad);
+      assert.deepEqual(body, { ok: false, error: "strict takes 1 (on) or 0 (off)" }, bad);
+    }
+    const mixed = await call("?market=asx&strict=1&max_h=24", MIXED);
+    assert.equal(mixed.status, 400);
+    assert.ok(/cannot be combined with market/.test(mixed.body.error), mixed.body.error);
+    // an unknown market is still the first complaint, and strict=0 leaves the per-market probe alone
+    assert.ok(/unknown market/.test((await call("?market=nope&strict=1", MIXED)).body.error));
+    assert.deepEqual((await call("?market=asx&strict=0&max_h=24", MIXED)).body,
+                     (await call("?market=asx&max_h=24", MIXED)).body);
+    // a parameter the endpoint does not know (a cache-buster) is still ignored
+    assert.equal((await call("?t=1766000000&strick=1", QUIET_ASX)).status, 200);
+  }),
+
+  test("nothing in the repo asks for strict: the lamp, the deck and the watchdog read the default answer", async () => {
+    // A quiet stock market is AMBER on the lamp, read off `breached` on a 200.
+    // A page or the watchdog calling ?strict=1 would get a 503 for it: the
+    // lamp would go red ("can't reach") and the token probe would lose its read.
+    const root = path.join(__dirname, "..");
+    const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
+    const pub = path.join(root, "public");
+    const shipped = fs.readdirSync(path.join(pub, "js")).filter((f) => f.endsWith(".js")).map((f) => "public/js/" + f)
+      .concat(fs.readdirSync(pub).filter((f) => /\.(html|js)$/.test(f)).map((f) => "public/" + f));
+    assert.ok(shipped.includes("public/js/status.js") && shipped.includes("public/js/app.js"), "the readers moved");
+    let calls = 0;
+    for (const rel of shipped) {
+      const src = read(rel);
+      assert.ok(!/api\/health[^\s"'`<)]*strict/i.test(src), `${rel} calls /api/health with strict`);
+      calls += (src.match(/["'`]\/api\/health["'`]/g) || []).length;
+    }
+    assert.ok(calls >= 3, `expected the lamp and the deck to name "/api/health" exactly (found ${calls})`);
+    assert.ok(/getJSON\("\/api\/health"\)/.test(read("public/js/status.js")), "the lamp's read");
+    assert.ok(/fetchT\("\/api\/health",/.test(read("public/js/app.js")), "the deck's read");
+    assert.ok(/^WATCHDOG_HEALTH_PATH = "\/api\/health"\s/m.test(read("scanner/config.py")), "the watchdog's read");
+    for (const f of fs.readdirSync(path.join(root, "functions", "api")).filter((x) => x !== "health.js")) {
+      assert.ok(!/strict=/.test(read("functions/api/" + f)), `functions/api/${f} asks for strict`);
+    }
   }),
 
   test("health stays GitHub-independent: it never fetches, never writes KV", async () => {

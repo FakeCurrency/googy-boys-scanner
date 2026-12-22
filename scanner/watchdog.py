@@ -38,9 +38,10 @@ Noise rules (the whole point — high signal, low volume):
     late: a workflow whose own late runs prove nothing is not in
     WATCHDOG_RUNS at all (the comment there says which, and why).
   * All findings for a severity are batched into ONE message. CRITICAL goes
-    to every channel in config.ALERT_CHANNELS["CRITICAL"] (incl. email);
-    WARNING skips email. Channel primitives are reused from alert_dispatch;
-    send() itself is not used so existing alert behaviour stays untouched.
+    to every channel in config.ALERT_CHANNELS["CRITICAL"] (incl. email and
+    the ntfy phone push); WARNING skips both. Channel primitives are reused
+    from alert_dispatch; send() itself is not used so existing alert
+    behaviour stays untouched.
 
 Usage:
   python -m scanner.watchdog             # probe, alert, update state
@@ -55,15 +56,51 @@ config.ALERT_CHANNELS is unconfigured since the 2026-08-27 Discord removal, so
 the dispatch reached nobody. Two outputs now carry a finding regardless:
   * a GitHub annotation (::error:: for CRITICAL, ::warning:: below it) on the
     same first-alert / reminder cadence, so the run page names it;
-  * on kill_switch.yml (WATCHDOG_RAISE=1) a CRITICAL that no configured
-    channel can carry is raised ONCE per episode as `alarm=` in
-    $GITHUB_OUTPUT, which fails that workflow's separate `watchdog-alarm` job:
-    a red run, i.e. GitHub's failure email. See raise_alarm for why it is a
-    separate job and not this step's exit code.
+  * on kill_switch.yml (WATCHDOG_RAISE=1) a CRITICAL that no channel has
+    carried is raised ONCE per episode as `alarm=` in $GITHUB_OUTPUT, which
+    fails that workflow's separate `watchdog-alarm` job: a red run, i.e.
+    GitHub's failure email. See raise_alarm for why it is a separate job and
+    not this step's exit code.
+
+THE PHONE PUSH (2026-12-22, game plan phase 2). "ntfy" is a third channel in
+the CRITICAL tier, off until the owner sets the NTFY_TOPIC secret (with none
+set every line below is inert and the run is what it was). With it set:
+  * a CRITICAL goes to the phone on first detection (loud), then as an
+    ordinary reminder every WATCHDOG_RENOTIFY_HOURS; a finding that repeats
+    (WATCHDOG_ALARM_REPEAT_DAYS) is re-sent on that cadence instead
+    (_critical_push);
+  * each finding a channel ACCEPTED is stamped `told` in the state. That
+    stamp, not the channel being configured, is what spares it the red run
+    (raise_alarm): a push the server refuses still ends as a failure email,
+    and is tried again on every check until a channel takes it;
+  * when it clears, the phone gets an all-clear naming only what it was told
+    (the "CRITICAL_RECOVERY" route). It never hears a WARNING.
+ONE HOST PUSHES: kill_switch.yml's copy, the one that keeps the memory.
+crypto_bot.yml's watchdog step is not given NTFY_TOPIC, or every finding it
+saw first would reach the phone twice (it cannot remember what it sent).
+
+THE EVENTS THAT WERE GREEN RUNS (2026-12-22, game plan phase 2). Four more
+kinds of finding ride the same first-alert / reminder / recovery cadence:
+  * loss_guard_<market> (CRITICAL): the market's canonical book carries a
+    guard stamp that reads breached, i.e. new entries are halted. A content
+    probe (_guard_halt), read off the file every scan commits.
+  * kill_switch_<market> (CRITICAL): the kill-switch step of the SAME job
+    fired. That step commits nothing, so it leaves its verdict in the file
+    named by KILL_SWITCH_RESULT (probe_kill_switch).
+  * dispatch_token / dispatch_token_expired (CRITICAL, the red run repeating
+    weekly): GH_DISPATCH_TOKEN's days left, read off the live /api/health on
+    the host that sets WATCHDOG_SITE_HEALTH=1 (probe_token).
+  * queue_wait_<workflow> (WARNING): a scan run waited too long for GitHub to
+    start it, read off the jobs the run-history probe already fetched.
+A probe that could NOT LOOK (no verdict file on this host, the site
+unreachable) says nothing either way: its open findings ride through
+unchanged (_hold_unjudged) and are never "recovered" by an outage. None of
+this decides anything: the guard and the kill switch act exactly as before.
 """
 
 import datetime as dt
 import json
+import math
 import os
 import pathlib
 import urllib.error
@@ -138,6 +175,91 @@ def _finding(key: str, severity: str, msg: str) -> dict:
     return {"key": key, "severity": severity, "msg": msg}
 
 
+def _ascii(v) -> str:
+    """Text read out of a data file, safe for an ASCII-only log line."""
+    return str(v).encode("ascii", "replace").decode("ascii")
+
+
+def _usd(v, sign: int = 1) -> str:
+    """-$4,812.33 / $120.00, or '?' for anything that is not a finite number
+    (a junk figure must cost the message one '?', never the finding).
+    `sign=-1` prints a limit stored as a positive number as the loss it is."""
+    try:
+        f = float(v) * sign
+    except (TypeError, ValueError, OverflowError):
+        return "?"
+    if not math.isfinite(f):
+        return "?"
+    return f"{'-' if f < 0 else ''}${abs(f):,.2f}"
+
+
+def _guard_halt_detail(name: str, g: dict) -> str:
+    """What a breached guard stamp says, in one clause per breach kind. The
+    figures are the stamp's own (vivek_guard.check wrote them); nothing here is
+    measured or re-derived, so the message cannot disagree with the book."""
+    kind = _ascii(g.get("breach_kind") or "loss limit")
+    day = _ascii(g.get("day") or "date unknown")
+    day_now, day_lim = _usd(g.get("session_usd")), _usd(g.get("limit_usd"), -1)
+    week_now, week_lim = _usd(g.get("week_usd")), _usd(g.get("week_limit_usd"), -1)
+    tail = (f"open positions are still managed and nothing was closed; the halt "
+            f"lifts when a scan measures {name} back inside its limits")
+    blind = g.get("unpriced") if isinstance(g.get("unpriced"), list) else []
+    if kind == "daily":
+        what = f"session P&L {day_now} against a daily limit of {day_lim}"
+    elif kind == "weekly":
+        what = f"trailing-week P&L {week_now} against a weekly limit of {week_lim}"
+    elif kind == "unmeasured" and g.get("week_measured") is False and not blind:
+        what = (f"the trailing week could not be measured, so the weekly limit of "
+                f"{week_lim} cannot be ruled out")
+        tail = "a measuring problem, not a measured loss: nothing was closed"
+    elif kind == "unmeasured":
+        names = ", ".join(_ascii(s) for s in blind[:8]) or "names not recorded"
+        more = f" and {len(blind) - 8} more" if len(blind) > 8 else ""
+        what = (f"{len(blind)} open position(s) could not be priced ({names}{more}); "
+                f"valued at their stops the day could read "
+                f"{_usd(g.get('worst_session_usd'))} (limit {day_lim}) and the week "
+                f"{_usd(g.get('worst_week_usd'))} (limit {week_lim})")
+        tail = ("a pricing problem, not a measured loss: nothing was closed, and a "
+                "position with no price cannot be stopped out, so check those names")
+    else:
+        what = (f"session P&L {day_now} (limit {day_lim}), trailing week "
+                f"{week_now} (limit {week_lim})")
+    return f" ({kind}, stamped by the {day} scan): {what} - {tail}"
+
+
+def _guard_halt(market: str, doc) -> dict | None:
+    """The loss-guard halt a market's canonical book records, as a finding.
+
+    vivek_run stamps `guard[<market>]` on every non-dry run of that market:
+    `breached` once the day's or the trailing week's P&L is past its limit, or
+    (`breach_kind` "unmeasured") once the part it could not measure could carry
+    a window past on its own stops. A breach halts NEW entries for that market
+    and was a green run that reached nobody (2026-12-22, phase 2). The stamp is
+    read AS IT STANDS, exactly as the status lamp and /api/health read it
+    (truthy `breached`), so the watchdog and the lamp cannot disagree: the
+    finding opens on the scan that halted, stays open while the newest stamp
+    still says so (a weekend included: nothing has measured the market back
+    inside its limits), and recovers on the first scan that does.
+
+    Never raises, and never loses a halt to a bad figure: a breached stamp is
+    ALWAYS a finding, with a plain message if the detail cannot be read. Fails
+    QUIET on a book with no guard block or one that is not a mapping (a fresh
+    book, a hand-built fixture): no finding out of a shape error.
+    """
+    guard = doc.get("guard") if isinstance(doc, dict) else None
+    g = guard.get(market) if isinstance(guard, dict) else None
+    if not isinstance(g, dict) or not g.get("breached"):
+        return None
+    name = market.upper()
+    try:
+        detail = _guard_halt_detail(name, g)
+    except Exception:                                              # noqa: BLE001
+        detail = " - its stamp could not be read in full; open the journal page"
+    return _finding(
+        f"loss_guard_{market}", config.ALERT_SEVERITY.get("vivek_guard", "CRITICAL"),
+        f"{name} loss guard has HALTED new entries{detail}")
+
+
 def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
     """Timestamps already inside committed files. Catches green-but-empty runs
     regardless of cause: if output stops getting fresher, these fire."""
@@ -182,13 +304,18 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
             if not mf.exists():
                 continue
             try:
-                ts = _parse_ts(json.loads(
-                    mf.read_text(encoding="utf-8")).get("updated_at"))
+                doc = json.loads(mf.read_text(encoding="utf-8"))
+                ts = _parse_ts(doc.get("updated_at"))
             except Exception:
                 out.append(_finding(f"book_unreadable_{market}", "CRITICAL",
                                     f"canonical book vivek_bot_book.{market}.json "
                                     f"unreadable - see --verify / OPERATIONS.md"))
                 continue
+            # A loss-guard halt is read off the same file, whatever its age:
+            # the stamp is the guard's last word on this market (2026-12-22).
+            halt = _guard_halt(market, doc)
+            if halt:
+                out.append(halt)
             age_m = _age_h(ts, now)
             if age_m is None:
                 continue
@@ -593,55 +720,136 @@ def market_session_hours(market: str, start: dt.datetime | None,
     return total / 3600.0
 
 
-def _job_conclusion(fetch, repo: str, run: dict, job: str) -> str | None:
-    """The conclusion of the job named `job` inside `run` (the jobs API), or
-    None when the run lists no such job (cancelled before it was created, a
-    renamed job). Raises whatever `fetch` raises."""
+def _run_jobs(fetch, repo: str, run: dict) -> list[dict]:
+    """The jobs of `run` (the jobs API, ONE call), or [] when the run has no
+    jobs url and no id to build one from. Raises whatever `fetch` raises."""
     url = run.get("jobs_url")
     if not url:
         if run.get("id") is None:
-            return None
+            return []
         url = f"https://api.github.com/repos/{repo}/actions/runs/{run['id']}/jobs"
     data = fetch(url + ("&" if "?" in url else "?") + "per_page=100") or {}
-    for j in data.get("jobs") or []:
+    return [j for j in (data.get("jobs") or []) if isinstance(j, dict)]
+
+
+def _job_conclusion(jobs: list[dict], job: str) -> str | None:
+    """The conclusion of the job named `job` among a run's `jobs`, or None
+    when the run lists no such job (cancelled before it was created, a
+    renamed job)."""
+    for j in jobs:
         if j.get("name") == job:
             return j.get("conclusion")
     return None
 
 
+def _start_wait_min(run: dict, jobs: list[dict], job: str) -> float | None:
+    """Minutes from `run` being created to its job `job` starting on a runner.
+
+    The run's own stamps cannot say this: run_started_at equals created_at on
+    a first attempt (GitHub's API; it moves only on a re-run). The job's can:
+    run 50688006593 was created 22:22:17Z and its `gate` job STARTED
+    23:00:28Z, while that job's own created_at read 23:00:22Z -- so the wait
+    is measured from the RUN (this attempt: run_started_at), never from the
+    job's created_at, which would have read six seconds.
+
+    None when it cannot be measured: no such job, a job that never ran
+    (skipped, or cancelled while it waited), a stamp that is missing or
+    unreadable, or a job that started BEFORE this attempt (a re-run that kept
+    the first attempt's job). Never a guess.
+    """
+    began_run = _parse_ts(run.get("run_started_at") or run.get("created_at"))
+    for j in jobs:
+        if j.get("name") != job or j.get("conclusion") in ("skipped", "cancelled"):
+            continue
+        began_job = _parse_ts(j.get("started_at"))
+        if began_run is None or began_job is None or began_job < began_run:
+            return None
+        return (began_job - began_run).total_seconds() / 60.0
+    return None
+
+
 def _judge_by_job(fetch, repo: str, wf: str, concluded: list[dict], job: str,
-                  notes: list | None) -> tuple[list[dict], dt.datetime | None, int]:
+                  notes: list | None, queue_job: str | None = None
+                  ) -> tuple[list[dict], dt.datetime | None, int, list[dict]]:
     """Re-read concluded runs (newest first) by the conclusion of `job`.
 
     A run whose job was SKIPPED did none of the work (scan.yml's gate skips
     most superset crons, and the run still concludes success), so it is passed
     over. Every other run takes its job's conclusion. Stops at the first
     success, or after config.WATCHDOG_JOB_LOOKUPS lookups. Returns (runs that
-    did the work, start of the oldest run examined, runs examined).
+    did the work, start of the oldest run examined, runs examined, the start
+    waits measured on the way).
+
+    The waits (2026-12-22) cost no API call: they are read off the jobs each
+    lookup already fetched, for `queue_job` (config.WATCHDOG_RUNS), newest run
+    first, as {"id", "wait_min", "created"} -- only for the runs where it
+    could be measured (_start_wait_min).
 
     Fail-quiet, like the runs API: when the jobs cannot be read (an API error,
     or no job of that name) the run keeps its OWN conclusion -- the pre-#80
     reading, never a finding invented out of an outage.
     """
     out: list[dict] = []
+    waits: list[dict] = []
     oldest = None
     examined = 0
     for r in concluded[:max(1, int(config.WATCHDOG_JOB_LOOKUPS))]:
         examined += 1
         oldest = r.get("run_started_at") or oldest
         try:
-            c = _job_conclusion(fetch, repo, r, job)
+            jobs = _run_jobs(fetch, repo, r)
         except Exception as e:                                     # noqa: BLE001
             if notes is not None:
                 notes.append(f"{wf}: jobs lookup failed ({e}) - read the "
                              f"run's own conclusion")
-            c = None
+            jobs = []
+        if queue_job:
+            try:
+                wait = _start_wait_min(r, jobs, queue_job)
+            except Exception:              # noqa: BLE001 - a wait is a nicety:
+                wait = None                # it must never cost the run its verdict
+            if wait is not None:
+                waits.append({"id": r.get("id"), "wait_min": wait,
+                              "created": r.get("run_started_at") or r.get("created_at")})
+        c = _job_conclusion(jobs, job)
         if c == "skipped":
             continue
         out.append(dict(r, conclusion=c or r.get("conclusion")))
         if out[-1]["conclusion"] == "success":
             break
-    return out, _parse_ts(oldest), examined
+    return out, _parse_ts(oldest), examined, waits
+
+
+def _queue_wait(wf: str, queue_job: str, waits: list[dict],
+                notes: list | None) -> dict | None:
+    """WARNING `queue_wait_<wf>` when a run among `waits` (_judge_by_job) took
+    longer than config.WATCHDOG_QUEUE_WAIT_MAX_MIN to start, else None.
+
+    The finding names the WORST run still in the window the probe reads
+    (newest first, back to the newest run that did the work), so it opens on
+    the watchdog run that first sees the late run and recovers once a newer
+    run that did the work started on time. The newest measured wait is noted
+    on every run, late or not: the log is the record of how often it happens.
+    """
+    if not waits:
+        return None
+    limit = float(config.WATCHDOG_QUEUE_WAIT_MAX_MIN)
+    newest = waits[0]
+    if notes is not None:
+        notes.append(f"{wf}: its newest run waited {newest['wait_min']:.1f} min "
+                     f"for its `{queue_job}` job to start (limit {limit:.0f} min)")
+    worst = max(waits, key=lambda w: w["wait_min"])
+    if not (worst["wait_min"] > limit):
+        return None
+    made = _parse_ts(worst.get("created"))
+    when = f", created {made:%Y-%m-%d %H:%M} UTC" if made else ""
+    run_id = f" {_ascii(worst['id'])}" if worst.get("id") is not None else ""
+    return _finding(
+        f"queue_wait_{wf}", "WARNING",
+        f"{wf}: run{run_id} waited {worst['wait_min']:.0f} min for GitHub to "
+        f"start it (its `{queue_job}` job{when}; limit {limit:.0f} min) - the "
+        f"scan ran that late, and nothing on our side can shorten a wait for "
+        f"a runner")
 
 
 def probe_runs(fetch, now: dt.datetime, repo: str | None = None,
@@ -658,7 +866,10 @@ def probe_runs(fetch, now: dt.datetime, repo: str | None = None,
     conclusion (_judge_by_job), so a run that skipped the work is not a
     success. If no run in the window did the work, the newest real one is
     older than the window, so the window's own age is a LOWER bound: alarm
-    when even that breaches, note and stay quiet when it does not."""
+    when even that breaches, note and stay quiet when it does not.
+
+    A workflow that also names a `queue_job` gets a second, separate finding
+    off the same jobs lookups (_queue_wait): a run GitHub was slow to start."""
     repo = repo or os.environ.get("GITHUB_REPOSITORY", "")
     out: list[dict] = []
     if not repo:
@@ -683,8 +894,19 @@ def probe_runs(fetch, now: dt.datetime, repo: str | None = None,
             continue
         oldest, examined = None, 0
         if job:
-            concluded, oldest, examined = _judge_by_job(
-                fetch, repo, wf, concluded, job, notes)
+            queue_job = spec.get("queue_job")
+            concluded, oldest, examined, waits = _judge_by_job(
+                fetch, repo, wf, concluded, job, notes, queue_job)
+            # Before the failed-run rule below: a run GitHub started late is
+            # late whether or not it then failed, and no email says so.
+            try:
+                late = _queue_wait(wf, queue_job, waits, notes) if queue_job else None
+            except Exception as e:                                 # noqa: BLE001
+                late = None                # never the staleness verdict below
+                if notes is not None:
+                    notes.append(f"{wf}: start wait not judged ({type(e).__name__})")
+            if late:
+                out.append(late)
         if concluded and concluded[0].get("conclusion") in _NOISY_CONCLUSIONS:
             if notes is not None:
                 notes.append(f"{wf}: latest run FAILED - GitHub emailed; "
@@ -739,6 +961,206 @@ def probe_runs(fetch, now: dt.datetime, repo: str | None = None,
     return out
 
 
+# ── probes that can fail to LOOK (2026-12-22) ─────────────────────────────────
+#
+# The two below read something that is not in the checkout: the verdict the
+# kill-switch step of this job left behind, and the live site. Either can be
+# simply absent (crypto_bot.yml's copy of the watchdog runs no kill switch; the
+# site can be unreachable), and "could not look" must never read as "looked
+# and found nothing": that would announce an open finding as recovered and
+# raise it again, as a new red run, the next time the probe could see. So each
+# adds the keys it could not judge to `unjudged`, and run() holds those keys'
+# state as it was (_hold_unjudged).
+
+def _kill_switch_keys() -> dict:
+    return {m: f"kill_switch_{m}" for m in config.MARKETS}
+
+
+def probe_kill_switch(now: dt.datetime, env=None, notes: list | None = None,
+                      unjudged: set | None = None) -> list[dict]:
+    """A fired kill switch, as one finding per market (2026-12-22, phase 2).
+
+    The kill switch decides in its own step (scanner/broker/kill_switch.py)
+    and commits nothing, so main() there leaves its verdict in the file the
+    KILL_SWITCH_RESULT env var names: {at, dry_run, checked, triggered,
+    flattened, unreadable, sessions}. This reads it; it measures nothing and
+    decides nothing itself, so the two can never disagree about a breach.
+
+    Judged only from a verdict written by THIS job: one younger than
+    config.WATCHDOG_KILL_SWITCH_RESULT_MAX_AGE_MIN. No env var (a host that
+    runs no kill switch), no file, an unreadable or old one, or a market the
+    switch did not check (it could not read the book) = not judged.
+
+    The finding lasts while the switch keeps firing for that market -- each
+    check re-measures the market's session -- and recovers on the first check
+    that finds it back inside the limit, the next market day at the latest.
+    """
+    env = os.environ if env is None else env
+    keys = _kill_switch_keys()
+
+    def not_judged(why: str = "") -> list[dict]:
+        if unjudged is not None:
+            unjudged.update(keys.values())
+        if why and notes is not None:
+            notes.append(f"kill-switch verdict {why} - not judged this run")
+        return []
+
+    path = str(env.get("KILL_SWITCH_RESULT") or "").strip()
+    if not path:
+        return not_judged()            # this host runs no kill switch: say nothing
+    p = pathlib.Path(path)
+    try:
+        doc = json.loads((p if p.is_absolute() else ROOT / p).read_text(encoding="utf-8"))
+    except Exception as e:                                         # noqa: BLE001
+        return not_judged(f"unreadable ({type(e).__name__})")
+    if not isinstance(doc, dict):
+        return not_judged("is not a mapping")
+    at = _parse_ts(doc.get("at"))
+    limit = float(config.WATCHDOG_KILL_SWITCH_RESULT_MAX_AGE_MIN)
+    age = None if at is None else (now - at).total_seconds() / 60.0
+    if age is None or abs(age) > limit:
+        return not_judged("has no usable time stamp" if age is None else
+                          f"is {age:.0f} min old (limit {limit:.0f}): not this run's")
+
+    def names(k: str) -> list:
+        return doc.get(k) if isinstance(doc.get(k), list) else []
+
+    checked, fired, flat = names("checked"), names("triggered"), names("flattened")
+    sessions = doc.get("sessions") if isinstance(doc.get("sessions"), dict) else {}
+    if doc.get("unreadable") and notes is not None:
+        notes.append("the kill switch could not read the bot book - no market was checked")
+    # Which account holds which market is the switch's own map; `flattened` is
+    # the run's list of brokers it actually reached, so a market's message
+    # names only its own (an unmapped market falls back to every broker, as
+    # the switch itself does).
+    routing = config.VIVEK_KILL_SWITCH_BROKERS or {}
+    out: list[dict] = []
+    for market, key in keys.items():
+        if market in fired:
+            s = sessions.get(market) if isinstance(sessions.get(market), dict) else {}
+            mine = [_ascii(b) for b in flat if market not in routing or b in routing[market]]
+            if doc.get("dry_run"):
+                did = "a DRY RUN, so nothing was flattened"
+            elif mine:
+                did = f"broker flatten + cancel-all attempted on: {', '.join(mine)}"
+            else:
+                did = "no broker was flattened (a paper-only market, or no API keys set here)"
+            out.append(_finding(
+                key, config.ALERT_SEVERITY.get("kill_switch", "CRITICAL"),
+                f"KILL SWITCH FIRED for {market.upper()}: session P&L "
+                f"{_usd(s.get('session_usd'))} is past the daily loss limit of "
+                f"{_usd(s.get('limit_usd'), -1)} - {did}; the paper book is "
+                f"unchanged, and the loss guard, not this check, governs the next scan"))
+        elif market not in checked and unjudged is not None:
+            unjudged.add(key)
+    return out
+
+
+# A named User-Agent, as every other caller in this repo sends (alert_dispatch,
+# ops, the digest): some hosts refuse Python's default one.
+_UA = "vivek5-watchdog/1.0 (+github-actions)"
+
+# The GitHub key's two findings: the early warning, and the lapse it warns of.
+_TOKEN_KEYS = ("dispatch_token", "dispatch_token_expired")
+
+
+def _default_health(url: str) -> dict:
+    """GET the site's /api/health and return its JSON body.
+
+    A 503 is still an answer: the endpoint says 503 when the published book is
+    stale and sends the same body, token fields included -- and a lapsed token
+    is one way the book goes stale. So an HTTP error's body is read too;
+    anything that is not JSON raises, and the caller treats that as no answer.
+    """
+    req = urllib.request.Request(url, headers={"Accept": "application/json",
+                                               "User-Agent": _UA})
+    try:
+        with urllib.request.urlopen(req, timeout=config.WATCHDOG_HEALTH_TIMEOUT_S) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return json.loads(e.read().decode("utf-8"))
+
+
+def probe_token(fetch, now: dt.datetime, env=None, notes: list | None = None,
+                unjudged: set | None = None) -> list[dict]:
+    """GH_DISPATCH_TOKEN's expiry, off the live /api/health (2026-12-22).
+
+    Only on a host that sets WATCHDOG_SITE_HEALTH=1 (kill_switch.yml): one GET
+    of config.SITE_URL + WATCHDOG_HEALTH_PATH a run. The site already knows
+    the date (functions/api/_token_expiry.js keeps what GitHub states on every
+    dispatch) and showed it only on the status lamp, inside health.js's own
+    14-day line. Here it is an alarm:
+      * `dispatch_token`          token_days_left is between 0 and
+                                  config.WATCHDOG_DISPATCH_TOKEN_MIN_DAYS
+      * `dispatch_token_expired`  token_days_left is negative (the date passed)
+    Two keys, so the lapse is its own episode and its own red run (the
+    holiday_table / holiday_table_lapsed pattern); both repeat weekly.
+
+    FAILS SOFT. A network error, a body that is not JSON, an answer without
+    the field, or a KV the site could not read = not judged (a note, never a
+    finding, and an open finding rides through). KV readable with NO date
+    stored is an answer: the token in use does not expire, or nothing has been
+    dispatched since it was set -- no finding.
+    """
+    env = os.environ if env is None else env
+
+    def not_judged(why: str = "") -> list[dict]:
+        if unjudged is not None:
+            unjudged.update(_TOKEN_KEYS)
+        if why and notes is not None:
+            notes.append(f"GitHub key expiry not judged this run: {why}")
+        return []
+
+    if str(env.get("WATCHDOG_SITE_HEALTH") or "") != "1":
+        return not_judged()            # this host does not read the site: say nothing
+    site = str(config.SITE_URL or "").rstrip("/")
+    if not site:
+        return not_judged("config.SITE_URL is empty")
+    try:
+        doc = fetch(site + config.WATCHDOG_HEALTH_PATH)
+    except Exception as e:                                         # noqa: BLE001
+        return not_judged(f"{config.WATCHDOG_HEALTH_PATH} did not answer "
+                          f"({type(e).__name__}: {_ascii(e)})")
+    if not isinstance(doc, dict) or "token_days_left" not in doc:
+        return not_judged(f"{config.WATCHDOG_HEALTH_PATH} answered without token_days_left")
+    days = doc.get("token_days_left")
+    if days is None:
+        if doc.get("kv_read_ok") is True:
+            if notes is not None:
+                notes.append("the site holds no expiry date for the GitHub key (a token "
+                             "that does not expire, or none dispatched since it was set)")
+            return []
+        return not_judged("the site could not read the stored date (kv_read_ok is not true)")
+    if isinstance(days, bool) or not isinstance(days, (int, float)) or not math.isfinite(days):
+        return not_judged(f"token_days_left is not a number ({_ascii(days)!r})")
+
+    raw = doc.get("token_expires")
+    date = raw[:10] if isinstance(raw, str) and _parse_ts(raw) else ""
+    fix = ("Renew it: a new repo-scoped token (Actions: read and write), saved as "
+           "GH_DISPATCH_TOKEN in Cloudflare Pages (OPERATIONS.md)")
+    if days < 0:
+        return [_finding(
+            "dispatch_token_expired", "CRITICAL",
+            f"the GitHub key that starts the scans (GH_DISPATCH_TOKEN) has EXPIRED"
+            f"{f' (on {date} UTC)' if date else ''} - cron-job.org's scans, the SCAN "
+            f"button, the digest ladders and the emergency close are being refused, "
+            f"and only GitHub's own late crons still run. {fix}")]
+    if days <= config.WATCHDOG_DISPATCH_TOKEN_MIN_DAYS:
+        when = "within a day" if days < 1 else f"in {int(days)} day(s)"
+        return [_finding(
+            "dispatch_token", "CRITICAL",
+            f"the GitHub key that starts the scans (GH_DISPATCH_TOKEN) expires {when}"
+            f"{f' (on {date} UTC)' if date else ''} - past that date cron-job.org's scans, "
+            f"the SCAN button, the digest ladders and the emergency close are all "
+            f"refused. {fix}")]
+    # Judged and quiet: say so, once a run. A probe that prints nothing when
+    # all is well cannot be told from one that has stopped looking.
+    if notes is not None:
+        notes.append(f"GitHub key: {int(days)} days left{f' (expires {date} UTC)' if date else ''}; "
+                     f"the alarm starts at {config.WATCHDOG_DISPATCH_TOKEN_MIN_DAYS}")
+    return []
+
+
 def reconcile(state: dict, findings: list[dict], now: dt.datetime,
               renotify_h: float | None = None) -> tuple[dict, list[dict], list[str]]:
     """(old state, current findings) -> (new state, findings to ALERT now,
@@ -767,14 +1189,58 @@ def reconcile(state: dict, findings: list[dict], now: dt.datetime,
     return new_state, to_alert, recovered
 
 
+def _hold_unjudged(state: dict, new_state: dict, recovered: list[str],
+                   unjudged) -> list[str]:
+    """Keep the state of every finding this run could NOT judge (2026-12-22).
+
+    reconcile() reads an absent finding as recovered. For a key whose probe
+    could not look this run (`unjudged`: no kill-switch verdict on this host,
+    the site unreachable) that is wrong twice over: it announces a recovery
+    nobody measured, and it drops the entry, so the next run that CAN look
+    opens a new episode and raises a second red run for the same event. Such
+    a key's entry is carried into `new_state` exactly as it was (its `raised`
+    stamp included) and it is taken off the recovered list. Returns that list.
+    """
+    still = []
+    for key in recovered:
+        if key in unjudged and key in state:
+            new_state[key] = state[key]
+        else:
+            still.append(key)
+    return still
+
+
+# An early warning stops being emitted on the day the thing it warned about
+# happens. That is the lapse, not the warning recovering: never announce
+# "recovered" for the early key while its lapse key is open.
+_LAPSES_AS = {"holiday_table": "holiday_table_lapsed",
+              "dispatch_token": "dispatch_token_expired"}
+
+
+def _soft(name: str, keys, probe, notes: list, unjudged: set) -> list[dict]:
+    """Run a probe that must never cost the watchdog its run. Whatever it
+    raises becomes a note (so it is seen, on the run page and in the log) and
+    its `keys` are not judged this run; every other probe's findings, the
+    state file and the alarm still go out."""
+    try:
+        return list(probe())
+    except Exception as e:                                         # noqa: BLE001
+        notes.append(f"{name} probe crashed ({type(e).__name__}: {_ascii(e)}) - "
+                     f"not judged this run")
+        unjudged.update(keys)
+        return []
+
+
 # ── sending (reuses alert_dispatch channel primitives; send() untouched) ──────
 
 # The secrets each channel needs (alert_dispatch reads the same names), so a
 # NOT-delivered line can say WHICH one is missing instead of "unconfigured or
-# failing" (REFINE200 #127).
+# failing" (REFINE200 #127). A channel with no entry here has no sender.
 _CHANNEL_SECRETS = {
     "telegram": ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"),
     "email": ("GBS_SMTP_HOST", "GBS_SMTP_USER", "GBS_SMTP_PASS", "GBS_ALERT_TO"),
+    # The phone push (2026-12-22). NTFY_SERVER is optional, so it is not here.
+    "ntfy": ("NTFY_TOPIC",),
 }
 
 
@@ -790,6 +1256,11 @@ def channel_problem(ch: str, env=None) -> str:
         # The deliberate mute is named FIRST: with it on, setting the secrets
         # alone still delivers nothing (REFINE200 #127).
         return "muted by config.TELEGRAM_ENABLED = False" + (f"; {why}" if why else "")
+    if ch == "ntfy" and not why:
+        # Set, but is it usable? The sender's own reading of the two secrets,
+        # which names the one at fault and never quotes a value.
+        from .broker import alert_dispatch as ad
+        return ad.ntfy_target(env)[2]
     return why
 
 
@@ -801,6 +1272,18 @@ def _undelivered(wanted: list[str], sent: list[str]) -> str:
         for c in wanted if c not in sent)
 
 
+def _asked(severity: str) -> list[str]:
+    """The channels a run's NOT-delivered note answers for: the severity's own
+    list in config.ALERT_CHANNELS, without the phone push while it is not
+    switched on (alert_dispatch.ntfy_off). With no NTFY_TOPIC the note reads
+    as it did before the channel existed, and crypto_bot.yml's copy, which is
+    never given the topic on purpose, does not report the phone as a fault on
+    every run. The self-test names it either way: see test_alert."""
+    from .broker import alert_dispatch as ad
+    return [c for c in config.ALERT_CHANNELS.get(severity, [])
+            if c != "ntfy" or not ad.ntfy_off()]
+
+
 def _annotation(kind: str, title: str, msg: str) -> str:
     """A GitHub workflow command (::error:: / ::warning:: / ::notice::), with
     the data and property escaping GitHub requires, so a finding shows on the
@@ -810,27 +1293,111 @@ def _annotation(kind: str, title: str, msg: str) -> str:
         return v.replace(":", "%3A").replace(",", "%2C") if prop else v
     return f"::{kind} title={esc(title, prop=True)}::{esc(msg)}"
 
+# A CRITICAL the owner has already been told about once. It goes down the
+# CRITICAL tier's own channels (never a list of its own, which could drift);
+# only the phone push treats it differently, at the ordinary priority
+# instead of the loud one (config.NTFY_PRIORITY).
+_REMINDER = "CRITICAL_REMINDER"
+
+
 def _dispatch(severity: str, text: str) -> list[str]:
+    """Send `text` down the channels config.ALERT_CHANNELS lists for
+    `severity` -- a severity, the "CRITICAL_RECOVERY" route, or _REMINDER --
+    and return the ones that accepted it."""
     from .broker import alert_dispatch as ad
     sent = []
-    for ch in config.ALERT_CHANNELS.get(severity, []):
+    tier = "CRITICAL" if severity == _REMINDER else severity
+    for ch in config.ALERT_CHANNELS.get(tier, []):
         ok = False
         if ch == "telegram":
             ok = ad._telegram(text)
         elif ch == "email":
             subject = text.splitlines()[0][:120]
             ok = ad._email(subject, text)
+        elif ch == "ntfy":
+            ok = ad._ntfy(text, ad.ntfy_priority(severity))
         if ok:
             sent.append(ch)
     return sent
 
 
-def _alert_text(severity: str, items: list[dict], host: str) -> str:
+def _told(entry) -> str:
+    """The `told` stamp of a state entry ("" for none, or for a junk entry)."""
+    return str(entry.get("told") or "") if isinstance(entry, dict) else ""
+
+
+def _carried(key: str, entry, now: dt.datetime) -> bool:
+    """True while a channel's push stands as the owner's notice of this
+    finding, so no red run is owed for it: any accepted push for an ordinary
+    finding, and one inside the repeat window for a finding that repeats
+    (WATCHDOG_ALARM_REPEAT_DAYS)."""
+    told = _told(entry)
+    return bool(told) and not _repeat_due(key, told, now)
+
+
+def _critical_push(findings: list[dict], to_alert: list[dict], state: dict,
+                   now: dt.datetime, retry: bool = False) -> list[dict]:
+    """The CRITICAL findings to send down the channels this run.
+
+    One no channel has accepted yet (no `told` stamp) goes when it is due an
+    alert (first detection, then every WATCHDOG_RENOTIFY_HOURS): exactly the
+    CRITICALs in `to_alert`, as always. With `retry` it also goes on every
+    check in between, until a channel takes it: a free push service refuses by
+    caller address (ntfy's limits are per IP, and a runner's IP is shared),
+    the next check runs from another one, and six hours is a long time for a
+    CRITICAL to wait on that. run() sets `retry` only where a channel is
+    switched on, on the host that keeps the memory.
+
+    Once told, an ordinary finding is re-sent on its reminder slot, and one
+    that REPEATS (WATCHDOG_ALARM_REPEAT_DAYS: the closure table and the GitHub
+    key, open for weeks by design) only when its repeat is due, the cadence
+    its red run keeps. Six-hourly pushes for a month would get the channel
+    muted.
+
+    With no channel accepting anything, nothing is ever `told` and `retry` is
+    off, so the list is to_alert's CRITICALs unchanged.
+    """
+    due = {f["key"] for f in to_alert}
+    out = []
+    for key, f in {f["key"]: f for f in findings}.items():
+        if f["severity"] != "CRITICAL":
+            continue
+        told = _told(state.get(key))
+        if not told:
+            if key in due or retry:
+                out.append(f)
+        elif key in config.WATCHDOG_ALARM_REPEAT_DAYS:
+            if _repeat_due(key, told, now):
+                out.append(f)
+        elif key in due:
+            out.append(f)
+    return out
+
+
+def _paced(items: list[dict], channel: bool) -> dict:
+    """{key: days} for the findings in `items` that a channel re-sends on
+    their own cadence (WATCHDOG_ALARM_REPEAT_DAYS) instead of the reminder
+    slot, so the message can say so. Empty where no channel is switched on:
+    nothing is then ever `told`, and the text stays what it always was."""
+    if not channel:
+        return {}
+    return {f["key"]: config.WATCHDOG_ALARM_REPEAT_DAYS[f["key"]]
+            for f in items if f["key"] in config.WATCHDOG_ALARM_REPEAT_DAYS}
+
+
+def _alert_text(severity: str, items: list[dict], host: str,
+                paced: dict | None = None) -> str:
+    """One message for a batch of findings. `paced` ({key: days}, see _paced)
+    marks the ones the footer's reminder promise does not cover."""
     head = ("WATCHDOG CRITICAL" if severity == "CRITICAL"
             else "Watchdog warning")
     mark = "\U0001F6A8" if severity == "CRITICAL" else "⚠️"
     lines = [f"{mark} [Vivek 5.0] {head} - {len(items)} problem(s)"]
-    lines += [f"- {f['msg']}" for f in items]
+    paced = paced or {}
+    lines += [f"- {f['msg']}"
+              + (f" [this one repeats every {paced[f['key']]} days, not every "
+                 f"{config.WATCHDOG_RENOTIFY_HOURS:.0f}h]" if f["key"] in paced else "")
+              for f in items]
     lines.append(f"(host: {host}; reminders every "
                  f"{config.WATCHDOG_RENOTIFY_HOURS:.0f}h until resolved; "
                  f"see OPERATIONS.md 'Watchdog alerts')")
@@ -843,8 +1410,19 @@ def run(dry_run: bool = False, now: dt.datetime | None = None) -> dict:
     now = now or _utcnow()
     host = os.environ.get("WATCHDOG_HOST", "unknown")
     notes: list[str] = []
-    findings = probe_content(ROOT, now)
+    # Keys a probe could not look at this run: see _hold_unjudged.
+    unjudged: set[str] = set()
+    # The kill switch first: on a run where it fired, its line leads the log,
+    # the run-page table and the alarm.
+    findings = _soft("kill-switch", _kill_switch_keys().values(),
+                     lambda: probe_kill_switch(now, notes=notes, unjudged=unjudged),
+                     notes, unjudged)
+    findings += probe_content(ROOT, now)
     findings += probe_runs(_default_fetch, now, notes=notes)
+    findings += _soft("GitHub key", _TOKEN_KEYS,
+                      lambda: probe_token(_default_health, now, notes=notes,
+                                          unjudged=unjudged),
+                      notes, unjudged)
 
     state_path = pathlib.Path(os.environ.get("WATCHDOG_STATE", str(STATE_FILE)))
     try:
@@ -855,25 +1433,58 @@ def run(dry_run: bool = False, now: dt.datetime | None = None) -> dict:
         state = {}
 
     new_state, to_alert, recovered = reconcile(state, findings, now)
+    recovered = _hold_unjudged(state, new_state, recovered, unjudged)
     # The early warning stops being emitted on the day the LAST market's list
-    # runs out. That is the table lapsing, not the warning recovering: never
-    # announce "recovered" for it while the lapse itself is open.
-    if any(f["key"] == "holiday_table_lapsed" for f in findings):
-        recovered = [k for k in recovered if k != "holiday_table"]
+    # runs out (or the GitHub key's date passes). That is the lapse, not the
+    # warning recovering: never announce "recovered" for it while the lapse
+    # itself is open.
+    open_keys = {f["key"] for f in findings}
+    recovered = [k for k in recovered if _LAPSES_AS.get(k) not in open_keys]
 
-    crit = [f for f in to_alert if f["severity"] == "CRITICAL"]
+    # Is a CRITICAL channel switched on (its secrets set and usable)? With
+    # none, every line the answer touches below is what it was before a
+    # channel could deliver: nothing is `told`, nothing is retried, and the
+    # message text is unchanged.
+    channel = any(not channel_problem(c)
+                  for c in config.ALERT_CHANNELS.get("CRITICAL", []))
+    # Re-sending an alert nobody took on EVERY check needs a memory of what
+    # was taken, so only the host that keeps one does it: the raising host
+    # (kill_switch.yml). crypto_bot.yml's copy saves no state.
+    retry = channel and os.environ.get("WATCHDOG_RAISE", "") == "1"
+    crit = _critical_push(findings, to_alert, state, now, retry=retry)
     warn = [f for f in to_alert if f["severity"] != "CRITICAL"]
     sent: dict = {}
     alarm: list[dict] = []
     if not dry_run:
         if crit:
-            sent["CRITICAL"] = _dispatch("CRITICAL", _alert_text("CRITICAL", crit, host))
+            # Loud only when a finding in the batch has not reached a channel
+            # yet; a batch of repeats is an ordinary notification.
+            fresh = any(not _told(state.get(f["key"])) for f in crit)
+            sent["CRITICAL"] = _dispatch(
+                "CRITICAL" if fresh else _REMINDER,
+                _alert_text("CRITICAL", crit, host, paced=_paced(crit, channel)))
+            if sent["CRITICAL"]:
+                # A channel took it: remember that per finding (`told`). It is
+                # what stops the red run for it (raise_alarm), paces a
+                # repeating finding and earns it an all-clear below.
+                stamp = now.isoformat(timespec="seconds")
+                for f in crit:
+                    new_state[f["key"]] = {**new_state[f["key"]], "told": stamp}
         if warn:
             sent["WARNING"] = _dispatch("WARNING", _alert_text("WARNING", warn, host))
         if recovered:
             txt = ("✅ [Vivek 5.0] Watchdog recovered: "
                    + ", ".join(recovered) + f" (host: {host})")
             sent["RECOVERY"] = _dispatch("WARNING", txt)
+            # A channel that hears CRITICAL only (the phone) gets the all-clear
+            # for what it was told about and nothing else: never the recovery
+            # of a WARNING, or of a CRITICAL whose push it never accepted.
+            heard = [k for k in recovered if _told(state.get(k))]
+            if heard:
+                sent["RECOVERY"] = sent["RECOVERY"] + _dispatch(
+                    "CRITICAL_RECOVERY",
+                    "✅ [Vivek 5.0] Watchdog: recovered\n"
+                    + ", ".join(heard) + f"\n(host: {host})")
         alarm = raise_alarm(new_state, findings, now)
         from .output import write_json      # TOP100 #64 — atomic + NaN-safe
         write_json(state_path, new_state)
@@ -887,11 +1498,11 @@ def run(dry_run: bool = False, now: dt.datetime | None = None) -> dict:
     for n in notes:
         print(f"{log_prefix}   (note) {n}")
 
-    # THE RUN PAGE CARRIES IT (REFINE200 #77). Every channel in ALERT_CHANNELS
-    # is unconfigured, so the dispatch above tells nobody; the annotation puts
-    # the finding on the run page on the same first-alert / reminder cadence
-    # (to_alert), whatever channels say. A finding raised as an alarm this run
-    # is annotated too, even when it is not due a reminder here.
+    # THE RUN PAGE CARRIES IT (REFINE200 #77). With every channel in
+    # ALERT_CHANNELS unconfigured the dispatch above tells nobody; the
+    # annotation puts the finding on the run page on the same first-alert /
+    # reminder cadence (to_alert), whatever channels say. A finding raised as
+    # an alarm this run is annotated too, even when it is not due a reminder.
     if not dry_run:
         for f in to_alert + [a for a in alarm if a not in to_alert]:
             kind = "error" if f["severity"] == "CRITICAL" else "warning"
@@ -900,10 +1511,15 @@ def run(dry_run: bool = False, now: dt.datetime | None = None) -> dict:
             print(_annotation("notice", "Watchdog recovered", ", ".join(recovered)))
         for sev in ("CRITICAL", "WARNING"):
             if sev in sent:
-                miss = _undelivered(config.ALERT_CHANNELS.get(sev, []), sent[sev])
+                miss = _undelivered(_asked(sev), sent[sev])
                 if miss:
-                    print(f"{log_prefix}   (note) {sev} alert NOT delivered: {miss}")
-                    notes.append(f"{sev} alert NOT delivered: {miss}")
+                    # Lead with the truth when a channel DID take it: a run
+                    # page reading "NOT delivered" under a push that arrived
+                    # sends the owner looking for a fault that is not there.
+                    via = f"delivered via {', '.join(sent[sev])}; " if sent[sev] else ""
+                    note = f"{sev} alert {via}NOT delivered: {miss}"
+                    print(f"{log_prefix}   (note) {note}")
+                    notes.append(note)
         _write_alarm_output(alarm)
 
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -930,27 +1546,37 @@ def raise_alarm(new_state: dict, findings: list[dict], now: dt.datetime,
 
     Only on the host that can (WATCHDOG_RAISE=1: kill_switch.yml, whose
     `watchdog-alarm` job fails on this output while the kill-switch `check`
-    job stays green and keeps its cache), only while NO CRITICAL channel is
-    configured (a configured one carries the alert itself), and ONCE per
-    episode: the finding's state entry is stamped `raised`, the stamp rides
-    the shared watchdog state, and recovery drops the entry, so the next
-    episode raises again. A CRITICAL first seen by the other host (crypto_bot,
-    which never raises) is raised by this one on its next run.
+    job stays green and keeps its cache), only for a finding NO CHANNEL HAS
+    CARRIED (see below), and ONCE per episode: the finding's state entry is
+    stamped `raised`, the stamp rides the shared watchdog state, and recovery
+    drops the entry, so the next episode raises again. A CRITICAL first seen
+    by the other host (crypto_bot, which never raises) is raised by this one
+    on its next run.
+
+    CARRIED means a channel ACCEPTED an alert naming the finding (its `told`
+    stamp, written by run()). Until 2026-12-22 the test was "a CRITICAL
+    channel is configured", which was the same thing only while none was: the
+    day the phone push is switched on, a push the server refuses (ntfy is a
+    free public service with rate limits) would have told nobody AND stopped
+    the red run. So the red run is the fallback for any CRITICAL whose push
+    did not land, on this run or ever in the episode; with no channel
+    configured nothing is ever `told` and every CRITICAL is raised as before.
 
     The red run is GitHub's own failure email -- the one alarm that reaches
-    the owner today. Failing the watchdog STEP instead was rejected: a red job
-    skips actions/cache's post-save (post-if: success()), so the state that
-    makes it once-per-episode would never persist and every run would go red.
+    the owner with no channel set up. Failing the watchdog STEP instead was
+    rejected: a red job skips actions/cache's post-save (post-if: success()),
+    so the state that makes it once-per-episode would never persist and every
+    run would go red.
     """
     env = os.environ if env is None else env
     if env.get("WATCHDOG_RAISE", "") != "1":
-        return []
-    if any(not channel_problem(c, env) for c in config.ALERT_CHANNELS.get("CRITICAL", [])):
         return []
     out = []
     for f in findings:
         entry = new_state.get(f["key"])
         if f["severity"] != "CRITICAL" or entry is None:
+            continue
+        if _carried(f["key"], entry, now):
             continue
         if entry.get("raised") and not _repeat_due(f["key"], entry["raised"], now):
             continue
@@ -991,14 +1617,19 @@ def test_alert() -> None:
     owner PROVES the alert paths actually deliver — before Phase 6 the email
     leg (GBS_SMTP_*) had never once been exercised, so a CRITICAL could have
     silently degraded to a single channel. Run locally with the secrets
-    exported, or via a manual workflow dispatch. (Since the 2026-08-27
-    Discord removal no push channel is configured, so this prints NOT
-    delivered for every tier — it becomes the proof harness again the day
-    the replacement channel lands.)"""
+    exported, or via a manual workflow dispatch. With no channel configured
+    it prints NOT delivered for every route, each with its reason.
+
+    The phone push (ntfy, 2026-12-22) is on two routes, so with NTFY_TOPIC
+    set the phone gets two test notifications: a CRITICAL at its loud
+    priority, then the all-clear route at the ordinary one. This is the one
+    place that names the phone while it is OFF ("secret(s) not set:
+    NTFY_TOPIC"): it is where the owner looks when nothing arrived, and a
+    secret saved under a mistyped name has to show here as not set."""
     host = os.environ.get("WATCHDOG_HOST", "manual")
     text = (f"[Vivek 5.0] Watchdog TEST ALERT (host: {host}) - if you can "
             f"read this, this channel delivers. No action needed.")
-    for severity in ("WARNING", "CRITICAL"):
+    for severity in ("WARNING", "CRITICAL", "CRITICAL_RECOVERY"):
         wanted = config.ALERT_CHANNELS.get(severity, [])
         sent = _dispatch(severity, f"{text} [severity route: {severity}]")
         missing = _undelivered(wanted, sent)

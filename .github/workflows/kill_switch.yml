@@ -54,6 +54,16 @@ jobs:
     # still be holding `group: kill-switch` when several more are due. The
     # check reads journals and probes run history; 15 is generous for that.
     timeout-minutes: 15
+    # THE KILL SWITCH TELLS THE WATCHDOG (2026-12-22). The kill-switch step
+    # commits nothing, so it leaves its verdict in this file and the watchdog
+    # step, the next one in this same job, reads it: a market the switch
+    # fired for becomes a CRITICAL finding and one red run per episode (the
+    # watchdog-alarm job below). Set ONCE, on the job, so the writer and the
+    # reader cannot be pointed at different files. .cache/ is gitignored and
+    # only watchdog_state.json in it is cached, so the file never outlives
+    # the run that wrote it.
+    env:
+      KILL_SWITCH_RESULT: .cache/kill_switch_result.json
     outputs:
       watchdog_alarm: ${{ steps.watchdog.outputs.alarm }}
     steps:
@@ -105,6 +115,12 @@ jobs:
           GBS_SMTP_PASS:       ${{ secrets.GBS_SMTP_PASS }}
           GBS_ALERT_TO:        ${{ secrets.GBS_ALERT_TO }}
           GBS_ALERT_FROM:      ${{ secrets.GBS_ALERT_FROM }}
+          # NO NTFY_TOPIC HERE, on purpose (2026-12-22). This step alerts
+          # through alert_dispatch.send, which has no memory between runs:
+          # a breach that lasts the session would push the phone on every
+          # check. The watchdog step below carries a fired switch to the
+          # phone instead: loud once when it fires, an ordinary reminder
+          # every 6h, once more when it clears.
           # Input passes through env, never ${{ }} inside run: (2026-07-20
           # security pass) — this job holds the broker keys, and the free-text
           # input could otherwise inject shell into it.
@@ -132,6 +148,11 @@ jobs:
           # This host raises the red-run alarm (REFINE200 #77, see the
           # watchdog-alarm job below); crypto_bot's copy only annotates.
           WATCHDOG_RAISE: "1"
+          # ...and it alone reads the live site (2026-12-22): one GET of
+          # /api/health a run, for the days left on the GitHub key that
+          # starts the scans. Read-only; a site that does not answer is a
+          # note on the run page, never a finding and never a failed step.
+          WATCHDOG_SITE_HEALTH: "1"
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GBS_SMTP_HOST: ${{ secrets.GBS_SMTP_HOST }}
@@ -140,20 +161,39 @@ jobs:
           GBS_SMTP_PASS: ${{ secrets.GBS_SMTP_PASS }}
           GBS_ALERT_TO: ${{ secrets.GBS_ALERT_TO }}
           GBS_ALERT_FROM: ${{ secrets.GBS_ALERT_FROM }}
+          # The phone push (ntfy, 2026-12-22): OFF until the NTFY_TOPIC
+          # secret is set. THIS is the one step that pushes watchdog
+          # findings (it keeps the memory of what it has said): a CRITICAL
+          # on first detection (loud), an ordinary reminder every 6h, an
+          # all-clear. A push the server refuses is tried again on every
+          # check and still ends as the red run below.
+          # NTFY_SERVER is optional (default ntfy.sh).
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
         run: python -m scanner.watchdog
 
   # THE WATCHDOG'S RED RUN (REFINE200 #77, 2026-10-14). No alert channel is
   # configured, so a CRITICAL watchdog finding reached nobody. The watchdog
-  # hands one here ONCE per episode (scanner/watchdog.raise_alarm: only while
-  # no CRITICAL channel is configured, stamped `raised` in its state) and this
-  # job fails on it, so GitHub's own failure email carries it. A SEPARATE job on
-  # purpose: the `check` job above stays green, so the kill switch is never
-  # reported as failed and actions/cache still saves the watchdog state (a red
-  # job skips that save, which would raise the alarm on every run). The
-  # watchdog does not watch this workflow (config.WATCHDOG_RUNS), so the red
-  # run raises nothing further.
+  # hands one here ONCE per episode (scanner/watchdog.raise_alarm: only for a
+  # finding no channel has carried, stamped `raised` in its state) and this
+  # job fails on it, so GitHub's own failure email carries it. With the phone
+  # push switched on (NTFY_TOPIC) it is the FALLBACK: a CRITICAL whose push
+  # the server refused still ends here. A SEPARATE job on purpose: the `check`
+  # job above stays green, so the kill switch is never reported as failed and
+  # actions/cache still saves the watchdog state (a red job skips that save,
+  # which would raise the alarm on every run). The watchdog does not watch
+  # this workflow (config.WATCHDOG_RUNS), so the red run raises nothing
+  # further.
+  # SINCE 2026-12-22 THE ALARM CAN ALSO BE THE KILL SWITCH ITSELF: a market it
+  # fired for, or a loss guard that has halted new entries, is a CRITICAL
+  # finding too (kill_switch_<market>, loss_guard_<market>), because each was
+  # a green run that reached nobody. So the job's name no longer says the kill
+  # switch "passed" -- GitHub's email shows only that name, and it has to be
+  # true for every finding this job can carry. It stays a FIXED name: one
+  # built from the finding would show as a raw expression on the skipped job
+  # of every quiet run.
   watchdog-alarm:
-    name: Watchdog CRITICAL (the kill-switch check itself passed)
+    name: Watchdog CRITICAL (a fired kill switch, a loss-guard halt or another alarm - open the run)
     needs: check
     if: needs.check.outputs.watchdog_alarm != ''
     runs-on: ubuntu-latest
@@ -166,6 +206,9 @@ jobs:
         run: |
           echo "::error title=Watchdog CRITICAL::$ALARM"
           echo "Watchdog CRITICAL (no alert channel is configured): $ALARM"
-          echo "The kill-switch check in this run PASSED. Fix the finding; this"
-          echo "alarm fires once per episode (reminders: the run page annotations)."
+          echo "This job IS the alarm; the check job in this run ran clean. A fired"
+          echo "kill switch or a loss-guard halt is the safety net working, and the"
+          echo "line above says so; anything else is a finding to fix. One red run"
+          echo "per episode, weekly for the holiday list and the GitHub key"
+          echo "(reminders in between: the run page annotations)."
           exit 1

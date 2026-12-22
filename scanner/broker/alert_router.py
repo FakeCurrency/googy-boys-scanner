@@ -2,10 +2,11 @@
 
 Wraps alert_dispatch with:
   - Severity-based channel selection (config.ALERT_CHANNELS is the live map)
-      CRITICAL → Telegram + Email
+      CRITICAL → Telegram + Email + ntfy (the phone push, 2026-12-22: off
+                 until the owner sets the NTFY_TOPIC secret)
       WARNING  → Telegram
-      NOTICE   → no channel (Discord removed 2026-08-27; the replacement
-                 channel adds itself back to these tiers)
+      NOTICE   → no channel (Discord removed 2026-08-27; a channel that wants
+                 them adds itself back to this tier)
       INFO     → log only (no push)
   - Per-event-type rate limiting to prevent alert storms
   - State persisted to journal/alert_state.json so rate limits
@@ -178,7 +179,7 @@ def smart_send(event_type: str, title: str, details: str = "") -> bool:
         return False
 
     # Delegate actual delivery to the low-level dispatcher
-    from .alert_dispatch import deliver
+    from .alert_dispatch import deliver, ntfy_off
 
     fired    = deliver(event_type, title, details, channels)
     severity = get_severity(event_type)
@@ -196,11 +197,18 @@ def smart_send(event_type: str, title: str, details: str = "") -> bool:
         # an Actions log, and it was the one line written below the default
         # level. The rate-limit window is deliberately NOT stamped, so the next
         # attempt is immediate rather than suppressed.
+        if ntfy_off():
+            # The phone push is not switched on, so it is not a channel that
+            # failed: the line is, to the byte, what it was before it existed.
+            channels = [c for c in channels if c != "ntfy"]
+            where = ("TELEGRAM_* / GBS_SMTP_*; no push channel is live since the "
+                     "2026-08-27 Discord removal")
+        else:
+            where = ("TELEGRAM_* / GBS_SMTP_* / NTFY_*; the phone push takes "
+                     "CRITICAL only, and logs its own reason when it fails")
         log.warning(
             "smart_send: NOBODY WAS TOLD  event=%s  severity=%s  wanted=%s  "
-            "(no channel accepted - check the workflow's env block for "
-            "TELEGRAM_* / GBS_SMTP_*; no push channel is live since the "
-            "2026-08-27 Discord removal)",
-            event_type, severity, ",".join(channels),
+            "(no channel accepted - check the workflow's env block for %s)",
+            event_type, severity, ",".join(channels), where,
         )
     return bool(fired)

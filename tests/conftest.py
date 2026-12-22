@@ -315,7 +315,24 @@ def _no_live_alert_channels(monkeypatch):
     """No test may deliver a real alert (REFINE200 #127, 2026-10-14). Telegram
     sends whenever its secrets are set and config.TELEGRAM_ENABLED is on, so a
     developer shell that exports them (with the mute lifted) would have pytest
-    ping the owner's phone. Tests that exercise a channel set their own fake values."""
+    ping the owner's phone. Tests that exercise a channel set their own fake values.
+    The ntfy phone push (2026-12-22) has no mute at all: NTFY_TOPIC in the
+    environment IS the switch, so it is cleared here too, with NTFY_SERVER.
+    And a test that sets a topic but forgets to fake the transport must not
+    publish to the real service either: urlopen refuses the default ntfy host
+    outright (a test's own urlopen fake replaces this one, as with Yahoo)."""
     for name in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "GBS_SMTP_HOST",
-                 "GBS_SMTP_USER", "GBS_SMTP_PASS", "GBS_ALERT_TO"):
+                 "GBS_SMTP_USER", "GBS_SMTP_PASS", "GBS_ALERT_TO",
+                 "NTFY_TOPIC", "NTFY_SERVER"):
         monkeypatch.delenv(name, raising=False)
+
+    ntfy_host = urllib.parse.urlsplit(_config.NTFY_DEFAULT_SERVER).hostname
+    real_urlopen = urllib.request.urlopen
+
+    def _urlopen(url, *a, **k):
+        host = urllib.parse.urlsplit(str(getattr(url, "full_url", url))).hostname or ""
+        if host.lower() == ntfy_host:
+            raise ConnectionError("ntfy disabled in tests")
+        return real_urlopen(url, *a, **k)
+
+    monkeypatch.setattr(urllib.request, "urlopen", _urlopen)
