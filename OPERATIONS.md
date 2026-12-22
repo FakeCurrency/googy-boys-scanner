@@ -15,7 +15,7 @@ file is how to run it and what to do when something breaks.
 |------|---------|
 | Run a VIVEK scan | `python -m scanner.run --market asx` (or nasdaq / crypto; `--limit 40` for a quick slice) |
 | Check the kill switch (loss check, flattens only on a breach) | `python -m scanner.broker.kill_switch --dry-run` |
-| Audit bot-book integrity (read-only; append-only vs git HEAD + open-row money) | `python -m scanner.broker.vivek_run --verify` (`--no-head` only to check a restore, Runbook 2) |
+| Audit bot-book integrity (read-only; append-only vs git HEAD + open-row money and entry dates) | `python -m scanner.broker.vivek_run --verify` (`--no-head` only to check a restore, Runbook 2) |
 | Rebuild the derived combined book | `python -m scanner.broker.vivek_run --rebuild-combined` |
 | Is every open row at the configured notional? (read-only) | `python scripts/resize_book_notional.py --check` — exit 0 yes / 3 rows to restate / 4 an off-target row it cannot restate (Runbook 7) |
 | Freshness watchdog (read-only preview) | `python -m scanner.watchdog --dry-run` |
@@ -95,7 +95,7 @@ its closing scan). Each completed morning_plays run also wakes `momentum.yml` an
 | `resize_book.yml` | push touching `.github/resize-kick`; manual (dry run by default) | one-shot restatement of the OPEN book at the configured notional + republished `bot_rules.json` — Runbook 7 |
 | `phasemap.yml` | one market after its close (started by `phasemap_due.yml`, weekdays); all three at `30 8` UTC (GitHub runs it hours late, at any time of day) | PhaseMap + schema gate, and Specs with the ASX. The run's title says which: "PhaseMap after the close - asx", "PhaseMap nightly scan", "PhaseMap by hand - asx" |
 | `phasemap_due.yml` | every completed morning_plays run; manual | names the one market whose newest finished bar PhaseMap has not read and starts `phasemap.yml` for it (twice at most per market and session); most runs start nothing |
-| `confluence.yml` | when a PhaseMap run completes; `45 8` UTC backstop | the confluence check over the fresh PhaseMap files |
+| `confluence.yml` | when the nightly PhaseMap run completes; `45 8` UTC backstop | the confluence check over the fresh PhaseMap files. An after-close run does not wake it; the next hourly scan does the same check |
 | `ignition.yml` | `14 0` UTC + backstops `14 1,2` + intraday `44 5,11,17,21` + Sunday `37 3` replay; push `.github/ignition-kick` | IGNITION crypto screen + mini charts (+ replay) |
 | `ignition_asx.yml` | `24 6` UTC Mon–Fri + backstops `24 7,9` + intraday `54 0,2,4` + Sunday `17 2` replay; push `.github/ignition-asx-kick` | IGNITION ASX |
 | `ignition_nasdaq.yml` | `34 21` UTC Mon–Fri + backstops `34 22,23` + intraday `54 14,16,18` + Sunday `47 4` replay; push `.github/ignition-nasdaq-kick` | IGNITION NASDAQ |
@@ -140,7 +140,7 @@ through `/api/heartbeat` that dispatches `scan.yml`.
 | Ignition NASDAQ | GitHub `34 21` UTC Mon–Fri | `34 22,23` (`ignition_due.py nasdaq`) | as for the ASX |
 | Ignition weekly replays | GitHub Sunday `37 3` / `17 2` / `47 4` UTC | a manual dispatch with `backtest` or a kick push | the forward bucket stops growing; `<m>_backtest.json` older than a week |
 | PhaseMap + Specs | each completed morning_plays run (so the ladders) wakes `phasemap_due.yml`, which starts `phasemap.yml` for the market whose bar has just become final: ASX 16:45 Sydney, NASDAQ 16:30 New York, crypto 08:00 UTC, weekdays | the next rung (one more try), then GitHub `phasemap.yml` `30 8` UTC, all three markets, every day; or dispatch "PhaseMap nightly scan" by hand | the PhaseMap page's "bars to" a session behind for that market; its after-close runs green with a `::warning::`, then a red nightly; watchdog WARNING at 34h (no successful run) / 2 days (`latest.json`, its oldest market) |
-| Confluence ping | `workflow_run` when PhaseMap completes | the same pass inside every `scan.yml` run (hourly); GitHub `45 8` UTC | no new alignments on the ALERTS page after a PhaseMap run; watchdog WARNING at 34h |
+| Confluence ping | the pass inside every `scan.yml` run (hourly, all three markets) | `workflow_run` when the nightly PhaseMap completes (an after-close run does not wake it); GitHub `45 8` UTC | no new alignments on the ALERTS page after a PhaseMap run; watchdog WARNING at 34h |
 | Edge pipeline | GitHub `alert_returns.yml` `20 22` UTC | `50 23` (skips when the ledgers are already updated) | `edge_summary.json` older than a day; watchdog WARNING at 34h |
 | Evidence brief | GitHub `evidence_brief.yml` `0 21` UTC | none | no brief in that day's run summary (nothing else depends on it) |
 | Clock check (are the cron-job.org jobs still on?) | GitHub `clock_check.yml` `33 1` UTC, hours late on most days; never cron-job.org, which is what it checks | none; dispatch "Clock check" by hand | no "Clock check" run that day (nothing else depends on it). Green runs that end `CLOCK CHECK: COULD NOT CHECK` for several days in a row: the key was revoked (HTTP 401 or 403 in the log) or the API changed, and nothing is watching the jobs until that is fixed |
@@ -348,6 +348,7 @@ and the watchdog stays quiet about it. Thresholds: `WATCHDOG_*` in config.
     look. Close nothing by hand: the first scan that finds a price for today
     clears the alarm and tests every stop again.
 
+  A check that could not read that market's book leaves this alarm as it was.
   One early scan before any share has traded is normal and stays silent. *"1
   in-session bot run found no price bar ... and none has looked again"* is one
   skipped run and then no scan at all: the scan clock has stopped, and
@@ -770,13 +771,24 @@ The alert and the log name the file.
    what is wrong: an unparseable file, cross-market strays, duplicate opens, a
    stale combined view; an open row's money (entry / risk / units / notional
    not a finite number > 0, a long's stop below its original `entry - risk`,
-   `booked_pct` not equal to its exits, a non-finite `realized_r`); and, against
-   git HEAD (NEXT100 #7: the book only grows), a closed row `REWRITTEN` or
+   `booked_pct` not equal to its exits, a non-finite `realized_r`, a `risk_usd`
+   that is not a finite number > 0); an open row's `entry_date` that does not read
+   as a date, or is after the day the book was saved (its 28-day time stop would
+   never fire, or fire late); and, against git HEAD (NEXT100 #7: the book only grows), a closed row `REWRITTEN` or
    `GONE`, an open row that `VANISHED` (neither open nor closed now), or the
    closed count falling. No git / no HEAD = one NOTICE and that leg is skipped.
 2. Stale/missing COMBINED view only → `--rebuild-combined` (the canonical
    per-market files are the record; the combined file is derived).
-3. A damaged CANONICAL file → restore it ("Backup and restore" below), then
+3. A damaged CANONICAL file. First run `--verify` on a fresh copy of main.
+   - It says OK: the failing run made the bad row itself and saved nothing. Main
+     still holds the good book, so restore nothing and have the code fixed.
+   - It fails there too: the damage arrived in a commit, and no run has saved the
+     book since. The last good copy is that file in the commit before it:
+     `git log -3 -- journal/vivek_bot_book.<market>.json`, then
+     `git checkout <commit> -- journal/vivek_bot_book.<market>.json`, then
+     `--rebuild-combined`. A plain `--verify` must say OK, and nothing is lost.
+   - Only if git has no good copy: restore a nightly backup ("Backup and restore"
+     below), then
    `--verify --no-head` (the restored files on their own: every check except
    the HEAD comparison) must say OK. A plain `--verify` then lists every row
    opened or closed after the snapshot as `GONE` / `VANISHED` (and the closed

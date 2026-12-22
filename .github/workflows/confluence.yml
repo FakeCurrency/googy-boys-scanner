@@ -1,8 +1,10 @@
 name: Confluence alert (post-nightly)
 
 # Multi-lens confluence engine (ALERTS log + push-owed state; delivery
-# removed 2026-08-27), run when a PhaseMap/Specs run finishes, after a
-# close or overnight (2026-07-20, review H6). This workflow exists so the
+# removed 2026-08-27), run when the nightly PhaseMap/Specs run finishes
+# (2026-07-20, review H6). An after-close run does not wake it: GitHub starts
+# nothing off the end of a run its own token started (seen live 22 Dec 2026),
+# and the pass inside the next scan.yml run covers those. This workflow exists so the
 # confluence dedupe state (journal/confluence_state.json +
 # public/data/phasemap/alert_history.json) has a SINGLE committing owner:
 # the "scan" concurrency group. Previously phasemap.yml (its own group)
