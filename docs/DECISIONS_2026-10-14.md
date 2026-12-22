@@ -1879,3 +1879,31 @@ What it cannot say, whatever comes out: it knows only companies still listed
 today, so every average is kinder than life was (the random days share that,
 which is why number 1 asks for both); it buys at the next open, not at the
 scan's price; and ten good years would not promise an eleventh.
+
+### Looking for a better rule (the test was written before the locked part was opened)
+
+The run stored every trade each of nine setups would have taken with no cap on
+the number held: 43,775 trades. Hunting through all of them for a rule that
+"works" would always find one, so most of them were locked away first.
+
+- **To search in:** half the names, bought before 1 Jan 2023: 11,185 trades.
+- **Locked:** the other half in the same years (11,903), the same names in later
+  years (10,391), and the other names in later years (10,296).
+- Four separate searches (which names, when, how to sell, the whole book) may
+  hand in at most three ideas each. Each idea is run on the locked part ONCE and
+  never adjusted afterwards.
+
+An idea passes only if all five hold on the locked part:
+
+1. its trades average above 0R in each of the three pieces;
+2. over the whole locked part that is not luck: P at or under 0.05 divided by
+   the number of ideas, with whole months resampled;
+3. it beats the same names bought on random days, P at or under 0.05 (another
+   way to sell must beat the average name of its market over the same days);
+4. its trades do better than the ones it leaves out (or than the same trades
+   sold the live way);
+5. through the 60 slots it earns more R per slot-month than the live rules, on
+   60 or more trades a year.
+
+A pass is a candidate for hc4-4 and his ruling, to be watched on paper first. A
+fail is dropped for good: the same idea is not adjusted and tried again here.
