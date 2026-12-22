@@ -204,7 +204,7 @@ them.
 | `dispatch_scan.yml` | push `.github/scan-kick` | a real `scan.yml` dispatch — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org + Cloudflare actions |
 | `test.yml` · `test_alerts.yml` | push (path-filtered)/PR · manual | the CI gate · alert-path self-test |
-| `commit_sentinel.yml` | every push to main | unknown pushers/identities, force-pushes; detection only |
+| `commit_sentinel.yml` | every push to main | unknown pushers/identities, force-pushes, a push of 20+ commits (GitHub lists only 20); detection only |
 | `crypto_source_check.yml` · `data_depth.yml` | manual (+ `.github/crypto-source-kick`) | read-only venue check + dry crypto scan · history-depth probe |
 
 Exact crons, backstops and what a missed run looks like: `OPERATIONS.md` →
@@ -257,7 +257,9 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   `cronjob-list/get/history/create/update/delete` (update merges into the live schedule),
   `cf-list-vars/set-var/delete-var/redeploy`, read-only `cf-deployments` and
   `site-probe` (`paths` = up to 10 site GETs). Confirm mutations with a
-  read-back; "merged" is not "live". Output is redacted. Pass a credential
+  read-back; "merged" is not "live". Output is redacted, and the args never go
+  through a step's `env`: the runner prints that block in the public log, so
+  `ops.py` reads them from the run's event file. Pass a credential
   failure (missing secret, 401/403) to the owner yourself.
 - **Bare-Python jobs stay stdlib-only, imports inside functions too**: the
   digest, the scan gate, backup, the sentinel, the evidence brief and ops run
@@ -404,8 +406,8 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   `tests/test_shut_days.py` (a real `run_market` on a closure books nothing;
   the same run with the table emptied books everything), the case table,
   `test/time_stop_cases.test.js`. Known gaps on 22 Dec, none of which
-  decides a trade: the deck and the Discord digest do not say a market is
-  shut; the stale probe still stamps `stale_pinged` on a shut day; the
+  decides a trade: the deck does not say a market is shut (the Discord
+  digest does); the stale probe still stamps `stale_pinged` on a shut day; the
   journal's stale badge calls calendar days "sessions"; nothing on the
   journal says a market is shut before that day's first scan. Two limits DO
   decide trades and are the owner's call (the decision record's "Not
@@ -547,11 +549,12 @@ controls or calls-to-action).
   (`shut_day_bookings`; after the ruling that is a FAULT line, printed when
   the pack is run: no workflow runs it). Nothing else DECIDES on it: scans,
   lenses, the digest's send gate and the freshness probes treat a holiday
-  weekday as a session, so a scan still runs; the displayed time-stop days
-  (the digest's capacity line, `bot_rules.json` `capacity`, the journal)
-  follow `time_stop_due` (`tests/test_market_holidays.py` pins the table,
-  `tests/test_shut_days.py` the gate and the capacity line,
-  `test/time_stop_cases.test.js` the journal).
+  weekday as a session, so a scan still runs and the digest still goes out,
+  with one line saying the market was shut (`morning_plays.shut_note`, below);
+  the displayed time-stop days (the digest's capacity line, `bot_rules.json`
+  `capacity`, the journal) follow `time_stop_due`
+  (`tests/test_market_holidays.py` pins the table, `tests/test_shut_days.py`
+  the gate and the capacity line, `test/time_stop_cases.test.js` the journal).
 - **NaN discipline:** guard with `not (x > 0)`, never `x <= 0` (#63 — a NaN risk
   passed every gate and disarmed the guards; publish-time scrubbing never
   reached the in-memory rows the bot reads). Publish via `output.write_json`.
@@ -696,7 +699,13 @@ counted exclusions).
   fires when the closure table is about to run out, `holiday_table_lapsed`
   once it has (the bot book's "Session gate and shut days").
 - **Morning plays** (`scripts/morning_plays.py`): HIGH CONVICTION longs, no
-  funds, grouped by market then label, one symbol per line. Slots: ASX after
+  funds, grouped by market then label, one symbol per line, every new name
+  listed (no per-market cut). An empty market reads "(none today)" or "(nothing
+  new: N already shared in the last 7 days)". Scans still run on a day the
+  exchange is shut, so the digest still goes out, with a line under its header:
+  "ASX was shut Fri 25 Dec (Christmas Day): prices are from Thu 24 Dec."
+  (`shut_note`, read off the scan's own stamp; the shut days are the bot's own,
+  `time_stop.no_session`). Slots: ASX after
   its close, NASDAQ + Crypto the next Melbourne morning (`MORNING_PLAYS_SLOTS`
   targets are a FLOOR). A `--slot` run sends only on a POST-CLOSE scan
   (`MORNING_PLAYS_SLOT_GATE`: ASX 16:40, US 16:05 NY) once the owed session has

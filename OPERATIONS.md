@@ -67,7 +67,7 @@ with a 25-minute heal window per market. `scan.yml`'s gate
 (`scripts/scan_gate.py`) then scans only a market that is in its hours (or owes
 its closing scan). Each completed morning_plays run also wakes `momentum.yml`.
 
-### Workflows (all 26)
+### Workflows (all 25)
 
 | Workflow | Trigger | What it does |
 |---|---|---|
@@ -93,7 +93,7 @@ its closing scan). Each completed morning_plays run also wakes `momentum.yml`.
 | `ops.yml` | manual | cron-job.org / Cloudflare actions for a Claude session (a failed action is a green run; read the `OPS RESULT` line) |
 | `test.yml` | push to main (path-filtered) / PR | the CI gate (pytest, JS suites, e2e) |
 | `test_alerts.yml` | manual | alert-path self-test — sends one test message through every configured channel |
-| `commit_sentinel.yml` | every push to main | flags unknown pushers / identities and force-pushes (detection only) |
+| `commit_sentinel.yml` | every push to main | flags unknown pushers / identities, force-pushes and a push of 20 or more commits, which GitHub lists only in part (detection only) |
 | `crypto_source_check.yml` | manual; push `.github/crypto-source-kick` | read-only crypto venue check + a dry crypto scan |
 | `data_depth.yml` | manual | read-only probe of how much free history each source serves |
 

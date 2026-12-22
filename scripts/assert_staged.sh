@@ -10,7 +10,7 @@
 # updated_at. Yet the Phase 3 staging bug ran GREEN five times in a row while
 # committing zero bytes, freezing the site and the track record for hours
 # with no alert of any kind. This gate turns "success that did no work" into
-# a red run, which triggers the existing failure email + Discord alert.
+# a red run, which sends GitHub's failure email.
 #
 # Call it once per independent invariant ("all must change" = several calls,
 # one path each; "any of these" = one call, several paths).

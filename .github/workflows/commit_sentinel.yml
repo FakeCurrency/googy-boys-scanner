@@ -19,9 +19,9 @@
 # NOT in the `scan` concurrency group: that group serializes BOOK WRITERS and
 # keeps only one pending run — queueing every push here would evict real
 # scans (the exact 2026-07-28 eviction failure). This job writes nothing.
-# No assert_staged (commits nothing — same pinned family as confluence/
-# backfill/evidence_brief absences) and no WATCHDOG_RUNS entry (that rule
-# binds workflows that COMMIT data).
+# No assert_staged (commits nothing — same pinned family as the confluence and
+# evidence_brief absences) and no WATCHDOG_RUNS entry (that rule binds
+# workflows that COMMIT data).
 #
 # No path filter, deliberately: the quiet-edit scenario this exists for IS a
 # data-file edit, so the ~20 daily scan-data pushes are checked like any
@@ -68,6 +68,6 @@ jobs:
               cat sentinel.txt
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::unrecognized commit identity on main - see the step summary"
+            echo "::warning::the push check found something on main - see the step summary"
           fi
 

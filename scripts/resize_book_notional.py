@@ -193,9 +193,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scanner import config                                        # noqa: E402
+from scanner import config, output                                # noqa: E402
 from scanner.broker import vivek_bot, vivek_run                   # noqa: E402
-from scanner.journal_common import atomic_write                   # noqa: E402
 
 # Fields the resize is allowed to write. Anything not in here is frozen, and
 # `frozen_fingerprint` below is what proves it stayed frozen. `review` is
@@ -547,16 +546,6 @@ def resize_market(market: str, target: float, equity: float, stamp: str,
     return book, changes
 
 
-def summarise(book: dict, day: str) -> dict:
-    """The market book's summary block -- the engine's own writer, not a copy.
-
-    main() no longer calls this: `restamp` below rewrites summary AND guard
-    through vivek_run._restamp, which builds the summary with this same
-    function. Kept so the shape stays pinned in one obvious place.
-    """
-    return vivek_run._summary_of(book, day)
-
-
 def restamp(book: dict, market: str) -> tuple[str, bool]:
     """Rewrite `summary` + `guard` through vivek_run._restamp.
 
@@ -905,8 +894,7 @@ def main(argv: list[str] | None = None) -> int:
             book = res["book"]
             day, guard_ok = restamp(book, market)
             book["updated_at"] = stamp
-            atomic_write(vivek_run._market_book_file(market),
-                         json.dumps(book, indent=2))
+            output.write_json(vivek_run._market_book_file(market), book, indent=2)
             what = (f"summary + guard restamped for {day}" if guard_ok else
                     f"summary restamped for {day}; guard NOT restamped - see "
                     "warning above, the stored guard still carries the old "

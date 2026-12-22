@@ -248,12 +248,6 @@ def test_it_refuses_to_return_a_book_where_a_frozen_field_moved(book_dir, monkey
         rz.resize_market("asx", 5_000.0, 150_000.0, STAMP)
 
 
-def test_the_summary_block_keeps_the_three_keys_the_engine_writes():
-    book = {"open": [_pos(unreal_usd=12.5), _pos(unreal_usd=-2.5)]}
-    assert rz.summarise(book, "2026-07-28") == {
-        "open": 2, "unreal_usd": 10.0, "updated_day": "2026-07-28"}
-
-
 # ── the CLI ───────────────────────────────────────────────────────────────────
 
 def test_a_dry_run_writes_nothing(book_dir, capsys):
@@ -803,11 +797,21 @@ def test_a_second_apply_writes_no_file_and_leaves_the_review_pair_alone(
     # Bytes alone cannot prove it: the derived pair is stamped to the SECOND,
     # so a rebuild inside the same second is byte-identical. Count the writers.
     writes = []
-    monkeypatch.setattr(rz, "atomic_write", lambda *a, **k: writes.append(a[0]))
+    monkeypatch.setattr(rz.output, "write_json", lambda *a, **k: writes.append(a[0]))
     monkeypatch.setattr(vivek_run, "_write_combined", lambda: writes.append("combined"))
     assert rz.main(args) == 0
     assert writes == []
     assert [f.read_bytes() for f in files] == snap
+
+
+def test_apply_writes_a_non_finite_number_as_null_like_the_engine(isolated):
+    """Every other book write goes through scanner.output. A bare NaN is not
+    JSON: a browser refuses the whole file over one."""
+    path = _write_book(isolated, "asx", {"open": [_pos(mfe=float("nan"))], "closed": []})
+    assert rz.main(ARGS + ["--apply"]) == 0
+    row, = json.loads(path.read_text(encoding="utf-8"),
+                      parse_constant=lambda c: pytest.fail(f"bare {c} in the book"))["open"]
+    assert row["notional"] == 5_000.0 and row["mfe"] is None
 
 
 # ── the live book, as a property (holds before AND after the apply) ──────────

@@ -250,14 +250,16 @@ def _imports(path: pathlib.Path) -> set:
 
 def test_the_gate_and_everything_it_imports_is_stdlib_only():
     """The gate runs on the runner's own python3 BEFORE setup-python and pip,
-    so it -- and the two constants modules it reads -- may import nothing
+    so it -- and the constants and clock modules it reads -- may import nothing
     outside the standard library. pandas arriving in scanner/config.py would
     turn every no-op wake-up into an ImportError."""
     allowed_first_party = {"scanner", "scanner.config", "scanner.momentum",
-                           "scanner.momentum.config", ".config"}
+                           "scanner.momentum.config", ".config",
+                           "scripts", "scripts._marketclock"}
     files = [SCRIPT, ROOT / "scanner" / "__init__.py", ROOT / "scanner" / "config.py",
              ROOT / "scanner" / "momentum" / "__init__.py",
-             ROOT / "scanner" / "momentum" / "config.py"]
+             ROOT / "scanner" / "momentum" / "config.py",
+             ROOT / "scripts" / "__init__.py", ROOT / "scripts" / "_marketclock.py"]
     for path in files:
         for name in _imports(path):
             top = name.split(".")[0]

@@ -88,16 +88,9 @@ def test_at_local_is_todays_wall_clock_in_the_zone():
     assert t.isoformat() == "2026-10-14T16:40:00+11:00"
 
 
-def test_latest_session_is_the_closed_one():
-    s = config.VIVEK_JOURNAL_SESSION["asx"]
-    opened, close = clock.latest_session(_u("2026-10-14T03:00:00+00:00"), SYD, s)   # Wed 14:00
-    assert (opened.isoformat(), close.isoformat()) == (
-        "2026-10-13T10:00:00+11:00", "2026-10-13T16:00:00+11:00")
-
-
 def test_it_matches_the_copies_it_replaced():
-    """morning_plays.latest_close and scan_gate.close_of now delegate here;
-    ignition_due.last_close (not yet moved) must still agree with it."""
+    """morning_plays.latest_close, scan_gate.close_of, ignition_due.last_close and
+    momentum_due.due_point all delegate here."""
     from scripts import ignition_due, morning_plays as mp
     t = _u("2026-10-11T09:00:00+00:00")
     for gate in config.MORNING_PLAYS_SLOT_GATE.values():

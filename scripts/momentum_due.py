@@ -33,7 +33,8 @@ gaps.
 
 STDLIB ONLY, and pinned: it runs on the runner's system python3 BEFORE
 `pip install`, so a no-op wake-up costs a checkout and a second, not a
-dependency install. It imports two pure-constants modules and nothing else.
+dependency install. It imports two pure-constants modules and the stdlib-only
+scripts/_marketclock.py, nothing else.
 
 Deleted with the lens: `git rm scripts/momentum_due.py
 tests/test_momentum_due.py` alongside `scanner/momentum`.
@@ -61,6 +62,7 @@ if str(ROOT) not in sys.path:
 
 from scanner import config as scfg  # noqa: E402
 from scanner.momentum import config as mcfg  # noqa: E402
+from scripts import _marketclock as clock  # noqa: E402  (REFINE200 #128)
 
 WEEKDAYS = frozenset(range(5))   # Mon..Fri; exchange holidays are not modelled
 UTC = dt.timezone.utc
@@ -82,17 +84,7 @@ def due_point(market: str, now: dt.datetime) -> dt.datetime:
         h, m = mcfg.CRYPTO_DUE_UTC
         p = dt.datetime.combine(now.astimezone(UTC).date(), dt.time(h, m), tzinfo=UTC)
         return p if p <= now else p - dt.timedelta(days=1)
-    tz = _tz(market)
-    _zone, final_h, final_m = mcfg.BAR_FINAL[market]
-    today = now.astimezone(tz).date()
-    for back in range(8):
-        day = today - dt.timedelta(days=back)
-        if day.weekday() not in WEEKDAYS:
-            continue
-        p = dt.datetime.combine(day, dt.time(final_h, final_m), tzinfo=tz)
-        if p <= now:
-            return p
-    raise AssertionError("no weekday in the last eight days")  # unreachable
+    return clock.latest_weekday_at(now, *mcfg.BAR_FINAL[market])
 
 
 def next_open(market: str, after: dt.datetime) -> Optional[dt.datetime]:

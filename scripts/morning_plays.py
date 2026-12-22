@@ -1,25 +1,26 @@
 """Daily Discord digest of HIGH-CONVICTION VIVEK 5.0 plays (2026-09-08).
 
-Two market-specific send slots, each ~30 min after its market's close (owner,
-2026-09-09): ASX at 16:30 Melbourne, NASDAQ + Crypto at 06:30 Melbourne. ASX
-lands in the afternoon, the US markets the next morning.
+Two market-specific send slots (owner, 2026-09-09): ASX in the afternoon, NASDAQ
++ Crypto the next Melbourne morning. The times in config.MORNING_PLAYS_SLOTS
+(16:30 and 06:30 Melbourne) are a FLOOR, not the send time: a slot goes out once
+its market's closing scan is in (config.MORNING_PLAYS_SLOT_GATE).
 
-DELAY-PROOF SCHEDULING (rebuilt 2026-09-10). morning_plays.yml maps each cron to
-a slot NAME and passes --slot; the run sends that slot when Melbourne is AT OR
-PAST its target time today AND it has not already gone out today (a per-day
-marker in the sent-list). GitHub batched free-tier crons 2-5 HOURS late on
-2026-09-09 and the old hour-EQUALITY gate no-op'd every delayed run -- a whole
-day missed. "at or past" tolerates any delay; the marker stops the slot's other
-DST superset cron (or any repeat run) from double-sending. Net: each slot
-delivers exactly once per day, on the first run at/after its target, however
-late. Slots live in config.MORNING_PLAYS_SLOTS.
+DELAY-PROOF SCHEDULING (rebuilt 2026-09-10). cron-job.org asks for each slot
+every 30 minutes through /api/morning_plays, and morning_plays.yml's own crons
+are the backup. Every run names its slot with --slot and sends it when Melbourne
+is AT OR PAST the floor, the closing scan is in AND it has not already gone out
+today (a per-day marker in the sent-list). GitHub batched free-tier crons 2-5
+HOURS late on 2026-09-09 and the old hour-EQUALITY gate no-op'd every delayed
+run -- a whole day missed. "at or past" tolerates any delay; the marker stops
+every later run that day from double-sending. Net: each slot delivers exactly
+once per day, however late.
 
 Collect the qualifying LONG setups for the live slot and post them to a Discord
 channel as a CLEAN text list. READ-ONLY to the repo: it reads the COMMITTED
 scan JSON (public/data/<market>_vivek.json) and posts -- it never scans, never
 touches Yahoo, never commits. Its only state is a small actions/cache file (the
 sent-list, below), the same cross-run pattern as the watchdog state. The shape
-is reco_note.py / evidence_brief.py.
+is evidence_brief.py's.
 
 WHAT QUALIFIES (owner spec): LONG only, never a SHORT; never a fund/REIT/LIC/
 preferred (`is_product`); and either
@@ -33,14 +34,16 @@ DE-DUP (owner ask, 2026-09-09): a ticker already SENT within the last
 MORNING_PLAYS_DEDUP_DAYS days is skipped, so the reader (who charts each name)
 is never handed the same ticker twice inside the window. Only tickers that were
 ACTUALLY DELIVERED are recorded -- a failed post, a dry run or a missing webhook
-records nothing, and a name cut by the per-market row cap (the "+N more" line)
-is not recorded either, so no name is ever silently buried. The record is counted from
-when a name was SENT, not from when it went high-conviction, so a still-valid
-setup reappears once the window passes.
+records nothing -- and every new name is listed, however many there are, so no
+name is ever silently buried. The record is counted from when a name was SENT,
+not from when it went high-conviction, so a still-valid setup reappears once the
+window passes.
 
 Each market renders as a bold `MARKET PLAYS` header, then each label ONCE as a
 sub-heading ("A+ High conviction" / "High conviction" / "A+") with its symbols one
-per line -- no per-row arrows (owner, 2026-09-17).
+per line -- no per-row arrows (owner, 2026-09-17). Scans still run on a day the
+exchange is shut, so the digest still goes out: a line under its header names the
+day and the session the prices are from (shut_note).
 
 THE CHANNEL. Discord as an ALERT channel was removed 2026-08-27; this is the
 "something new" the owner foreshadowed, on its OWN secret
@@ -71,7 +74,7 @@ if str(ROOT) not in sys.path:                # runnable as `python scripts/morni
     sys.path.insert(0, str(ROOT))
 
 from scanner import config, conviction       # noqa: E402
-from scanner.time_stop import time_stop_due  # noqa: E402  (stdlib-only, 3 Nov)
+from scanner.time_stop import no_session, time_stop_due  # noqa: E402  (stdlib-only, 3 Nov)
 from scripts import _marketclock as clock     # noqa: E402  (REFINE200 #128)
 
 DATA_DIR = ROOT / "public" / "data"
@@ -132,16 +135,19 @@ def load_market(market: str, data_dir: pathlib.Path = DATA_DIR) -> dict:
         return {}
 
 
-def _scan_age_hours(generated_at: str | None, now_utc: dt.datetime) -> float | None:
-    if not generated_at:
-        return None
+def _stamp(generated_at: str | None) -> dt.datetime | None:
+    """A scan's `generated_at` as an instant (one without a zone is UTC), or
+    None when it is missing or unreadable."""
     try:
         t = dt.datetime.fromisoformat(generated_at)
-        if t.tzinfo is None:
-            t = t.replace(tzinfo=dt.timezone.utc)
-        return (now_utc - t.astimezone(dt.timezone.utc)).total_seconds() / 3600.0
-    except Exception:
+    except (TypeError, ValueError):
         return None
+    return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
+
+def _scan_age_hours(generated_at: str | None, now_utc: dt.datetime) -> float | None:
+    t = _stamp(generated_at)
+    return None if t is None else (now_utc - t).total_seconds() / 3600.0
 
 
 def select(rows: list[dict]) -> list[dict]:
@@ -238,20 +244,21 @@ HEADER_TEXT = {
 }
 
 
-def _market_block(market: str, picks: list[dict], cap: int,
-                  age: float | None, stale_h: float) -> list[str]:
+def _market_block(market: str, picks: list[dict], age: float | None,
+                  stale_h: float, already_sent: int = 0) -> list[str]:
     """One market, GROUPED BY LABEL (owner, 2026-09-17): a bold `MARKET PLAYS`
     header, then a sub-heading per (label, cell-count) carrying the 🎯 marks,
     with its symbols CLEAN one per line beneath -- so the ticker list copies as
     pure letters (owner 2026-09-21). Strongest label group first (LABEL_ORDER),
-    fewer marks first inside a label."""
+    fewer marks first inside a label. An empty list says whether the market had
+    no play or `already_sent` ones that the de-dup held back."""
     lines = [f"**{market.upper()} PLAYS**"]
     if not picks:
-        lines.append("(none today)")
-        return lines
-    shown = picks[:cap]
+        lines.append(f"(nothing new: {already_sent} already shared in the last "
+                     f"{config.MORNING_PLAYS_DEDUP_DAYS} days)" if already_sent
+                     else "(none today)")
     for label in LABEL_ORDER:
-        group = [r for r in shown if play_label(r) == label]
+        group = [r for r in picks if play_label(r) == label]
         if not group:
             continue
         head = HEADER_TEXT.get(label, label)
@@ -268,26 +275,9 @@ def _market_block(market: str, picks: list[dict], cap: int,
             lines.append("")
     if lines[-1] == "":
         lines.pop()
-    if len(picks) > cap:
-        lines.append(f"...+{len(picks) - cap} more (see the app)")
     if age is not None and stale_h and age > stale_h:
         lines.append(f"_(scan {age:.0f}h old)_")
     return lines
-
-
-def row_cap() -> int:
-    """The per-market row cap (config.MORNING_PLAYS_MAX_ROWS). One reader for
-    both the renderer and the sent-list, so a name past the cap -- shown only
-    as "+N more" -- is never recorded as delivered."""
-    return int(getattr(config, "MORNING_PLAYS_MAX_ROWS", 20) or 20)
-
-
-def shown_rows(picks_by_market: dict[str, list[dict]]) -> dict[str, list[dict]]:
-    """The rows the digest actually LISTS per market: the first row_cap() of
-    each (the order select() gave them, which is the order _market_block
-    renders them in)."""
-    cap = row_cap()
-    return {m: list(v[:cap]) for m, v in picks_by_market.items()}
 
 
 def next_time_stop(data_dir: pathlib.Path, max_hold: int,
@@ -330,33 +320,56 @@ def bot_capacity_line(data_dir: pathlib.Path, today: dt.date | None = None) -> s
             f"until a position closes{when}._")
 
 
+def shut_note(market: str, generated_at: str | None) -> str | None:
+    """One line when the newest session behind this scan is a day the exchange
+    was shut (config.MARKET_HOLIDAYS): the scan ran and stamped that day all the
+    same, on the prices of the session before. Read off the scan's own stamp, so
+    a list from the first day back never carries it. None after an ordinary
+    session and for a 24/7 market."""
+    session, stamp = config.VIVEK_JOURNAL_SESSION.get(market), _stamp(generated_at)
+    if not session or stamp is None:
+        return None
+    day = clock.latest_weekday_at(stamp, config.MARKETS[market].timezone, *session[:2]).date()
+    shut = config.MARKET_HOLIDAYS.get(market, {})
+    if day.isoformat() not in shut:
+        return None
+    name = shut[day.isoformat()].split(" (")[0]            # "Boxing Day (observed; ...)"
+    last = day
+    while no_session(market, last):                        # the bot's own test of a shut day
+        last -= dt.timedelta(days=1)
+    return (f"_{market.upper()} was shut {day:%a} {day.day} {day:%b} ({name}): "
+            f"prices are from {last:%a} {last.day} {last:%b}._")
+
+
 def build_messages(picks_by_market: dict[str, list[dict]],
                    ages: dict[str, float | None],
-                   when_label: str, had_qualifying: bool = False,
-                   bot_line: str | None = None) -> list[str]:
+                   when_label: str, already_sent: dict[str, int] | None = None,
+                   bot_line: str | None = None,
+                   notes: tuple[str, ...] = ()) -> list[str]:
     """One or more Discord `content` strings (chunked to CONTENT_LIMIT).
 
-    `had_qualifying` distinguishes an empty list because there were no plays at
-    all from one because every current play was already sent inside the window.
-    `bot_line` (bot_capacity_line) goes under the header when there are plays.
+    `already_sent` is how many of each market's plays the de-dup held back: it
+    tells an empty list with no plays at all from one with nothing new.
+    `bot_line` (bot_capacity_line) goes under the header when there are plays;
+    `notes` (shut_note) go under it every time.
     """
-    header = f"\U0001f3af **VIVEK 5.0 plays — {when_label}**"
+    already_sent = already_sent or {}
+    header = "\n".join([f"\U0001f3af **VIVEK 5.0 plays — {when_label}**", *notes])
     markets_label = " + ".join(m.upper() for m in picks_by_market) or "the market"
     if not sum(len(v) for v in picks_by_market.values()):
-        if had_qualifying:
-            days = int(getattr(config, "MORNING_PLAYS_DEDUP_DAYS", 0) or 0)
+        if any(already_sent.values()):
             return [header + f"\nNo new plays today — every current "
                     f"high-conviction name was already shared in the last "
-                    f"{days} days."]
+                    f"{config.MORNING_PLAYS_DEDUP_DAYS} days."]
         return [header + f"\nNo high-conviction plays across {markets_label} "
                 "today."]
 
-    cap = row_cap()
     stale_h = float(getattr(config, "MORNING_PLAYS_STALE_H", 20.0) or 0)
     lines = [header] + ([bot_line] if bot_line else [])
     for market, picks in picks_by_market.items():
         lines.append("")
-        lines.extend(_market_block(market, picks, cap, ages.get(market), stale_h))
+        lines.extend(_market_block(market, picks, ages.get(market), stale_h,
+                                   already_sent.get(market, 0)))
     url = str(getattr(config, "MORNING_PLAYS_APP_URL", "") or "").strip()
     if url:
         lines += ["", url]
@@ -438,7 +451,8 @@ def latest_close(gate: dict, now_utc: dt.datetime) -> dt.datetime:
 
     Sunday morning walks back to Friday's close; a Monday before the bell walks
     back to Friday's too. (A holiday Monday reads as a Monday close -- scan.yml
-    still runs and stamps a Monday generated_at, so the gate passes; harmless.)
+    still runs and stamps a Monday generated_at, so the gate passes and the
+    digest goes out with shut_note's line.)
     Before today's close this is the PREVIOUS session's close, so it only means
     "the close this slot owes" once that session is over -- scan_is_post_close
     refuses first while the owed session is still running (session_in_progress).
@@ -495,11 +509,8 @@ def scan_is_post_close(slot_name: str, generated_at: str | None,
                        f"{gate['tz']}, close gate {_close_on(local, gate):%H:%M})")
     if not generated_at:
         return False, f"no generated_at on the {gate['market']} scan"
-    try:
-        t = dt.datetime.fromisoformat(generated_at)
-        if t.tzinfo is None:
-            t = t.replace(tzinfo=dt.timezone.utc)
-    except Exception:
+    t = _stamp(generated_at)
+    if t is None:
         return False, f"unreadable generated_at {generated_at!r}"
     tz = ZoneInfo(gate["tz"])
     close = latest_close(gate, now_utc)
@@ -511,14 +522,19 @@ def scan_is_post_close(slot_name: str, generated_at: str | None,
                    f"{close:%a %H:%M} close ({gate['tz']})")
 
 
-def gather(markets, data_dir: pathlib.Path, now_utc: dt.datetime) -> tuple[dict, dict]:
+def gather(markets, data_dir: pathlib.Path,
+           now_utc: dt.datetime) -> tuple[dict, dict, tuple[str, ...]]:
+    """(qualifying rows, scan age in hours) per market, and the shut-day lines."""
     picks_by_market: dict[str, list[dict]] = {}
     ages: dict[str, float | None] = {}
+    notes: list[str | None] = []
     for market in markets:
         payload = load_market(market, data_dir)
+        generated_at = payload.get("generated_at")
         picks_by_market[market] = select(payload.get("results", []))
-        ages[market] = _scan_age_hours(payload.get("generated_at"), now_utc)
-    return picks_by_market, ages
+        ages[market] = _scan_age_hours(generated_at, now_utc)
+        notes.append(shut_note(market, generated_at))
+    return picks_by_market, ages, tuple(n for n in notes if n)
 
 
 def deliver(messages: list[str], dry_run: bool) -> tuple[int, bool]:
@@ -623,7 +639,7 @@ def main(argv=None, now=None) -> int:
     # Portable day number: the glibc no-pad flag ("%" "-d") is rejected by
     # Windows' strftime, and the owner runs this locally on Windows.
     when_label = f"{now_local:%a} {now_local.day} {now_local:%b}, {now_local:%H:%M} Melbourne"
-    picks_by_market, ages = gather(markets, pathlib.Path(args.data_dir), now_utc)
+    picks_by_market, ages, notes = gather(markets, pathlib.Path(args.data_dir), now_utc)
 
     # 7-day ticker dedup applies whenever we keep state (never under --force).
     sent = state["sent"] if use_state else {}
@@ -631,20 +647,19 @@ def main(argv=None, now=None) -> int:
 
     total_qual = sum(len(v) for v in picks_by_market.values())
     total_new = sum(len(v) for v in new_by_market.values())
-    messages = build_messages(new_by_market, ages, when_label,
-                              had_qualifying=bool(total_qual),
-                              bot_line=bot_capacity_line(pathlib.Path(args.data_dir), today))
+    already_sent = {m: len(v) - len(new_by_market[m]) for m, v in picks_by_market.items()}
+    messages = build_messages(new_by_market, ages, when_label, already_sent,
+                              bot_line=bot_capacity_line(pathlib.Path(args.data_dir), today),
+                              notes=notes)
     per = ", ".join(f"{m} {len(v)}" for m, v in new_by_market.items())
     print(f"morning_plays: {slot_name or '+'.join(markets)} slot: {total_new} new of "
           f"{total_qual} qualifying long plays ({per}); {len(messages)} message(s)")
 
     rc, delivered = deliver(messages, args.dry_run)
     if delivered and use_state:
-        # Record ONLY what actually went out -- the rows the digest LISTED, not
-        # the overflow behind "+N more", which stays eligible for the next one.
-        # Mark the slot done so its other DST cron (and any repeat run today)
+        # Record what went out and mark the slot done, so any repeat run today
         # stays silent. A failed send records nothing, so it retries next run.
-        record_sent(sent, shown_rows(new_by_market), today, window)
+        record_sent(sent, new_by_market, today, window)
         if slot_name:
             state["slots"][slot_name] = today.isoformat()
         state["sent"] = sent

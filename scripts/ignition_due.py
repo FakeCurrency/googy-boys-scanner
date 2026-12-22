@@ -45,20 +45,14 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from scanner import config  # noqa: E402  (stdlib-only module)
+from scripts import _marketclock as clock  # noqa: E402  (stdlib-only, REFINE200 #128)
 
 
 def last_close(market: str, now_utc: dt.datetime) -> dt.datetime:
     """The most recent weekday bar-final instant at or before `now_utc`, as
     UTC. KeyError for a market with no entry."""
-    tz_name, hour, minute = config.IGNITION_BAR_FINAL[market]
-    tz = ZoneInfo(tz_name)
-    local = now_utc.astimezone(tz)
-    day = local.date()
-    while True:
-        close = dt.datetime(day.year, day.month, day.day, hour, minute, tzinfo=tz)
-        if day.weekday() < 5 and close <= local:
-            return close.astimezone(dt.timezone.utc)
-        day -= dt.timedelta(days=1)
+    close = clock.latest_weekday_at(now_utc, *config.IGNITION_BAR_FINAL[market])
+    return close.astimezone(dt.timezone.utc)
 
 
 def _tape_behind(market: str, bars, close: dt.datetime):

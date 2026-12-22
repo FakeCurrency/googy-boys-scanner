@@ -12,7 +12,6 @@ Files backed up (2026-07-21 — trimmed to the LIVE state set; the scalp-era
 public/data files were retired and deleted, see git history):
   journal/vivek_bot_book*.json  (canonical per-market books = THE track record)
   journal/journal.json + journal/scalp_journal.json  (frozen legacy history)
-  journal/*.log  (last 50k lines each)
   public/data/vivek_bot_book.json
   scanner/config.py  (REFERENCE ONLY: the rules in force that night; restore
                       never writes it back -- see RESTORE_NEVER)
@@ -34,8 +33,7 @@ Restore:
   first and refuses an incomplete one unless --allow-incomplete. It NEVER
   writes code or config back (RESTORE_NEVER): restoring a month-old
   scanner/config.py would roll back every rule change since (SIZING 2 among
-  them) and could drop constants newer modules import. Does NOT restore *.log
-  files (logs are append-only, no restore needed).
+  them) and could drop constants newer modules import.
 """
 
 import argparse
@@ -90,8 +88,8 @@ BACKUP_FILES = [
     #                                 that the next scan writes one - by
     #                                 re-firing every ping it had already sent.
     #   public/data/phasemap/alert_history.json
-    #                                 the permanent ALERTS-page log, append-only
-    #                                 and 139KB of it. Nothing reconstructs it.
+    #                                 the ALERTS-page log, a rolling 800-row
+    #                                 window. Nothing reconstructs it.
     #   (data/universe_cache/*.json left this list 2026-10-14, REFINE200
     #   #67: the ASX directory fetch it was kept for is alive again -- every
     #   scan re-saves the roster -- so all three re-fetch on the next scan,
@@ -159,20 +157,15 @@ REQUIRED_FILES = [
     "public/data/funnel_history.json",
 ]
 
-LOG_FILES = [
-    "journal/scan.log",
-]
-LOG_TAIL_LINES = 50_000
-
-# Retention (2026-07-20): nightly snapshots are ~100KB each and were unbounded.
+# Retention (2026-07-20): nightly snapshots were unbounded.
 # Keep the newest N; backup() prunes older ones (the workflow stages deletions
 # with `git add -A backups`). 30 dailies ≈ a month of restore points.
 BACKUP_KEEP = 30
 
-# The big ledgers (~5.4 MB together, against ~1.9 MB for the rest of a
-# snapshot) ride only the newest LEDGER_KEEP snapshots (REFINE200 #81). Thirty
-# full copies would add ~160 MB to every checkout of the repo, every CI job's
-# included, for copies that buy little: the ledgers are append-mostly (a
+# The big ledgers (~15 MB together by 2026-12-20, against ~2.7 MB for the rest
+# of a snapshot) ride only the newest LEDGER_KEEP snapshots (REFINE200 #81).
+# Thirty full copies would add ~450 MB to every checkout of the repo, every CI
+# job's included, for copies that buy little: the ledgers are append-mostly (a
 # stamped return is frozen), so the newest good copy carries what the older
 # ones did, and git history holds every committed version besides. A week of
 # copies covers a bad write that lands unnoticed. prune() thins the older
@@ -272,19 +265,6 @@ def backup() -> pathlib.Path:
         shutil.copy2(src, target)
         copied.append(rel)
         print(f"  copy  {rel}")
-
-    # Tail large log files (last N lines only)
-    for rel in LOG_FILES:
-        src = ROOT / rel
-        if not src.exists():
-            continue
-        target = dest / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        lines = src.read_text(encoding="utf-8", errors="replace").splitlines()
-        tail  = "\n".join(lines[-LOG_TAIL_LINES:])
-        target.write_text(tail, encoding="utf-8")
-        print(f"  tail  {rel}  ({min(len(lines), LOG_TAIL_LINES)} lines)")
-        copied.append(rel)
 
     # Write a manifest
     manifest = {

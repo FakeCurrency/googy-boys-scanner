@@ -3,7 +3,7 @@
     python serve.py [port] [directory]
 
 Sends Cache-Control: no-store so edits to JS/CSS show up on reload without a
-hard refresh. For normal use the launchers' `python -m http.server` is fine.
+hard refresh.
 """
 
 import functools

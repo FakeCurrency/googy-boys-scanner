@@ -8,9 +8,9 @@ three things against what main's real history actually looks like:
      integration pushing under its own installation shows up here no matter
      what identity its commits claim.
   2. Every commit the payload lists carries a known author/committer email.
-  3. Nothing is hiding: a truncated payload (GitHub caps `commits` at 20) or
-     a force-push is itself reported, because "could not see everything" must
-     never read as "everything was fine".
+  3. Nothing is hiding: a full `commits` list (GitHub stops at 20 and gives no
+     total) or a force-push is itself reported, because "could not see
+     everything" must never read as "everything was fine".
 
 Exit 0 = all known. Exit 1 = anomaly NAMED in the printed report (the
 workflow surfaces it on the run page and stays green — detection only; nothing is
@@ -45,7 +45,7 @@ import sys
 
 ALLOWED_PUSHERS = {
     "FakeCurrency",            # the owner — also how Claude-session pushes authenticate
-    "github-actions[bot]",     # every scheduled writer (scan, close, backup, backfill)
+    "github-actions[bot]",     # every scheduled writer (scan, close, backup, ...)
 }
 
 ALLOWED_EMAILS = {
@@ -55,6 +55,10 @@ ALLOWED_EMAILS = {
     "vivek@strategicnutrition.com.au",
     "vk91.vivek.kumar@gmail.com",
 }
+
+# The most commits GitHub lists in a push event. The 88- and 40-commit merges of
+# 14 Oct 2026 (PR #72, #73) arrived as 20 and read "every identity known".
+PAYLOAD_COMMIT_CAP = 20
 
 
 def findings_from_event(evt: dict) -> list[str]:
@@ -83,12 +87,11 @@ def findings_from_event(evt: dict) -> list[str]:
             if not email:
                 findings.append(f"MISSING {role} email on {cid} - malformed commit metadata.")
 
-    # GitHub caps the payload's commits list at 20; a bigger push means part
-    # of it was NOT inspected, and that fact is itself worth an alert.
-    size = evt.get("size")
-    if isinstance(size, int) and size > len(commits):
+    # A list at the cap may be cut short: part of the push was perhaps NOT
+    # inspected, and that fact is itself worth an alert.
+    if len(commits) >= PAYLOAD_COMMIT_CAP:
         findings.append(
-            f"PARTIAL VISIBILITY: payload lists {len(commits)} of {size} commits - "
+            f"PARTIAL VISIBILITY: only the {len(commits)} commits GitHub lists were checked - "
             f"inspect the full range {str(evt.get('before') or '')[:9]}..{str(evt.get('after') or '')[:9]} by hand.")
 
     if evt.get("forced"):
@@ -120,9 +123,9 @@ def main(argv=None) -> int:
     print(f"COMMIT SENTINEL: {len(findings)} anomaly(ies) on push by '{pusher}':")
     for f in findings:
         print(f"  - {f}")
-    print("Detection only - nothing was blocked or reverted. If this was you,")
-    print("update the allowlist in scripts/commit_sentinel.py; if not, check the")
-    print("commits above and the repo's integrations/collaborators NOW.")
+    print("Detection only - nothing was blocked or reverted. If this push was not")
+    print("yours, check its commits and the repo's integrations/collaborators NOW.")
+    print("A new identity of your own goes in the allowlist in scripts/commit_sentinel.py.")
     return 1
 
 

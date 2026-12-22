@@ -130,7 +130,7 @@ def test_all_suppressed_reads_differently_from_no_plays():
     # empty picks, but there WERE qualifying names (all sent inside the window)
     msgs = mp.build_messages({"asx": [], "nasdaq": [], "crypto": []},
                              {"asx": 1.0, "nasdaq": 1.0, "crypto": 1.0},
-                             "Mon 1 Jan", had_qualifying=True)
+                             "Mon 1 Jan", {"asx": 3, "nasdaq": 1, "crypto": 0})
     assert len(msgs) == 1
     assert "No new plays" in msgs[0] and "already shared" in msgs[0]
 
@@ -166,17 +166,23 @@ def test_a_market_with_no_plays_still_shows_a_header():
     assert "morning" not in text.lower()
 
 
+def test_a_market_whose_plays_were_all_sent_says_so_not_none():
+    """The de-dup can empty one market (crypto often has a single name) while
+    another still lists plays: "(none today)" said it had no play at all."""
+    msgs = mp.build_messages({"nasdaq": [_row("CRWV")], "crypto": []},
+                             {"nasdaq": 1.0, "crypto": 1.0}, "Mon 1 Jan",
+                             {"nasdaq": 2, "crypto": 1})
+    assert "**CRYPTO PLAYS**\n(nothing new: 1 already shared in the last 7 days)" in msgs[0]
+    assert "(none today)" not in msgs[0]
+
+
 def test_a_long_list_is_chunked_under_the_discord_limit():
     big = {"asx": [_row(f"S{i:03d}", score=i) for i in range(400)], "nasdaq": []}
-    # bypass the per-market cap so the chunker is what does the splitting
-    orig = config.MORNING_PLAYS_MAX_ROWS
-    try:
-        config.MORNING_PLAYS_MAX_ROWS = 400
-        msgs = mp.build_messages(big, {"asx": None, "nasdaq": None}, "Mon 1 Jan")
-    finally:
-        config.MORNING_PLAYS_MAX_ROWS = orig
+    msgs = mp.build_messages(big, {"asx": None, "nasdaq": None}, "Mon 1 Jan")
     assert len(msgs) > 1, "a 400-row list must split into several messages"
     assert all(len(m) <= mp.CONTENT_LIMIT for m in msgs)
+    listed = "\n".join(msgs).splitlines()
+    assert all(f"S{i:03d}" in listed for i in range(400)), "and lose no name on the way"
 
 
 def test_a_stale_scan_is_noted():
@@ -184,6 +190,10 @@ def test_a_stale_scan_is_noted():
     fresh = "\n".join(mp.build_messages(picks, {"asx": 2.0}, "Mon 1 Jan"))
     stale = "\n".join(mp.build_messages(picks, {"asx": 48.0}, "Mon 1 Jan"))
     assert "old" not in fresh and "old" in stale
+    # an empty market says it too: "none today" off a two-day-old scan is no news
+    both = "\n".join(mp.build_messages({**picks, "crypto": []},
+                                       {"asx": 2.0, "crypto": 48.0}, "Mon 1 Jan"))
+    assert "**CRYPTO PLAYS**\n(none today)\n_(scan 48h old)_" in both
 
 
 # ── the de-dup memory ────────────────────────────────────────────────────────
@@ -871,34 +881,17 @@ def test_redeliver_skips_only_the_per_day_marker_and_still_records(tmp_path, mon
 
 # ── REFINE200 folded fixes (2026-10-14) ──────────────────────────────────────
 
-def test_names_cut_by_the_row_cap_are_not_recorded_as_sent(tmp_path, monkeypatch):
-    """The module promises no name is ever silently buried. A name behind the
-    '+N more' line was never LISTED, so it must stay eligible for the next
-    digest instead of sitting out the 7-day window unseen."""
-    _utc_tz(monkeypatch)
-    monkeypatch.setattr(config, "MORNING_PLAYS_MAX_ROWS", 3)
-    monkeypatch.setenv(config.MORNING_PLAYS_WEBHOOK_ENV, "https://discord.test/wh")
-    posts = []
-    monkeypatch.setattr(mp, "post",
-                        lambda url, payload, ua, **k: posts.append(payload["content"]) or 204)
-    d = tmp_path / "public" / "data"
-    d.mkdir(parents=True)
-    rows = [_row(f"S{i}", score=100 - i) for i in range(5)]
-    (d / "asx_vivek.json").write_text(json.dumps({
-        "generated_at": "2026-09-09T16:45:00+10:00", "results": rows}))
-    seen = _seen(tmp_path)
-    assert mp.main(["--slot", "asx", "--data-dir", str(d), "--seen-file", seen],
-                   now=ASX_SLOT) == 0
-    assert "+2 more" in posts[0]
-    sent = mp.load_state(seen)["sent"]
-    assert sorted(sent) == ["asx:S0", "asx:S1", "asx:S2"], sent
-    # and the overflow is the next digest's lead, not a 7-day ghost
-    (d / "asx_vivek.json").write_text(json.dumps({
-        "generated_at": "2026-09-10T16:45:00+10:00", "results": rows}))
-    later = ASX_SLOT + dt.timedelta(days=1)
-    assert mp.main(["--slot", "asx", "--data-dir", str(d), "--seen-file", seen],
-                   now=later) == 0
-    assert "S3" in posts[1] and "S4" in posts[1] and "S0" not in posts[1]
+def test_a_busy_market_lists_and_records_every_name(tmp_path, monkeypatch):
+    """NEXT100 #68: 27 NASDAQ names on 27 Nov 2026 were cut to 20 and "+7 more",
+    though the whole list is a quarter of one Discord message."""
+    names = [f"T{i:02d}X" for i in range(48)]
+    posts = _fake_discord(monkeypatch)
+    assert _run_slot(tmp_path, "us", _utc(2026, 11, 27, 21, 15), "nasdaq",
+                     _at(NEW_YORK, 2026, 11, 27, 16, 13), names) == 0
+    assert len(posts) == 1 and "more" not in posts[0]
+    assert set(names) <= set(posts[0].splitlines())
+    sent = mp.load_state(_seen(tmp_path))["sent"]
+    assert {f"nasdaq:{n}" for n in names} <= set(sent), "every listed name is on the 7-day clock"
 
 
 def test_the_header_date_uses_no_platform_specific_strftime_flag(tmp_path, monkeypatch):
@@ -927,3 +920,118 @@ def test_the_docstring_describes_the_rule_the_code_imports():
     doc = mp.__doc__
     assert "conviction.HC_CELLS" in doc and "four-cell" in doc
     assert ">= 2 structural" not in doc, "the structure branch was dropped 2026-09-20"
+
+
+# ── a day the exchange was shut (2026-12-22) ────────────────────────────────
+# Scans run on every weekday, shut or not, so the post-close gate passes and the
+# digest goes out on the session before's prices. The Thanksgiving digest (Fri
+# 27 Nov 2026) did, and said nothing of it.
+
+CLOSING_SCAN = {"asx": (SYDNEY, 16, 44), "nasdaq": (NEW_YORK, 16, 13)}
+LADDER = {"asx": ("asx", (6, 15)), "us": ("nasdaq", (20, 15))}   # first cron-job.org rung, UTC
+
+
+def _notes(text):
+    return [ln for ln in text.splitlines() if " was shut " in ln]
+
+
+def _digests(tmp_path, monkeypatch, slot, first, last):
+    """{Melbourne send time: shut-day lines} for `slot` over the UTC days
+    first..last: every rung of its Mon-Fri ladder goes through main(), each on
+    the newest closing scan of its market landed by then."""
+    market, (hour, minute) = LADDER[slot]
+    tz, close_h, close_m = CLOSING_SCAN[market]
+    posts, out = _fake_discord(monkeypatch), {}
+    for n in range((last - first).days + 1):
+        day = first + dt.timedelta(days=n)
+        for rung in range(10 if slot == "asx" else 8) if day.weekday() < 5 else ():
+            now = _utc(day.year, day.month, day.day, hour, minute) + dt.timedelta(minutes=30 * rung)
+            scan = mp.clock.latest_weekday_at(now, str(tz), close_h, close_m)
+            assert _run_slot(tmp_path, slot, now, market, scan, [f"N{scan:%m%d}"]) == 0
+            if posts:
+                assert f"N{scan:%m%d}" in posts[0], "a fresh name each day, so this is a list"
+                out[f"{now.astimezone(MELBOURNE):%a %d %b %H:%M}"] = _notes(posts.pop())
+    return out
+
+
+def test_every_digest_over_christmas_and_new_year_says_when_its_market_was_shut(
+        tmp_path, monkeypatch):
+    """24 Dec to 4 Jan, both slots, in each market's own calendar. 24 and 31 Dec
+    are short sessions, not shut days."""
+    asx = _digests(tmp_path, monkeypatch, "asx", dt.date(2026, 12, 24), dt.date(2027, 1, 4))
+    assert asx == {
+        "Thu 24 Dec 17:15": [],
+        "Fri 25 Dec 17:15": ["_ASX was shut Fri 25 Dec (Christmas Day): prices are from Thu 24 Dec._"],
+        "Mon 28 Dec 17:15": ["_ASX was shut Mon 28 Dec (Boxing Day): prices are from Thu 24 Dec._"],
+        "Tue 29 Dec 17:15": [], "Wed 30 Dec 17:15": [], "Thu 31 Dec 17:15": [],
+        "Fri 01 Jan 17:15": ["_ASX was shut Fri 1 Jan (New Year's Day): prices are from Thu 31 Dec._"],
+        "Mon 04 Jan 17:15": [],
+    }
+    us = _digests(tmp_path, monkeypatch, "us", dt.date(2026, 12, 23), dt.date(2027, 1, 4))
+    assert us == {
+        "Thu 24 Dec 08:15": [], "Fri 25 Dec 08:15": [],
+        "Sat 26 Dec 08:15": ["_NASDAQ was shut Fri 25 Dec (Christmas Day): prices are from Thu 24 Dec._"],
+        "Tue 29 Dec 08:15": [], "Wed 30 Dec 08:15": [], "Thu 31 Dec 08:15": [],
+        "Fri 01 Jan 08:15": [],
+        "Sat 02 Jan 08:15": ["_NASDAQ was shut Fri 1 Jan (New Year's Day): prices are from Thu 31 Dec._"],
+        "Tue 05 Jan 08:15": [],
+    }
+
+
+def test_thanksgiving_is_named_and_an_ordinary_weekend_is_not(tmp_path, monkeypatch):
+    assert _digests(tmp_path, monkeypatch, "us", dt.date(2026, 11, 25), dt.date(2026, 11, 30)) == {
+        "Thu 26 Nov 08:15": [],
+        "Fri 27 Nov 08:15": ["_NASDAQ was shut Thu 26 Nov (Thanksgiving Day): prices are from Wed 25 Nov._"],
+        "Sat 28 Nov 08:15": [],                                 # a short session
+        "Tue 01 Dec 08:15": [],
+    }
+    week = dt.date(2026, 12, 11), dt.date(2026, 12, 14)          # Friday to Monday
+    assert _digests(tmp_path, monkeypatch, "asx", *week) == {"Fri 11 Dec 17:15": [], "Mon 14 Dec 17:15": []}
+    assert _digests(tmp_path, monkeypatch, "us", *week) == {"Sat 12 Dec 08:15": [], "Tue 15 Dec 08:15": []}
+
+
+def test_the_shut_line_is_there_when_there_is_nothing_to_list(tmp_path, monkeypatch):
+    """Christmas Day's likeliest message: every name went out the day before."""
+    posts = _fake_discord(monkeypatch)
+    for day, names in ((24, ["XMAS"]), (25, ["XMAS"]), (28, [])):
+        assert _run_slot(tmp_path, "asx", _utc(2026, 12, day, 6, 15), "asx",
+                         _at(SYDNEY, 2026, 12, day, 16, 44), names) == 0
+    assert "XMAS" in posts[0] and not _notes(posts[0])
+    header, note, line = posts[1].splitlines()
+    assert header.endswith("Fri 25 Dec, 17:15 Melbourne**") and line.startswith("No new plays today")
+    assert note == "_ASX was shut Fri 25 Dec (Christmas Day): prices are from Thu 24 Dec._"
+    header, note, line = posts[2].splitlines()
+    assert note.startswith("_ASX was shut Mon 28 Dec") and line.startswith("No high-conviction plays")
+
+
+def test_the_shut_line_follows_the_scan_not_the_clock(tmp_path):
+    """A forced send mid-session on the first day back lists that day's prices;
+    one over the weekend still lists the prices from before the shut Friday."""
+    assert mp.shut_note("asx", _at(SYDNEY, 2026, 12, 29, 10, 50).isoformat()) is None
+    assert mp.shut_note("asx", _at(SYDNEY, 2026, 12, 29, 9, 40).isoformat()).startswith(
+        "_ASX was shut Mon 28 Dec (Boxing Day)")                  # before the first bell
+    assert mp.shut_note("nasdaq", "2026-12-26T06:00:00+00:00").startswith(
+        "_NASDAQ was shut Fri 25 Dec")
+    assert mp.shut_note("asx", "2026-12-28T23:30:00") is None     # no zone = UTC: Tuesday 10:30
+    assert mp.shut_note("crypto", "2026-12-25T12:00:00+00:00") is None
+    assert mp.shut_note("asx", None) is None and mp.shut_note("asx", "soon") is None
+    # Tuesday lunchtime, and the newest scan is still Boxing Day's
+    (tmp_path / "asx_vivek.json").write_text(json.dumps({
+        "generated_at": _at(SYDNEY, 2026, 12, 28, 16, 44).isoformat(), "results": []}))
+    (note,) = mp.gather(("asx",), tmp_path, _at(SYDNEY, 2026, 12, 29, 12, 0))[2]
+    assert note.startswith("_ASX was shut Mon 28 Dec")
+
+
+def test_every_listed_closure_is_named_in_plain_words():
+    """The table's own remarks ("observed; ...") stay out of the message, and the
+    prices are always from the last day the market traded."""
+    for market, shut in config.MARKET_HOLIDAYS.items():
+        tz, hour, minute = CLOSING_SCAN[market]
+        for iso, name in shut.items():
+            day = dt.date.fromisoformat(iso)
+            note = mp.shut_note(market, _at(tz, day.year, day.month, day.day, hour, minute).isoformat())
+            last = next(d for d in (day - dt.timedelta(days=n) for n in range(1, 8))
+                        if d.weekday() < 5 and d.isoformat() not in shut)
+            assert note == (f"_{market.upper()} was shut {day:%a} {day.day} {day:%b} "
+                            f"({name.split(' (')[0]}): prices are from {last:%a} {last.day} {last:%b}._")
+            assert "observed" not in note

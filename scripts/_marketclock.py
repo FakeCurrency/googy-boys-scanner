@@ -8,7 +8,8 @@ scanner.config; nothing here reads config itself.
 "The most recent weekday close" was written five times across the gate scripts
 (scan_gate, morning_plays, ignition_due, momentum_due, the check-in skill), each
 with its own loop, and the copies had already drifted to different ASX closes.
-These are the one implementation; the remaining copies can move onto them.
+These are the one implementation; only the check-in skill, which runs on its own,
+still carries a copy.
 
 Every instant is computed in the market's OWN calendar (an IANA zone), so a
 DST change on either side of the world cannot move it. Python's aware
@@ -42,12 +43,3 @@ def latest_weekday_at(now: dt.datetime, tz_name: str, hour: int,
     while t.weekday() not in WEEKDAYS:
         t -= dt.timedelta(days=1)
     return t
-
-
-def latest_session(now: dt.datetime, tz_name: str,
-                   session: tuple) -> tuple[dt.datetime, dt.datetime]:
-    """(open, close) of the most recent weekday session that has CLOSED at or
-    before `now`, in `tz_name`. `session` is (open_h, open_m, close_h,
-    close_m), the shape of config.VIVEK_JOURNAL_SESSION."""
-    close = latest_weekday_at(now, tz_name, session[2], session[3])
-    return close.replace(hour=int(session[0]), minute=int(session[1])), close
