@@ -60,8 +60,8 @@ book, funnel history) are cheap in history and only cost push bandwidth.
 ## The plan for `data/history` (#61)
 
 `scanner/history_archive.py` keeps the adjusted daily bars of every ASX name
-that set up (STORAGE ONLY — the one reader is `scripts/decision_pack.py`'s
-stamp check). Each write REBUILDS the file from today's yfinance frame, which
+that set up (STORAGE ONLY — the one reader is `scripts/decision_pack.py`).
+Each write REBUILDS the file from today's yfinance frame, which
 `auto_adjust` has re-based onto the newest dividend/split, and rescales older
 stored bars by the overlap ratio at the join. So a single dividend rewrites every
 price in the file: 46 whole-series rewrites on the measured day, and the file is

@@ -128,6 +128,11 @@ def _baseline(paths, now):
     return max(stamped)[1] if stamped else None
 
 
+def _total(rows, *fields):
+    """The sum of `fields` over book rows; a missing or null value counts 0."""
+    return sum(r.get(f) or 0 for r in rows or [] for f in fields)
+
+
 def _cycle_stats(rows):
     """(R/trade, R/slot-month or None) over closed rows; R/slot-month uses
     each row's own hold_days and is None until a close carries one."""
@@ -171,11 +176,11 @@ def main() -> int:
     for m in ("asx", "nasdaq", "crypto"):
         vk = _load(os.path.join(DATA, f"{m}_vivek.json")) or {}
         ages[m] = _age_h(vk.get("generated_at"))
-    if ages.get("crypto") is None or ages["crypto"] > 3:
-        issues.append(f"crypto scan stale ({ages.get('crypto') and round(ages['crypto'], 1)}h)")
-    for m in ("asx", "nasdaq"):
-        if ages.get(m) is None or ages[m] > 80:   # generous: survives any weekend
-            issues.append(f"{m} scan stale ({ages.get(m) and round(ages[m], 1)}h)")
+    for m, limit in (("crypto", 3), ("asx", 80), ("nasdaq", 80)):   # 80: survives any weekend
+        if ages[m] is None:
+            issues.append(f"{m} scan missing or unreadable")
+        elif ages[m] > limit:
+            issues.append(f"{m} scan stale ({ages[m]:.1f}h)")
     health = ("ISSUE: " + "; ".join(issues)) if issues else (
         "pipeline OK (asx %.1fh / ndq %.1fh / crypto %.1fh)" % (
             ages["asx"], ages["nasdaq"], ages["crypto"]))
@@ -213,9 +218,12 @@ def main() -> int:
     # -- graduation (or zero) ------------------------------------------------
     sg = (_load(os.path.join(DATA, "spec_graduation.json")) or {}).get("markets", {})
     gtot = sum(mk.get("graduated_total") or 0 for mk in sg.values())
+    grads = [g for mk in sg.values() for g in mk.get("graduates") or []]
+    last = max((g.get("graduated") or "" for g in grads), default="")
+    names = ", ".join(sorted(str(g.get("symbol")) for g in grads if g.get("graduated") == last))
     watch = {m: len(mk.get("seen") or {}) for m, mk in sg.items()}
-    lines.append(f"graduation: {gtot} lifetime (zero new is the default read) | "
-                 f"watching {', '.join(f'{m} {n}' for m, n in sorted(watch.items())) or 'none'}")
+    lines.append(f"graduation: {gtot} lifetime" + (f", newest {last}: {names}" if last else "") +
+                 f" | watching {', '.join(f'{m} {n}' for m, n in sorted(watch.items())) or 'none'}")
 
     # -- paper book delta vs the night's backup before this brief's slot -----
     book = _load(os.path.join(ROOT, "journal", "vivek_bot_book.json")) or {}
@@ -228,7 +236,10 @@ def main() -> int:
     rules = _load(os.path.join(DATA, "bot_rules.json")) or {}
     cap = rules.get("max_open_total")
     cap_txt = f"/{cap}" if isinstance(cap, int) and cap > 0 else ""
-    open_r = sum(p.get("unreal_r") or 0 for p in op)
+    # An open row is worth what it has booked (a runner's TP legs, less the
+    # entry cost) plus its open part at the last mark.
+    booked, unreal = _total(op, "realized_r"), _total(op, "unreal_r")
+    head = f"book: {len(op)}{cap_txt} open, {booked + unreal:+.2f}R (booked {booked:+.2f}, open {unreal:+.2f})"
     base = _baseline(glob.glob(os.path.join(ROOT, "backups", "*", "journal", "vivek_bot_book.json")), NOW)
     prev_book = _load(base) if base else None
     if prev_book:
@@ -238,11 +249,15 @@ def main() -> int:
                   if f"{t.get('symbol')}|{t.get('exit_date')}" not in seen]
         closes_txt = ", ".join(f"{t['symbol']} {t.get('realized_r') or 0:+.2f}R" for t in closes) or "none"
         new_stalls = sorted(s for s in _stalled(book) - _stalled(prev_book) if s)
-        prev_r = sum(p.get("unreal_r") or 0 for p in prev_book.get("open") or [])
-        lines.append(f"book: {len(op)}{cap_txt} open, R {open_r:+.2f} ({open_r - prev_r:+.2f} vs {bstamp} backup) | "
+        # The WHOLE book's change: a position closed since counts at the R it
+        # closed at. The open rows alone drop a closed loser (reading as a
+        # gain) and a banked profit (reading as a loss).
+        delta = (booked + unreal + _total(closes, "realized_r")
+                 - _total(prev_book.get("open"), "realized_r", "unreal_r"))
+        lines.append(f"{head} | whole book {delta:+.2f}R vs {bstamp} backup | "
                      f"closes since: {closes_txt} | new stalls: {', '.join(new_stalls) or 'none'}")
     else:
-        lines.append(f"book: {len(op)}{cap_txt} open, R {open_r:+.2f} | no backup baseline for deltas")
+        lines.append(f"{head} | no backup baseline for deltas")
 
     # -- cycle w3-1 clock: closes toward the pre-registered n=30 read --------
     # Counted on rows STAMPED cycle=="w3-1" (written at entry by the runner),

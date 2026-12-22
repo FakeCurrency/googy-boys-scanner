@@ -2118,6 +2118,21 @@
     return out;
   }
 
+  // decision_pack.out_of_reach: what to say of a line whose cycle ended with
+  // too few rows for the read it waits for ("" for any other line).
+  function prOutOfReach(pr, verdict, closed, open) {
+    const tag = prCycle(pr), entry = prMode(pr) === "entry";
+    const due = verdict === "NOT DUE" ? pr : verdict === "HOLD" ? pr.then : null;
+    if (!due || tag === LIVE_CYCLE) return "";
+    const mine = (r) => r && r.cycle === tag;
+    const rows = entry ? prEntries(tag, closed, open).map((e) => e.r)
+      : (closed || []).filter((r) => mine(r) && prIsRules(r)).concat((open || []).filter(mine));
+    const most = prSelect(rows, pr.cohort || "all").length;
+    if (!rows.length || most >= due.min_n) return "";
+    return `at most ${most} of the ${due.min_n} ${entry ? "entries" : "closes"} its next read needs: ${tag} has ended, `
+      + `so the verdict stays ${verdict}`;
+  }
+
   const OFF_BOOK = { replay: "the decision replay", rosters: "the A+ rosters", forward: "Ignition's forward test" };
   const prDate = (iso) => (iso ? new Date(iso + "T00:00:00Z").toLocaleDateString(undefined,
     { day: "numeric", month: "short", timeZone: "UTC" }) : "");
@@ -2146,18 +2161,24 @@
     // line closes; a trip the replay veto holds waits for its final re-read.
     const byEntry = (p) => prMode(p) === "entry";
     const got = (p, v) => (byEntry(p) ? v.entries : v.n);
-    const status = (p, v) => (v.verdict === "NOT DUE" ? `${Math.min(got(p, v), p.min_n)}/${p.min_n}${byEntry(p) ? " in" : ""}`
+    const over = (p, v) => prOutOfReach(p, v.verdict, d.closed, d.open);
+    const status = (p, v) => (over(p, v) ? "cycle ended"
+      : v.verdict === "NOT DUE" ? `${Math.min(got(p, v), p.min_n)}/${p.min_n}${byEntry(p) ? " in" : ""}`
       : v.verdict === "HOLD" && p.then ? `${v.reason ? "re-read" : "2nd read"} ${got(p, v)}/${p.then.min_n}` : "");
     const summary = judged.map(([p, v]) =>
       `<span class="pr-cell">${esc(p.id)} <b class="${vCls[v.verdict]}">${esc(v.verdict)}</b>` +
       `${status(p, v) ? ` <span class="pr-n">${esc(status(p, v))}</span>` : ""}</span>`).join("") +
       (off.length ? `<span class="pr-cell pr-offbook">${esc(off.map((p) => p.id).join(" · "))} off the book</span>` : "");
     const readText = (p, v) => {
+      const ended = over(p, v);
       if (v.verdict === "NOT DUE" && byEntry(p)) {
-        return `${Math.min(v.entries, p.min_n)} of the first ${p.min_n} entries in, ${v.n} at their day-${MAX_HOLD_DAYS + 1} horizon`
-          + ` · read once the first ${p.min_n} all are`;
+        const ents = prEntries(tag, d.closed, d.open);
+        const there = new Set(ents.filter((e) => e.v != null).map((e) => e.r));
+        const first = prSelect(ents.map((e) => e.r), p.cohort).slice(0, p.min_n);
+        return `${first.length} of the first ${p.min_n} entries in, ${first.filter((r) => there.has(r)).length}`
+          + ` at their day-${MAX_HOLD_DAYS + 1} horizon · ${ended || `read once the first ${p.min_n} all are`}`;
       }
-      if (v.verdict === "NOT DUE") return `${v.n} of ${p.min_n} rules closes so far`;
+      if (v.verdict === "NOT DUE") return `${v.n} of ${p.min_n} rules closes so far${ended ? ` · ${ended}` : ""}`;
       if (p.kind === "shadow") {
         return `read ${prDate(v.read_on)} over ${v.read_n} closes: ` + SHADOW_MARKETS.map((m) => {
           const b = v.by_market[m];
@@ -2170,8 +2191,9 @@
       const line = v.second ? p.then.line : p.line;
       s += ` · line ${fmt(line)}${p.versus ? ` and ${p.gap.toFixed(2)}R below ${vsName(p)}` : ""}`;
       if (v.reason) s += ` · ${v.reason}`;
+      if (ended) s += ` · ${ended}`;
+      else if (v.reason && v.verdict === "HOLD") s += ` (${got(p, v)} now)`;
       else if (v.verdict === "HOLD" && p.then) s += ` · second read at ${p.then.min_n} ${unit} (${got(p, v)} now)`;
-      if (v.reason && v.verdict === "HOLD") s += ` (${got(p, v)} now)`;
       return s;
     };
     const judgedItems = judged.map(([p, v]) =>

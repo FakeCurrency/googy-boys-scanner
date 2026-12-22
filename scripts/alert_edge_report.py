@@ -17,9 +17,10 @@ generated, graded or displayed. Not imported by the engine.
 METHOD NOTES (the parts that keep the numbers honest):
   * Returns are SIGNED by the alert's side: long -> +r, short -> -r, so "edge"
     always means "return in the called direction". Raw moves are in the ledger.
-  * The ledger's returns are Yahoo closes (alert_returns.py). The --baseline
-    comparison instead prices BOTH cohorts from the same committed scan
-    snapshots (last <m>_prices.json commit of each session day), because a
+  * The ledger's returns are daily closes (alert_returns.py): Yahoo for
+    stocks, an exchange or Yahoo for crypto (the row's `price_source`). The
+    --baseline comparison instead prices BOTH cohorts from the same committed
+    scan snapshots (last <m>_prices.json commit of each session day), because a
     cohort comparison across two different price sources measures the sources.
   * DEDUP: the same name re-aligns day after day while the setup lasts.
     Counting every re-fire pseudo-replicates one bet; the dedup view keeps
@@ -44,9 +45,6 @@ METHOD NOTES (the parts that keep the numbers honest):
 """
 import argparse
 import collections
-import csv
-import datetime as dt
-import glob
 import json
 import math
 import os
@@ -58,6 +56,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from scanner import config                                          # noqa: E402
+from scripts._edge_common import (                                  # noqa: E402
+    base_day_for, load_sectors, read_shards)
 
 LEDGER = os.path.join(ROOT, "data", "alert_forward_returns.json")
 CRYPTO_PRICES = os.path.join(ROOT, "public", "data", "crypto_prices.json")
@@ -118,28 +118,10 @@ def dedup_first(rows, key=lambda x: (x["market"], x["ticker"], x["side"])):
     return out
 
 
-def _session_market(market):
-    return config.VIVEK_JOURNAL_SESSION.get(market) is not None
-
-
-def _rolled(day, market):
-    """A stock market's Sat/Sun day rolled forward to Monday - the session
-    whose bar was that row's base all along."""
-    if not _session_market(market):
-        return day
-    try:
-        d = dt.date.fromisoformat(str(day)[:10])
-    except ValueError:
-        return day
-    while d.weekday() >= 5:
-        d += dt.timedelta(days=1)
-    return d.isoformat()
-
-
-def crypto_prices():
+def crypto_prices(path=None):
     """{coin: current price} from the crypto scan's slim prices (read only)."""
     try:
-        with open(CRYPTO_PRICES, encoding="utf-8") as fh:
+        with open(path or CRYPTO_PRICES, encoding="utf-8") as fh:
             p = json.load(fh).get("prices") or {}
         return p if isinstance(p, dict) else {}
     except (OSError, ValueError, AttributeError):
@@ -170,7 +152,7 @@ def clean(rows, prices=None):
     groups = collections.defaultdict(list)
     for e in rows:
         groups[(e.get("market"), e.get("ticker"), e.get("side"),
-                _rolled(e.get("base_day"), e.get("market")))].append(e)
+                base_day_for(e.get("base_day"), e.get("market")))].append(e)
     drop = set()
     for (_m, _t, _s, session), g in groups.items():
         days = {e.get("base_day") for e in g}
@@ -222,29 +204,11 @@ def hc_rule_of(e):
     return HC_RULE_FOUR_CELL
 
 
-def load_sectors():
-    sec = {}
-    try:
-        with open(os.path.join(ROOT, "data_universe", "asx_tickers.csv"), encoding="utf-8") as fh:
-            for r in csv.DictReader(fh):
-                sec[("asx", r["symbol"])] = (r.get("sector") or "").strip()
-    except OSError:
-        pass
-    try:
-        sm = json.load(open(os.path.join(ROOT, "data", "sector_map.json"), encoding="utf-8"))
-        for k, v in sm.items():
-            mkt, sym = k.split(":", 1)
-            sec.setdefault((mkt, sym), (v.get("sector") or "").strip())
-    except (OSError, ValueError):
-        pass
-    return sec
-
-
 # ── ledger mode ──────────────────────────────────────────────────────────────
 
 def ledger_report(entries):
     print("=" * 72)
-    print("LEDGER COHORT (Yahoo closes, alert_forward_returns.json)")
+    print("LEDGER COHORT (daily closes, alert_forward_returns.json)")
     print("=" * 72)
     sectors = load_sectors()
     for h in HORIZONS:
@@ -274,22 +238,13 @@ def ledger_report(entries):
             print("    by sector (dedup, buckets >= %d only):" % MIN_N)
             for k, v in sorted(named, key=lambda kv: -len(kv[1])):
                 print(fmt(cohort_stats(v), f"      {k[:22]:22}"))
-        # batch-100 item 11: the enrichment stamps, once present, buy two more
-        # honest cuts — operating companies vs products, and the breadth
-        # regime the alert fired into (stretched vs ordinary tape).
+        # batch-100 item 11: the enrichment stamps buy one more honest cut,
+        # operating companies vs products.
         prod = [signed(e["fwd"][h], e["side"]) for e in first if e.get("is_product") is True]
         real = [signed(e["fwd"][h], e["side"]) for e in first if e.get("is_product") is False]
         if len(prod) + len(real) >= MIN_N:
             print(fmt(cohort_stats(real), "    dedup operating cos    "))
             print(fmt(cohort_stats(prod), "    dedup products         "))
-        with_b = [(e.get("breadth200"), signed(e["fwd"][h], e["side"]))
-                  for e in first if isinstance(e.get("breadth200"), (int, float))]
-        if len(with_b) >= MIN_N * 2:
-            bs = sorted(b for b, _ in with_b)
-            cut = bs[len(bs) // 2]                      # median split, sample-defined
-            print(f"    by breadth on base_day (median split at {cut:.3f}):")
-            print(fmt(cohort_stats([v for b, v in with_b if b < cut]), "      calmer half         "))
-            print(fmt(cohort_stats([v for b, v in with_b if b >= cut]), "      stretched half      "))
         # batch-100 item 12: day-clustered SEs — one observation per base day,
         # the honest control for the serial correlation re-fires create.
         byday = collections.defaultdict(list)
@@ -397,45 +352,46 @@ ROSTERS = os.path.join(ROOT, "data", "edge_rosters.json")
 
 def load_rosters(path=None):
     """Every roster row, READ ONLY: the monthly shards under
-    data/edge_rosters/ (REFINE200 #62) plus any rows the pre-shard single
-    file still holds. An unreadable shard is skipped and named."""
+    data/edge_rosters/ (REFINE200 #62) plus any rows the single file itself
+    holds (a roster from before the shards; the alert ledger, which
+    decision_pack.py reads through here too). No file means no rows yet; a
+    shard or a file that is there but unreadable is skipped and named."""
     path = path or ROSTERS
-    rows, keys = [], set()
-    for sp in sorted(glob.glob(os.path.join(os.path.splitext(path)[0], "*.json"))):
-        try:
-            with open(sp, encoding="utf-8") as fh:
-                got = json.load(fh)["entries"]
-        except (OSError, ValueError, KeyError, TypeError):
-            print(f"(roster shard unreadable, skipped: {os.path.basename(sp)})")
-            continue
-        for r in got if isinstance(got, list) else []:
-            rows.append(r)
-            keys.add(r.get("key"))
+    rows, bad = read_shards(path)
+    for sp, _ in bad:
+        print(f"(roster shard unreadable, skipped: {os.path.basename(sp)})")
+    keys = {r.get("key") for r in rows}
+    single = []
     try:
         with open(path, encoding="utf-8") as fh:
-            legacy = json.load(fh).get("entries") or []
+            single = json.load(fh).get("entries") or []
+    except FileNotFoundError:
+        pass
     except (OSError, ValueError, AttributeError):
-        legacy = []
-    rows.extend(r for r in legacy if r.get("key") not in keys)
+        print(f"(ledger file unreadable, skipped: {os.path.basename(path)})")
+    rows.extend(r for r in single if r.get("key") not in keys)
     return rows
 
 
 def roster_report(entries, rosters):
-    """Aligned vs plain-A+ on the SAME Yahoo plumbing (batch-100 WS-B item
+    """Aligned vs plain-A+ on the SAME price plumbing (batch-100 WS-B item
     20) — the comparison that used to need git archaeology, now read straight
     off the two ledgers. Roster rows that were themselves aligned that day are
     excluded from the baseline so the cohorts stay disjoint. Per market, and
     the High-conviction tag split BY THE RULE that judged it (two definitions
-    are pooled across 2026-09-20 otherwise)."""
+    are pooled across 2026-09-20 otherwise), each name at its first sighting
+    UNDER THAT RULE: deduped across the rules, a name first filed in August
+    would never be counted under today's."""
     print("\n" + "=" * 72)
-    print("ROSTER BASELINE (both cohorts on Yahoo closes, from the two ledgers)")
+    print("ROSTER BASELINE (both cohorts on daily closes, from the two ledgers)")
     print("=" * 72)
     aligned_days = {(e["market"], e["base_day"], e["ticker"]) for e in entries}
     for h in HORIZONS:
         al = dedup_first([e for e in entries if e["fwd"].get(h) is not None])
-        ap = dedup_first([e for e in rosters
-                          if e["fwd"].get(h) is not None
-                          and (e["market"], e["base_day"], e["ticker"]) not in aligned_days])
+        pool = [e for e in rosters
+                if e["fwd"].get(h) is not None
+                and (e["market"], e["base_day"], e["ticker"]) not in aligned_days]
+        ap = dedup_first(pool)
         if not al and not ap:
             continue
         print(f"\n-- {h}-session --")
@@ -451,8 +407,8 @@ def roster_report(entries, rosters):
                       f"    roster  {m:7}       "))
         print(fmt(cohort_stats([excess(e, h) for e in al]), "  aligned EXCESS vs index"))
         print(fmt(cohort_stats([excess(e, h) for e in ap]), "  roster  EXCESS vs index"))
-        for rule in sorted({hc_rule_of(e) for e in ap if e["side"] == "long"}):
-            longs = [e for e in ap if e["side"] == "long" and hc_rule_of(e) == rule]
+        for rule in sorted({hc_rule_of(e) for e in pool if e["side"] == "long"}):
+            longs = dedup_first([e for e in pool if e["side"] == "long" and hc_rule_of(e) == rule])
             print(f"    hiconv longs, rule: {rule}")
             print(fmt(cohort_stats([signed(e["fwd"][h], "long") for e in longs if e.get("hiconv")]),
                       "      hiconv               "))
@@ -478,8 +434,8 @@ def main(argv=None):
     if rosters:
         roster_report(entries, rosters)
     else:
-        print("\n(no roster ledger yet - the Yahoo-plumbing A+ baseline starts"
-              " accruing with the next daily run; --baseline uses git snapshots)")
+        print("\n(no roster ledger yet - the A+ baseline starts accruing with the"
+              " next daily run; --baseline uses git snapshots)")
     if args.baseline:
         baseline_report(entries)
     return 0

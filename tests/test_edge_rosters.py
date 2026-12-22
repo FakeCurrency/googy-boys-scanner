@@ -77,12 +77,9 @@ def test_ingest_is_idempotent_per_day(tmp_path, monkeypatch):
     d = tmp_path / "public" / "data"; d.mkdir(parents=True)
     for m in ("asx", "nasdaq", "crypto"):
         (d / f"{m}_vivek.json").write_text(json.dumps(_scan([_row()])), encoding="utf-8")
-    monkeypatch.setattr(er.ar, "_breadth_series", lambda: {"asx": {"2026-08-20": 0.475}})
     n1 = er.ingest_today(led)
     n2 = er.ingest_today(led)
     assert n1 == 3 and n2 == 0, "a re-run ingests nothing"
-    asx = next(e for e in led["entries"] if e["market"] == "asx")
-    assert asx["breadth200"] == 0.475
 
 
 def test_stamping_is_the_ALERT_ledger_machinery_not_a_copy():

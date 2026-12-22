@@ -72,6 +72,14 @@ vm.runInContext(
   + slice("const SHADOW_MARKETS = ", ";\n") + "\n"
   + slice("function prWhatifD14(r, floor) {", "\n  }") + "\n"
   + slice("function prEvaluateShadow(pr, closed) {", "\n  }") + "\n"
+  // the strip's own words
+  + "var LIVE_CYCLE = 'hc4-2';\n"
+  + slice("const esc = (s) =>", ";\n") + "\n"
+  + slice("function prOutOfReach(pr, verdict, closed, open) {", "\n  }") + "\n"
+  + slice("const OFF_BOOK = ", ";\n") + "\n"
+  + slice("const prDate = ", ";\n") + "\n"
+  + slice("const PREREG_FROZEN = ", ";\n") + "\n"
+  + slice("function checkpointFold(d, tag) {", "\n  }") + "\n"
   // items 8/9 + the chart's series
   + "let MAX_HOLD_DAYS = 28;\n"
   + slice("let HOLIDAYS =", ";\n") + "\n"
@@ -95,7 +103,7 @@ vm.runInContext(
   + slice("function rulesHandSeries(closed) {", "\n  }") + "\n"
   + slice("function cycleStarts(d) {", "\n  }") + "\n"
   + slice("function rulesHandByCycle(closed) {", "\n  }") + "\n"
-  + "this.api = { PREREG, PREREG_COHORT, pyRound, prEvaluate, prEvaluateShadow, markOf, roomOf, timeStopOf, marketDay,"
+  + "this.api = { PREREG, PREREG_COHORT, pyRound, prEvaluate, prEvaluateShadow, checkpointFold, markOf, roomOf, timeStopOf, marketDay,"
   + " rulesHandSeries, cycleStarts, rulesHandByCycle, setHold: (n) => { MAX_HOLD_DAYS = n; } };",
   ctx);
 const J = ctx.api;
@@ -169,6 +177,46 @@ test("the strip hands the open rows to prEvaluate: an entry-cohort line counts a
     entry_date: "2026-11-02", horizon: { day: "2026-12-02", held: 30, r: 2, booked: 0.4, tp1_hit: true } };
   assert.equal(J.prEvaluate(J.PREREG[10], [], [runner]).n, 1, "an open runner's stamp did not count");
   assert.equal(J.prEvaluate(J.PREREG[10], [], []).n, 0);
+});
+
+// What one checkpoint says in its fold: [the summary cell, the line's own text].
+const words = (html, id) => {
+  const text = (re) => ((html.match(re) || [])[1] || "").replace(/<[^>]+>/g, "").trim();
+  return [text(new RegExp(`<span class="pr-cell">(${id} .*?)</span>(?=<span class="pr-cell|</summary>)`)),
+    text(new RegExp(`<span class="pr-id">${id}</span>.*?<span class="pr-read">(.*?)</span>`))];
+};
+const h2 = (i, o) => Object.assign({ symbol: "E" + String(i).padStart(2, "0"), cycle: "hc4-2", timeframe: "1W",
+  entry_type: "reclaim", market: "asx", grade: "A+", entry_date: i < 40 ? "2026-11-03" : "2026-12-01" }, o || {});
+
+test("a waiting line counts its own first entries at the horizon, not every entry that has finished", () => {
+  // 76 entries: 29 of the first 40 have finished, and so have 2 later ones
+  // that stopped out early (the live book on 21 Dec)
+  const done = (i) => i < 29 || i === 50 || i === 51;
+  const all = Array.from({ length: 76 }, (_, i) => h2(i));
+  const book = { closed: all.filter((_, i) => done(i)).map((r) => Object.assign({}, r,
+                   { exit_reason: "stop", realized_r: -1, exit_date: "2026-12-10" })),
+                 open: all.filter((_, i) => !done(i)) };
+  assert.equal(J.prEvaluate(J.PREREG[9], book.closed, book.open).n, 31);
+  const [cell, text] = words(J.checkpointFold(book, "hc4-2"), "PR-9");
+  assert.equal(text, "40 of the first 40 entries in, 29 at their day-29 horizon · read once the first 40 all are");
+  assert.equal(cell, "PR-9 NOT DUE 40/40 in");
+});
+
+test("a line whose cycle ended short of its next read says so instead of waiting", () => {
+  // PR-3 on 21 Dec: held at 15 A closes, its second read needs 30; 25 are
+  // closed and 2 still open, and hc4-1 takes no more entries
+  const a = (i, o) => Object.assign(h2(i), { cycle: "hc4-1", grade: "A", entry_date: "2026-10-12" }, o);
+  const shut = (n) => Array.from({ length: n }, (_, i) => a(i, { exit_reason: "time", realized_r: -0.1, exit_date: "2026-11-16" }));
+  const book = { closed: shut(25), open: [a(98), a(99)] };
+  const [cell, text] = words(J.checkpointFold(book, "hc4-1"), "PR-3");
+  assert.equal(cell, "PR-3 HOLD cycle ended");
+  assert.ok(text.endsWith(" · at most 27 of the 30 closes its next read needs: hc4-1 has ended, so the verdict stays HOLD"), text);
+  // three more open rows could still make it: it goes on waiting
+  const near = words(J.checkpointFold({ closed: shut(25), open: [a(95), a(96), a(97), a(98), a(99)] }, "hc4-1"), "PR-3");
+  assert.equal(near[0], "PR-3 HOLD 2nd read 25/30");
+  assert.ok(near[1].endsWith(" · second read at 30 closes (25 now)"), near[1]);
+  // and the cycle that is running is never called ended
+  assert.equal(words(J.checkpointFold({ closed: [], open: [h2(0)] }, "hc4-2"), "PR-11")[0], "PR-11 NOT DUE 0/20 in");
 });
 
 test("renderSide draws it beside the cycle board and keeps the fold's state over a repaint", () => {

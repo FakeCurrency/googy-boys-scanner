@@ -65,8 +65,9 @@ def outcome(df, h4=None) -> dict:
         return {"setup": False}
     points, raw_grade, _fired = vivek.score_and_grade(sig)
     plans = vivek.build_plans(df, sig)
-    gate_tf = next((tf for tf in ("1W", "3D", "1D")
-                    if (plans.get(tf) or {}).get("armed")), None)
+    gate_tf = (vivek.first_cell_tf(plans, config.VIVEK_BOT_ENTRY_CELLS)
+               or next((tf for tf in ("1W", "3D", "1D")
+                        if (plans.get(tf) or {}).get("armed")), None))
     hp = plans.get(gate_tf) or plans.get("1D") or {}
     graded, _why = vivek.gate_grade(raw_grade, sig, float(hp.get("rr") or 0),
                                     armed=gate_tf is not None)
@@ -107,7 +108,7 @@ def main(argv=None) -> int:
     ap.add_argument("--symbols", help="comma list (yfinance tickers), overrides --market")
     ap.add_argument("--limit", type=int, default=0, help="0 = the whole universe")
     ap.add_argument("--chunk", type=int, default=150,
-                    help="symbols per download batch — keeps hourly frames out of memory")
+                    help="symbols per download batch - keeps hourly frames out of memory")
     a = ap.parse_args(argv)
 
     if a.symbols:
@@ -121,7 +122,7 @@ def main(argv=None) -> int:
         label = a.market
 
     print("=" * 96)
-    print(f"H4 LEVEL A/B — {label.upper()}: today's DAILY-200 stand-in vs a REAL 4H 200-SMA")
+    print(f"H4 LEVEL A/B - {label.upper()}: today's DAILY-200 stand-in vs a REAL 4H 200-SMA")
     print("=" * 96)
     print("Only the H4 level changes. The weekly and 3-day levels are identical in both runs,")
     print("so any name resting on a weekly or 3-day level is untouched by construction.\n")
@@ -154,7 +155,7 @@ def main(argv=None) -> int:
 
     n = len(rows)
     if not n:
-        print("\nNothing comparable — no data.")
+        print("\nNothing comparable - no data.")
         return 0
 
     kinds = {}
@@ -189,7 +190,7 @@ def main(argv=None) -> int:
                and not (r["b"]["setup"] and r["b"]["armed"] and r["b"]["grade"] in TRADEABLE)]
 
     print("\n" + "=" * 96)
-    print("YOUR TRADEABLE DECK (A+/A and armed) — the list you actually work from")
+    print("YOUR TRADEABLE DECK (A+/A and armed) - the list you actually work from")
     print("=" * 96)
     if today_set:
         print(f"  today               {len(today_set):>5}")
@@ -208,7 +209,7 @@ def main(argv=None) -> int:
         by_level[r["b"]["tf"]]["n"] += 1
         if r in lost:
             by_level[r["b"]["tf"]]["lost"] += 1
-    print(f"\n  {'level today':14} {'on deck':>8} {'lost':>6}   (weekly/3d cannot move — only h4 can)")
+    print(f"\n  {'level today':14} {'on deck':>8} {'lost':>6}   (weekly/3d cannot move - only h4 can)")
     for tf, d in sorted(by_level.items()):
         print(f"  {tf:14} {d['n']:>8} {d['lost']:>6}")
 

@@ -2,7 +2,7 @@
 """Forward returns for confluence alerts (alert_returns.yml, 2026-08-20).
 
 The multi-lens confluence alignment is the scanner's HEADLINE feature and it
-has never had its predictive value measured. This job stamps 5/10/20-session
+has never had its predictive value measured. This job stamps 1/5/10/20-session
 forward returns on every alignment the ALERTS log records, so "does 2+/3-lens
 agreement predict anything" becomes a question with data behind it.
 
@@ -38,15 +38,16 @@ the session's still-forming bar, and a stamp is frozen, so a bar that may still
 be forming (final_bar_cutoff) is never read as a base or a horizon.
 
 Prints ALERT_RETURNS_UNCHANGED when the run changed nothing, so the workflow
-skips its commit - the reco_note pattern; a quiet day is a legitimate no-op,
-which is exactly where a must-change gate would be the wrong tool.
+skips its commit - the skip-on-UNCHANGED pattern; a quiet day is a legitimate
+no-op, which is exactly where a must-change gate would be the wrong tool. An
+unreadable ledger is not a fresh start: the run stops and leaves it alone.
 
 CONTEXT ENRICHMENT (2026-08-20, batch-100): entries additionally carry, when
-derivable, `sector` (day-independent; backfilled), `breadth200` (the market's
-above-200-day share ON base_day — blank since the 2026-09-20 REGIME removal), and
-- same-day scans only, because a later day's grade stamped backwards would be
-look-ahead - the VIVEK leg's `grade_raw`, `score`, `is_product`. All stamps
-are BLANK-ONLY and frozen once written, exactly like the returns.
+derivable, `sector` (day-independent; backfilled) and - same-day scans only,
+because a later day's grade stamped backwards would be look-ahead - the VIVEK
+leg's `grade_raw`, `score`, `is_product`. All stamps are BLANK-ONLY and frozen
+once written, exactly like the returns. (Rows filed before the 2026-09-20 REGIME
+removal also hold a frozen `breadth200`; nothing stamps or reads it now.)
 
 GOING FORWARD (REFINE200, 2026-10-14) - every change below applies to NEW
 stamps only; no existing row is rewritten or re-stamped (that is the owner's
@@ -72,7 +73,6 @@ call, REFINE200 #30):
 
 ASCII-only prints; atomic write via scanner.output.write_json.
 """
-import csv
 import datetime as dt
 import json
 import os
@@ -83,13 +83,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from scanner import config, output                                  # noqa: E402
+from scripts._edge_common import base_day_for, load_sectors         # noqa: E402
 
 HISTORY = os.path.join(ROOT, "public", "data", "phasemap", "alert_history.json")
 LEDGER = os.path.join(ROOT, "data", "alert_forward_returns.json")
 CRYPTO_PRICES = os.path.join(ROOT, "public", "data", "crypto_prices.json")
 
-HORIZONS = tuple(getattr(config, "ALERT_RETURNS_HORIZONS", (1, 5, 10, 20)))
-CAP = int(getattr(config, "ALERT_RETURNS_CAP", 20000))
+HORIZONS = tuple(config.ALERT_RETURNS_HORIZONS)
+CAP = int(config.ALERT_RETURNS_CAP)
 BENCH = dict(config.ALERT_RETURNS_BENCHMARK)
 MAX_GAP = int(config.ALERT_RETURNS_BASE_MAX_GAP_DAYS)
 FRAMES_MAX_AGE_H = float(config.ALERT_RETURNS_FRAMES_MAX_AGE_H)
@@ -121,45 +122,23 @@ def entry_key(e: dict) -> str:
                      str(e.get("side", "")), str(e.get("count", ""))])
 
 
-def session_market(market: str) -> bool:
-    """A market with a session (config.VIVEK_JOURNAL_SESSION), i.e. one that
-    is shut at the weekend. Crypto and unknown markets trade every day."""
-    return config.VIVEK_JOURNAL_SESSION.get(market) is not None
-
-
-def base_day_for(day: str, market: str) -> str:
-    """The session whose close is an alert's base. A Saturday/Sunday alert on
-    a stock market (the nightly PhaseMap -> confluence pass) rolls FORWARD to
-    Monday - the bar stamp() always measured it from - so it files as the one
-    row it is, not a weekend copy of Monday's (REFINE200 #140)."""
-    if not session_market(market):
-        return day
-    try:
-        d = dt.date.fromisoformat(str(day)[:10])
-    except ValueError:
-        return day
-    while d.weekday() >= 5:
-        d += dt.timedelta(days=1)
-    return d.isoformat()
-
-
 def _fresh() -> dict:
     return {"schema_version": 1, "updated_at": "", "entries": []}
 
 
-def load_ledger(path: str = LEDGER) -> dict:
+def load_ledger(path: str | None = None) -> dict | None:
+    """The ledger, or a fresh one when there is no file yet. None when the
+    file is there but cannot be read: that is NOT a fresh start (the alert
+    history no longer holds most of its rows), so main() refuses to write
+    over it."""
     try:
-        with open(path, encoding="utf-8") as fh:
+        with open(path or LEDGER, encoding="utf-8") as fh:
             d = json.load(fh)
     except FileNotFoundError:
         return _fresh()
     except (OSError, ValueError):
-        print("WARNING ledger unreadable - starting fresh")
-        return _fresh()
-    if not isinstance(d, dict) or not isinstance(d.get("entries"), list):
-        print("WARNING ledger malformed - starting fresh")
-        return _fresh()
-    return d
+        return None
+    return d if isinstance(d, dict) and isinstance(d.get("entries"), list) else None
 
 
 def ingest(ledger: dict, history_entries: list[dict]) -> int:
@@ -204,29 +183,6 @@ def ingest(ledger: dict, history_entries: list[dict]) -> int:
     return added
 
 
-def _load_sectors() -> dict:
-    """(market, sym) -> sector, from the ASX universe (full GICS coverage) and
-    the NASDAQ sector cache. Day-independent, so safe to backfill any entry."""
-    sec = {}
-    try:
-        with open(os.path.join(ROOT, "data_universe", "asx_tickers.csv"), encoding="utf-8") as fh:
-            for r in csv.DictReader(fh):
-                if r.get("symbol") and (r.get("sector") or "").strip():
-                    sec[("asx", r["symbol"])] = r["sector"].strip()
-    except OSError:
-        pass
-    try:
-        with open(os.path.join(ROOT, "data", "sector_map.json"), encoding="utf-8") as fh:
-            for k, v in json.load(fh).items():
-                mkt, sym = k.split(":", 1)
-                s = (v.get("sector") or "").strip()
-                if s:
-                    sec.setdefault((mkt, sym), s)
-    except (OSError, ValueError):
-        pass
-    return sec
-
-
 def _scan_day_rows() -> dict:
     """{(market, session_day): {sym: scan row}} for the CURRENT committed scans.
     The grade/score join is only honest when the scan's own session day matches
@@ -244,25 +200,13 @@ def _scan_day_rows() -> dict:
     return out
 
 
-def _breadth_series() -> dict:
-    """{market: {day: above200 share}}. The source (public/data/regime.json,
-    the REGIME surface) was REMOVED on 2026-09-20 with the whole surface, so
-    this now returns nothing and `breadth200` stays BLANK on new entries —
-    rows stamped while it existed keep their frozen value (blank-only rule).
-    Kept as a seam so a future breadth series plugs in here without touching
-    enrich()."""
-    return {}
-
-
 def enrich(ledger: dict) -> int:
-    """Research-context stamps (2026-08-20, batch-100 WS-A): sector, the
-    market's breadth on base_day, and — same-day scans only — the VIVEK leg's
-    grade_raw / score / is_product. BLANK-ONLY: a stamp is written once and
-    never overwritten, the same freeze rule the returns follow. Returns the
-    number of fields written."""
-    sectors = _load_sectors()
+    """Research-context stamps (2026-08-20, batch-100 WS-A): sector and —
+    same-day scans only — the VIVEK leg's grade_raw / score / is_product.
+    BLANK-ONLY: a stamp is written once and never overwritten, the same freeze
+    rule the returns follow. Returns the number of fields written."""
+    sectors = load_sectors()
     scans = _scan_day_rows()
-    breadth = _breadth_series()
     n = 0
     for e in ledger["entries"]:
         m, sym, day = e.get("market"), e.get("ticker"), e.get("base_day")
@@ -270,11 +214,6 @@ def enrich(ledger: dict) -> int:
             s = sectors.get((m, sym))
             if s:
                 e["sector"] = s
-                n += 1
-        if e.get("breadth200") is None:
-            b = breadth.get(m, {}).get(day)
-            if b is not None:
-                e["breadth200"] = round(float(b), 4)
                 n += 1
         row = (scans.get((m, day)) or {}).get(sym)
         if row:
@@ -573,17 +512,15 @@ def stamp(ledger: dict, frames: dict, want: dict, now: dt.datetime | None = None
     return stamped
 
 
-def trim(ledger: dict, cap: int | None = None) -> int:
-    """Drop the OLDEST fully-stamped entries past the cap - never an entry
-    still waiting on a horizon (dropping those silently un-measures the
-    feature). `cap` defaults to the ledger's own. (edge_rosters.py used to
-    reuse this with a roster cap; since REFINE200 #62 it never trims.)"""
-    cap = CAP if cap is None else cap
+def trim(ledger: dict) -> int:
+    """Drop the OLDEST fully-stamped entries past CAP - never an entry still
+    waiting on a horizon (dropping those silently un-measures the feature).
+    The roster ledger is never trimmed (REFINE200 #62)."""
     entries = ledger["entries"]
-    if len(entries) <= cap:
+    if len(entries) <= CAP:
         return 0
     done = [e for e in entries if all(e["fwd"].get(str(h)) is not None for h in HORIZONS)]
-    excess = len(entries) - cap
+    excess = len(entries) - CAP
     drop = {id(e) for e in sorted(done, key=lambda e: e.get("base_day", ""))[:excess]}
     ledger["entries"] = [e for e in entries if id(e) not in drop]
     return len(drop)
@@ -610,6 +547,9 @@ def main(argv=None) -> int:
         return 2
 
     ledger = load_ledger()
+    if ledger is None:
+        print("ERROR ledger unreadable - refusing to write over it")
+        return 2
     added = ingest(ledger, hist)
     enriched = enrich(ledger)
 
@@ -637,7 +577,7 @@ def main(argv=None) -> int:
     # per-horizon counts, entries stuck unmatured long past any trading-halt
     # excuse (delistings — a bias only when silent), and the triple-lens cohort
     # everyone is waiting on.
-    per_h = " · ".join(f"{h}s {sum(1 for e in entries if e['fwd'].get(str(h)) is not None)}/{n}"
+    per_h = " | ".join(f"{h}s {sum(1 for e in entries if e['fwd'].get(str(h)) is not None)}/{n}"
                        for h in HORIZONS)
     def _age(e):
         try:

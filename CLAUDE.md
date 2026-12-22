@@ -458,15 +458,21 @@ fields frozen and verified; CLOSED rows never touched; sized off
 
 **Cycles and the decision pack.** **w3-1** (2026-08-02 → 2026-09-21, the
 weekly/3d gate) ENDED; its n=30 read is a KILL (−0.192R/trade). **hc4-1**
-(2026-09-21 → 2026-11-02) ENDED with PR-0, PR-1 and PR-6 TRIPPED (27-28 Oct);
-PR-1 now HOLDs under the replay veto (set 3 Nov, below).
+(2026-09-21 → 2026-11-02) ENDED with PR-0, PR-1 and PR-6 TRIPPED (27-28 Oct).
+PR-1's trip was held under the replay veto (set 3 Nov, below) and read once
+more on 16 Nov: −0.264R over 42 closes against −0.15R, TRIPPED, final. Its
+response (no new 3D reclaims) is not in: an OWNER decision, still open.
 **hc4-2** (`VIVEK_BOT_CYCLE_TAG`) is live from 2 Nov; the journal's per-cell
 board reads `cycle_tag` + `entry_cells` from `bot_rules.json`.
 `docs/DECISIONS_2026-10-14.md` holds the OWNER items and a frozen register
 PR-0..PR-16, pinned to `PREREG` in `scripts/decision_pack.py`
 (`tests/test_decision_pack.py`; moving a line means editing both). Every line
-carries its `cycle`: PR-0..PR-8 read hc4-1's rules closes (all read), PR-9..PR-16
-read hc4-2's. PR-16 is a SHADOW line (`kind: "shadow"`): the day-14 what-if
+carries its `cycle`: PR-0..PR-3 read hc4-1's rules closes (PR-0 and PR-1
+TRIPPED; PR-2 CLEAR on its 20 Nov second read, −0.235R over 31 ASX closes; PR-3
+on HOLD for good, −0.115R over 15 on 16 Nov and at most 27 of the 30 closes its
+second read needs), PR-4..PR-8 are decided off the book (`OFF_BOOK_READS` in
+the pack logs what came of each; a new read edits that log), PR-9..PR-16 read
+hc4-2's rows. PR-16 is a SHADOW line (`kind: "shadow"`): the day-14 what-if
 against the rules' own result, per market — it reads the `d14` stamp and never
 closes anything. Each hc4-1 checkpoint is read ONCE on the day its n-th rules
 close lands (+ one second read), never rolling. **Set 3 Nov 2026 (NEXT100 #5,
@@ -481,27 +487,26 @@ the cohort), on the day the last of them (and every versus entry up to the
 cohort's last entry date) gets there. Beside every read the pack prints the
 SE of the mean R, the ISO entry weeks and the replay's same-cohort same-weeks
 figure from `data/research/decision_replay/summary.json` (schema 1, in the
-decision_pack docstring; not committed yet). The pack values an open row at
+decision_pack docstring; each replay on main commits it, last on 3 Nov; under
+10 trades it says "too few to read"). The pack values an open row at
 booked + open R (`realized_r` + `unreal_r`) and dates time stops with
-`time_stop.time_stop_due`; it stays stdlib-only (its only scanner imports are
-scanner.config and scanner.time_stop);
+`time_stop.time_stop_due`; it stays stdlib-only (it imports scanner.config,
+scanner.time_stop and scripts/alert_edge_report.py, all stdlib);
 `python scripts/decision_pack.py` prints verdicts. The journal's checkpoint
 strip is its JS mirror (`journal.js` `PREREG` + `prEvaluate` +
 `prEvaluateShadow`), one fold per cycle, newest first: the register literal is
 pinned key for key and both evaluators run `tests/fixtures/checkpoint_cases.json`
 (`tests/test_checkpoint_mirror.py`, `test/journal_checkpoints.test.js`), so a
 register change edits the doc, the script and the JS together. Items 1 (drop
-the 3D reclaim; needs the replay-veto figure first) and 5 (crypto slots) were
-NOT approved. The 3 Nov replay on hc4-2 code (the decision pack's "What the 3
+the 3D reclaim; it waited for the replay-veto figure, and PR-1 has since
+tripped for good) and 5 (crypto slots) were NOT approved. The 3 Nov replay on hc4-2 code (the decision pack's "What the 3
 Nov replay said"): stock 3D reclaims +0.054R/trade over 689 (over the veto's
 +0.05R line), V7 no-ASX the first variant to PASS the gate, V9/V10/V11 and the
 day-14 cut fail, and on hc4-1's matched trades the replay lost what live lost. **Rules vs owner:** an absent `exit_reason` is a human
 act; a rules exit is `config.VIVEK_BOT_RULES_EXITS` (stop/time/trail/target,
 NEXT100 #9), the ONE definition behind every rules-close figure: APPEND-ONLY,
 lowercase, never "manual" (`tests/test_rules_exits.py`; a new close path must
-add its reason there). Python readers import it (decision_pack's only
-scanner imports are scanner.config and scanner.time_stop); `bot_rules.json`
-publishes it as
+add its reason there). Python readers import it; `bot_rules.json` publishes it as
 `rules_exits`, and the `MECHANICAL_EXITS` literals in app.js, journal.js and
 status.js are only offline fallbacks pinned to config. The
 two records print separately, never pooled; evidence strips stay INERT (no
@@ -676,7 +681,9 @@ baseline: monthly shards `data/edge_rosters/<YYYY-MM>.json`, no cap;
 counted exclusions).
 
 - A SIDE LEDGER: the scripts READ `alert_history.json`, never write it; the
-  rosters and summary IMPORT the report's maths — never re-type a statistic.
+  rosters, the summary and the decision pack IMPORT the report's maths — never
+  re-type a statistic. `alert_returns.py` stops (exit 2) on an unreadable
+  ledger; it never starts a fresh one over the old rows.
 - Returns FREEZE at first measurement and read COMPLETED bars only
   (`ALERT_RETURNS_BAR_FINAL`). New stamps carry `stamped_at`, `base_bar`,
   `price_source`, `bench` (`ALERT_RETURNS_BENCHMARK`). Weekend stock alerts file

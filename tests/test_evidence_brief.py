@@ -257,3 +257,61 @@ def test_a_late_brief_still_reports_the_days_closes_and_stalls(tmp_path, capsys)
     line = next(ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("book:"))
     assert "vs 2026-12-06 backup" in line, line
     assert "closes since: REYN +0.41R" in line and "new stalls: HON" in line, line
+
+
+# ── 2026-12-21: the book in full, the newest graduate, a scan that is not there ──
+
+def _brief(tmp_path, capsys, book, backup, **published):
+    """main()'s lines on a scratch root: the book, one backup of it from the
+    night before the slot, and any public/data files given by name."""
+    import datetime as dt
+    import json
+    eb = _mod()
+    files = {"journal/vivek_bot_book.json": book,
+             "backups/2026-12-06T22-25-05/journal/vivek_bot_book.json": backup,
+             **{f"public/data/{k}.json": v for k, v in published.items()}}
+    for name, doc in files.items():
+        p = tmp_path / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(doc), encoding="utf-8")
+    eb.ROOT, eb.DATA = str(tmp_path), str(tmp_path / "public" / "data")
+    eb.NOW = dt.datetime(2026, 12, 8, 6, 55, tzinfo=dt.timezone.utc)
+    eb.main()
+    return capsys.readouterr().out.splitlines()
+
+
+def test_a_closed_loser_makes_the_books_change_worse_not_better(tmp_path, capsys):
+    """The change was the open rows' unrealised R alone: a loser that closed
+    dropped out of the sum and read as a gain (23 Nov: +0.85 printed while the
+    book lost 1.06R), and a runner's booked legs were never counted."""
+    runner = {"symbol": "RUN", "realized_r": 0.4, "unreal_r": 0.5}
+    before = {"closed": [], "open": [runner, {"symbol": "BAD", "realized_r": -0.02, "unreal_r": -0.6}]}
+    after = {"closed": [{"symbol": "BAD", "exit_date": "2026-12-07", "realized_r": -1.1}], "open": [runner]}
+    line = next(ln for ln in _brief(tmp_path, capsys, after, before) if ln.startswith("book:"))
+    assert "book: 1 open, +0.90R (booked +0.40, open +0.50)" in line, line
+    assert "whole book -0.48R vs 2026-12-06 backup" in line and "closes since: BAD -1.10R" in line, line
+
+
+def test_the_graduation_line_names_the_newest_graduates(tmp_path, capsys):
+    """It said "zero new is the default read" every day, EL8's day included."""
+    def g(sym, day):
+        return {"symbol": sym, "graduated": day}
+    book = {"open": [], "closed": []}
+    spec = {"markets": {"asx": {"seen": {"AAA": {}}, "graduated_total": 9,
+                                "graduates": [g("OLD", "2026-11-30"), g("EL8", "2026-12-07")]},
+                        "nasdaq": {"seen": {}, "graduated_total": 1, "graduates": [g("ZZZ", "2026-12-07")]}}}
+    lines = _brief(tmp_path / "some", capsys, book, book, spec_graduation=spec)
+    assert "graduation: 10 lifetime, newest 2026-12-07: EL8, ZZZ | watching asx 1, nasdaq 0" in lines
+    none = {"markets": {"asx": {"seen": {}, "graduated_total": 0, "graduates": []}}}
+    lines = _brief(tmp_path / "none", capsys, book, book, spec_graduation=none)
+    assert "graduation: 0 lifetime | watching asx 0" in lines
+
+
+def test_a_missing_scan_is_named_not_aged(tmp_path, capsys):
+    """It read "crypto scan stale (Noneh)"."""
+    book = {"open": [], "closed": []}
+    lines = _brief(tmp_path, capsys, book, book,
+                   asx_vivek={"generated_at": "2026-12-08T05:50:00+00:00"},
+                   nasdaq_vivek={"generated_at": "2026-12-04T21:40:00+00:00"})
+    assert "crypto scan missing or unreadable; nasdaq scan stale (81.2h)" in lines[0], lines[0]
+    assert "asx scan" not in lines[0] and "None" not in lines[0]
