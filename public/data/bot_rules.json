@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T20:32:40Z",
+  "generated_at": "2026-12-22T21:13:32Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -300,25 +300,25 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-22T20:32:36Z",
+      "at": "2026-12-22T21:13:29Z",
       "reasons": {
+        "AGNCZ": "listed_product",
+        "AXON": "shorts_disabled",
         "BLLN": "shorts_disabled",
         "CAR": "wide_stop",
         "CHRD": "global_cap",
-        "DAKT": "shorts_disabled",
-        "DHC": "level_gate",
+        "CRUS": "shorts_disabled",
         "FNKO": "shorts_disabled",
         "GBDC": "fund_reit",
-        "HBANL": "level_gate",
-        "HTO": "shorts_disabled",
-        "HWKN": "level_gate",
         "ICLR": "wide_stop",
-        "JCAP": "shorts_disabled",
+        "ISRG": "global_cap",
         "KMTS": "shorts_disabled",
+        "LFCR": "illiquid",
         "MFIC": "fund_reit",
         "OPRA": "dup_symbol",
-        "SVRA": "global_cap",
+        "STRF": "listed_product",
         "SWKS": "shorts_disabled",
+        "TREE": "shorts_disabled",
         "TTEK": "shorts_disabled",
         "TUSK": "shorts_disabled"
       }
@@ -335,7 +335,7 @@
       "sector_merge_failed": false
     },
     "nasdaq": {
-      "at": "2026-12-22T20:32:36Z",
+      "at": "2026-12-22T21:13:29Z",
       "fills": 0,
       "earnings_lookup_failed": 0,
       "earnings_no_date": 0,
