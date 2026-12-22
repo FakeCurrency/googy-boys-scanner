@@ -11,10 +11,11 @@ The rules it enforces (locked-in, audited on every decision):
      take B+ or WATCH under any circumstances. (A+ ONLY until 2026-09-21.)
   2. ENTRY TYPE is labelled on every trade — reclaim / retest / break — in both
      the logs and the returned ticket, with the full human description.
-  3. TIMEFRAME + TRIGGER: the plan must sit in one of the four CONVICTION
-     CELLS (config.VIVEK_BOT_ENTRY_CELLS: 1W reclaim/break, 3D reclaim, 1D
-     break — the deck's HIGH CONVICTION rule, owner ruling 2026-09-21). The
-     cells are walked 1W > 3D > 1D and the first armed, complete plan in a
+  3. TIMEFRAME + TRIGGER: the plan must sit in one of the CONVICTION CELLS
+     (config.VIVEK_BOT_ENTRY_CELLS: 1W reclaim/break and 1D break since
+     hc4-3, 2026-12-22; with the 3D reclaim they were the deck's four HIGH
+     CONVICTION cells from the owner ruling of 2026-09-21). The cells are
+     walked in table order (1W > 1D) and the first armed, complete plan in a
      cell is the one traded; the timeframe is recorded on the ticket. A
      runner can hand in a different cell table (`cells`).
   4. SIZING: fixed notional — config.VIVEK_BOT_POSITION_NOTIONAL a position
@@ -167,7 +168,7 @@ def evaluate_setup(row: dict, cells: dict | None = None, min_rr: float | None = 
     tf, plan = _pick_plan(row, cells)
     if plan is None:
         return skip("no_cell_plan", "no armed plan in a conviction cell "
-                    "(1W reclaim/break, 3D reclaim, 1D break)")
+                    "(1W reclaim/break, 1D break)")
 
     direction = _direction(row)
     e, s = float(plan["entry"]), float(plan["stop"])
