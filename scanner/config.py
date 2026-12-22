@@ -899,6 +899,33 @@ VIVEK_BOT_REENTRY_COOLDOWN_DAYS = 7
 # assignment in vivek_journal.py / vivek_run.py; a writer elsewhere is
 # outside that sweep.
 VIVEK_BOT_RULES_EXITS = ("stop", "time", "trail", "target")
+# DECISION-PACK READOUTS (2026-12-22, REPORT ONLY). scripts/decision_pack.py is
+# the one reader; nothing in scanner/ reads any of these and no trade, grade,
+# gate, exit or size depends on them (tests/test_decision_pack_scoreboard.py
+# fences the names). Money values are in each market's own currency.
+#  * PACK_MIN_N: a cut with fewer rows than this prints "too few to read".
+#  * PACK_EQUAL_RISK_PCT: the "dollars at equal risk" figure prices every trade
+#    as risking this % of VIVEK_BOT_POSITION_NOTIONAL (10% of $2,500 = $250),
+#    beside the dollars as sized (R x the row's own risk_usd).
+#  * ASSUMED_BROKER_MIN_FEE: an ASSUMED minimum commission per fill. NO BROKER
+#    IS CHOSEN and the figures are UNVERIFIED (a reviewer's recollection of a
+#    retail schedule: A$6 on the ASX, US$1 on NASDAQ); crypto venues charge a
+#    percentage with no minimum. 0 = none assumed. The pack prints R net of it
+#    beside the booked R, whose own cost model is VIVEK_COMMISSION_BPS.
+#  * ASSUMED_TICK_SIZE: an ASSUMED price-step schedule per market, as ascending
+#    (price below, tick) steps with None for "and above". ASX: 0.1c under 10c,
+#    0.5c under $2, 1c above; US: 1c. UNVERIFIED. A market left out (crypto) is
+#    not modelled.
+#  * PACK_COARSE_TICK_R: a row whose one tick is worth at least this many R is
+#    counted as one whose stop and targets cannot be placed as written.
+VIVEK_PACK_MIN_N = 20
+VIVEK_PACK_EQUAL_RISK_PCT = 10.0
+VIVEK_ASSUMED_BROKER_MIN_FEE = {"asx": 6.0, "nasdaq": 1.0, "crypto": 0.0}
+VIVEK_ASSUMED_TICK_SIZE = {
+    "asx": ((0.10, 0.001), (2.00, 0.005), (None, 0.01)),
+    "nasdaq": ((None, 0.01),),
+}
+VIVEK_PACK_COARSE_TICK_R = 0.10
 
 # ── Parity backtest + n≥30 decision pack (simulation-only; live bot UNTOUCHED)
 # These knobs exist so the parity replay and its variant grid read ONE place

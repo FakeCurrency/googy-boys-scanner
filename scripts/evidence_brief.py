@@ -15,8 +15,10 @@ snapshot + direction, arriving names (or zero), graduation events (or zero),
 paper book delta vs that backup (closes, new stalls, R change), the
 cycle w3-1 clock (added at enablement, owner-signed 2026-08-02 - see
 docs/archive/RESEARCH-LEDGER.md) and, once it reached n=30, its frozen-protocol VERDICT,
-the LIVE cycle's own line (its tag read from bot_rules.json), and one "what
-needs human eyes" line whose default answer is nothing.
+the LIVE cycle's own line (its tag read from bot_rules.json; it ends with
+the "closes plus open rows" figure: the cycle's rules closes plus its open
+rows at booked + open R, with the standard error), and one "what needs human
+eyes" line whose default answer is nothing.
 
 "New stalls" are the ENGINE's stale_pinged stamps (vivek_run's stale probe:
 held >= VIVEK_BOT_STALE_PROBE_DAYS and |unreal_r| below its band), current
@@ -167,6 +169,30 @@ def _fmt_stats(rows):
     return f"exp {rt:+.3f}R/t" + (f", {rsm:+.3f} R/sm" if rsm is not None else "")
 
 
+def _r(v):
+    """A book R value as a number: a missing, null or NaN value counts 0."""
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else 0.0
+
+
+def closes_plus_open(closed, opn, rules_exits):
+    """The "closes plus open rows" figure, as scripts/decision_pack.py counts
+    it: every RULES close (an exit_reason in bot_rules.json's `rules_exits`)
+    at its realised R, plus every open row at booked + open R (realized_r +
+    unreal_r). Closes alone leave the runners out. Returns (n, mean R,
+    standard error of that mean or None under two rows), or None for no rows.
+    An open row's part is a mark, not a result."""
+    exits = {str(x).strip().lower() for x in rules_exits}
+    vals = [_r(t.get("realized_r")) for t in closed
+            if str(t.get("exit_reason") or "").strip().lower() in exits]
+    vals += [_r(p.get("realized_r")) + _r(p.get("unreal_r")) for p in opn]
+    n = len(vals)
+    if not n:
+        return None
+    mean = sum(vals) / n
+    se = (sum((v - mean) ** 2 for v in vals) / (n - 1) / n) ** 0.5 if n > 1 else None
+    return n, mean, se
+
+
 def main() -> int:
     lines = []
     issues = []
@@ -287,9 +313,24 @@ def main() -> int:
     # verdict: closes, R/t (and R/slot-month), open count.
     if live and live != CYCLE:
         lv_closed = [t for t in book.get("closed") or [] if t.get("cycle") == live]
-        lv_open = sum(1 for p in op if p.get("cycle") == live)
-        lines.append(f"cycle {live} (live): {len(lv_closed)} closed ({_fmt_stats(lv_closed)}) | "
-                     f"{lv_open} open")
+        lv_open = [p for p in op if p.get("cycle") == live]
+        line = (f"cycle {live} (live): {len(lv_closed)} closed ({_fmt_stats(lv_closed)}) | "
+                f"{len(lv_open)} open")
+        # The closes-plus-open figure rides on the same line (no budget cost).
+        # The rules-exit list is the published one (bot_rules.json
+        # `rules_exits`): the brief may not import scanner.config, and without
+        # the list it says nothing rather than guess what a rules close is.
+        exits = rules.get("rules_exits")
+        if isinstance(exits, list) and exits:
+            both = closes_plus_open(lv_closed, lv_open, exits)
+            if both is None:
+                line += " | closes + open: none yet"
+            else:
+                n, mean, se = both
+                # round first, then + 0.0: a mean that rounds to nothing prints +0.000R
+                line += (f" | closes + open: n={n} avg {round(mean, 3) + 0.0:+.3f}R "
+                         f"(se {'-' if se is None else f'{se:.3f}R'})")
+        lines.append(line)
 
     # -- the one human line --------------------------------------------------
     lines.append("human eyes today: " + ("; ".join(issues) if issues else "nothing"))
