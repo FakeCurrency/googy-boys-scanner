@@ -131,11 +131,15 @@ def _no_carried_skip_record():
     into bot_rules.json. A test that drives run_market leaves it behind, and
     the next test in the same xdist worker that compares a published payload
     with a fresh subprocess's (test_resize_book_workflow) then sees a record
-    the subprocess never had. Every test starts and ends with it empty."""
+    the subprocess never had. Every test starts and ends with it empty.
+    vivek_run.LAST_FAIL_OPEN (2026-12-22, bot_rules.json `fail_open`) is the
+    same kind of state, merged the same way, so it is emptied with it."""
     from scanner.broker import vivek_run
     vivek_run.LAST_SKIPS.clear()
+    vivek_run.LAST_FAIL_OPEN.clear()
     yield
     vivek_run.LAST_SKIPS.clear()
+    vivek_run.LAST_FAIL_OPEN.clear()
 
 
 @pytest.fixture(autouse=True)

@@ -1084,6 +1084,8 @@ vm.runInContext(
   + slice("const fxOf = (t) =>", ";\n") + "\n"
   + slice("const dollarsOf = (t) =>", ";\n") + "\n"
   + slice("function exitMs(t) {", "\n  }") + "\n"
+  + slice("const ymd = (d) =>", ";\n") + "\n"
+  + slice("function exitDay(t) {", "\n  }") + "\n"
   + slice("const byExit = (closed) =>", ";\n") + "\n"
   + slice("function stats(closed, openN) {", "\n  }") + "\n"
   + slice("function series(closed) {", "\n  }") + "\n"

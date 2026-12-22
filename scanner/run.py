@@ -245,6 +245,12 @@ def bot_rules_payload() -> dict:
         # A/A+ cell row was not taken at the last in-session run (`skips`).
         "capacity": _capacity(),
         "skips": _skips(),
+        # COUNTING ONLY (finding #121, 2026-12-22): per market, how many fills
+        # the last in-session run took past a gate that fails open -- the
+        # earnings lookup failed or listed no date, no sector for the sector
+        # cap, no ADV for the liquidity gates -- and whether its sector merge
+        # raised. No gate reads it; the gates are unchanged.
+        "fail_open": _fail_open(),
         # The system page's evidence card (the owner's "20 more" #7): three
         # readings per market, copied here like entry_quality so the browser
         # downloads no 1MB file and re-derives nothing.
@@ -325,24 +331,44 @@ def _capacity(today: dt.date | None = None) -> dict | None:
 BOT_RULES_FILE = REPO_ROOT / "public" / "data" / "bot_rules.json"
 
 
-def _skips(path: pathlib.Path = BOT_RULES_FILE) -> dict:
-    """{market: {at, reasons: {symbol: code}}}: this process's in-session bot
-    runs (vivek_run.LAST_SKIPS) over the last published record, so a market
-    that did not run keeps its last one (and resize_book's republish keeps
+def _last_run_records(key: str, live, path: pathlib.Path) -> dict:
+    """{market: record}: this process's in-session bot runs (`live()`, one of
+    vivek_run's per-market dicts) over the last published `key`, so a market
+    that did not run keeps its last record (and resize_book's republish keeps
     them all)."""
     out: dict = {}
     try:
-        prev = json.loads(path.read_text(encoding="utf-8")).get("skips")
+        prev = json.loads(path.read_text(encoding="utf-8")).get(key)
         if isinstance(prev, dict):
             out.update(prev)
     except (OSError, ValueError, AttributeError):
         pass
     try:
-        from .broker import vivek_run
-        out.update(vivek_run.LAST_SKIPS)
+        out.update(live())
     except Exception as e:          # noqa: BLE001 - a display field, never fatal
-        print(f"  WARNING skips not merged ({type(e).__name__}: {e})", flush=True)
+        print(f"  WARNING {key} not merged ({type(e).__name__}: {e})", flush=True)
     return dict(sorted(out.items()))
+
+
+def _skips(path: pathlib.Path = BOT_RULES_FILE) -> dict:
+    """{market: {at, reasons: {symbol: code}}}: why each tagged row was not
+    taken at the market's last in-session run (vivek_run.LAST_SKIPS)."""
+    def live():
+        from .broker import vivek_run
+        return vivek_run.LAST_SKIPS
+    return _last_run_records("skips", live, path)
+
+
+def _fail_open(path: pathlib.Path = BOT_RULES_FILE) -> dict:
+    """{market: {at, fills, earnings_lookup_failed, earnings_no_date,
+    blank_sector, adv_unknown, sector_merge_failed}}: how many fills the
+    market's last in-session run took past a gate that could not be answered
+    (vivek_run.LAST_FAIL_OPEN, finding #121). COUNTING ONLY, merged exactly
+    as `skips` is; nothing reads it to decide."""
+    def live():
+        from .broker import vivek_run
+        return vivek_run.LAST_FAIL_OPEN
+    return _last_run_records("fail_open", live, path)
 
 
 def _evidence_by_market(bt_path: pathlib.Path = ENTRY_QUALITY_SOURCE) -> dict:
@@ -590,7 +616,10 @@ def main() -> None:
             if config.VIVEK_BOT_ENABLED:
                 try:
                     from .broker import vivek_run
-                    bk = vivek_run.run_market(market_key, vk["results"], deep_frames, universe)
+                    # scan_at: REPORT ONLY -- the clock this scan dropped a
+                    # forming bar by, for the fill's `level_asof` stamp.
+                    bk = vivek_run.run_market(market_key, vk["results"], deep_frames, universe,
+                                              scan_at=vk.get("generated_at"))
                     bo = sum(1 for p in bk["open"] if p.get("market") == market_key)
                     bs = sum(1 for p in bk["open"]
                              if p.get("market") == market_key and p.get("direction") == "short")

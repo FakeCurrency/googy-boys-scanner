@@ -1302,6 +1302,389 @@ def _stamp_fills(opened: list[dict], *, market: str, rows: list[dict],
                 pos["earnings"] = seen
 
 
+# ── fill-bar stamps (Phase 3, 2026-12-22) -- REPORT ONLY ─────────────────────
+# What a NEW row was taken against, so a fill can be re-drawn and audited once
+# the scan row has moved on, and so a fill booked after the bell can be set
+# beside the next session's open. Nothing reads any of them to decide anything;
+# each is optional on a row (absent = not known) and survives the close.
+#
+#   level       the level of the plan the bot walked to
+#               (row["plans"][timeframe]["level"]): the average its trigger was
+#               tested against. It belongs to the row's `timeframe`, which is
+#               not always the `level_tf` the row reacted at -- a 1D break on a
+#               weekly-level row carries the Daily average here.
+#   sma_window  bars in that average: 200 = a true 200, fewer = the short-
+#               history stand-in vivek.build_tf_plan falls back to.
+#   level_asof  the newest DAILY bar the scan built that plan on -- the real
+#               session behind the level AND behind a weekly or 3-Day
+#               `trigger_bar`, whose own date is only a bin label (the week's
+#               Friday, a 3-Day bin's first day; the trigger bar is always the
+#               plan frame's last bar).
+#   fill_bar    {date, open} of the daily bar the fill price was read from
+#               (the frame's last bar: today's forming bar in session).
+#   post_bell   true, present only when the fill was booked with the regular
+#               session shut (_post_bell).
+#   next_open   {date, open} of the first daily bar after fill_bar.date, on a
+#               post_bell row, written once by a later in-session run
+#               (_stamp_next_open).
+#
+# The shapes are a contract with the readers (the decision pack, the chart, the
+# close-side stamps): a key is written only when every part of it is readable.
+
+def _bar_day(ts) -> dt.date | None:
+    """The calendar date of a frame index entry, or None when it has none."""
+    try:
+        day = ts.date() if isinstance(ts, dt.datetime) else ts
+        if not isinstance(day, dt.date):
+            day = dt.date.fromisoformat(str(ts)[:10])
+        return dt.date(day.year, day.month, day.day)
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def _bar_stamp(frame, i: int) -> dict | None:
+    """{date, open} of the frame's i-th daily bar -- or None unless BOTH are
+    readable (the open a finite number > 0), so a reader never meets half."""
+    try:
+        day, px = _bar_day(frame.index[i]), _finite_pos(frame["Open"].iloc[i])
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return None
+    if day is None or px is None:
+        return None
+    return {"date": day.isoformat(), "open": round(px, 8)}
+
+
+def _scan_clock(market: str, scan_at, now: dt.datetime) -> dt.datetime:
+    """The instant the SCAN judged forming bars at (its payload's generated_at,
+    handed to run_market as `scan_at`), on the market's own clock -- else the
+    bot's own `now`, a minute or two later, so the two differ only on a run
+    that straddles the close. An unreadable or zone-less value is `now`."""
+    at = scan_at
+    if not isinstance(at, dt.datetime):
+        try:
+            at = dt.datetime.fromisoformat(str(scan_at)) if scan_at else None
+        except ValueError:
+            at = None
+    if at is None or at.tzinfo is None:
+        return now
+    return at.astimezone(ZoneInfo(config.MARKETS[market].timezone))
+
+
+def _plan_asof(market: str, frame, at: dt.datetime) -> str | None:
+    """ISO date of the newest daily bar the scan built its plans on: the
+    frame's last bar, or the one before it when scan.py dropped the last as
+    still forming (the same VIVEK_DROP_FORMING_BAR + _bar_is_forming test, on
+    the same clock)."""
+    if frame is None or not len(frame):
+        return None
+    last = _bar_day(frame.index[-1])
+    if last is None:
+        return None
+    from ..scan import _bar_is_forming          # deferred, as in _enrich_adv
+    if config.VIVEK_DROP_FORMING_BAR and _bar_is_forming(market, last, at):
+        last = _bar_day(frame.index[-2]) if len(frame) > 1 else None
+    return last.isoformat() if last else None
+
+
+def _post_bell(market: str, now: dt.datetime) -> bool:
+    """Was the regular session SHUT at `now` (market-local)? At or after its
+    close, before its open, or on a day with no session at all. The session
+    is config.VIVEK_JOURNAL_SESSION WITHOUT the feed delay: market_open keeps
+    the bot's window open VIVEK_JOURNAL_FEED_DELAY_MIN past the close, and
+    scan._bar_is_forming calls the day's bar complete AT the close, so a run
+    landing in between fills at that bar's own close -- a price no order sent
+    then could get (24 of the 182 hc4-1/hc4-2 stock fills). While the session
+    gate is on, that window is the only time a fill can be booked with the
+    session shut; before the open and on a shut day need the gate off.
+    Crypto has no bell. An EARLY close is in no config table, so a fill after
+    one is not flagged."""
+    sess = config.VIVEK_JOURNAL_SESSION.get(market)
+    if not sess:
+        return False
+    oh, om, ch, cm = sess
+    cur = now.hour * 60 + now.minute
+    return bool(cur >= ch * 60 + cm or cur < oh * 60 + om
+                or _no_session(market, now.date()))
+
+
+def _stamp_fill_bars(opened: list[dict], *, market: str, rows: list[dict],
+                     frames: dict, yf_map: dict, now: dt.datetime,
+                     scan_at=None) -> None:
+    """Stamp the run's NEW rows with the level, the plan's as-of bar, the bar
+    the fill landed in and whether it was booked after the bell (the table
+    above). REPORT ONLY: called after every fill is decided and booked."""
+    by_sym = {str(r.get("symbol") or "").upper(): r for r in rows or []}
+    at = _scan_clock(market, scan_at, now)
+    after_bell = _post_bell(market, now)
+    for pos in opened:
+        row = by_sym.get(str(pos.get("symbol") or "").upper()) or {}
+        plan = (row.get("plans") or {}).get(pos.get("timeframe")) or {}
+        frame = (frames or {}).get(yf_map.get(pos.get("symbol")))
+        level = _finite_pos(plan.get("level"))
+        if level is not None:
+            pos["level"] = round(level, 8)
+        window = vivek_guard._finite(plan.get("sma_window"))
+        if window is not None and window >= 1 and window == int(window) \
+                and not isinstance(plan.get("sma_window"), bool):
+            pos["sma_window"] = int(window)
+        asof = _plan_asof(market, frame, at)
+        if asof:
+            pos["level_asof"] = asof
+        bar = _bar_stamp(frame, -1) if frame is not None and len(frame) else None
+        if bar:
+            pos["fill_bar"] = bar
+        if after_bell:
+            pos["post_bell"] = True
+
+
+def _first_bar_after(frame, day: dt.date) -> int | None:
+    """Position of the frame's first bar dated AFTER `day`, or None."""
+    hit = None
+    for i in range(len(frame) - 1, -1, -1):
+        d = _bar_day(frame.index[i])
+        if d is None or d <= day:
+            break
+        hit = i
+    return hit
+
+
+def _stamp_next_open(pos: dict, frame) -> None:
+    """THE NEXT-OPEN STAMP. REPORT ONLY.
+
+    A row filled after the bell (`post_bell`) was booked at a close no order
+    could get; the first price an order sent then could get is the next
+    session's open. Once the frame holds a daily bar newer than the bar the
+    fill landed in, `next_open` records that bar's {date, open} -- the first
+    bar after fill_bar.date, which is the next session even when the run
+    reading it is days late. Written once, on a row still open, BEFORE the
+    run's own management (so a row stopped on that same run carries it), and
+    only from a run that is in session and accepted the row's mark: a
+    pre-open placeholder bar or a refused print stamps nothing, and the next
+    run tries again. It survives the close. Nothing reads it to decide
+    anything -- the decision pack prints how far this open sat from the fill,
+    in R.
+    """
+    if not pos.get("post_bell") or pos.get("next_open") or pos.get("status") != "open":
+        return
+    landed = pos.get("fill_bar")
+    if not isinstance(landed, dict) or frame is None or not len(frame):
+        return
+    try:
+        filled = dt.date.fromisoformat(str(landed.get("date"))[:10])
+    except ValueError:
+        return
+    i = _first_bar_after(frame, filled)
+    bar = _bar_stamp(frame, i) if i is not None else None
+    if bar:
+        pos["next_open"] = bar
+
+
+#: The fill-bar stamps that are PRICES, as key paths. mark_sanity._apply_split
+#: restates a row's own prices into the post-split basis; these were written
+#: by this module, so this module moves them with it (_restate_fill_stamps).
+_STAMP_PRICE_PATHS = (("level",), ("fill_bar", "open"), ("next_open", "open"))
+
+
+def _split_count(pos: dict) -> int:
+    """How many split restatements the row's audit list holds (0 for none, or
+    for anything that is not a list: this is read outside every guard)."""
+    done = pos.get("splits")
+    return len(done) if isinstance(done, list) else 0
+
+
+def _restate_fill_stamps(pos: dict, ratio) -> None:
+    """Divide the price stamps by a split `ratio` the mark-sanity guard just
+    restated the row by, so the level and the opens stay in the basis of the
+    row's entry and stop. REPORT ONLY. `ratio` is the audit entry's (rounded
+    to 6 dp there); it is snapped back to the configured ratio it came from."""
+    r = _finite_pos(ratio)
+    if r is None:
+        return
+    exact = min((float(x) for x in config.VIVEK_SPLIT_RATIOS),
+                key=lambda x: abs(x - r), default=r)
+    if abs(exact - r) <= 1e-6:
+        r = exact
+    for path in _STAMP_PRICE_PATHS:
+        box = pos if len(path) == 1 else pos.get(path[0])
+        if not isinstance(box, dict):
+            continue
+        px = _finite_pos(box.get(path[-1]))
+        if px is not None and not isinstance(box.get(path[-1]), bool):
+            box[path[-1]] = round(px / r, 8)
+
+
+# ── close-side stamps (Phase 3, 2026-12-22) -- REPORT ONLY ───────────────────
+# What the daily bars say about a close this run just booked, read off the
+# frame its exit price came from. Nothing reads either to decide anything.
+# Each is written whole or not at all (absent = not known), once, by the run
+# that closes the row: a closed row is never touched again, and a hand close
+# (close_bot_position holds no frame) carries neither. Long rows only: both
+# shapes name a LOW, a long's stop side.
+#
+#   stop_bar      {date, open, low} of the exit day's daily bar, on a stop fill
+#                 (_STOP_BAR_EXITS). The book fills a stop at the price a scan
+#                 SAW; with this bar the distance past the stop splits into
+#                 the gap (stop to the open) and the scan's own lag. The bar
+#                 is still FORMING when the exit is booked: `open` is the
+#                 day's open, `low` the day's low up to that scan -- not the
+#                 session's final low.
+#   resting_stop  {hit, px, r} on a row that never reached TP1, so its stop
+#                 never moved: what an order RESTING at the original stop
+#                 (entry - risk) would have got. hit = the date of the first
+#                 daily bar after the fill bar that traded at or under it;
+#                 px = the stop, or that bar's open when it opened at or under
+#                 it (a gap fills at the open); r = (px - entry) / risk, before
+#                 costs. Three nulls = bars were read and none reached it.
+
+#: The stop fills `stop_bar` is written on: the stop before TP1 and the trail
+#: after it. The 10% runner's stop after TP3 ("target") is not one of them.
+_STOP_BAR_EXITS = ("stop", "trail")
+
+
+def _bar_ohl(frame, i: int) -> dict | None:
+    """{date, open, low} of the frame's i-th daily bar -- or None unless ALL
+    three are readable (both prices finite and > 0). `low` is never above the
+    bar's own Close: a vendor's Low can miss the last trade (271 of the 1.04M
+    archived ASX bars close under their own low), and the book's exit price is
+    that Close, so the bare Low could tell a stopped row its stop was never
+    reached."""
+    try:
+        day = _bar_day(frame.index[i])
+        opened, low = _finite_pos(frame["Open"].iloc[i]), _finite_pos(frame["Low"].iloc[i])
+        last = _finite_pos(frame["Close"].iloc[i])
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return None
+    if day is None or opened is None or low is None:
+        return None
+    if last is not None:
+        low = min(low, last)
+    return {"date": day.isoformat(), "open": round(opened, 8), "low": round(low, 8)}
+
+
+def _stamp_stop_bar(pos: dict, frame) -> None:
+    """THE STOP-BAR STAMP. REPORT ONLY.
+
+    On a long the run just closed on a stop fill: the daily bar its exit price
+    was read from -- the frame's last bar -- as {date, open, low}. Written
+    only when that bar IS the exit day's (a frame that ends on an earlier
+    session has no bar of the exit to name) and all three parts are readable.
+    """
+    if (pos.get("status") != "closed" or "stop_bar" in pos
+            or pos.get("direction") != "long"
+            or pos.get("exit_reason") not in _STOP_BAR_EXITS
+            or frame is None or not len(frame)):
+        return
+    bar = _bar_ohl(frame, -1)
+    if bar and bar["date"] == str(pos.get("exit_date") or "")[:10]:
+        pos["stop_bar"] = bar
+
+
+def _resting_stop(pos: dict, frame) -> dict | None:
+    """The `resting_stop` stamp for a closed long that never reached TP1, or
+    None when the frame cannot answer without a guess.
+
+    BARS: every daily bar dated AFTER the fill bar (`fill_bar.date`; a row
+    older than that stamp counts from its `entry_date`), oldest first. The
+    fill bar itself is never read -- its low may predate the fill -- so a touch
+    later on the fill's own day is not seen, and a row stopped out on that day
+    has no bar to read (None). The frame must reach back to the fill bar, and
+    a bar in the way with no date, open or low, or dated out of order, ends it
+    (None): it could hide the touch. A bar still forming is read as it stands:
+    a touch already made stays made.
+
+    PRICES: the row is booked in the prices that traded; a stock frame is
+    back-adjusted, so each bar before a dividend's ex-date reads LOWER than
+    it traded (data.py auto_adjust; splits are restated on the row by the
+    mark-sanity guard). The check is the fill bar's own open: the frame's open
+    for that bar against the one stamped at the fill.
+      * within VIVEK_BOT_RESTING_STOP_BASIS_TOL, or crypto (exchange klines
+        are never adjusted): the bars are the row's prices -- the first touch
+        is reported whichever bar it is.
+      * lower, or no check possible (no `fill_bar`): earlier bars may read low
+        but never high, so two answers still hold -- NO bar reached the stop
+        even so (three nulls), or the first to reach it is the EXIT DAY's own
+        bar, the frame's newest, which is as traded (no later ex-date exists
+        to rebase it; the exit price was read off it). An earlier bar reaching
+        it may be the adjustment's doing, and so may a newest bar from a past
+        session (the name has not printed on the exit day, which may be an
+        ex-date): None.
+      * higher: the series was scaled up since the fill, which no dividend
+        does: None.
+    """
+    entry, risk = _finite_pos(pos.get("entry")), _finite_pos(pos.get("risk"))
+    if entry is None or risk is None:
+        return None
+    # The ORIGINAL stop (it never moved before TP1), at the 8 dp the book
+    # stores every price to, so a low AT the stop compares equal.
+    stop = round(entry - risk, 8)
+    if not (stop > 0):
+        return None
+    landed = pos.get("fill_bar") if isinstance(pos.get("fill_bar"), dict) else None
+    filled = None
+    for raw in ((landed or {}).get("date"), pos.get("entry_date")):
+        try:
+            filled = dt.date.fromisoformat(str(raw)[:10])
+            break
+        except ValueError:
+            landed = None                    # an unreadable stamp is no stamp
+    if filled is None:
+        return None
+    n = len(frame)
+    first_after = later = None
+    for i in range(n - 1, -1, -1):
+        day = _bar_day(frame.index[i])
+        if day is None or (later is not None and not (day < later)):
+            return None                      # the bars cannot be put in order
+        if day <= filled:
+            break
+        first_after, later = i, day
+    else:
+        return None                          # the frame starts after the fill bar
+    if first_after is None:
+        return None                          # no bar after the fill bar yet
+    same_prices = pos.get("market") == "crypto"
+    if not same_prices and landed is not None:
+        at_fill = _bar_stamp(frame, first_after - 1)
+        stamped = _finite_pos(landed.get("open"))
+        if at_fill and stamped and at_fill["date"] == filled.isoformat():
+            ratio = at_fill["open"] / stamped
+            tol = float(config.VIVEK_BOT_RESTING_STOP_BASIS_TOL)
+            if abs(ratio - 1.0) <= tol:
+                same_prices = True
+            elif ratio > 1.0:
+                return None
+    exit_day = str(pos.get("exit_date") or "")[:10]
+    for j in range(first_after, n):
+        bar = _bar_ohl(frame, j)
+        if bar is None:
+            return None
+        if min(bar["low"], bar["open"]) <= stop:
+            if not same_prices and not (j == n - 1 and bar["date"] == exit_day):
+                return None
+            px = bar["open"] if bar["open"] <= stop else stop
+            return {"hit": bar["date"], "px": round(px, 8),
+                    "r": round((px - entry) / risk, 4)}
+    return {"hit": None, "px": None, "r": None}
+
+
+def _stamp_resting_stop(pos: dict, frame) -> None:
+    """THE RESTING-STOP STAMP. REPORT ONLY.
+
+    The book closes a stop at the price a scan saw, up to an hour (and a
+    15-minute feed delay) after the stop was crossed, and never closes one the
+    price crossed and recovered from between two scans. On a long the run
+    just closed WITHOUT ever reaching TP1 -- stopped, or timed out -- this
+    records what a resting stop order would have got (_resting_stop).
+    """
+    if (pos.get("status") != "closed" or "resting_stop" in pos
+            or pos.get("direction") != "long" or pos.get("tp1_hit") is not False
+            or frame is None or not len(frame)):
+        return
+    rest = _resting_stop(pos, frame)
+    if rest is not None:
+        pos["resting_stop"] = rest
+
+
 def close_bot_position(symbol: str, market: str, price: float,
                        direction: str | None = None, day: str | None = None,
                        reason: str = "manual") -> dict | None:
@@ -1585,6 +1968,71 @@ def _record_skips(market: str, decision: dict, fill_codes: dict[str, str],
                           "reasons": dict(sorted(reasons.items()))}
 
 
+#: FAIL-OPEN PASSES, per market, from the last in-session run of this process
+#: (finding #121, 2026-12-22). COUNTING ONLY. Three entry gates let a row
+#: through when they cannot be answered -- the earnings buffer (a failed
+#: lookup, or no report date listed), the per-sector cap (a row with no
+#: sector is exempt) and the liquidity gates (no ADV is exempt) -- and a
+#: sector merge that raises leaves rows blank for that cap. This counts the
+#: FILLS a run took that way. It changes no gate and nothing reads it to
+#: decide; scanner/run.py merges it into bot_rules.json `fail_open` the way
+#: LAST_SKIPS becomes `skips`, so a market that did not run in session keeps
+#: its last published record.
+LAST_FAIL_OPEN: dict[str, dict] = {}
+
+
+def _record_fail_open(market: str, opened: list[dict], now: dt.datetime, *,
+                      rows: list[dict], yf_map: dict, earnings_on: bool,
+                      sector_merge_ok: bool) -> None:
+    """Count the fills this run took past a gate that could not be answered.
+
+      fills                   rows the run opened: the denominator
+      earnings_lookup_failed  taken with the earnings lookup unanswered (it
+                              failed, or none could be made for the name)
+      earnings_no_date        taken with the lookup answered and no report
+                              date listed on or after the day: nothing to
+                              check. Both are null where the market has no
+                              earnings buffer (config.VIVEK_BOT_EARNINGS_MARKETS)
+      blank_sector            taken with no sector bucket -- the bot's own
+                              _sector_key blank -- so outside the sector cap
+      adv_unknown             taken with no ADV on the scan row, so outside
+                              the liquidity gates (the same test plan_trade
+                              applies)
+      sector_merge_failed     this run's sector merge raised
+
+    The earnings figures come from the per-day cache the gate itself filled
+    (_earnings_seen): never a second lookup.
+    """
+    by_sym = {str(r.get("symbol") or "").upper(): r for r in rows or []}
+    failed = no_date = blank = no_adv = 0
+    for pos in opened:
+        sym = pos.get("symbol")
+        if earnings_on:
+            seen = _earnings_seen(yf_map.get(sym), now.date(), _EARNINGS_CACHE)
+            if seen is None or seen.get("lookup") != "ok":
+                failed += 1
+            elif not seen.get("next"):
+                no_date += 1
+        if not vivek_bot._sector_key(sym, pos.get("sector"), market):
+            blank += 1
+        adv = (by_sym.get(str(sym or "").upper()) or {}).get("adv_usd")
+        try:
+            known = adv is not None and adv > 0
+        except TypeError:
+            known = False
+        if not known:
+            no_adv += 1
+    LAST_FAIL_OPEN[market] = {
+        "at": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "fills": len(opened),
+        "earnings_lookup_failed": failed if earnings_on else None,
+        "earnings_no_date": no_date if earnings_on else None,
+        "blank_sector": blank,
+        "adv_unknown": no_adv,
+        "sector_merge_failed": not sector_merge_ok,
+    }
+
+
 #: decide() skip codes that mean "a cap had no room" -- the only refusals a
 #: plan freed at the fill can change (see the refill in run_market).
 _CAPACITY_SKIPS = frozenset({"book_full", "global_cap", "notional_cap",
@@ -1770,12 +2218,16 @@ def no_bar_today(market: str, frames: dict | None, today: dt.date) -> bool:
 
 def run_market(market: str, results: list[dict], frames: dict, universe: list[dict],
                equity: float | None = None, dry_run: bool | None = None,
-               now: dt.datetime | None = None) -> dict:
+               now: dt.datetime | None = None, scan_at=None) -> dict:
     """Run the execution layer for ONE market and return the (updated) book.
 
     No-op (returns the loaded book unchanged) when VIVEK_BOT_ENABLED is False.
     When `dry_run` (defaults to VIVEK_BOT_DRY_RUN) is True it decides + logs but
     does NOT write the book — the final safety gate.
+
+    `scan_at` is REPORT ONLY: the instant the scan that built `results` judged
+    forming bars at (its payload's generated_at). Only the `level_asof` fill
+    stamp reads it (_plan_asof); no decision does.
     """
     if not config.VIVEK_BOT_ENABLED:
         log.info("vivek_run [%s]: disabled (VIVEK_BOT_ENABLED=False) - no-op", market)
@@ -1977,12 +2429,21 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         # `session_open` is what stops a closed-market scan burning the 3-run
         # challenge budget on a run that could never have managed anything.
         if price is not None:
+            splits_seen = _split_count(pos)
             price = _mark_sanity(pos, price, market, session_open=is_open,
                                  frame=frames.get(yf_map.get(pos["symbol"])), day=day)
             if price is None:
                 # hc4-3 (owner, 2026-12-22): the loss guard below must not
                 # value the position at the print this run just refused.
                 refused_marks[pos["symbol"]] = _book_mark(pos)
+            elif _split_count(pos) > splits_seen:
+                # The guard just restated the row into a post-split basis; the
+                # fill-bar price stamps follow it. REPORT ONLY, guarded.
+                try:
+                    _restate_fill_stamps(pos, pos["splits"][-1].get("ratio"))
+                except Exception as e:
+                    _stamp_failed(market, "split restatement of the fill-bar stamps",
+                                  pos.get("id"), e)
         if price is not None:
             # An ACCEPTED mark is a price the book used -- it becomes last_mark,
             # unreal_r and tomorrow's guard reference -- so it belongs in
@@ -1991,6 +2452,15 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         if price is not None and market == "crypto":
             _stamp_identity(pos, frames.get(yf_map.get(pos["symbol"])), src, anchor_of)
         if is_open and price is not None:
+            # Next-open stamp on a row filled after the bell -- REPORT ONLY,
+            # BEFORE this run's management, so a row it closes carries it too.
+            # A report stamp may never cost the run its book write.
+            if pos.get("post_bell") and not pos.get("next_open"):
+                try:
+                    _stamp_next_open(pos, frames.get(yf_map.get(pos["symbol"])))
+                except Exception as e:
+                    _stamp_failed(market, "next-open stamp", pos.get("id"), e)
+            was_open = pos.get("status") == "open"
             _mark(pos, price, day, costs)
             # Day-14 stamp (hc4-2 item 4) -- REPORT ONLY, before any exit below.
             _stamp_d14(pos, price, day)
@@ -2004,6 +2474,19 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                 log.info("vivek_run [%s]: TIME-STOP %s - %s days without TP1, "
                          "closed @ %g (%+.2fR)", market, pos["symbol"],
                          _held_days(pos, day), price, pos.get("realized_r") or 0)
+            if was_open and pos.get("status") == "closed":
+                # Close-side stamps -- REPORT ONLY, on a row THIS run just
+                # closed, off the frame its exit price was read from. Each
+                # apart: one never costs the other, or the run its book write.
+                exit_frame = frames.get(yf_map.get(pos["symbol"]))
+                try:
+                    _stamp_stop_bar(pos, exit_frame)
+                except Exception as e:
+                    _stamp_failed(market, "stop-bar stamp", pos.get("id"), e)
+                try:
+                    _stamp_resting_stop(pos, exit_frame)
+                except Exception as e:
+                    _stamp_failed(market, "resting-stop stamp", pos.get("id"), e)
         if pos.get("status") == "closed":
             book["closed"].append(pos)
             closed_events.append(pos)
@@ -2116,6 +2599,7 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
     # The SAME merge is applied to the open book, which back-fills positions
     # opened before this existed (18 of the 23 rows carried sector:'') so the
     # cap counts what is actually held, not just what is being added today.
+    sector_merge_ok = True               # COUNTING ONLY: bot_rules.json `fail_open`
     try:
         from .. import sectorcache
         cache = sectorcache.load_cache()
@@ -2189,8 +2673,11 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                         int(config.VIVEK_BOT_MAX_PER_SECTOR or 0),
                         ", ".join(heavy))
     except Exception as e:                                       # noqa: BLE001
+        sector_merge_ok = False
+        # ASCII like every scanner log line: the error text is a library's.
+        why = f"{type(e).__name__}: {e}".encode("ascii", "backslashreplace").decode("ascii")
         log.warning("vivek_run [%s]: sector merge skipped (%s) - the per-sector "
-                    "cap will only bind on rows that already carry one", market, e)
+                    "cap will only bind on rows that already carry one", market, why)
     # NOTIONAL RIDES ALONG TOO (2026-07-28). decide() seeds `open_notional` from
     # this projection, so omitting the field made the $150,000 ceiling count
     # every market's exposure EXCEPT the one it was deciding for — an effective
@@ -2355,6 +2842,12 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         except Exception as e:
             _stamp_failed(market, "fill stamps", ",".join(
                 str(p.get("id")) for p in opened_events), e)
+        try:                     # REPORT ONLY, and apart: one set never costs the other
+            _stamp_fill_bars(opened_events, market=market, rows=results, frames=frames,
+                             yf_map=yf_map, now=now, scan_at=scan_at)
+        except Exception as e:
+            _stamp_failed(market, "fill-bar stamps", ",".join(
+                str(p.get("id")) for p in opened_events), e)
 
     if is_open:
         try:                     # REPORT ONLY too: it may never cost the save below
@@ -2363,6 +2856,16 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                           rows=asked, gated=[r for r in scanned or [] if id(r) not in kept])
         except Exception as e:
             _stamp_failed(market, "not-taken record", "this run", e)
+    if is_open and not dry_run:
+        # COUNTING ONLY (finding #121): the fills this run really booked past
+        # a gate that could not be answered. A dry run books none, so it
+        # leaves the last real run's record standing.
+        try:
+            _record_fail_open(market, opened_events, now, rows=results, yf_map=yf_map,
+                              earnings_on=earnings_gate and earnings_buffer > 0,
+                              sector_merge_ok=sector_merge_ok)
+        except Exception as e:
+            _stamp_failed(market, "fail-open count", "this run", e)
 
     book_open = sum(1 for p in book["open"] if p.get("market") == market)
     book_short = sum(1 for p in book["open"]

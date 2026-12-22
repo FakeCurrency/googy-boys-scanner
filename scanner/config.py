@@ -883,6 +883,15 @@ VIVEK_BOT_MAX_HOLD_DAYS  = 28
 #    decision pack's fixed-horizon what-if. Nothing reads it to decide; it
 #    moves with the time stop (0 = off with it).
 VIVEK_BOT_HORIZON_STAMP_DAYS = (VIVEK_BOT_MAX_HOLD_DAYS + 1) if VIVEK_BOT_MAX_HOLD_DAYS else 0
+#  • RESTING_STOP_BASIS_TOL (2026-12-22, REPORT ONLY): the `resting_stop`
+#    close stamp reads daily lows off the frame the run holds, and a stock
+#    frame is dividend-adjusted (data.py auto_adjust): every bar before an
+#    ex-date reads lower than it traded. The row's `fill_bar` open is the
+#    check -- the frame's open for that bar within this fraction of the open
+#    stamped at the fill = the same prices the row was booked in. 1 bp: far
+#    over float noise, under any dividend worth a touch (a smaller one moves a
+#    low by less than this). Nothing reads it to decide anything.
+VIVEK_BOT_RESTING_STOP_BASIS_TOL = 0.0001
 #  • REENTRY_COOLDOWN_DAYS: after a full stop-out, don't re-enter the same
 #    symbol for this many days — stops the bot churning the same level and
 #    re-donating 1R per scan cycle while a setup keeps re-arming. 0 = off.

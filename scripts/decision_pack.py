@@ -1846,7 +1846,12 @@ def resting_stop_report(closed):
     difference is the scan's lag and how the gap was filled) and the ones
     the book carried on with (`missed`: an intrabar touch no hourly scan
     saw), each as {"n", "book", "rest"} average R; and both totals over all
-    of the market's stamped rows. `unreadable` stamps are left out."""
+    of the market's stamped rows. `unreadable` stamps are left out, and so
+    are the `bare` rows: closed before TP1 by the rules since the stamps
+    shipped (they carry `closed_at`) with none, because their bars cannot
+    say whether the order filled earlier (vivek_run._resting_stop) -- most
+    often an earlier touch no dividend check could prove, so touches are
+    undercounted."""
     out = {}
     for mk in MARKETS:
         stamped = [(r, resting_value(r)) for r in closed
@@ -1855,12 +1860,15 @@ def resting_stop_report(closed):
         if not stamped:
             continue
         hit = [(r, v) for r, v in rows if r["resting_stop"].get("hit") is not None]
+        bare = sum(1 for r in closed if r.get("market") == mk and r.get("closed_at")
+                   and r.get("exit_reason") in ("stop", "time") and not r.get("tp1_hit")
+                   and not isinstance(r.get("resting_stop"), dict))
 
         def pair(ps):
             n = len(ps)
             return {"n": n, "book": round(sum(r_of(r) for r, _ in ps) / n, 3) if n else None,
                     "rest": round(sum(v for _, v in ps) / n, 3) if n else None}
-        out[mk] = {"n": len(rows), "unreadable": len(stamped) - len(rows), "hit": len(hit),
+        out[mk] = {"n": len(rows), "unreadable": len(stamped) - len(rows), "hit": len(hit), "bare": bare,
                    "both": pair([(r, v) for r, v in hit if r.get("exit_reason") == "stop"]),
                    "missed": pair([(r, v) for r, v in hit if r.get("exit_reason") != "stop"]),
                    "book_total": round(sum(r_of(r) for r, _ in rows), 2),
@@ -2396,6 +2404,9 @@ def main(argv=None, root=ROOT, out=sys.stdout):
                      f"{r_text(v['rest_total'])}")
         if v["unreadable"]:
             parts.append(f"{plural(v['unreadable'], 'stamp')} cannot be read")
+        if v["bare"]:
+            parts.append(f"{v['bare']} more closed before TP1 with no stamp (their bars cannot say "
+                         f"whether the order filled earlier): left out, so touches are undercounted")
         w(" | ".join(parts))
     w("  fill bar (the paper fill against that day's open; a fill booked after the bell against "
       "the next session's open; in R of the row's own risk):")

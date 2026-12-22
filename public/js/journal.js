@@ -502,13 +502,14 @@
       return wall - off;
     } catch (_) { return wall; }
   }
-  // A close carries a DATE, not a time: no closed row in the book records
-  // when in the day it closed (exits[] is dates too). This used to parse
-  // `${exit_date}T16:00` and every closed trade read "04:00 PM" — a time that
-  // never happened, for crypto and NASDAQ closes alike — and hold durations
-  // were measured to it (REFINE200 #187). A row WITH a real `closed_at` is
-  // honoured; otherwise the close is the local midnight of its date, which is
-  // only ever used to ORDER rows, never printed as a time.
+  // A close booked before 22 Dec 2026 carries a DATE, not a time: its row
+  // never recorded when in the day it closed (exits[] is dates too). This used
+  // to parse `${exit_date}T16:00` and every closed trade read "04:00 PM" — a
+  // time that never happened, for crypto and NASDAQ closes alike — and hold
+  // durations were measured to it (REFINE200 #187). The close writer now
+  // stamps `closed_at` (UTC) on every close, and that instant is used; without
+  // it the close is the local midnight of its date, which is only ever used to
+  // ORDER rows, never printed as a time.
   function exitMs(t) {
     const at = Date.parse(t.closed_at || "");
     if (!isNaN(at)) return at;
@@ -580,7 +581,7 @@
     const sorted = byExit(closed.filter((t) => t.realized_r != null));
     let r = 0, d = 0;
     const pts = [{ r: 0, d: 0, date: sorted.length ? sorted[0].entry_date || null : null }];
-    for (const t of sorted) { r += t.realized_r; d += (dollarsOf(t) || 0); pts.push({ r: round(r, 3), d: round(d, 2), date: t.exit_date || null }); }
+    for (const t of sorted) { r += t.realized_r; d += (dollarsOf(t) || 0); pts.push({ r: round(r, 3), d: round(d, 2), date: exitDay(t) }); }
     return pts;
   }
 
@@ -2560,7 +2561,7 @@
     const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow - off * 7);
     const start = mon.getTime();
     // The week's seven local dates, Mon first — what a close's exitDay() is
-    // matched against (REFINE200 #187: a close has a date, not a time).
+    // matched against, day by day (REFINE200 #187), never in milliseconds.
     const days = Array.from({ length: 7 }, (_, i) =>
       ymd(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i)));
     return { start, end: start + 7 * 86400e3, mon, days };
