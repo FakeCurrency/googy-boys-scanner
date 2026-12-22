@@ -187,7 +187,7 @@ jobs:
               ;;
             3)
               echo "published=false" >> "$GITHUB_OUTPUT"
-              echo "::warning::momentum $MARKET published nothing - no name could be screened (an empty download, or every bar too old, as after a four-day close) and the previous file was kept. This is a REPORTED DECISION, not a fault; the watchdog for it is the next run."
+              echo "::warning::momentum $MARKET published nothing - no name could be screened (an empty download, or every bar too old) and the previous file was kept. This is a REPORTED DECISION, not a fault; the watchdog for it is the next run."
               ;;
             *)
               echo "::error::momentum $MARKET failed with exit $RC"

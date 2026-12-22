@@ -304,7 +304,8 @@ ADV_WINDOW: int = 20
 # Measured in the MARKET's own calendar, never the runner's clock -- an ASX
 # frame looks a day fresher than it is under a naive local date. Computing a
 # fresh signal off a stale last bar is the most dangerous silent failure a
-# screener has.
+# screener has. A bar from the newest finished session is never too old, though
+# a four-day close makes it 4 days old (run.newest_session).
 MAX_DATA_AGE_DAYS: int = 3
 
 # Reject a frame whose last N bars are all zero volume: suspended and

@@ -36,7 +36,8 @@ scans). Cloudflare Pages serves `public/` on every push to `main`.
 **A day an exchange is shut** (a public holiday; owner ruling 2026-12-22).
 Nothing changes in the schedule: the weekday scans still run and still publish
 (at the last session's closing prices), so "Last scanned", `/api/health` and
-the watchdog read as on any other day. What changes is the paper bot: on a
+the watchdog read as on any other day, and the NEWS page heads those numbers
+as the last session's. What changes is the paper bot: on a
 full-day closure in `config.MARKET_HOLIDAYS` it opens nothing and books no
 stop, target, trail or time stop for that market, and the scan log's bot line
 says so: `bot book: N open | 0 short | NASDAQ is shut all day (Christmas Day):
@@ -278,10 +279,12 @@ yet (the phone alert is owner step 1), so:
   every check (`watchdog.raise_alarm`).
 
 Noise contract: first detection, a reminder every 6h while unresolved, one
-recovery notice. A file that is missing or cannot be read ends nothing: what was
-open stays open, named on the run page as "still open, could not be checked this
-run", until that file reads and says otherwise. If a workflow FAILED outright, GitHub's own email is the alert
-and the watchdog stays quiet about it. Thresholds: `WATCHDOG_*` in config.
+recovery notice. A file that is missing or cannot be read, or a question GitHub
+does not answer, ends nothing: what was open stays open, named on the run page as
+"still open, could not be checked this run", until an answer says otherwise. If a
+workflow FAILED outright, GitHub's own email is the alert and the watchdog stays
+quiet about it: an open "last successful run" alarm for it stays open, with no
+reminders, until a run succeeds. Thresholds: `WATCHDOG_*` in config.
 
 **What each finding means / what to do:**
 
