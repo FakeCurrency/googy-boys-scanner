@@ -238,9 +238,13 @@
 }
 .mo-pricewrap { text-align: right; min-width: 92px; }
 @media (max-width: 560px) {
-  /* Still a CARD at 390px: the spark slot narrows rather than wrapping the row. */
+  /* A phone has no room for an empty slot (2026-12-22): it left the price in
+     the middle of the card, lined up with nothing. The price starts where the
+     name and the chips start; a series, if one is ever published, narrows. */
+  .mo-right { grid-column: 3 / -1; }
   .mo-spark { width: 44px; flex-basis: 44px; }
-  .mo-pricewrap { min-width: 74px; }
+  .mo-spark.is-empty { display: none; }
+  .mo-pricewrap { min-width: 74px; text-align: left; }
 }
 
 /* The explainer under the list takes styles.css's .pm-disclaimer look; here

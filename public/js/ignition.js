@@ -1123,6 +1123,7 @@
   const bts = {};           // market -> same, for the backtest
   const chs = {};           // market -> same, for the chart sidecar
   let openFor = null;       // the market whose panel is open, or null
+  let room = "";            // the height an open panel keeps while its file loads
   let current = null;       // the market the deck is showing (last sync)
   let painted = "";         // what the panel currently shows, to skip repaints
   let deckReady = null;     // the deck's latest re-render callback (pill's onReady)
@@ -1232,9 +1233,12 @@
     }));
   }
 
-  function toggle(market) {
+  // `px` (the way back from an Ignition chart): the panel is opened before its
+  // file is in, and `px` is the height it had -- sync() keeps that much room.
+  function toggle(market, px) {
     if (!isMarket(market)) return false;
     openFor = openFor === market ? null : market;
+    room = px > 0 ? px + "px" : "70vh";
     return openFor === market;
   }
 
@@ -1292,7 +1296,11 @@
     if (!host) return;
     const e = live[market];
     if (openFor !== market || !isMarket(market) || !e || !e.data) {
-      if (!host.hidden) host.hidden = true;
+      // open but not loaded: an empty box of its height, so the rows under it
+      // are not pushed down when it lands
+      const wait = openFor === market && isMarket(market) && entryStatus(e) === "loading";
+      if (host.hidden === wait) host.hidden = !wait;
+      if (host.style) host.style.minHeight = wait ? room : "";
       if (host.innerHTML) host.innerHTML = "";
       painted = "";
       return;
@@ -1326,6 +1334,7 @@
     }
     host.innerHTML = html;
     host.hidden = false;
+    if (host.style) host.style.minHeight = "";
     painted = key;
   }
 

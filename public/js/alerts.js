@@ -211,6 +211,19 @@
   const search = document.getElementById("al-search");
   if (search) search.addEventListener("input", () => { state.q = search.value || ""; render(); });
 
+  // Back from a chart (js/util.js): the filters, the days left open, and the
+  // place on the list.
+  const KEPT = ["market", "q", "triplesOnly", "toggled"];
+  const back = VivekUtil.keepPlace({ list: "#al-list",
+    view: () => Object.fromEntries(KEPT.map((k) => [k, state[k]])) });
+  if (back) {
+    KEPT.forEach((k) => { if (back[k] != null && typeof back[k] === typeof state[k]) state[k] = back[k]; });
+    document.querySelectorAll("#al-market .pm-chip").forEach((c) =>
+      c.classList.toggle("is-active", c.dataset.market === state.market));
+    if (triplesChip) triplesChip.classList.toggle("is-active", state.triplesOnly);
+    if (search) search.value = state.q;
+  }
+
   function loadHistory() {
     fetchT("data/phasemap/alert_history.json", { cache: "no-cache" })
       .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })

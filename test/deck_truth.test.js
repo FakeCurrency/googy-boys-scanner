@@ -331,7 +331,8 @@ test("#92 ONE table says which grades a tab lists, and buildList reads it", () =
 });
 
 // The shipped renderRows, tabNow, paintTabs and buildList over fake DOM.
-function deckHarness(stateOver) {
+// `place`: { held, y } the row the reader is being put back on, his scroll.
+function deckHarness(stateOver, place) {
   const mkBtn = (tab) => {
     const b = { dataset: { tab }, on: false, pressed: "false",
       classList: { toggle: (c, v) => { if (c === "is-active") b.on = !!v; } },
@@ -345,12 +346,15 @@ function deckHarness(stateOver) {
     vkEntry: new Set(), vkDir: "LONG", vkRecent: false, vkHighConv: false, vkConfl: false, vkAtLevel: false,
     data: { results: cryptoRows() }, dataKey: "crypto:vivek" }, stateOver || {});
   const body = "const viewKey = () => `${state.market}:${state.mode}`; let _rowsToken = 0; let _rowsPainted = false;\n" +
+    constSrc(APP, "deckHref") + constSrc(APP, "ROW_MIN_PX") + constSrc(APP, "firstBatch") +
     TABS + fnSrc(APP, "tabNow") + fnSrc(APP, "paintTabs") + fnSrc(APP, "filterRows") + fnSrc(APP, "buildList") +
     fnSrc(APP, "wireCapAll") + fnSrc(APP, "renderRows") + "return { renderRows, tabNow };";
   const api = new Function("state", "$", "document", "refreshAlertSyms", "sortRows", "sortDirOf", "triggeredRecently",
-    "isHighConviction", "esc", "sectorSortKey", "GRADE_VAR", "isFundReit", "rowHtml", "requestAnimationFrame", body)(
+    "isHighConviction", "esc", "sectorSortKey", "GRADE_VAR", "isFundReit", "rowHtml", "requestAnimationFrame",
+    "VivekUtil", "window", body)(
     state, () => wrap, document, () => {}, (l) => l, () => "desc", () => false, () => false, esc,
-    () => null, {}, () => false, (r) => `<div class="row-wrap" data-sym="${r.symbol}"></div>`, () => {});
+    () => null, {}, () => false, (r) => `<div class="row-wrap" data-sym="${r.symbol}"></div>`, () => {},
+    { heldRow: () => (place && place.held) || "" }, { scrollY: (place && place.y) || 0, innerHeight: 844 });
   const active = () => btns.filter((b) => b.on).map((b) => b.dataset.tab + ":" + b.pressed).join(",");
   return { state, wrap, active, render: api.renderRows, tabNow: api.tabNow };
 }
@@ -374,6 +378,21 @@ test("#92 the deck lists the fuller tab, lights it, says so in one line, and kee
   assert.deepEqual(symsIn(h.wrap.innerHTML), ["XMR"]);
   assert.equal(h.active(), "aplus:true");
   assert.ok(!/tab-note/.test(h.wrap.innerHTML));
+});
+
+test("coming back far down the list draws that far at once; a repaint never shortens the page under him", () => {
+  const results = Array.from({ length: 200 }, (_, i) => ({ symbol: "S" + i, grade: "A+", dir: "LONG" }));
+  const drawn = (place, paints = 1) => {
+    const h = deckHarness({ data: { results } }, place);
+    for (let i = 0; i < paints; i++) h.render();
+    return symsIn(h.wrap.innerHTML).length;
+  };
+  assert.equal(drawn(), 40, "a fresh visit: 40 rows at once, the rest frame by frame");
+  assert.equal(drawn({ held: "chart.html?m=crypto&s=S120&mode=vivek&src=deck" }), 140, "the row he left, and a screen past it");
+  assert.equal(drawn({ held: "chart.html?m=crypto&s=GONE&mode=vivek&src=deck" }), 40, "a row that has left the list changes nothing");
+  assert.ok(drawn({ y: 5000 }, 2) >= Math.ceil((5000 + 844) / 84), "a repaint draws every row down to the screen he is on (84px each on a phone)");
+  // the first paint's entrance slide is for a list he has not seen yet
+  assert.match(fnSrc(APP, "rowHtml"), /const enter = _rowsPainted \|\| VivekUtil\.heldRow\(\) \? "" : " row-in";/);
 });
 
 test("#92 a picked tab that is empty shows its own empty state, not another tab", () => {

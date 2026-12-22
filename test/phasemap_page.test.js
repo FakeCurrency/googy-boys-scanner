@@ -78,7 +78,7 @@ function stubEl(name) {
 // width (opts.strip.fit) is a function of the names drawn into it.
 function stripEl(byId, log, fit) {
   const node = {
-    id: "", className: "", _html: "", more: null, children: [],
+    id: "", className: "", _html: "", more: null, children: [], style: {},
     classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
     get innerHTML() { return this._html; },
     set innerHTML(v) {
@@ -134,7 +134,7 @@ function boot(initialMarket, opts = {}) {
   const PM = {
     fmtDay: SHIPPED_FMT_DAY,
     esc: (s) => String(s == null ? "" : s),
-    fetchTimeout: (url) => new Promise((resolve) => { pending[url] = (body, status) => resolve(json(body, status)); }),
+    fetchTimeout: (url) => new Promise((resolve) => { pending[url] = (body, status) => resolve(json(body, status)); if (PM.onFetch) PM.onFetch(url); }),
     loadConfluence: () => Promise.resolve({ of: () => null, all: () => [] }),
     staleBadgeHTML: () => "", loadFailKind: () => "unreachable", retryHTML: () => "",
     confluenceChipHTML: () => "", confluenceBannerHTML: () => "", headBadgesHTML: () => "",
@@ -401,7 +401,9 @@ async function deliver(app, market, body) {
     ok(strip && strip.innerHTML.includes("m=asx&s=ASX0") && strip.more, "the ASX strip draws, with its +N more");
     const tapMore = strip.more.listeners.click[0];
     app.click("nasdaq");
-    ok(!app.byId["conf-banner"], "a market switch takes the other market's strip down at once");
+    const kept = app.byId["conf-banner"];
+    ok(kept.style.visibility === "hidden" && !/ASX\d/.test(kept.innerHTML),
+      "a market switch takes the other market's names down at once (its line is kept, unseen)");
     app.pending["data/phasemap/nasdaq/latest.json"](null, 503);
     app.pending["data/phasemap/nasdaq/narrations.json"](null, 503);
     await settle(); await settle();
@@ -413,6 +415,71 @@ async function deliver(app, market, body) {
     await new Promise((r) => setTimeout(r, 260));
     ok(!app.byId["conf-banner"], "nor does a rotate");
     ok(!app.stripLog.some((h) => /m=nasdaq[^"]*s=ASX/.test(h)), "an ASX name never links to the NASDAQ chart");
+  }
+
+  // 9b. The strip used to be asked for after the scan and to land on top of
+  //     the drawn cards: the list slid down 50px a second after it was read
+  //     (2026-12-22). Its line is kept, unseen, until the answer is in.
+  {
+    const asks = [];
+    const sent = [];
+    const late = { ...stripPM, onFetch: (url) => sent.push(url),
+      loadConfluence: (m) => new Promise((res) => asks.push([m, res, sent.join()])) };
+    const none = { of: () => null, all: () => [] };
+    const cards = payload("asx", ["BHP"], { as_of: "2026-10-13" });
+    const strip = (app) => app.byId["conf-banner"];
+    const unseen = (app) => strip(app).style.visibility === "hidden" && /<a /.test(strip(app).innerHTML);
+
+    const app = boot("asx", { strip: {}, PM: late });
+    eq(asks.length, 1, "the multi-lens files are asked for beside the scan, not after it");
+    eq(asks[0][2], "data/phasemap/asx/latest.json,data/phasemap/asx/narrations.json",
+      "and behind the scan's own two files, which draw the cards");
+    ok(unseen(app), "the strip's line is there, unseen, before the cards are");
+    await deliver(app, "asx", cards);
+    const line = strip(app);
+    ok(unseen(app), "and while they are drawn and the answer is still out");
+    asks[0][1](conflFor("asx"));
+    await settle();
+    ok(strip(app) === line && line.style.visibility === "" && line.innerHTML.includes("s=ASX0"),
+      "the answer fills that same line");
+
+    // nothing aligned, the cards already drawn: the empty line goes with the
+    // reader's next redraw, not from under his thumb
+    const quiet = boot("asx", { strip: {}, PM: late });
+    await deliver(quiet, "asx", cards);
+    asks[1][1](none);
+    await settle();
+    ok(strip(quiet) && unseen(quiet), "nothing aligned: the drawn cards do not move");
+    quiet.tab("watch");
+    ok(!strip(quiet), "and the empty line goes when the list is redrawn");
+
+    // nothing aligned, known before the cards: no line at all
+    const early = boot("asx", { strip: {}, PM: late });
+    asks[2][1](none);
+    await settle();
+    ok(!strip(early), "an answer that beats the cards leaves no empty line");
+    await deliver(early, "asx", cards);
+    ok(!strip(early), "nor do the cards bring it back");
+
+    // no scan, no strip -- whichever of the two is in first
+    const down = boot("asx", { strip: {}, PM: late });
+    down.pending["data/phasemap/asx/latest.json"](null, 503);
+    down.pending["data/phasemap/asx/narrations.json"](null, 503);
+    await settle(); await settle();
+    ok(!strip(down), "a failed scan keeps no line");
+    asks[3][1](conflFor("asx"));
+    await settle();
+    ok(!strip(down), "and an answer that lands after it draws no strip");
+  }
+
+  // 9c. An address that names a market (?m=asx) follows the switch, or the way
+  //     back from a chart would undo it.
+  {
+    const named = [];
+    const was = VivekUtil.nameMarket;
+    VivekUtil.nameMarket = (m) => named.push(m);
+    try { boot("asx").click("crypto"); } finally { VivekUtil.nameMarket = was; }
+    eq(named.join(), "crypto", "a market tap renames the market in the address");
   }
 
   // 10. #2: the one-line phone strip drops whole names until "+N more"

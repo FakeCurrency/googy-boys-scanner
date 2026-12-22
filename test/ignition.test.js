@@ -1405,6 +1405,30 @@ test("an ABSENT live file (404) hides silently: placeholder, then no pill, no co
     "the backtest is never fetched for a panel that cannot open");
 });
 
+test("opened before its file is in (back from its chart), the panel keeps its room, then gives it back", async () => {
+  // the deck draws its rows before this file lands: without the empty box they
+  // slid down a whole panel's height a moment later (2026-12-22)
+  const m = runModule(both(SAMPLE, BT));
+  m.host.style = {};
+  assert.equal(m.Ig.toggle("crypto", 412), true, "412px: the height it had when he left");
+  m.Ig.pill("crypto", () => {});
+  m.Ig.sync("crypto");
+  assert.deepEqual([m.host.hidden, m.host.innerHTML, m.host.style.minHeight], [false, "", "412px"]);
+  await settle();
+  m.Ig.sync("crypto");
+  assert.match(m.host.innerHTML, /ig-/);
+  assert.equal(m.host.style.minHeight, "", "loaded: its own height");
+  const none = runModule(() => r404());
+  none.host.style = {};
+  none.Ig.toggle("crypto");
+  none.Ig.pill("crypto", () => {});
+  none.Ig.sync("crypto");
+  assert.equal(none.host.style.minHeight, "70vh", "no record of its height");
+  await settle();
+  none.Ig.sync("crypto");
+  assert.deepEqual([none.host.hidden, none.host.style.minHeight], [true, ""], "no file: no box left behind");
+});
+
 test("a dead connection (fetch rejects) and a 5xx show a FAILED pill with a retry; an unreadable or wrong-shape body hides", async () => {
   for (const respond of [() => Promise.reject(new TypeError("Failed to fetch")),
                          () => Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) })]) {

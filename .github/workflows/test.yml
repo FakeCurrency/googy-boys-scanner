@@ -133,6 +133,10 @@ jobs:
       - name: Login link (SCAN / emergency close behind Cloudflare's login)
         if: success() || failure()
         run: node test/login_link.test.js
+
+      - name: Keeping the reader's place between a list and a chart
+        if: success() || failure()
+        run: node test/keep_place.test.js
       - name: Freshness-probe tests (/api/health per-market mode)
         if: success() || failure()
         run: node test/health.test.js
