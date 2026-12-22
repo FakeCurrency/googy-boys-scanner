@@ -50,6 +50,20 @@ class Zone:
     created_date: str = ""
     _touched: bool = False
 
+    def __post_init__(self) -> None:
+        # 1.4.0: a zone is a BAND. On sub-cent names the buffer maths could
+        # put an edge at or under zero, or both edges on one published price.
+        if not (math.isfinite(self.low) and math.isfinite(self.high)):
+            return
+        ref = max(abs(self.low), abs(self.high))
+        if not ref > 0:
+            return
+        step = 10.0 ** -max(CONFIG.price_decimals, PRICE_SIG_FIGS - 1 - math.floor(math.log10(ref)))
+        if not self.low > 0:
+            self.low = step
+        if self.high - self.low < step:
+            self.high = self.low + step
+
     def terminal(self) -> bool:
         return self.status in ("CONSUMED", "VIOLATED")
 
@@ -67,8 +81,10 @@ class Zone:
             self._touched = True
             if self.status == "UNTESTED":
                 self.status = "TESTED"
-        # consumed: daily close beyond the FAR edge (targets only)
-        if self.type == "TARGET" and self._touched:
+        # consumed: daily close beyond the FAR edge (targets only). 1.4.0: a
+        # bar that gapped clean over the band never touched it, and the close
+        # is beyond the far edge all the same.
+        if self.type == "TARGET":
             if self.side == "above" and bar_close > self.high:
                 self.status = "CONSUMED"
                 return

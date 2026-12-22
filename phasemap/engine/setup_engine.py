@@ -491,6 +491,11 @@ class SetupEngine:
     def _reset(self, i: int) -> None:
         self._set_state(i, "NEUTRAL")
         self.bars_in_box = 0
+        # 1.4.0: the range ends with the setup. A later sweep with no fresh
+        # quiet range then takes the CURRENT 40-bar range (_module2), not one
+        # that ended weeks before.
+        self.box_low = math.nan
+        self.box_high = math.nan
         self.trap_cluster = None
         self.sweep_index = -1
         self.sweep_extreme = math.nan
