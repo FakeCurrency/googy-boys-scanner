@@ -1595,6 +1595,8 @@ def run_parity(markets: list[str], limit: int | None, period: str,
     report = build_parity_report(eligible, coverage, params, variant_results, book=book)
     from . import replay_noise                   # NEXT100 #16: versus.random_timing + bands
     replay_noise.attach(report, series, book["taken"], rules)
+    from . import replay_fair                    # another share the same day; the same share later
+    report["versus"]["fair"] = replay_fair.fair_opponents(series, book["taken"], rules)
     report["mode"] = tag
     report["baseline"]["slot_scale"] = scale
     report["live_mix"] = live_mix()
@@ -1704,6 +1706,8 @@ def summary_markdown(report: dict) -> str:
     lines += ["", f"Baseline R/slot-month at the house stop fill (a resting stop): "
               f"{_fmt_r(port.get('r_per_slot_month_house'))} (worst print {_fmt_r(base_rpsm)})."]
     lines += replay_noise.versus_markdown(report)
+    from .replay_fair import fair_lines
+    lines += fair_lines(report)
     mkts = sorted(cov)
     cells = sorted({c for name in names for c in slices(name, "by_cell")})
     for title, key, cols in (("By market (book)", "by_market", mkts),

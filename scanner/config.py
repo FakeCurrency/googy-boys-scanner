@@ -1021,6 +1021,11 @@ VIVEK_PARITY_RANDOM_DRAWS = 20          # random entries per taken trade
 VIVEK_PARITY_RANDOM_SEED = 20261103     # one seed: the same data gives the same draws
 VIVEK_PARITY_BOOTSTRAP_N = 1000         # entry-month block-bootstrap resamples
 VIVEK_PARITY_PLACEBO_N = 200            # dropout placebos scored with the real pass gate
+# The two fairer opponents (scanner/replay_fair.py, 23 Dec 2026): another share of
+# the same market bought the SAME day, and the same share bought LATER.
+VIVEK_PARITY_FAIR_ALIKE_SHARE = 1 / 3   # "about as jumpy" = this share of that day's names, the nearest
+VIVEK_PARITY_FAIR_MIN_NAMES = 5         # fewer other names than this that day: the trade is left out
+VIVEK_PARITY_FAIR_LATER_FROM = 5        # "later" starts this many bars after the signal
 # NEXT100 #14 (3 Nov 2026): every decision replay also writes a SLIM summary
 # (schema 1, documented in scripts/decision_pack.py: the live-rules arm's
 # taken trades, each variant's verdict and R/slot-month, the run's commit SHA
