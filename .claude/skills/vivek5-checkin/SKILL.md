@@ -37,7 +37,7 @@ Use a subagent for the run listing when the window is long; the raw listing is l
 - **The ASX close counts from 16:40 Sydney.** A scan at 16:15 is not the close.
 - **NASDAQ belongs to New York's date.** At a Melbourne afternoon check-in, its book is 8 to 9 hours old by design.
 - **Late by design:**
-  - PhaseMap lands once a day at any hour, most often between 01:30 and 07:45.
+  - PhaseMap scans each market on weekdays, within about 45 minutes of its bar being final. Its nightly for all three is the backstop and lands at any hour, most often between 01:30 and 07:45.
   - Ignition ASX's first screen lands about 17:30 to 18:15; Ignition NASDAQ's about 16:35 to 17:30 New York (08:35 to 09:30 Melbourne, from its 21:34 UTC cron; its bar is final at 16:30 New York). GitHub runs both, so either can slip hours.
   - On Saturdays and Sundays crypto Momentum, due 19:00, waits for GitHub's own crons and can land hours late.
   - Hundreds of ASX names showing a day-old price intraday is thin trading, not a fault.
@@ -61,7 +61,7 @@ Viv's rule: he says what to do and Claude ships it (branch, PR, rebase-merge onc
 - **Never, during a check-in:**
   - Call `/api/heartbeat`, `/api/scan`, `/api/close` or `/api/morning_plays`, even through site-probe paths. They dispatch real work and spend heal budget.
   - Re-send the digest. It posts to a real Discord channel.
-  - Dispatch PhaseMap by hand. A later scheduled run then fails its must-change check and emails Viv.
+  - Dispatch PhaseMap by hand. Each market already gets two tries after its close, and the nightly after that.
   - Dispatch a mutating ops action.
   - Rerun or cancel a run you did not start.
 - **Before you dispatch anything** (a missed report-only lens, an ops read), check that no run of it is already queued. A duplicate you then cancel can email Viv "Run cancelled". Your own mistakes must never reach his inbox: that was the whole point of the 6 Oct ops change.

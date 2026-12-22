@@ -30,7 +30,7 @@ Several workflows go red in the same window, and the next run of each is green. 
 - `SCHEMA GATE FAILED` usually means a just-merged change and the data disagree.
 - `ERROR scanning <m>` then `!! N market(s) FAILED to scan` is a scanner crash. Yahoo throttling alone ("batch attempt 1/4 failed (empty result (likely throttled))") is normal and almost never turns a run red.
 - `Could not push after retries` means too many jobs were saving at once; the next run redoes it. close_position.yml prints its own version, `Could not push the close after 5 attempts`: the manual close did not land, and the workflow re-queues itself (up to 3 attempts). Check the next attempt before telling Viv.
-- PhaseMap `a must-change gate tripped ... the healthy markets were committed, this run is red for the starved one`: usually one market (often crypto) got no data; the others published.
+- PhaseMap `a must-change gate tripped ... the healthy markets were committed, this run is red for the starved one`: usually one market (often crypto) got no data; the others published. The nightly only: a run titled `PhaseMap after the close - <m>` warns instead (section 3).
 - `::error::morning_plays: Discord POST ... failed` or `Discord returned HTTP <n>`: the digest did not deliver; the next rung retries.
 
 **Code checks (CI)** red on a `claude/*` branch with event `pull_request` is unmerged work in progress; main is fine. Red on `push` to main means a merged change broke a test: fix it (it does not stop the scanner).
@@ -49,6 +49,7 @@ Several workflows go red in the same window, and the next run of each is green. 
 - **scan.yml**: a run whose gate printed `-> skip` scanned nothing and is green. A heartbeat run that lost its write only warns (`::warning::book not staged (manual run ...)`). Trust the data stamps.
 - **What the bot did** is in the scan log (runs from late Dec 2026 on; older logs have only the `bot book:` line and the bot's warnings): `vivek_run [<m>]: PAPER | OPEN | +N new, M closed (...)`, then one line a trade, `vivek_run [<m>]: OPEN  <SYM> long @ <price> (3D reclaim)` or `vivek_run [<m>]: CLOSE <SYM> <reason> @ <price> -> <R>`. `SKIP  <SYM> [<code>]` is a plan refused at the fill.
 - **momentum / ignition**: exit 3 (`published nothing - ... the previous file was kept`: an empty download, or every bar too old, as on the Monday of a four-day close) is green by design.
+- **phasemap.yml, titled `PhaseMap after the close - <m>`**: `::warning::phasemap <m> REFUSED to publish` or `failed (exit N)` is green by design. The next rung tries once more, then the nightly; it is news only if that is red too.
 - **evidence_brief.yml**: exit 1 ("brief names an ISSUE") stays green.
 - **clock_check.yml**: `CLOCK CHECK: COULD NOT CHECK` is green by design. One is a hiccup at cron-job.org; several days in a row means the key was refused (HTTP 401 or 403 in the log) or the API changed, and nothing is watching the cron-job.org jobs.
 - **chart_parity.yml**: a mismatch is a `::warning::` on a green run by design. Read the `CHART PARITY: OK|PARTIAL|MISMATCH|NOTHING COMPARED|PROBE FAILED` line and the table in the run summary; `NOTHING COMPARED` means the site or the price feed did not answer and the run proved nothing. `PARTIAL` names a market where nothing could be compared that night; the run summary says why.
@@ -83,6 +84,10 @@ A heartbeat for crypto prints `scan gate: heartbeat:  -> crypto`.
 - **Momentum** (momentum.yml, job `momentum`, step `Which market is due`). It prints one line per market, `<m> DUE|skip owes <time Z> file <time Z> - <reason>`, then `picked: <market>` or `picked: nothing due`.
   - Every finished morning_plays run triggers it, so most runs are 15-second "nothing due" runs. That is normal.
   - The screen step then prints `momentum: <m> scanned X/Y ... hits H ...` and `Pushed.`.
+- **PhaseMap** (phasemap_due.yml, job `due`, step `Which market is due`; the step before it reads GitHub's list of runs). One line per market, `<m> reads to <day>, newest bar <day> (ready <time> UTC) - up to date | DUE, try N of 2 | behind after 2 tries, left to the nightly`, then `starting: <m>`, `nothing to start`, or `a phasemap.yml run is in_progress: nothing is started`.
+  - Every finished morning_plays run triggers it, so most runs start nothing. That is normal.
+  - `::warning::phasemap.yml's runs could not be read` means GitHub's API did not answer; the next rung asks again.
+  - The scan is its own run, titled `PhaseMap after the close - <m>`.
 - **Ignition ASX and NASDAQ** (ignition_asx.yml / ignition_nasdaq.yml, job `ignition`, step `Is this run due`, both through `scripts/ignition_due.py <market>`). Only the backstops are gated (ASX `24 7,9` UTC, NASDAQ `34 22,23` UTC). `gate: run=false` after `backstop: already screened after the <market> <time> close` is a correct skip, and so is NASDAQ's `gate: intraday run landed at/after 15:30 New York`. The bar is final at 16:40 Sydney for the ASX, and at 16:30 New York (08:30 Melbourne) for NASDAQ.
 - **Ignition crypto** (ignition.yml). It publishes the new UTC bar at about 16:45 to 17:00 Melbourne via its 05:44 UTC cron, because the 00:14 UTC primary has not fired in days.
 
