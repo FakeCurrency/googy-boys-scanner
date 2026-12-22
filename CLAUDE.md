@@ -193,7 +193,7 @@ them.
 
 ---
 
-## Workflows (26)
+## Workflows (27)
 
 | Workflow | Trigger | Does |
 |---|---|---|
@@ -215,6 +215,7 @@ them.
 | `decision_replay.yml` | push `.github/replay-kick`; manual | READ-ONLY parity replay + V1–V11 + live-vs-replay → summary, the LOG + 90-day artifact; red if `public/data` moved. Its second job `commit-summary` (the only one with `contents: write`, own concurrency group, no WATCHDOG entry: it only follows a replay) commits `data/research/decision_replay/summary.json` + `inputs.json` (NEXT100 #14) |
 | `dispatch_scan.yml` | push `.github/scan-kick` | a real `scan.yml` dispatch — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org + Cloudflare actions |
+| `clock_check.yml` | `33 1` daily; manual | are the cron-job.org jobs still on? ONE read of the job list (`scripts/cronjob_check.py` over `config.CLOCK_JOBS`): red, one run a day until fixed, for a job that is missing, off, has no next run, calls something else or has gone quiet. A failed last call is a WARNING line; no key, no answer or a 429 is `COULD NOT CHECK` and green. Read-only: own group, no WATCHDOG entry |
 | `test.yml` · `test_alerts.yml` | push (path-filtered)/PR · manual | the CI gate · alert-path self-test |
 | `commit_sentinel.yml` | every push to main not made with a workflow's own token (merges and hand pushes, never the scans' data commits) | unknown pushers/identities, force-pushes, a push of 20+ commits (GitHub lists only 20); detection only |
 | `crypto_source_check.yml` · `data_depth.yml` | manual (+ `.github/crypto-source-kick`) | read-only venue check + dry crypto scan · history-depth probe |
@@ -240,6 +241,17 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
 | 8587598 | NASDAQ hourly :10 11–16 New York, weekdays | `…market=nasdaq…` |
 | 8424425 | `slot=asx (post-close ladder, UTC)` every 30 min 06:15–10:45 UTC Mon–Fri | `/api/morning_plays?slot=asx&key=…` |
 | 8424432 | `slot=us` every 30 min 20:15–23:45 UTC Mon–Fri | `/api/morning_plays?slot=us&key=…` |
+
+cron-job.org switches a job off by itself after a run of failed calls, so
+`clock_check.yml` reads its job list once a day (on GitHub's clock, on purpose:
+a check cron-job.org started would stop with the jobs it checks). The jobs it
+expects are `config.CLOCK_JOBS`, held to this table both ways and to the ids in
+OPERATIONS.md and the check-in skill (`tests/test_cronjob_check.py`): a job
+added, retired or created again (a new id) changes all four. `quiet_max_h` is in
+WEEKDAY hours on the job's own calendar for a weekday job (25 with several calls
+a day, 50 with one), plain hours for crypto (6). The list carries the ladders'
+`key=`, which GitHub cannot mask, so no TEXT cron-job.org sends is ever printed:
+every word comes from config or the script.
 
 ### CI and workflow rules (each test-pinned)
 
@@ -275,8 +287,8 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   `ops.py` reads them from the run's event file. Pass a credential
   failure (missing secret, 401/403) to the owner yourself.
 - **Bare-Python jobs stay stdlib-only, imports inside functions too**: the
-  digest, the scan gate, backup, the sentinel, the evidence brief and ops run
-  with no `pip install`; `tests/test_bare_python_jobs.py` finds them from the
+  digest, the scan gate, backup, the sentinel, the evidence brief, the
+  clock check and ops run with no `pip install`; `tests/test_bare_python_jobs.py` finds them from the
   workflows and walks each script's imports at every depth (3 Nov: a lazy
   import through `vivek_journal` reached numpy and crashed the ASX digest).
 - **Every job carries `timeout-minutes`** (TOP100 #44): one stuck run in the
@@ -1076,9 +1088,9 @@ block unchanged).
 
 ## Secrets
 
-GitHub: `DISCORD_MORNING_WEBHOOK_URL`; `CRONJOB_API_KEY`,
-`CLOUDFLARE_API_TOKEN` (Pages: Edit), `CLOUDFLARE_ACCOUNT_ID` (ops.yml only;
-set 2026-09-10); `BYBIT_*` (testnet), `ALPACA_*` (legacy), `TELEGRAM_*`
+GitHub: `DISCORD_MORNING_WEBHOOK_URL`; `CRONJOB_API_KEY` (ops.yml and
+clock_check.yml), `CLOUDFLARE_API_TOKEN` (Pages: Edit) and
+`CLOUDFLARE_ACCOUNT_ID` (ops.yml only), all three set 2026-09-10; `BYBIT_*` (testnet), `ALPACA_*` (legacy), `TELEGRAM_*`
 (muted). Off-site backup, unset until owner step 4 in OPERATIONS.md:
 `OFFSITE_BACKUP_PASSPHRASE`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
 `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Phone alert, unset until owner step 1:

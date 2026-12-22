@@ -91,6 +91,14 @@ how to stop the scans.
   reminders are annotations on later runs. With the phone alert on, the same
   alarm comes as a push whose title says "WATCHDOG CRITICAL" instead: same
   words, same meaning. A loss-guard halt can buzz twice, minutes apart.
+- **"Run failed: Clock check"**: one of the eight free cron-job.org timers that
+  start the scans and the digest is switched off, gone, pointed somewhere else or
+  silent. The run's error line names it and says what to do. For one that is off,
+  two clicks at cron-job.org: (1) open that job to edit it, (2) switch it back on
+  and save. Or just tell Claude "switch it back on". The email comes once a day
+  until it is fixed; meanwhile GitHub's own clock fills in, late and thin, so
+  scans can be hours apart. (A green Clock check that says COULD NOT CHECK is
+  cron-job.org not answering: nothing to do unless it says so for days.)
 - **"Run failed: Code checks (CI)"**: a quality gate on a CODE push — the live
   site is unaffected and keeps deploying. If the failed step is e2e tooling
   (screenshot-diff, lighthouse), it's plumbing, not the scanner.
@@ -119,6 +127,9 @@ freshness problem.
 - **cron-job.org heals**: hourly pings per market (plus a 16:40 Sydney ASX
   closing ping and a 17:20 probe) dispatch a scan whenever a market's data is
   stale; GitHub's crons stay as backups.
+- **Clock check** (once a day): reads cron-job.org's own list and turns red when
+  one of its eight timers is off, so one that switches itself off is noticed at
+  the next daily check.
 - **Watchdog** (in the kill switch, which since 21 Dec 2026 runs after every
   finished scan: a check every 3 to 51 minutes in the first 7 hours measured,
   22 at the median, while scans are landing. When no scan runs at all, only

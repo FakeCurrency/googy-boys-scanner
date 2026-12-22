@@ -35,6 +35,8 @@ Several workflows go red in the same window, and the next run of each is green. 
 
 **Code checks (CI)** red on a `claude/*` branch with event `pull_request` is unmerged work in progress; main is fine. Red on `push` to main means a merged change broke a test: fix it (it does not stop the scanner).
 
+**Clock check** red: one of the eight cron-job.org jobs is off, gone, pointed elsewhere or silent. The `::error` lines name it and the last line counts them (`CLOCK CHECK: N PROBLEM(S)`). Tell Viv which one, and ask before switching it back on with ops.yml `cronjob-update`, args `{"id": N, "enabled": true}`.
+
 **Something Claude did.** A red Ops run before 6 Oct 2026 could be Claude's own slip (run #32 passed `job_id`). Since then ops failures are green, so a red Ops run is an outage. A run Claude dispatched and then cancelled can email "Run cancelled".
 
 ## 3. Green runs that hide trouble
@@ -48,6 +50,7 @@ Several workflows go red in the same window, and the next run of each is green. 
 - **What the bot did** is in the scan log (runs from late Dec 2026 on; older logs have only the `bot book:` line and the bot's warnings): `vivek_run [<m>]: PAPER | OPEN | +N new, M closed (...)`, then one line a trade, `vivek_run [<m>]: OPEN  <SYM> long @ <price> (3D reclaim)` or `vivek_run [<m>]: CLOSE <SYM> <reason> @ <price> -> <R>`. `SKIP  <SYM> [<code>]` is a plan refused at the fill.
 - **momentum / ignition**: exit 3 (`published nothing - ... the previous file was kept`: an empty download, or every bar too old, as on the Monday of a four-day close) is green by design.
 - **evidence_brief.yml**: exit 1 ("brief names an ISSUE") stays green.
+- **clock_check.yml**: `CLOCK CHECK: COULD NOT CHECK` is green by design. One is a hiccup at cron-job.org; several days in a row means the key was refused (HTTP 401 or 403 in the log) or the API changed, and nothing is watching the cron-job.org jobs.
 - **chart_parity.yml**: a mismatch is a `::warning::` on a green run by design. Read the `CHART PARITY: OK|PARTIAL|MISMATCH|NOTHING COMPARED|PROBE FAILED` line and the table in the run summary; `NOTHING COMPARED` means the site or the price feed did not answer and the run proved nothing. `PARTIAL` names a market where nothing could be compared that night; the run summary says why.
 - **lens_backtest.yml**: `::warning::PhaseMap backtest <m>: Yahoo returned too few names - last week's files stand`, or `Specs backtest <m> wrote nothing (exit N)`, is green by design: that market's numbers on the Insights page are a week older. `::warning::walk-forward [<m>]: N of M names had data (floor 75%) - the last good replay is kept`, there or in vivek_backtest.yml, is green by design too: the SYSTEM page's sample line names the run its numbers came from.
 - **commit_sentinel.yml**: an anomaly is a green run with `COMMIT SENTINEL: <k> anomaly(ies)` and a warning. `PARTIAL VISIBILITY` alone means the push had 20 or more commits and GitHub lists only 20: normal when a big pull request is rebase-merged. Check the range it names.
