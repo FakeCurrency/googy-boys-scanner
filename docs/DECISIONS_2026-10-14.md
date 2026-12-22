@@ -1510,8 +1510,26 @@ Shipped first, because none of it decides a bot trade:
 - **Broker keys stay.** The documents now say what is set (a Bybit testnet
   key, an Alpaca paper pair, no live key).
 
-Still to come under this ruling: the PhaseMap batch under one ruleset bump,
-and cycle hc4-3.
+**PhaseMap, ruleset 1.4.0** (one bump for all four; his spec, his yes):
+
+- **HALT RISK** also tags a name with no trade at all on its newest 6 bars.
+  Yahoo fills a suspension with flat zero-volume days, so 13 ASX names and
+  two on NASDAQ went untagged.
+- **A target price gaps clean over is reached** once a daily close sits
+  beyond its far edge. Before, such a setup could never complete (21 targets
+  on 15 live records).
+- **The range ends with the setup.** A later sweep with no fresh quiet range
+  takes the current 40-bar range, not one that ended weeks earlier (60 of 298
+  checked targets).
+- **A zone is always a band**: never at or under zero, never narrower than
+  one published price step.
+- **Card wording:** "closed through its first target zone", which is what the
+  figure counts. The hit-rate sentence is silent until the next Sunday replay
+  regenerates the statistics at 1.4.0. A trap cluster quoted as one price
+  twice ("1.040–1.040") is text about resting orders, not a zone, and is
+  unchanged.
+
+Still to come under this ruling: cycle hc4-3.
 
 ---
 

@@ -633,7 +633,9 @@ Chart files rewrite only on byte
 change; 2 dated snapshots kept; `--limit`/`--tickers` write to scratch unless
 `--publish`. Publishing knobs live outside `PhaseMapConfig` (no RULESET bump).
 The tree must not mention `IGNITION_`. Inverted-looking grades and crypto on
-Yahoo are OWNER (spec) items.
+Yahoo are OWNER (spec) items. `RULESET_VERSION` is 1.4.0 (owner, 2026-12-22:
+the zero-volume HALT RISK tag, gapped targets consumed, the range cleared on
+reset, bands never at zero or one price, "closed through" on the cards).
 
 **IGNITION** (REPORT-ONLY). COIL: SMA 9/26/43/200 within 12%, ATR% bottom 25%
 and 20d volume bottom 35% of a 2-year window, ≥50% under the 3-year high; a

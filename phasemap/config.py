@@ -14,7 +14,19 @@ from dataclasses import dataclass
 
 
 PRODUCT_NAME = "PhaseMap"          # working name — swappable, keep in this one constant
-RULESET_VERSION = "1.3.1"          # 1.3.1: backtest FILL REALISM — entry_mid is only
+RULESET_VERSION = "1.4.0"          # 1.4.0 (owner, 2026-12-22, "Do it all"): four rule
+#                                    changes under ONE bump. (a) HALT_RISK also tags a
+#                                    name whose newest halt_gap_days + 1 bars all show
+#                                    no volume (Yahoo fills a suspension with flat
+#                                    zero-volume days). (b) A TARGET is CONSUMED by a
+#                                    daily close beyond its far edge even when price
+#                                    gapped clean over it. (c) A sweep with no fresh
+#                                    quiet range takes the CURRENT 40-bar range: the
+#                                    range is cleared on reset. (d) A band never starts
+#                                    at or under zero and is never narrower than one
+#                                    published price step. The card sentence says
+#                                    "closed through", which is what it counts.
+#                                    1.3.1: backtest FILL REALISM — entry_mid is only
 #                                    credited when price actually trades through it;
 #                                    gappers fill at the signal close (review H4).
 #                                    Detection maths unchanged; stats artefacts

@@ -63,7 +63,7 @@ def _stats_text(stats: dict) -> str:
         return ""
     market = str(stats.get("market", ""))
     where = MARKET_PHRASE.get(market.upper(), f"on {market}")
-    return (" Historically this pattern reached its first target zone within "
+    return (" Historically this pattern closed through its first target zone within "
             f"{stats['window_sessions']} sessions {stats['hit_rate_pct']}% of the "
             f"time {where}.")
 

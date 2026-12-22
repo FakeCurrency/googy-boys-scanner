@@ -117,11 +117,11 @@ def test_a_target_price_gapped_over_is_never_the_next_draw(direction):
     """21 Dec 2026: APP closed at 491.71 under "First draw is the 272.33-304.26
     zone". Eleven live cards named a zone price had already jumped, and six of
     them still quoted the odds of reaching it."""
-    def gapped(price):
+    def gapped(price, state="RUNNING"):
         df = synth.fixture_gap(price)
         recs = scan_ticker("TST", df if direction == "bullish" else synth.mirror_df(df))
         rec = next(r for r, _ in recs if r["direction"] == direction)
-        assert rec["state"] == "RUNNING"
+        assert rec["state"] == state
         return rec, render(rec, stats={"window_sessions": 20, "hit_rate_pct": 63, "market": "ASX"})
 
     rec, text = gapped(1.08)                       # over T1, short of T2
@@ -129,8 +129,13 @@ def test_a_target_price_gapped_over_is_never_the_next_draw(direction):
     assert ("T1 is already consumed; the next draw is the "
             f"{fmt_price(t2['low'])}–{fmt_price(t2['high'])} zone") in text
     assert "Historically" not in text
-    _, text = gapped(1.20)                         # over both
-    assert "Every mapped target zone is already consumed." in text
+    assert next(z for z in rec["zones"] if z["id"] == "t1")["status"] == "CONSUMED"
+    # ruleset 1.4.0: a close beyond the far edge consumes a target price gapped
+    # clean over, so a gap over BOTH now completes the setup (it could never
+    # complete before: APP's T1 sat "untested" under a price 60% above it)
+    rec, text = gapped(1.20, state="COMPLETE")
+    assert all(z["status"] == "CONSUMED" for z in rec["zones"] if z["type"] == "TARGET")
+    assert "Every mapped objective" in text and "Historically" not in text
 
 
 def test_displaced_day_of_narration():

@@ -188,7 +188,7 @@ window.PM = (() => {
     ANCHOR_CONTEXT: "The sweep ran past the yearly or quarterly open and price has since closed back over it (under it, for a short). It is the condition for the A+ tier.",
     ANCHOR_CAUTION: "Price is just short of a yearly, quarterly or monthly open and no sweep has printed yet this quarter. Manipulation often happens just beyond an anchor, so treat that level with care.",
     ILLIQUID: "Average turnover is below the $200k/day floor. A warning, never a filter.",
-    HALT_RISK: "Somewhere in the last 60 bars there is a gap of more than 5 calendar days between bars (a possible trading halt).",
+    HALT_RISK: "A gap of more than 5 calendar days between bars somewhere in the last 60, or no trades at all in the last 6 sessions (a possible trading halt).",
   };
 
   // UI100 #72 (2026-10-20): the card head carries side · state · grade only.
