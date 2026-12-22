@@ -111,10 +111,12 @@ vm.runInContext(
   + slice("function exitDay(t) {", "\n  }") + "\n"
   + slice("const byExit = (closed) =>", ";\n") + "\n"
   + slice("const isMechanical = ", ";\n") + "\n"
+  + slice("function openedMs(t) {", "\n  }") + "\n"
+  + slice("function ageText(t, nowMs) {", "\n  }") + "\n"
   + slice("function rulesHandSeries(closed) {", "\n  }") + "\n"
   + slice("function cycleStarts(d) {", "\n  }") + "\n"
   + slice("function rulesHandByCycle(closed) {", "\n  }") + "\n"
-  + "this.api = { PREREG, PREREG_COHORT, pyRound, prEvaluate, prEvaluateShadow, checkpointFold, markOf, roomOf, timeStopOf, marketDay,"
+  + "this.api = { PREREG, PREREG_COHORT, pyRound, prEvaluate, prEvaluateShadow, checkpointFold, markOf, roomOf, timeStopOf, marketDay, ageText,"
   + " rulesHandSeries, cycleStarts, rulesHandByCycle, setHold: (n) => { MAX_HOLD_DAYS = n; } };",
   ctx);
 const J = ctx.api;
@@ -230,6 +232,60 @@ test("a line whose cycle ended short of its next read says so instead of waiting
   assert.equal(words(J.checkpointFold({ closed: [], open: [h2(0)] }, "hc4-2"), "PR-11")[0], "PR-11 NOT DUE 0/20 in");
 });
 
+test("an entry line on HOLD counts its first n entries at day 29, not every entry taken", () => {
+  // PR-12 on 22 Dec 2026: held at its first read (20 entries), 51 taken, and
+  // it read "2nd read 51/40" -- overdue -- with 22 of the first 40 at day 29.
+  // decision_pack: "40 of the first 40 entries in, 22 at their day-29 horizon".
+  const c = (i) => h2(i, { timeframe: "3D" });
+  const all = Array.from({ length: 51 }, (_, i) => c(i));
+  // the first 22 finished, and so did two of the entries past the 40th, which
+  // the second read never looks at
+  const done = (i) => i < 22 || i === 44 || i === 45;
+  const book = { closed: all.filter((_, i) => done(i)).map((r) => Object.assign({}, r,
+                   { exit_reason: "time", realized_r: -0.2, exit_date: "2026-12-02" })),
+                 open: all.filter((_, i) => !done(i)) };
+  const pr12 = J.PREREG.find((p) => p.id === "PR-12");
+  const v = J.prEvaluate(pr12, book.closed, book.open);
+  assert.equal(v.verdict, "HOLD");
+  assert.equal(v.entries, 51);
+  const [cell, text] = words(J.checkpointFold(book, "hc4-2"), "PR-12");
+  assert.equal(cell, "PR-12 HOLD 2nd read 22/40 at day 29");
+  assert.ok(text.endsWith(" · second read once the first 40 entries are at day 29 (22 now)"), text);
+  assert.ok(!/51/.test(cell + text), "the entries taken are back in the count: " + cell + " / " + text);
+  // fewer than 40 in: still the ones that got there, out of the 40 it needs
+  const early = { closed: book.closed.slice(0, 21), open: [] };
+  assert.equal(words(J.checkpointFold(early, "hc4-2"), "PR-12")[0], "PR-12 HOLD 2nd read 21/40 at day 29");
+});
+
+test("a two-sided entry line says how the other side stands too: it is read only once both are there", () => {
+  // PR-14 on Thu 24 Dec 2026: the 15th ASX row gets to day 29 in the ASX
+  // session, the NASDAQ rows of the same days that night. "15 of the first 15
+  // ... read once the first 15 all are" would read as overdue in between.
+  // decision_pack: "(and 18 of the 25 nasdaq entries over the same days)".
+  const shut = (r) => Object.assign({}, r, { exit_reason: "time", realized_r: -0.2, exit_date: "2026-12-02" });
+  // one entry a day, ASX first, NASDAQ next: n ASX rows there, and the last
+  // `waiting` of the n - 1 NASDAQ rows between them still short of it
+  const day = (i) => new Date(Date.UTC(2026, 10, 3 + i)).toISOString().slice(0, 10);
+  const two = (n, waiting) => {
+    const rows = Array.from({ length: 2 * n + 4 }, (_, i) => h2(i, { market: i % 2 ? "nasdaq" : "asx", entry_date: day(i) }));
+    const open = (i) => i > 2 * n - 2 || (i % 2 === 1 && i > 2 * (n - 1 - waiting));
+    return { closed: rows.filter((_, i) => !open(i)).map(shut), open: rows.filter((_, i) => open(i)) };
+  };
+  const at = (book) => words(J.checkpointFold(book, "hc4-2"), "PR-14");
+  const book = two(15, 3), pr14 = J.PREREG.find((p) => p.id === "PR-14");
+  assert.equal(J.prEvaluate(pr14, book.closed, book.open).verdict, "NOT DUE");
+  assert.equal(at(book)[1], "15 of the first 15 entries in, 15 at their day-29 horizon "
+    + "(and 11 of the 14 NASDAQ entries over the same days) \u00b7 read once all are");
+  // the last of them there, it is read; and the second read waits the same way
+  assert.equal(J.prEvaluate(pr14, two(15, 0).closed, two(15, 0).open).verdict, "HOLD");
+  const [cell, text] = at(two(30, 5));
+  assert.equal(cell, "PR-14 HOLD 2nd read 30/30 at day 29");
+  assert.ok(text.endsWith(" \u00b7 second read once the first 30 entries are at day 29 "
+    + "(30 now, and 24 of the 29 NASDAQ entries over the same days)"), text);
+  // short of its first n entries there is no last day to count the other side up to
+  assert.ok(!/NASDAQ entries/.test(at({ closed: [], open: book.open })[1]));
+});
+
 test("renderSide draws it beside the cycle board and keeps the fold's state over a repaint", () => {
   const body = slice("function renderSide(side) {", "\n  }");
   // d0 = the whole book: the cycle switch (2 Nov) narrows the stats, the
@@ -280,6 +336,35 @@ test("a runner past TP1 has no time stop, and 0 switches it off", () => {
   assert.equal(J.timeStopOf(pos({ tp1_hit: true }), NOW), null);
   J.setHold(0);
   try { assert.equal(J.timeStopOf(pos(), NOW), null); } finally { J.setHold(28); }
+});
+
+test("the age under Opened is the time stop's own day count, so the table and the strip show one number", () => {
+  // The live book at 23:50 Melbourne on Tue 22 Dec 2026. Hours since the fill,
+  // rounded, read NHF 48d beside "47d held" in the stalled strip and TNE 28d
+  // beside a time-stop tooltip saying 27; rounded DOWN, GO would read 26d
+  // beside 27 (its fill was 26 days and 21 hours earlier).
+  const at = Date.parse("2026-12-22T12:50:00Z");
+  const nhf = { market: "asx", entry_date: "2026-11-05", opened_at: "2026-11-05T00:18:31+00:00", tp1_hit: true };
+  const tne = { market: "asx", entry_date: "2026-11-25", opened_at: "2026-11-25T00:17:26+00:00" };
+  const go = { market: "nasdaq", entry_date: "2026-11-25", opened_at: "2026-11-25T15:44:10+00:00" };
+  const coin = { market: "crypto", entry_date: "2026-12-01", opened_at: "2026-12-01T00:01:04+00:00" };
+  assert.deepEqual([nhf, tne, go, coin].map((t) => J.ageText(t, at)), ["47d", "27d", "27d", "21d"]);
+  for (const t of [tne, go, coin]) assert.equal(J.ageText(t, at), `${J.timeStopOf(t, at).held}d`, t.market);
+});
+
+test("the first day is hours, rounded down; no fill time or one still ahead is a dash", () => {
+  const t = { market: "nasdaq", entry_date: "2026-12-21", opened_at: "2026-12-21T15:45:00Z" };
+  const fill = Date.parse(t.opened_at), h = 3.6e6;
+  assert.deepEqual([0, 0.9, 23.9, 24].map((x) => J.ageText(t, fill + x * h)), ["0h", "0h", "23h", "1d"]);
+  assert.equal(J.ageText(t, fill - h), "\u2014");
+  assert.equal(J.ageText({ market: "nasdaq" }, fill), "\u2014");
+  // no usable entry date: whole days since the fill
+  assert.equal(J.ageText({ market: "nasdaq", entry_date: "soon", opened_at: t.opened_at }, fill + 47.9 * h), "1d");
+});
+
+test("the Opened cell prints that age, and the rounded one is gone", () => {
+  assert.ok(SRC.includes('<span class="num-sub jr-age">${ageText(t, nowMs)}</span>'), "the Opened cell lost its age");
+  assert.ok(!/durText/.test(SRC), "durText is back: hours since the fill, rounded, disagree with the strip");
 });
 
 test("days are counted in the MARKET's calendar, not the viewer's", () => {

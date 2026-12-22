@@ -967,6 +967,7 @@ vm.runInContext(
   + slice("const REASON_TIP = {", "};\n") + "\n"
   + slice("const reasonTip = (r)", ";\n") + "\n"
   + slice("let TIDE = null", ";\n") + "\n"
+  + slice("function stamp(ms) {", "\n  }") + "\n"
   + slice("function tideHTML(t, open) {", "\n  }") + "\n"
   + "this.deciderSplit = deciderSplit; this.deciderHTML = deciderHTML;\n"
   + "this.exitMechSplit = exitMechSplit; this.exitMechHTML = exitMechHTML;\n"
@@ -1341,10 +1342,25 @@ test("the timeframe line is silent below two timeframes and speaks above", () =>
     { status: "closed", timeframe: "1W", realized_r: 0.5, exit_reason: "time" },
   ];
   const h = tfLineHTML(rows);
-  assert.ok(h.includes("by timeframe:"), h);
+  assert.ok(h.includes("rules by timeframe:"), h);
   assert.ok(h.includes("1W") && h.includes("1D"));
   assert.ok(h.indexOf("1W") < h.indexOf("1D"), "canonical 1W/3D/1D order");
   assert.ok(h.includes("-1.00R") && h.includes("+0.50R"));
+});
+
+test("the timeframe line counts the rules' closes only, and says so", () => {
+  // Under All on 22 Dec 2026 it read 1D +2.18R over 28: the owner's 12 hand
+  // closes made +9.19R of that, and the rules' own 16 had lost 7.00R.
+  const t = (timeframe, exit_reason, realized_r) => ({ status: "closed", timeframe, exit_reason, realized_r });
+  const h = tfLineHTML([t("1D", "stop", -1), t("1D", "time", -0.5), t("1D", "manual", 3), t("1D", undefined, 2),
+    t("1W", "trail", 0.4), t("1W", "Manual", 5), null]);
+  assert.ok(/1W <b>1<\/b> \(1W–0L\) · <b>\+0\.40R<\/b>/.test(h), h);
+  assert.ok(/1D <b>2<\/b> \(0W–2L\) · <b>-1\.50R<\/b>/.test(h), h);
+  assert.ok(/title="The RULES' closes by ENTRY timeframe[^"]*Hand closes are not in it\."/.test(h), h);
+  // one timeframe left once the hand closes are out: not a split
+  assert.equal(tfLineHTML([t("1D", "stop", -1), t("1W", "manual", 1)]), "");
+  // tfSplit itself still counts every close (the parity test above)
+  assert.equal(tfSplit([t("1D", "stop", -1), t("1D", "manual", 1)])["1D"].n, 2);
 });
 
 test("the mech line now carries the median hold in days", () => {
@@ -1378,6 +1394,20 @@ test("the tide line states base, W/L split, the first two shocks, and unpriced r
   assert.ok(h.includes("−0.9R") || h.includes("-0.9R"));
   assert.ok(h.includes("2 unpriced rows uncounted"), "skipped rows are named, never hidden");
   assert.ok(h.includes("-8%:"), "the full table rides the tooltip");
+});
+
+test("the tide line ends with when its file was made: the counts around it are live", () => {
+  // The daily file of 22 Dec 2026 was written at 03:24Z (2:24 pm Melbourne)
+  // and read, undated, beside marks nine hours newer.
+  const h = tideHTML(Object.assign({ generated_at: "2026-12-22T03:24:29+00:00", book_updated_at: "2026-12-22T03:15:42+00:00" },
+    TIDE_FIXTURE), []);
+  // \u202f: the narrow space some ICU builds put before am/pm
+  assert.ok(/uncounted<\/span> · as of 22 Dec,? 2:24[ \u202f]pm<\/div>$/.test(h), h);
+  // no stamp, or one that does not parse: nothing, never "Invalid Date" or a dash
+  for (const bad of [undefined, null, "", "soon"]) {
+    const g = tideHTML(Object.assign({ generated_at: bad }, TIDE_FIXTURE), []);
+    assert.ok(!/as of|Invalid|NaN|—/.test(g.replace(/title="[^"]*"/, "")), `${bad}: ${g}`);
+  }
 });
 
 test("the tide line is INERT and hides without the artefact", () => {
@@ -2092,6 +2122,32 @@ test("no stop exit yet says so instead of inventing a slippage figure", () => {
   assert.ok(/no stop exits yet/.test(grid), grid);
 });
 
+test("losers that had been up are counted by what closed them, and argue for nothing", () => {
+  // 22 Dec 2026: "12 losers were up >= +0.5R before stopping - evidence for an
+  // earlier break-even move". 5 had stopped; 7 had run out of time.
+  const was = (reason, r) => xc(reason, r, { mfe_r: 0.8 });
+  const run = (rows) => xqctx.run(rows.concat([xc("target", 2)])).verdict;
+  const live = [...Array.from({ length: 5 }, () => was("stop", -1)), ...Array.from({ length: 7 }, () => was("time", -0.3))];
+  assert.ok(run(live).endsWith(" 12 losers were up +0.5R or more first: 5 closed at the stop, 7 on the time stop."), run(live));
+  assert.ok(!/before stopping|break-even|evidence/.test(run(live)), run(live));
+  // in the rules' own order whatever order they closed in, and a hand close apart
+  assert.ok(run([was("", -0.2), was("time", -0.3), was("Trail", -0.1), was("stop", -1), was("manual", -0.4)])
+    .endsWith("5 losers were up +0.5R or more first: 1 closed at the stop, 1 on the time stop, 1 on the trailing stop, 2 by hand."));
+  assert.ok(run([was("time", -0.3), was("time", -0.2), xc("stop", -1)]).endsWith("2 losers were up +0.5R or more first: 2 closed on the time stop."));
+  // one is not a pattern: the sentence stays out, as it did
+  assert.ok(!/were up/.test(run([was("time", -0.3), xc("stop", -1), xc("stop", -1)])));
+  // the tile beside it no longer says they stopped out
+  const { grid } = xqctx.run(live);
+  assert.ok(/title="Losers that had been up \+0\.5R or more at their best"><span class="jr-dg-label">Were green first</.test(grid), grid);
+});
+
+test("the Past the stop tile names the allowance it counts from", () => {
+  const eps = Number(/const SLIP_EPS = ([\d.]+);/.exec(SRC)[1]);
+  const { grid } = xqctx.run([xc("stop", -1.04), xc("stop", -1.2), xc("stop", -1), xc("target", 2)]);
+  assert.ok(grid.includes(`title="Losers that closed more than ${eps.toFixed(2)}R past -1R. Anything nearer than that counts as at the stop."`), grid);
+  assert.ok(/Past the stop<\/span><span class="jr-dg-val neg">1\/3</.test(grid), "-1.04R is inside the allowance: " + grid);
+});
+
 test("the R-distribution caption never approves a book that loses money on average", () => {
   // counts: <=-2, -2..-1, -1..0, 0..1, 1..2, 2..3, >3
   const counts = [0, 19, 49, 37, 3, 2, 1];
@@ -2112,6 +2168,84 @@ test("renderRDist hands the caption the average and the hand closes inside -1R",
     "the caption no longer sees the average it must branch on");
 });
 
+
+// ── the edge card: the best setup the bot trades, by the rules (22 Dec 2026) ─
+// It pooled the owner's hand closes with the rules', in every setup ever
+// traded, from 4 closes: "What's working: Daily reclaim +0.08R" was a setup the
+// rules had closed at -0.61R a trade and the bot had stopped taking.
+suite("the edge card — rules closes, in the setups the bot trades, from the count the System page asks for");
+
+const edgeBox = { innerHTML: "stale", hidden: false };
+const ectx = vm.createContext({ console });
+vm.runInContext(
+  slice("const esc =", "[c]));") + "\n"
+  + slice("const rcls = (r) =>", ";\n") + "\n"
+  + slice("const rfmt = (r) =>", ";\n") + "\n"
+  + slice("const MECHANICAL_EXITS =", "];") + "\n"
+  + slice("const isMechanical = ", ";\n") + "\n"
+  + slice("const entryTypeOf = (t) =>", ";\n") + "\n"
+  + slice("const TF_NAME =", ";\n") + "\n"
+  + slice("/* PREREG-BEGIN */", "/* PREREG-END */") + "\n"
+  + slice("const CELL_MIN_N =", ";\n") + "\n"
+  + slice("function edgeHTML(closed, cells) {", "\n  }") + "\n"
+  + "let state = { bot: { closed: [] } }, ENTRY_CELLS = [], BOX = null; const $ = (sel) => (sel === '#jr-edge-card' ? BOX : null);\n"
+  + slice("function renderEdgeCard() {", "\n  }") + "\n"
+  + "this.CELL_MIN_N = CELL_MIN_N;\n"
+  + "this.paint = (closed, cells, box) => { state = { bot: { closed } }; ENTRY_CELLS = cells; BOX = box; renderEdgeCard(); };", ectx);
+const NOW_CELLS = [["1W", "reclaim"], ["1W", "break"], ["1D", "break"]];
+const edge = (closed, cells) => {
+  ectx.paint(closed, cells || NOW_CELLS, edgeBox);
+  return { hidden: edgeBox.hidden, html: edgeBox.innerHTML,
+           text: edgeBox.innerHTML.replace(/<[^>]*>/g, "|").replace(/\|+/g, "|").replace(/^\||\|$/g, "") };
+};
+// n closes of one setup averaging r, `wins` of them green
+const setup = (timeframe, entry_type, n, r, exit_reason) => Array.from({ length: n }, (_, i) =>
+  ({ status: "closed", timeframe, entry_type, exit_reason: exit_reason === undefined ? ["stop", "time", "trail", "target"][i % 4] : exit_reason, realized_r: r }));
+// the live book on 22 Dec 2026, by setup
+const BOOK_NOW = [...setup("1W", "reclaim", 58, -0.144), ...setup("1W", "break", 1, -0.238), ...setup("1D", "break", 4, 0.073),
+  ...setup("3D", "reclaim", 94, -0.345), ...setup("1D", "reclaim", 12, -0.608),
+  ...setup("1D", "reclaim", 12, 0.765, "manual"), ...setup("1W", "reclaim", 30, 1, "manual")];
+
+test("the live book: nothing is 'working', the best readable setup is named with its loss, on one line", () => {
+  const e = edge(BOOK_NOW);
+  assert.equal(e.hidden, false);
+  assert.equal(e.text, "No setup is ahead yet|Weekly reclaim|-0.14R avg|0% win · 58 rules closes · too few to read: Weekly break (1), Daily break (4)");
+  assert.ok(!/working|leaking|Daily reclaim|3-Day/.test(e.html), "a losing best, a dropped setup or a hand close is back: " + e.html);
+  assert.ok(/class="jr-ec-r r-neg"/.test(e.html), "a loss is red");
+});
+
+test("a setup is called working only when the rules' own closes are above zero", () => {
+  const e = edge([...setup("1W", "break", 20, 0.21), ...setup("1W", "reclaim", 25, -0.05), ...setup("1D", "break", 25, -0.31)]);
+  assert.equal(e.text, "📈 What's working|Weekly break|+0.21R avg|100% win · 20 rules closes|⚠ leaking: Daily break -0.31R over 25");
+  // the owner's winners cannot lift a losing setup over the line, nor to the count
+  assert.ok(edge([...setup("1W", "break", 20, -0.2), ...setup("1W", "break", 40, 2, "manual")]).text.startsWith("No setup is ahead yet|Weekly break|-0.20R avg"));
+  assert.ok(edge([...setup("1W", "break", 19, 0.5), ...setup("1W", "break", 40, 2, "")]).text.startsWith("Too few closes to read a setup"));
+  // an average that prints as +0.00R is not ahead
+  assert.ok(edge(setup("1W", "break", 20, 0.004)).text.startsWith("No setup is ahead yet|Weekly break|+0.00R avg"));
+});
+
+test("a setup short of the count is too few to read, however well it has done", () => {
+  const e = edge([...setup("1W", "reclaim", 3, 2), ...setup("1D", "break", 19, 1.5)]);
+  assert.equal(e.text, "Too few closes to read a setup|Weekly reclaim (3), Weekly break (0), Daily break (19) of 20 each");
+  assert.ok(!/working|avg/.test(e.text), e.text);
+});
+
+test("the count is the System page's own, and the register's first read of a cell", () => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../public/system.html"), "utf8");
+  const m = /it needs ~(\d+)\s+per cell to mean anything/.exec(html);
+  assert.ok(m, "the System page no longer says how many closes this card needs: re-point this pin");
+  assert.equal(ectx.CELL_MIN_N, Number(m[1]));
+});
+
+test("the setups are the bot's own, live from the rules file, and no rules close in them hides the card", () => {
+  assert.equal(edge([...BOOK_NOW, ...setup("3D", "retest", 21, 0.4)], [["1D", "reclaim"], ["3D", "retest"]]).text,
+    "📈 What's working|3-Day retest|+0.40R avg|100% win · 21 rules closes · too few to read: Daily reclaim (12)");
+  assert.ok(/box\.innerHTML = edgeHTML\(state\.bot\.closed, ENTRY_CELLS\);/.test(CODE), "the card no longer follows bot_rules.json's cells");
+  for (const none of [[], setup("3D", "reclaim", 40, 1), setup("1W", "reclaim", 40, 1, "manual"), [null, { realized_r: null }]]) {
+    const e = edge(none);
+    assert.deepEqual([e.hidden, e.html], [true, ""]);
+  }
+});
 
 // ── loadBotRules sets the off-scale gate (owner, 2026-09-27) ─────────────────
 // The flag must follow the PUBLISHED key, not the drift loop: that loop only

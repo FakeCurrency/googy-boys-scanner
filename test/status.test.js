@@ -376,6 +376,21 @@ test("the stalled cohort is the engine's stamp, listed by symbol", () => {
   assert.deepEqual(bookState(BOOK, 30).stalled, ["CAKE"]);
 });
 
+test("stalled rows are split by TP1: only a row short of it has a time stop", () => {
+  const open = [
+    { symbol: "SNL", stale_pinged: "2026-12-10", tp1_hit: null },
+    { symbol: "EVT", stale_pinged: "2026-12-04", tp1_hit: "2026-12-01" },
+    { symbol: "TNE", stale_pinged: "2026-12-18" },
+    { symbol: "RUN", tp1_hit: "2026-12-02" },          // past TP1, never flagged: not in the list
+  ];
+  const s = bookState({ open }, 60);
+  assert.deepEqual(s.stalled, ["SNL", "EVT", "TNE"]);
+  assert.deepEqual(s.stalledTimed, ["SNL", "TNE"]);
+  assert.deepEqual(s.stalledRunners, ["EVT"]);
+  const none = bookState(null, 60);
+  assert.deepEqual([none.stalledTimed, none.stalledRunners], [[], []]);
+});
+
 test("a breached guard is reported with its market and kind", () => {
   assert.deepEqual(bookState(BOOK, 30).breached, [{ market: "nasdaq", kind: "weekly" }]);
 });
@@ -656,6 +671,25 @@ test("a loaded, fresh book still reads the real figures and 'passed'", () => {
   assert.ok(/<b>passed<\/b>/.test(h));
   assert.ok(/hc4-1 cycle/.test(h));
   assert.ok(/CAKE/.test(h) && !/sys-amber">1</.test(h), "stalled is listed as information, not amber");
+});
+
+test("the Stalled row gives each group what closes it, and never hands a runner to the time stop", () => {
+  // It said "the rules' time-stop handles them" over all 25 names on 22 Dec
+  // 2026; 8 of those were past TP1, where no time stop applies.
+  const flagged = (symbol, tp1_hit) => ({ symbol, stale_pinged: "2026-10-01", cycle: "hc4-1", tp1_hit });
+  const noteOf = (open) => {
+    const h = sheetFor({ updated_at: new Date(Date.now() - 10 * 6e4).toISOString(), open, closed: [] },
+      { ok: true, age_h: 0.2, breached: [] });
+    const m = /<span class="sys-k">Stalled<\/span><span class="sys-v"><b>(\d+)<\/b><\/span><span class="sys-n">([^<]*)</.exec(h);
+    assert.ok(m, "no Stalled row: " + h);
+    return [Number(m[1]), m[2]];
+  };
+  assert.deepEqual(noteOf([flagged("SNL"), flagged("EVT", "2026-09-20"), flagged("TNE"), { symbol: "NEW" }]),
+    [3, "routine · 2 waiting on the time stop: SNL, TNE · 1 past TP1, on a trailing stop or targets: EVT"]);
+  // a group with nobody in it is left out, not printed as zero
+  assert.deepEqual(noteOf([flagged("SNL")]), [1, "routine · 1 waiting on the time stop: SNL"]);
+  assert.deepEqual(noteOf([flagged("EVT", "2026-09-20")]), [1, "routine · 1 past TP1, on a trailing stop or targets: EVT"]);
+  assert.deepEqual(noteOf([{ symbol: "NEW" }]), [0, "no positions stamped by the stale probe"]);
 });
 
 // ── the lamp's reads (REFINE200 #68) ────────────────────────────────────────

@@ -117,6 +117,8 @@
   // (beside noSession, below) read it: a scan that ran on a day the exchange
   // was shut has no close newer than the last session's for ANY name.
   const scanDay = new Map();
+  // ... and the instant itself (ms): how old that market's marks are (marksAge).
+  const scanAt = new Map();
   // Markets whose prices file failed on the LATEST load. Their scan day and
   // ages above are then the last good file's: still right for the badge, but
   // the book is read separately and may be newer, so the headline's "shut
@@ -538,12 +540,19 @@
     }
     return d == null ? "—" : `${d}d`;
   }
-  function durText(fromMs, toMs) {
-    if (fromMs == null || toMs == null || toMs < fromMs) return "—";
-    const h = (toMs - fromMs) / 3.6e6;
-    if (h < 24) return `${Math.max(0, Math.round(h))}h`;
-    const d = h / 24;
-    return d < 10 ? `${d.toFixed(1)}d` : `${Math.round(d)}d`;
+  // An OPEN row's age: hours through its first day, then the whole days the
+  // time stop and the stalled strip count, date to date on the market's own
+  // calendar (timeStopOf's `held`, which a runner has none of). It was hours
+  // since the fill, rounded (22 Dec 2026), so one page read 48d here and "47d
+  // held" in the strip; rounding down instead would put the NASDAQ rows a day
+  // short of it.
+  function ageText(t, nowMs) {
+    const at = openedMs(t);
+    if (at == null || nowMs < at) return "—";
+    const h = Math.floor((nowMs - at) / 3.6e6);
+    if (h < 24) return `${h}h`;
+    const e = Date.parse(String(t.entry_date || "").slice(0, 10)), cur = Date.parse(marketDay(marketOf(t), nowMs));
+    return `${isFinite(e) && isFinite(cur) ? Math.round((cur - e) / 864e5) : Math.floor(h / 24)}d`;
   }
 
   // ── stats + equity ────────────────────────────────────────────────────────
@@ -1354,7 +1363,7 @@
         <td class="num" data-label="Stop">${px(t.stop)}</td>
         ${liveCells(t, side)}
         ${roomCells(t, nowMs)}
-        <td class="num jr-stamp" data-label="Opened"><span class="jr-at">${stamp(openedMs(t))}</span><span class="num-sub jr-age">${durText(openedMs(t), nowMs)}</span></td></tr>`;
+        <td class="num jr-stamp" data-label="Opened"><span class="jr-at">${stamp(openedMs(t))}</span><span class="num-sub jr-age">${ageText(t, nowMs)}</span></td></tr>`;
     }).join("");
     return `<table class="jr-table jr-cardable jr-open-tbl"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
   }
@@ -1427,7 +1436,8 @@
   // and the equity curve now read the RULES' closes alone (viewRecord,
   // statCards) and the hand closes print on their own line under the tiles.
   // This line still states the composition of the closed list beneath it,
-  // which shows every close; the Performance fold still pools both.
+  // which shows every close; the Performance fold still pools both
+  // (all but its setup card).
   //
   // The list is config VIVEK_BOT_RULES_EXITS (NEXT100 #9), published as
   // bot_rules.json rules_exits: loadBotRules adopts it IN PLACE, so every
@@ -1494,8 +1504,10 @@
 
   // By ENTRY TIMEFRAME (batch-100 item 23) — the live evidence has the whole
   // realized bleed in 1D entries while 1W sits near breakeven; this keeps
-  // that split visible as it evolves. Same restraint as the mech line: all
-  // closed rows, counts + R, silent below two timeframes.
+  // that split visible as it evolves. Same restraint as the mech line: counts
+  // + R, silent below two timeframes. The LINE reads the rules' closes alone,
+  // like the exit line above it (22 Dec 2026): with the owner's hand closes in
+  // it, Daily read +2.18R over 28 while the rules' own 16 had lost 7.00R.
   function tfSplit(list) {
     const rows = (Array.isArray(list) ? list : []).filter((t) => t && t.status === "closed");
     const by = {};
@@ -1508,14 +1520,15 @@
     return by;
   }
   function tfLineHTML(list) {
-    const by = tfSplit(list);
+    const by = tfSplit((Array.isArray(list) ? list : []).filter((t) =>
+      t && MECHANICAL_EXITS.includes(String(t.exit_reason || "").toLowerCase())));
     const keys = ["1W", "3D", "1D"].filter((k) => by[k]);
     if (keys.length < 2) return "";
     const fmt = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
     const cells = keys.map((k) =>
       `<span class="jr-mech-cell">${esc(k)} <b>${by[k].n}</b> (${by[k].w}W–${by[k].l}L) · <b>${fmt(by[k].r)}</b></span>`);
-    return `<div class="jr-mech" title="All closed trades by ENTRY timeframe — where the R was made and lost, by the level the trade was taken on.">` +
-      `<span class="jr-mech-label">by timeframe:</span> ${cells.join(" ")}</div>`;
+    return `<div class="jr-mech" title="The RULES' closes by ENTRY timeframe — where their R was made and lost, by the level the trade was taken on. Hand closes are not in it.">` +
+      `<span class="jr-mech-label">rules by timeframe:</span> ${cells.join(" ")}</div>`;
   }
 
   function exitMechHTML(list) {
@@ -1802,6 +1815,9 @@
   // page the profit is on. INERT like the w3 strip: no control, no verb, and
   // hidden entirely until the artefact exists. Unpriced rows are named (the
   // report skips-and-counts them; hiding that count would overstate safety).
+  // The file is written once a day, so the line ends with when it was made
+  // (22 Dec 2026): the counts and the marks around it are live, and its base
+  // can be 1R to 2R behind them late in a day.
   let TIDE = null, TIDE_REQ = false;
   function tideHTML(t, open) {
     if (!t || !Array.isArray(t.shocks) || !t.shocks.length || !t.n_long) return "";
@@ -1816,9 +1832,11 @@
       ? ` · <span class="jr-tide-warn">${t.n_skipped_unpriced} unpriced row${t.n_skipped_unpriced === 1 ? "" : "s"} uncounted</span>` : "";
     const full = (t.shocks || []).map((s) =>
       `-${s.shock_pct}%: ${fmtR(s.unreal_r)} unrealized, ${s.stopped} stopped, gives back ${fmtR(s.given_back_r)}`).join("; ");
+    const made = Date.parse(t.generated_at || "");
+    const asOf = isFinite(made) ? ` · as of ${stamp(made)}` : "";
     return `<div class="jr-tide" id="bot-tide" title="Uniform pullback applied to every long's mark against its REAL stop (${esc(t.method || "")}). Full table: ${esc(full)}.">` +
       `<span class="jr-tide-label">tide check:</span> base <b>${fmtR(t.base_unreal_r)}</b> unrealized over ${t.n_long} longs${wl} · ` +
-      cells.join(" · ") + skipped + `</div>`;
+      cells.join(" · ") + skipped + asOf + `</div>`;
   }
   function renderTide() {
     document.querySelectorAll("#bot-tide").forEach((el) => el.remove());
@@ -2256,10 +2274,28 @@
     // line closes; a trip the replay veto holds waits for its final re-read.
     const byEntry = (p) => prMode(p) === "entry";
     const got = (p, v) => (byEntry(p) ? v.entries : v.n);
+    // What an entry-cohort line waits for: its first n entries at their time-stop
+    // horizon. How many of them are in, and how many are there (decision_pack
+    // entry_wait). A held line counted every entry taken instead, so PR-12
+    // read "2nd read 51/40", overdue, with 22 of the 40 at day 29.
+    const horizonDay = MAX_HOLD_DAYS + 1;
+    const cohortAt = (p, n) => {
+      const ents = prEntries(tag, d.closed, d.open);
+      const there = new Set(ents.filter((e) => e.v != null).map((e) => e.r));
+      const all = ents.map((e) => e.r), first = prSelect(all, p.cohort).slice(0, n);
+      const at = (rows) => rows.filter((r) => there.has(r)).length;
+      // a two-sided line waits for the other side's entries up to the same day
+      // too (prEntryReader): an ASX row gets there a session before NASDAQ's
+      const last = first.length === n ? prEntryDay(first[n - 1]) : "";
+      const vs = last && p.versus ? prSelect(all, p.versus).filter((r) => prEntryDay(r) <= last) : [];
+      return { entered: first.length, there: at(first),
+        vs: vs.length ? `and ${at(vs)} of the ${vs.length} ${vsName(p)} entries over the same days` : "" };
+    };
     const over = (p, v) => prOutOfReach(p, v.verdict, d.closed, d.open);
     const status = (p, v) => (over(p, v) ? "cycle ended"
       : v.verdict === "NOT DUE" ? `${Math.min(got(p, v), p.min_n)}/${p.min_n}${byEntry(p) ? " in" : ""}`
-      : v.verdict === "HOLD" && p.then ? `${v.reason ? "re-read" : "2nd read"} ${got(p, v)}/${p.then.min_n}` : "");
+      : v.verdict === "HOLD" && p.then ? `${v.reason ? "re-read" : "2nd read"} `
+        + (byEntry(p) ? `${cohortAt(p, p.then.min_n).there}/${p.then.min_n} at day ${horizonDay}` : `${got(p, v)}/${p.then.min_n}`) : "");
     const summary = judged.map(([p, v]) =>
       `<span class="pr-cell">${esc(p.id)} <b class="${vCls[v.verdict]}">${esc(v.verdict)}</b>` +
       `${status(p, v) ? ` <span class="pr-n">${esc(status(p, v))}</span>` : ""}</span>`).join("") +
@@ -2267,11 +2303,10 @@
     const readText = (p, v) => {
       const ended = over(p, v);
       if (v.verdict === "NOT DUE" && byEntry(p)) {
-        const ents = prEntries(tag, d.closed, d.open);
-        const there = new Set(ents.filter((e) => e.v != null).map((e) => e.r));
-        const first = prSelect(ents.map((e) => e.r), p.cohort).slice(0, p.min_n);
-        return `${first.length} of the first ${p.min_n} entries in, ${first.filter((r) => there.has(r)).length}`
-          + ` at their day-${MAX_HOLD_DAYS + 1} horizon · ${ended || `read once the first ${p.min_n} all are`}`;
+        const c = cohortAt(p, p.min_n);
+        return `${c.entered} of the first ${p.min_n} entries in, ${c.there}`
+          + ` at their day-${horizonDay} horizon${c.vs ? ` (${c.vs})` : ""} · `
+          + (ended || `read once ${c.vs ? "all" : `the first ${p.min_n} all`} are`);
       }
       if (v.verdict === "NOT DUE") return `${v.n} of ${p.min_n} rules closes so far${ended ? ` · ${ended}` : ""}`;
       if (p.kind === "shadow") {
@@ -2280,15 +2315,19 @@
           return `${m.toUpperCase()} rules ${fmt(b.rules_avg)} vs cut ${fmt(b.cut_avg)}`;
         }).join(" · ") + ` · the cut must win by +${p.min_gain.toFixed(2)}R in each`;
       }
-      const unit = byEntry(p) ? "entries" : "closes";
       let s = `read ${prDate(v.read_on)}: ${fmt(v.read_avg)} over ${v.read_n} ${byEntry(p) ? "entries at their horizon" : "closes"}`;
       if (v.versus_avg != null) s += ` vs ${vsName(p)} ${fmt(v.versus_avg)}`;
       const line = v.second ? p.then.line : p.line;
       s += ` · line ${fmt(line)}${p.versus ? ` and ${p.gap.toFixed(2)}R below ${vsName(p)}` : ""}`;
       if (v.reason) s += ` · ${v.reason}`;
       if (ended) s += ` · ${ended}`;
-      else if (v.reason && v.verdict === "HOLD") s += ` (${got(p, v)} now)`;
-      else if (v.verdict === "HOLD" && p.then) s += ` · second read at ${p.then.min_n} ${unit} (${got(p, v)} now)`;
+      else if (v.verdict === "HOLD" && p.then) {
+        const c = byEntry(p) ? cohortAt(p, p.then.min_n) : { there: got(p, v) };
+        const now = `(${c.there} now${c.vs ? `, ${c.vs}` : ""})`;
+        s += v.reason ? ` ${now}`
+          : byEntry(p) ? ` · second read once the first ${p.then.min_n} entries are at day ${horizonDay} ${now}`
+          : ` · second read at ${p.then.min_n} closes ${now}`;
+      }
       return s;
     };
     const judgedItems = judged.map(([p, v]) =>
@@ -2455,49 +2494,98 @@
   }
 
 
-  // ── Setup cells: forward expectancy per (timeframe × trigger) ────────────
-  // The edge card below reads the bot book's closed trades grouped by setup
-  // cell. The full edge/lens tracker TABLES left journal.html on 2026-09-21
-  // with the comparison overview, and their never-drawing renderers were
-  // deleted 2026-10-14 (REFINE200 WP16; pinned in test/hygiene.test.js).
-  const TRACKER_SIDES = () => [["🤖 Claude", state.bot.closed]];
-
   // ── Edge headline card (UX top-10 #8, 2026-07-26) ─────────────────────────
-  // The best-performing setup cell in the bot book (min 4 closed trades so
-  // one lucky fill can't crown itself), plus a caution line when a cell with 4+ trades is bleeding. One
-  // number, zero new data. Lives in the Performance fold.
+  // The best setup the bot trades NOW, over the rules' closes of every cycle,
+  // plus a caution line when another readable one is bleeding. One number,
+  // zero new data. Lives in the Performance fold. (The full edge/lens tracker
+  // TABLES left journal.html on 2026-09-21 and their renderers were deleted
+  // 2026-10-14, REFINE200 WP16; pinned in test/hygiene.test.js.)
+  //
+  // Until 22 Dec 2026 it read every close, hand closes too, in every setup
+  // ever traded, from 4 closes: it headed "What's working" with Daily reclaim,
+  // which the rules closed at -0.61R a trade and the bot no longer takes. Now
+  // a setup is read from CELL_MIN_N closes -- the count at which the
+  // register first reads a cell, and the "~20 per cell" the System page says this
+  // card needs -- anything short of that is named as too few to read, and
+  // "working" is only ever said of an average above zero.
+  const CELL_MIN_N = Math.max(...PREREG.filter((p) => String(p.cohort || "").startsWith("cell:")).map((p) => p.min_n));
+  function edgeHTML(closed, cells) {
+    const all = cells.map(([tf, et]) => ({ tf, et, key: `${TF_NAME[tf] || tf} ${et}`, n: 0, wins: 0, sumR: 0 }));
+    for (const t of closed || []) {
+      if (!t || typeof t.realized_r !== "number" || !isMechanical(t)) continue;
+      const c = all.find((x) => x.tf === String(t.timeframe || "").toUpperCase()
+        && x.et === String(entryTypeOf(t) || "").toLowerCase());
+      if (!c) continue;
+      c.n += 1; c.sumR += t.realized_r; if (t.realized_r > 0) c.wins += 1;
+    }
+    if (!all.some((c) => c.n)) return "";
+    const avg = (c) => c.sumR / c.n;
+    const read = all.filter((c) => c.n >= CELL_MIN_N).sort((a, b) => avg(b) - avg(a));
+    const few = all.filter((c) => c.n < CELL_MIN_N).map((c) => `${c.key} (${c.n})`).join(", ");
+    const lbl = (words) => `<span class="jr-ec-lbl" title="The rules' closes only, every cycle, in the setups the bot trades now. A setup is read from ${CELL_MIN_N} closes.">${words}</span>`;
+    if (!read.length) return lbl("Too few closes to read a setup") + `<span class="jr-ec-sub">${esc(few)} of ${CELL_MIN_N} each</span>`;
+    const best = read[0], worst = read[read.length - 1];
+    return lbl(+avg(best).toFixed(2) > 0 ? "📈 What's working" : "No setup is ahead yet") +
+      `<span class="jr-ec-cell">${esc(best.key)}</span>` +
+      `<b class="jr-ec-r ${rcls(avg(best))}">${rfmt(avg(best))} avg</b>` +
+      `<span class="jr-ec-sub">${Math.round(100 * best.wins / best.n)}% win · ${best.n} rules closes` +
+        `${few ? ` · too few to read: ${esc(few)}` : ""}</span>` +
+      (worst !== best && avg(worst) < -0.2
+        ? `<span class="jr-ec-warn">⚠ leaking: ${esc(worst.key)} ${rfmt(avg(worst))} over ${worst.n}</span>` : "");
+  }
   function renderEdgeCard() {
     const box = $("#jr-edge-card");
     if (!box) return;
-    const closed = TRACKER_SIDES().flatMap(([, list]) => list).filter((t) => t.realized_r != null);
-    const cells = new Map();
-    for (const t of closed) {
-      const tf = TF_NAME[t.timeframe] || t.timeframe || "?";
-      const et = String(entryTypeOf(t) || "—").toLowerCase();
-      const key = `${tf} ${et}`;
-      let c = cells.get(key);
-      if (!c) { c = { key, n: 0, wins: 0, sumR: 0 }; cells.set(key, c); }
-      c.n += 1; c.sumR += t.realized_r; if (t.realized_r > 0) c.wins += 1;
-    }
-    const qual = [...cells.values()].filter((c) => c.n >= 4);
-    if (!qual.length) { box.hidden = true; return; }
-    const best = qual.reduce((a, b) => (b.sumR / b.n > a.sumR / a.n ? b : a));
-    const worst = qual.reduce((a, b) => (b.sumR / b.n < a.sumR / a.n ? b : a));
-    const avg = best.sumR / best.n, win = Math.round(100 * best.wins / best.n);
-    box.hidden = false;
-    box.innerHTML =
-      `<span class="jr-ec-lbl">📈 What's working</span>` +
-      `<span class="jr-ec-cell">${esc(best.key)}</span>` +
-      `<b class="jr-ec-r ${rcls(avg)}">${rfmt(avg)} avg</b>` +
-      `<span class="jr-ec-sub">${win}% win · ${best.n} closed</span>` +
-      (worst !== best && worst.sumR / worst.n < -0.2
-        ? `<span class="jr-ec-warn">⚠ leaking: ${esc(worst.key)} ${rfmt(worst.sumR / worst.n)} over ${worst.n}</span>` : "");
+    box.innerHTML = edgeHTML(state.bot.closed, ENTRY_CELLS);
+    box.hidden = !box.innerHTML;
   }
 
   // UI100 #62 (2026-10-20): the "Claude · new positions" box (every position
   // opened in the last 7 days, newest first) was removed — it repeated the top
   // of the Open positions table, which now sits straight under the hero and
   // opens newest first.
+
+  // HOW OLD THE MARKS ARE, for each market that holds a position (22 Dec 2026).
+  // The headline and the book card printed the combined book's updated_at,
+  // which the hourly crypto run rewrites whatever it marked: "marked 26m ago"
+  // over 59 stock rows last marked 7 and 16 hours earlier. Each market's own
+  // prices file says when it was last scanned, and the book's stamp caps it:
+  // a book that has not refreshed holds no newer mark. With no prices file
+  // read yet the book's stamp is all there is, and is named as that.
+  //
+  // `text` names each market (the book card's note, and the headline's title);
+  // `span` is the newest and the oldest of the same ages for the headline,
+  // whose line journal.css reserves to the pixel: the three names wrapped it
+  // onto one more line on every phone, and the page jumped when it landed.
+  //
+  // `late` is the amber, and only for what has no closing bell to excuse it:
+  // the book itself (rewritten every hour of every day) and crypto's marks,
+  // past MARK_LATE_MIN. An old stock mark is normal while its market is shut,
+  // so it is never amber here; the status lamp judges a stopped stock scan, in
+  // session hours.
+  const MARK_LATE_MIN = 120;
+  function marksAge(open, now) {
+    const min = (ms) => (isFinite(ms) ? Math.max(0, Math.round((now - ms) / 60000)) : null);
+    const say = (m) => (m < 60 ? `${m}m` : m < 2880 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`);
+    const book = min(Date.parse(state.bot.updated_at || ""));
+    const known = [], unknown = [];
+    for (const [mkt, name] of [["asx", "ASX"], ["nasdaq", "NASDAQ"], ["crypto", "crypto"]]) {
+      if (!(open || []).some((t) => marketOf(t) === mkt)) continue;
+      const m = min(scanAt.has(mkt) ? scanAt.get(mkt) : NaN);
+      if (m == null) unknown.push(name);
+      else known.push({ mkt, name, m: Math.max(m, book || 0) });
+    }
+    const crypto = known.find((k) => k.mkt === "crypto");
+    const line = (ages) => known.length
+      ? `marked ${ages} ago` + (unknown.length ? ` (${unknown.join(", ")} unknown)` : "")
+      : book != null ? `book updated ${say(book)} ago` : "";
+    const ms = known.map((k) => k.m);
+    return {
+      text: line(known.map((k) => `${k.name} ${say(k.m)}`).join(", ")),
+      span: line([...new Set([say(Math.min(...ms)), say(Math.max(...ms))])].join(" to ")),
+      late: Math.max(book || 0, crypto ? crypto.m : 0) > MARK_LATE_MIN,
+    };
+  }
 
   // ── OPEN POSITIONS P&L headline (owner 2026-07-22): the total $ up/down on
   // current positions, before anything else on the page. Marked from the book
@@ -2520,9 +2608,7 @@
     const totEl = $("#jr-pnl-total");
     totEl.textContent = d2(total);
     totEl.className = "jr-pnl-total " + pcls(total);
-    const t = Date.parse(state.bot.updated_at || "");
-    const m = isFinite(t) ? Math.max(0, Math.round((Date.now() - t) / 60000)) : null;
-    const age = m == null ? "" : m < 60 ? ` · marked ${m}m ago` : m < 2880 ? ` · marked ${Math.round(m / 60)}h ago` : ` · marked ${Math.round(m / 1440)}d ago`;
+    const marks = marksAge(botOpen, Date.now()), age = marks.span ? ` · ${marks.span}` : "";
     // TOP100 #24. Surfaced here as well as on the row, because this headline is
     // the one number on the page that gets read every time, and a total summed
     // partly from week-old closes should not present itself as today's P&L in
@@ -2537,6 +2623,7 @@
     // A failed REFRESH over a good copy (TOP100 #29) is said here too: the open
     // table sits straight under this line since UI100 #53, above the book
     // card's own note, and its marks are as old as the last good load.
+    $("#jr-pnl-sub").title = marks.text;
     $("#jr-pnl-sub").textContent =
       `${nOpen} open position${nOpen === 1 ? "" : "s"}${mix ? ` (${mix})` : ""} · US$${age}` +
       (shutNote ? ` · ${shutNote}` : "") +
@@ -2684,9 +2771,9 @@
       cells += cell("Worst loss", `${up(worst.symbol)} ${rfmt(worst.realized_r)}`, rcls(worst.realized_r),
         "The single deepest close — the tail the average hides");
       cells += cell("Past the stop", `${breached.length}/${losers.length}`, breached.length ? "neg" : "",
-        "Losers that closed beyond -1R rather than at it");
+        `Losers that closed more than ${SLIP_EPS.toFixed(2)}R past -1R. Anything nearer than that counts as at the stop.`);
       cells += cell("Were green first", `${saveable.length}/${losers.length} ≥ +0.5R`, "",
-        "Losers whose best excursion reached +0.5R before stopping out");
+        "Losers that had been up +0.5R or more at their best");
       const handNote = byHand ? `, ${byHand} of ${losers.length} closed by hand` : "";
       if (breached.length) {
         // Driven off the same stop-exit average as the cell, so the two can
@@ -2702,7 +2789,20 @@
         verdicts.push(`Losses are landing where the plan says they should — every loser closed at or inside −1R` +
           ` (average ${rfmt(lR)}${handNote}).`);
       }
-      if (saveable.length >= 2) verdicts.push(`${saveable.length} losers were up ≥ +0.5R before stopping — evidence for an earlier break-even move.`);
+      // By what closed them (22 Dec 2026): it said all 12 were up "before
+      // stopping" when 5 had stopped and 7 had run out of time, and called that
+      // evidence for an earlier break-even move, which the winners such a stop
+      // would have cut were never counted against.
+      if (saveable.length >= 2) {
+        const HOW = { stop: "at the stop", time: "on the time stop", trail: "on the trailing stop", target: "at a target", "": "by hand" };
+        const why = (t) => {
+          const x = String(t.exit_reason || "").toLowerCase();
+          return MECHANICAL_EXITS.includes(x) ? x : "";
+        };
+        const parts = [...MECHANICAL_EXITS, ""].map((x) => [HOW[x] || `on ${x}`, saveable.filter((t) => why(t) === x).length])
+          .filter(([, n]) => n).map(([how, n], i) => `${n} ${i ? "" : "closed "}${how}`);
+        verdicts.push(`${saveable.length} losers were up +0.5R or more first: ${parts.join(", ")}.`);
+      }
     }
     const sub = $("#jr-xq-sub");
     if (sub) sub.textContent = `${closed.length} closed with excursion marks`;
@@ -2820,12 +2920,10 @@
           : `⚠ bot book failed to load (${botLoadErr})`;
         note.style.color = "var(--red)";
       } else if (state.bot.open.length || state.bot.closed.length) {
-        // Freshness instead of blank: how old are the bot's marks? Amber >2h.
-        const t = Date.parse(state.bot.updated_at || "");
-        const m = isFinite(t) ? Math.max(0, Math.round((Date.now() - t) / 60000)) : null;
-        note.textContent = m == null ? "" :
-          m < 60 ? `marked ${m}m ago` : m < 48 * 60 ? `marked ${Math.round(m / 60)}h ago` : `marked ${Math.round(m / 1440)}d ago`;
-        note.style.color = m != null && m > 120 ? "var(--orange)" : "";
+        // Freshness instead of blank: how old are the bot's marks, per market?
+        const marks = marksAge(state.bot.open, Date.now());
+        note.textContent = marks.text;
+        note.style.color = marks.late ? "var(--orange)" : "";
       } else {
         note.textContent = "No trades in the book yet — the bot\u2019s paper trades appear here as it takes them.";
       }
@@ -2908,6 +3006,7 @@
         // The day the ages below were measured on (the market's own date).
         const at = Date.parse(j.generated_at || "");
         if (isFinite(at)) scanDay.set(mkt, marketDay(mkt, at)); else scanDay.delete(mkt);
+        if (isFinite(at)) scanAt.set(mkt, at); else scanAt.delete(mkt);
         const pm = j.prices || {}, ages = j.price_age || {};
         for (const sym in pm) {
           if (pm[sym] == null) continue;
