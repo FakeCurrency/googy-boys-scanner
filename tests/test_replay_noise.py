@@ -171,10 +171,34 @@ def test_the_placebo_drops_the_variants_share_and_scores_with_the_real_gate():
     assert pl["drop_share"] == pytest.approx(1 / 3, abs=1e-4)
     assert pl["rate"] == pl["passes"] / 40
     assert pl == rs.placebo_pass_rate(base, base[:40], n=40, seed=3)
-    # a variant that drops nothing: every placebo IS the baseline, which a strict gate fails
-    none = rs.placebo_pass_rate(base, list(base), n=10, seed=3)
-    assert none["dropped"] == 0 and none["rate"] == 0.0
+    assert (pl["out"], pl["in"]) == (20, 0)
     assert rs.placebo_pass_rate([], [], n=10)["rate"] is None
+
+
+def test_the_placebo_says_nothing_when_other_names_took_the_slots(monkeypatch):
+    """23 Dec 2026: a rule that refused 3.7% of signals lost 622 live trades,
+    took 621 others and ended one trade short. Its placebo dropped one trade of
+    2,865, so '0% of 200' could not have come out otherwise, and read as a pass."""
+    base = _trades()
+    monkeypatch.setattr(vp, "variant_passes", lambda *a, **k: pytest.fail("nothing to score"))
+    others = [dict(t, symbol=f"N{i}") for i, t in enumerate(base[:19])]
+    refilled = rs.placebo_pass_rate(base, base[20:] + others, n=40, seed=3)
+    assert refilled["rate"] is None and refilled["passes"] is None and refilled["dropped"] == 1
+    assert (refilled["out"], refilled["in"]) == (20, 19)
+    cell = rs.stats_cells({"band": {}, "placebo": refilled}).split(" | ")[2]
+    assert cell == "says nothing: 20 out, 19 in"
+    # the same names sold another way: nothing left the book, so there is nothing to drop
+    same = rs.placebo_pass_rate(base, [dict(t, realized_r=1.0) for t in base], n=40, seed=3)
+    assert same["rate"] is None and (same["out"], same["in"]) == (0, 0)
+
+
+def test_the_placebo_still_speaks_when_most_of_the_lost_slots_stayed_empty():
+    base = _trades()
+    few = [dict(t, symbol=f"N{i}") for i, t in enumerate(base[:9])]
+    pl = rs.placebo_pass_rate(base, base[20:] + few, n=20, seed=3)          # 20 out, 9 in: 11 short
+    assert pl["dropped"] == 11 and pl["rate"] == pl["passes"] / 20
+    half = rs.placebo_pass_rate(base, base[20:] + few + [dict(base[9], symbol="N9")], n=20, seed=3)
+    assert half["dropped"] == 10 and half["rate"] is None                   # exactly half: not enough
 
 
 def test_a_placebo_is_a_real_gate_verdict(monkeypatch):
@@ -197,7 +221,8 @@ def test_variant_stats_carry_the_band_and_the_placebo_and_print_as_three_cells()
     st = rs.variant_stats(base, plus, name="V_plus", n_boot=100, n_placebo=20)
     assert st["band"]["p_no_gain"] == 0.0 and st["placebo"]["n"] == 20
     cells = rs.stats_cells(st)
-    assert cells.count("|") == 2 and "0.00" in cells and "% of 20" in cells
+    assert cells.count("|") == 2 and "0.00" in cells and cells.endswith("says nothing: 0 out, 0 in")
+    assert "% of 20" in rs.stats_cells(rs.variant_stats(base, base[:40], n_boot=50, n_placebo=20))
     assert rs.stats_cells(None) == "n/a | n/a | n/a"
     assert cells.isascii()
     # the name salts the seed: two variants with the same lists get their own streams
