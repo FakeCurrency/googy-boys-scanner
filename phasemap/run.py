@@ -377,7 +377,10 @@ def run_market(market: str, args, run_date: str, data_root: str,
 
     snap = build_snapshot(run_date, universe_size=len(symbols),
                           results=sort_records(results),
-                          as_of=max(last_bars) if last_bars else None,
+                          # The newest bar at least half the names have. Some nights Yahoo
+                          # leaves the last bar off nearly all of them, and one name's date
+                          # passed the scan off as current (16 Dec 2026: 42 of 536).
+                          as_of=sorted(last_bars)[len(last_bars) // 2] if last_bars else None,
                           fetched=fetched)
     write_snapshot(snap, out_dir)
     write_confluence(snap, out_dir, _generated_at(now))

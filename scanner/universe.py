@@ -1,9 +1,10 @@
 """Per-market ticker universes.
 
-Source of truth is a bundled CSV (``data_universe/<market>_tickers.csv`` with
-``symbol,name`` columns). Edit those files to grow or trim a universe — the
-liquidity filter prunes anything too thin at scan time, so a generous list is
-fine. If a CSV is missing, NASDAQ can fall back to the official symbol file.
+``load_universe`` asks the live list first: the ASX company directory, NASDAQ's
+symbol directory, CoinGecko's top coins by market cap. When that fetch fails it
+uses the last good list (``data/universe_cache/<market>.json``), and only then
+the bundled CSV (``data_universe/<market>_tickers.csv``). A generous list is
+fine: the liquidity filter prunes anything too thin at scan time.
 """
 
 import csv
@@ -54,10 +55,6 @@ def coingecko_url(page: int, per_page: int = COINGECKO_PER_PAGE_MAX) -> str:
             f"&order=market_cap_desc&per_page={per_page}"
             f"&page={int(page)}&sparkline=false")
 
-
-# Page 1, kept under its old name: _fetch_failed and the logs name the host
-# through it, and it is the one URL every fetch starts from.
-COINGECKO_URL = coingecko_url(1)
 
 # Stablecoins / wrapped-pegged tokens to skip (they don't trend, so the 200-SMA
 # reaction system is meaningless on them — e.g. a "long" on a $1 peg is noise).
@@ -214,9 +211,34 @@ def _from_csv(path: pathlib.Path, suffix: str) -> list[dict]:
     return items
 
 
-def _pretty(name: str) -> str:
-    """ASX names come in ALL CAPS; title-case them for display."""
-    return name.strip().title()
+# Words of an ASX company name that no rule in _pretty gets right, spelled as
+# they should read: small words, acronyms with a vowel in them, brands with a
+# capital inside, and ordinary words that are also the company's own code.
+_NAME_WORDS = {w.upper(): w for w in """
+    of and y Ltd St Mt Tbk Wrkr
+    AI ASX EAFE ETF IVF MSCI REE REIT UK US VAT WA
+    ACDC AFT AIC AIMS AJ ALS AMCIL AML3D ARN CTI EBOS EDI EQ EROAD HPA HUB24 IDP IPD IVE
+    MA NAOS NEXTDC NZME OM PEXA PMET RAM RAS RMA US1 WAM
+    4DMedical iShares McMillan McPherson VanEck
+    Ava Cue Elk Eye Fin Gas Key Lux Rio Sea Sky Zip
+""".split()}
+
+
+def _pretty(name: str, code: str) -> str:
+    """An ASX directory name (ALL CAPS) as a person would write it.
+
+    A word stays in capitals when it is the company's own code (APA), has no
+    vowel (BHP) or is a Roman numeral. Display only: every rule that reads a
+    name folds its case first, and tests/test_universe.py holds them to it."""
+    def word(m):
+        w = m.group()
+        if w in _NAME_WORDS:
+            return _NAME_WORDS[w]
+        return w if w == code or re.fullmatch("[^AEIOUY]+|[IVX]+", w) else w.title()
+
+    name = re.sub(r"\w+", word, name.strip().upper())
+    name = re.sub(r"(?<=\w\w)['.]\w+", lambda m: m.group().lower(), name)   # Domino's, Kogan.com
+    return re.sub(r"(?<!\.\w)\.+$", "", name)                               # "Limited.." but not "S.A."
 
 
 def _fetch_failed(market_key: str, url: str, exc: Exception) -> list[dict]:
@@ -272,7 +294,7 @@ def _fetch_asx_listed(suffix: str) -> list[dict]:
         if code in seen:
             continue
         seen.add(code)
-        items.append({"symbol": code, "name": _pretty(name), "sector": sector,
+        items.append({"symbol": code, "name": _pretty(name, code), "sector": sector,
                       "yf": code + suffix})
     return items
 
@@ -374,11 +396,9 @@ def _fetch_crypto(suffix: str, limit: int | None = None) -> list[dict]:
 
 
 def load_universe(market_key: str, full: bool = True) -> list[dict]:
-    """Return [{symbol, name, yf}, ...] for a market.
-
-    For the ASX, ``full=True`` (default) fetches the entire ASX-listed directory
-    (~2,000 names); set ``full=False`` to use the smaller bundled CSV for a quick
-    scan. NASDAQ uses the bundled curated list (falling back to the live directory).
+    """Return [{symbol, name, sector, yf}, ...] for a market: the live list, else
+    the last good one, else the bundled CSV. ``full=False`` goes straight to the
+    CSV for the ASX and NASDAQ.
     """
     market = config.MARKETS[market_key]
     csv_path = UNIVERSE_DIR / f"{market_key}_tickers.csv"
@@ -416,9 +436,9 @@ def load_universe(market_key: str, full: bool = True) -> list[dict]:
         if cached and market_key == "crypto":
             # A snapshot saved under an older peg rule must not bring a peg
             # back the day CoinGecko is down. Its cg_price is as old as the
-            # snapshot: flag it, so data.identity_kwargs pins each coin to the
-            # venue of its last confirmed frame instead of trusting a price
-            # that may be hours old.
+            # snapshot: flag it, so data.identity_kwargs anchors each coin to
+            # its own last checked close instead of trusting a price that may
+            # be hours old.
             cached = [dict(i, cg_stale=True) for i in cached
                       if not _is_stable(i.get("symbol", ""), i.get("name", ""))]
         if cached:
@@ -434,9 +454,4 @@ def load_universe(market_key: str, full: bool = True) -> list[dict]:
                       f"fallback CSV ({len(items)} names) - directory fetch and "
                       f"cache both unavailable", flush=True)
             return items
-
-    if market_key == "asx":
-        return _fetch_asx_listed(market.suffix)
-    if market_key == "nasdaq":
-        return _fetch_nasdaq_listed(market.suffix)
     return []

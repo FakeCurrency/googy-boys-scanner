@@ -61,7 +61,7 @@ pip install -r requirements.txt          # Python 3.12 (the version CI runs)
 # scan (writes public/data/<market>_vivek.json and friends)
 python -m scanner.run                    # all markets
 python -m scanner.run --market asx       # one market (repeatable)
-python -m scanner.run --curated          # smaller bundled ASX list — much faster
+python -m scanner.run --market nasdaq --curated   # the bundled 98 names — much faster
 python -m scanner.run --limit 40         # quick slice for a smoke test
 
 # the paper bot: audit the book (read-only)

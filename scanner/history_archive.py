@@ -72,18 +72,18 @@ def _today(market: str) -> _dt.date:
 
 def _frame_bars(df, today: _dt.date) -> list[list]:
     """Frame → [[date, o, h, l, c, v], ...], completed bars only, no invention."""
+    ohlc = ["Open", "High", "Low", "Close"]
+    if not set(ohlc) <= set(df.columns):
+        return []
+    volume = df["Volume"].tolist() if "Volume" in df.columns else [0] * len(df)
     out = []
-    for ts, row in df.iterrows():
+    # Column lists, not iterrows: this reads every bar of every row on every scan.
+    for ts, o, h, l, c, v in zip(df.index, *(df[k].astype(float).tolist() for k in ohlc), volume):
         d = ts.date() if hasattr(ts, "date") else ts
         if d >= today:            # forming bar — final close not printed yet
             continue
-        try:
-            o, h, l, c = float(row["Open"]), float(row["High"]), float(row["Low"]), float(row["Close"])
-        except (KeyError, TypeError, ValueError):
-            continue
         if any(x != x for x in (o, h, l, c)):   # NaN row — absent print stays absent
             continue
-        v = row.get("Volume", 0)
         out.append([d.isoformat(), round(o, 8), round(h, 8), round(l, 8), round(c, 8),
                     int(v) if v == v else 0])
     return out

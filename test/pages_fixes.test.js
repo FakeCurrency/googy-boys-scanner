@@ -521,6 +521,15 @@ test("L5: a long-open page redraws the macro card once its event leaves the happ
     "past the window the ticker redraws the card on the next event");
 });
 
+test("an empty calendar says when next week's events appear; a failed read shows a dash", async () => {
+  const page = bootSectors({ generated_at: "2026-12-19T00:00:00Z", markets: { asx: { upcoming: [] }, us: { upcoming: null } } });
+  await settle(); await settle();
+  const [asx, us] = ["col-asx", "col-us"].map((id) => page.el(id).innerHTML);
+  ok(/No more major events this week\. Next week\u2019s appear here from Sunday afternoon/.test(asx), asx.slice(-600));
+  ok(us.includes('<li class="upc-empty">\u2014</li>') && !/No more major events/.test(us),
+    "nothing was read, so the page must not call the week quiet");
+});
+
 /* ── Alerts (B28, S8) ────────────────────────────────────────────────────── */
 const ALERTS = JS("alerts.js");
 test("B28: an alert saved with no reference price crosses EITHER way", () => {

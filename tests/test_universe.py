@@ -1,4 +1,10 @@
-"""Crypto universe filtering — pegged stablecoins must never be scanned/traded."""
+"""Crypto universe filtering — pegged stablecoins must never be scanned/traded.
+And ASX company names, as the deck shows them (the last section)."""
+
+import json
+import pathlib
+
+import pytest
 
 from scanner.universe import _is_stable
 
@@ -59,7 +65,6 @@ def test_the_name_rule_keeps_coins_that_float():
 
 
 def test_the_fetch_drops_a_peg_known_only_by_name(monkeypatch):
-    import json
     from scanner import config, universe
     page = [{"symbol": "btc", "name": "Bitcoin", "current_price": 1.0},
             {"symbol": "u", "name": "United Stables", "current_price": 1.0},
@@ -72,7 +77,6 @@ def test_the_fetch_drops_a_peg_known_only_by_name(monkeypatch):
 def test_a_cached_universe_saved_under_the_old_rule_is_refiltered(monkeypatch, tmp_path):
     """CoinGecko down + a snapshot written before this rule must not bring
     the pegs back for the day."""
-    import json
     from scanner import universe
     items = [{"symbol": f"C{i}", "name": f"Coin {i}", "yf": f"C{i}-USD"} for i in range(45)]
     items += [{"symbol": "EURCV", "name": "EUR CoinVertible", "yf": "EURCV-USD"},
@@ -111,9 +115,64 @@ def test_the_new_rules_keep_coins_that_float():
 
 
 def test_the_cached_universe_has_no_known_peg_left():
-    import json
-    import pathlib
     p = pathlib.Path(__file__).resolve().parents[1] / "data" / "universe_cache" / "crypto.json"
     items = json.loads(p.read_text(encoding="utf-8"))["items"]
     kept = {i["symbol"] for i in items if not _is_stable(i["symbol"], i.get("name", ""))}
     assert not kept & {"SOFID", "USX", "CASH", "SAFO", "PC0000031", "JPYSC", "STRCX"}
+
+
+# ── ASX company names ───────────────────────────────────────────────────────
+# The directory is ALL CAPS and str.title() alone put "Bhp Group Limited",
+# "Domino'S Pizza" and "Spdr S&P/Asx 200 Etf" on the deck until 2026-12-21.
+
+@pytest.mark.parametrize("code, listed, shown", [
+    ("APA", "APA GROUP", "APA Group"),                                      # its own code
+    ("RIO", "RIO TINTO LIMITED", "Rio Tinto Limited"),                      # its code, but a word
+    ("ZIP", "ZIP CO LIMITED..", "Zip Co Limited"),
+    ("AVA", "AVA RISK GROUP LIMITED", "Ava Risk Group Limited"),
+    ("JBH", "JB HI-FI LIMITED", "JB Hi-Fi Limited"),                        # no vowel
+    ("BHP", "BHP GROUP LIMITED", "BHP Group Limited"),
+    ("8IH", "8I HOLDINGS LTD", "8I Holdings Ltd"),
+    ("SBM", "ST BARBARA LIMITED", "St Barbara Limited"),
+    ("CD3", "CD PRIVATE EQUITY FUND III", "CD Private Equity Fund III"),    # a Roman numeral
+    ("STW", "STATE STREET SPDR S&P/ASX 200 ETF", "State Street SPDR S&P/ASX 200 ETF"),
+    ("IVE", "ISHARES MSCI EAFE ETF", "iShares MSCI EAFE ETF"),
+    ("DOW", "DOWNER EDI LIMITED", "Downer EDI Limited"),
+    ("CBA", "COMMONWEALTH BANK OF AUSTRALIA.", "Commonwealth Bank of Australia"),
+    ("DMP", "DOMINO'S PIZZA ENTERPRISES LIMITED", "Domino's Pizza Enterprises Limited"),
+    ("KGN", "KOGAN.COM LTD", "Kogan.com Ltd"),
+    ("ABC", "O'BRIEN GOLD LIMITED", "O'Brien Gold Limited"),
+    ("LKE", "LAKE RESOURCES N.L.", "Lake Resources N.L."),                  # initials keep their dots
+    ("BP1", "BP CAPITAL MARKETS P.L.C.", "BP Capital Markets P.L.C."),
+    ("29M", "29METALS LIMITED", "29Metals Limited"),
+    ("AX1", "ACCENT GROUP LIMITED", "Accent Group Limited"),                # nothing to fix
+])
+def test_an_asx_name_reads_the_way_people_write_it(monkeypatch, code, listed, shown):
+    from scanner import universe
+    text = ("ASX listed companies as at Mon Dec 21\n\nCompany name,ASX code,GICS industry group\n"
+            f'"{listed}","{code}","Materials"\n')
+    monkeypatch.setattr(universe, "_http_get", lambda *a, **k: text)
+    assert [i["name"] for i in universe._fetch_asx_listed(".AX")] == [shown]
+
+
+def test_no_rule_reads_an_asx_name_differently_for_its_spelling():
+    """The spelling is display only. The bot's fund filter and one-position-
+    per-company key, the deck's product flag and Momentum's twin of it must say
+    the same of every listed name in plain title case and as it is shown."""
+    from scanner import scan
+    from scanner.broker import vivek_bot
+    from scanner.momentum import gates
+    from scanner.universe import _CACHE_MIN, _pretty
+    p = pathlib.Path(__file__).resolve().parents[1] / "data" / "universe_cache" / "asx.json"
+
+    def verdicts(item, name):
+        row = {"name": name, "sector": item["sector"]}
+        return (vivek_bot._is_fund_or_reit(row), scan._product_tag(row),
+                gates.is_product(name, item["sector"]),
+                vivek_bot._company_key(name, item["symbol"], "asx"))
+
+    items = json.loads(p.read_text(encoding="utf-8"))["items"]
+    assert len(items) >= _CACHE_MIN["asx"]
+    for i in items:
+        listed = i["name"].upper()
+        assert verdicts(i, _pretty(listed, i["symbol"])) == verdicts(i, listed.title()), i["symbol"]

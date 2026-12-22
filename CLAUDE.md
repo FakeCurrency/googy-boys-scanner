@@ -541,6 +541,14 @@ controls or calls-to-action).
   (10), never past (a fossil can fabricate a stop-out); never saves an empty
   dict; a reused frame is a tagged copy whose ORIGINAL `fetched_at` keeps
   ageing (`data.mark_age_h`, unknown = inf). Rows publish a sparse `price_age`.
+- **Yahoo takes back daily closes it has already served** (US from about 20:15
+  New York, ASX indices yesterday's close during the next session). The NEWS
+  page's index and sector cards publish the two `closes` they were measured on,
+  and `sectors.carry_forward` keeps a close a later read has lost; movers are
+  ranked on one session only (`MOVER_SESSION_MIN_SHARE`).
+- **The download's second pass asks only for names Yahoo has carried**
+  (`data.carried_by_yahoo`: the frame cache's). Every name is still asked in the
+  first pass, and with no cache every failure is swept, as before.
 - **Bar-final:** `config.BAR_FINAL` is the one table (ASX 16:40 Sydney — the
   auction reaches Yahoo ~20 min late; NASDAQ 16:30 New York); the Ignition,
   Momentum/Specs and digest ASX gates derive from it. Exceptions: the ledger's
@@ -611,8 +619,9 @@ writes to scratch. PhaseMap's stock bars go on to Specs inside both jobs
 `SPEC_FRAMES_MAX_AGE_H` 2 hours old); without them Specs downloads its own.
 `phasemap.yml`'s
 scan step never fails; commits gate per market; a bad market turns the run red
-after the healthy ones land. Header: `run_date` (Melbourne), `as_of` (newest
-completed bar), `fetched`, `carried_from`. Chart files rewrite only on byte
+after the healthy ones land. Header: `run_date` (Melbourne), `as_of` (the
+newest completed bar at least half the names have), `fetched`, `carried_from`.
+Chart files rewrite only on byte
 change; 2 dated snapshots kept; `--limit`/`--tickers` write to scratch unless
 `--publish`. Publishing knobs live outside `PhaseMapConfig` (no RULESET bump).
 The tree must not mention `IGNITION_`. Inverted-looking grades and crypto on

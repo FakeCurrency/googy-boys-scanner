@@ -15,7 +15,8 @@ import pathlib
 import sys
 
 from . import config, output, scan
-from .data import download, fetch, identity_kwargs, merge_with_cache, source_summary
+from .data import (carried_by_yahoo, download, fetch, identity_kwargs, merge_with_cache,
+                   source_summary)
 from .universe import load_universe
 
 DEFAULT_OUT = pathlib.Path(__file__).resolve().parents[1] / "public" / "data"
@@ -421,7 +422,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--curated", action="store_true",
-        help="use the smaller bundled ASX list instead of the full ~2,000-name directory",
+        help="use the bundled lists instead of the live directories "
+             "(NASDAQ: 98 names; the bundled ASX list is the full one)",
     )
     # --journal and --alert flags removed 2026-07-20 (hygiene pass): both drove
     # RETIRED systems (the old track-record journal and the legacy email
@@ -472,7 +474,8 @@ def main() -> None:
             # crypto from exchange daily klines (config.CRYPTO_DATA_SOURCE),
             # Yahoo only for coins no exchange lists; stocks unchanged.
             fresh, src_report = fetch(market_key, [u["yf"] for u in universe],
-                                      period=dl_period, **identity_kwargs(market_key, universe))
+                                      period=dl_period, sweep=carried_by_yahoo(market_key),
+                                      **identity_kwargs(market_key, universe))
             # Reuse last-good cached frames for tickers Yahoo dropped this run, so
             # transient throttling no longer shrinks coverage (the cache refreshes
             # with whatever we DID get). Aging is reported honestly per row.
@@ -630,7 +633,8 @@ def main() -> None:
                             config.SECTOR_MOVER_MIN_DVOL.get(
                                 page_key, config.SECTOR_MOVER_MIN_DVOL_DEFAULT),
                             market_key=page_key)
-    # Keep the enrichment this run could not recompute (see sectors.carry_forward).
+    # Keep the enrichment this run could not recompute, and the closes Yahoo no
+    # longer serves (see sectors.carry_forward).
     sec_file = pathlib.Path(args.out) / "sectors.json"
     try:
         carried = _sectors.carry_forward(

@@ -240,6 +240,21 @@ def test_a_weekend_run_carries_the_friday_scan_forward(root):
     assert _load(root, "asx", "latest.json")["carried_from"] == "2026-10-10"
 
 
+def test_a_night_yahoo_left_the_last_bar_off_most_names_is_not_called_current(root):
+    """16 Dec 2026: 494 of 536 NASDAQ names ended on Monday, 42 on Tuesday. The
+    scan was dated Tuesday, so the next run carried it instead of rescanning."""
+    mon, tue = dt.date(2026, 12, 14), dt.date(2026, 12, 15)
+    late = _frames(last=mon) | {"T0": _frames(last=tue)["T0"]}
+    run.run_market("nasdaq", _args(), "2026-12-16", str(root),
+                   now=dt.datetime(2026, 12, 16, 3, 57, tzinfo=UTC),      # Tue 22:57 New York
+                   provider=FrameProvider(late))
+    assert _load(root, "nasdaq", "latest.json")["as_of"] == mon.isoformat()
+    assert run.run_market("nasdaq", _args(), "2026-12-17", str(root),
+                          now=dt.datetime(2026, 12, 16, 19, 11, tzinfo=UTC),   # Wed 14:11
+                          provider=FrameProvider(_frames(last=tue))) == run.PUBLISHED
+    assert _load(root, "nasdaq", "latest.json")["as_of"] == tue.isoformat()
+
+
 def test_a_new_session_force_or_a_ruleset_change_rescans(root, monkeypatch):
     frames = _frames()
     run.run_market("asx", _args(), "2026-10-10", str(root),
