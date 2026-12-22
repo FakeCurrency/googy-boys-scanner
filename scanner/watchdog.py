@@ -107,6 +107,14 @@ first and CRITICAL once it stands:
     its stop is not being tested;
   * earnings_blind_<market>: trade after trade was taken with the earnings
     lookup failed, so the days-before-results rule was not applied.
+
+HELD SHARES WHOSE PRICE HAS QUIETLY STOPPED COMING (2026-12-22). A name can
+look priced on every run and still not be (probe_held_prices):
+  * no_trade_<market> (WARNING, never more): a held share shows no trade for
+    whole sessions, so the price it is marked at is an old one;
+  * behind_<market>: a quarter or more of a market's held names had no price
+    from the day of its latest run, while others did. CRITICAL once this
+    watchdog has seen it on run after run for hours: one odd run is a WARNING.
 """
 
 import datetime as dt
@@ -118,6 +126,7 @@ import urllib.error
 import urllib.request
 
 from . import config
+from .time_stop import no_session
 
 log_prefix = "watchdog:"
 
@@ -593,10 +602,14 @@ def probe_no_bar(root: pathlib.Path, now: dt.datetime) -> list[dict]:
     config.WATCHDOG_NO_BAR_WARN_SESSION_H hours of the market's own session
     since its first run (one early scan before any name has traded is normal),
     a WARNING from there, CRITICAL (a red run) once it has lasted more than
-    config.WATCHDOG_STOCK_SCAN_MAX_SESSION_H; recovered when the record is
-    gone. A missing book says nothing here, an unreadable one is
-    book_unreadable_<market>'s to report, and a record with no usable `first`
-    is ignored: fail quiet, as the session clock itself does.
+    config.WATCHDOG_STOCK_SCAN_MAX_SESSION_H and a second run has found the
+    same; recovered when the record is gone. The hours run to now, so ONE
+    skipped run with nothing after it is a scan clock that stopped, not a feed
+    that failed for hours: scan_stale_<market> goes red for that, and this
+    stays a WARNING that says no run has looked again. A missing book says
+    nothing here, an unreadable one is book_unreadable_<market>'s to report, and
+    a record with no usable `first` is ignored: fail quiet, as the session clock
+    itself does.
     """
     out: list[dict] = []
     for market in config.MARKET_SCAN_WINDOWS:
@@ -624,23 +637,180 @@ def _no_bar_finding(market: str, rec, now: dt.datetime) -> dict | None:
     if lasted < config.WATCHDOG_NO_BAR_WARN_SESSION_H:
         return None
     try:
-        runs = str(int(rec.get("runs")))
+        runs = int(rec.get("runs"))
     except Exception:                                              # noqa: BLE001
-        runs = "?"
+        runs = "?"                      # unreadable stays as loud as many
     try:
         last = _parse_ts(rec.get("last"))
     except Exception:                                              # noqa: BLE001
         last = None
     latest = f"{last:%Y-%m-%d %H:%M} UTC" if last is not None else "unknown"
+    if runs == 1:
+        seen = (f"1 in-session bot run found no price bar for the day "
+                f"({first:%Y-%m-%d %H:%M} UTC) and none has looked again in the "
+                f"{lasted:.1f} hours of its own trading session since (red past "
+                f"{limit:.0f}h only once a second run finds the same)")
+    else:
+        seen = (f"{runs} in-session bot run(s) in a row found no price "
+                f"bar for the day (first {first:%Y-%m-%d %H:%M} UTC, latest {latest}; "
+                f"{lasted:.1f} hours of its own trading session, red past {limit:.0f}h)")
     return _finding(
-        f"no_bar_{market}", "CRITICAL" if lasted > limit else "WARNING",
-        f"{market.upper()}: {runs} in-session bot run(s) in a row found no price "
-        f"bar for the day (first {first:%Y-%m-%d %H:%M} UTC, latest {latest}; "
-        f"{lasted:.1f} hours of its own trading session, red past {limit:.0f}h) - "
+        f"no_bar_{market}", "CRITICAL" if lasted > limit and runs != 1 else "WARNING",
+        f"{market.upper()}: {seen} - "
         f"nothing is opened, closed or time-stopped while it lasts. Either the "
         f"market is shut on a day the closure table does not list (add the date "
         f"to config.MARKET_HOLIDAYS in scanner/config.py), or the price feed is "
         f"not returning the day's bar (stops are untested until it does)")
+
+
+def probe_held_prices(root: pathlib.Path, unjudged: set | None = None,
+                      state: dict | None = None) -> list[dict]:
+    """`no_trade_<market>` and `behind_<market>`: held shares whose price has
+    quietly stopped coming (2026-12-22). Every run marks such a row like any
+    other, so nothing on it reads as a fault.
+
+    Read off each stock market's canonical book and measured to its latest
+    RUN, never to now: a scan clock that has died adds nothing here, because
+    scan_stale_<market> is the one that says it. A night, a weekend and a listed
+    closure add nothing either. Crypto is outside both.
+
+    `state` is the watchdog's memory of what is already open. The book says how
+    many names are behind on ONE run and not since when, so `behind` goes red on
+    how long this watchdog has been seeing it (_behind_finding); without the
+    memory it stays a WARNING.
+
+    Reads, never decides. A book that is missing, unreadable or the wrong shape
+    leaves both keys unjudged (_hold_unjudged), so an open finding is neither
+    announced as over nor raised a second time. While the WHOLE market has no
+    bar, `behind` is unjudged too: no_bar_<market> is that fault's own alarm.
+    And while the feed is at fault either way, a name whose bars have only
+    stopped is not judged: that is the feed's doing as likely as the share's.
+    """
+    unjudged = set() if unjudged is None else unjudged
+    out: list[dict] = []
+    for market in config.MARKET_SCAN_WINDOWS:
+        no_trade, behind = f"no_trade_{market}", f"behind_{market}"
+        try:
+            doc = json.loads((root / "journal" / f"vivek_bot_book.{market}.json")
+                             .read_text(encoding="utf-8"))
+            rows = [p for p in doc["open"] if isinstance(p, dict)]
+            at = _parse_ts(doc["updated_at"]).astimezone(dt.timezone.utc)
+            seen = (state or {}).get(behind)
+            late = None if doc.get("no_bar") else _behind_finding(
+                behind, market, rows, at, _parse_ts(seen.get("first")) if isinstance(seen, dict) else None)
+            fault = bool(doc.get("no_bar") or late)
+            quiet = _no_trade_finding(no_trade, market, rows, at, fault)
+        except Exception:                                          # noqa: BLE001
+            unjudged.update((no_trade, behind))
+            continue
+        if doc.get("no_bar"):
+            unjudged.add(behind)
+        if fault and not quiet:
+            unjudged.add(no_trade)
+        out += [f for f in (quiet, late) if f]
+    return out
+
+
+def _iso_day(v) -> dt.date | None:
+    """A stored YYYY-MM-DD as a date, or None for anything else."""
+    try:
+        return dt.date.fromisoformat(str(v)[:10])
+    except ValueError:
+        return None
+
+
+def _say_day(day: dt.date) -> str:
+    return f"{day:%a} {day.day} {day:%b}"
+
+
+def _days_ran(rows: list) -> set:
+    """The days a run marked the book on (`day_marks`). It is what tells a run
+    from a hand close, which saves the book too, with no price behind it."""
+    return {d for p in rows for d in (p.get("day_marks") or {})}
+
+
+def _no_trade_finding(key: str, market: str, rows: list, at: dt.datetime,
+                      fault: bool = False) -> dict | None:
+    """A held share that has stopped trading. Either its run stamped the day it
+    last traded (`last_trade_day`, off bars of volume 0), or its bars have simply
+    ended: a row that is priced run after run off one old bar (`last_mark_day`).
+    The second is not read while the feed itself is at `fault`, nor off a row
+    with no price at all (unpriced_<market>).
+
+    Counted in the market's own FULL sessions between that day and the day of
+    its latest run. WARNING only: it needs his eyes, not an alarm at night, and
+    an ordinary halt ends by itself."""
+    from zoneinfo import ZoneInfo
+    today = at.astimezone(ZoneInfo(config.MARKET_SCAN_WINDOWS[market][0])).date()
+    run_day = max((d for d in map(_iso_day, _days_ran(rows)) if d and d <= today), default=today)
+    quiet = []
+    for p in rows:
+        last, said = _iso_day(p.get("last_trade_day")), "last trade"
+        if last is None and not fault and not p.get("unpriced_runs"):
+            last, said = _iso_day(p.get("last_mark_day")), "last price bar"
+        if last is None:
+            continue
+        missed = sum(1 for i in range(1, (run_day - last).days)
+                     if not no_session(market, last + dt.timedelta(days=i)))
+        if missed >= config.WATCHDOG_NO_TRADE_SESSIONS:
+            mark = p.get("last_mark")                       # the feed's 1.85000002 is 1.85 to a person
+            mark = f"{mark:.6g}" if isinstance(mark, (int, float)) else mark
+            quiet.append((-missed, f"{p.get('symbol') or '?'} ({said} {_say_day(last)}, {missed} "
+                                   f"sessions without one since, marked at {mark})"))
+    if not quiet:
+        return None
+    return _finding(
+        key, "WARNING",
+        f"{market.upper()}: {len(quiet)} held share(s) show no trade for "
+        f"{config.WATCHDOG_NO_TRADE_SESSIONS} full sessions or more: "
+        f"{_few([said for _, said in sorted(quiet)])}. The price on the row is the last one the "
+        f"feed gave, so its stop cannot be hit until it trades again, and a time stop would "
+        f"sell it at that price. What to do: look up its announcements. A trading halt ends by "
+        f"itself, and the first run that sees a trade clears this. If it has stopped for good "
+        f"(taken over, suspended, delisted), closing it is what the journal page's Emergency "
+        f"close is for")
+
+
+def _behind_finding(key: str, market: str, rows: list, at: dt.datetime,
+                    seen: dt.datetime | None = None) -> dict | None:
+    """The feed served some held names and left others out: a share of the open
+    rows whose `last_mark_day` is older than the day of the market's latest run
+    (an unpriced row keeps the day it had). A run before the scan window opens
+    is judged on the session before it, since most names have no bar yet then.
+
+    `seen` is when this finding was first seen (the watchdog's own memory). The
+    red line counts the market's session hours from there to the latest run: a
+    row can lose a bar it had an hour ago, so the book alone cannot say how long
+    this has stood, and one odd run in the afternoon must not read as a day's."""
+    from zoneinfo import ZoneInfo
+    tz_name, lo, _ = config.MARKET_SCAN_WINDOWS[market]
+    local = at.astimezone(ZoneInfo(tz_name))
+    ran, run_day = _days_ran(rows), local.date()
+    if local.hour * 60 + local.minute < lo:
+        run_day -= dt.timedelta(days=1)
+    for _ in range(SESSION_WALK_DAYS):
+        if run_day.isoformat() in ran and not no_session(market, run_day):
+            break
+        run_day -= dt.timedelta(days=1)
+    else:
+        return None
+    behind = sorted(str(p.get("symbol") or "?") for p in rows
+                    if (day := _iso_day(p.get("last_mark_day"))) is not None and day < run_day)
+    need = max(config.WATCHDOG_BEHIND_MIN_NAMES,
+               math.ceil(config.WATCHDOG_BEHIND_MIN_SHARE * len(rows)))
+    if len(behind) < need:
+        return None
+    lasted = _open_session_hours(market, seen, at)
+    limit = config.WATCHDOG_STOCK_SCAN_MAX_SESSION_H
+    return _finding(
+        key, "CRITICAL" if lasted > limit else "WARNING",
+        f"{market.upper()}: {len(behind)} of {len(rows)} held names had no price from "
+        f"{_say_day(run_day)} at the latest run ({at:%Y-%m-%d %H:%M} UTC): {_few(behind)}. "
+        f"That run tested their stops on an earlier day's price or not at all "
+        f"({lasted:.1f} hours of the market's own session since this was first seen, red past "
+        f"{limit:.0f}h). What to do: the price feed is leaving names out, which mostly passes by "
+        f"itself. Tap SCAN for that market, and ask Claude to look if this goes red. It clears "
+        f"on the first run with fewer than {need} behind")
 
 
 def _count(v) -> int:
@@ -1663,6 +1833,13 @@ def run(dry_run: bool = False, now: dt.datetime | None = None) -> dict:
             state = {}
     except Exception:
         state = {}
+
+    # Held shares whose price has quietly stopped coming (2026-12-22): one that
+    # no longer trades, or a feed that serves some names and leaves others out.
+    # After the state: how long the second has stood is this watchdog's memory.
+    findings += _soft("held-price", [f"{k}_{m}" for m in config.MARKET_SCAN_WINDOWS
+                                     for k in ("no_trade", "behind")],
+                      lambda: probe_held_prices(ROOT, unjudged, state), notes, unjudged)
 
     new_state, to_alert, recovered = reconcile(state, findings, now)
     recovered = _hold_unjudged(state, new_state, recovered, unjudged)

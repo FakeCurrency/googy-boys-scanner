@@ -15,7 +15,9 @@ test_no_bar_hardening.py) and the watchdog reads the count:
     config.WATCHDOG_NO_BAR_WARN_SESSION_H hours of the market's own session;
   * a WARNING from there;
   * CRITICAL -- one red run per episode on kill_switch.yml -- once it has
-    lasted more than config.WATCHDOG_STOCK_SCAN_MAX_SESSION_H;
+    lasted more than config.WATCHDOG_STOCK_SCAN_MAX_SESSION_H AND a second run
+    has found the same. One skipped run with no run after it is a scan clock
+    that stopped, and scan_stale_<market> goes red for that;
   * recovered when the first in-session run with a bar removes the record.
 
 Hours are the watchdog's own market_session_hours, less the days
@@ -98,8 +100,8 @@ def _no_bar(findings: list[dict]) -> list[dict]:
     return [f for f in findings if f["key"].startswith("no_bar_")]
 
 
-def _severity(tmp_path, market: str, first: dt.datetime, now: dt.datetime) -> str | None:
-    root = _root(tmp_path, {market: _book(market, _record(market, first))}, now)
+def _severity(tmp_path, market: str, first: dt.datetime, now: dt.datetime, runs: int = 2) -> str | None:
+    root = _root(tmp_path, {market: _book(market, _record(market, first, runs=runs))}, now)
     found = _no_bar(wd.probe_no_bar(root, now.astimezone(UTC)))
     assert len(found) <= 1
     if found:
@@ -240,6 +242,39 @@ def test_the_session_clock(market, first, now, want, tmp_path):
     for day in ("2026-12-25", "2026-12-28"):           # what the table says the cases above rest on
         assert (day in config.MARKET_HOLIDAYS[market]) == (market == "asx" or day == "2026-12-25")
     assert _severity(tmp_path, market, _at(market, *first), _at(market, *now)) == want
+
+
+@pytest.mark.parametrize("market,first,now,want", [c for c in CLOCK if c[3]],
+                         ids=[f"{m} {a[0]} {a[1]:02d}:{a[2]:02d} -> {b[0]} {b[1]:02d}:{b[2]:02d}"
+                              for m, a, b, want in CLOCK if want])
+def test_one_skipped_run_alone_warns_and_never_goes_red(market, first, now, want, tmp_path):
+    """One skip and then no scan at all was reported as a price feed that had
+    been failing for hours. The hours are the dead clock's, not the feed's."""
+    assert _severity(tmp_path, market, _at(market, *first), _at(market, *now), runs=1) == "WARNING"
+
+
+def test_one_skip_and_a_dead_clock_blames_the_clock_not_the_feed(tmp_path):
+    """The hunter's case: a skip at 10:18 Sydney, then no run at all. By 14:15
+    only the scan clock's own alarm is red, and the no-bar line says that one
+    run looked and none has since. A second skip is what turns it red."""
+    first, now = _at("asx", "2026-12-14", 10, 18), _at("asx", "2026-12-14", 14, 15)
+
+    def found(runs, last):
+        root = _root(tmp_path / str(runs), {"asx": _book("asx", _record("asx", first, runs, last))}, last)
+        return {f["key"]: f for f in wd.probe_content(root, now.astimezone(UTC))}
+
+    one = found(1, first)
+    assert one["scan_stale_asx"]["severity"] == "CRITICAL"
+    assert one["no_bar_asx"]["severity"] == "WARNING"
+    msg = one["no_bar_asx"]["msg"]
+    assert msg.isascii() and "in a row" not in msg
+    assert msg.startswith("ASX: 1 in-session bot run found no price bar for the day (2026-12-13 23:18 UTC) "
+                          "and none has looked again in the 3.2 hours of its own trading session since")
+    assert "red past 3h only once a second run finds the same" in msg
+    assert "nothing is opened, closed or time-stopped while it lasts" in msg
+    assert "the market is shut on a day the closure table does not list" in msg
+    two = found(2, _at("asx", "2026-12-14", 14, 10))
+    assert two["no_bar_asx"]["severity"] == "CRITICAL" and "scan_stale_asx" not in two
 
 
 def test_the_closure_table_is_the_only_thing_holding_christmas_day_back(tmp_path, monkeypatch):

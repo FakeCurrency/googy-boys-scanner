@@ -1551,9 +1551,35 @@ WATCHDOG_STOCK_SCAN_MAX_SESSION_H = 3.0
 # lasted under this many SESSION hours since its first run (one early scan
 # before any name has traded passes in silence, as on 25 Sep), a WARNING from
 # there, and CRITICAL -- a red run -- once it has lasted more than
-# WATCHDOG_STOCK_SCAN_MAX_SESSION_H. Hours are the market's own scan window,
-# so a second day counts and a night, a weekend or a listed closure does not.
+# WATCHDOG_STOCK_SCAN_MAX_SESSION_H and a second run has found the same: one
+# skipped run with no run after it is a scan clock that stopped, which is
+# scan_stale_<market>'s to say. Hours are the market's own scan window, so a
+# second day counts and a night, a weekend or a listed closure does not.
 WATCHDOG_NO_BAR_WARN_SESSION_H = 1.0
+# HELD SHARES WHOSE PRICE HAS QUIETLY STOPPED COMING (2026-12-22, REPORT ONLY,
+# watchdog.probe_held_prices). Both are read off the market's canonical book and
+# counted to its latest run, never to now, so a dead scan clock, a night, a
+# weekend or a listed closure adds nothing.
+#   no_trade_<market>: a held share has gone this many of the market's own full
+#     sessions without a trade (`last_trade_day` on its row, vivek_run
+#     _stamp_last_trade), or without any price bar at all (`last_mark_day`). A
+#     WARNING and never more: it needs a look, not an alarm at night. An ordinary
+#     ASX trading halt lasts two at most, and the run that sees the share trade
+#     again clears it. PPC last traded on 16 Dec 2026 and every run since marked
+#     it at that day's price. Rare before it: one session without a trade in the
+#     1,935 the stored bars hold of the bot's own ASX names (PMT, 1 Oct).
+WATCHDOG_NO_TRADE_SESSIONS = 2
+#   behind_<market>: at least this share of a market's held names, and at least
+#     this many of them, had no price from the day of the latest run: marked on
+#     an earlier day's bar, or not at all. One fresh name anywhere is enough to
+#     keep no_bar_<market> quiet, so nothing else says it. A WARNING, CRITICAL
+#     once the watchdog has been seeing it for more than
+#     WATCHDOG_STOCK_SCAN_MAX_SESSION_H, so never off one odd run. Measured
+#     22 Dec 2026 on every in-session run since 14 Oct (655): never more than two
+#     names behind at once, 8.7% of the book at worst. At their worst runs the
+#     throttled 5 and 6 Oct had 10 and 9 of 24 ASX names with no price.
+WATCHDOG_BEHIND_MIN_SHARE = 0.25
+WATCHDOG_BEHIND_MIN_NAMES = 3
 # A CHECK THAT GOT NO ANSWER, said out loud (2026-12-22). Some of the bot's
 # checks carry on when their answer cannot be had, behind a green run. The
 # watchdog reads what the runs already record about three of them

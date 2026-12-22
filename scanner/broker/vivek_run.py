@@ -1342,6 +1342,36 @@ def _bar_day(ts) -> dt.date | None:
         return None
 
 
+def _stamp_last_trade(pos: dict, frame, market: str, day: str) -> None:
+    """`last_trade_day`: the date of the newest bar in which a held share
+    TRADED, on a row that has since had a whole session without a trade
+    (2026-12-22). REPORT ONLY: the watchdog (no_trade_<market>) and the
+    journal's Now cell read it, nothing decides on it.
+
+    A halted share still looks priced: Yahoo fills each past day with a flat
+    bar of volume 0 and gives none for the current one, so every run marks it at
+    the last price it traded at (PPC from 17 Dec 2026). Volume is what tells
+    that from a price that is merely late. A bar of the run's own `day` with no
+    trade in it YET says nothing, nor does one on a day the market was shut, and
+    a volume that is missing or unreadable proves nothing: no stamp. The first
+    run that sees a trade, or cannot tell, takes the stamp off. A row that
+    closes with it on keeps it: its exit price was that day's."""
+    last, quiet = None, False
+    if frame is not None and "Volume" in frame:
+        for ts, vol in zip(reversed(list(frame.index)), reversed(frame["Volume"].tolist())):
+            bar = _bar_day(ts)
+            if bar is None or not isinstance(vol, (int, float)) or not vol >= 0:
+                break
+            if vol > 0:
+                last = bar
+                break
+            quiet = quiet or (bar.isoformat() < day and not _no_session(market, bar))
+    if last is not None and quiet:
+        pos["last_trade_day"] = last.isoformat()
+    else:
+        pos.pop("last_trade_day", None)
+
+
 def _bar_stamp(frame, i: int) -> dict | None:
     """{date, open} of the frame's i-th daily bar -- or None unless BOTH are
     readable (the open a finite number > 0), so a reader never meets half."""
@@ -2467,6 +2497,13 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
             _excursion(pos, price)
         if price is not None and market == "crypto":
             _stamp_identity(pos, frames.get(yf_map.get(pos["symbol"])), src, anchor_of)
+        if price is not None and market != "crypto":
+            # A share that has stopped trading says so on its row -- REPORT
+            # ONLY, before management, so a row this run closes carries it too.
+            try:
+                _stamp_last_trade(pos, frames.get(yf_map.get(pos["symbol"])), market, day)
+            except Exception as e:
+                _stamp_failed(market, "last-trade stamp", pos.get("id"), e)
         if is_open and price is not None:
             # Next-open stamp on a row filled after the bell -- REPORT ONLY,
             # BEFORE this run's management, so a row it closes carries it too.
