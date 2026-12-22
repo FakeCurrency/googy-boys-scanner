@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-22T06:39:10+00:00",
+  "generated_at": "2026-12-22T12:59:15+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-21",
@@ -49,10 +49,10 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 168,
-    "screened": 137,
+    "downloaded": 175,
+    "screened": 143,
     "skipped": {
-      "short history": 25,
+      "short history": 26,
       "stale frame": 6
     },
     "counts": {
@@ -67,15 +67,14 @@
       "completed_last": "2026-12-21",
       "raw_last": "2026-12-22",
       "expected_completed": "2026-12-21",
-      "lagging": 34,
-      "screened": 162,
+      "lagging": 0,
+      "screened": 169,
       "completed_dist": {
-        "2026-12-21": 128,
-        "2026-12-20": 34,
+        "2026-12-21": 169,
         "2026-12-13": 6
       },
       "raw_dist": {
-        "2026-12-22": 162,
+        "2026-12-22": 169,
         "2026-12-13": 6
       },
       "rows_lagging": 0
@@ -83,9 +82,9 @@
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 108,
-        "yahoo": 34,
-        "coinbase": 20
+        "binance_vision": 110,
+        "yahoo": 38,
+        "coinbase": 21
       },
       "dead": {
         "binance": "HTTP 451",
@@ -109,9 +108,9 @@
         "BTW",
         "CARDS",
         "CC",
-        "CHFAU",
         "COCO",
         "CRCLX",
+        "CRX",
         "DGAI",
         "EDGE",
         "FLASH",
@@ -140,21 +139,21 @@
         "ONYC",
         "OZA",
         "OZO",
-        "PC0000015",
-        "PC0000023",
-        "PC0000033",
-        "PC0000049",
-        "PC0000077",
-        "PC0000085",
-        "PC0000097",
         "PI",
         "PIEVERSE",
         "Q",
+        "QQQX",
         "QRL",
         "RAIN",
-        "RLB"
+        "RLB",
+        "SHFL",
+        "SKYAI",
+        "SN51",
+        "SOON",
+        "SOSO",
+        "SPCXX"
       ],
-      "yahoo_fallback": 34,
+      "yahoo_fallback": 38,
       "identity_rejected": {
         "BR": [
           "yahoo"
@@ -209,9 +208,9 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 162,
+      "fresh": 169,
       "reused": 6,
-      "merged": 168,
+      "merged": 175,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 3
@@ -220,7 +219,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 118.2
+    "elapsed_s": 120.7
   },
   "results": [],
   "errors": []
