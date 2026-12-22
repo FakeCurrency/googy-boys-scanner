@@ -2321,7 +2321,7 @@ function makeBox() {
   return box;
 }
 function deckHarness(ignition, market) {
-  const src = fnSrc("renderDeckPills", APP);
+  const src = fnSrc("filterRows", APP) + "\n" + fnSrc("renderDeckPills", APP);
   const timers = [];
   const counts = {};
   const box = makeBox();

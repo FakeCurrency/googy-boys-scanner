@@ -325,3 +325,22 @@ def test_the_roster_figures_leave_out_what_the_edge_report_leaves_out(tmp_path):
     hc = dp.hc_checkpoint(str(tmp_path))["20"]["hc"]
     assert (hc["n"], round(hc["mean"], 4)) == (1, 0.1)
     assert dp.roster_market_20(str(tmp_path))["crypto"]["n"] == 1
+
+
+def test_the_roster_line_says_the_aligned_names_are_in_it(tmp_path):
+    """The edge report's "plain A+" leaves out a name with a multi-lens alignment
+    that day; the pack's rosters keep it. Both were headed "plain A+", and on
+    22 Dec 2026 they read -4.43% over 489 and -4.25% over 479 for the ASX."""
+    def long(sym):
+        return {"key": sym, "market": "asx", "ticker": sym, "side": "long", "base_day": "2026-09-22",
+                "hiconv": False, "fwd": {"20": 0.03}}
+    root = _book(tmp_path, [])
+    (tmp_path / "data").mkdir(exist_ok=True)
+    (tmp_path / "data" / "edge_rosters.json").write_text(
+        json.dumps({"entries": [long("ALN"), long("SOLO")]}), encoding="utf-8")
+    (tmp_path / "data" / "alert_forward_returns.json").write_text(
+        json.dumps({"entries": [dict(long("ALN"), lenses=["vivek", "phasemap"])]}), encoding="utf-8")
+    text = _printed(root)
+    assert "## #1 A+ long rosters (aligned names included), 20 sessions, by market" in text
+    assert "plain A+ long rosters" not in text
+    assert dp.roster_market_20(str(tmp_path))["asx"]["n"] == 2, "the figure still counts the aligned name"

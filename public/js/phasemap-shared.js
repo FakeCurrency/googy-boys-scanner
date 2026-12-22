@@ -370,12 +370,15 @@ window.PM = (() => {
      full house). Computed client-side from the three latest scan files so
      it's always as fresh as whatever each lens last published. */
   const PM_ACTIVE_STATES = ["SWEPT", "DISPLACED", "RUNNING"];
-  // REFINE200 #41: an evidence note, not a disclaimer. The study
-  // (vivek_confluence_study.json, C1 gap +0.0005R) and the forward ledger
-  // (edge_summary.json: aligned longs -2.71% at 20 sessions vs plain A+
-  // longs -3.19%) both found no edge, so the chip and pill say so.
+  // REFINE200 #41: an evidence note, not a disclaimer. The study is finished
+  // (vivek_confluence_study.json, C1 gap +0.0005R). The forward ledger moves
+  // every day, so none of its figures is typed here and no ranking is claimed:
+  // until 2026-12-22 this read "has not beaten plain A+", which the ledger's
+  // 20-session row no longer bore out. "Overall" is every market together
+  // against the index; one market alone can be up. system.html, about.html and
+  // alerts.html carry the same words (test/refine_deck.test.js).
   const CONFLUENCE_UNPROVEN =
-    "Unproven: multi-lens alignment has not beaten plain A+ in the study or the forward ledger.";
+    "Unproven: multi-lens alignment added nothing in the study, and no overall edge over the index has been shown in the forward ledger.";
   // REFINE200 #70: the three fields this needs (ticker / direction / state)
   // ship in PhaseMap's slim confluence.json; the 1MB latest.json is only the
   // fallback for a market that has not published the slim file yet (404) or

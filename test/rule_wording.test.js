@@ -99,6 +99,7 @@ const rulesFile = (over) => Object.assign({
   min_price: { asx: 0.05, nasdaq: 1 }, min_adv: { asx: 250000, nasdaq: 2000000 },
   max_notional_pct_adv: 2, max_hold_days: 28, reentry_cooldown_days: 7, earnings_buffer_days: 3,
   max_weekly_loss_pct: 6, closed_total: 241,
+  one_per_company: true, fill_recheck_triggers: ["break"], skip_no_bar_today: true, max_data_age_days: 3,
   commission_bps: { asx: 2, nasdaq: 1, crypto: 6 }, slippage_bps: { asx: 5, nasdaq: 4, crypto: 8 },
 }, over || {});
 
@@ -132,6 +133,28 @@ test("the next cycle's table moves EVERY span: no typed cell, order or tag is le
   assert.deepEqual([...new Set(p.of("cycle_tag"))], ["hc5-1"]);
   assert.deepEqual(p.of("exclude_products"), ["allowed"]);
   assert.deepEqual(p.of("exclude_funds"), ["allowed"]);
+});
+
+// Four published entry rules the "every rule" table never mentioned until
+// 2026-12-22: each now rides the row it belongs to, filled from the file.
+const FOUR = ["one_per_company", "fill_recheck_triggers", "skip_no_bar_today", "max_data_age_days"];
+test("one per company, the break's second look, the no-price-bar day and old prices are filled from the file", async () => {
+  for (const k of FOUR) assert.equal(STATIC(k).length, 1, `${k} has no place in the rulebook`);
+  const on = await hydrate(rulesFile());
+  assert.deepEqual(FOUR.map((k) => on.of(k)[0]), ["always, and one per company", ", again at the fill on a break",
+    ", or a day when no name on it has a price bar", " or prices over 3 days old"]);
+  assert.deepEqual(on.of("min_rr").map(String), ["1.5"], "the minimum itself is still its own cell");
+  const other = await hydrate(rulesFile({ fill_recheck_triggers: ["break", "reclaim"], max_data_age_days: 5 }));
+  assert.deepEqual([other.of("fill_recheck_triggers")[0], other.of("max_data_age_days")[0]],
+    [", again at the fill on a break or reclaim", " or prices over 5 days old"]);
+  // switched off, the words go and the sentence around them still reads
+  const off = await hydrate(rulesFile({ one_per_company: false, fill_recheck_triggers: [], skip_no_bar_today: false, max_data_age_days: 0 }));
+  assert.deepEqual(FOUR.map((k) => off.of(k)[0]), ["always", "", "", ""]);
+  // a file from before the keys: the typed words stay
+  const old = rulesFile();
+  for (const k of FOUR) delete old[k];
+  const kept = await hydrate(old);
+  assert.deepEqual(FOUR.map((k) => kept.of(k)[0]), FOUR.map((k) => STATIC(k)[0]));
 });
 
 test("a rules file from before hc4-3 keeps the typed product row and cycle: absent is not 'allowed'", async () => {
@@ -171,6 +194,35 @@ test("a failed rules read leaves the typed page and says so", async () => {
   }
   assert.equal(p.drift.hidden, false, "the drift note must show");
   assert.ok(/unavailable/.test(p.live.textContent), p.live.textContent);
+});
+
+// The scan-coverage table: the page's own inline script over fake scan headers.
+async function coverage(files) {
+  const mark = HTML.indexOf("/* Fix-10 #7: scan-coverage panel");
+  assert.ok(mark > 0, "system.html no longer carries the coverage script where this suite looks");
+  const start = HTML.indexOf("(async () => {", mark);
+  const body = HTML.slice(start, HTML.indexOf("/* Hydrate the rulebook", start));
+  const tbody = { innerHTML: "" };
+  const document = { getElementById: (id) => (id === "sys-cov-body" ? tbody : null) };
+  const fetch = async (url) => ({ ok: true, text: async () => files[/data\/(\w+)_vivek\.json/.exec(url)[1]] });
+  await new Function("document", "fetch", `return ${body.slice(0, body.lastIndexOf("})();"))}});`)(document, fetch)();
+  return tbody.innerHTML.split("</tr>").filter(Boolean).map((tr) => tr.replace(/<\/td>/g, " | ").replace(/<[^>]*>/g, "").trim());
+}
+const scanHead = (over) => JSON.stringify(Object.assign({ generated_at: "2026-12-22T16:44:43+11:00", scanned: 1848, downloaded: 1848,
+  universe_size: 2064, coverage_pct: 90 }, over || {}));
+
+test("the coverage table: names listed, how many were scanned, and FULL judged on the list", async () => {
+  const [asx, nasdaq, crypto] = await coverage({ asx: scanHead(), nasdaq: scanHead({ scanned: 1406, universe_size: 1406 }),
+    crypto: scanHead({ scanned: 140, universe_size: 201 }) });
+  assert.match(asx, /^ASX \| 2,064 · 1,848 scanned \| ~2,000 \|/);
+  assert.match(nasdaq, /^NASDAQ \| 1,406 · 1,406 scanned \|/);
+  assert.match(crypto, /^CRYPTO \| 201 · 140 scanned \|.*● FULL/, "140 with prices is under the 150 floor, but the LIST is whole");
+  // a file from before `scanned`, and a list that fell back to the bundled one
+  const old = JSON.parse(scanHead({ universe_size: 94 })); delete old.scanned;
+  const [short] = await coverage({ asx: JSON.stringify(old), nasdaq: scanHead(), crypto: scanHead() });
+  assert.match(short, /^ASX \| 94 \| ~2,000 \|.*PARTIAL/);
+  assert.ok(!/undefined|NaN|null/.test(short), short);
+  assert.ok(/<th>Market<\/th><th>Names listed<\/th>/.test(HTML) && !/Universe scanned/.test(HTML), "the heading calls the list what it is");
 });
 
 // ── 2. the status sheet's cycle section ─────────────────────────────────────

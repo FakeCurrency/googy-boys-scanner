@@ -190,19 +190,22 @@
     // The replay column is the long-only walk-forward backtest (scanner/run.py
     // _evidence_by_market), which has no time stop: said in the column's own
     // heading, at the figure, and in the lead (tests/test_system_card_labels.py
-    // holds the label to that source).
+    // holds the label to that source). It is also cut to the bot's entry rule as
+    // it stands now, while the live column is every rules close the book has
+    // made (on 2026-12-22 only 63 of 169 were in the current setups: too few a
+    // market for a column of their own), so the lead and the heading say so.
     const noTs = hold !== 0;
     return `<h3 class="bt-h">By market, three readings <span class="bt-when">replay run ` +
       `${esc(String(bt0.generated_at || "—").slice(0, 10))}</span></h3>` +
       `<p class="bt-lead">Side by side so a market's story reads in one line: what the ` +
-      `${esc(bt0.period || "")} replay of the bot's own entry rule made a trade, what the live ` +
-      `paper book's rules closes made, and how A+ longs did against the market's index over 20 ` +
-      `sessions. ` +
+      `${esc(bt0.period || "")} replay of the bot's own entry rule as it stands now made a trade, what the ` +
+      `live paper book's rules closes made in every cycle and every setup, dropped ones included, and how ` +
+      `A+ longs did against the market's index over 20 sessions. ` +
       (noTs ? `<strong>The replay has no time stop, so it is not the live exit rule:</strong> ` +
         `${liveTimeStop(hold)}, while the replay holds it until its stop or a target. ` : "") +
       `Different samples and periods — read them as three witnesses, not one number.</p>` +
       `<table class="sys-t bt-t bt-mkt"><tr><th>market</th><th>replay${noTs ? ", no time stop" : ""}, avg R</th>` +
-      `<th>live rules closes, avg R</th><th>A+ longs vs the index, 20 sessions</th></tr>` +
+      `<th>live rules closes, every cycle and setup, avg R</th><th>A+ longs vs the index, 20 sessions</th></tr>` +
       mkts.map((m) => `<tr><td>${esc(m.toUpperCase())}</td>${cell(ev[m].backtest)}` +
         `${cell(ev[m].live)}${cell(indexOf(edge, m), true)}</tr>`).join("") + `</table>`;
   }

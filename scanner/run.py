@@ -404,7 +404,9 @@ def _evidence_by_market(bt_path: pathlib.Path = ENTRY_QUALITY_SOURCE) -> dict:
 
     backtest: the 10-year long-only replay's trades under the bot's OWN entry
       rule today (grades, entry cells, level gate; long only): n + avg R.
-    live:     the paper book's rules closes, every cycle: n + avg R.
+    live:     the paper book's rules closes, every cycle and every setup (ones
+      since dropped included, unlike the replay's; the card's heading says so):
+      n + avg R.
     The third reading on the page (A+ longs against the index) is the
     evidence pipeline's research summary, which the engine never reads
     (a test fences it, both ways): the browser reads that file itself.

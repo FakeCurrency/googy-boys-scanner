@@ -797,16 +797,20 @@
   // click away); Ignition opens its panel.
   // UI100 #18/#19 (2026-10-20): the A+ / A pills and the ★ top-pick link left
   // the card — the toolbar's grade tabs carry the same counts and the top pick
-  // is row 1 of the list. Funds/REITs stay out of every count (deckCounts),
-  // and the counts follow the Longs/Shorts choice (#26), so a grade tab, its
-  // section header and the list under it state ONE number.
+  // is row 1 of the list. Funds/REITs stay out of the grade-tab and At-level
+  // counts (deckCounts), and the tab counts follow the Longs/Shorts choice
+  // (#26), so a grade tab, its section header and the list state ONE number.
   function renderDeckPills(d) {
     const box = $("#deck-pills");
     if (!box) return;
-    const res = ((d && d.results) || []).filter((r) => !state.vkDir || (r && r.dir === state.vkDir));
+    const all = (d && d.results) || [];
+    const res = all.filter((r) => !state.vkDir || (r && r.dir === state.vkDir));
     const c = deckCounts(res, isFundReit);
-    const nAplus = c.aplus, nA = c.a, nAt = c.atLevel;
-    const nConf = state.confl ? state.confl.all().length : null;
+    const nAplus = c.aplus, nA = c.a;
+    // The two filter pills count what they leave, like the buttons under them
+    // (filterRows). At level leaves the funds out of its number, as the tabs do.
+    const nAt = state.vkConfl && !state.confl ? "…" : deckCounts(filterRows(all, { atLevel: true }), isFundReit).atLevel;
+    const nConf = state.confl ? filterRows(all, { confl: true }).length : null;
     // #93: every filter pill carries aria-pressed so its on/off state is exposed
     // to assistive tech, not just conveyed by the is-active colour.
     // `extra` is finished markup appended after the count (Ignition's "+p").
@@ -843,7 +847,7 @@
         "Names with 2+ lenses aligned right now — click to filter the list to them. " +
         ((window.PM && PM.CONFLUENCE_UNPROVEN) || ""), state.vkConfl) +
       pill(`data-pill="atlevel"`, "t", "◎ At level", nAt,
-        "Sitting ON a 200-SMA right now — the moment before the reaction. Click to filter.", state.vkAtLevel) +
+        "Sitting ON a 200-SMA right now — the moment before the reaction. Click to filter. Funds and listed products stay in the list but not in this number.", state.vkAtLevel) +
       // The counterweight to the products-free counts: say out loud how many
       // rows were set aside, so "96 A+" becoming "52 A+" reads as an
       // explanation rather than as names going missing. Not a filter — the
@@ -872,6 +876,7 @@
       if (b.dataset.pill === "confl") state.vkConfl = !state.vkConfl;
       if (b.dataset.pill === "atlevel") state.vkAtLevel = !state.vkAtLevel;
       renderDeckPills(state.data);
+      if (state.data) renderEntryFilters(state.data);   // their numbers follow these pills
       renderRows();
     }));
     // Not a filter: it opens/closes the Ignition panel and leaves the list alone.
@@ -893,6 +898,15 @@
     $("#count-aplus").textContent = nAplus;
     $("#count-a").textContent = nA;
     $("#count-watch").textContent = c.watch;
+    if (!d) blankCounts();
+  }
+  // No payload for the market on the buttons (it is loading, or its load
+  // failed): the grade tabs, the pills and the filter buttons say "–", not 0
+  // and not the last market's number. Here rather than at the callers, because
+  // the Ignition file lands on its own clock and repaints the strip meanwhile.
+  function blankCounts() {
+    document.querySelectorAll("#tabs .seg-count, #vk-filters .vkf-chip b, #deck-pills [data-pill] b")
+      .forEach((el) => { el.textContent = "–"; });
   }
 
   // ----------------------------------------------------------- a row
@@ -2351,37 +2365,49 @@
     const all = (state.data && state.data.results) || [];
     // Watch tab: B/C for the daily scanners; B+/WATCH for VIVEK.
     const grades = TAB_GRADES[tab || state.tab] || TAB_GRADES.watch;
-    let list = all.filter((r) => grades.includes(r.grade));
+    const list = filterRows(all.filter((r) => grades.includes(r.grade)));
+    return sortRows(list.slice(), state.sort, sortDirOf());
+  }
+  // ONE filter for the list and for the numbers on the buttons (2026-12-22).
+  // The numbers used to be counts of their own, over longs AND shorts, above a
+  // list that opens on Longs ("Retest 133" left 52 rows). A button's number is
+  // now the rows this function keeps with that button on and the others as they
+  // stand, over the three grade tabs: `over` names the one taken as pressed.
+  function filterRows(rows, over) {
+    const v = Object.assign({ entry: state.vkEntry, recent: state.vkRecent, high: state.vkHighConv,
+      dir: state.vkDir, confl: state.vkConfl, atLevel: state.vkAtLevel }, over);
+    let list = (rows || []).filter(Boolean);
     // The scan is always VIVEK now, so these apply purely on their toggle state
     // (no `mode` gate — a stale persisted mode must never disable them).
     // Entry-type filter (200 SMA interaction) — union of selected types.
-    if (state.vkEntry && state.vkEntry.size) {
-      list = list.filter((r) => (r.entry_types || []).some((t) => state.vkEntry.has(t)));
+    if (v.entry && v.entry.size) {
+      list = list.filter((r) => (r.entry_types || []).some((t) => v.entry.has(t)));
     }
-    // "Triggered recently" — only setups that just moved.
-    if (state.vkRecent) {
-      list = list.filter(triggeredRecently);
+    // Direction — Longs / Shorts (null = both). Combines (AND) with the rest.
+    if (v.dir) {
+      list = list.filter((r) => r.dir === v.dir);
     }
-    // "High conviction" — armed A/A+ in one of the four backtest cells.
-    if (state.vkHighConv) {
+    // "Bot cells" — armed A/A+ in one of the bot's entry cells.
+    if (v.high) {
       list = list.filter(isHighConviction);
-    }
-    // Direction — Longs / Shorts. Combines (AND) with every filter above.
-    if (state.vkDir) {
-      list = list.filter((r) => r.dir === state.vkDir);
     }
     // Deck pills (Wave 3): multi-lens alignment / at-the-level. View filters
     // only — no signal logic; same data the retired banner strips showed.
-    if (state.vkConfl) {
+    if (v.confl) {
       list = list.filter((r) => {
         const ci = state.confl && state.confl.of(r.symbol);
         return ci && ci.side === (String(r.dir || "LONG").toUpperCase() === "SHORT" ? "short" : "long");
       });
     }
-    if (state.vkAtLevel) {
+    if (v.atLevel) {
       list = list.filter((r) => r.at_level);
     }
-    return sortRows(list.slice(), state.sort, sortDirOf());
+    // "Triggered recently" — only setups that just moved. Last, because it is
+    // the dearest test per row (date maths) and every button number runs it.
+    if (v.recent) {
+      list = list.filter(triggeredRecently);
+    }
+    return list;
   }
 
   // CANONICAL NULL-LAST SORT (audit B17, 2026-12-02). The old comparators
@@ -2697,9 +2723,10 @@
     if (!f || typeof f.universe !== "number") { box.hidden = true; box.innerHTML = ""; return; }
     const n = (x) => (typeof x === "number" ? x : 0);
     // UI100 #16 (2026-10-20): the disclosure reads "Pipeline ▸"; this
-    // counts line opens as the first line of its body.
+    // counts line opens as the first line of its body. `universe` is the
+    // length of the name list; the names with data are the ones scanned.
     const summary =
-      `${n(f.universe)} scanned → ${n(f.with_data)} with data → ` +
+      `${n(f.universe)} listed → ${n(f.with_data)} scanned → ` +
       `${n(f.setups)} setups (${n(f.no_setup)} no setup · ${n(f.illiquid_setup)} illiquid` +
       `${n(f.below_score) + n(f.no_plan) ? ` · ${n(f.below_score) + n(f.no_plan)} below bar` : ""}` +
       `${n(f.errors) ? ` · ${n(f.errors)} errored` : ""})` +
@@ -2726,9 +2753,8 @@
     box.hidden = false;
     // Two lazy fills on first open, so the deck pays nothing until asked:
     // the "liquidity arriving" rows (FENCED report file, owner-ruled) and the
-    // funnel-history trend (Task 2 — the same five counts as the summary
-    // line, drawn across the committed history; report-only, nothing reads
-    // it back).
+    // funnel-history trend (Task 2 — the counts of the summary line, drawn
+    // across the committed history; report-only, nothing reads it back).
     const hist = box.querySelector(".sf-hist");
     const fillHist = () => {
       if (!hist || hist.dataset.loaded) return;
@@ -2738,9 +2764,9 @@
         .then((h) => {
           const s = funnelSeries(h, hist.dataset.market, 60);
           if (!s || s.days.length < 2) { hist.textContent = ""; return; }
-          const label = { scanned: "scanned", with_data: "with data",
-                          published: "published", floor_killed: "floor-killed",
-                          arriving: "arriving" };
+          // (with_data is the same count as scanned, so it has no line.)
+          const label = { scanned: "scanned", published: "published",
+                          floor_killed: "floor-killed", arriving: "arriving" };
           hist.innerHTML =
             `<div class="sf-hist-head">Funnel trend · ${s.days.length} days · ` +
             `${esc(s.days[0])} → ${esc(s.days[s.days.length - 1])} (last scan of each day)</div>` +
@@ -2797,7 +2823,11 @@
       return;
     }
     box.hidden = false;
-    const count = (code) => all.filter((r) => (r.entry_types || []).includes(code)).length;
+    // Each number = the rows that button leaves (filterRows). An entry type
+    // counts its own rows: with two pressed the list shows both. Multi-lens on
+    // with the lens files still coming: nobody knows yet, so "…" as its pill
+    // says, never a 0 (which also switched the Shorts button off).
+    const left = (over) => (state.vkConfl && !state.confl ? "…" : filterRows(all, over).length);
     const sel = state.vkEntry;
     const chip = (code, label, full, n) => {
       const active = code === "all" ? sel.size === 0 : sel.has(code);
@@ -2818,35 +2848,26 @@
       return `<button class="vkf-chip ${cls}${active ? " is-active" : ""}${off ? " vkf-off" : ""}" ` +
         `data-dir="${esc(dir)}"${off ? " disabled" : ""} title="${esc(title)}">${esc(label)} <b>${esc(n)}</b></button>`;
     };
-    const nRecent = all.filter(triggeredRecently).length;
-    const nHigh = all.filter(isHighConviction).length;
-    // Longs/Shorts counts follow the entry-type, Triggered and High-conviction
-    // chips only. They count every grade and ignore the grade tab and the
-    // Multi-lens / At-level deck pills, so they can exceed what the list shows.
-    let dirBase = all;
-    if (state.vkEntry.size) dirBase = dirBase.filter((r) => (r.entry_types || []).some((t) => state.vkEntry.has(t)));
-    if (state.vkRecent) dirBase = dirBase.filter(triggeredRecently);
-    if (state.vkHighConv) dirBase = dirBase.filter(isHighConviction);
-    const nLong = dirBase.filter((r) => r.dir === "LONG").length;
-    const nShort = dirBase.filter((r) => r.dir === "SHORT").length;
+    // "Bot cells" follows the side like the rest: Longs, the default, is the
+    // side the bot trades, and a short or a fund it counts is one the list shows.
+    const nHigh = left({ high: true });
     box.innerHTML =
       `<span class="vkf-label">200 SMA interaction</span>` +
-      chip("all", "All", "Every VIVEK setup", all.length) +
-      VK_ENTRY.map(([c, l, f]) => chip(c, l, f, count(c))).join("") +
+      chip("all", "All", "Every entry type", left({ entry: null })) +
+      VK_ENTRY.map(([c, l, f]) => chip(c, l, f, left({ entry: new Set([c]) }))).join("") +
       `<span class="vkf-legend" title="Chip colour = backtest edge (avg R)">🟢 best · 🟠 ok · 🔴 weak</span>` +
       `<span class="vkf-sep"></span>` +
       `<button class="vkf-chip vkf-highconv${state.vkHighConv ? " is-active" : ""}" data-high="1" ` +
-        `title="Armed A/A+ rows in one of the bot's three entry cells (1W reclaim/break, 1D break; the 3D reclaim went on 2026-12-22). Shorts, funds and listed products are counted too, and the bot takes none of them. Plain since PR-6 (2026-11-02)">Bot cells <b>${nHigh}</b></button>` +
+        `title="Armed A/A+ rows in one of the bot's three entry cells (1W reclaim/break, 1D break; the 3D reclaim went on 2026-12-22), on the side shown. Funds and listed products are counted too; the bot takes none of them, and no shorts. Plain since PR-6 (2026-11-02)">Bot cells <b>${nHigh}</b></button>` +
       `<button class="vkf-chip vkf-recent${state.vkRecent ? " is-active" : ""}" data-recent="1" ` +
-        `title="Triggered recently — setups whose trigger fired on or near the latest scanned bar">⚡ Triggered <b>${nRecent}</b></button>` +
+        `title="Triggered recently — setups whose trigger fired on or near the latest scanned bar">⚡ Triggered <b>${left({ recent: true })}</b></button>` +
       `<span class="vkf-sep"></span>` +
-      dirChipHTML("LONG", "▲ Longs", nLong) +
-      dirChipHTML("SHORT", "▼ Shorts", nShort);
+      dirChipHTML("LONG", "▲ Longs", left({ dir: "LONG" })) +
+      dirChipHTML("SHORT", "▼ Shorts", left({ dir: "SHORT" }));
     box.querySelectorAll(".vkf-chip").forEach((b) => b.addEventListener("click", () => {
       if (b.dataset.dir) {
         state.vkDir = state.vkDir === b.dataset.dir ? null : b.dataset.dir;   // toggle; click again = both
         savePrefs();                  // UI100 #27: the side is remembered
-        renderDeckPills(state.data);  // #26: the tab counts follow the side
       } else if (b.dataset.recent) {
         state.vkRecent = !state.vkRecent;
       } else if (b.dataset.high) {
@@ -2858,6 +2879,8 @@
         else sel.add(t);
       }
       renderEntryFilters(d);   // refresh active states + counts
+      renderDeckPills(state.data);   // its pills follow these filters, the tab counts the side (#26); while a
+                                     // market loads it blanks every number (`d` here is the one being left)
       renderRows();            // re-filter the list
       ensureActiveVisible();   // #41: keep the just-activated pill on screen
     }));
@@ -3071,6 +3094,9 @@
   }
 
   function applyPayload(d, stale = false) {
+    // Another market's alignments must not count (or chip) this one's rows
+    // until its own lens files land; a refresh of the same market keeps them.
+    if (state.dataKey !== viewKey()) state.confl = null;
     state.data = d;
     state.dataKey = `${state.market}:${state.mode}`;
     state.staleView = stale;
@@ -3079,18 +3105,22 @@
     applySectorMap(d);    // Fix-10 #10: backfill sectors from the sidecar
     state.cur = d.currency_symbol || "$";
     updateScanTitle(d);
-    // UI100 #17 (2026-10-20): the subline is two numbers — "202 setups · 2,051
+    // UI100 #17 (2026-10-20): the subline is two numbers — "207 setups · 1,848
     // scanned" (the market is on the switch; the refresh cadence is the status
     // lamp's). Coverage and the build ride its tooltip, since the pill now
     // shows only when coverage is degraded (#15); a weekend says so here.
+    // "Scanned" is the file's own count, the names that came back with prices,
+    // as on the status sheet. It used to be the length of the name list (2,064
+    // on the ASX, some 200 of them never priced), which the tooltip now names.
     const nSetups = d._head && d._full_count != null ? d._full_count : d.results.length;
-    const uniN = +(d.universe_size ?? d.scanned ?? 0);
+    const scanN = +(d.scanned ?? d.universe_size ?? 0);
     const sub = $("#scan-sub");
-    sub.textContent = `${(+nSetups).toLocaleString("en-US")} setups · ${uniN.toLocaleString("en-US")} scanned` +
+    sub.textContent = `${(+nSetups).toLocaleString("en-US")} setups · ${scanN.toLocaleString("en-US")} scanned` +
       (scanStaleness(d.generated_at, state.market).weekendNote ? " · market closed (weekend)" : "");
     sub.title = [
       typeof d.coverage_pct === "number"
-        ? `${d.coverage_pct}% coverage` + (d.from_cache ? ` (${d.fresh ?? "?"} fresh · ${d.from_cache} cached)` : "") : "",
+        ? `${d.coverage_pct}% coverage` + (d.universe_size ? ` of the ${(+d.universe_size).toLocaleString("en-US")} listed` : "") +
+          (d.from_cache ? ` (${d.fresh ?? "?"} fresh · ${d.from_cache} cached)` : "") : "",
       d.schema_version != null ? `schema v${d.schema_version}` : "",
       d.code_sha ? `built from ${d.code_sha}` : "",
     ].filter(Boolean).join(" · ");
@@ -3133,6 +3163,7 @@
         state.confl = c;
         renderRows();
         renderDeckPills(d);
+        if (state.vkConfl) renderEntryFilters(d);   // Multi-lens is on: the buttons count with it
         notifyTriples(c.all());
         checkPriceAlerts(d.results || []);  // UX-20 #4: chart-set price alert lines
       });
@@ -3701,14 +3732,21 @@
   }
   // R7: forget the on-screen payload of the market being LEFT, before the new
   // one has anything to paint. renderRows() leaves #results alone with no
-  // current payload (the skeleton / error panel load() wrote stays), and the
-  // grade-tab counts stop showing the old market's numbers.
+  // current payload (the skeleton / error panel load() wrote stays), and no
+  // number of the old market stays under the new market's button: not on the
+  // tabs, pills and filter buttons, in the line under the title or in the
+  // Pipeline fold (its own line stays, so nothing jumps), and not in the two
+  // amber notes about the old scan.
   function clearViewForSwitch() {
     state.data = null;
     state.dataKey = null;
     state.staleView = false;
     state.confl = null;
-    ["#count-aplus", "#count-a", "#count-watch"].forEach((sel) => { const el = $(sel); if (el) el.textContent = "–"; });
+    renderDeckPills(null);
+    const sub = $("#scan-sub"), fold = $("#scan-funnel .sf-body");
+    if (sub) { sub.textContent = "–"; sub.title = ""; }
+    if (fold) fold.textContent = "–";
+    ["#scan-fresh", "#scan-degraded"].forEach((sel) => { const el = $(sel); if (el) el.hidden = true; });
   }
 
   // ----------------------------------------------------------- search overlay

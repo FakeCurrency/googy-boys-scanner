@@ -150,20 +150,24 @@ def test_the_chip_fixture_row_is_takeable_when_it_is_an_ordinary_company():
 
 
 def test_the_bot_cells_pill_does_not_call_every_row_it_counts_takeable():
-    """The deck's "Bot cells" pill counts every armed A/A+ row in a cell, both
-    sides, funds and products included. It was titled "Rows the bot could
-    take": on 22 Dec 2026 it counted 19 on the NASDAQ scan, nine of them shorts
-    and five of the ten longs funds or preferred lines the bot refuses. The
-    title names what is counted but never taken, while the three switches that
+    """The deck's "Bot cells" pill counts every armed A/A+ row in a cell on the
+    side shown (longs, unless he picks another), funds and products included,
+    because those are the rows pressing it leaves. It was titled "Rows the bot
+    could take": on 22 Dec 2026 it counted 19 on the NASDAQ scan, nine of them
+    shorts and five of the ten longs funds or preferred lines the bot refuses.
+    The title names what the bot never takes, while the three switches that
     make it so stand."""
     js = _read(APP_JS)
     titles = re.findall(r'data-high="1" ` \+\s*`title="([^"]*)">Bot cells', js)
     assert len(titles) == 1, f"app.js: expected one Bot cells pill, got {len(titles)}"
-    assert "const nHigh = all.filter(isHighConviction).length;" in js, "the pill counts something else now"
+    assert "const nHigh = left({ high: true });" in js, "the pill counts something else now"
+    assert re.search(r"if \(v\.high\) \{\s+list = list\.filter\(isHighConviction\);", js), (
+        "the button and the list no longer mean the same rows by a bot cell")
     assert "could take" not in titles[0]
     none_taken = (not config.VIVEK_BOT_ALLOW_SHORTS and config.VIVEK_BOT_EXCLUDE_FUNDS
                   and config.VIVEK_BOT_EXCLUDE_PRODUCTS)
-    claim = "Shorts, funds and listed products are counted too, and the bot takes none of them."
+    claim = ("on the side shown. Funds and listed products are counted too; "
+             "the bot takes none of them, and no shorts.")
     assert (claim in titles[0]) is bool(none_taken), titles[0]
     cells = f"({', '.join(f'{tf} ' + '/'.join(ets) for tf, ets in CELLS.items())}"
     assert cells in titles[0], f"the pill's cells are not config's {cells!r}: {titles[0]!r}"
@@ -239,6 +243,68 @@ def test_system_page_has_a_product_row_under_the_fund_row():
     at = [i for i, r in enumerate(rows) if 'data-r="exclude_funds"' in r]
     assert len(at) == 1 and 'data-r="exclude_products"' in rows[at[0] + 1], (
         "the product row belongs straight under the fund row it extends")
+
+
+def _rule_rows():
+    """{first cell: whole row} of the rulebook table (section 5)."""
+    html = _read(SYSTEM_HTML)
+    table = html[html.index('<section class="sys" id="bot">'):html.index('<section class="sys" id="sizing">')]
+    rows = re.findall(r"<tr>.*?</tr>", table, flags=re.S)
+    text = lambda cell: re.sub(r"<[^>]*>", "", cell)  # noqa: E731
+    return {text(re.findall(r"<t[dh]>(.*?)</t[dh]>", r)[0]): text(r) for r in rows}
+
+
+def test_the_rulebook_says_the_four_entry_rules_it_left_out():
+    """Until 22 Dec 2026 the page called itself "every rule" and never mentioned
+    one position per company, a break's reward measured again at the fill, the
+    day with no price bar, or prices over 3 days old, all four live and in
+    bot_rules.json. Each rides the row it belongs to; the typed words are what
+    the page shows when the rules file cannot be read, so they are config's."""
+    recheck, days = list(config.VIVEK_BOT_FILL_RECHECK_TRIGGERS or ()), config.VIVEK_BOT_MAX_DATA_AGE_DAYS
+    assert _static("one_per_company") == ["always, and one per company" if config.VIVEK_BOT_ONE_PER_COMPANY else "always"]
+    assert _static("fill_recheck_triggers") == [f", again at the fill on a {' or '.join(recheck)}" if recheck else ""]
+    assert _static("skip_no_bar_today") == [
+        ", or a day when no name on it has a price bar" if config.VIVEK_BOT_SKIP_NO_BAR_TODAY else ""]
+    assert _static("max_data_age_days") == [f" or prices over {days} days old" if days else ""]
+    rows = _rule_rows()
+    assert "one per company" in rows["One per symbol"] and "crypto exempt" in rows["One per symbol"]
+    assert "1.5, again at the fill on a break" in rows["Minimum R:R (to TP2)"].replace(str(config.VIVEK_BOT_MIN_RR), "1.5")
+    assert "never a stale pre-market print or prices over" in rows["Entry timing"]
+    assert "a listed public holiday, or a day when no name on it has a price bar) the bot opens, closes and time-stops nothing" in rows["Entry timing"]
+
+
+def test_the_rulebook_says_which_sectors_the_cap_counts():
+    """Since hc4-2 the cap counts GICS sectors, so banks and financial services share one."""
+    gics = config.VIVEK_BOT_SECTOR_GICS
+    n = len({v for v in gics.values() if v})
+    assert gics["banks"] == gics["financial services"], "the row's example no longer holds"
+    assert f"Stock sectors are the {n} GICS groups, so banks and financial services count as one" in _rule_rows()["Per-sector cap"]
+
+
+# Published in bot_rules.json but not filled into the page, and why. A NEW key
+# fails the test below until the rulebook says it or this list gives a reason:
+# that is how four rules went missing (22 Dec 2026).
+_NOT_ON_THE_PAGE = {
+    "source": "where the file comes from", "closed_total": "a count, filled in section 8",
+    "open_total": "state, not a rule", "entry_quality": "backtest figures the deck tints its chips with",
+    "capacity": "state, not a rule", "skips": "state, not a rule", "evidence_by_market": "section 8's card",
+    "fail_open": "state, not a rule: the last run's checks that had no data to judge by",
+    "not_enforced": "declared limits nothing enforces", "rules_exits": "which exits count as the rules'",
+    "market_holidays": "in words: Entry timing, 'a listed public holiday'",
+    "crypto_majors": "in words: Crypto correlation, 'majors vs alts buckets'",
+    "sector_gics": "in words: Per-sector cap, 'the 11 GICS groups'", "tp_scale": "in words: the exit ladder",
+}
+
+
+def test_every_published_rule_is_in_the_rulebook_or_has_a_reason_not_to_be(tmp_path, monkeypatch):
+    from scanner import run
+    from scanner.broker import vivek_run
+    monkeypatch.setattr(vivek_run, "BOOK_DIR", tmp_path)
+    monkeypatch.setattr(vivek_run, "UNASSIGNED_FILE", tmp_path / "vivek_bot_book.unassigned.json")
+    html = _read(SYSTEM_HTML)
+    missing = [k for k in run.bot_rules_payload() if not re.search(rf"\bj\.{k}\b", html) and k not in _NOT_ON_THE_PAGE]
+    assert not missing, (f"bot_rules.json publishes {missing}, which the System page's rulebook never mentions: "
+                         "say it in the row it belongs to, or give the reason in _NOT_ON_THE_PAGE")
 
 
 def test_system_page_hydrates_every_cell_span_from_bot_rules():
