@@ -747,6 +747,44 @@ test("an AEDT ASX Monday (2026-10-04T23:00Z) is stamped 2026-10-05 00:00Z", asyn
   assert.ok(bars.every((b, i) => i === 0 || b.time > bars[i - 1].time), "strictly ascending");
 });
 
+// 22 Dec 2026: the date is worked out from the exchange's two UTC offsets, and
+// the browser's calendar is asked only where they disagree. Held here to the
+// calendar itself: every session of the committed history at its real opening
+// stamp, and 40,000 moments a market drawn from 2000 to 2030 (a fixed seed).
+test("the two-offset date is the calendar's date, for every committed session and 40,000 moments a market", () => {
+  const { sessionClock } = dateHarness().api;
+  const DATED = [["Australia/Sydney", 600, [36000, 39600]], ["America/New_York", 570, [-18000, -14400]]];
+  const dir = path.join(__dirname, "..", "tests", "fixtures", "history", "asx");
+  const days = new Set();
+  for (const f of fs.readdirSync(dir)) for (const b of JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")).bars) days.add(b[0]);
+  assert.ok(days.size > 1000, `${days.size} sessions read`);
+  for (const [tz, open, offsets] of DATED) {
+    let asked = 0;
+    const exchangeDay = new Function("sessionClock", chartFn("exchangeDay") + "\nreturn exchangeDay;")(
+      (t, z) => { asked++; return sessionClock(t, z); });
+    const wrong = [];
+    for (const d of days) {
+      const local = Date.parse(d + "T00:00:00Z") / 1000 + open * 60;
+      const t = offsets.map((o) => local - o).find((u) => { const c = sessionClock(u, tz); return c.day === d && c.min === open; });
+      if (exchangeDay(t, tz) !== d) wrong.push([d, exchangeDay(t, tz)]);
+    }
+    assert.deepEqual(wrong, [], `${tz}: a session is dated wrong`);
+    assert.equal(asked, 0, `${tz}: a bar stamped at the open needs no calendar`);
+    let x = 20261222;
+    for (let i = 0; i < 40000; i++) {
+      x = (Math.imul(x, 1103515245) + 12345) >>> 0;
+      const t = 946684800 + Math.floor(x / 4294967296 * 946684800);
+      const want = t % 86400 === 0 ? dayOf(t) : sessionClock(t, tz).day;
+      if (exchangeDay(t, tz) !== want) wrong.push([isoOf(t), exchangeDay(t, tz), want]);
+    }
+    assert.deepEqual(wrong.slice(0, 5), [], `${tz}: ${wrong.length} of 40,000 moments dated wrong`);
+    assert.ok(asked > 1000 && asked < 2500, `${tz}: the calendar decides one hour a day (asked ${asked} of 40,000)`);
+  }
+  // a zone it has no offsets for is always the calendar's call
+  const tokyo = new Function("sessionClock", chartFn("exchangeDay") + "\nreturn exchangeDay;")(sessionClock);
+  assert.equal(tokyo(Date.parse("2026-12-22T15:30:00Z") / 1000, "Asia/Tokyo"), "2026-12-23");
+});
+
 test("barAtDate puts each engine marker on its own session -- 2026-10-05 hits Monday", async () => {
   const { h, bars } = await asxDaily();
   assert.equal(h.api.barAtDate(bars, "2026-10-05").close, 5,

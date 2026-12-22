@@ -328,6 +328,10 @@
   }
   const isVivek = mode === "vivek";
   const isMomentum = mode === "momentum";
+  // Opened from PhaseMap or Ignition: about 1 name in 5 there has a VIVEK plan.
+  // Most of the rest draw PhaseMap's own saved daily candles, so the daily
+  // prices wait until the chart knows it needs them (startStockPrices).
+  const fewPlans = srcParam === "phasemap" || srcParam === "ignition" || params.get("pm") === "1";
   // Stated in one place because it is a CLAIM ABOUT THE EVIDENCE, not a label.
   // The box a Momentum chart draws is the Pine template's Auto plan
   // (Final_Top_Script.pine, #22), recomputed on each timeframe's own bars --
@@ -660,10 +664,21 @@
   // date (toExchangeDates, below); intraday bars are passed through as served.
   let DATA_META = null;
   const DAILY_UP_INTERVAL = /^\d+(d|wk|mo)$/;     // 1d / 5d / 1wk / 1mo -- not 1h, 15m, 60m
-  function yahooBars(yfTicker, range, interval, capture) {
-    return fetch(`/api/price?symbol=${encodeURIComponent(yfTicker)}&range=${range}&interval=${interval}`,
-      { cache: "no-store" })
-      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  // `early` is boot()'s head start: ask now and keep the reply for the FIRST
+  // reader of the same address, once. A second read asks again, and a reply
+  // nobody read is let go after 20s, the edge cache's own age limit.
+  function yahooBars(yfTicker, range, interval, capture, early) {
+    const url = `/api/price?symbol=${encodeURIComponent(yfTicker)}&range=${range}&interval=${interval}`;
+    const kept = yahooBars.kept || (yahooBars.kept = new Map());
+    const reply = kept.get(url) || fetch(url, { cache: "no-store" })
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    kept.delete(url);
+    if (early) {
+      kept.set(url, reply);
+      setTimeout(() => kept.delete(url), 20000);
+      return reply.catch(() => null);   // a failure is the reader's to report
+    }
+    return reply
       .then((j) => {
         if (capture && j && j.ok) {
           DATA_META = { bars: j.bars || 0, flat: j.flat || 0,
@@ -814,9 +829,18 @@
   // A stamp at exactly 00:00Z is ALREADY a calendar date and is read as UTC:
   // re-reading it on New York's clock would move it back a day (00:00Z is
   // 20:00 the evening before there). That keeps the re-stamp idempotent.
+  //
+  // The rest: an exchange is only ever on one of two UTC offsets (standard or
+  // daylight time), so where both land on the same day that IS the date, and
+  // the browser's calendar is asked only in the hour a day they differ. Asking
+  // it for every bar took several times as long on a chart of 6,000 daily bars.
   function exchangeDay(t, tz) {
-    return t % 86400 === 0 ? new Date(t * 1000).toISOString().slice(0, 10)
-                           : sessionClock(t, tz).day;
+    const iso = (d) => new Date(d * 86400000).toISOString().slice(0, 10);
+    if (t % 86400 === 0) return iso(t / 86400);
+    const [std, dst] = tz === "Australia/Sydney" ? [36000, 39600]
+      : tz === "America/New_York" ? [-18000, -14400] : [0, 86400];   // any other zone: ask
+    const day = Math.floor((t + std) / 86400);
+    return day === Math.floor((t + dst) / 86400) ? iso(day) : sessionClock(t, tz).day;
   }
   // The exchange a Yahoo ticker's daily bars are dated on, read off the ticker
   // so a compare overlay (SPY on an ASX chart) is dated on ITS exchange: ".AX"
@@ -6144,6 +6168,18 @@
     sync();
   }
 
+  // The daily and hourly prices a listed stock's chart opens on, asked for at
+  // once instead of after the scan and PhaseMap files have arrived. The route
+  // boot() then picks reads these replies through the same yahooBars call it
+  // always made (a name with no plan that draws PhaseMap's saved candles leaves
+  // the daily one unread). Crypto is left out: its source comes from its scan row.
+  function startStockPrices() {
+    if (market !== "asx" && market !== "nasdaq") return;
+    const yf = yfTickerFor(baseSymbol, null);
+    if (isMomentum || !fewPlans) yahooBars(yf, DAILY_RANGE, "1d", false, true);
+    yahooBars(yf, "2y", "1h", false, true);
+  }
+
   function boot() {
     initOffline();
     initHeaderMore();
@@ -6161,6 +6197,7 @@
       catch (e) { bootFail(e); }
       return;
     }
+    if (isVivek || isMomentum) startStockPrices();
     // VIVEK has no per-ticker static chart files — render the 200 SMA reaction
     // live (with the full 5.0 level ladder). Three-tier fallback so a ticker
     // link NEVER dead-ends (owner rule 2026-07-02 after a journal name whose

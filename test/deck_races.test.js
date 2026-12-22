@@ -20,6 +20,9 @@
  *   L3  the SW keys pages by path
  *   H1  min_rr / tp_scale come from bot_rules.json
  *   F1  no "-0.0%"
+ *   S   what the deck asks for before it is wanted (22 Dec 2026): the plans
+ *       behind the rows while idle, the lens files when the search box gets
+ *       the focus; neither, nor the other markets, on Data Saver
  *   fetch timeouts in app.js / nav.js / status.js
  */
 "use strict";
@@ -663,6 +666,114 @@ test("R8: a failed re-read after the TTL never replaces the good index (its rows
   const after = await h.loadLensIndex("asx");
   assert.equal(after, good, "the failed read was returned instead of the good index");
   assert.deepEqual(h.lensIdx.asx.phasemap.map((r) => r.ticker), ["BHP"], "the good rows were dropped");
+});
+
+// ---------------------------------------------------------------------------
+// S — asked for before it is wanted (22 Dec 2026)
+// ---------------------------------------------------------------------------
+// One whole statement of the shipped file, from its first words to its own ";".
+function stmtSrc(src, start) {
+  const at = src.indexOf(start);
+  assert.ok(at >= 0 && src.indexOf(start, at + 1) < 0, `want exactly one "${start}"`);
+  for (let i = src.indexOf(";", at); i > 0 && i - at < 12000; i = src.indexOf(";", i + 1)) {
+    const cand = src.slice(at, i + 1);
+    try { new Function(cand); return cand; } catch (_) { /* keep walking */ }
+  }
+  assert.fail(`could not slice "${start}"`);
+}
+const NAVI = (saving) => (saving === undefined ? {} : { connection: { saveData: saving } });
+const warmer = (h, saving) => new Function("ensureDetail", "navigator",
+  constSrc(APP, "saveData") + fnSrc(APP, "warmDetail") + "return warmDetail;")(h.ensureDetail, NAVI(saving));
+
+test("S: the plans are fetched once while idle, and the first row opened uses that read", async () => {
+  const h = detailHarness();
+  warmer(h)();
+  assert.deepEqual(h.calls.map((c) => c.url), ["data/asx_vivek_detail.json"]);
+  const row = h.ensureDetail();                  // a row opened while it is still coming
+  h.ok(0, { BHP: { plans: 1 } });
+  assert.deepEqual(await row, { BHP: { plans: 1 } });
+  await h.ensureDetail();                        // and one opened later
+  assert.equal(h.calls.length, 1, "the file was downloaded twice");
+});
+
+test("S: a warm-up that fails says nothing, and the row that needs the plans asks again", async () => {
+  const h = detailHarness();
+  let loud = null;
+  const on = (e) => { loud = e; };
+  process.on("unhandledRejection", on);
+  warmer(h)();
+  h.calls[0].d.rej(new Error("offline"));
+  await tick(); await tick();
+  process.off("unhandledRejection", on);
+  assert.equal(loud, null, "an uncaught error on a page nobody touched");
+  h.ensureDetail().catch(() => {});
+  assert.equal(h.calls.length, 2, "the row was handed the failed read");
+});
+
+test("S: Data Saver stops the warm-up and the other markets' prefetch; a browser with no such setting gets both", () => {
+  const asked = (saving) => {
+    const h = detailHarness(), other = [];
+    warmer(h, saving)();
+    new Function("state", "fetchT", "dataFile", "navigator", constSrc(APP, "saveData") + fnSrc(APP, "prefetchMarkets") + "return prefetchMarkets;")(
+      { market: "asx", mode: "vivek", cache: {}, cacheAt: {} }, (u) => { other.push(u); return new Promise(() => {}); }, (m) => m, NAVI(saving))();
+    return [h.calls.length, other];
+  };
+  assert.deepEqual(asked(undefined), [1, ["nasdaq", "crypto"]]);
+  assert.deepEqual(asked(false), [1, ["nasdaq", "crypto"]]);
+  assert.deepEqual(asked(true), [0, []]);
+});
+
+test("S: the warm-up is idle work at boot and after a market switch, never under ?lite", async () => {
+  const boot = stmtSrc(APP, "load().then(() => {\n    // ?lite=1");
+  const click = stmtSrc(APP, 'document.querySelectorAll(".market-btn").forEach((b) => b.addEventListener("click", () => {');
+  for (const lite of [false, true]) {
+    const idle = [], N = (name) => Object.defineProperty(() => {}, "name", { value: name });
+    const landed = deferred();
+    const env = { MEASURE: lite, whenIdle: (fn) => idle.push(fn.name), load: () => landed.p,
+      warmDetail: N("warmDetail"), prefetchMarkets: N("prefetchMarkets"), renderSystemStatus: N("renderSystemStatus"),
+      maybeOnboard: N("maybeOnboard"), loadEntryQuality: N("loadEntryQuality"), startAutoRefresh() {},
+      window: { addEventListener() {} }, document: { referrer: "" }, sessionStorage: {}, performance: {} };
+    new Function(...Object.keys(env), boot)(...Object.values(env));
+    await tick();
+    assert.deepEqual(idle, [], "nothing is asked for before the first list is in");
+    landed.res(); await tick();
+    assert.deepEqual(idle, lite ? [] : ["warmDetail", "prefetchMarkets", "renderSystemStatus", "maybeOnboard", "loadEntryQuality"]);
+
+    idle.length = 0;
+    const second = deferred(), on = {};
+    const btn = { dataset: { market: "nasdaq" }, disabled: false, setAttribute() {},
+      classList: { contains: () => false, toggle() {} }, addEventListener: (ev, fn) => { on[ev] = fn; } };
+    const state = { market: "asx" };
+    const env2 = Object.assign({}, env, { load: () => second.p, state, isMarket: () => true, paintTabs() {}, savePrefs() {},
+      document: { querySelectorAll: () => [btn] } });
+    new Function(...Object.keys(env2), click)(...Object.values(env2));
+    on.click(); await tick();
+    assert.equal(state.market, "nasdaq");
+    assert.deepEqual(idle, [], "the new list comes first");
+    second.res(); await tick();
+    assert.deepEqual(idle, lite ? [] : ["warmDetail"]);
+  }
+});
+
+test("S: the search box asks for the lens files on focus, once, for the market on screen", async () => {
+  const line = stmtSrc(APP, 'if (searchInput) searchInput.addEventListener("focus"');
+  const focus = (saving) => {
+    const state = { market: "asx" }, calls = [], on = {};
+    const h = new Function("state", "fetchT", "navigator", "searchInput",
+      constSrc(APP, "saveData") + constSrc(APP, "isSwFallback") + constSrc(APP, "LENS_IDX_TTL_MS") +
+      "const lensIdx = {}; const lensIdxP = {};" + fnSrc(APP, "loadLensIndex") + line + "return { loadLensIndex };")(
+      state, (url) => { calls.push(url); return Promise.resolve({ ok: true, headers: { get: () => null }, json: async () => ({ results: [] }) }); },
+      NAVI(saving), { addEventListener: (ev, fn) => { on[ev] = fn; } });
+    return { state, calls, on, h };
+  };
+  const p = focus();
+  p.on.focus();
+  assert.deepEqual(p.calls, ["data/phasemap/asx/latest.json", "data/asx_spec.json"], "before a letter is typed");
+  await p.h.loadLensIndex("asx"); p.on.focus(); await p.h.loadLensIndex("asx");
+  assert.equal(p.calls.length, 2, "typing, or a second visit to the box, downloads nothing more");
+  const s = focus(true);
+  s.on.focus();
+  assert.deepEqual(s.calls, [], "Data Saver: wait for a search");
 });
 
 // ---------------------------------------------------------------------------

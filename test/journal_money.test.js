@@ -660,7 +660,7 @@ test("rows in hand always paint, tried or not", () => {
 });
 
 // THE SLOTS LINE AND THE SECTOR FOLD WAIT FOR THE BOOK TOO (review, 22 Dec).
-// paintOpen calls paintCapacity on every paint, and init's first paint runs on
+// paintOpen calls paintCapacity on every paint, and init's first paint ran on
 // the rules alone with an empty list: on every load, for as long as the book
 // took to arrive, the line under the title read "60 of 60 slots free." over a
 // book that was full, and the sector fold painted under "Loading…" was shoved
@@ -2288,17 +2288,22 @@ vm.runInContext(
 
 // init lifts .jr-loading (UI100 review, 2026-10-20): after the repaint that
 // follows the first book load, on failure too, and even if that repaint throws.
-function initCtx({ throwOn2nd = false } = {}) {
+// One paint, not two (22 Dec 2026): the page used to wait for the rules, draw
+// itself with no book behind the loading state, where none of it shows, and
+// only then ask for the prices files. A paint costs ~11 ms on a PC, and the
+// wait was a whole round trip.
+function initCtx({ fault = false, rules = Promise.resolve() } = {}) {
   const classes = new Set(["jr-loading"]);
-  const log = { paints: [], wired: 0 };
+  const log = { paints: [], wired: 0, asked: [] };
   const ictx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF,
     setTimeout, Promise,
     document: { body: { classList: { remove: (c) => classes.delete(c), contains: (c) => classes.has(c) } } },
-    loadBotRules: async () => {}, loadScanMeta: async () => {}, loadFx: async () => {},
-    loadBot: async () => { log.loaded = true; },
+    loadBotRules: () => { log.asked.push("rules"); return rules.then(() => { log.ruled = true; }); },
+    loadScanMeta: async () => { log.asked.push("prices"); }, loadFx: async () => { log.asked.push("fx"); },
+    loadBot: async () => { log.asked.push("book"); log.loaded = true; },
     renderAll: () => {
-      log.paints.push({ loading: classes.has("jr-loading"), loaded: !!log.loaded });
-      if (throwOn2nd && log.paints.length === 2) throw new Error("render fault");
+      log.paints.push({ loading: classes.has("jr-loading"), loaded: !!log.loaded, ruled: !!log.ruled });
+      if (fault) throw new Error("render fault");
     },
     wire: () => { log.wired++; },
   });
@@ -2311,16 +2316,25 @@ function initCtx({ throwOn2nd = false } = {}) {
   await atest("the class goes only after the repaint that follows the book load", async () => {
     const { init, classes, log } = initCtx();
     await init();
-    assert.equal(log.paints.length, 2);
-    assert.deepEqual(log.paints[1], { loading: true, loaded: true },
-      "the rows must paint while the page is still held — then it is revealed");
+    assert.deepEqual(log.paints, [{ loading: true, loaded: true, ruled: true }],
+      "one paint, with the book AND the rules in hand (#40), while the page is still held — then it is revealed");
     assert.ok(!classes.has("jr-loading"), "the page is stuck on Loading after the first load");
     assert.equal(log.wired, 1);
   });
   await atest("a render fault still reveals the page (and still surfaces)", async () => {
-    const { init, classes } = initCtx({ throwOn2nd: true });
+    const { init, classes } = initCtx({ fault: true });
     await assert.rejects(init(), /render fault/);
     assert.ok(!classes.has("jr-loading"), "a renderer fault left the page hidden behind Loading");
+  });
+  await atest("nothing waits for the rules file: the book, the prices and the FX rate are asked for beside it", async () => {
+    let land;
+    const { init, classes, log } = initCtx({ rules: new Promise((r) => { land = r; }) });
+    const done = init();
+    assert.deepEqual([...log.asked].sort(), ["book", "fx", "prices", "rules"]);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual([log.paints.length, classes.has("jr-loading")], [0, true], "but no $ figure is drawn before the rules are in");
+    land(); await done;
+    assert.equal(log.paints.length, 1);
   });
 
   suite("loadBotRules — the off-scale gate");

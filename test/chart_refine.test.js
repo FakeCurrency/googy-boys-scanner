@@ -267,6 +267,140 @@ test("fetchResultMeta stamps currency on a COPY, never on the shared row", () =>
   assert.match(f, /Object\.assign\(\{\}, found, \{ currency_symbol:/);
 });
 
+/* ═══════════════ 22 Dec 2026: the prices are asked for first ═══════════════
+ * A stock chart asked for its prices only after its scan row AND the plan file
+ * had arrived, one after the other. boot() now starts the two price requests
+ * the chart opens on at once. Same addresses, same options, and each early
+ * reply is read once. (The plan file still follows the scan row: loading it
+ * beside the scan file was measured and gained nothing.) */
+suite("a stock chart asks for its prices before the scan file lands");
+
+const settle = async () => { for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r)); };
+// The SHIPPED boot(), its readers and the constants that read the address bar,
+// on a network the test answers by hand. The three drawing routes are stand-ins
+// that make the reads the real ones make (chart_engine_parity pins those).
+function bootHarness(qs) {
+  const seen = [], open = {}, drew = [], fails = [];
+  const fetch = (url, opts) => { seen.push({ url, opts });
+    return new Promise((res, rej) => { (open[url] = open[url] || []).push({ res, rej }); }); };
+  const timers = [];
+  const consts = ["params", "VALID_MARKETS", "marketRaw", "market", "symbol", "urlMode", "srcParam", "wantsMomentum", "mode",
+    "isVivek", "isMomentum", "fewPlans", "pmDirWanted", "YF_TICKER", "isCryptoMarket", "MOM_SESSION", "_sessFmt",
+    "DAILY_UP_INTERVAL", "DAILY_RANGE", "_jsonOnce", "pmTickerUrl", "heldPlan", "baseSymbol"].map((n) => constSrc(n)).join("\n");
+  const fns = ["sessionClock", "exchangeDay", "tickerSession", "toExchangeDates", "yfTickerFor", "yahooBars", "fetchJsonOnce",
+    "scanSource", "fetchResultMeta", "fetchPhaseMapRec", "pmRecFromTickerFile", "pmRecFromLatest", "momentumRow", "ignitionMeta",
+    "startStockPrices", "bootFail", "boot"].map((n) => fnSrc(n)).join("\n");
+  const api = new Function("location", "fetch", "setTimeout", "drew", "fails", "console", `
+    let DATA_META = null, pmRec = null;
+    ${consts}\n${fns}
+    const fail = (m) => fails.push(m);
+    const [initOffline, initHeaderMore, initMobileSheet, wireShare, emptyState, wireScanNav, wireBotPosBanner] = Array(7).fill(() => {});
+    const read = (route, daily) => { const got = { route }; drew.push(got);
+      if (market === "crypto") return;
+      if (daily) yahooBars(yfTickerFor(baseSymbol, null), DAILY_RANGE, "1d", true).then((b) => { got.daily = b; }, (e) => { got.dailyErr = e.message; });
+      yahooBars(yfTickerFor(baseSymbol, null), "2y", "1h").then((b) => { got.hourly = b; }, (e) => { got.hourlyErr = e.message; }); };
+    const vivekFallback = (s, meta) => { read("vivek", true); drew[0].meta = meta; }, momentumFallback = () => read("momentum", true);
+    const pmOnlyFallback = () => read("phasemap", false), heldPlanFallback = () => read("held", true), fallbackFromLive = () => {};
+    return { boot, yahooBars, DAILY_RANGE, meta: () => DATA_META };`)(
+    { search: qs }, fetch, (fn, ms) => { timers.push({ fn, ms }); }, drew, fails, { error() {} });
+  // answer the oldest open request whose address holds `part`
+  const answer = async (part, body, status) => {
+    const url = Object.keys(open).find((u) => u.includes(part) && open[u].length);
+    assert.ok(url, `nothing asked for "${part}"; asked: ${seen.map((x) => x.url).join(" ")}`);
+    const q = open[url].shift();
+    if (body instanceof Error) q.rej(body);
+    else q.res({ ok: !status || status === 200, status: status || 200, json: async () => body });
+    await settle();
+  };
+  return { api, seen, urls: () => seen.map((x) => x.url), drew, fails, timers, answer };
+}
+const DAY = "/api/price?symbol=LOV.AX&range=25y&interval=1d", HOUR = "/api/price?symbol=LOV.AX&range=2y&interval=1h";
+const BARS = (t, c) => ({ ok: true, bars: 1, candles: [{ time: t, open: c, high: c, low: c, close: c, volume: 1 }] });
+const ROW = { symbol: "LOV", entry: 1, stop: 0.9, tp1: 1.2, plans: { "1D": { lite: 1 } } };
+const SCAN = { schema_version: 5, currency_symbol: "A$", results: [ROW] };
+const PLANS = { rows: { LOV: { plans: { "1D": { full: 1 } } } } };
+
+test("a deck link: the prices go out with the scan file, and nothing is asked twice", async () => {
+  const h = bootHarness("?m=asx&s=LOV&mode=vivek");
+  h.api.boot();
+  const first = ["data/asx_vivek.json", "data/phasemap/charts/asx/LOV.json", DAY, HOUR];
+  assert.deepEqual([...h.urls()].sort(), [...first].sort(), "all four before any of them has answered");
+  for (const u of [DAY, HOUR]) assert.deepEqual(h.seen.find((x) => x.url === u).opts, { cache: "no-store" }, "the request itself is unchanged");
+  await h.answer("range=25y", BARS(Date.parse("2026-12-20T23:00:00Z") / 1000, 30));   // prices first: they wait for the row
+  assert.equal(h.api.meta(), null, "an early reply describes no chart until a chart reads it");
+  await h.answer("charts/asx", null, 404);
+  await h.answer("asx_vivek.json", SCAN);
+  assert.equal(h.drew.length, 0);
+  await h.answer("asx_vivek_detail", PLANS);
+  await h.answer("range=2y", BARS(1790000000, 29));
+  assert.deepEqual(h.drew[0].meta.plans, { "1D": { full: 1 } }, "the plan file is joined as before");
+  assert.equal(h.drew[0].daily[0].time, Date.parse("2026-12-21T00:00:00Z") / 1000, "dated on the exchange, as before");
+  assert.equal(h.drew[0].hourly[0].close, 29);
+  assert.equal(h.api.meta().yf, "LOV.AX");
+  assert.equal(h.seen.length, first.length + 1, "the plan file, and no second request for anything");
+});
+
+test("an early reply is read once: the next read of the same address asks again", async () => {
+  const h = bootHarness("?m=asx&s=LOV&mode=vivek");
+  h.api.yahooBars("LOV.AX", "25y", "1d", false, true);
+  const a = h.api.yahooBars("LOV.AX", "25y", "1d", true), b = h.api.yahooBars("LOV.AX", "25y", "1d", true);
+  assert.equal(h.seen.length, 2);
+  await h.answer("range=25y", BARS(86400 * 20000, 1)); await h.answer("range=25y", BARS(86400 * 20001, 2));
+  assert.deepEqual([(await a)[0].close, (await b)[0].close], [1, 2]);
+});
+
+test("a reply nobody read is let go after 20 seconds, the edge cache's own limit", () => {
+  const h = bootHarness("?m=asx&s=LOV&mode=vivek");
+  h.api.yahooBars("LOV.AX", "25y", "1d", false, true);
+  assert.deepEqual(h.timers.map((t) => t.ms), [20000]);
+  h.timers[0].fn();
+  h.api.yahooBars("LOV.AX", "25y", "1d", true);
+  assert.equal(h.seen.length, 2, "an old reply was drawn as the live one");
+});
+
+test("an early request that fails is reported by the read that needed it, and by nothing else", async () => {
+  let loud = null;
+  const on = (e) => { loud = e; };
+  process.on("unhandledRejection", on);
+  const h = bootHarness("?m=asx&s=LOV&mode=vivek");
+  h.api.boot();
+  await h.answer("range=25y", null, 502);
+  await h.answer("range=2y", new Error("offline"));
+  assert.equal(h.fails.length, 0);
+  await h.answer("charts/asx", null, 404); await h.answer("asx_vivek.json", SCAN); await h.answer("asx_vivek_detail", null, 404);
+  process.off("unhandledRejection", on);
+  assert.equal(loud, null);
+  assert.deepEqual([h.drew[0].dailyErr, h.drew[0].hourlyErr], ["502", "offline"], "as if it had been asked now");
+  assert.deepEqual(h.drew[0].meta.plans, ROW.plans, "no plan file: the scan row's own plans");
+  assert.equal(h.seen.length, 5, "and a failed price read is not asked for twice");
+});
+
+test("a PhaseMap or Ignition link starts only the hourly prices: few of those names have a plan", async () => {
+  for (const qs of ["&src=phasemap&dir=bullish", "&pm=1", "&src=ignition"]) {
+    const h = bootHarness("?m=asx&s=LOV" + qs);
+    h.api.boot();
+    assert.deepEqual([...h.urls()].sort(), ["/api/price?symbol=LOV.AX&range=2y&interval=1h", "data/asx_vivek.json", "data/phasemap/charts/asx/LOV.json"], qs);
+    await h.answer("charts/asx", null, 404); await h.answer("asx_vivek.json", { schema_version: 5, results: [] });
+    assert.equal(h.drew[0].route, "phasemap");
+    assert.equal(h.seen.length, 3, "the saved candles are drawn: no daily pull that nobody would read");
+    // ... and one that does have a plan still gets its daily prices
+    const p = bootHarness("?m=asx&s=LOV" + qs);
+    p.api.boot();
+    await p.answer("charts/asx", null, 404); await p.answer("asx_vivek.json", SCAN); await p.answer("asx_vivek_detail", PLANS);
+    assert.equal(p.drew[0].route, "vivek");
+    assert.deepEqual(p.urls().filter((u) => u.startsWith("/api")).sort(), [HOUR, DAY].sort());
+  }
+});
+
+test("Momentum gets the same start; crypto, Specs and a held position ask exactly as before", () => {
+  const at = (qs) => { const h = bootHarness(qs); h.api.boot(); return h.urls().filter((u) => u.startsWith("/api")); };
+  assert.deepEqual(at("?m=nasdaq&s=AAPL&src=momentum").sort(),
+    ["/api/price?symbol=AAPL&range=25y&interval=1d", "/api/price?symbol=AAPL&range=2y&interval=1h"]);
+  assert.deepEqual(at("?m=crypto&s=TAO&mode=vivek"), [], "a coin's venue comes from its scan row");
+  assert.deepEqual(at("?m=asx&s=LOV&mode=spec&src=specs"), []);
+  assert.equal(at("?m=asx&s=LOV&src=journal&he=1&hs=0.9&ht1=1.2").length, 2, "the held chart's own two reads, once each");
+});
+
 /* ═══════════════ #71 a chart reads ONE PhaseMap record, not the market ═══════════ */
 suite("#71 the PhaseMap record comes from the per-ticker file when it carries one");
 

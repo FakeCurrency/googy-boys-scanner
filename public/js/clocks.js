@@ -25,7 +25,10 @@
     { id: "tyo", label: "TOKYO",     name: "Tokyo",     tz: "Asia/Tokyo" },
     { id: "ldn", label: "LONDON",    name: "London",    tz: "Europe/London" },
     { id: "ny",  label: "NEW YORK",  name: "New York",  tz: "America/New_York" },
-  ].map((c) => ({ ...c, fmt: _clockFmt(c.tz), date: _dateFmt(c.tz) }));
+  ].map((c) => ({ ...c, fmt: null, date: null }));   // built on the first paint
+  // The screens styles.css hides the clock box on (.microclock, below 960px).
+  // The eight formatters cost a page load about 19 ms, so a phone builds none.
+  const _boxHidden = typeof matchMedia === "function" ? matchMedia("(max-width: 959px)") : null;
 
   // → [weekday, "HH:MM", date]
   function _fmtClock(fmt, dateFmt, now) {
@@ -43,9 +46,11 @@
     // but the work is strictly pointless, and the clock has to be repainted
     // on return anyway.)
     if (document.hidden) return;
+    if (_boxHidden && _boxHidden.matches) return;
     const now = new Date();
     const lines = [];
     for (const c of CLOCKS) {
+      if (!c.fmt) { c.fmt = _clockFmt(c.tz); c.date = _dateFmt(c.tz); }
       const p = _fmtClock(c.fmt, c.date, now);
       const el = document.getElementById(`clk-${c.id}-time`);
       if (el) el.textContent = `${c.label} ${p[1]}`;
@@ -74,4 +79,6 @@
   // on a page whose whole job is telling you which market is open is the one
   // stale number that actually misleads.
   document.addEventListener("visibilitychange", () => { if (!document.hidden) updateClocks(); });
+  // The same when the window widens (or a tablet turns) and the box appears.
+  if (_boxHidden && _boxHidden.addEventListener) _boxHidden.addEventListener("change", updateClocks);
 })();

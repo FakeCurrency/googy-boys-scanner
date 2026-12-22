@@ -1203,7 +1203,7 @@
     const sec = $("#sec-open");
     if (!sec) return;
     // Both displays are facts about the OPEN BOOK, so like the table above
-    // (paintOpen) they wait for it (review, 22 Dec). init's first paint runs
+    // (paintOpen) they wait for it (review, 22 Dec). init's first paint ran
     // on the rules alone with an empty list: on every load, until the rows
     // landed, the line read "60 of 60 slots free." over a full book, and the
     // fold painted under "Loading…" was then shoved off the screen by the
@@ -1272,7 +1272,7 @@
   function paintOpen(side) {
     const host = $("#" + side + "-open");
     // UI100 review (2026-10-20): until a book load has been TRIED the table
-    // keeps journal.html's "Loading…" placeholder. init's first paint runs on
+    // keeps journal.html's "Loading…" placeholder. init's first paint ran on
     // the rules alone, and an empty list there printed a false "No open
     // positions." straight under the hero that the real rows then shoved
     // down (CLS). A failed first load is paintLoadFailure's to say.
@@ -2421,7 +2421,7 @@
     try {
       if (cycleSaved) localStorage.setItem(CYC_KEY, cycleSaved); else localStorage.removeItem(CYC_KEY);
     } catch (_) { /* per-viewer only */ }
-    renderSide("bot");
+    renderSide("bot", true);
   }
 
   // THE RECORD the tiles print (finding #38, 22 Dec): the view's closes the
@@ -2460,7 +2460,11 @@
     return parts.join(" · ");
   }
 
-  function renderSide(side) {
+  // `viewOnly` = a cycle pill was tapped: redraw what follows the chosen cycle
+  // (the pills, the record and its note, the curve, the closed list) and leave
+  // what reads the whole book as it is (the boards above the tiles, the
+  // rules-v-hand chart, the open table and its folds).
+  function renderSide(side, viewOnly) {
     const d0 = state[side], pre = side;
     // The switch is resolved BEFORE the rows are narrowed: cyclePick settles
     // which view is in force (a saved choice, else the live cycle).
@@ -2485,7 +2489,7 @@
     if (rec.nRules + rec.nHand + rec.nOpen || cycleView === "all") statCards(tiles, s, rec);
     else tiles.innerHTML = recordEmpty(cycleView, openMix(d0.open, false));
     if (noteEl) noteEl.innerHTML = d0.open.length || d0.closed.length ? recordNote(rec, d0, cycleView) : "";
-    if (side === "bot") {
+    if (side === "bot" && !viewOnly) {
       const host = $("#bot-stats");
       document.querySelectorAll("#bot-w3, #bot-hc").forEach((el) => el.remove());
       // The checkpoint fold keeps its open/shut state across the 3-minute
@@ -2503,8 +2507,10 @@
     // The same rules closes as the tiles, in the same exit order, so the Max
     // drawdown tile and this curve cannot describe different sets (TOP100 #30).
     drawEquity(pre + "-equity", series(rec.rules), cycleView === "all" ? "" : cycleView);
-    if (side === "bot") drawRulesHand("bot-rchart", d0);
-    paintOpen(side);
+    if (!viewOnly) {
+      if (side === "bot") drawRulesHand("bot-rchart", d0);
+      paintOpen(side);
+    }
     $("#" + pre + "-closed").innerHTML = deciderHTML(d.closed) + closedRows(d.closed, side);
     $("#" + pre + "-open-n").textContent = d0.open.length ? `(${d0.open.length})` : "";
     $("#" + pre + "-closed-n").textContent = d.closed.length ? `(${d.closed.length})` : "";
@@ -2620,7 +2626,7 @@
     // card is deliberately ON SCREEN from first paint (its "—" placeholder and
     // the phone min-height reserve the space the figures will fill — UI review
     // 2026-10-13, CLS); it only goes once a load has been TRIED and the book
-    // has no positions — init's first paint runs before the book arrives.
+    // has no positions.
     if (!nOpen) { box.hidden = true; if (botTried) box.style.display = "none"; return; }
     box.hidden = false; box.style.display = "";
     const totEl = $("#jr-pnl-total");
@@ -3250,16 +3256,11 @@
   }
 
   async function init() {
-    // #40: the first paint used to run entirely on the FALLBACK constants —
-    // equity, position notional, leverage, fees — so every $ figure on the page
-    // was provisional for as long as the fetch took, and silently wrong to
-    // anyone who read it inside that window. bot_rules.json is a small
-    // same-origin file that is almost always warm, so wait for it. The wait is
-    // CAPPED so a slow or dead network degrades to the old behaviour — paint
-    // the fallbacks now, correct them when the rules land (the second
-    // renderAll() below) — rather than holding a blank page on a flaky connection.
-    const rules = loadBotRules();
-    await Promise.race([rules, new Promise((r) => setTimeout(r, 1500))]);
+    // ONE paint, once everything it reads has settled, and all of it asked for
+    // at once. The rules are in that list (#40): a paint without them would
+    // print every $ figure off the FALLBACK constants. Until 22 Dec 2026 a
+    // first paint ran on the rules alone, behind the "Loading…" below that
+    // hides every block it drew, and the prices files waited for it.
     // UI100 review (2026-10-20): journal.html ships <body class="jr-loading">,
     // which keeps the open table on "Loading…", holds its section at a
     // screen's height and keeps every block below it out of the layout
@@ -3268,9 +3269,8 @@
     // the repaint that follows it, so the rows land in space that was already
     // theirs (the before/after CLS is noted at .jr-loading in journal.css).
     try {
-      renderAll();               // paint with whatever constants are in hand
-      await Promise.all([loadBot(), loadScanMeta(), loadFx(), rules]);
-      renderAll();               // repaint with the live rules + grade/setup fallback
+      await Promise.all([loadBotRules(), loadBot(), loadScanMeta(), loadFx()]);
+      renderAll();
     } finally {
       document.body.classList.remove("jr-loading");
     }
