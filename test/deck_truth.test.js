@@ -18,6 +18,11 @@
  *        warning. The chip now covers ANY plan the row shows, on the
  *        collapsed row (as far as the summary row says) and, by timeframe
  *        with the bars, in the expanded row, which has the full plans.
+ *   The filter buttons counted longs AND shorts over a list that opens on
+ *        Longs ("Retest 133" left 52 rows), and the Multi-lens pill counted
+ *        every aligned name in the market. A number is now the rows pressing
+ *        that button leaves, over the three grade tabs.
+ *   "2,064 scanned" was the length of the name list; 1,848 of them had prices.
  *
  * Every function is sliced out of the shipped public/js/app.js (the standing
  * rule: a re-typed copy drifts in step with the bug it should catch), and no
@@ -315,7 +320,7 @@ test("#92 ONE table says which grades a tab lists, and buildList reads it", () =
     "the fallback order is the tab order");
   const state = { tab: "aplus", data: { results: cryptoRows() }, vkEntry: new Set(), vkDir: "LONG" };
   const buildList = new Function("state", "sortRows", "sortDirOf", "triggeredRecently", "isHighConviction",
-    constSrc(APP, "TAB_GRADES") + fnSrc(APP, "buildList") + "return buildList;")(
+    constSrc(APP, "TAB_GRADES") + fnSrc(APP, "filterRows") + fnSrc(APP, "buildList") + "return buildList;")(
     state, (l) => l, () => "desc", () => true, () => true);
   assert.deepEqual(buildList("a").map((r) => r.symbol), ["QNT"]);
   assert.deepEqual(buildList("watch").map((r) => r.symbol), ["ALGO"]);
@@ -340,7 +345,7 @@ function deckHarness(stateOver) {
     vkEntry: new Set(), vkDir: "LONG", vkRecent: false, vkHighConv: false, vkConfl: false, vkAtLevel: false,
     data: { results: cryptoRows() }, dataKey: "crypto:vivek" }, stateOver || {});
   const body = "const viewKey = () => `${state.market}:${state.mode}`; let _rowsToken = 0; let _rowsPainted = false;\n" +
-    TABS + fnSrc(APP, "tabNow") + fnSrc(APP, "paintTabs") + fnSrc(APP, "buildList") +
+    TABS + fnSrc(APP, "tabNow") + fnSrc(APP, "paintTabs") + fnSrc(APP, "filterRows") + fnSrc(APP, "buildList") +
     fnSrc(APP, "wireCapAll") + fnSrc(APP, "renderRows") + "return { renderRows, tabNow };";
   const api = new Function("state", "$", "document", "refreshAlertSyms", "sortRows", "sortDirOf", "triggeredRecently",
     "isHighConviction", "esc", "sectorSortKey", "GRADE_VAR", "isFundReit", "rowHtml", "requestAnimationFrame", body)(
@@ -647,12 +652,334 @@ test("#58 the chip, the filter and the count all read the one rule", () => {
     "the chip must carry the escaped tooltip");
   assert.equal(fnSrc(APP, "triggeredRecently").replace(/\s+/g, " ").trim(),
     "function triggeredRecently(r) { return triggerState(r).recent; }");
-  assert.ok(/list = list\.filter\(triggeredRecently\);/.test(fnSrc(APP, "buildList")), "the filter");
-  assert.ok(/all\.filter\(triggeredRecently\)\.length/.test(fnSrc(APP, "renderEntryFilters")), "the count");
+  // the list and the number on the button go through one filter (filterRows)
+  assert.ok(/list = list\.filter\(triggeredRecently\);/.test(fnSrc(APP, "filterRows")), "the filter");
+  assert.ok(/filterRows\(/.test(fnSrc(APP, "buildList")), "the list");
+  assert.ok(/⚡ Triggered <b>\$\{left\(\{ recent: true \}\)\}<\/b>/.test(fnSrc(APP, "renderEntryFilters")), "the count");
   // the label is turned into an instant in ONE place: a second "scan minus
   // label" elsewhere would bring the negative age back
   assert.equal((APP.match(/trigger_bar\}T00:00:00/g) || []).length, 1);
   assert.ok(/trigger_bar\}T00:00:00/.test(fnSrc(APP, "triggerState")));
+});
+
+// ---------------------------------------------------------------------------
+// The filter buttons — a number is the rows pressing the button leaves
+// ---------------------------------------------------------------------------
+// #vk-filters and #deck-pills as markup whose <button>s can be read and pressed:
+// all the DOM the shipped renderEntryFilters and renderDeckPills ask for.
+function strip() {
+  const box = { html: "", btns: [], hidden: false };
+  Object.defineProperty(box, "innerHTML", {
+    get: () => box.html,
+    set(v) {
+      box.html = String(v);
+      box.btns = [...box.html.matchAll(/<button ([^>]*)>([\s\S]*?)<\/button>/g)].map(([, attrs, body]) => {
+        const dataset = {}, on = [];
+        for (const [, k, val] of attrs.matchAll(/\sdata-([\w-]+)(?:="([^"]*)")?/g)) dataset[k] = val === undefined ? "" : val;
+        const num = { textContent: (/<b>([^<]*)<\/b>/.exec(body) || [])[1] };
+        return { attrs, dataset, num, lit: /is-active/.test(attrs), off: /\sdisabled/.test(attrs),
+          title: unesc((/\stitle="([^"]*)"/.exec(attrs) || [])[1] || ""),
+          addEventListener: (_t, f) => on.push(f), setAttribute() {}, press: () => on.forEach((f) => f()) };
+      });
+    },
+  });
+  const has = (b, sel) => (sel === ".vkf-chip" ? /class="vkf-chip/.test(b.attrs) : sel.slice(1, -1).replace(/^data-/, "") in b.dataset);
+  box.querySelectorAll = (sel) => box.btns.filter((b) => has(b, sel));
+  box.querySelector = (sel) => box.querySelectorAll(sel)[0] || null;
+  return box;
+}
+// Between two markets there is no scan stamp and the trigger age falls back to
+// the clock: here that is always the ASX scan's own instant.
+class ScanClock extends NoClock { static now() { return Date.parse(ASX_SCAN); } }
+// The shipped list, buttons, pills and every predicate they read. `aligned`
+// {SYMBOL: "long"|"short"} stands for the other lenses' files (null = not landed).
+function buttonsKit(stateOver, aligned) {
+  const lens = (map) => map && { of: (sym) => (map[sym] ? { side: map[sym] } : null), all: () => Object.keys(map) };
+  const state = Object.assign({ market: "asx", mode: "vivek", tab: "aplus", vkEntry: new Set(), vkDir: "LONG", vkRecent: false,
+    vkHighConv: false, vkConfl: false, vkAtLevel: false, dimFunds: true, confl: lens(aligned) }, stateOver || {});
+  const strips = { "#vk-filters": strip(), "#deck-pills": strip() };
+  const other = {};
+  const $ = (sel) => strips[sel] || (other[sel] = other[sel] || { textContent: "", title: "" });
+  const nums = () => [...strips["#vk-filters"].btns, ...strips["#deck-pills"].btns.filter((b) => "pill" in b.dataset)]
+    .map((b) => b.num).concat(["#count-aplus", "#count-a", "#count-watch"].map($));
+  const document = { querySelectorAll: (sel) => {
+    assert.equal(sel, "#tabs .seg-count, #vk-filters .vkf-chip b, #deck-pills [data-pill] b", "the numbers to blank");
+    return nums();
+  } };
+  const calls = [];
+  const body = [
+    constSrc(APP, "viewKey"), constSrc(APP, "TAB_GRADES"), constSrc(APP, "VK_ENTRY"), constSrc(APP, "VK_ENTRY_Q"),
+    ...["WEEKEND_TZ", "SESSION_STALE", "zonedInstant", "BAR_END_OFFSET_DAYS", "_barFinal", "barFinalMs", "triggerBarForming",
+      "RECENT_DAYS", "FUND_NAME_KEYWORDS", "FUND_SECTOR_HINTS", "NON_OPERATING_SECTORS", "FUND_KW_RE", "deckCounts"].map((n) => constSrc(APP, n)),
+    ...["scanDateMs", "triggerState", "triggeredRecently", "convictionCells", "isHighConviction", "isFundReit",
+      "filterRows", "buildList", "renderEntryFilters", "renderDeckPills", "blankCounts", "clearViewForSwitch"].map((n) => fnSrc(APP, n)),
+    "return { buildList, renderEntryFilters, renderDeckPills, clearViewForSwitch };"].join("\n");
+  const PM = { CONFLUENCE_UNPROVEN: "note" };
+  const api = new Function("state", "$", "document", "window", "PM", "esc", "Date", "sortRows", "sortDirOf",
+    "renderRows", "savePrefs", "syncFundDim", "ensureActiveVisible", body)(
+    state, $, document, { PM }, PM, esc, ScanClock, (l) => l, () => "desc",
+    () => calls.push("rows"), () => calls.push("prefs"), () => {}, () => {});
+  const paint = () => { api.renderEntryFilters(state.data); api.renderDeckPills(state.data); };
+  // the rows on the three grade tabs, as the list builds them
+  const listed = () => ["aplus", "a", "watch"].reduce((n, t) => n + api.buildList(t).length, 0);
+  const key = (b) => b.dataset.pill || b.dataset.type || (b.dataset.high && "high") || (b.dataset.recent && "recent") || b.dataset.dir;
+  const btn = (name) => [...strips["#vk-filters"].btns, ...strips["#deck-pills"].btns].find((b) => key(b) === name);
+  const read = () => Object.fromEntries(["all", "reclaim", "retest", "break", "high", "recent", "LONG", "SHORT", "confl", "atlevel"]
+    .map((k) => [k, btn(k).num.textContent]));
+  return { state, api, paint, listed, btn, read, $, lens, calls };
+}
+// Every mix of side, grade, entry types, trigger age, bot cell, level and fund.
+function mixedRows() {
+  const rows = [];
+  const types = [["reclaim"], ["retest"], ["break"], ["reclaim", "retest"], []];
+  let i = 0;
+  for (const dir of ["LONG", "SHORT"]) for (const grade of ["A+", "A", "B+", "WATCH"]) for (const entry_types of types) {
+    for (const fresh of [true, false]) {
+      i++;
+      const cell = i % 3 === 0;
+      rows.push({ symbol: `S${i}`, name: `Company ${i}`, dir, grade, entry_types, at_level: i % 2 === 0, is_product: i % 5 === 0,
+        headline_tf: "1D", trigger_bar: fresh ? "2026-12-22" : "2026-11-02",
+        plans: cell ? { "1W": { armed: true, entry_trigger: i % 2 ? "break" : "reclaim" } } : { "3D": { armed: true, entry_trigger: "reclaim" } } });
+    }
+  }
+  return rows;
+}
+const ASX_PAYLOAD = (results) => ({ setup_type: "vivek", market: "asx", generated_at: ASX_SCAN, results });
+// Aligned names: some agree with the row's side, some point the other way, one is not on the deck.
+const ALIGNED = () => {
+  const m = { ELSEWHERE: "long" };
+  mixedRows().forEach((r, i) => { if (i % 3 === 0) m[r.symbol] = i % 9 !== 3 ? r.dir.toLowerCase() : (r.dir === "LONG" ? "short" : "long"); });
+  return m;
+};
+const PRESS = { all: { vkEntry: new Set() }, reclaim: { vkEntry: new Set(["reclaim"]) }, retest: { vkEntry: new Set(["retest"]) },
+  break: { vkEntry: new Set(["break"]) }, high: { vkHighConv: true }, recent: { vkRecent: true }, LONG: { vkDir: "LONG" },
+  SHORT: { vkDir: "SHORT" }, confl: { vkConfl: true }, atlevel: { vkAtLevel: true } };
+
+// Does this fixture row belong on the list? Read off the row itself, with none
+// of the deck's own tests: the list and the numbers share one filter, so a
+// button that stopped filtering would leave them equal, and both wrong.
+const belongs = (r, v, aligned) => (!v.vkEntry.size || r.entry_types.some((t) => v.vkEntry.has(t))) && (!v.vkDir || r.dir === v.vkDir) &&
+  (!v.vkRecent || r.trigger_bar === "2026-12-22") && (!v.vkHighConv || (/^A/.test(r.grade) && !!r.plans["1W"])) &&
+  (!v.vkConfl || aligned[r.symbol] === r.dir.toLowerCase()) && (!v.vkAtLevel || r.at_level);
+
+test("buttons: every number is the rows that button leaves on the three tabs, whatever else is pressed", () => {
+  const rows = mixedRows(), aligned = ALIGNED();
+  const k = buttonsKit({ data: ASX_PAYLOAD(rows) }, aligned);
+  let checked = 0, distinct = new Set();
+  for (const vkDir of ["LONG", "SHORT", null]) for (const types of [[], ["reclaim"], ["retest", "break"]])
+    for (const vkRecent of [false, true]) for (const vkHighConv of [false, true]) for (const vkConfl of [false, true]) for (const vkAtLevel of [false, true]) {
+      const now = { vkDir, vkEntry: new Set(types), vkRecent, vkHighConv, vkConfl, vkAtLevel };
+      Object.assign(k.state, now);
+      k.paint();
+      const shown = k.read();
+      for (const name of Object.keys(PRESS)) {
+        const then = { ...now, ...PRESS[name] }, mix = `${name} with ${JSON.stringify({ ...now, vkEntry: types })}`;
+        Object.assign(k.state, then);
+        const kept = rows.filter((r) => belongs(r, then, aligned));
+        assert.equal(k.listed(), kept.length, `the list: ${mix}`);
+        // the one number with its own basis: At level leaves the funds out (owner, 13 Aug), as the tabs do
+        const want = name === "atlevel" ? kept.filter((r) => !r.is_product).length : kept.length;
+        assert.equal(shown[name], String(want), mix);
+        checked++; distinct.add(want);
+      }
+    }
+  assert.equal(checked, 3 * 3 * 16 * 10);
+  assert.ok(distinct.size > 15, "the fixture must tell the filters apart");
+});
+
+test("buttons: Longs by default counts longs, Shorts shorts, and neither pressed both", () => {
+  // two longs and three shorts; XMR is the one aligned name, and it is a short
+  const rows = cryptoRows().map((r) => Object.assign(r, { entry_types: ["reclaim"] }));
+  const k = buttonsKit({ market: "crypto", data: ASX_PAYLOAD(rows) }, { XMR: "short" });
+  k.paint();
+  let n = k.read();
+  assert.deepEqual([n.all, n.reclaim, n.retest, n.LONG, n.SHORT, n.confl], ["2", "2", "0", "2", "3", "0"]);
+  k.btn("SHORT").press();
+  n = k.read();
+  assert.deepEqual([n.all, n.reclaim, n.LONG, n.SHORT, n.confl], ["3", "3", "2", "3", "1"]);
+  k.btn("SHORT").press();                      // again = both sides
+  n = k.read();
+  assert.equal(k.state.vkDir, null);
+  assert.deepEqual([n.all, n.reclaim, n.LONG, n.SHORT, n.confl], ["5", "5", "2", "3", "1"]);
+});
+
+test("buttons: Multi-lens counts and lists a row only when the lenses agree on ITS side", () => {
+  const rows = ["L1", "L2", "L3", "S1"].map((symbol) =>
+    ({ symbol, dir: symbol === "S1" ? "SHORT" : "LONG", grade: "A", entry_types: ["reclaim"], plans: {} }));
+  // L2 is a long whose lenses agree on short; L3 is not aligned at all
+  const k = buttonsKit({ data: ASX_PAYLOAD(rows) }, { L1: "long", L2: "short", S1: "short" });
+  k.paint();
+  assert.equal(k.read().confl, "1");
+  k.btn("confl").press();
+  assert.deepEqual(k.api.buildList("a").map((r) => r.symbol), ["L1"]);
+  k.btn("LONG").press();                       // both sides
+  assert.equal(k.read().confl, "2");
+  assert.deepEqual(k.api.buildList("a").map((r) => r.symbol), ["L1", "S1"]);
+});
+
+test("buttons: a press on either strip repaints the numbers on both", () => {
+  const k = buttonsKit({ data: ASX_PAYLOAD(mixedRows()) }, ALIGNED());
+  k.paint();
+  const before = k.read();
+  k.btn("reclaim").press();
+  const one = k.read();
+  assert.equal(String(k.listed()), before.reclaim, "Reclaim left the number it showed");
+  assert.notEqual(one.confl, before.confl, "the Multi-lens pill did not follow the Reclaim button");
+  const promised = one.confl;
+  k.btn("confl").press();
+  assert.equal(String(k.listed()), promised, "Multi-lens left the number it showed");
+  const two = k.read();
+  assert.notEqual(two.all, one.all, "the filter buttons did not follow the Multi-lens pill");
+  k.btn("all").press();
+  assert.equal(String(k.listed()), two.all);
+  assert.ok(k.calls.filter((c) => c === "rows").length === 3, "the list is rebuilt on every press");
+});
+
+test("buttons: Bot cells follows the side, and its title says who the bot leaves out", () => {
+  const k = buttonsKit({ data: ASX_PAYLOAD(mixedRows()) }, {});
+  k.paint();
+  const longs = k.state.data.results.filter((r) => r.dir === "LONG" && /^A/.test(r.grade) && r.plans["1W"]).length;
+  assert.ok(longs > 0);
+  assert.equal(k.read().high, String(longs), "the default view counts longs only: the side the bot trades");
+  assert.match(k.btn("high").title, /on the side shown\. Funds and listed products are counted too; the bot takes none of them, and no shorts\./);
+});
+
+test("buttons: with the lens files still on their way Multi-lens says so and hides nothing else", () => {
+  const k = buttonsKit({ data: ASX_PAYLOAD(mixedRows()) }, null);
+  k.paint();
+  assert.equal(k.read().confl, "…");
+  assert.equal(k.read().LONG, "40");
+  // pressed before they land (or on when the market is switched): what any
+  // button would leave is not known yet. It said 0, and Shorts went dead.
+  k.btn("confl").press();
+  for (const [name, n] of Object.entries(k.read())) assert.equal(n, "…", name);
+  assert.equal(k.btn("SHORT").off, false, "Shorts was switched off until the files landed");
+  k.state.confl = k.lens(ALIGNED());
+  k.paint();
+  assert.equal(k.read().confl, String(k.listed()));
+  assert.ok(+k.read().SHORT > 0 && +k.read().atlevel > 0, "real numbers once they land");
+});
+
+test("buttons: a cold market switch leaves no number of the old market on screen", () => {
+  const k = buttonsKit({ data: ASX_PAYLOAD(mixedRows()) }, ALIGNED());
+  k.paint();
+  k.$("#scan-sub").textContent = "80 setups · 1,848 scanned";
+  k.$("#scan-funnel .sf-body").textContent = "2064 listed → 1848 scanned → 80 setups";
+  k.state.market = "nasdaq";
+  k.api.clearViewForSwitch();
+  // the open Pipeline fold and the amber notes went on describing the old scan
+  assert.equal(k.$("#scan-funnel .sf-body").textContent, "–", "the Pipeline fold");
+  for (const id of ["#scan-fresh", "#scan-degraded"]) assert.equal(k.$(id).hidden, true, id);
+  const blank = () => { for (const [name, n] of Object.entries(k.read())) assert.equal(n, "–", `${name} still shows ${n}`); };
+  blank();
+  for (const id of ["#count-aplus", "#count-a", "#count-watch", "#scan-sub"]) assert.equal(k.$(id).textContent, "–", id);
+  // the Ignition file lands on its own clock and repaints the strip meanwhile (it used to print 0/0/0)
+  k.api.renderDeckPills(k.state.data);
+  blank();
+  for (const id of ["#count-aplus", "#count-a", "#count-watch"]) assert.equal(k.$(id).textContent, "–", id);
+  // a press while the new market loads changes the filter, never brings a number back
+  k.btn("retest").press();
+  assert.ok(k.state.vkEntry.has("retest"));
+  blank();
+  k.btn("atlevel").press();
+  assert.ok(k.state.vkAtLevel);
+  blank();
+  // the new market's payload: real numbers again
+  k.state.data = ASX_PAYLOAD(mixedRows());
+  k.paint();
+  assert.notEqual(k.read().LONG, "–");
+});
+
+// ---------------------------------------------------------------------------
+// applyPayload — the scanned count, and another market's alignments
+// ---------------------------------------------------------------------------
+// The shipped applyPayload; every paint it calls is recorded with the
+// alignments (state.confl) it was given at that moment.
+function payloadKit(stateOver) {
+  const state = Object.assign({ market: "asx", mode: "vivek", data: null, dataKey: null, staleView: false,
+    confl: null, vkConfl: false }, stateOver || {});
+  const els = {}, paints = [], lens = [];
+  const $ = (sel) => (els[sel] = els[sel] || { textContent: "", title: "" });
+  const seen = (what) => () => paints.push([what, state.confl]);
+  const PM = { loadConfluence: () => { let res; const p = new Promise((r) => { res = r; }); lens.push(res); return p; } };
+  const noop = () => {};
+  const apply = new Function("state", "$", "window", "PM", "document", "updateVisitDiff", "ensureSidecars", "applySectorMap",
+    "updateScanTitle", "scanStaleness", "renderFreshness", "renderFunnel", "renderEntryFilters", "renderDeckPills",
+    "renderRows", "notifyTriples", "checkPriceAlerts",
+    constSrc(APP, "viewKey") + fnSrc(APP, "applyPayload") + "return applyPayload;")(
+    state, $, { PM }, PM, { querySelector: () => null, getElementById: () => null }, noop, noop, noop, noop,
+    () => ({ weekendNote: "" }), noop, noop, seen("filters"), seen("pills"), seen("rows"), noop, noop);
+  return { state, apply, $, paints, lens };
+}
+const HEADER = (over) => Object.assign({ scanned: 1848, universe_size: 2064, coverage_pct: 90, from_cache: 0, fresh: 1848,
+  schema_version: 5, code_sha: "efe06d1", results: Array.from({ length: 207 }, () => ({})) }, over || {});
+
+test("scanned: the line under the title counts the names with prices, and its tooltip names the list", () => {
+  const k = payloadKit();
+  k.apply(HEADER());
+  assert.equal(k.$("#scan-sub").textContent, "207 setups · 1,848 scanned");
+  assert.equal(k.$("#scan-sub").title, "90% coverage of the 2,064 listed · schema v5 · built from efe06d1");
+  k.apply(HEADER({ from_cache: 7, fresh: 169, scanned: 176, universe_size: 201, coverage_pct: 88 }));
+  assert.equal(k.$("#scan-sub").title.split(" · schema")[0], "88% coverage of the 201 listed (169 fresh · 7 cached)");
+  // a file from before `scanned` still says something, and 0 scanned is 0, not the list's length
+  const old = HEADER(); delete old.scanned;
+  k.apply(old);
+  assert.equal(k.$("#scan-sub").textContent, "207 setups · 2,064 scanned");
+  k.apply(HEADER({ scanned: 0, results: [] }));
+  assert.equal(k.$("#scan-sub").textContent, "0 setups · 0 scanned");
+});
+
+test("scanned: the shrunken-list warning still reads the list, not the names with prices", () => {
+  const body = fnSrc(APP, "applyPayload");
+  assert.ok(/const uni = \+\(d\.universe_size \?\? d\.scanned \?\? 0\);\s+const bad = floor && uni > 0 && uni < floor;/.test(body));
+});
+
+test("a market switch: the first paint never uses the last market's alignments; a refresh keeps its own", async () => {
+  const asxLens = { all: () => [] }, usLens = { all: () => [] };
+  const k = payloadKit({ vkConfl: true });
+  const asx = HEADER(), us = HEADER({ scanned: 1406, universe_size: 1406 });
+  k.apply(asx);
+  k.lens[0](asxLens);
+  await null; await null;
+  assert.strictEqual(k.state.confl, asxLens);
+  assert.deepEqual(k.paints.slice(-3).map((p) => p[0]).sort(), ["filters", "pills", "rows"],
+    "with Multi-lens on, the filter buttons are counted again when the lens files land");
+  k.paints.length = 0;
+  k.apply(HEADER());                       // the same market, a newer scan
+  assert.ok(k.paints.length === 3 && k.paints.every((p) => p[1] === asxLens), "a refresh blinked the alignments away");
+  k.lens[1](asxLens);
+  await null; await null;
+  k.paints.length = 0;
+  k.state.market = "nasdaq";
+  k.apply(us);                             // a warm switch: the payload is already here
+  assert.ok(k.paints.length === 3 && k.paints.every((p) => p[1] === null), "NASDAQ was painted with the ASX alignments");
+  k.lens[2](usLens);
+  await null; await null;
+  assert.strictEqual(k.state.confl, usLens);
+  // Multi-lens off: the filter buttons do not count with it, so they are not repainted
+  k.state.vkConfl = false; k.paints.length = 0;
+  k.apply(HEADER());
+  k.lens[3](usLens);
+  await null; await null;
+  assert.deepEqual(k.paints.slice(3).map((p) => p[0]).sort(), ["pills", "rows"]);
+});
+
+test("the Pipeline fold: the list is 'listed', the names with prices are 'scanned', and no count has two names", async () => {
+  const hist = { dataset: { market: "asx" }, innerHTML: "" };
+  const box = { hidden: true, innerHTML: "", open: true, querySelector: (s) => (s === ".sf-hist" ? hist : null), addEventListener() {} };
+  const history = { markets: { asx: { t: ["2026-12-21T05:44:00Z", "2026-12-22T05:44:43Z"], scanned: [1850, 1848], with_data: [1850, 1848],
+    published: [210, 207], floor_killed: [205, 210], arriving: [3, 0] } } };
+  const run = new Function("$", "state", "esc", "fetchT", constSrc(APP, "funnelSeries") + constSrc(APP, "sparkline") +
+    fnSrc(APP, "renderFunnel") + "return renderFunnel;")(
+    () => box, { market: "asx" }, esc, async () => ({ ok: true, json: async () => history }));
+  run({ setup_type: "vivek", funnel: { universe: 2064, with_data: 1848, no_setup: 1431, illiquid_setup: 210, below_score: 0,
+    no_plan: 0, errors: 0, setups: 207, arriving: 0, illiquid_sample: [] } });
+  assert.ok(box.innerHTML.includes('<div class="sf-line">2064 listed → 1848 scanned → 207 setups (1431 no setup · 210 illiquid)</div>'), box.innerHTML);
+  assert.ok(!/with data|2064 scanned/.test(box.innerHTML));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual((hist.innerHTML.match(/sf-hist-label">[^<]*/g) || []).map((x) => x.split(">")[1]),
+    ["scanned", "published", "floor-killed", "arriving"]);
+  assert.ok(/sf-hist-label">scanned<\/span>[\s\S]*?1850 → 1848/.test(hist.innerHTML), hist.innerHTML);
 });
 
 // ---------------------------------------------------------------------------

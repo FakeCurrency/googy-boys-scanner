@@ -245,12 +245,35 @@ test("#70 a missing or malformed slim file falls back to latest.json", async () 
 
 test("#41 the chip and the deck pill carry the unproven note", () => {
   const note = new Function(constSrc(PMS, "CONFLUENCE_UNPROVEN") + "return CONFLUENCE_UNPROVEN;")();
-  assert.ok(/^Unproven: multi-lens alignment has not beaten plain A\+/.test(note));
+  assert.equal(note, "Unproven: multi-lens alignment added nothing in the study, and no overall edge over the index has been shown in the forward ledger.");
   const chip = new Function("esc", constSrc(PMS, "CONFLUENCE_UNPROVEN") + fnSrc(PMS, "confluenceChipHTML") +
     "return confluenceChipHTML;")(esc);
   assert.ok(chip({ lenses: ["VIVEK", "PHASEMAP"], side: "long", count: 2 }, "VIVEK").includes(note));
   assert.ok(/PM\.CONFLUENCE_UNPROVEN/.test(fnSrc(APP, "renderDeckPills")), "the deck pill must read the shared note");
   assert.ok(/CONFLUENCE_UNPROVEN,/.test(PMS.slice(PMS.lastIndexOf("return {"))), "PM must export the note");
+});
+
+/* The note was typed in four places against the forward ledger's 20-session row
+ * ("has not beaten plain A+"), and the ledger moved: on 22 Dec 2026 aligned
+ * longs stood at -0.33% against the index and plain A+ longs at -2.60%. The
+ * words now claim only what the next update cannot undo, and no page may keep
+ * a copy of its own. */
+test("#41 every page says the same of the multi-lens evidence, and none compares it with plain A+", () => {
+  const claim = "alignment added nothing in the study, and no overall edge over the index has been shown in the forward ledger.";
+  const note = new Function(constSrc(PMS, "CONFLUENCE_UNPROVEN") + "return CONFLUENCE_UNPROVEN;")();
+  assert.ok(note.endsWith(claim));
+  const dir = path.join(__dirname, "..", "public");
+  const text = (f) => fs.readFileSync(path.join(dir, f), "utf8").replace(/\s+/g, " ");
+  for (const f of ["system.html", "about.html", "alerts.html"]) {
+    assert.ok(new RegExp("Unproven(?: so far)?: " + claim.replace(/\./g, "\\.")).test(text(f)), `${f} says something else`);
+  }
+  const files = fs.readdirSync(dir).filter((f) => /\.html$/.test(f)).concat(
+    fs.readdirSync(path.join(dir, "js")).filter((f) => /\.js$/.test(f)).map((f) => "js/" + f));
+  for (const f of files) {
+    // comments may tell the story; the words on screen may not
+    const shown = text(f).replace(/until 2026-12-22 this read "has not beaten plain A\+"/, "");
+    assert.ok(!/not beaten plain A\+/.test(shown), `${f} still ranks alignment against plain A+`);
+  }
 });
 
 // ---------------------------------------------------------------------------

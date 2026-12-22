@@ -136,10 +136,11 @@
          script below via 2KB Range reads of each scan file's header. -->
     <section class="sys" id="sys-coverage">
       <h2>Scan coverage · live</h2>
-      <p>Universe each market's LATEST scan actually covered, straight from the published scan headers.
-        Amber = partial scan (directory fetch failed and the run fell back to a cached/bundled list).</p>
+      <p>The names on each market's list at its LATEST scan, and how many of them came back with prices and
+        were scanned, straight from the published scan headers. Amber = a short list (directory fetch failed and
+        the run fell back to a cached/bundled one).</p>
       <table class="sys-t" id="sys-cov-t">
-        <thead><tr><th>Market</th><th>Universe scanned</th><th>Typical</th><th>Last scan</th><th>Status</th></tr></thead>
+        <thead><tr><th>Market</th><th>Names listed</th><th>Typical</th><th>Last scan</th><th>Status</th></tr></thead>
         <tbody id="sys-cov-body"><tr><td colspan="5">⏳ reading scan headers…</td></tr></tbody>
       </table>
       <p class="sys-note">Self-healing: every good directory fetch snapshots the full universe to a committed
@@ -218,7 +219,8 @@
         <em>shortlist generator, not an entry system</em> — treat SPECS results as candidates to chart, not signals to buy.</p>
       <p class="sys-note">🔗 Multi-lens confluence: when 2+ lenses agree on the same name in the same direction the row
         wears a ⨂ chip, the deck’s ⨂ Multi-lens pill filters to them, and the ALERTS page logs the recent ones. There is
-        no push channel. Unproven: alignment has not beaten plain A+ in the study or the forward ledger.</p>
+        no push channel. Unproven: alignment added nothing in the study, and no overall edge over the index has
+        been shown in the forward ledger.</p>
     </section>
 
     <!-- ═══════════════ 4 · GRADING ═══════════════ -->
@@ -251,13 +253,13 @@
         <tr><td>Direction</td><td class="rule" data-r="allow_shorts">long-only</td><td>Shorts lost on every cell and every market in that replay; the owner ruled them out (2026-09-21)</td></tr>
         <tr><td>Entry cells</td><td class="rule blue" data-r="entry_cells">1W reclaim/break · 1D break</td><td>Walked <span data-r="entry_cells_walk">1W → 1D</span>; the first armed plan whose trigger sits in its cell is traded. Retest is in no cell (worst trigger on every timeframe). The 3D reclaim was a cell until 2026-12-22, dropped after its live checkpoint tripped</td></tr>
         <tr><td>Level gate</td><td class="rule blue">weekly / 3d</td><td>Rows reacting at the Weekly or 3-Day 200 only. Older replays favoured these rows three times; live, the first cycle that traded only them lost 0.19R a trade over its 30 closes</td></tr>
-        <tr><td>Minimum R:R (to TP2)</td><td class="rule" data-r="min_rr">1.5</td><td>Skip poor-reward setups</td></tr>
+        <tr><td>Minimum R:R (to TP2)</td><td class="rule"><span data-r="min_rr">1.5</span><span data-r="fill_recheck_triggers">, again at the fill on a break</span></td><td>Skip poor-reward setups. A break can fill above its plan price, so the reward left is measured again from the real fill</td></tr>
         <tr><td>Funds / REITs / ETFs / LICs</td><td class="rule red" data-r="exclude_funds">excluded</td><td>They hug the 200-SMA (false reactions) and CFD brokers don’t list them</td></tr>
         <tr><td>Listed products: preferred shares / notes / warrants / LICs</td><td class="rule red" data-r="exclude_products">excluded</td><td>Not ordinary company shares. Matched on the listing’s name, so it catches the ones the fund rule above misses. New entries only, since cycle hc4-3 (2026-12-22); positions already open stay</td></tr>
         <tr><td>Open positions (all markets)</td><td class="rule" data-r="max_open_total">60</td><td>The binding book cap — ASX, NASDAQ and crypto share it, so the book concentrates wherever the A+ setups are instead of holding a fixed slice each. A full book benches new setups until something closes</td></tr>
         <tr><td>Positions per market</td><td class="rule" data-r="max_positions">60</td><td>Set equal to the total, so one market <em>can</em> hold the whole book — the shared cap above is what actually binds</td></tr>
-        <tr><td>One per symbol</td><td class="rule">always</td><td>No pyramiding</td></tr>
-        <tr><td>Per-sector cap</td><td class="rule amber" data-r="max_per_sector">6</td><td>The book can’t become one macro bet — counted per market: 6 × $2,500 is the same $15,000 of one sector the old 3 × $5,000 allowed (owner, 2026-09-27; unknown sectors exempt)</td></tr>
+        <tr><td>One per symbol</td><td class="rule" data-r="one_per_company">always, and one per company</td><td>No pyramiding, and two share classes of one company are the same bet (crypto exempt)</td></tr>
+        <tr><td>Per-sector cap</td><td class="rule amber" data-r="max_per_sector">6</td><td>The book can’t become one macro bet — counted per market: 6 × $2,500 is the same $15,000 of one sector the old 3 × $5,000 allowed (owner, 2026-09-27; unknown sectors exempt). Stock sectors are the 11 GICS groups, so banks and financial services count as one</td></tr>
         <tr><td>Price floor</td><td class="rule amber" data-r="min_price">ASX ≥ $0.05 · NASDAQ ≥ $1</td><td>Sub-floor spreads are worth multiple R — paper fills there are fiction</td></tr>
         <tr><td>Max stop distance</td><td class="rule amber" data-r="max_stop_pct">25% of entry</td><td>A −95% structural stop makes risk-sizing meaningless</td></tr>
         <tr><td>Min stop distance</td><td class="rule amber" data-r="min_stop_pct">1% of entry</td><td>A &lt;1% stop = a dead/pegged name — max-size position in something that never moves</td></tr>
@@ -270,7 +272,7 @@
         <tr><td>Don’t-chase guard</td><td class="rule">on</td><td>Won’t fill if the live price has run too far past the plan entry</td></tr>
         <tr><td>Daily-loss guard</td><td class="rule red" data-r="max_daily_loss_pct">−3% / market / day</td><td>Halts NEW entries for the session; open positions still managed</td></tr>
         <tr><td>Weekly circuit breaker</td><td class="rule red" data-r="max_weekly_loss_pct">−6% / market / trailing 7 days</td><td>Five max-loss days in a row can’t sail through the daily reset</td></tr>
-        <tr><td>Entry timing</td><td class="rule">market session only</td><td>Fills at the real session price, never a stale pre-market print. On a day the exchange is shut (a weekend or a listed public holiday) the bot opens, closes and time-stops nothing</td></tr>
+        <tr><td>Entry timing</td><td class="rule">market session only</td><td>Fills at the real session price, never a stale pre-market print<span data-r="max_data_age_days"> or prices over 3 days old</span>. On a day the exchange is shut (a weekend or a listed public holiday<span data-r="skip_no_bar_today">, or a day when no name on it has a price bar</span>) the bot opens, closes and time-stops nothing</td></tr>
         <tr><td>Fill measurement</td><td class="rule">signal vs fill logged</td><td>Every fill records the plan entry vs actual fill (bps) — scan-cadence slippage is measured, not assumed</td></tr>
       </table>
       <p class="sys-note" id="sys-drift" hidden>⚠ This page couldn’t load <code>bot_rules.json</code> — the values above
@@ -425,9 +427,10 @@
   })();
 
   /* Fix-10 #7: scan-coverage panel — Range-read the first 2KB of each scan
-     file (the header fields precede the results array), pull universe_size +
-     generated_at, and grade them against each market's typical floor. Falls
-     back to a full fetch if the server ignores Range. */
+     file (the header fields precede the results array), pull universe_size
+     (names listed), scanned (names with prices) + generated_at, and grade the
+     list against each market's typical floor. Falls back to a full fetch if
+     the server ignores Range. */
   (async () => {
     const body = document.getElementById("sys-cov-body");
     if (!body) return;
@@ -457,8 +460,9 @@
       } catch (_) { if (!text) return null; }
       if (text.length > 4096) text = text.slice(0, 4096);   // full body came back — trim
       const uni = /"universe_size":\s*(\d+)/.exec(text);
+      const got = /"scanned":\s*(\d+)/.exec(text);
       const gen = /"generated_at":\s*"([^"]+)"/.exec(text);
-      return { uni: uni ? +uni[1] : null, gen: gen ? gen[1] : null };
+      return { uni: uni ? +uni[1] : null, got: got ? +got[1] : null, gen: gen ? gen[1] : null };
     };
     const ago = (iso) => {
       const t = Date.parse(iso || "");
@@ -472,7 +476,7 @@
       if (!h || h.uni == null) return `<tr><td>${m.toUpperCase()}</td><td colspan="4">scan file unreadable</td></tr>`;
       const okay = h.uni >= floor;
       return `<tr><td><b>${m.toUpperCase()}</b></td>` +
-        `<td><code>${h.uni.toLocaleString()}</code></td><td>${typical}</td>` +
+        `<td><code>${h.uni.toLocaleString()}</code>${h.got == null ? "" : ` · ${h.got.toLocaleString()} scanned`}</td><td>${typical}</td>` +
         `<td>${ago(h.gen)}</td>` +
         `<td>${okay ? '<span class="rule">● FULL</span>'
                     : `<span class="rule amber">⚠ PARTIAL — below the ${floor} floor</span>`}</td></tr>`;
@@ -512,6 +516,13 @@
       }
       if (typeof j.cycle_tag === "string" && j.cycle_tag.trim()) set("cycle_tag", j.cycle_tag.trim());
       set("min_rr", j.min_rr);
+      // Entry rules the page left out until 2026-12-22. As below: a key the
+      // file does not carry leaves the static words.
+      if (Array.isArray(j.fill_recheck_triggers)) set("fill_recheck_triggers",
+        j.fill_recheck_triggers.length ? `, again at the fill on a ${j.fill_recheck_triggers.join(" or ")}` : "");
+      if (typeof j.one_per_company === "boolean") set("one_per_company", j.one_per_company ? "always, and one per company" : "always");
+      if (typeof j.skip_no_bar_today === "boolean") set("skip_no_bar_today", j.skip_no_bar_today ? ", or a day when no name on it has a price bar" : "");
+      if (j.max_data_age_days != null) set("max_data_age_days", j.max_data_age_days ? ` or prices over ${j.max_data_age_days} days old` : "");
       set("exclude_funds", j.exclude_funds ? "excluded" : "allowed");
       // hc4-3 (2026-12-22). A rules file from before the key keeps the static
       // cell: an absent key is not "allowed".

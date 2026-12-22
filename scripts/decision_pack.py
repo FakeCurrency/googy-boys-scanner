@@ -9,7 +9,7 @@ re-read on any later day without re-deriving anything by hand:
 
   journal/vivek_bot_book.<market>.json    the paper book (closed + open rows)
   public/data/vivek_backtest_longonly.json  the 10y long-only replay
-  data/edge_rosters.json (+ its monthly shards)  plain A+ rosters
+  data/edge_rosters.json (+ its monthly shards)  A+ rosters, aligned names included
   data/alert_forward_returns.json         multi-lens alignments
   data/history/asx/<SYMBOL>.json          completed ASX bars (archive)
 
@@ -1444,7 +1444,9 @@ def hc_checkpoint(root=ROOT, since="2026-09-21"):
 
 
 def roster_market_20(root=ROOT):
-    """#1: plain A+ long 20-session returns by market, first sighting per name."""
+    """#1: A+ long 20-session returns by market, first sighting per name. Names
+    with a multi-lens alignment are in it; the edge report's "plain A+" leaves
+    them out, so the two figures differ."""
     longs = _roster_longs(root)
     return {m: _roster_stats([e for e in longs if e["market"] == m], "20") for m in MARKETS}
 
@@ -2480,7 +2482,8 @@ def main(argv=None, root=ROOT, out=sys.stdout):
     for hz, v in hc_checkpoint(root).items():
         w(aer.fmt(v["hc"], f"  {hz:>2} sessions  high conviction"))
         w(aer.fmt(v["other"], f"  {hz:>2} sessions  other A+ longs "))
-    w("## #1 plain A+ long rosters, 20 sessions, by market")
+    # not the edge report's "plain A+", which leaves out names aligned that day
+    w("## #1 A+ long rosters (aligned names included), 20 sessions, by market")
     for k, v in roster_market_20(root).items():
         w(aer.fmt(v, f"  {k:6}"))
 
