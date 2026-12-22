@@ -139,9 +139,9 @@ through `/api/heartbeat` that dispatches `scan.yml`.
 | Ignition ASX | GitHub `24 6` UTC Mon–Fri | `24 7,9` (`scripts/ignition_due.py asx`, also re-runs on a lagging tape) | STALE after 50 weekday hours, or more than half the names behind the last close |
 | Ignition NASDAQ | GitHub `34 21` UTC Mon–Fri | `34 22,23` (`ignition_due.py nasdaq`) | as for the ASX |
 | Ignition weekly replays | GitHub Sunday `37 3` / `17 2` / `47 4` UTC | a manual dispatch with `backtest` or a kick push | the forward bucket stops growing; `<m>_backtest.json` older than a week |
-| PhaseMap + Specs | each completed morning_plays run (so the ladders) wakes `phasemap_due.yml`, which starts `phasemap.yml` for the market whose bar has just become final: ASX 16:45 Sydney, NASDAQ 16:30 New York, crypto 08:00 UTC, weekdays | the next rung (one more try), then GitHub `phasemap.yml` `30 8` UTC, all three markets, every day; or dispatch "PhaseMap nightly scan" by hand | the PhaseMap page's "bars to" a session behind for that market; its after-close runs green with a `::warning::`, then a red nightly; watchdog WARNING at 26h (no successful run) / 2 days (`latest.json`, its oldest market) |
-| Confluence ping | `workflow_run` when PhaseMap completes | the same pass inside every `scan.yml` run (hourly); GitHub `45 8` UTC | no new alignments on the ALERTS page after a PhaseMap run; watchdog WARNING at 26h |
-| Edge pipeline | GitHub `alert_returns.yml` `20 22` UTC | `50 23` (skips when the ledgers are already updated) | `edge_summary.json` older than a day; watchdog WARNING at 26h |
+| PhaseMap + Specs | each completed morning_plays run (so the ladders) wakes `phasemap_due.yml`, which starts `phasemap.yml` for the market whose bar has just become final: ASX 16:45 Sydney, NASDAQ 16:30 New York, crypto 08:00 UTC, weekdays | the next rung (one more try), then GitHub `phasemap.yml` `30 8` UTC, all three markets, every day; or dispatch "PhaseMap nightly scan" by hand | the PhaseMap page's "bars to" a session behind for that market; its after-close runs green with a `::warning::`, then a red nightly; watchdog WARNING at 34h (no successful run) / 2 days (`latest.json`, its oldest market) |
+| Confluence ping | `workflow_run` when PhaseMap completes | the same pass inside every `scan.yml` run (hourly); GitHub `45 8` UTC | no new alignments on the ALERTS page after a PhaseMap run; watchdog WARNING at 34h |
+| Edge pipeline | GitHub `alert_returns.yml` `20 22` UTC | `50 23` (skips when the ledgers are already updated) | `edge_summary.json` older than a day; watchdog WARNING at 34h |
 | Evidence brief | GitHub `evidence_brief.yml` `0 21` UTC | none | no brief in that day's run summary (nothing else depends on it) |
 | Clock check (are the cron-job.org jobs still on?) | GitHub `clock_check.yml` `33 1` UTC, hours late on most days; never cron-job.org, which is what it checks | none; dispatch "Clock check" by hand | no "Clock check" run that day (nothing else depends on it). Green runs that end `CLOCK CHECK: COULD NOT CHECK` for several days in a row: the key was revoked (HTTP 401 or 403 in the log) or the API changed, and nothing is watching the jobs until that is fixed |
 | Nightly backup | the first `scan.yml` / `crypto_bot.yml` run to FINISH after 21:35 UTC wakes `backup_book.yml` (workflow_run; scan.yml is cron-job.org's hourly clock, so it lands ~21:36–22:30 UTC) | GitHub `35 21` and `35 23` UTC (5–23.5h late in Dec 2026); every automated run skips once a snapshot is stamped at/after that night's 21:35Z opening | newest `backups/<stamp>` over 26h → watchdog CRITICAL → a red "Watchdog CRITICAL" run in kill_switch.yml |
@@ -335,8 +335,8 @@ and the watchdog stays quiet about it. Thresholds: `WATCHDOG_*` in config.
   on the table edit alone.
 - *"<MARKET>: N in-session bot run(s) in a row found no price bar for the
   day …"* (`no_bar_asx` / `no_bar_nasdaq`, 2026-12-22; a WARNING after 1 hour
-  of that market's session, CRITICAL and one red run after 3) — the scans
-  are running, but none of that market's prices is dated today, so the bot
+  of that market's session, CRITICAL and one red run after 3, once a second
+  run has found the same) — the scans are running, but none of that market's prices is dated today, so the bot
   treats the market as shut: it opens nothing there and tests no stop,
   target or time stop. Look at any other price source (your broker's app,
   the exchange's website) to see which of two things it is:
@@ -348,7 +348,27 @@ and the watchdog stays quiet about it. Thresholds: `WATCHDOG_*` in config.
     look. Close nothing by hand: the first scan that finds a price for today
     clears the alarm and tests every stop again.
 
-  One early scan before any share has traded is normal and stays silent.
+  One early scan before any share has traded is normal and stays silent. *"1
+  in-session bot run found no price bar ... and none has looked again"* is one
+  skipped run and then no scan at all: the scan clock has stopped, and
+  `scan_stale_<market>` (above) is the alarm to act on.
+- *"<MARKET>: N held share(s) show no trade for 2 full sessions or more"*
+  (`no_trade_asx` / `no_trade_nasdaq`, 2026-12-22; a WARNING, never a red run):
+  a held share has stopped trading (a halt, a suspension, a takeover), or its
+  price bars have simply ended ("last price bar <day>"). The bot still marks it
+  at its last price, so its stop cannot be hit until it trades again, and its
+  time stop would sell it at that price. Look up its announcements. A halt ends
+  by itself, and the first run that sees a trade clears this. If it has stopped
+  for good, the journal's Emergency close is what closes it. The journal shows a
+  halted row as "no trade since <day>".
+- *"<MARKET>: N of M held names had no price from <day> at the latest run"*
+  (`behind_asx` / `behind_nasdaq`, 2026-12-22; a WARNING from a quarter of that
+  market's open rows, at least 3; CRITICAL and one red run once the watchdog has
+  been seeing it for more than 3 hours of that market's session, so one odd run
+  is only a warning): the scans are running and some names have the day's price,
+  but the feed is leaving many held ones out, so that run tested their stops on
+  an earlier day's price or not at all. It mostly passes by itself. Tap SCAN for
+  that market; if it is red, ask Claude to look.
 - *"<MARKET>: the cap of 6 positions per sector cannot see every name ..."*
   (`sector_cap_asx` / `sector_cap_nasdaq`, 2026-12-22; a WARNING after one
   in-session run, CRITICAL and one red run after two in a row): the run could
@@ -1195,8 +1215,11 @@ alert.
 
 ## Weekly review (~10 minutes)
 
-1. JOURNAL page: open/closed counts, the live cycle's cell board, anything with
-   `suspect_price_runs` or `unpriced_runs` stuck on.
+1. JOURNAL page: open/closed counts, the live cycle's cell board, and any open
+   row whose price is underlined as an old one ("no trade since 16 Dec", "price
+   from 21 Dec"; counted beside the total as "priced off a stale close").
+   `unpriced_runs` and `suspect_price_runs` are on no page: the watchdog's notes
+   in step 3 name a row with no price for 3 runs, and the run log has both.
 2. `/api/health` returns 200; the uptime monitor, once owner step 3 has
    confirmed it, shows no incidents.
 3. Actions: any red runs this week? Any watchdog annotations or "Watchdog

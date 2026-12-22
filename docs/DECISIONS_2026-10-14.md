@@ -1768,6 +1768,16 @@ three groups.
   stock never traded under 3.22 that day: about 0.28R kinder than real) and
   none on NASDAQ outside Thanksgiving. A per-name rule (a fill needs the
   name's own bar for the day) is a new trade rule: a next-cycle candidate.
+  The same holds for exits: a stop or time stop can close a name at an earlier
+  day's close when that one name has no bar for the day. Of 124 dated rules
+  closes in the stock books, 5 were, all time stops: 4 on Thanksgiving (TYRA,
+  DORM, IMCR, OCFC), which the closure rule now stops, and NATH on 27 Oct, which
+  had stopped trading. PPC is next: no
+  trade since 16 Dec, and its time stop falls on Mon 11 Jan. A plain "only on
+  the name's own bar" rule would leave such a share open for good (tested: PPC
+  still open on 26 Feb 2027), so it needs an escape, such as waiting at most two
+  sessions for the name's own bar, then closing at the last traded price and
+  marking the row. Nothing changed.
 - **Both refused prints on record were real moves.** INTR (26 Oct, -38%) and
   PCVX (5 Oct, +41%). Under the 22 Dec guard ruling a refused print is
   valued at its last accepted mark for up to two runs, so the guard would

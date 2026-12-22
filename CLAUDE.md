@@ -198,7 +198,7 @@ them.
 | Workflow | Trigger | Does |
 |---|---|---|
 | `scan.yml` | heartbeat dispatches (cron-job.org) + superset crons; gate `scripts/scan_gate.py` | VIVEK scan of the market(s) in hours + their book slice + confluence alert. Hours = `config.MARKET_SCAN_WINDOWS` (ASX 11:00–16:45 Sydney, NASDAQ 10:30–16:45 NY, weekdays) + a missed closing scan; ≤1 stock market per scheduled run, never crypto; gate crash fails open |
-| `crypto_bot.yml` | `:22` hourly every day + `:52` backstop | crypto scan + crypto book slice; hosts the watchdog |
+| `crypto_bot.yml` | GitHub's `:22` + `:52`, the backup clock (cron-job.org's 8587599 runs the hourly crypto scan through `scan.yml`) | crypto scan + crypto book slice; hosts the watchdog |
 | `kill_switch.yml` | every completed `scan.yml`/`crypto_bot.yml` run (`workflow_run`, since 2026-12-21: cron-job.org's clock) + `15,45 * * * *` as the fallback | job `check`: per-market session-loss check + watchdog; job `watchdog-alarm`: one red run per CRITICAL episode, which since 2026-12-22 includes a fired kill switch (`kill_switch_<market>`), a loss-guard halt (`loss_guard_<market>`) and the GitHub key's expiry (the holiday-list and key alarms repeat every 7 days, `WATCHDOG_ALARM_REPEAT_DAYS`) |
 | `close_position.yml` | manual | `journal_type=bot` closes (batch ≤ 60); re-dispatches itself (max 3) if the mutex evicts it |
 | `resize_book.yml` | push touching `.github/resize-kick`; manual (dry by default) | one-shot open-book restatement + `bot_rules.json`, one commit |
@@ -403,7 +403,13 @@ every word comes from config or the script.
   divides `level` and both opens once, in `vivek_run._restate_fill_stamps`;
   never add them to `mark_sanity._SPLIT_PRICE_FIELDS`. A test that compares
   saved books must drop `closed_at` as it drops `opened_at`. Tests:
-  `tests/test_fill_bar_stamps.py`, `tests/test_close_stamps.py`.
+  `tests/test_fill_bar_stamps.py`, `tests/test_close_stamps.py`. An open stock
+  row carries `last_trade_day` (22 Dec) while the share is not trading: the date of
+  its newest bar with volume above 0, written once a whole session has passed
+  without a trade (Yahoo fills a halted share's past days with flat bars of volume
+  0) and removed by the first run that sees a trade or cannot tell. A row that
+  closes with it on keeps it. The watchdog and the journal's Now cell read it;
+  nothing decides on it.
 - **Capacity:** 60 open across ALL markets (`VIVEK_BOT_MAX_OPEN_TOTAL`),
   $150,000 notional, one per symbol PER MARKET, **6 per sector PER MARKET**
   (`sectorcache.global_sector_load` warns when one real sector exceeds it summed
@@ -749,7 +755,7 @@ carried, and gives way only to one with more names. The
 weekly replay (`phasemap.backtest`) refuses under the same 0.5 floor (exit 4, a
 warning in `lens_backtest.yml`; last week's files stand), and its `--limit`
 writes to scratch. PhaseMap's stock bars go on to Specs inside both jobs
-(`--frames-out` / `--frames-in`, a pickle in `$RUNNER_TEMP`, at most
+(the weekly one hands over the ASX only; `--frames-out` / `--frames-in`, a pickle in `$RUNNER_TEMP`, at most
 `SPEC_FRAMES_MAX_AGE_H` 2 hours old); without them Specs downloads its own,
 unless its list already reads to the newest session (exit 5: only `checked_at`
 moves, which the page's 30-hour age badge reads, so a weekend is not "old") or the
@@ -911,9 +917,22 @@ block unchanged).
   `no_bar` record off the same canonical book: session hours since its
   `first`, less the days `MARKET_HOLIDAYS` lists, WARNING from
   `WATCHDOG_NO_BAR_WARN_SESSION_H` (1), CRITICAL and one red run past the same
-  3. A closure nobody listed and a price feed with no bar for the day look the
+  3 once a SECOND run has found the same (one skip with no run after it is a dead
+  scan clock, `scan_stale_<market>`'s to say). A closure nobody listed and a price feed with no bar for the day look the
   same to it, so its message names both; listing the date ends it, and so does
-  the first in-session run with a bar. CRITICAL `holiday_table`
+  the first in-session run with a bar. `probe_held_prices` reads each stock
+  market's open rows, counted to its latest run and never to now. WARNING
+  `no_trade_<market>` (never red) once a held share has gone
+  `WATCHDOG_NO_TRADE_SESSIONS` (2) full sessions without a trade: its
+  `last_trade_day`, or its `last_mark_day` when a priced row's bars have simply
+  ended and the feed is not at fault. `behind_<market>` when at least
+  `WATCHDOG_BEHIND_MIN_SHARE` (a quarter) and `WATCHDOG_BEHIND_MIN_NAMES` (3) of
+  its held names have a `last_mark_day` older than that run's day: WARNING, and
+  CRITICAL once the watchdog's own state has held it open past the same 3 session
+  hours. The book alone cannot say how long: a row can lose a bar it had an hour
+  ago. It runs from `run()` after the state is loaded, not from `probe_content`.
+  Silent on all 772 stock books saved since 13 Oct (`tests/test_held_prices.py`).
+  CRITICAL `holiday_table`
   fires when the closure table is about to run out, `holiday_table_lapsed`
   once it has (the bot book's "Session gate and shut days"). A loss-guard halt
   is read off `guard[market].breached` in the canonical book (the field the
@@ -1076,8 +1095,12 @@ block unchanged).
   `positionLines`, adopted in `render()`); display only. It is the default
   whenever the open book holds the symbol; the lens's own plan is one tap away
   ("Lines: Position | Scan plan"), the two are never drawn together, and the tap
-  lives for the page load only. The scan's rule chips show with the scan plan
-  only; PhaseMap's stay in both, labelled as PhaseMap's. A journal link to the same open trade (matched
+  lives for the page load only. The scan's rule chips, and its read on the line
+  above the chart ("D armed · R:R 4.88"), show with the scan plan only; the read is
+  hidden in place (`visibility`), never taken out, so a tap cannot move the chart.
+  PhaseMap's chips stay in both, labelled as PhaseMap's. That line names the first
+  target NOT yet banked, off the same `positionPlan`, and none once all three are.
+  A journal link to the same open trade (matched
   by row id) uses the same drawing; a closed trade's link keeps its own lines;
   Momentum keeps its Auto box with the BOT lines beside it. Size and R there are
   measured off the stop AS TAKEN. A book that did not load is said on the line

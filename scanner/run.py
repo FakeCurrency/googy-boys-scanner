@@ -26,8 +26,8 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 def _record_skip(market_key: str) -> None:
     """Note that `market_key` deliberately published nothing this run.
 
-    Read by scan.yml, which otherwise cannot tell this decision apart from the
-    silent-staging bug its per-market `assert_staged` exists to catch — see the
+    Read by scan.yml and crypto_bot.yml, which otherwise cannot tell this decision
+    apart from the silent-staging bug its per-market `assert_staged` exists to catch — see the
     SCAN_SKIP_MARKER block in config.py for the full incident.
 
     APPEND, never truncate: a full cycle runs `scanner.run` three times in one
