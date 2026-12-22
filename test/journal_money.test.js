@@ -723,7 +723,7 @@ function capacityCtx({ tried, err = null, open = [], closed = [], shipped = true
     + slice("const STOCK_TYPES = ", ";\n") + "\n" + slice("const NONCRYPTO = ", ";\n") + "\n"
     + slice("function isCryptoTrade(t) {", "\n  }") + "\n" + slice("function marketOf(t) {", "\n  }") + "\n"
     + slice("const fmtDue = (iso) => {", "\n  };") + "\n"
-    + slice("function capacityText(nOpen) {", "\n  }") + "\n"
+    + slice("function capacityText(nOpen, begun) {", "\n  }") + "\n"
     + slice("function sectorLoadHTML() {", "\n  }") + "\n"
     + slice("function earningsSeen(rows) {", "\n  }") + "\n"
     + slice("function earningsLineHTML(open, closed) {", "\n  }") + "\n"
@@ -752,6 +752,14 @@ test("once the book is read the line and the fold say what the book holds", () =
   const full = capacityCtx({ tried: true, open: sixty });
   assert.ok(full.line.textContent.startsWith("60 of 60 slots · full. Slots free as time stops fall due: Wed 23 Dec (1) · Thu 24 Dec (6)"), full.line.textContent);
   assert.equal(full.line.hidden, false);
+  // hc4-3's first trade was bought on 23 Dec 2026 (OPRA) and the line went on promising it, one row above
+  const promise = /hc4-3 takes its first trade in the first free slot\.$/;
+  assert.ok(promise.test(full.line.textContent), "no trade of the live cycle yet: the next free slot is its first");
+  for (const has of [{ open: [...sixty.slice(1), { symbol: "OPRA", market: "nasdaq", cycle: "hc4-3" }] },
+    { open: sixty, closed: [{ symbol: "OPRA", market: "nasdaq", cycle: "hc4-3" }] }]) {
+    const { line } = capacityCtx({ tried: true, ...has });
+    assert.ok(/60 of 60 slots · full\..* unless a stop or TP1 comes first\.$/.test(line.textContent), line.textContent);
+  }
   assert.ok(full.fold && full.fold.hidden === false, "no sector fold over a book that loaded");
   assert.equal(full.fold.querySelector("summary").textContent, "Sector load (GICS, 6 per sector per market) · 1 full");
   assert.ok(/health care 6\/6/.test(full.fold.querySelector(".jr-sec-body").innerHTML));
@@ -1729,12 +1737,12 @@ test("the closed table previews 10 and keeps every row in the DOM", () => {
 });
 
 test("the reveal toggles in place and never re-renders the table", () => {
-  // A re-render would collapse the list under the 3-minute refresh while the
-  // owner is reading it.
+  // The tap moves a class and draws nothing. (The 3-minute repaint does draw the
+  // list again: that it comes back open is tested on the shipped renderSide in
+  // test/journal_checkpoints.test.js.)
   const code = SRC.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  assert.ok(/const wrap = more\.closest\("\.jr-closed-wrap"\)/.test(code));
-  assert.ok(/wrap\.classList\.toggle\("is-open"\)/.test(code), "must toggle, not re-render");
-  assert.ok(/more\.setAttribute\("aria-expanded"/.test(code), "state must reach assistive tech");
+  assert.ok(/btn\.closest\("\.jr-closed-wrap"\)\.classList\.toggle\("is-open", open\)/.test(code), "must toggle, not re-render");
+  assert.ok(/btn\.setAttribute\("aria-expanded"/.test(code), "state must reach assistive tech");
 });
 
 test("the realised figure is said ONCE — the header sparkline is retired", () => {

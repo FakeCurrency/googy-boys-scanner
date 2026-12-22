@@ -345,25 +345,63 @@ function deckHarness(stateOver, place) {
     return b;
   };
   const btns = ["aplus", "a", "watch"].map(mkBtn);
-  const wrap = { innerHTML: "", isConnected: true, insertAdjacentHTML() {}, querySelector: () => null };
+  // #results as the page has it: writing the list makes new rows, all shut
+  let html = "", rows = [];
+  const frames = [];
+  const drawn = (part) => symsIn(part).map((sym) => ({ dataset: { sym }, open: false }));
+  const wrap = { isConnected: true, querySelector: () => null,
+    get innerHTML() { return html; }, set innerHTML(v) { html = v; rows = drawn(v); },
+    insertAdjacentHTML(where, part) { html += part; rows.push(...drawn(part)); },
+    querySelectorAll: (s) => rows.filter((r) => r.open === (s === ".row-wrap.open")) };
   const document = { querySelectorAll: (s) => (s === "#tabs .seg-btn" ? btns : []) };
   const state = Object.assign({ market: "crypto", mode: "vivek", tab: "aplus", tabExplicit: false, sort: "score",
     vkEntry: new Set(), vkDir: "LONG", vkRecent: false, vkHighConv: false, vkConfl: false, vkAtLevel: false,
     data: { results: cryptoRows() }, dataKey: "crypto:vivek" }, stateOver || {});
   const body = "const viewKey = () => `${state.market}:${state.mode}`; let _rowsToken = 0; let _rowsPainted = false;\n" +
     constSrc(APP, "deckHref") + constSrc(APP, "ROW_MIN_PX") + constSrc(APP, "firstBatch") +
+    'let _rowsKey = "";' + fnSrc(APP, "openedRows") + fnSrc(APP, "reopenRows") +
     TABS + fnSrc(APP, "tabNow") + fnSrc(APP, "paintTabs") + fnSrc(APP, "filterRows") + fnSrc(APP, "buildList") +
     fnSrc(APP, "lensLost") + fnSrc(APP, "wireCapAll") + fnSrc(APP, "renderRows") + "return { renderRows, tabNow };";
   const api = new Function("state", "$", "document", "refreshAlertSyms", "sortRows", "sortDirOf", "triggeredRecently",
     "isHighConviction", "esc", "sectorSortKey", "GRADE_VAR", "isFundReit", "rowHtml", "requestAnimationFrame",
-    "VivekUtil", "window", body)(
+    "VivekUtil", "window", "toggleRowOpen", body)(
     state, () => wrap, document, () => {}, (l) => l, () => "desc", () => false, () => false, esc,
-    () => null, {}, () => false, (r) => `<div class="row-wrap" data-sym="${r.symbol}"></div>`, () => {},
-    { heldRow: () => (place && place.held) || "" }, { scrollY: (place && place.y) || 0, innerHeight: 844 });
+    () => null, {}, () => false, (r) => `<div class="row-wrap" data-sym="${r.symbol}"></div>`, (fn) => { frames.push(fn); },
+    { heldRow: () => (place && place.held) || "" }, { scrollY: (place && place.y) || 0, innerHeight: 844 },
+    (w) => { w.open = !w.open; });
   const active = () => btns.filter((b) => b.on).map((b) => b.dataset.tab + ":" + b.pressed).join(",");
-  return { state, wrap, active, render: api.renderRows, tabNow: api.tabNow };
+  const opened = () => rows.filter((r) => r.open).map((r) => r.dataset.sym);
+  const tap = (sym) => { const r = rows.find((x) => x.dataset.sym === sym); r.open = !r.open; };
+  const settle = () => { while (frames.length) frames.shift()(); };
+  return { state, wrap, active, render: api.renderRows, tabNow: api.tabNow, opened, tap, settle };
 }
 const symsIn = (html) => (html.match(/data-sym="[^"]+"/g) || []).map((m) => m.slice(10, -1));
+
+test("a row he has open stays open when the list is drawn again, and only in that market", () => {
+  // the 5-minute re-read, a filter and a sort each shut it, and the rows below
+  // jumped up under whoever was reading (22 Dec 2026)
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ symbol: "S" + i, grade: "A+", dir: "LONG" }));
+  const h = deckHarness({ data: { results: many(130) }, tab: "aplus" });
+  h.render(); h.settle();
+  assert.equal(symsIn(h.wrap.innerHTML).length, 130);
+  assert.deepEqual(h.opened(), [], "nothing opens by itself");
+  h.tap("S3"); h.tap("S121");               // one in the first rows drawn, one drawn frames later
+  h.state.data = { results: many(130).reverse() };
+  h.render();
+  assert.deepEqual(h.opened(), ["S121"], "open again in the same paint, not a moment later");
+  h.settle();
+  assert.deepEqual(h.opened().sort(), ["S121", "S3"], "the refresh shut a row he had open");
+  h.tap("S3");
+  h.render(); h.settle();
+  assert.deepEqual(h.opened(), ["S121"], "a row he shut stays shut");
+  h.state.data = { results: many(100) };    // S121 left the list
+  h.render(); h.settle();
+  assert.deepEqual(h.opened(), []);
+  h.tap("S7");
+  h.state.market = "asx"; h.state.dataKey = "asx:vivek";
+  h.render(); h.settle();
+  assert.deepEqual(h.opened(), [], "the same ticker on another exchange is another share");
+});
 
 test("#92 the deck lists the fuller tab, lights it, says so in one line, and keeps the saved tab", () => {
   const h = deckHarness();

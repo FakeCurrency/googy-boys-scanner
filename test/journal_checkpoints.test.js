@@ -558,7 +558,7 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     + " removeItem: (k) => { if (storeThrows) throw new Error('denied'); delete store[k]; } };\n"
     + "function renderSide(side, viewOnly) { paints.push(viewOnly ? side : side + ' (whole page)'); }\n"
     + slice("const fmtDue = (iso) => {", "\n  };") + "\n"
-    + slice("function capacityText(nOpen) {", "\n  }") + "\n"
+    + slice("function capacityText(nOpen, begun) {", "\n  }") + "\n"
     + slice("function sectorLoadHTML() {", "\n  }") + "\n"
     + slice("function d14Sub(t) {", "\n  }") + "\n"
     + slice("function cyclesIn(d) {", "\n  }") + "\n"
@@ -593,6 +593,8 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     const t = J2.capacityText(60);
     assert.ok(t.startsWith("60 of 60 slots · full. Slots free as time stops fall due: Wed 11 Nov (2) · Thu 12 Nov (1) · Mon 16 Nov (9) · Wed 18 Nov (3) · 12 more by Wed 25 Nov"), t);
     assert.ok(/unless a stop or TP1 comes first\. hc4-2 takes its first trade in the first free slot\.$/.test(t), t);
+    assert.equal(J2.capacityText(60, true), t.replace(" hc4-2 takes its first trade in the first free slot.", ""),
+      "once the cycle has a trade there is no first one to come");
     assert.equal(J2.capacityText(57), "3 of 60 slots free.");
     J2.set("CAPACITY", null);
     assert.equal(J2.capacityText(60), "60 of 60 slots · full.", "no capacity block: no guessed day");
@@ -725,6 +727,7 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
   test("a tap on a cycle redraws what follows the cycle and nothing else; a full paint draws the lot", () => {
     const drew = [], els = {};
     const el = (sel) => (els[sel] = els[sel] || {
+      querySelector: () => null,
       set innerHTML(v) { drew.push(sel); }, set textContent(v) { drew.push(sel); },
       insertAdjacentHTML(where, html) { drew.push(html); } });
     const doc = { querySelector: () => null, querySelectorAll: () => [] };
@@ -753,6 +756,67 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     for (const fn of ["cycleLine", "checkpointLine", "w3Line", "renderTide", "drawRulesHand", "paintOpen"]) {
       assert.ok(!/\b(cycleView|inView)\b/.test(slice(`function ${fn}(`, "\n  }")), `${fn} reads the chosen cycle: a tap must redraw it`);
     }
+  });
+
+  // The 3-minute repaint used to fold an opened closed list and throw whoever
+  // was reading it 64,000px up the page (22 Dec 2026). The SHIPPED renderSide,
+  // foldClosed and closedRows on a small stub page.
+  test("the 3-minute repaint keeps an opened closed list and the old cycle's exits open; another cycle starts shut", () => {
+    const mkList = (html) => {               // what the page's box holds after `html` was written into it
+      const label = (/>(Show all [^<]*)</.exec(html) || [])[1];
+      if (!label) return { wrap: null, btn: null };
+      const cls = new Set(["jr-closed-wrap"]);
+      const wrap = { classList: { toggle: (c, on) => { if (on) cls.add(c); else cls.delete(c); }, contains: (c) => cls.has(c) } };
+      const attrs = { "aria-expanded": /aria-expanded="([^"]*)"/.exec(html)[1] };
+      return { wrap, btn: { closest: () => wrap, dataset: { all: /data-all="([^"]*)"/.exec(html)[1] }, firstChild: { nodeValue: label },
+        setAttribute: (k, v) => { attrs[k] = v; }, getAttribute: (k) => attrs[k] } };
+    };
+    let list = { wrap: null, btn: null }, w3 = { open: false };
+    const plainEl = { insertAdjacentHTML(where, html) { if (html === "W3") w3 = { open: false }; }, set innerHTML(v) {}, set textContent(v) {} };
+    const box = { set innerHTML(v) { list = mkList(v); },
+      querySelector: (s) => (s === "[data-more]" ? list.btn : list.wrap && list.wrap.classList.contains("is-open") ? list.wrap : null) };
+    const doc = { querySelector: (s) => (s === "#bot-w3 details[open]" && w3.open ? w3 : null),
+      querySelectorAll: (s) => (s === "#bot-w3 details" ? [w3] : []) };
+    const nil = () => "";
+    const closes = (n) => Array.from({ length: n }, (_, i) => ({ symbol: "S" + i, realized_r: 0.1 }));
+    const args = {
+      state: { bot: { closed: closes(241), open: [] } }, $: (s) => (s === "#bot-closed" ? box : plainEl), document: doc, cycleView: "all",
+      cyclePick: nil, inView: (rows) => rows, viewRecord: () => ({ rules: [], nRules: 1, nHand: 0, nOpen: 0 }), stats: () => ({}), statCards: nil,
+      recordEmpty: nil, openMix: nil, recordNote: nil, cycleLine: nil, checkpointLine: nil, w3Line: () => "W3", renderTide: nil,
+      series: () => [], drawEquity: nil, drawRulesHand: nil, paintOpen: nil, deciderHTML: nil,
+      CLOSED_PREVIEW: 10, cardReg: {}, esc: String, exitMs: () => 0, dollarsOf: () => null, legacyCell: () => ({ cls: "", tip: "" }),
+      symCell: nil, gradeChip: nil, gradeOf: nil, excursionTip: nil, rChip: nil, pcls: nil, d2: nil, stamp: nil, openedMs: nil, closeStamp: nil,
+      holdText: nil, reasonTip: nil, wfeMark: nil };
+    const fns = new Function(...Object.keys(args), slice("function closedRows(list, side) {", "\n  }") + "\n" +
+      slice("function foldClosed(btn, open) {", "\n  }") + "\n" + slice("function renderSide(side, viewOnly) {", "\n  }") +
+      "\nreturn { renderSide, foldClosed };")(...Object.values(args));
+    const isOpen = () => !!(list.wrap && list.wrap.classList.contains("is-open"));
+    fns.renderSide("bot");
+    assert.ok(list.btn && !isOpen(), "the list starts shut");
+    fns.renderSide("bot");
+    assert.ok(!isOpen() && !w3.open, "a repaint opens nothing by itself");
+    fns.foldClosed(list.btn, true); w3.open = true;
+    const before = list.btn;
+    fns.renderSide("bot");
+    assert.notEqual(list.btn, before, "the repaint draws a new list");
+    assert.ok(isOpen(), "the refresh folded the list he was reading");
+    assert.equal(list.btn.getAttribute("aria-expanded"), "true");
+    assert.equal(list.btn.firstChild.nodeValue, "Show fewer ");
+    assert.ok(w3.open, "the refresh folded the old cycle's exits");
+    fns.foldClosed(list.btn, false);
+    assert.equal(list.btn.firstChild.nodeValue, "Show all 241 closed trades ", "shut again, the button says how many there are");
+    fns.renderSide("bot");
+    assert.ok(!isOpen(), "a list he shut stays shut");
+    fns.foldClosed(list.btn, true);
+    fns.renderSide("bot", true);
+    assert.ok(!isOpen(), "another cycle is another list");
+    args.state.bot.closed.length = 3;          // ten or fewer: no button, and nothing to open
+    list = mkList(">Show all 241 closed trades <button aria-expanded=\"true\" data-all=\"x\"");
+    list.wrap.classList.toggle("is-open", true);
+    fns.renderSide("bot");
+    assert.equal(list.btn, null);
+    // the tap goes through the same fold
+    assert.ok(SRC.includes('if (more) { foldClosed(more, more.getAttribute("aria-expanded") !== "true"); return; }'));
   });
 
   // ── finding #38: the record the tiles print is the decision pack's maths ──
@@ -881,7 +945,7 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
   });
 
   test("the four displays are inert: no call, no fetch, no storage beyond the switch's own memory", () => {
-    const body = slice("function capacityText(nOpen) {", "\n  }") + slice("function sectorLoadHTML() {", "\n  }")
+    const body = slice("function capacityText(nOpen, begun) {", "\n  }") + slice("function sectorLoadHTML() {", "\n  }")
       + slice("function paintCapacity(open) {", "\n  }") + slice("function d14Sub(t) {", "\n  }")
       // 22 Dec: the earnings line, the record tiles and their notes, the cycle mix
       + slice("function earningsSeen(rows) {", "\n  }") + slice("function earningsLineHTML(open, closed) {", "\n  }")
