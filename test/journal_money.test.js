@@ -750,7 +750,7 @@ test("before the book has been read the slots line is a blank and there is no se
 
 test("once the book is read the line and the fold say what the book holds", () => {
   const full = capacityCtx({ tried: true, open: sixty });
-  assert.ok(full.line.textContent.startsWith("60 of 60 slots · full. Slots free as time stops fall due: Wed 23 Dec (1) · Thu 24 Dec (6)"), full.line.textContent);
+  assert.ok(full.line.textContent.startsWith("60 of 60 slots · full. Slots free as time stops fall due (each market's own date): Wed 23 Dec (1) · Thu 24 Dec (6)"), full.line.textContent);
   assert.equal(full.line.hidden, false);
   // hc4-3's first trade was bought on 23 Dec 2026 (OPRA) and the line went on promising it, one row above
   const promise = /hc4-3 takes its first trade in the first free slot\.$/;

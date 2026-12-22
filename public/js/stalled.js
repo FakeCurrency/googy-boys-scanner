@@ -206,7 +206,11 @@
   // the rules close it (29 of the 81 rules closes from 2 Nov to 22 Dec 2026
   // were never stamped), so no line here says so. Risk is stated in both currencies the
   // book itself uses — combined R (comparable across the 2026-07-28 resize)
-  // and dollars-at-risk as a share of equity.
+  // and the dollars risked at entry as a share of equity. Those dollars are
+  // risk_usd: what the whole position stood to lose at its FIRST stop (a
+  // resized row's is restated with its size). A raised stop or a booked TP
+  // never shrinks it, so the line does not call it "at risk": on 22 Dec 2026
+  // eight of the 25 rows had their stop at or above entry.
   //
   // DOLLARS ARE CONVERTED, NOT ADDED AT FACE VALUE (REFINE200 #190). An ASX
   // row's risk_usd is A$ (the notional is booked in each market's own
@@ -254,11 +258,11 @@
     if (s.riskUsd != null) {
       const conv = !!(s.riskAud && s.rate != null);
       const how = conv ? ` title="ASX risk converted to US$ at ${esc(s.fxCaption)}"` : "";
-      return `<b${how}>US${money(s.riskUsd)}</b> at risk` +
+      return `<b${how}>US${money(s.riskUsd)}</b> risked at entry` +
         (s.riskPct != null ? " (" + s.riskPct.toFixed(1) + "% of equity)" : "") +
         (conv ? ` <small class="st-fx">· A$ risk at ${esc(s.fxCaption)}</small>` : "");
     }
-    return `<b>US${money(s.riskUs)}</b> + <b>A${money(s.riskAud)}</b> at risk`;
+    return `<b>US${money(s.riskUs)}</b> + <b>A${money(s.riskAud)}</b> risked at entry`;
   };
 
   // "book slots", not "A+ slots": the bot has taken A and A+ since 2026-09-21,
