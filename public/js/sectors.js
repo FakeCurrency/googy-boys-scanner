@@ -194,7 +194,8 @@
   // session" (the box read "What happened (last ASX session)" over 12:26 pm
   // intraday moves). Read in the market's own clock, weekdays, open until the
   // delayed feed shows the close (ASX 16:40 Sydney, the closing-scan gate;
-  // US 16:30 New York, the bar-final time).
+  // US 16:30 New York, the bar-final time). It knows no holidays: the file does
+  // (`shut`, sectors.py), so there is no list of dates to keep here.
   const SESSION = {
     asx: { tz: SYD, open: 10 * 60, close: 16 * 60 + 40 },
     us:  { tz: "America/New_York", open: 9 * 60 + 30, close: 16 * 60 + 30 },
@@ -213,10 +214,15 @@
 
   function columnHTML(key, m, generatedAt) {
     const isAsx = key === "asx";
-    const live = sessionLive(generatedAt, key);
+    // shut: a weekend or a holiday, until the next open. The numbers are the last
+    // session's: nothing is in progress, and from the next Melbourne morning
+    // "overnight" is untrue of New York's too. An older file has no such field and
+    // is read on the clock alone.
+    const live = !m.shut && sessionLive(generatedAt, key);
     const summaryTitle = live
       ? `Today so far (${isAsx ? "ASX" : "US"} session in progress)`
-      : isAsx ? "What happened (last ASX session)" : "What happened overnight (US session)";
+      : isAsx || m.shut ? `What happened (last ${isAsx ? "ASX" : "US"} session)`
+      : "What happened overnight (US session)";
     const rotation = (esc(m.rotation) || "—") + (m.rotation_detail ? ` <span class="rot-detail">${esc(m.rotation_detail)}</span>` : "");
     return `
       <div class="col-head"><span class="col-flag">${isAsx ? "🇦🇺" : "🇺🇸"}</span><h3>${esc(m.label || (isAsx ? "ASX" : "US"))}</h3></div>

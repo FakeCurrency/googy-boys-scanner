@@ -13,6 +13,8 @@ from zoneinfo import ZoneInfo
 
 import yfinance as yf
 
+from .time_stop import no_session
+
 # ForexFactory's economic calendar for the current week (free, times in UTC).
 # There is no next-week feed: that address never returned an event, so the list
 # is empty from the week's last event until this file rolls over on Sunday.
@@ -389,6 +391,19 @@ def _calendar():
     return {k: sorted(evs, key=lambda x: x["when"])[:7] for k, evs in upcoming.items()}
 
 
+def _shut(market, now):
+    """True from the first day `market` has no session (time_stop.no_session: a
+    weekend or a listed closure) until its next open. Every number is the last
+    session's all that time: nothing is in progress, and from the next Melbourne
+    morning "overnight" is untrue of New York's too."""
+    from . import config as _cfg
+
+    there = now.astimezone(ZoneInfo(_cfg.MARKETS[market].timezone))
+    hour, minute = _cfg.VIVEK_JOURNAL_SESSION[market][:2]
+    opened = there - dt.timedelta(hours=hour, minutes=minute)   # the date before, until the open
+    return no_session(market, there.date()) or no_session(market, opened.date())
+
+
 def fetch() -> dict:
     cal = _calendar()
     markets = {}
@@ -404,6 +419,11 @@ def fetch() -> dict:
                         "upcoming": cal[key]}
 
     now = dt.datetime.now(ZoneInfo("Australia/Sydney"))
+    # For the page's headings, whose clock knows no holidays (on Thanksgiving 2026
+    # it read "US session in progress"). Off the stamp itself and written every
+    # run, so carry_forward can never bring another day's answer in.
+    markets["asx"]["shut"] = _shut("asx", now)
+    markets["us"]["shut"] = _shut("nasdaq", now)
     # The abbreviation at THIS instant: AEDT in summer, AEST in winter (it was
     # a literal "AEST" all year until 2026-10-05).
     return {"generated_at": now.isoformat(timespec="seconds"), "tz_label": now.tzname(),
