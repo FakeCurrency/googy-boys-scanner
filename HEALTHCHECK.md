@@ -51,7 +51,9 @@ how to stop the scans.
 7. **End-to-end probe**: tap **SCAN** on the dashboard → within ~10–20 min
    "Last scanned" resets (the button waits up to 25 min). That one tap proves
    the whole loop: dispatch → Actions run → data commit → Cloudflare deploy →
-   fresh site.
+   fresh site. If it says it needs you to log in (only once the login in
+   OPERATIONS.md "Owner steps", step 2, is on), tap **Log in**, come back and
+   tap SCAN again.
 
 ## When an email arrives — triage by subject
 
@@ -68,7 +70,7 @@ how to stop the scans.
   named an hour later, ask Claude.
 - **"Run failed: Kill-switch check"** with a red job whose name starts
   "Watchdog CRITICAL": read the run's error line first, it names the
-  finding. One of four kinds:
+  finding. One of five kinds:
   - something stale or missing (the book, the backups, a workflow not
     running): tap SCAN for a stale book; ask Claude for anything else;
   - **"… found no price bar for the day"**: the scans of that stock market
@@ -79,6 +81,12 @@ how to stop the scans.
     is being checked; tap SCAN for it, and ask Claude if the alarm is still
     there an hour later. Close nothing by hand. It clears by itself on the
     first scan that finds a price for today;
+  - **a check that protects the book got no answer** (2026-12-22): "... held
+    position(s) have had no price", "the cap of 6 positions per sector cannot
+    see every name" or "... trades in a row were taken without knowing when the
+    company reports". The line says what to do. Only the first may need your
+    hand: look the name up, and use the journal's Emergency close only if it
+    has gone for good;
   - since the 22 Dec alarm change, the safety net working: a loss guard has
     halted new entries in a market, or the kill switch fired. Nothing to
     fix and nothing to click (OPERATIONS.md, Runbook 3);
@@ -87,7 +95,8 @@ how to stop the scans.
     November, the list of market holidays is about to run out (ask Claude to
     add next year's).
   The red job is the alarm, not a broken kill switch: the check itself ran.
-  It fires once per episode (the two dated ones repeat weekly), and
+  It fires once per episode (the two dated ones repeat weekly; each further
+  position with no price is one more), and
   reminders are annotations on later runs. With the phone alert on, the same
   alarm comes as a push whose title says "WATCHDOG CRITICAL" instead: same
   words, same meaning. A loss-guard halt can buzz twice, minutes apart.

@@ -269,7 +269,8 @@ yet (the phone alert is owner step 1), so:
 - a CRITICAL finding is handed ONCE per episode to `kill_switch.yml`'s
   **`watchdog-alarm`** job, which fails (its name starts "Watchdog
   CRITICAL"), so GitHub's failure email carries it. The `check` job stays
-  green. With the phone alert on, a finding the phone took raises no red
+  green. One exception: `unpriced_<market>` fires again for each further
+  position that reaches its limit. With the phone alert on, a finding the phone took raises no red
   run; one whose push was refused still does, and the push is tried again on
   every check (`watchdog.raise_alarm`).
 
@@ -344,6 +345,35 @@ and the watchdog stays quiet about it. Thresholds: `WATCHDOG_*` in config.
     clears the alarm and tests every stop again.
 
   One early scan before any share has traded is normal and stays silent.
+- *"<MARKET>: the cap of 6 positions per sector cannot see every name ..."*
+  (`sector_cap_asx` / `sector_cap_nasdaq`, 2026-12-22; a WARNING after one
+  in-session run, CRITICAL and one red run after two in a row): the run could
+  not give its names a sector, and the cap does not count a name with no
+  sector, so the bot can overfill one sector until it is fixed. Trades already
+  open are managed as normal. The message says which of two causes it is:
+  - **The step failed.** The newest scan run's log has a line "sector merge
+    skipped" that names the error. Ask Claude to fix it.
+  - **Most of the list came out with no sector.** NASDAQ:
+    `data/sector_map.json`, the only place its sectors come from, is damaged or
+    has shrunk; ask Claude to put the last good copy back from git. ASX: the
+    exchange's own company list came back without its sectors; ask Claude to
+    look (every scan rewrites `data/universe_cache/asx.json`, so restoring it
+    does nothing).
+- *"<MARKET>: N held position(s) have had no price ..."* (`unpriced_<market>`,
+  2026-12-22; a WARNING after 3 runs without a price, CRITICAL and one red run
+  after 10, and another each time a further position gets there): those
+  positions' stops and time stops are not being tested. Look the name up
+  anywhere else. If it still trades, the price feed is dropping it: tap SCAN
+  for that market, and if it is still listed the next day ask Claude to look.
+  If it has gone for good (taken over, renamed, delisted) no price will come
+  back, and this is what the journal page's "Emergency close" is for.
+- *"NASDAQ: the last N trades in a row were taken without knowing when the
+  company reports ..."* (`earnings_blind_nasdaq`, 2026-12-22; a WARNING at 3
+  trades in a row, CRITICAL and one red run once they cover 2 days): Yahoo did
+  not answer the earnings lookup and the bot carries on when it does not, so
+  its rule of staying out for 3 days before results was not applied to those
+  trades. Nothing to do to the trades already open. The next trade whose lookup
+  works clears it; if it goes on, ask Claude to check the yfinance version.
 - *"<MARKET> loss guard has HALTED new entries …"* (CRITICAL
   `loss_guard_<market>`, 22 Dec alarm change) — the daily or weekly loss
   limit for that market was reached and the bot has stopped opening
@@ -486,14 +516,16 @@ nobody is there to log in when it is called: `/api/heartbeat` and
 and the Discord digest), and `/api/health`, `/api/price` and `/api/quote`
 (the site, the charts and the uptime monitor call them).
 
-**Know before you switch it on:** the two buttons cannot show the login page
-themselves; step 10 is how you log in, and it needs an address bar. The
-installed home-screen app on a phone has none and keeps its own logins, so
-after this step SCAN and the emergency close work in a browser tab and may
-stop working in the installed app until Claude adds a "log in" link beside
-them (ask for it when you switch this on). Everything else in the app is
-unaffected. The weekly "tap SCAN" check in HEALTHCHECK.md is then done in a
-browser tab.
+**Know before you switch it on:** from then on SCAN and the emergency close
+work only while you are logged in. When you are not, the button says so and
+shows a **Log in** link: tap it, give your email address, type the code it
+sends you, tap the link back to the site, and press the button again. Logging
+in starts nothing and closes nothing. The installed home-screen app on a phone
+may keep its own login, so expect to log in there once as well. That has not
+been tried on your phone: after step 8, press SCAN once in the app. If the app
+does not show the link, or the link does not work there, use the site in the
+phone's browser for these two buttons. Everything else in the app is
+unaffected.
 
 1. Log in at dash.cloudflare.com and choose your account. In the left menu
    choose **Zero Trust**. The first time it asks for a team name (any short
@@ -528,7 +560,9 @@ browser tab.
    by email). Save the application.
 8. **Check, in a private (incognito) window, which has no login:**
    - `https://googy-boys-scanner.pages.dev/api/scan` shows a Cloudflare login
-     page. So does `https://googy-boys-scanner.pages.dev/api/close`.
+     page. So does `https://googy-boys-scanner.pages.dev/api/close`. (A small
+     dark page that says "This is the address behind" the button means the
+     login is NOT on that address.)
    - `https://googy-boys-scanner.pages.dev/api/health` still shows the text
      starting `{"ok":true`, with no login.
    - `https://googy-boys-scanner.pages.dev/api/heartbeat?market=crypto` shows
@@ -544,14 +578,13 @@ browser tab.
 9. **Look again later** (step 8 is the real proof; this is the second look):
    two hours on, the dashboard's "Last scanned" for crypto is under about an
    hour old, and the next weekday's Discord digest arrives as usual.
-10. **Using the buttons afterwards:** in your normal browser (and once on
-    the phone), open `https://googy-boys-scanner.pages.dev/api/scan`, enter
-    the emailed code, and you land on a "not found" page. That is expected:
-    the address only answers the buttons. Go back to the site. SCAN and the
-    journal's "Emergency close" now work until the session runs out. When
-    SCAN later says "Couldn't reach the scan service", or a close says it
-    could not reach `/api/close`, the login has run out: open that address
-    again. (The buttons cannot show the login page themselves.)
+10. **Using the buttons afterwards:** press SCAN, or in an emergency the
+    journal's "Emergency close", as always. The first time, and again
+    whenever the login runs out, it says it needs you to log in. Tap **Log
+    in**, give your email address, type the code it sends you, and you land on
+    a small page that says what the address is, with a link back to the site.
+    Go back and press the button again: nothing is sent by itself. (Opening
+    `https://googy-boys-scanner.pages.dev/api/scan` by hand does the same.)
 11. Tell Claude it is on, so the README and CLAUDE.md stop listing it as
     pending.
 
@@ -771,7 +804,8 @@ error, usually no matching open position; it is never retried.
 ### Runbook 6 — Scan produced nothing / garbage
 Yahoo outages happen. An empty scan does not touch open positions' management:
 held names are refetched first, and a name with no fresh price is counted in
-`unpriced_runs` (alerts at 3/10/30) instead of a silent stale mark. A market
+`unpriced_runs` (the watchdog warns from 3 runs and goes red at 10,
+`unpriced_<market>`) instead of a silent stale mark. A market
 whose download came back fully blocked publishes nothing and keeps yesterday's
 file. Investigate after two consecutive empty scheduled runs: read the run
 log's download errors before touching anything. A bot crash fails the run
@@ -791,8 +825,12 @@ earlier price from the same day as the close (on the first scan of the day,
 the last session's close).
 A non-zero `fail_open` count in `bot_rules.json` is information, not an alarm:
 the lasting record is on each row (`earnings.lookup`, a null `adv`, a blank
-sector). `sector_merge_failed: true` means that run's sector merge raised; look
-for the "sector merge skipped" WARNING, which names the error.
+sector). Two exceptions are alarms under "Watchdog alerts". The sector cap:
+`sector_merge_failed: true` (look for the "sector merge skipped" WARNING, which
+names the error), or `sector_rows_blank` beside it, means the cap could not see
+that run's names; `sector_cap_off_runs` and `sector_cap_off_since` count those
+runs in a row (`sector_cap_<market>`). Earnings: three NASDAQ trades in a row
+whose own row says `earnings.lookup: failed` (`earnings_blind_nasdaq`).
 
 ### Runbook 7 — Open-book resize (`resize_book.yml`)
 The 2026-09-27 sizing change ($5,000 × 30 → $2,500 × 60) restated the open rows
@@ -835,7 +873,7 @@ phone; the email is then only the fallback.
 | What happens | What tells you | How soon |
 |---|---|---|
 | A scan, the crypto run or the backup fails outright | GitHub's "Run failed" email | minutes |
-| The watchdog finds something CRITICAL: the book not saved for 4h, a stock market not scanned for 3 hours of its session, or scanned with no price for the day for 3 hours of it, no backup for 26h, a missing or unreadable book, the holiday table running out | ONE red "Kill-switch check" run per episode (the red job's name starts "Watchdog CRITICAL") → GitHub's email | at the first check after the limit is passed. A check follows every scan run that finishes, working or not: 3 to 51 minutes apart in the first 7 hours measured, 22 at the median. If no scan run starts at all, only GitHub's own timer is left: 3 to 4 checks a day, the longest gap on record 26.4h |
+| The watchdog finds something CRITICAL: the book not saved for 4h, a stock market not scanned for 3 hours of its session, or scanned with no price for the day for 3 hours of it, the sector cap unable to see its names for 2 runs in a row, a held position with no price for 10 runs, NASDAQ trades taken over 2 days with the earnings lookup failing, no backup for 26h, a missing or unreadable book, the holiday table running out | ONE red "Kill-switch check" run per episode, one more for each further position with no price (the red job's name starts "Watchdog CRITICAL") → GitHub's email | at the first check after the limit is passed. A check follows every scan run that finishes, working or not: 3 to 51 minutes apart in the first 7 hours measured, 22 at the median. If no scan run starts at all, only GitHub's own timer is left: 3 to 4 checks a day, the longest gap on record 26.4h |
 | The kill switch fires (a market's session loss reaches $4,500) | since the 22 Dec alarm change: ONE red "Kill-switch check" run per episode → GitHub's email. (Before it: a red line on a green run and "NOBODY WAS TOLD" in the log) | at that same check |
 | A loss guard halts new entries (−3% in a day or −6% in a week, per market) | since the 22 Dec alarm change: the same red run and email. Also the status lamp goes amber and the scan log says so | at the first check after the scan that halted |
 | The whole pipeline stops (GitHub and cron-job.org both down, or the site frozen) | `/api/health` answers 503 after 4h | only through an uptime monitor. One is on record from August 2026 and has not been confirmed since: owner step 3 |

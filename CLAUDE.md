@@ -434,7 +434,8 @@ every word comes from config or the script.
   mark-sanity is restated (prices ÷ ratio, units × ratio, R unchanged, audited
   in `splits`). MAE/MFE fold every accepted mark and exit fill. Held names with
   a missing/stale frame are refetched first; a mark off a reused cache frame
-  older than `VIVEK_BOT_MAX_MARK_AGE_H` (2h) is UNPRICED (`unpriced_runs`).
+  older than `VIVEK_BOT_MAX_MARK_AGE_H` (2h) is UNPRICED (`unpriced_runs`; the
+  watchdog warns from 3 runs, red at 10).
 - **Closes:** one writer (`vivek_journal._close_remaining`) for stop, time stop
   and hand close; new closes drop `unreal_*`/`day_marks`; stops record
   `stop_slip_r`. Hand closes are emergencies only (`close_position.yml`
@@ -499,7 +500,10 @@ every word comes from config or the script.
   not a gate), `market_holidays` (the closure table the session gate
   reads) and `fail_open` (per market, the last in-session run only: fills
   taken past a gate that could not be answered, plus `sector_merge_failed`;
-  counting only, `vivek_run.LAST_FAIL_OPEN`); unenforced limits sit under `not_enforced`. Readers: status.js, journal.js, the deck, the evidence brief.
+  counting only, `vivek_run.LAST_FAIL_OPEN`; while the sector cap cannot see its
+  rows it also carries `sector_rows`, `sector_rows_blank`, `sector_cap_off_runs`
+  and `sector_cap_off_since`, which the watchdog raises as `sector_cap_<market>`);
+  unenforced limits sit under `not_enforced`. Readers: status.js, journal.js, the deck, the evidence brief.
   Moving the cap or the notional also moves the close ceilings and fallbacks
   (`close.js`, journal.js, `vivek_run.CLOSE_BATCH_MAX`, close_position.yml,
   status.js `FALLBACK_CAP`, system.html) — `tests/test_close_ceiling_parity.py`
@@ -901,8 +905,16 @@ block unchanged).
   deliberately earlier than health.js `TOKEN_WARN_DAYS` 14). WARNING
   `queue_wait_scan.yml` past `WATCHDOG_QUEUE_WAIT_MAX_MIN` (10 min), measured
   on scan.yml's `gate`, which must stay that run's first job: no needs, no
-  concurrency group, no display name (pinned). A probe that could not LOOK (no
-  verdict on crypto_bot's copy, the site unreachable, a crashed probe) leaves
+  concurrency group, no display name (pinned). Three findings say a check that
+  protects the book got no answer (2026-12-22, `probe_unanswered`;
+  `tests/test_quiet_failures.py`): `sector_cap_<market>` (stock markets, off
+  `fail_open`; CRITICAL from `WATCHDOG_SECTOR_CAP_MAX_RUNS` 2), `unpriced_<market>`
+  (a held row's `unpriced_runs`: WARNING 3, CRITICAL 10, and one more red run for
+  each further position that gets there) and `earnings_blind_nasdaq` (the newest 3
+  fills in a row with a failed lookup, CRITICAL once they cover 2 days). They count
+  runs or trades, never hours, and move no trade. A probe that could not LOOK (no
+  verdict on crypto_bot's copy, the site unreachable, a crashed probe, or for those
+  three a `bot_rules.json` or book with nothing to judge: `unanswered_unread`) leaves
   its open findings as they were: never recovered, never raised twice.
 - **Morning plays** (`scripts/morning_plays.py`): HIGH CONVICTION longs, no
   funds, grouped by market then label, one symbol per line, every new name
@@ -971,8 +983,13 @@ block unchanged).
   per market (`ratelimit:<scan|close>:day:<market>:<date>`), the global caps
   read their sum; an "all" scan or heal writes every market's cooldown
   (`_limits.js` `cooldownWriteKeys`, A2/A3, 2 Dec). The access log keeps
-  every 2xx and one refused marker per IP per hour, never bodies. Cloudflare
-  Access is the real auth (pending).
+  every 2xx and one refused marker per IP per hour, never bodies. A GET of
+  either answers one constant page with the way back (`_login_page.js`, 22 Dec:
+  handlers that take no argument, so no query, KV or secret is read and nothing
+  is dispatched; HEAD and other methods fall through as before). When a login
+  page answers a POST in place of the endpoint, the three callers (SCAN, close
+  all, the stalled strip) say so and show a "Log in" link; nothing is resent
+  (`test/login_link.test.js`). Cloudflare Access is the real auth (pending).
 - **`/api/price`, `/api/quote`**: one upstream round; never cache an empty
   (→ 502 no-store); bare tickers are stocks.
 - **`public/_headers`**: `/js /css /vendor /fonts` immutable for a year;
@@ -1018,7 +1035,10 @@ block unchanged).
   signal WITH the deadline (never one instead of the other). Loaded
   non-deferred before the first script that uses it; referenced as the bare
   global `VivekUtil`. `status.js` keeps its own (the read-only lamp); pinned by
-  `test/shared_util.test.js`.
+  `test/shared_util.test.js`. It is also the one place that tells a login
+  page's answer from ours (`loginAnswered`, `loginLink`; the three POSTs use
+  `redirect: "manual"` and send `loginHeader`, X-Requested-With:
+  XMLHttpRequest, and the helper is asked only about refusals).
 - **FX** (S5 ruling, 2 Dec): sizing and trade metrics stay in each market's
   currency and R. `public/js/fx.js` (`window.VivekFx`) is the ONE AUD/USD
   reader (fx.json → this browser's last good → `FX_AUDUSD_FALLBACK`; stale
