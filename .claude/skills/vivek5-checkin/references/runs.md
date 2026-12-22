@@ -26,7 +26,7 @@ Several workflows go red in the same window, and the next run of each is green. 
 
 **A real fault**: the job had a runner and a step failed. Read the failed step's log; the decisive line is the last `##[error]` that is not "Process completed with exit code N". Common ones:
 - `ASSERT-STAGED FAILED (<label>): none of [...] has staged changes after a successful run. Output is being LOST` means the job ran but its results were not saved. In scan.yml this hard gate runs only on GitHub-scheduled runs; heartbeat runs only warn.
-- `BOOK VERIFY FAIL: <problem>` means the paper book failed its self-check and nothing was saved. A "STALE" combined book heals on the next scan; a duplicate symbol or cross-market row needs fixing.
+- `BOOK VERIFY FAIL: <problem>` means the paper book failed its self-check and nothing was saved. A "STALE" combined book heals on the next scan; a duplicate symbol, a cross-market row, or a line about a row's `entry_date` or `risk_usd` needs fixing (OPERATIONS.md, Runbook 2).
 - `SCHEMA GATE FAILED` usually means a just-merged change and the data disagree.
 - `ERROR scanning <m>` then `!! N market(s) FAILED to scan` is a scanner crash. Yahoo throttling alone ("batch attempt 1/4 failed (empty result (likely throttled))") is normal and almost never turns a run red.
 - `Could not push after retries` means too many jobs were saving at once; the next run redoes it. close_position.yml prints its own version, `Could not push the close after 5 attempts`: the manual close did not land, and the workflow re-queues itself (up to 3 attempts). Check the next attempt before telling Viv.

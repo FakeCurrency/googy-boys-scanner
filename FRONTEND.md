@@ -50,8 +50,9 @@ Top to bottom:
 - **City clocks on every page** (owner, 2026-12-16): each page's header holds
   the `#microclock` box in its own markup and loads `js/clocks.js` (the one
   painter) straight after `</header>`, not deferred, so the times are there on
-  the first frame. Hidden under 960px, as on the deck. The chart page has its
-  own header and no clocks.
+  the first frame. Hidden under 960px, as on the deck: there the script
+  builds and paints nothing, and it paints the moment the window widens. The chart
+  page has its own header and no clocks.
 - **Deck header** (`.topbar.deck-top`) — brand · market switch · nav · clocks
   (Melbourne, Tokyo, London, New York, one line each in session order,
   HH:MM, repainted once a minute; London and Tokyo added 2026-12-15,
@@ -69,7 +70,8 @@ Top to bottom:
   went with UI100 (the toolbar carries the grade counts); each pill is a filter
   toggle carrying `aria-pressed`.
 - **Toolbar** (`.toolbar`) — one sticky line: grade tabs (A+/A/WATCH, counted
-  on the side showing — Longs by default), VIVEK filter chips, and a cycling sort. Pins under the header
+  on the side showing — Longs by default), VIVEK filter chips (each number is the
+  rows it leaves with the other buttons as they stand), and a cycling sort. Pins under the header
   and slims on scroll.
 - **Rows** (`#results`) — one `.row-wrap` per result: grade group, ticker,
   direction arrow, sparkline, price, R:R, confluence chips, the SMA-proxy chip
@@ -81,9 +83,18 @@ Top to bottom:
 `app.js` is the dashboard controller: SWR paint, filtering, sort, rows, search,
 the deck pills, live clocks. The deck reads the entry-quality tints and the
 position cap from `data/bot_rules.json` (it no longer downloads a backtest file
-for three chips). On nav pages `nav.js`'s `window.VivekBook` is the one shared
+for three chips). Once idle it fetches the plans behind the rows
+(`<market>_vivek_detail.json`, again after a market switch) and the other markets'
+lists; the search files are fetched when the search box gets the focus. On Data
+Saver none of this is fetched ahead. On nav pages `nav.js`'s `window.VivekBook` is the one shared
 read of the bot book + rules: app.js reads through it with
 `{fresh:true}` on its own refresh; chart.js (no nav.js) keeps its own.
+
+An ASX or NASDAQ chart on the VIVEK or Momentum route asks for its daily and
+hourly prices in `boot()` (`startStockPrices`), beside the scan file. `yahooBars`
+hands each early reply to the first reader of that address, once, and drops an
+unread one after 20 seconds. PhaseMap and Ignition links start only the hourly
+prices. Crypto waits for its scan row, which names the venue.
 
 ---
 
@@ -224,7 +235,9 @@ time out on screenshots — verify them via DOM checks, not screenshots.
   dashed line, persisted per market), and session/weekend shading (hidden-scale
   histogram under the flash bands).
 - **Journal** — calendar week review with ‹ › paging, the R-distribution
-  histogram, and per-row 📤 trade-card PNG export (canvas). (Since 2026-09-21
+  histogram, and per-row 📤 trade-card PNG export (canvas). Since 2026-12-22 the
+  week review, R distribution and Exit quality read the rules' closes only; one
+  line above them counts the hand closes. (Since 2026-09-21
   the journal is the bot book only; since 2026-10-14 its close buttons sit in
   collapsed "Emergency close" folds — the owner no longer closes by hand.)
 - **Dashboard** — per-setup position sizing in the row detail (shares the

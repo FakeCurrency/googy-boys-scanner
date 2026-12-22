@@ -201,9 +201,9 @@ jobs:
       # starts when THIS workflow completes (2026-10-05; its 08:45 UTC cron is
       # only a backstop) to pick up fresh PhaseMap/Specs alignments. It
       # matches on this file's `name:` - renaming it silently unhooks it.
-      # An after-close run is started with the Actions token, and GitHub's docs do
-      # not say whether workflow_run fires for one. If it does not, the pass inside
-      # the next scan.yml run (hourly, day and night) picks the alignments up.
+      # An after-close run is started with the Actions token, and workflow_run
+      # does NOT fire when one ends (seen live 22 Dec 2026). The pass inside the
+      # next scan.yml run (hourly, day and night) picks the alignments up.
 
       # Schema gate: every freshly published snapshot must pass the writer's own
       # validator (zones are bands, states/tiers legal, current ruleset version)

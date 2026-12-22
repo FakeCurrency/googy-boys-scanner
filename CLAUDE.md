@@ -23,7 +23,11 @@ Bybit ones, 2026-12-22: "Keep bybit keys").
 
 **Lenses in confluence** (direction-aligned 2+/3 agreements → banners, the
 ALERTS log, the deck's ⨂ Multi-lens pill and row chips — all carrying
-`PM.CONFLUENCE_UNPROVEN`, an evidence note, not a disclaimer: no edge found):
+`PM.CONFLUENCE_UNPROVEN`, an evidence note, not a disclaimer: alignment added
+nothing in the study, and no overall edge over the index has been shown in the
+forward ledger; it types no ledger figure, because the ledger moves every day, and
+system.html, about.html and alerts.html carry the same words,
+`test/refine_deck.test.js`):
 
 1. **VIVEK** (`scanner/vivek.py` + `scan.py`) — price reacting at its 200-SMA on
    Weekly / 3-Day / Daily levels (4H plans are display only). Grades
@@ -202,7 +206,7 @@ them.
 | `kill_switch.yml` | every completed `scan.yml`/`crypto_bot.yml` run (`workflow_run`, since 2026-12-21: cron-job.org's clock) + `15,45 * * * *` as the fallback | job `check`: per-market session-loss check + watchdog; job `watchdog-alarm`: one red run per CRITICAL episode, which since 2026-12-22 includes a fired kill switch (`kill_switch_<market>`), a loss-guard halt (`loss_guard_<market>`) and the GitHub key's expiry (the holiday-list and key alarms repeat every 7 days, `WATCHDOG_ALARM_REPEAT_DAYS`) |
 | `close_position.yml` | manual | `journal_type=bot` closes (batch ≤ 60); re-dispatches itself (max 3) if the mutex evicts it |
 | `resize_book.yml` | push touching `.github/resize-kick`; manual (dry by default) | one-shot open-book restatement + `bot_rules.json`, one commit |
-| `confluence.yml` | `workflow_run` after every PhaseMap run + `45 8` backstop | the confluence pass over fresh PhaseMap files (alert log + signed state). Unproven for a run the Actions token started (every after-close one): then the pass inside the next `scan.yml`, hourly day and night, picks the alignments up |
+| `confluence.yml` | `workflow_run` after the nightly PhaseMap run + `45 8` backstop | the confluence pass over fresh PhaseMap files (alert log + signed state). A run the Actions token started (every after-close one) does NOT wake it (seen 22 Dec): the pass inside the next `scan.yml`, hourly day and night, picks those alignments up |
 | `phasemap.yml` | one market after its close (started by `phasemap_due.yml`); all three at `30 8` UTC (lands hours late) | PhaseMap + schema gate, Specs with the ASX; healthy markets always land. An after-close run (`after_close`) only WARNS on thin coverage or a failed scan: the nightly is the red alarm |
 | `phasemap_due.yml` | after each morning_plays run; manual | `scripts/phasemap_due.py` names the ONE market whose newest final bar its `latest.json` lacks and starts `phasemap.yml` for it: never while a run of it is going, at most `AFTER_CLOSE_MAX_TRIES` (2) a market and session, nothing when GitHub's run list cannot be read. Commits nothing (no assert_staged, no WATCHDOG entry) |
 | `ignition.yml` · `_asx` · `_nasdaq` | crypto `14 0`, ASX `24 6`, NASDAQ `34 21` + backstops, intraday, a Sunday replay; push `.github/ignition[-asx\|-nasdaq]-kick` | IGNITION screen + chart sidecar (+ replay); structural twins |
@@ -309,7 +313,11 @@ every word comes from config or the script.
   present and identical, its open rows still present by id, the closed count
   never falling except exactly the MAX_CLOSED trim; no git = one notice) and
   checks open-row money (entry/risk/units/notional finite > 0, a long's stop
-  never below entry - risk, booked_pct = the sum of exits). A restore from a
+  never below entry - risk, booked_pct = the sum of exits; `risk_usd`, where
+  present, finite > 0) and each open row's `entry_date` (22 Dec: it reads the way
+  the time stop reads it, `_held_days`, and is not after the market's own date of
+  the book's `updated_at`). One bad open row on main fails every scan and resize,
+  and any close of another row, until the book is put right. A restore from a
   backup lists the rows it drops; `--verify --no-head` skips only that leg, is
   for restores only and never appears in a workflow (pinned). The book files
   are written through `scanner.output` (a non-finite value becomes null with
@@ -461,7 +469,9 @@ every word comes from config or the script.
 - **`data/sector_map.json` is a SIGNAL path**: `vivek_run` merges sectors into
   the rows `decide()` sees (blank fields only; scan rows → universe file →
   cache), seeded from the open book. A sector-less row is exempt from the cap,
-  so cache edits are trade changes. Crypto uses `crypto-major`/`crypto-alt`.
+  so cache edits are trade changes. Crypto uses `crypto-major`/`crypto-alt`. A
+  refresh that failed (it broke, could not write the map, or got no answer for any
+  name asked) exits 1; scan.yml prints a warning on the run page and scans on.
 - **Session gate and shut days** (owner, 2026-12-22): every fill, stop, target,
   trail and time stop sits behind `vivek_journal.market_open` (the delayed
   session window, `VIVEK_JOURNAL_SESSION` + `VIVEK_JOURNAL_FEED_DELAY_MIN`).
@@ -952,7 +962,8 @@ block unchanged).
   fills in a row with a failed lookup, CRITICAL once they cover 2 days). They count
   runs or trades, never hours, and move no trade. A probe that could not LOOK (no
   verdict on crypto_bot's copy, the site unreachable, a crashed probe, or for those
-  three a `bot_rules.json` or book with nothing to judge: `unanswered_unread`) leaves
+  three and `no_bar_<market>` a `bot_rules.json` or book with nothing to judge:
+  `unanswered_unread`) leaves
   its open findings as they were: never recovered, never raised twice.
 - **Morning plays** (`scripts/morning_plays.py`): HIGH CONVICTION longs, no
   funds, grouped by market then label, one symbol per line, every new name
@@ -1138,7 +1149,14 @@ block unchanged).
 - **The journal is the bot book only**; a failed book load says so, never a
   fake empty book. Its STALLED strip lists exactly the rows the engine stamped
   `stale_pinged` (no stall logic of its own); it is a one-line fold, shut by
-  default, under the open positions (UI100).
+  default, under the open positions (UI100). It draws once on open, when the book,
+  prices, FX rate and rules have all settled (asked for together). A tap on a cycle
+  redraws only the record, its note, the curve and the closed list
+  (`renderSide(side, viewOnly)`): a block that starts reading the chosen cycle must
+  move into that group (`test/journal_checkpoints.test.js`).
+- **An ASX or NASDAQ chart asks for its prices beside the scan file**
+  (`startStockPrices`, 22 Dec; FRONTEND.md): an early reply is used once, by the
+  first reader of that address.
 - **A fetch result is applied only to the market it was started for** (TOP100
   #78/#79 and REFINE200 race guards on the deck, Specs, Momentum, PhaseMap): a
   poll that lands after a market switch is dropped; a cached payload is painted
@@ -1267,7 +1285,15 @@ only — no trade rule, grade, gate or book row moved.
   countdown, BACK pill or rotating quote; MOMENTUM is a plain nav pill.
 - **Deck:** with nothing saved it opens on **Longs** (`gbs:prefs.dir`; a saved
   choice, a view or `?dirf=` wins; "all" = both) and the A+/A/WATCH tab counts
-  follow the side, so tab, section bar and list agree. No A+/A/★ pills on the
+  follow the side, so tab, section bar and list agree. The number on a filter
+  button and on the Multi-lens pill is the rows it leaves across the three tabs
+  with the other buttons as they stand (an entry type counts its own rows: two
+  pressed show both); the list and the numbers share `filterRows` (22 Dec;
+  `test/deck_truth.test.js`). The grade tabs and At level leave funds out of their
+  number (owner, 2026-08-13). With no scan loaded for the market every number and
+  the Pipeline fold is a dash; with Multi-lens on and the lens files still coming
+  the numbers are "…", never 0. "Scanned" is the file's `scanned` (names with
+  prices); `universe_size` is called listed. No A+/A/★ pills on the
   status card (the toolbar has the counts), no SMA legend, no deck stalled strip
   (the count is in the book line). Phone rows: grade edge, at most two WHOLE
   chips (never an ellipsis), ~84px.
@@ -1366,8 +1392,9 @@ next-cycle candidates H1–H4). No trade rule, grade, gate or book row moved.
   `skips` (`vivek_run.LAST_SKIPS`, why each row the deck tags "Bot cell" was
   not taken at the last in-session run, merged over the last published
   record) and
-  `evidence_by_market` (replay under the bot's own entry rule · live rules
-  closes · A+ longs vs the index). `scanner/time_stop.py` `time_stop_due` is
+  `evidence_by_market` (replay under the bot's entry rule as it stands now · live
+  rules closes of every cycle and setup, dropped ones included · A+ longs vs the
+  index). `scanner/time_stop.py` `time_stop_due` is
   the ONE definition of the time-stop day that repo code imports (stdlib-only:
   the digest and the decision pack import the file; `vivek_journal` re-exports
   it; journal.js `timeStopOf` is the browser's; the check-in script, which
@@ -1428,7 +1455,10 @@ or book row moved in these phases. Phases 4, 5, 7, 8 and 9 have not started.
   view (`viewRecord`, built on `prIsRules` / `prR` / `pyRound`); "With open
   rows" = rules closes at realised R plus every open row at `realized_r +
   unreal_r`; hand closes (R and $) and the whole book's account value print
-  on lines under the tiles. One case table, `tests/fixtures/record_cases.json`,
+  on lines under the tiles. The Performance fold's week review, R distribution
+  and Exit quality read the rules' closes of EVERY cycle through the same
+  `viewRecord` (`foldCloses`); one line at its top (`renderFoldHand`) counts the
+  hand closes they leave out (NEXT100 #55). One case table, `tests/fixtures/record_cases.json`,
   holds `viewRecord` to the decision pack's own helpers
   (`tests/test_journal_record_mirror.py`, `test/journal_checkpoints.test.js`):
   changing either side means editing both. The header sub-line carries the

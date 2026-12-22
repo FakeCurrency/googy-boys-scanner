@@ -22,7 +22,8 @@ Paper only: no order is ever placed with real capital.
 | **Specs** | 3× volume-spike base breakouts under $0.50 | A+ / A / B | After the ASX close, discovery-only |
 
 Multi-lens agreement raises a **confluence** banner, a chip on the deck and a line
-on the ALERTS page (labelled unproven: the evidence so far shows no edge). Specs
+on the ALERTS page (labelled unproven: it added nothing in the study, and no
+overall edge over the index has been shown). Specs
 is discovery-only by its own backtest — it is not traded. Two more lenses are
 report-only and outside every signal path: **MOMENTUM** (EMA + RSI-divergence
 screen after each close) and **IGNITION** (coil → breakout, crypto / ASX /

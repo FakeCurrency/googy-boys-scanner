@@ -103,4 +103,6 @@ ladder until refresh — the `?v=` bump forces the new code anyway).
 
 Estimated effect: deck first-paint file 2.08 MB → ~0.55 MB on disk (~73%
 cut) for ASX, proportional for NASDAQ/crypto; the ~1.5 MB of detail is paid
-only by the first row a person actually opens.
+only by the first row a person actually opens. (Since 22 Dec 2026 it is fetched
+once the page is idle, so that row does not wait; first paint is unchanged, and
+Data Saver still waits for the row.)
