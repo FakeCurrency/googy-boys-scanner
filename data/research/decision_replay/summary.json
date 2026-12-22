@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": "2026-11-03T22:04:24Z",
+ "generated_at": "2026-12-22T08:34:00Z",
  "run": {
-  "id": "41722996948",
-  "sha": "c736b6ff94cedab0d5439e18832bd10d82d78dd9",
+  "id": "51006490474",
+  "sha": "2ffb14a336c5d6a264315184e3e10f3a1f1eb00a",
   "ref": "main",
   "mode": "decision_replay",
-  "cycle_tag": "hc4-2",
+  "cycle_tag": "hc4-3",
   "period": "5y",
   "limit": 300,
   "markets": [
@@ -14,11 +14,21 @@
    "nasdaq",
    "crypto"
   ],
-  "replay_generated_at": "2026-11-03T22:04:21Z",
+  "replay_generated_at": "2026-12-22T08:33:57Z",
   "runtime_minutes": {
-   "total": 29.46,
-   "phase1": 16.8,
-   "books": 12.66
+   "total": 28.99,
+   "phase1": 16.42,
+   "books": 12.57
+  },
+  "slot_scale": {
+   "mode": "universe",
+   "share": 0.2457,
+   "max_open_total": 15,
+   "max_per_sector": 1,
+   "live": {
+    "max_open_total": 60,
+    "max_per_sector": 6
+   }
   },
   "rules": {
    "max_hold_days": 28,
@@ -35,9 +45,6 @@
     "1W": [
      "reclaim",
      "break"
-    ],
-    "3D": [
-     "reclaim"
     ],
     "1D": [
      "break"
@@ -90,316 +97,176 @@
   "coverage": {
    "asx": {
     "symbols": 300,
-    "universe": 1714,
-    "priced": 295,
-    "replayed": 290,
-    "signals": 13879
+    "universe": 1707,
+    "priced": 297,
+    "replayed": 289,
+    "signals": 14790
    },
    "nasdaq": {
     "symbols": 300,
-    "universe": 1372,
+    "universe": 1349,
     "priced": 300,
-    "replayed": 283,
-    "signals": 37171
+    "replayed": 284,
+    "signals": 36219
    },
    "crypto": {
     "symbols": 200,
     "universe": 200,
-    "priced": 167,
-    "replayed": 154,
-    "signals": 9622
+    "priced": 168,
+    "replayed": 151,
+    "signals": 9827
    }
   }
  },
  "trades": [
   {
-   "m": "nasdaq",
-   "s": "WAFD",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2022-12-20",
-   "exit": "2023-01-18",
-   "r": 0.1504,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "AD8",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2022-12-20",
-   "exit": "2023-01-18",
-   "r": 0.2321,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "AIZ",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2022-12-21",
-   "exit": "2023-01-19",
-   "r": -0.0351,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FISV",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2022-12-22",
-   "exit": "2023-01-20",
-   "r": 0.2359,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NSIT",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2022-12-22",
-   "exit": "2023-01-20",
-   "r": 0.7055,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CHEF",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2022-12-22",
-   "exit": "2023-01-20",
-   "r": 0.5912,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "UFCS",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2022-12-22",
-   "exit": "2023-01-20",
-   "r": 0.3316,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "TTEK",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2022-12-22",
-   "exit": "2023-01-05",
-   "r": -1.5168,
-   "reason": "stop"
-  },
-  {
-   "m": "asx",
-   "s": "BAP",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2022-12-23",
-   "exit": "2023-01-23",
-   "r": -0.4161,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "ING",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-01-05",
-   "exit": "2023-02-03",
-   "r": 0.0084,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "RRR",
-   "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2023-01-06",
-   "exit": "2023-02-06",
-   "r": 0.3863,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CCOI",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-01-09",
-   "exit": "2023-02-07",
-   "r": 0.5201,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CAKE",
-   "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2023-01-09",
-   "exit": "2023-02-07",
-   "r": 0.4158,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "BJRI",
-   "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2023-01-10",
-   "exit": "2023-02-08",
-   "r": 0.8621,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "GQG",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-01-12",
-   "exit": "2023-02-10",
-   "r": -0.138,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "AIZ",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-01-20",
-   "exit": "2023-02-20",
-   "r": 0.0356,
-   "reason": "time"
-  },
-  {
    "m": "crypto",
-   "s": "XMR",
-   "cell": "3D reclaim",
+   "s": "ENS",
+   "cell": "1D break",
    "grade": "A+",
-   "entry": "2023-01-22",
-   "exit": "2023-02-20",
-   "r": -0.2691,
+   "entry": "2023-01-31",
+   "exit": "2023-03-01",
+   "r": -0.0367,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "FSV",
+   "s": "IRWD",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2023-01-24",
-   "exit": "2023-02-22",
-   "r": -0.0972,
+   "entry": "2023-02-08",
+   "exit": "2023-03-09",
+   "r": -0.6565,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "NXPI",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-01-27",
-   "exit": "2023-02-27",
-   "r": 0.0018,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NWBI",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2023-01-30",
-   "exit": "2023-02-28",
-   "r": 0.0902,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NBTB",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-02-01",
-   "exit": "2023-03-02",
-   "r": 0.2112,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "ING",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-02-06",
-   "exit": "2023-03-07",
-   "r": 0.7045,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FROG",
+   "s": "CENTA",
    "cell": "1D break",
    "grade": "A+",
    "entry": "2023-02-08",
    "exit": "2023-03-09",
-   "r": -1.3058,
+   "r": -0.6269,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "FOXA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-02-10",
+   "exit": "2023-03-13",
+   "r": -0.3841,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "MTS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-02-15",
+   "exit": "2023-03-16",
+   "r": -0.798,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "SHOO",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-02-15",
+   "exit": "2023-03-16",
+   "r": 0.0346,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "EXC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-02-16",
+   "exit": "2023-03-17",
+   "r": 0.0404,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "NWL",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2023-02-16",
+   "exit": "2023-03-17",
+   "r": -0.0318,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "ORA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-02-17",
+   "exit": "2023-03-20",
+   "r": 0.0399,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "IPH",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-02-20",
+   "exit": "2023-03-16",
+   "r": -1.2963,
+   "reason": "stop"
+  },
+  {
+   "m": "nasdaq",
+   "s": "WDAY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-02-28",
+   "exit": "2023-03-29",
+   "r": 0.4233,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CLBK",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-03-06",
+   "exit": "2023-03-13",
+   "r": -1.6343,
    "reason": "stop"
   },
   {
    "m": "asx",
-   "s": "AD8",
+   "s": "STO",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2023-02-14",
-   "exit": "2023-03-15",
-   "r": 0.3734,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ECPG",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-02-14",
-   "exit": "2023-03-15",
-   "r": -0.7611,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "UFCS",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-02-21",
-   "exit": "2023-03-22",
-   "r": -0.4258,
+   "entry": "2023-03-06",
+   "exit": "2023-04-04",
+   "r": -0.0461,
    "reason": "time"
   },
   {
    "m": "asx",
-   "s": "AIZ",
+   "s": "CUV",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2023-02-21",
-   "exit": "2023-03-22",
-   "r": -0.274,
+   "entry": "2023-03-08",
+   "exit": "2023-04-06",
+   "r": -0.159,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "NXPI",
+   "s": "QURE",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2023-03-01",
-   "exit": "2023-03-30",
-   "r": 0.0791,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IDXX",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-03-14",
-   "exit": "2023-04-12",
-   "r": 0.0135,
+   "entry": "2023-03-15",
+   "exit": "2023-04-13",
+   "r": 0.0157,
    "reason": "time"
   },
   {
@@ -407,79 +274,159 @@
    "s": "MEDP",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2023-03-15",
-   "exit": "2023-04-13",
-   "r": 0.6731,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CAKE",
-   "cell": "3D reclaim",
-   "grade": "A+",
    "entry": "2023-03-16",
    "exit": "2023-04-14",
-   "r": -0.5313,
+   "r": 0.558,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "BJRI",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-03-16",
-   "exit": "2023-04-14",
-   "r": -0.3492,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "NUF",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-03-16",
-   "exit": "2023-05-15",
-   "r": 0.6338,
-   "reason": "trail"
-  },
-  {
-   "m": "asx",
-   "s": "MAY",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-03-16",
-   "exit": "2023-03-23",
-   "r": -1.5004,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "TCBK",
+   "s": "SHOO",
    "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2023-03-17",
    "exit": "2023-04-17",
-   "r": -0.7721,
+   "r": 0.107,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "NTES",
-   "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2023-03-24",
-   "exit": "2023-04-24",
-   "r": 0.0545,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "VRSK",
+   "s": "UBSI",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2023-03-30",
-   "exit": "2023-04-28",
-   "r": 0.0944,
+   "entry": "2023-03-17",
+   "exit": "2023-04-17",
+   "r": -0.2751,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "PSMT",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-03-17",
+   "exit": "2023-04-17",
+   "r": 0.6168,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "EXC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-03-20",
+   "exit": "2023-04-18",
+   "r": 0.1348,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "ORA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-03-21",
+   "exit": "2023-04-19",
+   "r": 0.2649,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CHRD",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2023-03-21",
+   "exit": "2023-04-19",
+   "r": 0.6175,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "NWPX",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-03-22",
+   "exit": "2023-04-20",
+   "r": -0.6102,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "NWH",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2023-03-28",
+   "exit": "2023-04-26",
+   "r": 0.5095,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "NWL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-03-31",
+   "exit": "2023-05-01",
+   "r": 0.0045,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "STO",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-04-05",
+   "exit": "2023-05-04",
+   "r": -0.0607,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "APA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-04-11",
+   "exit": "2023-05-10",
+   "r": -0.0676,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "NXST",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-04-11",
+   "exit": "2023-05-10",
+   "r": -0.5396,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "QURE",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2023-04-18",
+   "exit": "2023-05-17",
+   "r": 0.084,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "JBHT",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-04-21",
+   "exit": "2023-05-22",
+   "r": -0.4278,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "MAQ",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-04-24",
+   "exit": "2023-05-23",
+   "r": -0.2993,
    "reason": "time"
   },
   {
@@ -487,639 +434,49 @@
    "s": "AIZ",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2023-03-30",
-   "exit": "2023-04-28",
-   "r": -0.5125,
+   "entry": "2023-04-27",
+   "exit": "2023-05-26",
+   "r": -0.0213,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "DRVN",
+   "s": "ITRI",
    "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-03-31",
-   "exit": "2023-05-01",
-   "r": 0.1721,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "SEK",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-04-06",
-   "exit": "2023-05-05",
-   "r": -0.2226,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CMCSA",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-04-28",
-   "exit": "2023-05-30",
-   "r": -0.1187,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "AEIS",
-   "cell": "3D reclaim",
    "grade": "A+",
    "entry": "2023-05-01",
-   "exit": "2023-10-19",
-   "r": 1.8921,
-   "reason": "target"
-  },
-  {
-   "m": "nasdaq",
-   "s": "DRVN",
-   "cell": "1D break",
-   "grade": "A+",
-   "entry": "2023-05-02",
-   "exit": "2023-05-04",
-   "r": -1.3299,
-   "reason": "stop"
+   "exit": "2023-09-27",
+   "r": 1.8836,
+   "reason": "trail"
   },
   {
    "m": "asx",
-   "s": "CUV",
+   "s": "STO",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2023-05-03",
-   "exit": "2023-06-01",
-   "r": -0.6552,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "PFP",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-05-03",
-   "exit": "2023-06-01",
-   "r": -0.0136,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "AZJ",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-05-10",
-   "exit": "2023-06-08",
-   "r": 0.1253,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IOSP",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-05-18",
-   "exit": "2023-06-16",
-   "r": 0.3773,
+   "entry": "2023-05-08",
+   "exit": "2023-06-06",
+   "r": 0.0946,
    "reason": "time"
   },
   {
    "m": "asx",
    "s": "ING",
-   "cell": "1D break",
-   "grade": "A",
-   "entry": "2023-05-18",
-   "exit": "2023-06-07",
-   "r": -1.0143,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CAKE",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-05-19",
-   "exit": "2023-06-20",
-   "r": -0.1712,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CASK",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-06-02",
-   "exit": "2023-07-03",
-   "r": 0.6658,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "PFP",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-06-02",
-   "exit": "2023-07-03",
-   "r": -0.6971,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CVCO",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-06-02",
-   "exit": "2023-08-24",
-   "r": 0.1697,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CMCSA",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-06-08",
-   "exit": "2023-07-07",
-   "r": 0.1872,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "SGM",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-06-09",
-   "exit": "2023-07-10",
-   "r": -0.0688,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "AMLX",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-06-09",
-   "exit": "2023-07-10",
-   "r": -0.6786,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CHEF",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-06-23",
-   "exit": "2023-07-24",
-   "r": 0.7402,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IOSP",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-06-27",
-   "exit": "2023-07-26",
-   "r": 0.7863,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "SLM",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-07-11",
-   "exit": "2023-08-09",
-   "r": -0.2549,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "WES",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-07-14",
-   "exit": "2023-08-14",
-   "r": 0.4647,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "NUF",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-07-18",
-   "exit": "2023-08-16",
-   "r": -0.3956,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "PDN",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-07-21",
-   "exit": "2023-08-21",
-   "r": 0.3041,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "LNT",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-07-24",
-   "exit": "2023-08-22",
-   "r": -0.6313,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "SEK",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-07-28",
-   "exit": "2023-08-28",
-   "r": -0.3145,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NBTB",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-07-28",
-   "exit": "2023-08-28",
-   "r": -0.3462,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "GRAB",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2023-07-31",
-   "exit": "2023-08-29",
-   "r": -0.0275,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ONC",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-08-04",
-   "exit": "2023-09-05",
-   "r": -0.0386,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FA",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-08-11",
-   "exit": "2023-09-11",
-   "r": -0.1376,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "BAP",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-08-16",
-   "exit": "2023-08-17",
-   "r": 0.0754,
-   "reason": "trail"
-  },
-  {
-   "m": "asx",
-   "s": "BAP",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-08-18",
-   "exit": "2023-09-18",
-   "r": 0.5695,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "KLIC",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-08-22",
-   "exit": "2023-09-20",
-   "r": -0.6009,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "KMB",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-08-24",
-   "exit": "2023-09-22",
-   "r": -0.5742,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "HOOD",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-08-24",
-   "exit": "2023-09-22",
-   "r": -0.6372,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "HALO",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-08-28",
-   "exit": "2023-09-07",
-   "r": -1.2163,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ENVX",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-08-29",
-   "exit": "2023-09-27",
-   "r": -0.6058,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "MRVL",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-08-29",
-   "exit": "2023-09-27",
-   "r": -0.2937,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FA",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-09-13",
-   "exit": "2023-10-12",
-   "r": 0.4152,
-   "reason": "time"
-  },
-  {
-   "m": "crypto",
-   "s": "XRP",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-09-15",
-   "exit": "2023-10-14",
-   "r": -0.0345,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CASK",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-09-26",
-   "exit": "2023-10-06",
-   "r": 0.4175,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ALGM",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-09-26",
-   "exit": "2023-10-25",
-   "r": -1.1502,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "EXE",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-10-06",
-   "exit": "2023-10-26",
-   "r": 0.1331,
-   "reason": "trail"
-  },
-  {
-   "m": "asx",
-   "s": "A4N",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2023-10-06",
-   "exit": "2023-11-06",
-   "r": 1.6009,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CVCO",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-10-10",
-   "exit": "2023-11-08",
-   "r": -0.2955,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "SRG",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-10-10",
-   "exit": "2023-11-08",
-   "r": 0.2717,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "MRVL",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-10-11",
-   "exit": "2023-10-26",
-   "r": -1.0149,
-   "reason": "stop"
-  },
-  {
-   "m": "asx",
-   "s": "SEK",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-10-13",
-   "exit": "2023-10-30",
-   "r": -1.0325,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PERI",
    "cell": "1W reclaim",
    "grade": "A",
-   "entry": "2023-10-17",
-   "exit": "2023-11-15",
-   "r": 0.3852,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IOSP",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-10-18",
-   "exit": "2024-08-07",
-   "r": 2.4383,
-   "reason": "target"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CASK",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-10-20",
-   "exit": "2023-11-20",
-   "r": -0.7317,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "MMSI",
-   "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2023-10-30",
-   "exit": "2023-11-28",
-   "r": 0.1246,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FSV",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-10-31",
-   "exit": "2024-05-29",
-   "r": 0.248,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "STEP",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-10-31",
-   "exit": "2023-11-24",
-   "r": -1.1095,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "TTEK",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-11-01",
-   "exit": "2025-01-30",
-   "r": 2.6728,
-   "reason": "target"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FA",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-11-01",
-   "exit": "2025-03-05",
-   "r": 1.4485,
-   "reason": "target"
-  },
-  {
-   "m": "nasdaq",
-   "s": "UPBD",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-11-03",
-   "exit": "2023-12-04",
-   "r": 0.5642,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "GRAB",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2023-11-09",
-   "exit": "2023-12-08",
-   "r": -0.4201,
+   "entry": "2023-05-08",
+   "exit": "2023-06-06",
+   "r": -0.3227,
    "reason": "time"
   },
   {
    "m": "asx",
-   "s": "AX1",
+   "s": "APA",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2023-11-29",
-   "exit": "2023-12-28",
-   "r": 1.1416,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ASND",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-12-01",
-   "exit": "2024-05-14",
-   "r": 1.1947,
-   "reason": "trail"
-  },
-  {
-   "m": "asx",
-   "s": "SEK",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-12-05",
-   "exit": "2024-01-03",
-   "r": 0.3455,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NWBI",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-12-11",
-   "exit": "2024-01-09",
-   "r": 0.305,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "POWI",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-12-13",
-   "exit": "2024-01-11",
-   "r": -0.1984,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "SRAD",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-12-21",
-   "exit": "2024-01-19",
-   "r": 0.1515,
+   "entry": "2023-05-11",
+   "exit": "2023-06-09",
+   "r": -0.2532,
    "reason": "time"
   },
   {
@@ -1127,9 +484,639 @@
    "s": "NTES",
    "cell": "1W reclaim",
    "grade": "A+",
+   "entry": "2023-05-17",
+   "exit": "2023-06-15",
+   "r": 0.5678,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "IONS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-05-22",
+   "exit": "2023-06-20",
+   "r": 0.2017,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "NUF",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-05-31",
+   "exit": "2023-06-29",
+   "r": -0.6108,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "FWRD",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-06-05",
+   "exit": "2023-07-05",
+   "r": 0.2321,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "BKR",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2023-06-05",
+   "exit": "2023-07-05",
+   "r": 0.2438,
+   "reason": "time"
+  },
+  {
+   "m": "crypto",
+   "s": "XRP",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2023-06-06",
+   "exit": "2023-06-14",
+   "r": -0.243,
+   "reason": "trail"
+  },
+  {
+   "m": "nasdaq",
+   "s": "ENVX",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2023-06-08",
+   "exit": "2023-07-28",
+   "r": 2.1253,
+   "reason": "trail"
+  },
+  {
+   "m": "asx",
+   "s": "MAQ",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-06-13",
+   "exit": "2023-07-12",
+   "r": 0.0726,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "NWL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-06-15",
+   "exit": "2023-07-14",
+   "r": 0.1836,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "PTLO",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-06-15",
+   "exit": "2023-07-14",
+   "r": 0.3731,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CWY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-06-16",
+   "exit": "2023-07-17",
+   "r": -0.0903,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CSL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-06-20",
+   "exit": "2023-07-10",
+   "r": -1.0298,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "KAR",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-06-21",
+   "exit": "2023-07-20",
+   "r": 0.3034,
+   "reason": "time"
+  },
+  {
+   "m": "crypto",
+   "s": "BTC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-06-21",
+   "exit": "2023-07-20",
+   "r": 0.2359,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "HSIC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-06-22",
+   "exit": "2023-07-21",
+   "r": 0.0114,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "FOXA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-06-28",
+   "exit": "2023-07-27",
+   "r": -0.2263,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "EXC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-07-12",
+   "exit": "2023-08-10",
+   "r": -0.3357,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "APA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-07-28",
+   "exit": "2023-08-22",
+   "r": -1.0698,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "IPH",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-07-28",
+   "exit": "2023-08-28",
+   "r": -0.376,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "VNOM",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-08-03",
+   "exit": "2023-09-01",
+   "r": 0.0584,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "IRWD",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-08-08",
+   "exit": "2023-08-22",
+   "r": -1.0465,
+   "reason": "stop"
+  },
+  {
+   "m": "nasdaq",
+   "s": "FOXA",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2023-08-09",
+   "exit": "2023-09-07",
+   "r": -0.6724,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CUV",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-08-14",
+   "exit": "2023-09-12",
+   "r": -0.6136,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CGF",
+   "cell": "1W break",
+   "grade": "A+",
+   "entry": "2023-08-17",
+   "exit": "2023-09-15",
+   "r": 0.0271,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "HAS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-08-28",
+   "exit": "2023-09-26",
+   "r": -0.3051,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "LKQ",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-08-30",
+   "exit": "2023-09-26",
+   "r": -1.0791,
+   "reason": "stop"
+  },
+  {
+   "m": "nasdaq",
+   "s": "HTLD",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-08-30",
+   "exit": "2023-09-19",
+   "r": 0.0873,
+   "reason": "trail"
+  },
+  {
+   "m": "nasdaq",
+   "s": "GLPI",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-08-31",
+   "exit": "2023-09-29",
+   "r": -0.3562,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CRWD",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2023-09-01",
+   "exit": "2023-10-02",
+   "r": 0.1674,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CGF",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-09-18",
+   "exit": "2023-10-17",
+   "r": -0.213,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "EXC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-09-18",
+   "exit": "2023-10-02",
+   "r": -1.2827,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "MAQ",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-09-26",
+   "exit": "2023-10-25",
+   "r": -0.2111,
+   "reason": "time"
+  },
+  {
+   "m": "crypto",
+   "s": "BTC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-10-02",
+   "exit": "2023-10-31",
+   "r": 1.2782,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "SBUX",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-10-09",
+   "exit": "2024-01-11",
+   "r": 0.3678,
+   "reason": "trail"
+  },
+  {
+   "m": "nasdaq",
+   "s": "GLPI",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-10-10",
+   "exit": "2023-11-08",
+   "r": -0.3129,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "NDSN",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-10-10",
+   "exit": "2023-11-08",
+   "r": -0.2668,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "VNOM",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-10-10",
+   "exit": "2023-11-08",
+   "r": 0.1492,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "HVN",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-10-11",
+   "exit": "2023-11-09",
+   "r": -0.3251,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "PFBC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-10-12",
+   "exit": "2023-11-10",
+   "r": -0.4564,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "SRG",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2023-10-13",
+   "exit": "2023-11-13",
+   "r": -0.009,
+   "reason": "time"
+  },
+  {
+   "m": "crypto",
+   "s": "XMR",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-10-24",
+   "exit": "2023-11-22",
+   "r": 0.0549,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "TBLA",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2023-10-31",
+   "exit": "2023-11-29",
+   "r": 0.085,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CENTA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-11-01",
+   "exit": "2023-11-21",
+   "r": -1.4064,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "AVH",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-11-02",
+   "exit": "2023-12-01",
+   "r": 0.2294,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "MAQ",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-11-03",
+   "exit": "2023-12-04",
+   "r": 0.8012,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "NWL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-11-06",
+   "exit": "2023-12-05",
+   "r": 0.3397,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "ADSK",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-11-09",
+   "exit": "2023-12-08",
+   "r": 0.5606,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "NDSN",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-11-13",
+   "exit": "2023-12-12",
+   "r": 0.5446,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "PFBC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-11-15",
+   "exit": null,
+   "r": 2.9525,
+   "reason": "open"
+  },
+  {
+   "m": "asx",
+   "s": "ALQ",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2023-11-16",
+   "exit": "2023-12-15",
+   "r": 0.348,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "KAR",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-11-21",
+   "exit": "2023-12-20",
+   "r": -0.1966,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "DVP",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-11-22",
+   "exit": "2023-12-21",
+   "r": -0.2057,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "GLPI",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-11-30",
+   "exit": "2024-02-02",
+   "r": 0.1785,
+   "reason": "trail"
+  },
+  {
+   "m": "asx",
+   "s": "HVN",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-12-01",
+   "exit": "2024-01-02",
+   "r": 0.4902,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "BMRN",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-12-01",
+   "exit": "2024-01-02",
+   "r": 0.3336,
+   "reason": "time"
+  },
+  {
+   "m": "crypto",
+   "s": "WBT",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-12-05",
+   "exit": "2024-01-03",
+   "r": 0.5342,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CENTA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-12-08",
+   "exit": "2024-01-08",
+   "r": 0.3502,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "EXLS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-12-14",
+   "exit": "2024-01-12",
+   "r": -0.0231,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "SWBI",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-12-14",
+   "exit": "2024-01-12",
+   "r": 0.4062,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "EXC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-12-14",
+   "exit": "2024-01-12",
+   "r": -0.6789,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CSL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-12-15",
+   "exit": "2024-01-15",
+   "r": 0.1882,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CWY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-12-22",
+   "exit": "2024-01-22",
+   "r": -0.2866,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "NTES",
+   "cell": "1W reclaim",
+   "grade": "A",
    "entry": "2023-12-27",
    "exit": "2024-01-25",
-   "r": 0.9899,
+   "r": 0.99,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CGF",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-12-29",
+   "exit": "2024-01-29",
+   "r": -0.0164,
    "reason": "time"
   },
   {
@@ -1144,122 +1131,202 @@
   },
   {
    "m": "nasdaq",
-   "s": "EXE",
+   "s": "EXLS",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-01-08",
-   "exit": "2024-02-06",
-   "r": -0.1858,
+   "entry": "2024-01-16",
+   "exit": "2024-02-14",
+   "r": -0.0487,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "LUNG",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-01-10",
-   "exit": "2024-02-08",
-   "r": 0.5079,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "DNUT",
+   "s": "SBUX",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-01-19",
-   "exit": "2024-02-20",
-   "r": -0.2197,
+   "entry": "2024-01-17",
+   "exit": "2024-02-15",
+   "r": 0.3743,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "CAKE",
-   "cell": "3D reclaim",
+   "s": "MATW",
+   "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-01-19",
-   "exit": "2024-02-20",
-   "r": 0.672,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NWBI",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-01-22",
-   "exit": "2024-02-01",
-   "r": 0.0376,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "BOKF",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-01-26",
-   "exit": "2024-02-26",
-   "r": -0.2479,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "LITE",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-02-07",
-   "exit": "2024-02-08",
-   "r": -1.0734,
+   "entry": "2024-01-23",
+   "exit": "2024-02-02",
+   "r": -1.0118,
    "reason": "stop"
   },
   {
-   "m": "nasdaq",
-   "s": "NWBI",
-   "cell": "3D reclaim",
+   "m": "crypto",
+   "s": "XMR",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2024-01-30",
+   "exit": "2024-02-06",
+   "r": -1.7512,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "ASX",
+   "cell": "1D break",
    "grade": "A+",
-   "entry": "2024-02-09",
-   "exit": "2024-03-11",
-   "r": -0.3793,
+   "entry": "2024-02-01",
+   "exit": "2024-02-19",
+   "r": -0.2174,
+   "reason": "trail"
+  },
+  {
+   "m": "asx",
+   "s": "CWY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-02-05",
+   "exit": "2024-03-05",
+   "r": -0.2122,
    "reason": "time"
   },
   {
    "m": "asx",
-   "s": "AGL",
+   "s": "SGM",
    "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2024-02-09",
-   "exit": "2024-03-11",
-   "r": 0.1855,
+   "grade": "A+",
+   "entry": "2024-02-05",
+   "exit": "2024-03-05",
+   "r": -0.8757,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "EXE",
+   "s": "JOYY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-02-07",
+   "exit": "2024-03-07",
+   "r": -0.2065,
+   "reason": "time"
+  },
+  {
+   "m": "crypto",
+   "s": "XRP",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-02-10",
+   "exit": "2024-03-10",
+   "r": 0.6836,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "MTS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-02-12",
+   "exit": "2024-03-12",
+   "r": 0.4291,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "NXST",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-02-13",
+   "exit": "2024-03-13",
+   "r": 0.182,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CSL",
+   "cell": "1W break",
+   "grade": "A+",
+   "entry": "2024-02-19",
+   "exit": "2024-03-19",
+   "r": -0.0556,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "ECPG",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-02-21",
+   "exit": "2024-03-21",
+   "r": -0.4413,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "GLPI",
    "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2024-02-22",
    "exit": "2024-03-22",
-   "r": 0.3149,
+   "r": 0.1296,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "ON",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-02-27",
-   "exit": "2024-03-27",
-   "r": -0.2173,
-   "reason": "time"
+   "s": "HSIC",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2024-02-23",
+   "exit": "2024-02-27",
+   "r": -0.0555,
+   "reason": "trail"
   },
   {
    "m": "nasdaq",
-   "s": "BOKF",
+   "s": "LKQ",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-03-06",
-   "exit": "2024-04-04",
-   "r": 0.0718,
+   "entry": "2024-02-23",
+   "exit": "2024-03-25",
+   "r": 0.0342,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "AAL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-02-23",
+   "exit": "2024-03-25",
+   "r": -0.0714,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "BKR",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-02-26",
+   "exit": "2024-03-26",
+   "r": 0.9356,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "HSIC",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2024-02-28",
+   "exit": "2024-03-28",
+   "r": -0.3492,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "TEAM",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-02-28",
+   "exit": "2024-03-28",
+   "r": -0.3021,
    "reason": "time"
   },
   {
@@ -1274,133 +1341,233 @@
   },
   {
    "m": "asx",
+   "s": "ASX",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-03-11",
+   "exit": "2024-04-09",
+   "r": -0.4152,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "SBUX",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-03-13",
+   "exit": "2024-04-08",
+   "r": -1.0287,
+   "reason": "stop"
+  },
+  {
+   "m": "nasdaq",
+   "s": "JOYY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-03-14",
+   "exit": "2024-04-12",
+   "r": 0.0393,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "NXST",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2024-03-14",
+   "exit": "2024-04-12",
+   "r": -0.3408,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
    "s": "NUF",
    "cell": "1W break",
    "grade": "A+",
    "entry": "2024-03-18",
    "exit": "2024-04-16",
-   "r": -0.7194,
+   "r": -0.7195,
    "reason": "time"
   },
   {
    "m": "asx",
-   "s": "BAP",
-   "cell": "3D reclaim",
+   "s": "CWY",
+   "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2024-03-22",
    "exit": "2024-04-22",
-   "r": -0.3812,
+   "r": -0.0776,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "NBTB",
+   "s": "AAL",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-03-28",
-   "exit": "2024-04-26",
-   "r": -0.0975,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "AGL",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-04-05",
-   "exit": "2024-05-06",
-   "r": 1.2919,
+   "entry": "2024-03-26",
+   "exit": "2024-04-24",
+   "r": -0.3359,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "HWC",
+   "s": "PLXS",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-04-09",
-   "exit": "2024-05-08",
-   "r": 0.4626,
+   "entry": "2024-04-01",
+   "exit": "2024-04-30",
+   "r": 0.6844,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "KMB",
-   "cell": "3D reclaim",
+   "s": "AZTA",
+   "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-04-16",
-   "exit": "2024-05-28",
-   "r": 1.1249,
-   "reason": "trail"
+   "entry": "2024-04-01",
+   "exit": "2024-04-15",
+   "r": -1.061,
+   "reason": "stop"
   },
   {
    "m": "nasdaq",
-   "s": "CMCSA",
+   "s": "NXST",
    "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2024-04-22",
-   "exit": "2024-04-26",
-   "r": -1.1911,
-   "reason": "stop"
+   "exit": "2024-05-21",
+   "r": 0.1018,
+   "reason": "trail"
   },
   {
-   "m": "nasdaq",
-   "s": "CHEF",
+   "m": "asx",
+   "s": "CSL",
    "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2024-04-23",
-   "exit": "2024-07-09",
-   "r": 2.0043,
-   "reason": "trail"
+   "exit": "2024-05-22",
+   "r": 0.0244,
+   "reason": "time"
   },
   {
-   "m": "asx",
-   "s": "APE",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-04-30",
-   "exit": "2024-05-22",
-   "r": -3.1387,
+   "m": "nasdaq",
+   "s": "IONS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-04-23",
+   "exit": "2024-05-16",
+   "r": -1.2451,
    "reason": "stop"
   },
   {
    "m": "nasdaq",
-   "s": "HALO",
+   "s": "DORM",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-04-24",
+   "exit": "2024-05-23",
+   "r": 0.0513,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "JOYY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-04-24",
+   "exit": "2024-05-23",
+   "r": -0.143,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "OKTA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-04-24",
+   "exit": "2024-05-23",
+   "r": 0.1491,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CPB",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-04-25",
+   "exit": "2024-05-24",
+   "r": -0.0593,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CWY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-04-26",
+   "exit": "2024-05-27",
+   "r": 0.5234,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "IMD",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-05-07",
+   "exit": "2024-06-05",
+   "r": 0.4935,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "FFIV",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-05-07",
+   "exit": "2024-06-05",
+   "r": -0.1391,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CGF",
    "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2024-05-08",
-   "exit": "2024-11-15",
-   "r": 1.2662,
-   "reason": "trail"
+   "exit": "2024-06-06",
+   "r": 0.2882,
+   "reason": "time"
   },
   {
    "m": "asx",
-   "s": "S32",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-05-16",
-   "exit": "2024-06-14",
-   "r": -0.0527,
+   "s": "TBN",
+   "cell": "1D break",
+   "grade": "A",
+   "entry": "2024-05-10",
+   "exit": "2024-06-11",
+   "r": -0.1242,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "QLYS",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-05-24",
-   "exit": "2024-06-03",
-   "r": -1.2863,
+   "s": "EXC",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2024-05-15",
+   "exit": "2024-06-11",
+   "r": -1.0862,
    "reason": "stop"
   },
   {
-   "m": "nasdaq",
-   "s": "BCYC",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-05-28",
-   "exit": "2024-06-26",
-   "r": -0.7374,
-   "reason": "time"
+   "m": "crypto",
+   "s": "CAKE",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2024-05-22",
+   "exit": "2024-06-18",
+   "r": -1.3798,
+   "reason": "stop"
   },
   {
    "m": "nasdaq",
@@ -1413,183 +1580,173 @@
    "reason": "time"
   },
   {
-   "m": "nasdaq",
-   "s": "CCOI",
+   "m": "asx",
+   "s": "MTS",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-05-31",
-   "exit": "2024-06-10",
-   "r": -1.0915,
+   "entry": "2024-06-04",
+   "exit": "2024-06-27",
+   "r": -1.031,
    "reason": "stop"
   },
   {
    "m": "asx",
-   "s": "SEK",
-   "cell": "3D reclaim",
+   "s": "CWP",
+   "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-06-11",
-   "exit": "2024-07-01",
-   "r": -1.1502,
+   "entry": "2024-06-05",
+   "exit": "2024-07-04",
+   "r": 0.3443,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "WDAY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-06-06",
+   "exit": "2024-07-05",
+   "r": 0.684,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "AQZ",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2024-06-07",
+   "exit": "2024-06-12",
+   "r": -1.0182,
    "reason": "stop"
   },
   {
-   "m": "nasdaq",
-   "s": "PENG",
-   "cell": "1D break",
-   "grade": "A",
-   "entry": "2024-06-11",
-   "exit": "2024-07-18",
-   "r": 1.5324,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NBTB",
+   "m": "asx",
+   "s": "RRL",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-06-18",
-   "exit": "2025-04-03",
-   "r": 2.0678,
+   "entry": "2024-06-11",
+   "exit": "2024-07-10",
+   "r": 0.0693,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "IONS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-06-14",
+   "exit": "2024-09-12",
+   "r": 0.1915,
    "reason": "trail"
   },
   {
    "m": "nasdaq",
-   "s": "NWBI",
+   "s": "GLPI",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-06-20",
+   "exit": "2026-09-30",
+   "r": 0.2158,
+   "reason": "trail"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CPB",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-06-25",
+   "exit": "2024-07-24",
+   "r": 0.3279,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "REAL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-06-27",
+   "exit": "2024-08-02",
+   "r": 0.1501,
+   "reason": "trail"
+  },
+  {
+   "m": "nasdaq",
+   "s": "OKTA",
    "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2024-07-01",
-   "exit": "2025-04-04",
-   "r": 0.1997,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FSBC",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-07-03",
-   "exit": "2025-04-03",
-   "r": 1.132,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CIGI",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-07-05",
-   "exit": "2025-01-13",
-   "r": 1.3611,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NTES",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-07-10",
-   "exit": "2024-08-08",
-   "r": -0.207,
+   "exit": "2024-07-30",
+   "r": -0.0283,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "SRAD",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-07-22",
-   "exit": "2024-08-14",
-   "r": -0.279,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CMCSA",
+   "s": "STNE",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-08-20",
-   "exit": "2024-09-18",
-   "r": -0.0494,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ONC",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-09-06",
-   "exit": "2024-11-12",
-   "r": 0.1304,
-   "reason": "trail"
-  },
-  {
-   "m": "asx",
-   "s": "ING",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-09-10",
-   "exit": "2024-10-09",
-   "r": -0.2137,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CMCSA",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-09-19",
-   "exit": "2024-10-18",
-   "r": 0.3546,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PENG",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-10-08",
-   "exit": "2024-10-16",
-   "r": -1.3137,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ECPG",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-10-18",
-   "exit": "2024-11-18",
-   "r": 0.1903,
+   "entry": "2024-07-08",
+   "exit": "2024-08-06",
+   "r": -0.2547,
    "reason": "time"
   },
   {
    "m": "asx",
-   "s": "APE",
+   "s": "DDR",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-10-23",
-   "exit": "2024-11-21",
-   "r": -0.1358,
+   "entry": "2024-07-09",
+   "exit": "2024-08-07",
+   "r": -0.2957,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "JOYY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-07-09",
+   "exit": "2024-08-07",
+   "r": 0.0612,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "LNT",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-07-11",
+   "exit": "2024-08-09",
+   "r": 0.8293,
    "reason": "time"
   },
   {
    "m": "asx",
-   "s": "ELD",
+   "s": "MTS",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-11-11",
-   "exit": "2024-11-19",
-   "r": -1.2629,
-   "reason": "stop"
+   "entry": "2024-07-11",
+   "exit": "2024-08-09",
+   "r": -0.3164,
+   "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "GRPN",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-11-13",
-   "exit": "2024-11-13",
-   "r": -9.7818,
+   "s": "AMSF",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-07-15",
+   "exit": "2024-07-30",
+   "r": 0.0431,
+   "reason": "trail"
+  },
+  {
+   "m": "asx",
+   "s": "RRL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-07-15",
+   "exit": "2024-08-06",
+   "r": -1.0105,
    "reason": "stop"
   },
   {
@@ -1597,329 +1754,529 @@
    "s": "KDP",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-11-14",
-   "exit": "2024-11-19",
-   "r": -1.0863,
+   "entry": "2024-07-29",
+   "exit": "2024-08-27",
+   "r": 0.8629,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "OKTA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-08-01",
+   "exit": "2024-08-29",
+   "r": -1.0909,
+   "reason": "stop"
+  },
+  {
+   "m": "nasdaq",
+   "s": "MKSI",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-08-09",
+   "exit": "2024-09-09",
+   "r": -0.0716,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "NTES",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-08-12",
+   "exit": "2024-09-03",
+   "r": -1.2226,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "DDR",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-08-13",
+   "exit": "2024-09-11",
+   "r": -0.5429,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "BHP",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-08-22",
+   "exit": "2024-09-20",
+   "r": 0.0797,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "MTS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-08-28",
+   "exit": "2024-09-26",
+   "r": -0.1423,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "BMN",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-08-29",
+   "exit": "2025-02-28",
+   "r": 0.2394,
+   "reason": "trail"
+  },
+  {
+   "m": "nasdaq",
+   "s": "EXC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-09-04",
+   "exit": "2024-10-03",
+   "r": 0.3227,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "GRAB",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-09-12",
+   "exit": "2024-10-11",
+   "r": 0.2477,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CGF",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-09-16",
+   "exit": "2024-10-15",
+   "r": 0.4987,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "BHP",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-09-23",
+   "exit": "2024-12-19",
+   "r": 0.299,
+   "reason": "trail"
+  },
+  {
+   "m": "nasdaq",
+   "s": "PPLI",
+   "cell": "1D break",
+   "grade": "A",
+   "entry": "2024-09-23",
+   "exit": "2024-10-22",
+   "r": -0.2664,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "INCY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-10-02",
+   "exit": "2024-10-31",
+   "r": 0.5658,
+   "reason": "time"
+  },
+  {
+   "m": "crypto",
+   "s": "CFX",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2024-10-04",
+   "exit": "2024-10-17",
+   "r": -0.1079,
+   "reason": "trail"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CHRD",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-10-04",
+   "exit": "2024-11-04",
+   "r": -0.6201,
+   "reason": "time"
+  },
+  {
+   "m": "crypto",
+   "s": "XMR",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-11-05",
+   "exit": "2024-12-04",
+   "r": 0.9794,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "EXC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-11-06",
+   "exit": "2024-12-05",
+   "r": 0.0329,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "ING",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-11-07",
+   "exit": "2024-12-06",
+   "r": 0.4909,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "ASX",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-11-11",
+   "exit": "2024-12-10",
+   "r": 0.3654,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CENTA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-11-12",
+   "exit": "2024-12-11",
+   "r": 0.2923,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "MKSI",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-11-19",
+   "exit": "2024-12-18",
+   "r": -0.1487,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "HAS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-11-21",
+   "exit": "2024-12-19",
+   "r": -1.0822,
    "reason": "stop"
   },
   {
    "m": "nasdaq",
    "s": "HSIC",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-11-19",
-   "exit": "2024-12-18",
-   "r": -0.3078,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NXPI",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-11-19",
-   "exit": "2024-12-05",
-   "r": 0.2272,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "MEDP",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-11-20",
-   "exit": "2024-12-19",
-   "r": 0.6515,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "HALO",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-11-20",
-   "exit": "2024-12-19",
-   "r": 0.4312,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FROG",
-   "cell": "3D reclaim",
+   "cell": "1D break",
    "grade": "A+",
    "entry": "2024-11-21",
    "exit": "2024-12-20",
-   "r": -0.0087,
+   "r": -0.3984,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CHRD",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-11-25",
+   "exit": "2024-12-18",
+   "r": -1.1127,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "CSL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-11-26",
+   "exit": "2024-12-27",
+   "r": 0.0236,
    "reason": "time"
   },
   {
    "m": "asx",
-   "s": "TCL",
-   "cell": "3D reclaim",
+   "s": "ASX",
+   "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-11-26",
-   "exit": "2025-03-12",
-   "r": -0.1021,
-   "reason": "trail"
+   "entry": "2024-12-24",
+   "exit": "2025-01-22",
+   "r": -0.1616,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "BHP",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-12-24",
+   "exit": "2025-01-22",
+   "r": 0.0851,
+   "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "IIIV",
+   "s": "AMKR",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2024-12-24",
+   "exit": "2025-01-22",
+   "r": 0.0413,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "SBUX",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-12-20",
-   "exit": "2025-01-21",
-   "r": 0.214,
+   "entry": "2024-12-26",
+   "exit": "2025-03-12",
+   "r": 1.7562,
+   "reason": "target"
+  },
+  {
+   "m": "asx",
+   "s": "CSL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-12-30",
+   "exit": "2025-01-28",
+   "r": -0.5007,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "NXST",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-01-06",
+   "exit": "2025-02-04",
+   "r": -0.5097,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "RGEN",
+   "cell": "1D break",
+   "grade": "A",
+   "entry": "2025-01-17",
+   "exit": "2025-02-18",
+   "r": -0.6309,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "EXC",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2025-01-17",
+   "exit": null,
+   "r": 1.21,
+   "reason": "open"
+  },
+  {
+   "m": "asx",
+   "s": "AIZ",
+   "cell": "1D break",
+   "grade": "A",
+   "entry": "2025-01-20",
+   "exit": "2025-02-18",
+   "r": 0.2037,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CDW",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-01-23",
+   "exit": "2025-02-21",
+   "r": -0.2061,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CSL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-01-30",
+   "exit": "2025-02-11",
+   "r": -1.2913,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "CGF",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-02-03",
+   "exit": "2025-02-18",
+   "r": -1.193,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "BHP",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-02-03",
+   "exit": "2025-03-04",
+   "r": -0.002,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "IMVT",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-02-19",
+   "exit": "2025-03-20",
+   "r": -0.2692,
    "reason": "time"
   },
   {
    "m": "nasdaq",
    "s": "ECPG",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-12-26",
-   "exit": "2025-01-24",
-   "r": 0.903,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "FMG",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2024-12-30",
-   "exit": "2025-01-28",
-   "r": 0.1348,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NTES",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-01-08",
-   "exit": "2025-02-06",
-   "r": 0.5577,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "DRVN",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-01-14",
-   "exit": "2025-02-12",
-   "r": 0.7322,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IOSP",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-01-21",
-   "exit": "2025-02-19",
-   "r": -1.0103,
+   "entry": "2025-02-20",
+   "exit": "2025-02-27",
+   "r": -1.5611,
    "reason": "stop"
   },
   {
    "m": "nasdaq",
-   "s": "KMB",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-01-27",
-   "exit": "2025-04-07",
-   "r": 0.9913,
-   "reason": "trail"
-  },
-  {
-   "m": "asx",
-   "s": "A4N",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-02-03",
-   "exit": "2025-03-04",
-   "r": -0.1991,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "PXA",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-02-06",
-   "exit": "2025-02-06",
-   "r": -5.6329,
-   "reason": "stop"
-  },
-  {
-   "m": "asx",
-   "s": "SEK",
+   "s": "KDP",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2025-02-12",
-   "exit": "2025-03-13",
-   "r": -0.3175,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "AEL",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-02-13",
-   "exit": "2025-03-14",
-   "r": 0.1311,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "ING",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-02-26",
-   "exit": "2025-03-27",
-   "r": -0.378,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PENG",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-02-27",
-   "exit": "2025-03-10",
-   "r": -1.1633,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PDD",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-03-06",
-   "exit": "2025-04-04",
-   "r": -0.715,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CWCO",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-03-10",
+   "entry": "2025-02-21",
    "exit": "2025-03-24",
-   "r": -1.4535,
-   "reason": "stop"
+   "r": 0.1081,
+   "reason": "time"
   },
   {
-   "m": "nasdaq",
-   "s": "MEDP",
-   "cell": "3D reclaim",
+   "m": "asx",
+   "s": "MMS",
+   "cell": "1W break",
    "grade": "A",
-   "entry": "2025-03-11",
-   "exit": "2025-03-31",
-   "r": -1.3517,
-   "reason": "stop"
+   "entry": "2025-03-03",
+   "exit": "2025-04-01",
+   "r": -0.228,
+   "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "MRCY",
-   "cell": "1D break",
+   "s": "SAIC",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2025-03-10",
+   "exit": "2025-04-08",
+   "r": -0.0849,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "AAC",
+   "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2025-03-14",
    "exit": "2025-04-14",
-   "r": 0.2066,
+   "r": -0.5064,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "ASX",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-03-18",
+   "exit": "2025-04-16",
+   "r": 0.3097,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "ARM",
-   "cell": "3D reclaim",
+   "s": "DGII",
+   "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2025-03-17",
+   "entry": "2025-03-18",
    "exit": "2025-04-03",
-   "r": -1.051,
+   "r": -1.0836,
    "reason": "stop"
   },
   {
    "m": "nasdaq",
-   "s": "FSV",
-   "cell": "3D reclaim",
+   "s": "FIP",
+   "cell": "1W reclaim",
    "grade": "A",
-   "entry": "2025-03-17",
-   "exit": "2025-04-07",
-   "r": -1.0251,
+   "entry": "2025-03-19",
+   "exit": "2025-04-04",
+   "r": -1.392,
    "reason": "stop"
   },
   {
    "m": "asx",
-   "s": "PFP",
-   "cell": "3D reclaim",
+   "s": "APA",
+   "cell": "1D break",
    "grade": "A",
-   "entry": "2025-03-21",
-   "exit": "2025-04-07",
-   "r": -1.0818,
-   "reason": "stop"
+   "entry": "2025-03-24",
+   "exit": "2025-04-22",
+   "r": 0.555,
+   "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "RRR",
+   "s": "HAS",
    "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2025-03-25",
    "exit": "2025-04-04",
-   "r": -1.3936,
+   "r": -1.0208,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "STO",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-03-31",
+   "exit": "2025-04-07",
+   "r": -1.5089,
    "reason": "stop"
   },
   {
    "m": "nasdaq",
-   "s": "FSBC",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-04-08",
-   "exit": "2026-11-03",
-   "r": 1.8198,
-   "reason": "target"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NBTB",
-   "cell": "3D reclaim",
-   "grade": "A",
+   "s": "NXST",
+   "cell": "1W reclaim",
+   "grade": "A+",
    "entry": "2025-04-10",
    "exit": "2025-05-09",
-   "r": 0.788,
+   "r": 0.2675,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "ROST",
-   "cell": "3D reclaim",
+   "s": "WDAY",
+   "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2025-04-11",
-   "exit": "2025-05-12",
-   "r": 0.4559,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NTES",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-04-11",
-   "exit": "2026-11-03",
-   "r": 1.7964,
-   "reason": "target"
-  },
-  {
-   "m": "asx",
-   "s": "ING",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-04-11",
-   "exit": "2025-08-22",
-   "r": -0.7954,
+   "exit": "2025-07-11",
+   "r": 0.2343,
    "reason": "trail"
   },
   {
@@ -1927,89 +2284,9 @@
    "s": "SGM",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2025-04-15",
-   "exit": "2025-05-14",
-   "r": 0.657,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PDD",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-04-15",
-   "exit": "2025-05-14",
-   "r": 1.1237,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "BFST",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-04-15",
-   "exit": "2025-05-14",
-   "r": 0.8014,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "YORW",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-04-21",
-   "exit": "2025-05-14",
-   "r": -1.0112,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "BJRI",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-04-23",
-   "exit": "2025-08-04",
-   "r": 0.2147,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NWBI",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-04-24",
-   "exit": "2025-05-23",
-   "r": 0.4524,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CIGI",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-04-30",
-   "exit": "2025-05-29",
-   "r": 0.1686,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "MIDD",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-05-13",
-   "exit": "2025-06-11",
-   "r": -0.0292,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "VICR",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-05-13",
-   "exit": "2025-06-11",
-   "r": 0.0967,
+   "entry": "2025-04-16",
+   "exit": "2025-05-15",
+   "r": 0.6471,
    "reason": "time"
   },
   {
@@ -2024,293 +2301,293 @@
   },
   {
    "m": "nasdaq",
-   "s": "HALO",
-   "cell": "3D reclaim",
+   "s": "CENTA",
+   "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2025-05-16",
-   "exit": "2025-06-16",
-   "r": 0.8987,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "HSIC",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-05-16",
-   "exit": "2025-06-16",
-   "r": -0.0638,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FISV",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-05-20",
-   "exit": "2025-06-18",
-   "r": -0.3377,
+   "entry": "2025-05-21",
+   "exit": "2025-06-20",
+   "r": -0.2603,
    "reason": "time"
   },
   {
    "m": "asx",
-   "s": "PXA",
-   "cell": "3D reclaim",
+   "s": "APA",
+   "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2025-05-26",
-   "exit": "2025-06-24",
-   "r": 0.3277,
+   "entry": "2025-06-02",
+   "exit": "2025-07-01",
+   "r": 0.1714,
    "reason": "time"
   },
   {
-   "m": "nasdaq",
-   "s": "DDOG",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-06-06",
-   "exit": "2025-12-11",
-   "r": 1.2548,
+   "m": "asx",
+   "s": "KAR",
+   "cell": "1D break",
+   "grade": "A",
+   "entry": "2025-06-05",
+   "exit": "2025-08-29",
+   "r": 0.2249,
    "reason": "trail"
+  },
+  {
+   "m": "nasdaq",
+   "s": "SBUX",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-06-09",
+   "exit": "2025-07-08",
+   "r": 0.2772,
+   "reason": "time"
   },
   {
    "m": "crypto",
    "s": "ETH",
    "cell": "1D break",
    "grade": "A+",
-   "entry": "2025-06-12",
+   "entry": "2025-06-11",
    "exit": "2025-06-21",
-   "r": -1.0631,
+   "r": -1.0578,
    "reason": "stop"
   },
   {
    "m": "nasdaq",
-   "s": "QLYS",
+   "s": "SAIC",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2025-06-17",
-   "exit": "2025-07-16",
-   "r": 0.0112,
+   "entry": "2025-06-27",
+   "exit": "2025-07-28",
+   "r": 0.2086,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "HTHT",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-06-17",
-   "exit": "2025-07-16",
-   "r": -0.149,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "HSIC",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-06-23",
-   "exit": "2025-07-22",
-   "r": 0.0212,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FA",
-   "cell": "3D reclaim",
+   "s": "IONS",
+   "cell": "1D break",
    "grade": "A+",
    "entry": "2025-07-02",
-   "exit": "2025-07-31",
-   "r": 0.0722,
+   "exit": "2026-09-23",
+   "r": 1.3534,
+   "reason": "target"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CENTA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-07-03",
+   "exit": "2025-08-01",
+   "r": 0.3951,
    "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "PENN",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2025-07-11",
+   "exit": "2025-08-08",
+   "r": -1.0136,
+   "reason": "stop"
   },
   {
    "m": "asx",
-   "s": "ARB",
+   "s": "BHP",
    "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2025-07-14",
    "exit": "2025-08-12",
-   "r": 0.0917,
+   "r": 0.2709,
    "reason": "time"
   },
   {
-   "m": "nasdaq",
-   "s": "QLYS",
-   "cell": "1W reclaim",
+   "m": "asx",
+   "s": "TYR",
+   "cell": "1D break",
    "grade": "A+",
-   "entry": "2025-07-18",
-   "exit": "2025-08-18",
-   "r": -0.3559,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "HSIC",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-07-23",
-   "exit": "2025-08-05",
-   "r": -1.5095,
+   "entry": "2025-07-15",
+   "exit": "2025-07-15",
+   "r": -1.059,
    "reason": "stop"
   },
   {
    "m": "nasdaq",
-   "s": "CVCO",
-   "cell": "3D reclaim",
+   "s": "AMSF",
+   "cell": "1D break",
    "grade": "A",
-   "entry": "2025-08-04",
-   "exit": "2026-02-02",
-   "r": 2.2758,
-   "reason": "target"
+   "entry": "2025-07-28",
+   "exit": "2025-08-26",
+   "r": -0.0085,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "MAQ",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-07-29",
+   "exit": "2025-08-27",
+   "r": -0.3113,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CSL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-07-30",
+   "exit": "2025-08-20",
+   "r": -1.258,
+   "reason": "stop"
   },
   {
    "m": "nasdaq",
-   "s": "TITN",
-   "cell": "3D reclaim",
+   "s": "WDAY",
+   "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2025-08-05",
    "exit": "2025-09-03",
-   "r": 0.4478,
+   "r": 0.3516,
    "reason": "time"
   },
   {
    "m": "asx",
-   "s": "AGL",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-08-06",
-   "exit": "2025-08-13",
-   "r": -1.6229,
-   "reason": "stop"
+   "s": "LAU",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-08-11",
+   "exit": "2025-09-09",
+   "r": -0.5356,
+   "reason": "time"
   },
   {
    "m": "asx",
-   "s": "FMG",
-   "cell": "3D reclaim",
+   "s": "ASX",
+   "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2025-08-13",
    "exit": "2025-09-11",
-   "r": -0.1764,
+   "r": -0.5982,
    "reason": "time"
   },
   {
-   "m": "asx",
-   "s": "PFP",
+   "m": "nasdaq",
+   "s": "CENTA",
    "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2025-08-14",
    "exit": "2025-09-12",
-   "r": 0.1093,
+   "r": -0.1175,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "FISV",
+   "s": "NDSN",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2025-08-20",
-   "exit": "2025-09-18",
-   "r": -0.2769,
+   "entry": "2025-08-25",
+   "exit": "2025-09-23",
+   "r": -0.0365,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "DDR",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-08-29",
+   "exit": "2025-09-29",
+   "r": 0.6185,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "ENVX",
-   "cell": "3D reclaim",
+   "s": "OKTA",
+   "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2025-08-22",
-   "exit": "2025-09-11",
-   "r": -1.2486,
+   "entry": "2025-09-10",
+   "exit": "2025-10-09",
+   "r": -0.0298,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "SGM",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-09-18",
+   "exit": "2025-10-17",
+   "r": -0.0041,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CENTA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-09-19",
+   "exit": "2025-10-07",
+   "r": -1.055,
    "reason": "stop"
   },
   {
-   "m": "nasdaq",
-   "s": "MXL",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-08-26",
-   "exit": "2025-09-24",
-   "r": -0.1584,
-   "reason": "time"
-  },
-  {
    "m": "asx",
-   "s": "EGH",
+   "s": "AAC",
    "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-09-02",
-   "exit": "2025-10-01",
-   "r": -0.0129,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PCAR",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-09-12",
-   "exit": "2025-10-13",
-   "r": -0.9358,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "AGL",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-09-12",
-   "exit": "2025-10-13",
-   "r": 0.4089,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "KRYS",
-   "cell": "3D reclaim",
    "grade": "A+",
    "entry": "2025-09-23",
    "exit": "2025-10-22",
-   "r": 0.5764,
+   "r": -0.4328,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "NBTB",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-10-06",
-   "exit": "2025-10-10",
-   "r": -1.2158,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ECPG",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-10-14",
-   "exit": "2026-11-03",
-   "r": 3.9603,
-   "reason": "target"
-  },
-  {
-   "m": "nasdaq",
-   "s": "BJRI",
+   "s": "AVXL",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2025-10-15",
-   "exit": "2026-03-02",
-   "r": 1.2375,
+   "entry": "2025-09-23",
+   "exit": "2025-10-13",
+   "r": 0.0633,
    "reason": "trail"
   },
   {
    "m": "nasdaq",
-   "s": "RELY",
+   "s": "VC",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2025-10-22",
-   "exit": "2025-11-06",
-   "r": -1.2564,
-   "reason": "stop"
+   "entry": "2025-10-16",
+   "exit": "2025-11-14",
+   "r": -0.6798,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "ALGM",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-10-17",
+   "exit": "2025-11-17",
+   "r": -0.8843,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "SGM",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2025-10-21",
+   "exit": null,
+   "r": 2.2184,
+   "reason": "open"
+  },
+  {
+   "m": "asx",
+   "s": "WDS",
+   "cell": "1D break",
+   "grade": "A",
+   "entry": "2025-10-24",
+   "exit": "2025-12-12",
+   "r": 0.0655,
+   "reason": "trail"
   },
   {
    "m": "crypto",
@@ -2324,222 +2601,272 @@
   },
   {
    "m": "nasdaq",
-   "s": "HSIC",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-11-05",
-   "exit": "2025-12-04",
-   "r": 0.1455,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "PFP",
+   "s": "TBLA",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2025-11-12",
-   "exit": "2025-12-11",
-   "r": 1.4082,
+   "entry": "2025-10-27",
+   "exit": "2025-11-25",
+   "r": 0.5031,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "FSV",
-   "cell": "1W reclaim",
+   "s": "MATW",
+   "cell": "1D break",
    "grade": "A+",
-   "entry": "2025-11-13",
-   "exit": "2025-12-12",
-   "r": -0.0921,
-   "reason": "time"
+   "entry": "2025-11-18",
+   "exit": "2025-11-21",
+   "r": 0.0068,
+   "reason": "trail"
   },
   {
    "m": "asx",
-   "s": "RDX",
+   "s": "CWY",
    "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2025-11-25",
    "exit": "2025-12-24",
-   "r": 0.4226,
+   "r": 0.0757,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "YORW",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-12-16",
-   "exit": "2026-01-14",
-   "r": 0.0544,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "RDX",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-12-29",
-   "exit": "2026-01-27",
-   "r": 0.2845,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NBTB",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-01-06",
-   "exit": "2026-01-28",
-   "r": 0.1646,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "YORW",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-01-15",
-   "exit": "2026-02-13",
-   "r": -0.0843,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "PXA",
+   "s": "IMKTA",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2026-01-15",
-   "exit": "2026-02-13",
-   "r": 0.0126,
+   "entry": "2025-12-04",
+   "exit": "2026-01-02",
+   "r": -0.5205,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "GRAB",
-   "cell": "3D reclaim",
+   "s": "VNOM",
+   "cell": "1D break",
    "grade": "A",
-   "entry": "2026-01-28",
-   "exit": "2026-02-13",
-   "r": -1.0783,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PDD",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2026-02-03",
-   "exit": "2026-03-04",
-   "r": -0.2407,
+   "entry": "2025-12-08",
+   "exit": "2026-01-06",
+   "r": -0.5341,
    "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "MLKN",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-02-04",
-   "exit": "2026-03-05",
-   "r": -0.2336,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "USLM",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-02-09",
-   "exit": "2026-04-30",
-   "r": 2.1678,
-   "reason": "target"
   },
   {
    "m": "asx",
-   "s": "TNE",
+   "s": "CUV",
+   "cell": "1D break",
+   "grade": "A",
+   "entry": "2025-12-09",
+   "exit": "2026-01-07",
+   "r": -0.2088,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "WDAY",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2026-02-17",
-   "exit": "2026-03-18",
-   "r": 1.2066,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "YORW",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-02-17",
-   "exit": "2026-03-18",
-   "r": -1.0899,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NBTB",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-03-05",
-   "exit": "2026-04-06",
-   "r": 0.3971,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CRWD",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2026-03-05",
-   "exit": "2026-04-06",
-   "r": -0.096,
+   "entry": "2025-12-10",
+   "exit": "2026-01-08",
+   "r": -0.4176,
    "reason": "time"
   },
   {
    "m": "crypto",
-   "s": "BCH",
-   "cell": "3D reclaim",
+   "s": "KCS",
+   "cell": "1W reclaim",
    "grade": "A",
-   "entry": "2026-03-05",
-   "exit": "2026-04-03",
-   "r": -0.2489,
+   "entry": "2025-12-10",
+   "exit": "2026-01-08",
+   "r": 0.3397,
    "reason": "time"
   },
   {
-   "m": "asx",
-   "s": "HVN",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2026-03-06",
-   "exit": "2026-03-12",
-   "r": -1.1976,
-   "reason": "stop"
-  },
-  {
    "m": "nasdaq",
-   "s": "MIDD",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-03-18",
-   "exit": "2026-03-26",
-   "r": -1.061,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IRTC",
+   "s": "LZ",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2026-03-20",
-   "exit": "2026-04-20",
-   "r": 0.328,
+   "entry": "2025-12-15",
+   "exit": "2026-01-13",
+   "r": -0.0143,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "SBUX",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-12-19",
+   "exit": "2026-01-20",
+   "r": 0.254,
    "reason": "time"
   },
   {
    "m": "asx",
-   "s": "ELD",
-   "cell": "3D reclaim",
+   "s": "CWY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-12-29",
+   "exit": "2026-01-27",
+   "r": -0.418,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "OKTA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-01-06",
+   "exit": "2026-02-04",
+   "r": -0.2174,
+   "reason": "time"
+  },
+  {
+   "m": "crypto",
+   "s": "BGB",
+   "cell": "1D break",
    "grade": "A",
-   "entry": "2026-03-27",
-   "exit": "2026-04-27",
-   "r": 0.1299,
+   "entry": "2026-01-14",
+   "exit": "2026-01-30",
+   "r": -1.1274,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "MAQ",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-01-19",
+   "exit": "2026-02-17",
+   "r": -0.416,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "MTS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-01-21",
+   "exit": "2026-02-19",
+   "r": -0.1469,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "STO",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-01-29",
+   "exit": "2026-02-27",
+   "r": 0.0118,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "ALKT",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-01-29",
+   "exit": "2026-02-04",
+   "r": -1.0424,
+   "reason": "stop"
+  },
+  {
+   "m": "nasdaq",
+   "s": "IMKTA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-02-03",
+   "exit": "2026-03-04",
+   "r": 0.6763,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "AAL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-02-04",
+   "exit": "2026-03-05",
+   "r": -0.7465,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "KYIV",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-02-04",
+   "exit": "2026-03-05",
+   "r": -0.0206,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "OKTA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-02-09",
+   "exit": "2026-03-10",
+   "r": -0.4112,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "ADSK",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-02-11",
+   "exit": "2026-02-12",
+   "r": -1.0598,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "BBN",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2026-02-20",
+   "exit": "2026-03-16",
+   "r": -1.0184,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "MTS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-02-27",
+   "exit": "2026-03-09",
+   "r": -1.1117,
+   "reason": "stop"
+  },
+  {
+   "m": "nasdaq",
+   "s": "ADSK",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-03-02",
+   "exit": "2026-03-31",
+   "r": -0.0916,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "SHOO",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-03-11",
+   "exit": "2026-04-09",
+   "r": 0.619,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CENTA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-03-24",
+   "exit": "2026-04-22",
+   "r": 0.3315,
    "reason": "time"
   },
   {
@@ -2554,33 +2881,13 @@
   },
   {
    "m": "asx",
-   "s": "FWD",
+   "s": "DDR",
    "cell": "1W reclaim",
    "grade": "A+",
    "entry": "2026-04-09",
    "exit": "2026-05-08",
-   "r": -0.2891,
+   "r": 0.4049,
    "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "MIDD",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2026-04-09",
-   "exit": "2026-05-08",
-   "r": 0.7863,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CRWD",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2026-04-16",
-   "exit": "2026-11-03",
-   "r": 2.26,
-   "reason": "target"
   },
   {
    "m": "nasdaq",
@@ -2593,84 +2900,24 @@
    "reason": "time"
   },
   {
-   "m": "nasdaq",
-   "s": "MEDP",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-04-28",
-   "exit": "2026-05-27",
-   "r": 0.0837,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "EXE",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2026-04-30",
-   "exit": "2026-05-29",
-   "r": -0.57,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IRTC",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-05-01",
-   "exit": "2026-06-01",
-   "r": -0.7994,
-   "reason": "time"
-  },
-  {
    "m": "asx",
-   "s": "PPS",
-   "cell": "3D reclaim",
+   "s": "ASX",
+   "cell": "1D break",
    "grade": "A+",
    "entry": "2026-05-08",
-   "exit": "2026-06-09",
-   "r": 0.2438,
-   "reason": "time"
+   "exit": "2026-05-26",
+   "r": -1.9602,
+   "reason": "stop"
   },
   {
    "m": "nasdaq",
-   "s": "CRAI",
+   "s": "BILI",
    "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2026-05-12",
-   "exit": "2026-06-10",
-   "r": 0.0521,
+   "grade": "A",
+   "entry": "2026-05-19",
+   "exit": "2026-06-17",
+   "r": -0.6848,
    "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "ELD",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2026-05-13",
-   "exit": "2026-05-18",
-   "r": -3.2948,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "JD",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-05-21",
-   "exit": "2026-06-11",
-   "r": -1.2308,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "DLTR",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2026-05-22",
-   "exit": "2026-11-03",
-   "r": 1.9483,
-   "reason": "trail"
   },
   {
    "m": "crypto",
@@ -2684,1263 +2931,23 @@
   },
   {
    "m": "nasdaq",
-   "s": "ONC",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-06-04",
-   "exit": "2026-06-11",
-   "r": -1.2231,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "RELY",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-06-12",
-   "exit": "2026-09-23",
-   "r": 1.7921,
-   "reason": "target"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IOSP",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-06-15",
-   "exit": "2026-07-14",
-   "r": -0.386,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CRAI",
+   "s": "MATW",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2026-06-29",
-   "exit": "2026-11-03",
-   "r": 1.429,
-   "reason": "trail"
-  },
-  {
-   "m": "asx",
-   "s": "PPS",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2026-07-16",
-   "exit": "2026-08-14",
-   "r": 0.4451,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "EXE",
-   "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2026-07-24",
-   "exit": "2026-08-24",
-   "r": 0.3338,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "AGL",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2026-08-19",
-   "exit": "2026-09-17",
-   "r": -0.2245,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "UNI",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2026-09-07",
-   "exit": "2026-10-06",
-   "r": 0.0799,
-   "reason": "time"
-  },
-  {
-   "m": "crypto",
-   "s": "BNB",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-09-12",
-   "exit": "2026-10-11",
-   "r": 0.1461,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "GWA",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2026-09-17",
-   "exit": "2026-10-16",
-   "r": 0.2761,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IDXX",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2026-09-23",
-   "exit": "2026-11-03",
-   "r": 2.0037,
-   "reason": "target"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IOSP",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2026-09-24",
-   "exit": "2026-10-23",
-   "r": 0.0895,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "ELD",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-10-13",
-   "exit": null,
-   "r": -0.4025,
-   "reason": "open"
-  },
-  {
-   "m": "crypto",
-   "s": "GOMINING",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-10-18",
-   "exit": null,
-   "r": 0.4208,
-   "reason": "open"
-  },
-  {
-   "m": "nasdaq",
-   "s": "WERN",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-01-06",
-   "exit": "2023-03-24",
-   "r": 0.155,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "LAUR",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-01-20",
-   "exit": "2023-02-21",
-   "r": 0.0665,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FHB",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-01-23",
-   "exit": "2023-02-21",
-   "r": 0.4848,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IART",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-02-08",
-   "exit": "2023-03-09",
-   "r": -0.7259,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CASK",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-02-14",
-   "exit": "2023-03-15",
-   "r": -0.2607,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "KMB",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-02-22",
-   "exit": "2023-03-23",
-   "r": -0.1016,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "HLI",
-   "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2023-02-22",
-   "exit": "2026-11-03",
-   "r": 4.9781,
-   "reason": "target"
-  },
-  {
-   "m": "asx",
-   "s": "BAP",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-02-23",
-   "exit": "2023-03-24",
-   "r": -0.1065,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "BWIN",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-03-01",
-   "exit": "2023-03-09",
-   "r": -1.4582,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "JRVR",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-03-03",
-   "exit": "2023-04-03",
-   "r": -0.7166,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "KMB",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-03-24",
-   "exit": "2023-08-15",
-   "r": 0.1881,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "YORW",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2023-03-27",
-   "exit": "2023-04-25",
-   "r": -0.2863,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "PFP",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-03-30",
-   "exit": "2023-04-28",
-   "r": -0.1028,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CASK",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-04-13",
-   "exit": "2023-05-12",
-   "r": 0.2847,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "ING",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-04-14",
-   "exit": "2023-05-15",
-   "r": 0.1794,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "EXE",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-04-17",
-   "exit": "2023-05-16",
-   "r": -0.1107,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IART",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-04-17",
-   "exit": "2023-05-12",
-   "r": -1.0245,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "QLYS",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-04-18",
-   "exit": "2023-05-17",
-   "r": -0.4311,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NAVI",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-04-28",
-   "exit": "2023-05-30",
-   "r": -0.4973,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CHEF",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-05-05",
-   "exit": "2023-06-05",
-   "r": -0.387,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PDD",
-   "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2023-05-16",
-   "exit": "2023-06-14",
-   "r": 1.0196,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "EXE",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-05-17",
-   "exit": "2023-06-15",
-   "r": 0.1189,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "POWI",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-05-18",
-   "exit": "2023-06-16",
-   "r": 0.4876,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CERT",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2023-06-02",
-   "exit": "2023-06-08",
-   "r": -1.4891,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "LPLA",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-06-08",
-   "exit": "2023-07-07",
-   "r": 0.7954,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IDXX",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-06-15",
-   "exit": "2023-08-02",
-   "r": 1.3666,
-   "reason": "trail"
-  },
-  {
-   "m": "asx",
-   "s": "AIZ",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-06-19",
-   "exit": "2023-07-18",
-   "r": 0.1611,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ADSK",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-06-20",
-   "exit": "2023-07-19",
-   "r": 0.1921,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "AIZ",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-07-31",
-   "exit": "2023-08-29",
-   "r": 0.063,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CRSR",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-07-31",
-   "exit": "2023-08-16",
-   "r": -1.042,
-   "reason": "stop"
-  },
-  {
-   "m": "asx",
-   "s": "SGM",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-08-17",
-   "exit": "2023-09-12",
-   "r": -1.0306,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "RRR",
-   "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2023-08-25",
-   "exit": "2023-09-25",
-   "r": -0.4527,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CIGI",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-08-30",
-   "exit": "2023-09-28",
-   "r": -0.6156,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "AIZ",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-08-30",
-   "exit": "2023-09-28",
-   "r": 0.1069,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CRWD",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-09-06",
-   "exit": "2023-10-05",
-   "r": 0.0034,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ASND",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-09-08",
-   "exit": "2023-10-09",
-   "r": -0.565,
-   "reason": "time"
-  },
-  {
-   "m": "crypto",
-   "s": "BTC",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2023-09-19",
-   "exit": "2023-10-18",
-   "r": 0.4603,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "PFP",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-09-26",
-   "exit": "2023-10-25",
-   "r": 0.4217,
-   "reason": "time"
-  },
-  {
-   "m": "crypto",
-   "s": "FET",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2023-10-17",
-   "exit": "2025-10-10",
-   "r": 1.9349,
-   "reason": "target"
-  },
-  {
-   "m": "crypto",
-   "s": "BTC",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-10-22",
-   "exit": "2023-11-20",
-   "r": 1.0542,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "RRR",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-11-13",
-   "exit": "2024-12-18",
-   "r": 2.0124,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "MRVL",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-11-13",
-   "exit": "2023-12-12",
-   "r": 0.0162,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "EXE",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2023-11-16",
-   "exit": "2023-12-15",
-   "r": -0.6709,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FWONA",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2023-11-21",
-   "exit": "2023-12-20",
-   "r": -0.067,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CAKE",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2023-11-24",
-   "exit": "2023-12-26",
-   "r": 0.6693,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "STEP",
-   "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2023-12-18",
-   "exit": "2024-01-16",
-   "r": 0.5225,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "SGM",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-02-05",
-   "exit": "2024-03-05",
-   "r": -0.8756,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "GRAB",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-02-05",
-   "exit": "2024-03-05",
-   "r": -0.1806,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "MGNI",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-02-27",
-   "exit": "2024-03-20",
-   "r": 0.1178,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "GRAB",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-03-13",
-   "exit": "2024-04-11",
-   "r": 0.4641,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "PXA",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-03-25",
-   "exit": "2024-04-23",
-   "r": -0.4753,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "TRMB",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-04-24",
-   "exit": "2024-05-23",
-   "r": -0.2093,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "SEK",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-04-30",
-   "exit": "2024-05-29",
-   "r": -0.8025,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "FHB",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-05-09",
-   "exit": "2024-06-07",
-   "r": -0.6702,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "AQZ",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-05-31",
-   "exit": "2024-07-01",
-   "r": -0.2799,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CNDT",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-06-04",
-   "exit": "2024-07-03",
-   "r": -0.3581,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "S32",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-06-27",
-   "exit": "2024-07-19",
-   "r": -1.4356,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "KLIC",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-07-05",
-   "exit": "2024-08-02",
-   "r": -1.2318,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "YORW",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-07-19",
-   "exit": "2024-08-19",
-   "r": -0.2513,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "TCL",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2024-08-05",
-   "exit": "2024-09-03",
-   "r": 1.4205,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "PDN",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-08-08",
-   "exit": "2024-09-04",
-   "r": -1.0396,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ON",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-08-09",
-   "exit": "2024-09-09",
-   "r": -0.1442,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "GRAB",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-08-15",
-   "exit": "2024-09-13",
-   "r": 0.8286,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "SRAD",
-   "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2024-09-05",
-   "exit": "2024-10-04",
-   "r": 0.0742,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "AZJ",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-09-16",
-   "exit": "2024-10-15",
-   "r": 0.1923,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IIIV",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-10-10",
-   "exit": "2024-11-08",
-   "r": 0.4631,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CWCO",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-10-16",
-   "exit": "2024-11-14",
-   "r": -0.5303,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NTES",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-12-06",
-   "exit": "2025-01-06",
-   "r": -0.166,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "APE",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2024-12-19",
-   "exit": "2025-01-17",
-   "r": 0.2123,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "COLL",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2024-12-20",
-   "exit": "2025-02-04",
-   "r": 0.1755,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "QLYS",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-01-23",
-   "exit": "2025-02-21",
-   "r": -0.1437,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NVAX",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-02-06",
-   "exit": "2025-03-07",
-   "r": -0.165,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ROCK",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-02-12",
-   "exit": "2025-03-13",
-   "r": 0.5079,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "S32",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-03-07",
-   "exit": "2025-04-03",
-   "r": -1.0485,
-   "reason": "stop"
-  },
-  {
-   "m": "asx",
-   "s": "RDX",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-03-28",
-   "exit": "2025-04-28",
-   "r": -0.2396,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IMMR",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-04-08",
-   "exit": "2025-05-07",
-   "r": 0.1029,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "BAP",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-05-09",
-   "exit": "2025-06-10",
-   "r": 0.0544,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PGC",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-05-30",
-   "exit": "2025-06-30",
-   "r": 0.1866,
+   "entry": "2026-05-27",
+   "exit": "2026-06-25",
+   "r": -0.1911,
    "reason": "time"
   },
   {
    "m": "nasdaq",
    "s": "KDP",
-   "cell": "1W reclaim",
+   "cell": "1D break",
    "grade": "A+",
-   "entry": "2025-06-11",
-   "exit": "2025-07-10",
-   "r": 0.5168,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "TITN",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-06-12",
-   "exit": "2025-07-11",
-   "r": 0.0105,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PENG",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-06-20",
-   "exit": "2025-10-08",
-   "r": 1.2482,
+   "entry": "2026-06-01",
+   "exit": "2026-07-23",
+   "r": 0.326,
    "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "NBTB",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-06-25",
-   "exit": "2025-08-01",
-   "r": 0.0642,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PGC",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-07-15",
-   "exit": "2025-08-13",
-   "r": -0.4993,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "NXG",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-07-18",
-   "exit": "2025-08-18",
-   "r": -0.0175,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "MRVL",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-08-05",
-   "exit": "2025-08-29",
-   "r": -1.0401,
-   "reason": "stop"
-  },
-  {
-   "m": "asx",
-   "s": "AZJ",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-08-14",
-   "exit": "2025-09-12",
-   "r": -0.0562,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "ELD",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-09-04",
-   "exit": "2025-10-03",
-   "r": -0.1462,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "TBN",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-09-15",
-   "exit": "2025-10-22",
-   "r": 0.6323,
-   "reason": "trail"
-  },
-  {
-   "m": "asx",
-   "s": "AZJ",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-09-18",
-   "exit": "2025-10-17",
-   "r": 0.3332,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "AOSL",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-09-25",
-   "exit": "2025-10-24",
-   "r": 0.19,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "KMB",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-10-02",
-   "exit": "2025-10-31",
-   "r": -0.4936,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "SGM",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-10-10",
-   "exit": "2026-11-03",
-   "r": 2.7319,
-   "reason": "target"
-  },
-  {
-   "m": "nasdaq",
-   "s": "HNST",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-10-13",
-   "exit": "2025-11-06",
-   "r": -1.9404,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CRESY",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-10-14",
-   "exit": "2026-03-03",
-   "r": 1.6592,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PGC",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-10-23",
-   "exit": "2025-11-03",
-   "r": -1.1118,
-   "reason": "stop"
-  },
-  {
-   "m": "asx",
-   "s": "ELD",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-10-24",
-   "exit": "2025-11-24",
-   "r": 0.0212,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "AVPT",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-11-03",
-   "exit": "2025-11-07",
-   "r": -2.1694,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "IMMR",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-11-10",
-   "exit": "2025-11-19",
-   "r": -1.0572,
-   "reason": "stop"
-  },
-  {
-   "m": "nasdaq",
-   "s": "LSCC",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-11-20",
-   "exit": "2026-11-03",
-   "r": 1.4909,
-   "reason": "target"
-  },
-  {
-   "m": "crypto",
-   "s": "BTC",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-11-25",
-   "exit": "2025-12-24",
-   "r": -0.0594,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PGC",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-12-05",
-   "exit": "2026-01-05",
-   "r": 0.0641,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "HSIC",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2025-12-12",
-   "exit": "2026-01-12",
-   "r": 0.0025,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "CUV",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2025-12-16",
-   "exit": "2026-01-14",
-   "r": -0.185,
-   "reason": "time"
-  },
-  {
-   "m": "crypto",
-   "s": "XRP",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2025-12-27",
-   "exit": "2026-01-25",
-   "r": 0.3336,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "MGNI",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-01-13",
-   "exit": "2026-02-03",
-   "r": -1.8575,
-   "reason": "stop"
-  },
-  {
-   "m": "asx",
-   "s": "AGL",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2026-01-27",
-   "exit": "2026-03-11",
-   "r": 1.4798,
-   "reason": "trail"
-  },
-  {
-   "m": "nasdaq",
-   "s": "ANGO",
-   "cell": "1W reclaim",
-   "grade": "A",
-   "entry": "2026-02-17",
-   "exit": "2026-03-18",
-   "r": -0.2551,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "PDD",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2026-03-17",
-   "exit": "2026-04-15",
-   "r": -0.235,
-   "reason": "time"
-  },
-  {
-   "m": "asx",
-   "s": "MXI",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2026-03-19",
-   "exit": "2026-04-15",
-   "r": -1.0424,
-   "reason": "stop"
-  },
-  {
-   "m": "asx",
-   "s": "EGH",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2026-03-23",
-   "exit": "2026-04-21",
-   "r": 0.195,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "GRAB",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2026-04-16",
-   "exit": "2026-05-15",
-   "r": -0.4835,
-   "reason": "time"
-  },
-  {
-   "m": "nasdaq",
-   "s": "CWCO",
-   "cell": "3D reclaim",
-   "grade": "A+",
-   "entry": "2026-05-28",
-   "exit": "2026-06-26",
-   "r": -0.2021,
-   "reason": "time"
   },
   {
    "m": "crypto",
@@ -3953,33 +2960,53 @@
    "reason": "time"
   },
   {
-   "m": "nasdaq",
-   "s": "DYN",
-   "cell": "1W reclaim",
-   "grade": "A+",
-   "entry": "2026-06-12",
-   "exit": "2026-09-08",
-   "r": 0.1525,
-   "reason": "trail"
-  },
-  {
    "m": "asx",
-   "s": "TNE",
-   "cell": "3D reclaim",
+   "s": "IPH",
+   "cell": "1D break",
    "grade": "A+",
-   "entry": "2026-06-16",
-   "exit": "2026-07-15",
-   "r": -0.2853,
+   "entry": "2026-06-10",
+   "exit": "2026-07-09",
+   "r": -0.1445,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "EXE",
+   "s": "STNE",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2026-06-24",
-   "exit": "2026-07-23",
-   "r": 0.4799,
+   "entry": "2026-06-25",
+   "exit": "2026-07-24",
+   "r": -0.0307,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "MATW",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-06-29",
+   "exit": "2026-07-28",
+   "r": 0.2816,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "MAQ",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-07-01",
+   "exit": "2026-07-30",
+   "r": -0.8315,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "NWL",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2026-07-03",
+   "exit": "2026-08-03",
+   "r": 0.1001,
    "reason": "time"
   },
   {
@@ -3993,13 +3020,33 @@
    "reason": "time"
   },
   {
-   "m": "asx",
-   "s": "SIG",
-   "cell": "3D reclaim",
+   "m": "nasdaq",
+   "s": "CHRD",
+   "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2026-07-15",
-   "exit": "2026-08-13",
-   "r": 0.0871,
+   "entry": "2026-07-09",
+   "exit": "2026-08-07",
+   "r": 0.5352,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "STNE",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-07-28",
+   "exit": "2026-08-26",
+   "r": -0.4846,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "KDP",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-07-29",
+   "exit": "2026-08-27",
+   "r": 0.1907,
    "reason": "time"
   },
   {
@@ -4013,789 +3060,1291 @@
    "reason": "time"
   },
   {
-   "m": "nasdaq",
-   "s": "CWCO",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2026-08-14",
-   "exit": "2026-09-14",
-   "r": -0.8738,
-   "reason": "time"
-  },
-  {
    "m": "asx",
-   "s": "PPS",
-   "cell": "3D reclaim",
-   "grade": "A",
-   "entry": "2026-08-25",
-   "exit": "2026-09-08",
-   "r": -1.1625,
-   "reason": "stop"
-  },
-  {
-   "m": "asx",
-   "s": "ELD",
-   "cell": "3D reclaim",
+   "s": "CWY",
+   "cell": "1W break",
    "grade": "A+",
-   "entry": "2026-09-10",
-   "exit": "2026-10-09",
-   "r": 0.1735,
+   "entry": "2026-08-21",
+   "exit": "2026-09-25",
+   "r": 0.0437,
+   "reason": "trail"
+  },
+  {
+   "m": "asx",
+   "s": "GYG",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2026-08-24",
+   "exit": "2026-09-22",
+   "r": -0.0025,
    "reason": "time"
   },
   {
    "m": "nasdaq",
-   "s": "EXE",
+   "s": "PRGS",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2026-09-01",
+   "exit": "2026-09-30",
+   "r": -0.5275,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "NXST",
    "cell": "1W reclaim",
    "grade": "A+",
-   "entry": "2026-10-07",
+   "entry": "2026-09-22",
+   "exit": "2026-10-21",
+   "r": -0.1162,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "AAL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-09-23",
+   "exit": "2026-10-22",
+   "r": -0.4,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "ASX",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-09-23",
+   "exit": "2026-10-22",
+   "r": 0.6232,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "REGN",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-10-15",
    "exit": null,
-   "r": 0.1229,
+   "r": 1.1435,
    "reason": "open"
   },
   {
    "m": "nasdaq",
-   "s": "LNT",
-   "cell": "3D reclaim",
+   "s": "EXLS",
+   "cell": "1D break",
    "grade": "A",
-   "entry": "2026-10-12",
-   "exit": "2026-11-03",
-   "r": 1.2815,
+   "entry": "2026-10-19",
+   "exit": "2026-11-17",
+   "r": 0.5074,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "MTS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-10-26",
+   "exit": "2026-11-24",
+   "r": 0.3302,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "HVN",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-11-04",
+   "exit": "2026-12-03",
+   "r": -0.2953,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "AAL",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-11-05",
+   "exit": "2026-12-04",
+   "r": -0.4178,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "PPLI",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-11-06",
+   "exit": "2026-12-07",
+   "r": 0.279,
+   "reason": "time"
+  },
+  {
+   "m": "crypto",
+   "s": "SPYX",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-11-22",
+   "exit": "2026-12-21",
+   "r": 0.834,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CGNT",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2026-11-24",
+   "exit": null,
+   "r": 0.6387,
+   "reason": "open"
+  },
+  {
+   "m": "nasdaq",
+   "s": "ORLY",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2026-12-01",
+   "exit": "2026-12-15",
+   "r": -1.4297,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "360",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-12-03",
+   "exit": null,
+   "r": -0.0891,
+   "reason": "open"
+  },
+  {
+   "m": "nasdaq",
+   "s": "ITRI",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2023-03-30",
+   "exit": "2023-04-28",
+   "r": -0.12,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "CUV",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2023-04-14",
+   "exit": "2023-05-15",
+   "r": -0.2666,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "HLNE",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-04-18",
+   "exit": "2023-05-17",
+   "r": -0.391,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "CASH",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-05-19",
+   "exit": "2023-06-20",
+   "r": 0.1322,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "LPLA",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2023-06-26",
+   "exit": "2023-10-03",
+   "r": 1.8054,
+   "reason": "trail"
+  },
+  {
+   "m": "asx",
+   "s": "ORA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-06-30",
+   "exit": "2023-08-21",
+   "r": 1.6604,
+   "reason": "trail"
+  },
+  {
+   "m": "asx",
+   "s": "CGF",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-07-17",
+   "exit": "2023-08-15",
+   "r": 0.0005,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "EBAY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-07-18",
+   "exit": "2023-08-16",
+   "r": -0.5517,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "KMB",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-08-08",
+   "exit": "2023-09-06",
+   "r": -0.4577,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "BMRN",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-08-24",
+   "exit": "2023-09-22",
+   "r": -0.3995,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "SGM",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-08-30",
+   "exit": "2023-09-11",
+   "r": -1.0832,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "AIZ",
+   "cell": "1D break",
+   "grade": "A",
+   "entry": "2023-08-31",
+   "exit": "2023-09-29",
+   "r": 0.0365,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "KMB",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-09-11",
+   "exit": "2023-09-27",
+   "r": -1.0185,
+   "reason": "stop"
+  },
+  {
+   "m": "nasdaq",
+   "s": "INTC",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-09-29",
+   "exit": "2023-10-30",
+   "r": 0.0006,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "SANM",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-11-02",
+   "exit": "2023-11-07",
+   "r": -1.5434,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "WDS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2023-12-21",
+   "exit": "2024-01-19",
+   "r": -0.0941,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "WDS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-03-26",
+   "exit": "2024-04-24",
+   "r": -0.6023,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "AEIS",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-04-25",
+   "exit": "2025-03-03",
+   "r": 2.4877,
    "reason": "trail"
   },
   {
    "m": "nasdaq",
-   "s": "CVCO",
-   "cell": "3D reclaim",
+   "s": "GLPI",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-05-20",
+   "exit": "2024-06-18",
+   "r": -0.1797,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "NXST",
+   "cell": "1W reclaim",
    "grade": "A",
-   "entry": "2026-10-26",
-   "exit": "2026-11-03",
-   "r": 1.5976,
+   "entry": "2024-07-01",
+   "exit": "2024-07-30",
+   "r": 0.5849,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "ING",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-09-27",
+   "exit": "2024-10-28",
+   "r": -0.2855,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "MKSI",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2024-10-14",
+   "exit": "2024-11-12",
+   "r": 0.1526,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "NTES",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-12-05",
+   "exit": "2025-01-03",
+   "r": -0.1342,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "KDP",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2024-12-13",
+   "exit": "2025-01-13",
+   "r": -0.648,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "ZBRA",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-02-27",
+   "exit": "2025-03-10",
+   "r": -1.1416,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "S32",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-03-07",
+   "exit": "2025-04-03",
+   "r": -1.0485,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "CWY",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-04-07",
+   "exit": "2025-05-06",
+   "r": 0.2699,
+   "reason": "time"
+  },
+  {
+   "m": "asx",
+   "s": "ING",
+   "cell": "1D break",
+   "grade": "A",
+   "entry": "2025-04-15",
+   "exit": "2025-08-22",
+   "r": -0.7414,
    "reason": "trail"
+  },
+  {
+   "m": "asx",
+   "s": "BHP",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2025-05-16",
+   "exit": "2025-06-16",
+   "r": -0.2543,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "SBUX",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2025-08-11",
+   "exit": "2025-09-09",
+   "r": -0.4873,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "OTEX",
+   "cell": "1D break",
+   "grade": "A+",
+   "entry": "2025-09-05",
+   "exit": "2025-10-06",
+   "r": 0.7401,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "OTEX",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-01-09",
+   "exit": "2026-01-20",
+   "r": -1.3746,
+   "reason": "stop"
+  },
+  {
+   "m": "asx",
+   "s": "TNE",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2026-02-18",
+   "exit": "2026-03-19",
+   "r": 0.4906,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "FIP",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2026-03-24",
+   "exit": "2026-05-08",
+   "r": -0.0119,
+   "reason": "trail"
+  },
+  {
+   "m": "nasdaq",
+   "s": "SSNC",
+   "cell": "1W reclaim",
+   "grade": "A",
+   "entry": "2026-04-01",
+   "exit": "2026-04-30",
+   "r": 0.1783,
+   "reason": "time"
+  },
+  {
+   "m": "nasdaq",
+   "s": "ADSK",
+   "cell": "1W reclaim",
+   "grade": "A+",
+   "entry": "2026-05-05",
+   "exit": "2026-06-03",
+   "r": -0.3396,
+   "reason": "time"
   }
  ],
  "variants": {
   "baseline": {
-   "taken": 396,
-   "slot_months": 648.7064,
-   "r_per_slot_month": -0.012,
-   "r_per_slot_month_house": 0.0357
+   "taken": 346,
+   "slot_months": 461.1088,
+   "r_per_slot_month": -0.0754,
+   "r_per_slot_month_house": -0.0514
   },
   "by_name": {
    "V10_1d_break_crypto_only": {
-    "delta": "asx cells 1W reclaim/break, 3D reclaim; nasdaq cells 1W reclaim/break, 3D reclaim",
+    "delta": "asx cells 1W reclaim/break; nasdaq cells 1W reclaim/break",
     "kind": "entry_rule",
-    "pass": true,
-    "split_entry_date": "2024-08-05",
+    "pass": false,
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0313,
-      "delta": 0.0433,
-      "pass": true
+      "baseline": -0.0754,
+      "variant": -0.0797,
+      "delta": -0.0043,
+      "pass": false
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": -0.0491,
-      "delta": 0.0324,
-      "pass": true
+      "baseline": -0.1368,
+      "variant": -0.1511,
+      "delta": -0.0143,
+      "pass": false
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0596,
-      "delta": 0.0537,
-      "pass": true
+      "baseline": -0.0474,
+      "variant": -0.0527,
+      "delta": -0.0053,
+      "pass": false
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": 0.0287,
-      "delta": 0.0147,
-      "pass": true
+      "baseline": -0.0383,
+      "variant": -0.0383,
+      "delta": 0.0,
+      "pass": false
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0346,
-      "delta": 0.0785,
-      "pass": true
+      "baseline": -0.1163,
+      "variant": -0.132,
+      "delta": -0.0157,
+      "pass": false
      }
     },
-    "taken": 367,
-    "slot_months": 654.7187,
-    "r_per_slot_month": 0.0313,
-    "r_per_slot_month_house": 0.0541
+    "taken": 325,
+    "slot_months": 425.0349,
+    "r_per_slot_month": -0.0797,
+    "r_per_slot_month_house": -0.06
    },
    "V11_cut_mae0.5": {
     "delta": "cut pre-TP1 at -0.5R adverse",
     "kind": "exit_rule",
     "pass": false,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": -0.0001,
-      "delta": 0.0119,
-      "pass": true
+      "baseline": -0.0754,
+      "variant": -0.1089,
+      "delta": -0.0335,
+      "pass": false
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": -0.1006,
-      "delta": -0.0191,
+      "baseline": -0.1368,
+      "variant": -0.1708,
+      "delta": -0.034,
       "pass": false
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0235,
-      "delta": 0.0176,
-      "pass": true
+      "baseline": -0.0474,
+      "variant": -0.0867,
+      "delta": -0.0393,
+      "pass": false
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": -0.0066,
-      "delta": -0.0206,
+      "baseline": -0.0383,
+      "variant": -0.0871,
+      "delta": -0.0488,
       "pass": false
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0075,
-      "delta": 0.0514,
+      "baseline": -0.1163,
+      "variant": -0.1319,
+      "delta": -0.0156,
+      "pass": false
+     }
+    },
+    "taken": 379,
+    "slot_months": 426.0862,
+    "r_per_slot_month": -0.1089,
+    "r_per_slot_month_house": -0.054
+   },
+   "V12_wait_after_time_stop": {
+    "delta": "V12_wait_after_time_stop",
+    "kind": "entry_rule",
+    "pass": false,
+    "split_entry_date": "2024-06-27",
+    "checks": {
+     "overall": {
+      "baseline": -0.0754,
+      "variant": -0.0749,
+      "delta": 0.0005,
+      "pass": true
+     },
+     "market:asx": {
+      "baseline": -0.1368,
+      "variant": -0.1503,
+      "delta": -0.0135,
+      "pass": false
+     },
+     "market:nasdaq": {
+      "baseline": -0.0474,
+      "variant": -0.0399,
+      "delta": 0.0075,
+      "pass": true
+     },
+     "half:first": {
+      "baseline": -0.0383,
+      "variant": -0.0359,
+      "delta": 0.0024,
+      "pass": true
+     },
+     "half:second": {
+      "baseline": -0.1163,
+      "variant": -0.1136,
+      "delta": 0.0027,
       "pass": true
      }
     },
-    "taken": 463,
-    "slot_months": 622.423,
-    "r_per_slot_month": -0.0001,
-    "r_per_slot_month_house": 0.05
+    "taken": 335,
+    "slot_months": 413.7659,
+    "r_per_slot_month": -0.0749,
+    "r_per_slot_month_house": -0.0496
    },
    "V1_hold_42d": {
     "delta": "time-stop 42d",
     "kind": "exit_rule",
-    "pass": false,
-    "split_entry_date": "2024-08-05",
+    "pass": true,
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0289,
-      "delta": 0.0409,
+      "baseline": -0.0754,
+      "variant": -0.0203,
+      "delta": 0.0551,
       "pass": true
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": 0.0026,
-      "delta": 0.0841,
+      "baseline": -0.1368,
+      "variant": -0.0392,
+      "delta": 0.0976,
       "pass": true
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0379,
-      "delta": 0.032,
+      "baseline": -0.0474,
+      "variant": -0.0096,
+      "delta": 0.0378,
       "pass": true
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": -0.0101,
-      "delta": -0.0241,
-      "pass": false
+      "baseline": -0.0383,
+      "variant": -0.0003,
+      "delta": 0.038,
+      "pass": true
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0849,
-      "delta": 0.1288,
+      "baseline": -0.1163,
+      "variant": -0.0432,
+      "delta": 0.0731,
       "pass": true
      }
     },
-    "taken": 256,
-    "slot_months": 669.3388,
-    "r_per_slot_month": 0.0289,
-    "r_per_slot_month_house": 0.0469
+    "taken": 269,
+    "slot_months": 555.269,
+    "r_per_slot_month": -0.0203,
+    "r_per_slot_month_house": -0.0044
    },
    "V1_hold_56d": {
     "delta": "time-stop 56d",
     "kind": "exit_rule",
     "pass": true,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0282,
-      "delta": 0.0402,
+      "baseline": -0.0754,
+      "variant": -0.0213,
+      "delta": 0.0541,
       "pass": true
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": 0.0332,
-      "delta": 0.1147,
+      "baseline": -0.1368,
+      "variant": -0.0229,
+      "delta": 0.1139,
       "pass": true
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.027,
-      "delta": 0.0211,
+      "baseline": -0.0474,
+      "variant": -0.0134,
+      "delta": 0.034,
       "pass": true
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": 0.0401,
-      "delta": 0.0261,
+      "baseline": -0.0383,
+      "variant": -0.0152,
+      "delta": 0.0231,
       "pass": true
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0142,
-      "delta": 0.0581,
+      "baseline": -0.1163,
+      "variant": -0.0284,
+      "delta": 0.0879,
       "pass": true
      }
     },
-    "taken": 210,
-    "slot_months": 674.2998,
-    "r_per_slot_month": 0.0282,
-    "r_per_slot_month_house": 0.0528
+    "taken": 232,
+    "slot_months": 616.4764,
+    "r_per_slot_month": -0.0213,
+    "r_per_slot_month_house": -0.0019
    },
    "V1_hold_off": {
     "delta": "time-stop off",
     "kind": "exit_rule",
     "pass": true,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0672,
-      "delta": 0.0792,
+      "baseline": -0.0754,
+      "variant": 0.03,
+      "delta": 0.1054,
       "pass": true
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": 0.0115,
-      "delta": 0.093,
+      "baseline": -0.1368,
+      "variant": 0.0413,
+      "delta": 0.1781,
       "pass": true
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0732,
-      "delta": 0.0673,
+      "baseline": -0.0474,
+      "variant": 0.0178,
+      "delta": 0.0652,
       "pass": true
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": 0.0684,
-      "delta": 0.0544,
+      "baseline": -0.0383,
+      "variant": 0.0115,
+      "delta": 0.0498,
       "pass": true
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0647,
-      "delta": 0.1086,
+      "baseline": -0.1163,
+      "variant": 0.0599,
+      "delta": 0.1762,
       "pass": true
      }
     },
-    "taken": 74,
-    "slot_months": 688.3285,
-    "r_per_slot_month": 0.0672,
-    "r_per_slot_month_house": 0.0779
+    "taken": 75,
+    "slot_months": 663.7207,
+    "r_per_slot_month": 0.03,
+    "r_per_slot_month_house": 0.0404
    },
    "V2_cut_d10_mfe0.25": {
     "delta": "early cut day 10 if mfe_r < 0.25",
     "kind": "exit_rule",
     "pass": false,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0058,
-      "delta": 0.0178,
-      "pass": true
+      "baseline": -0.0754,
+      "variant": -0.0943,
+      "delta": -0.0189,
+      "pass": false
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": -0.1269,
-      "delta": -0.0454,
+      "baseline": -0.1368,
+      "variant": -0.1692,
+      "delta": -0.0324,
       "pass": false
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0342,
-      "delta": 0.0283,
-      "pass": true
+      "baseline": -0.0474,
+      "variant": -0.0617,
+      "delta": -0.0143,
+      "pass": false
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": -0.0252,
-      "delta": -0.0392,
+      "baseline": -0.0383,
+      "variant": -0.0628,
+      "delta": -0.0245,
       "pass": false
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0459,
-      "delta": 0.0898,
-      "pass": true
+      "baseline": -0.1163,
+      "variant": -0.1315,
+      "delta": -0.0152,
+      "pass": false
      }
     },
-    "taken": 534,
-    "slot_months": 616.0164,
-    "r_per_slot_month": 0.0058,
-    "r_per_slot_month_house": 0.0323
+    "taken": 439,
+    "slot_months": 384.8542,
+    "r_per_slot_month": -0.0943,
+    "r_per_slot_month_house": -0.0703
    },
    "V2_cut_d10_mfe0.5": {
     "delta": "early cut day 10 if mfe_r < 0.5",
     "kind": "exit_rule",
     "pass": false,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0045,
-      "delta": 0.0165,
+      "baseline": -0.0754,
+      "variant": -0.0739,
+      "delta": 0.0015,
       "pass": true
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": -0.191,
-      "delta": -0.1095,
+      "baseline": -0.1368,
+      "variant": -0.1429,
+      "delta": -0.0061,
       "pass": false
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0455,
-      "delta": 0.0396,
+      "baseline": -0.0474,
+      "variant": -0.0453,
+      "delta": 0.0021,
       "pass": true
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": -0.0253,
-      "delta": -0.0393,
+      "baseline": -0.0383,
+      "variant": -0.0632,
+      "delta": -0.0249,
       "pass": false
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0398,
-      "delta": 0.0837,
+      "baseline": -0.1163,
+      "variant": -0.0854,
+      "delta": 0.0309,
       "pass": true
      }
     },
-    "taken": 664,
-    "slot_months": 584.3121,
-    "r_per_slot_month": 0.0045,
-    "r_per_slot_month_house": 0.038
+    "taken": 474,
+    "slot_months": 317.3388,
+    "r_per_slot_month": -0.0739,
+    "r_per_slot_month_house": -0.0532
    },
    "V2_cut_d14_mfe0.25": {
     "delta": "early cut day 14 if mfe_r < 0.25",
     "kind": "exit_rule",
     "pass": false,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0304,
-      "delta": 0.0424,
-      "pass": true
-     },
-     "market:asx": {
-      "baseline": -0.0815,
-      "variant": -0.1239,
-      "delta": -0.0424,
+      "baseline": -0.0754,
+      "variant": -0.0908,
+      "delta": -0.0154,
       "pass": false
      },
-     "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0726,
-      "delta": 0.0667,
+     "market:asx": {
+      "baseline": -0.1368,
+      "variant": -0.1176,
+      "delta": 0.0192,
       "pass": true
      },
+     "market:nasdaq": {
+      "baseline": -0.0474,
+      "variant": -0.0795,
+      "delta": -0.0321,
+      "pass": false
+     },
      "half:first": {
-      "baseline": 0.014,
-      "variant": 0.0039,
-      "delta": -0.0101,
+      "baseline": -0.0383,
+      "variant": -0.0685,
+      "delta": -0.0302,
       "pass": false
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0675,
-      "delta": 0.1114,
+      "baseline": -0.1163,
+      "variant": -0.1158,
+      "delta": 0.0005,
       "pass": true
      }
     },
-    "taken": 439,
-    "slot_months": 637.8973,
-    "r_per_slot_month": 0.0304,
-    "r_per_slot_month_house": 0.0588
+    "taken": 406,
+    "slot_months": 411.6632,
+    "r_per_slot_month": -0.0908,
+    "r_per_slot_month_house": -0.0666
    },
    "V2_cut_d14_mfe0.5": {
     "delta": "early cut day 14 if mfe_r < 0.5",
     "kind": "exit_rule",
     "pass": false,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0237,
-      "delta": 0.0357,
-      "pass": true
+      "baseline": -0.0754,
+      "variant": -0.0864,
+      "delta": -0.011,
+      "pass": false
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": -0.0998,
-      "delta": -0.0183,
+      "baseline": -0.1368,
+      "variant": -0.1613,
+      "delta": -0.0245,
       "pass": false
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0534,
-      "delta": 0.0475,
-      "pass": true
+      "baseline": -0.0474,
+      "variant": -0.0544,
+      "delta": -0.007,
+      "pass": false
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": -0.0197,
-      "delta": -0.0337,
+      "baseline": -0.0383,
+      "variant": -0.0482,
+      "delta": -0.0099,
       "pass": false
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.079,
-      "delta": 0.1229,
-      "pass": true
+      "baseline": -0.1163,
+      "variant": -0.1277,
+      "delta": -0.0114,
+      "pass": false
      }
     },
-    "taken": 523,
-    "slot_months": 617.7906,
-    "r_per_slot_month": 0.0237,
-    "r_per_slot_month_house": 0.0477
+    "taken": 422,
+    "slot_months": 348.5832,
+    "r_per_slot_month": -0.0864,
+    "r_per_slot_month_house": -0.0598
    },
    "V3_weekly_level": {
     "delta": "level_tf in ('weekly',)",
     "kind": "entry_rule",
     "pass": true,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0579,
-      "delta": 0.0699,
+      "baseline": -0.0754,
+      "variant": -0.0491,
+      "delta": 0.0263,
       "pass": true
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": 0.0332,
-      "delta": 0.1147,
+      "baseline": -0.1368,
+      "variant": -0.0974,
+      "delta": 0.0394,
       "pass": true
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.061,
-      "delta": 0.0551,
+      "baseline": -0.0474,
+      "variant": -0.0393,
+      "delta": 0.0081,
       "pass": true
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": 0.0314,
+      "baseline": -0.0383,
+      "variant": -0.0209,
       "delta": 0.0174,
       "pass": true
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.1052,
-      "delta": 0.1491,
+      "baseline": -0.1163,
+      "variant": -0.0821,
+      "delta": 0.0342,
       "pass": true
      }
     },
-    "taken": 311,
-    "slot_months": 555.4333,
-    "r_per_slot_month": 0.0579,
-    "r_per_slot_month_house": 0.0698
+    "taken": 321,
+    "slot_months": 441.6591,
+    "r_per_slot_month": -0.0491,
+    "r_per_slot_month_house": -0.0288
    },
    "V4_break_only": {
     "delta": "entry_types ('break',)",
     "kind": "entry_rule",
-    "pass": false,
-    "split_entry_date": "2024-08-05",
+    "pass": true,
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0109,
-      "delta": 0.0229,
+      "baseline": -0.0754,
+      "variant": 0.0134,
+      "delta": 0.0888,
       "pass": true
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": -0.0447,
-      "delta": 0.0368,
+      "baseline": -0.1368,
+      "variant": -0.0854,
+      "delta": 0.0514,
       "pass": true
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0323,
-      "delta": 0.0264,
+      "baseline": -0.0474,
+      "variant": 0.0553,
+      "delta": 0.1027,
       "pass": true
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": -0.0439,
-      "delta": -0.0579,
-      "pass": false
+      "baseline": -0.0383,
+      "variant": 0.01,
+      "delta": 0.0483,
+      "pass": true
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0765,
-      "delta": 0.1204,
+      "baseline": -0.1163,
+      "variant": 0.0158,
+      "delta": 0.1321,
       "pass": true
      }
     },
-    "taken": 141,
-    "slot_months": 277.2895,
-    "r_per_slot_month": 0.0109,
-    "r_per_slot_month_house": 0.04
+    "taken": 119,
+    "slot_months": 249.8563,
+    "r_per_slot_month": 0.0134,
+    "r_per_slot_month_house": 0.0454
    },
    "V4_reclaim_break": {
     "delta": "entry_types ('reclaim', 'break')",
     "kind": "entry_rule",
     "pass": false,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0182,
-      "delta": 0.0302,
+      "baseline": -0.0754,
+      "variant": -0.0705,
+      "delta": 0.0049,
       "pass": true
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": -0.0503,
-      "delta": 0.0312,
+      "baseline": -0.1368,
+      "variant": -0.1274,
+      "delta": 0.0094,
       "pass": true
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0445,
-      "delta": 0.0386,
-      "pass": true
-     },
-     "half:first": {
-      "baseline": 0.014,
-      "variant": 0.0091,
-      "delta": -0.0049,
+      "baseline": -0.0474,
+      "variant": -0.051,
+      "delta": -0.0036,
       "pass": false
      },
-     "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.031,
-      "delta": 0.0749,
+     "half:first": {
+      "baseline": -0.0383,
+      "variant": -0.0166,
+      "delta": 0.0217,
       "pass": true
+     },
+     "half:second": {
+      "baseline": -0.1163,
+      "variant": -0.1412,
+      "delta": -0.0249,
+      "pass": false
      }
     },
-    "taken": 373,
-    "slot_months": 653.7002,
-    "r_per_slot_month": 0.0182,
-    "r_per_slot_month_house": 0.0505
+    "taken": 382,
+    "slot_months": 496.46,
+    "r_per_slot_month": -0.0705,
+    "r_per_slot_month_house": -0.0309
    },
    "V5_aplus_only": {
     "delta": "grades ('A+',)",
     "kind": "entry_rule",
-    "pass": true,
-    "split_entry_date": "2024-08-05",
+    "pass": false,
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0493,
-      "delta": 0.0613,
-      "pass": true
+      "baseline": -0.0754,
+      "variant": -0.0754,
+      "delta": 0.0,
+      "pass": false
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": 0.0046,
-      "delta": 0.0861,
-      "pass": true
+      "baseline": -0.1368,
+      "variant": -0.144,
+      "delta": -0.0072,
+      "pass": false
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0631,
-      "delta": 0.0572,
+      "baseline": -0.0474,
+      "variant": -0.0467,
+      "delta": 0.0007,
       "pass": true
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": 0.0273,
-      "delta": 0.0133,
-      "pass": true
+      "baseline": -0.0383,
+      "variant": -0.046,
+      "delta": -0.0077,
+      "pass": false
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0844,
-      "delta": 0.1283,
+      "baseline": -0.1163,
+      "variant": -0.116,
+      "delta": 0.0003,
       "pass": true
      }
     },
-    "taken": 333,
-    "slot_months": 635.0719,
-    "r_per_slot_month": 0.0493,
-    "r_per_slot_month_house": 0.0695
+    "taken": 314,
+    "slot_months": 429.6016,
+    "r_per_slot_month": -0.0754,
+    "r_per_slot_month_house": -0.0523
    },
-   "V6_no_3d_reclaim": {
-    "delta": "cells 1W reclaim/break, 1D break",
+   "V6_with_3d_reclaim": {
+    "delta": "cells 1W reclaim/break, 3D reclaim, 1D break",
     "kind": "entry_rule",
     "pass": true,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0457,
-      "delta": 0.0577,
+      "baseline": -0.0754,
+      "variant": -0.008,
+      "delta": 0.0674,
       "pass": true
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": 0.008,
-      "delta": 0.0895,
+      "baseline": -0.1368,
+      "variant": -0.0614,
+      "delta": 0.0754,
       "pass": true
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0515,
-      "delta": 0.0456,
+      "baseline": -0.0474,
+      "variant": 0.0145,
+      "delta": 0.0619,
       "pass": true
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": 0.0303,
-      "delta": 0.0163,
+      "baseline": -0.0383,
+      "variant": -0.0071,
+      "delta": 0.0312,
       "pass": true
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0737,
-      "delta": 0.1176,
+      "baseline": -0.1163,
+      "variant": -0.0096,
+      "delta": 0.1067,
       "pass": true
      }
     },
-    "taken": 330,
-    "slot_months": 570.1191,
-    "r_per_slot_month": 0.0457,
-    "r_per_slot_month_house": 0.0566
+    "taken": 303,
+    "slot_months": 631.655,
+    "r_per_slot_month": -0.008,
+    "r_per_slot_month_house": 0.0102
    },
    "V7_no_asx": {
     "delta": "markets except asx",
     "kind": "entry_rule",
     "pass": true,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0816,
-      "delta": 0.0936,
+      "baseline": -0.0754,
+      "variant": -0.0465,
+      "delta": 0.0289,
       "pass": true
      },
      "market:asx": {
-      "baseline": -0.0815,
+      "baseline": -0.1368,
       "variant": null,
       "delta": null,
       "pass": null
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0849,
-      "delta": 0.079,
+      "baseline": -0.0474,
+      "variant": -0.0472,
+      "delta": 0.0002,
       "pass": true
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": 0.0545,
-      "delta": 0.0405,
+      "baseline": -0.0383,
+      "variant": -0.0087,
+      "delta": 0.0296,
       "pass": true
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.1216,
-      "delta": 0.1655,
+      "baseline": -0.1163,
+      "variant": -0.0962,
+      "delta": 0.0201,
       "pass": true
      }
     },
-    "taken": 280,
-    "slot_months": 610.1355,
-    "r_per_slot_month": 0.0816,
-    "r_per_slot_month_house": 0.0965
+    "taken": 217,
+    "slot_months": 317.5688,
+    "r_per_slot_month": -0.0465,
+    "r_per_slot_month_house": -0.0238
    },
-   "V8_asx_3d_reclaim_off": {
-    "delta": "asx cells 1W reclaim/break, 1D break",
+   "V8_3d_reclaim_off_asx_only": {
+    "delta": "nasdaq cells 1W reclaim/break, 3D reclaim, 1D break; crypto cells 1W reclaim/break, 3D reclaim, 1D break",
     "kind": "entry_rule",
     "pass": true,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0526,
-      "delta": 0.0646,
+      "baseline": -0.0754,
+      "variant": 0.0073,
+      "delta": 0.0827,
       "pass": true
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": 0.0477,
-      "delta": 0.1292,
+      "baseline": -0.1368,
+      "variant": -0.0574,
+      "delta": 0.0794,
       "pass": true
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0527,
-      "delta": 0.0468,
+      "baseline": -0.0474,
+      "variant": 0.0263,
+      "delta": 0.0737,
       "pass": true
      },
      "half:first": {
-      "baseline": 0.014,
-      "variant": 0.0272,
-      "delta": 0.0132,
+      "baseline": -0.0383,
+      "variant": -0.0074,
+      "delta": 0.0309,
       "pass": true
      },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0822,
-      "delta": 0.1261,
+      "baseline": -0.1163,
+      "variant": 0.0296,
+      "delta": 0.1459,
       "pass": true
      }
     },
-    "taken": 387,
-    "slot_months": 637.5031,
-    "r_per_slot_month": 0.0526,
-    "r_per_slot_month_house": 0.0744
+    "taken": 310,
+    "slot_months": 614.9322,
+    "r_per_slot_month": 0.0073,
+    "r_per_slot_month_house": 0.0229
    },
    "V9_no_1w_break": {
-    "delta": "cells 1W reclaim, 3D reclaim, 1D break",
+    "delta": "cells 1W reclaim, 1D break",
     "kind": "entry_rule",
     "pass": false,
-    "split_entry_date": "2024-08-05",
+    "split_entry_date": "2024-06-27",
     "checks": {
      "overall": {
-      "baseline": -0.012,
-      "variant": 0.0199,
-      "delta": 0.0319,
+      "baseline": -0.0754,
+      "variant": -0.0731,
+      "delta": 0.0023,
       "pass": true
      },
      "market:asx": {
-      "baseline": -0.0815,
-      "variant": -0.0335,
-      "delta": 0.048,
+      "baseline": -0.1368,
+      "variant": -0.1309,
+      "delta": 0.0059,
       "pass": true
      },
      "market:nasdaq": {
-      "baseline": 0.0059,
-      "variant": 0.0334,
-      "delta": 0.0275,
-      "pass": true
-     },
-     "half:first": {
-      "baseline": 0.014,
-      "variant": 0.0068,
-      "delta": -0.0072,
+      "baseline": -0.0474,
+      "variant": -0.0474,
+      "delta": 0.0,
       "pass": false
      },
+     "half:first": {
+      "baseline": -0.0383,
+      "variant": -0.0374,
+      "delta": 0.0009,
+      "pass": true
+     },
      "half:second": {
-      "baseline": -0.0439,
-      "variant": 0.0347,
-      "delta": 0.0786,
+      "baseline": -0.1163,
+      "variant": -0.1125,
+      "delta": 0.0038,
       "pass": true
      }
     },
-    "taken": 368,
-    "slot_months": 652.1561,
-    "r_per_slot_month": 0.0199,
-    "r_per_slot_month_house": 0.057
+    "taken": 341,
+    "slot_months": 457.5606,
+    "r_per_slot_month": -0.0731,
+    "r_per_slot_month_house": -0.0491
    }
   },
-  "best": "V7_no_asx"
+  "best": "V8_3d_reclaim_off_asx_only"
  }
 }
