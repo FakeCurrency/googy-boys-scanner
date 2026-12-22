@@ -1626,10 +1626,52 @@ replay lost what live lost. So the live loss is real for those weeks; what
 is not known is whether those weeks were typical. That is a question for the
 next cycle's pack, not a reason to change hc4-3 mid-cycle.
 
+**What its weekly trades stood on.** 305 of the 346 trades were weekly setups.
+A replay reads each name from its first downloaded price, so for the first 200
+weeks every "200-week average" is shorter than that, however old the company.
+The live scan reads five years back from every day and mostly does not have
+that gap. Worked out from the committed `summary.json` and `inputs.json`:
+
+| Weekly setups, by what the level stood on | Trades | Average R | R per slot-month | Entries |
+|---|---|---|---|---|
+| a full 200 weeks | 54 | -0.100 | -0.108 | 16 Oct 2025 to 3 Dec 2026 |
+| short, because the download starts in Dec 2021 | 244 | -0.086 | -0.062 | 8 Feb 2023 to 23 Sep 2025 |
+| short, because the name is young | 7 | -0.319 | -0.360 | 5 Dec 2023 to 22 Nov 2026 |
+
+Four in five of its weekly trades were judged on an average the live scan would
+mostly not have used. Both big groups lost about the same, so this does not
+explain the loss. It does mean the weekly reclaim has hardly been tested yet as
+it is really traded. The report now prints this table on every run. The
+full-size run is better read on ten years of prices than five (his call; about
+2.6 times the computing).
+
+**In the grid for the next replay: V13 to V17** (simulation only, nothing here
+is live):
+
+| Variant | The question it answers | Where the live rule stands |
+|---|---|---|
+| `V13_exit_all_day14` | Is it better to sell everything on day 14, before or after the first target? | The time stop acts only before TP1, after more than 28 days; a runner is left to its stop and targets. The day-14 stamp (PR-16) is report only. |
+| `V14_min_rr_every_fill` | Should every setup, not only a break, be refused when its fill leaves under 1.5 reward to risk? | Breaks only (`VIVEK_BOT_FILL_RECHECK_TRIGGERS`). Six open trades sat under 1.5 at their fill on 22 Dec: five are 3D reclaims, which hc4-3 no longer opens, and one (MMSI, 0.81) is a weekly reclaim, which it does. |
+| `V15_full_history_level` | Should a plan be refused when its level stands on fewer than 200 of its own bars? | No. The scan's `sma_proxy` flag is never used to refuse a trade. |
+| `V16_half_at_tp1` | Bank half at the first target (50/25/15) rather than a quarter? | 25/50/15 at the three targets, 10% runs on. |
+| `V17_stop_holds_to_tp2` | Leave the stop where the entry set it until the second target? | Break-even at TP1, the TP1 price at TP2. |
+
+V13, V16 and V17 change how a trade is sold, so read their 90% band; the placebo
+column is built for entry filters. The grid now tries 23 variants, so some will
+pass by luck: only a pass that repeats counts, on other names or, when the run
+holds every name, in both halves of the list. V15's verdict mixes its rule with
+the calendar: what it would refuse live is the "name is young" row above. The
+replay buys at the next session's open, so it cannot say what a fill booked in
+the 15 minutes after the bell is worth, nor a fill on a day the name did not
+trade: it never makes either. It has one bar a day, so it cannot compare the
+open with the first scan's price.
+
 **The next step that would settle it** is the same replay over every listed
-name instead of a sample (about 3,250 names; a few hours on the free
-runners). It is the first item of the game plan's phase 4 and waits for his
-go. Until it has run, no replay figure should move a rule.
+name instead of a sample (about 3,150 names; about 25 minutes on the free
+runners over five years by the last run's speed, about an hour over ten; under
+an hour and about two and a half at the older, slower figure). The button is
+ready: Actions, Full replay, Run workflow. It is the first item of the game
+plan's phase 4 and waits for his go. Until it has run, no replay figure should move a rule.
 
 ### hc4-2's lines keep their dates (a correction, 22 Dec)
 

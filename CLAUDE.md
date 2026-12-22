@@ -168,7 +168,8 @@ breakout on crypto, ASX and NASDAQ.
 scanner/            config.py (ALL constants) · vivek.py · scan.py · run.py (CLI, publishes bot_rules.json)
                     data.py + exchange_data.py (the one fetch path) · universe.py · conviction.py
                     confluence_alert.py · vivek_backtest.py + vivek_parity.py (+ replay_stats.py,
-                    replay_noise.py, replay_replicate.py, replay_summary.py) · vivek_journal.py
+                    replay_noise.py, replay_replicate.py, replay_summary.py,
+                    replay_pieces.py, replay_halves.py) · vivek_journal.py
                     (trade primitives + the one close writer) · spec*.py · ignition/ · momentum/
                     watchdog.py · sectorcache.py · marketcaps.py · history_archive.py
 scanner/broker/     vivek_bot.py (decisions, RINGFENCED) · vivek_run.py (the paper book) ·
@@ -197,7 +198,7 @@ them.
 
 ---
 
-## Workflows (28)
+## Workflows (29)
 
 | Workflow | Trigger | Does |
 |---|---|---|
@@ -217,7 +218,8 @@ them.
 | `backup_book.yml` | woken by every completed `scan.yml`/`crypto_bot.yml` run (`workflow_run`: cron-job.org's clock, 2026-12-08) + `35 21`/`35 23` fallbacks; ONE gate for all of them (the slot opens 21:35Z and is taken once a snapshot stamped at/after that opening exists; a manual run or a re-run always snapshots) | `backups/<stamp>/` (keep 30) + 90-day artifact + an encrypted off-site copy to Cloudflare R2 (`backup_journal.py offsite`, `tests/test_backup_offsite.py`): one notice and nothing else until all five of its secrets are set, and it can never fail the job (a failed copy is a warning on a green run) |
 | `lens_backtest.yml` | Sunday `0 8` | replays → `vivek_backtest.json`; in the VIVEK and Specs replays a market whose prices came back for under `LENS_BACKTEST_MIN_COVERAGE` (75%) of its names keeps its last good result, with that run's date (PhaseMap's own replay: 50%, under Lenses) |
 | `vivek_backtest.yml` | 1st `0 8` | `vivek_backtest_longonly.json`, under the same 75% floor |
-| `decision_replay.yml` | push `.github/replay-kick`; manual | READ-ONLY parity replay + V1–V11 + live-vs-replay → summary, the LOG + 90-day artifact; red if `public/data` moved. Its second job `commit-summary` (the only one with `contents: write`, own concurrency group, no WATCHDOG entry: it only follows a replay) commits `data/research/decision_replay/summary.json` + `inputs.json` (NEXT100 #14) |
+| `decision_replay.yml` | push `.github/replay-kick`; manual | READ-ONLY parity replay + V1–V17 + live-vs-replay → summary, the LOG + 90-day artifact; red if `public/data` moved. Its second job `commit-summary` (the only one with `contents: write`, own concurrency group, no WATCHDOG entry: it only follows a replay) commits `data/research/decision_replay/summary.json` + `inputs.json` (NEXT100 #14) |
+| `full_replay.yml` | manual; push `.github/full-replay-kick` | READ-ONLY: the decision replay over EVERY name (about 3,150), in pieces. `plan` writes one list, `pieces` (matrix, at most 8 at once) find the signals, `pool` runs one book over all of them at the live caps plus the two-halves check → summary, the LOG + 90-day artifact. Commits nothing, no WATCHDOG entry. A lost piece: "Re-run failed jobs" within 7 days. NOT YET RUN: starting it is the owner's call |
 | `dispatch_scan.yml` | push `.github/scan-kick` | a real `scan.yml` dispatch — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org + Cloudflare actions |
 | `clock_check.yml` | `33 1` daily; manual | are the cron-job.org jobs still on? ONE read of the job list (`scripts/cronjob_check.py` over `config.CLOCK_JOBS`): red, one run a day until fixed, for a job that is missing, off, has no next run, calls something else or has gone quiet. A failed last call is a WARNING line; no key, no answer or a 429 is `COULD NOT CHECK` and green. Read-only: own group, no WATCHDOG entry |
@@ -1353,6 +1355,36 @@ trades on a shut market, shipped early on the owner's order of 22 Dec).
   per replay, ~2× only on a run where a variant passes. Tests:
   `tests/test_replay_fair_judge.py`, `test_replay_noise.py`,
   `test_replay_summary.py`, `test_decision_replay_workflow.py`.
+- **The full-size replay (22 Dec 2026, simulation only; built, NOT YET RUN,
+  starting it is the owner's call):** `scanner/replay_pieces.py` (plan / piece /
+  pool) cuts the signal pass over every name into pieces and hands them back to
+  `run_parity(loaded=..., halves=True)`; pooled and whole runs are the same, value
+  for value. The pool refuses a missing, unreadable or doubled piece and one from
+  another list, an earlier run's list, another period, ruleset or commit. A thin
+  download (`VIVEK_PARITY_PIECE_MIN_PRICED`) opens the report as LOW PRICES, a piece
+  priced on a later day as PRICED ON DIFFERENT DAYS; no price at all from
+  `VIVEK_PARITY_PIECE_DEAD_FROM` (5) names or more of a market fails the piece. With
+  every name drawn there is no second sample, so `scanner/replay_halves.py` runs the
+  live rules and each passing variant on two fixed halves of the list at half the
+  caps: "PASS (both halves)" / "(one half only)" / "(neither half)", and only the
+  first can be `best_variant`. That is not proof: 2.6% of 1,600 made-up variants
+  that change nothing read both halves. "Beat random days by more than luck" needs P
+  at or under `VIVEK_PARITY_HALVES_MAX_P` (0.10). A run of one market can pass no
+  variant (the gate needs ASX and NASDAQ). Tests: `test_replay_pieces.py`,
+  `test_replay_halves.py`, `test_full_replay_workflow.py`.
+- **V13 to V17 (22 Dec 2026, simulation only; nothing here is live):** all out on
+  day 14, R:R at every fill, no short-history level, half at TP1, the entry stop
+  until TP2. One `ParityRules` knob each, all off by default; numbers in
+  `VIVEK_PARITY_EXIT_ALL_DAYS` and `VIVEK_PARITY_HALF_AT_TP1_SCALE`. The report's
+  `baseline.history` table splits the live rules' trades by a full 200 bars
+  against a short history, and the short ones into "the download starts too late"
+  and "the name is young": the download's first day is the market's newest bar less
+  the period asked for, never read off the names, and bars that begin within
+  `VIVEK_PARITY_DOWNLOAD_START_DAYS` (30) of it count as listed before it. 244 of
+  the 305 weekly trades in the 22 Dec run stood on a short average only because its
+  prices start in Dec 2021, which the live scan rarely meets, so a big run is better
+  read on ten years. The replay fills at the next open, so it cannot price a fill booked after
+  the bell or on a day the name did not trade. `tests/test_replay_untested_ideas.py`.
 
 ## 20 MORE (2026-11-03)
 

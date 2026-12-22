@@ -29,12 +29,12 @@
 # its own concurrency group (not `scan`) and, like momentum / ignition, no
 # WATCHDOG_RUNS entry: it only ever follows a replay, which has no clock.
 #
-# RUNTIME. Nearly all of it is vivek.evaluate on every candidate bar (~50-65 ms
-# each, measured; ~400 per name over 5y, ~2x that over 10y), split across the
-# runner's cores (--workers 0 = every CPU). Defaults 300 names/market x 5y:
-# ~300k engine calls = ~4.6 CPU-hours, ~70 min on a 4-vCPU runner, ~2.5 h on
-# 2 vCPUs. 600 x 10y is ~17 CPU-hours (~4+ h even on 4 vCPUs) and does not fit
-# the 330-minute budget; 600 x 5y fits on 4 vCPUs only. limit 0 = every name.
+# RUNTIME. Nearly all of it is vivek.evaluate on every candidate bar, split
+# across the runner's cores (--workers 0 = every CPU). Measured in the 22 Dec
+# 2026 run's log on 4 cores: 26 to 28 ms a call; over 5y, 99 calls a name on
+# the ASX, 242 on NASDAQ, 109 in crypto. Defaults 300 names/market x 5y:
+# 124,000 calls, 16 min of signals, 29 min in all with a second sample. For
+# every name use full_replay.yml, which also checks both halves of the list.
 #
 # Triggers: a manual dispatch, or a push touching .github/replay-kick on any
 # branch (a cloud session can push but cannot call the dispatch API).
