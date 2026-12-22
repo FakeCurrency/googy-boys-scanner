@@ -19,10 +19,16 @@ next read is checked against.
 the NEWS page (owner: "I don't need it"), so enrich() stopped computing
 ``eli5`` / ``top_volume`` and they left ENRICHED_KEYS. The last test below pins
 that a file published BEFORE the removal cannot carry them back in.
+
+2026-12-22: each market's block says whether its exchange is shut (`shut`), for
+the page's headings: their clock knew no holidays, and on Thanksgiving read "US
+session in progress" over Wednesday's numbers. It is the stamp's own answer and
+is never carried.
 """
 
 import datetime as dt
 import json
+import pathlib
 import urllib.error
 
 import pandas as pd
@@ -131,6 +137,28 @@ def test_the_published_tz_label_is_sydneys_abbreviation_at_that_instant(
     out = sectors.fetch()
     assert out["tz_label"] == label
     assert out["generated_at"].endswith(offset)
+
+
+# ── a shut exchange (2026-12-22) ──────────────────────────────────────────────
+
+HEADINGS = json.loads((pathlib.Path(__file__).parent / "fixtures" / "news_heading_cases.json")
+                      .read_text(encoding="utf-8"))["cases"]
+
+
+@pytest.mark.parametrize("case", HEADINGS, ids=[c["stamp"] for c in HEADINGS])
+def test_each_block_says_whether_its_exchange_is_shut_at_the_stamp(monkeypatch, freeze_now, case):
+    # test/staleview.test.js runs the page on the same table.
+    monkeypatch.setattr(sectors, "_calendar", lambda: {"us": [], "asx": []})
+    monkeypatch.setattr(sectors, "_fetch", lambda rows: [])
+    stamp = dt.datetime.fromisoformat(case["stamp"].replace("Z", "+00:00"))
+    freeze_now(sectors, stamp)
+    sec = sectors.fetch()
+    assert dt.datetime.fromisoformat(sec["generated_at"]) == stamp
+    want = {key: case[key]["shut"] for key in ("asx", "us")}
+    assert {key: m["shut"] for key, m in sec["markets"].items()} == want, case["at"]
+    # The last file is from a day that said the opposite: its answer stays there.
+    sectors.carry_forward(sec, {"markets": {key: {"shut": not shut} for key, shut in want.items()}})
+    assert {key: m["shut"] for key, m in sec["markets"].items()} == want, case["at"]
 
 
 # ── the cards: a close Yahoo has served is not forgotten (2026-12-21) ─────────

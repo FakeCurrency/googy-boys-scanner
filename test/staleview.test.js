@@ -2187,6 +2187,34 @@ test("NEWS page: 'Read updated' prints Sydney's date, digits and abbreviation, w
   }
 });
 
+// 22 Dec 2026: the page's clock knew no holidays, so on Thanksgiving it headed
+// Wednesday's numbers "Today so far (US session in progress)", and Christmas Day
+// was next. The file says it now (`shut`); the table is the one its writer is
+// tested on (tests/test_sectors_carry.py).
+const newsHeadings = (stamp, block) => {
+  const page = runNewsPage({ generated_at: stamp, markets: { asx: block("asx"), us: block("us") } });
+  return ["asx", "us"].map((k) => /class="sec-box-title">([^<]*)</.exec(page(`col-${k}`).innerHTML)[1]);
+};
+
+test("NEWS page: a shut exchange is headed as its last session, never in progress or overnight", () => {
+  const { cases } = JSON.parse(fs.readFileSync(
+    path.join(__dirname, "..", "tests", "fixtures", "news_heading_cases.json"), "utf8"));
+  for (const c of cases) {
+    assert.deepStrictEqual(newsHeadings(c.stamp, (k) => ({ shut: c[k].shut })),
+      [c.asx.heading, c.us.heading], c.at);
+  }
+});
+
+test("NEWS page: a file from before `shut` is read on the clock alone, as it always was", () => {
+  const old = (stamp) => newsHeadings(stamp, () => ({}));
+  assert.deepStrictEqual(old("2026-12-25T01:00:00Z"),        // noon on Christmas Day in Sydney
+    ["Today so far (ASX session in progress)", "What happened overnight (US session)"]);
+  assert.deepStrictEqual(old("2026-12-25T17:00:00Z"),        // noon on Christmas Day in New York
+    ["What happened (last ASX session)", "Today so far (US session in progress)"]);
+  assert.deepStrictEqual(old("2026-12-27T01:00:00Z"),        // a Sunday
+    ["What happened (last ASX session)", "What happened overnight (US session)"]);
+});
+
 
 
 // ---------------------------------------------------------------------------
