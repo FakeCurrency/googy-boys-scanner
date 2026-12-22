@@ -1454,8 +1454,8 @@
   // and the equity curve now read the RULES' closes alone (viewRecord,
   // statCards) and the hand closes print on their own line under the tiles.
   // This line still states the composition of the closed list beneath it,
-  // which shows every close; the Performance fold still pools both
-  // (all but its setup card).
+  // which shows every close. The Performance fold reads the rules' closes
+  // alone as well (NEXT100 #55), of every cycle.
   //
   // The list is config VIVEK_BOT_RULES_EXITS (NEXT100 #9), published as
   // bot_rules.json rules_exits: loadBotRules adopts it IN PLACE, so every
@@ -1487,7 +1487,7 @@
     return `<div class="jr-decider">` +
       `<span class="jr-dec-bot">🤖 rules closed <b>${s.bot}</b> · <b>${fmt(s.botR)}</b></span>` +
       `<span class="jr-dec-own">✋ you closed <b>${s.own}</b> · <b>${fmt(s.ownR)}</b></span>` +
-      `<span title="The tiles and the equity curve above read the rules' closes only (22 Dec); this list shows every close. The Performance fold (week review, R distribution, exit quality) pools both. They are different questions.">` +
+      `<span title="The tiles and the equity curve above read the rules' closes only (22 Dec), and so does the Performance fold, over every cycle; this list shows every close. They are different questions.">` +
       `the tiles and curve above: rules closes only</span></div>` + exitMechHTML(list) + tfLineHTML(list);
   }
 
@@ -2661,8 +2661,26 @@
     // repeated the total and the count on the line above it.
   }
 
+  // THE FOLD READS THE RULES' CLOSES ONLY (NEXT100 #55, 22 Dec 2026). The week
+  // review, R distribution and Exit quality pooled the hand closes, so with the
+  // tiles split one page gave two answers to what a trade makes: -0.17R over
+  // 241 here, -0.28R over 169 there. All three now take their rows from here:
+  // the tiles' own viewRecord, over the whole book, each close at the tiles'
+  // own value (prR: a close with no R is 0R there too).
+  const foldCloses = () => viewRecord(state.bot).rules.map((t) => ({ ...t, realized_r: prR(t) }));
+  // What the cards leave out, in one line at the top of the fold; nothing at
+  // all when no trade was closed by hand.
+  function renderFoldHand() {
+    const el = $("#jr-perf-hand");
+    if (!el) return;
+    const { nHand, handAvg } = viewRecord(state.bot);
+    el.textContent = !nHand ? ""
+      : nHand === 1 ? `1 closed by hand is not in here: ${rfmt(handAvg)}.`
+      : `${nHand} closed by hand are not in here: ${rfmt(handAvg)} a trade.`;
+  }
+
   // UX-20 #11 (supersedes #84's rolling bot digest): WEEK REVIEW — calendar
-  // weeks (Mon–Sun, local), the bot book, with ‹ › paging back through history
+  // weeks (Mon–Sun, local), the rules' closes, with ‹ › paging back through history
   // and a per-day dot strip. The ritual it enables: every Friday, page the
   // last few weeks and watch net R by week — the only trend that matters.
   let wkOffset = 0;   // 0 = this week, 1 = last week, …
@@ -2680,13 +2698,11 @@
   function renderWeeklyDigest() {
     const box = $("#jr-digest");
     if (!box) return;
-    const anyEver = (state.bot.closed || []).some((t) => t.realized_r != null);
-    if (!anyEver) { box.hidden = true; return; }
+    const rules = foldCloses();
+    if (!rules.length) { box.hidden = true; return; }
     box.hidden = false;
     const { start, mon, days: weekDays } = weekBounds(wkOffset);
-    const inWeek = (t) => t.realized_r != null && weekDays.includes(exitDay(t));
-    const bot = (state.bot.closed || []).filter(inWeek);
-    const closes = bot;
+    const closes = rules.filter((t) => weekDays.includes(exitDay(t)));
     const fmtD = (d) => d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
     const range = $("#jr-digest-range");
     if (range) range.textContent = wkOffset === 0
@@ -2697,7 +2713,7 @@
     const grid = $("#jr-digest-grid");
     const days = $("#jr-wk-days");
     if (!closes.length) {
-      grid.innerHTML = `<div class="jr-empty jr-wk-empty">No closes this week${wkOffset ? "" : " yet"} — ‹ pages back through past weeks.</div>`;
+      grid.innerHTML = `<div class="jr-empty jr-wk-empty">No rules closes this week${wkOffset ? "" : " yet"} — ‹ pages back through past weeks.</div>`;
       if (days) days.innerHTML = "";
       return;
     }
@@ -2709,7 +2725,7 @@
     const cell = (label, val, cls) =>
       `<div class="jr-dg-cell"><span class="jr-dg-label">${label}</span><span class="jr-dg-val ${cls || ""}">${val}</span></div>`;
     grid.innerHTML =
-      cell("Closes", `${closes.length}`, "") +
+      cell("Rules closes", `${closes.length}`, "") +
       cell("Net R", rfmt(totalR), rcls(totalR)) +
       cell("Net $", dfmt(totalD), pcls(totalD)) +
       cell("Win rate", Math.round((wins / closes.length) * 100) + "%", "") +
@@ -2731,9 +2747,8 @@
   // Fix-10 #1: EXIT QUALITY — the bot book records every trade's best (MFE)
   // and worst (MAE) excursion in R. Comparing those to what was actually
   // booked answers the questions a raw win rate can't: are winners being cut
-  // early, are stops honest (slippage), and how many losers were green first
-  // (a tighter break-even rule would have saved them). Bot book only — the
-  // manual side has no excursion marks.
+  // early, are stops honest (slippage), and how many losers were green first.
+  // The rules' exits only (foldCloses): a hand close says nothing about them.
   // A close within this much of -1R counts as "at the stop" — marking is
   // ~15-min delayed, so demanding an exact -1.00R would flag rounding as gaps.
   const SLIP_EPS = 0.05;
@@ -2741,7 +2756,7 @@
   function renderExitQuality() {
     const box = $("#jr-xq");
     if (!box) return;
-    const closed = (state.bot.closed || []).filter((t) => t.realized_r != null && t.mfe_r != null && t.mae_r != null);
+    const closed = foldCloses().filter((t) => t.mfe_r != null && t.mae_r != null);
     if (closed.length < 4) { box.hidden = true; return; }
     const winners = closed.filter((t) => t.realized_r > 0);
     const losers = closed.filter((t) => t.realized_r < 0);
@@ -2753,14 +2768,16 @@
     if (winners.length) {
       const wR = avg(winners, (t) => t.realized_r), wMFE = avg(winners, (t) => t.mfe_r);
       const giveback = wMFE - wR;
+      const kept = wMFE > 0 ? `${Math.round((wR / wMFE) * 100)}%` : "";
       cells += cell("Winners", `${winners.length} · avg ${rfmt(wR)}`, rcls(wR));
       cells += cell("Peak vs booked", `${rfmt(wMFE)} → ${rfmt(wR)}`, giveback > 0.8 ? "neg" : "",
         "Average best excursion (MFE) vs what the exits actually booked");
-      if (wMFE > 0) cells += cell("Capture", Math.round((wR / wMFE) * 100) + "%", "",
+      if (kept) cells += cell("Capture", kept, "",
         "Booked R as a share of the average peak — 100% would mean top-ticking every exit");
-      verdicts.push(giveback > 0.8
-        ? `Winners peak ${rfmt(wMFE)} on average but book ${rfmt(wR)} — the ladder is giving back ${giveback.toFixed(1)}R; a wider trail past TP2 may pay.`
-        : `Exits are capturing most of the winners' move (peak ${rfmt(wMFE)}, booked ${rfmt(wR)}).`);
+      // The share itself (22 Dec 2026). It said "capturing most of the winners'
+      // move" at anything under 0.8R given back, 50% included, and past that it
+      // argued for a wider trail.
+      verdicts.push(`Winners peaked at ${rfmt(wMFE)} on average and booked ${rfmt(wR)}${kept ? `, ${kept} of it` : ""}.`);
     } else {
       cells += cell("Winners", "0 yet", "");
     }
@@ -2774,74 +2791,70 @@
       const lR = avg(losers, (t) => t.realized_r);
       // SLIPPAGE IS MEASURED ON STOP EXITS ONLY (REFINE200 #186). It used to be
       // -1 minus the average of EVERY loser, and most losers are not stops —
-      // hand closes, time-stops and trails close well inside -1R — so the cell
+      // time-stops and trails close well inside -1R — so the cell
       // read "≈none" beside a count of 15 stop breaches. A stop exit's
       // distance past -1R is the only thing slippage means.
-      const isStop = (t) => String(t.exit_reason || "").toLowerCase() === "stop";
-      const stops = losers.filter(isStop);
+      const why = (t) => String(t.exit_reason).trim().toLowerCase();
+      const stops = losers.filter((t) => why(t) === "stop");
       const sR = stops.length ? avg(stops, (t) => t.realized_r) : null;
       const slip = sR == null ? null : -1 - sR;    // how far past -1R the average STOP lands
-      const byHand = losers.filter((t) => !MECHANICAL_EXITS.includes(String(t.exit_reason || "").toLowerCase())).length;
       const worst = losers.reduce((w, t) => (t.realized_r < w.realized_r ? t : w), losers[0]);
       const breached = losers.filter((t) => t.realized_r < -1 - SLIP_EPS);
       const saveable = losers.filter((t) => t.mfe_r >= 0.5);
-      cells += cell("Losers", `${losers.length} · avg ${rfmt(lR)}`, rcls(lR),
-        byHand ? `${byHand} of the ${losers.length} were closed by hand, not by a rule` : "");
+      cells += cell("Losers", `${losers.length} · avg ${rfmt(lR)}`, rcls(lR));
       cells += cell("Stop slippage",
         slip == null ? "no stop exits yet" : slip <= SLIP_EPS ? "≈none" : `${rfmt(-slip)} avg past plan`,
         slip != null && slip > SLIP_EPS ? "neg" : "",
         sR == null ? "No loser has closed at its stop yet"
-          : `Stop exits only (${stops.length}, average ${rfmt(sR)}) against the -1R plan — gaps/slippage land a stop beyond it. Hand closes, time-stops and trails are not stops.`);
+          : `Stop exits only (${stops.length}, average ${rfmt(sR)}) against the -1R plan — gaps/slippage land a stop beyond it. Time-stops and trails are not stops.`);
       cells += cell("Worst loss", `${up(worst.symbol)} ${rfmt(worst.realized_r)}`, rcls(worst.realized_r),
         "The single deepest close — the tail the average hides");
       cells += cell("Past the stop", `${breached.length}/${losers.length}`, breached.length ? "neg" : "",
         `Losers that closed more than ${SLIP_EPS.toFixed(2)}R past -1R. Anything nearer than that counts as at the stop.`);
       cells += cell("Were green first", `${saveable.length}/${losers.length} ≥ +0.5R`, "",
         "Losers that had been up +0.5R or more at their best");
-      const handNote = byHand ? `, ${byHand} of ${losers.length} closed by hand` : "";
       if (breached.length) {
         // Driven off the same stop-exit average as the cell, so the two can
-        // never disagree about whether stops are slipping.
+        // never disagree about whether stops are slipping. How far, not why
+        // (22 Dec 2026): it said "gap/slippage rather than a rule problem",
+        // which nothing here measures, and the decision pack puts about half
+        // of what it can measure (ASX stops) down to waiting for the next scan.
         const stopClause = sR == null ? ""
           : slip > SLIP_EPS
-            ? ` Stop exits average ${rfmt(sR)} over ${stops.length} — about ${slip.toFixed(2)}R past plan, gap/slippage rather than a rule problem.`
+            ? ` Stop exits average ${rfmt(sR)} over ${stops.length} — about ${slip.toFixed(2)}R past plan.`
             : ` Stop exits average ${rfmt(sR)} over ${stops.length} — at the plan.`;
-        verdicts.push(`${breached.length} of ${losers.length} losers closed past the −1R stop` +
+        // The allowance is in the sentence: the R distribution above counts
+        // every close at or past −1R (40 when this said "29 past the stop").
+        verdicts.push(`${breached.length} of ${losers.length} losers closed more than ${SLIP_EPS.toFixed(2)}R past −1R` +
           ` (worst ${up(worst.symbol)} at ${rfmt(worst.realized_r)}).${stopClause}` +
-          ` The average loser is ${rfmt(lR)}${handNote}.`);
+          ` The average loser is ${rfmt(lR)}.`);
       } else {
-        verdicts.push(`Losses are landing where the plan says they should — every loser closed at or inside −1R` +
-          ` (average ${rfmt(lR)}${handNote}).`);
+        verdicts.push(`No loser closed more than ${SLIP_EPS.toFixed(2)}R past −1R (average ${rfmt(lR)}).`);
       }
       // By what closed them (22 Dec 2026): it said all 12 were up "before
       // stopping" when 5 had stopped and 7 had run out of time, and called that
       // evidence for an earlier break-even move, which the winners such a stop
       // would have cut were never counted against.
       if (saveable.length >= 2) {
-        const HOW = { stop: "at the stop", time: "on the time stop", trail: "on the trailing stop", target: "at a target", "": "by hand" };
-        const why = (t) => {
-          const x = String(t.exit_reason || "").toLowerCase();
-          return MECHANICAL_EXITS.includes(x) ? x : "";
-        };
-        const parts = [...MECHANICAL_EXITS, ""].map((x) => [HOW[x] || `on ${x}`, saveable.filter((t) => why(t) === x).length])
+        const HOW = { stop: "at the stop", time: "on the time stop", trail: "on the trailing stop", target: "at a target" };
+        const parts = MECHANICAL_EXITS.map((x) => [HOW[x] || `on ${x}`, saveable.filter((t) => why(t) === x).length])
           .filter(([, n]) => n).map(([how, n], i) => `${n} ${i ? "" : "closed "}${how}`);
         verdicts.push(`${saveable.length} losers were up +0.5R or more first: ${parts.join(", ")}.`);
       }
     }
     const sub = $("#jr-xq-sub");
-    if (sub) sub.textContent = `${closed.length} closed with excursion marks`;
+    if (sub) sub.textContent = `${closed.length} rules closes with excursion marks`;
     $("#jr-xq-grid").innerHTML = cells;
     $("#jr-xq-verdict").textContent = verdicts.join(" ");
     box.hidden = false;
   }
 
-  // UX-20 #10: R-distribution histogram — every closed bot-book trade
+  // UX-20 #10: R-distribution histogram — every rules close (foldCloses)
   // bucketed by realised R. Pure CSS bars; hidden until 5 closes exist.
   function renderRDist() {
     const box = $("#jr-rdist");
     if (!box) return;
-    const closed = (state.bot.closed || [])
-      .filter((t) => t.realized_r != null);
+    const closed = foldCloses();
     if (closed.length < 5) { box.hidden = true; return; }
     const BUCKETS = [
       { lbl: "≤−2R", lo: -Infinity, hi: -2 }, { lbl: "−2…−1", lo: -2, hi: -1 },
@@ -2852,7 +2865,10 @@
     const max = Math.max(...counts, 1);
     const avg = closed.reduce((s, t) => s + t.realized_r, 0) / closed.length;
     const sub = $("#jr-rdist-sub");
-    if (sub) sub.textContent = `${closed.length} closed · bot book · avg ${rfmt(avg)}`;
+    // "every cycle": the tiles below follow the cycle switch, this does not.
+    // The average is said once, in the caption: here it took a phone's header
+    // to a second line.
+    if (sub) sub.textContent = `${closed.length} rules closes, every cycle`;
     $("#jr-rdist-bars").innerHTML = BUCKETS.map((b, i) => {
       const h = counts[i] ? Math.max(6, Math.round((counts[i] / max) * 64)) : 2;
       return `<div class="jr-rd-col" title="${counts[i]} trade${counts[i] === 1 ? "" : "s"} closed ${b.lbl}">
@@ -2865,11 +2881,7 @@
     // right tail past +2R") and read as a description of the bars beneath it —
     // so a book with no right tail at all still claimed to have one.
     const note = $("#jr-rdist-note");
-    // Hand closes between -1R and 0 are named: they are most of that bucket,
-    // and they are not stops (REFINE200 #186).
-    const handInside = closed.filter((t) => t.realized_r > -1 && t.realized_r <= 0
-      && !MECHANICAL_EXITS.includes(String(t.exit_reason || "").toLowerCase())).length;
-    if (note) note.textContent = rdistNote(counts, closed.length, { avg, handInside });
+    if (note) note.textContent = rdistNote(counts, closed.length, avg);
     box.hidden = false;
   }
 
@@ -2883,50 +2895,43 @@
   // only ever printed for a book whose average close is POSITIVE: it used to
   // fire on any book with one >+1R winner and a thin left tail, and a book
   // averaging -0.13R a trade was told it had the intended shape. Losses are
-  // described by bucket, literally, and hand closes inside -1R are named
-  // rather than counted as stops (REFINE200 #186).
-  function rdistNote(counts, n, extra) {
-    const ex = extra || {};
+  // described by bucket, literally (REFINE200 #186).
+  function rdistNote(counts, n, avg) {
     const deepLoss = counts[0], nearStop = counts[1], insideStop = counts[2];
     const losses = deepLoss + nearStop + insideStop;
     const wins = counts[3] + counts[4] + counts[5] + counts[6];
     const rightTail = counts[4] + counts[5] + counts[6];   // better than +1R
     const want = " A healthy curve clusters losses at −1R and earns a right tail past +2R.";
-    const fmtAvg = (x) => `${x >= 0 ? "+" : ""}${(+x).toFixed(2)}R`;
-    const inside = `${insideStop} between −1R and 0` +
-      (ex.handInside ? ` (${ex.handInside} of them closed by hand)` : "");
+    const avgOk = typeof avg === "number" && isFinite(avg);
+    const each = avgOk ? `${rfmt(avg)} a trade on average. ` : "";
     if (!wins) {
       const parts = [];
       if (insideStop) parts.push(`${insideStop} closed inside −1R`);
       if (nearStop) parts.push(`${nearStop} at or just past it`);
       if (deepLoss) parts.push(`${deepLoss} beyond −2R`);
-      return `All ${n} closes sit left of zero — ${parts.join(", ")}.` +
+      return each + `All ${n} closes sit left of zero — ${parts.join(", ")}.` +
         ` There is no right tail yet, and the right tail is where the expectancy lives:` +
         ` this system's edge assumes a handful of +2R and better winners pay for a majority of −1R losses.`;
     }
     if (!rightTail) {
-      return `${wins} of ${n} closes are green but none has cleared +1R, against ${losses} losses` +
+      return each + `${wins} of ${n} closes are green but none has cleared +1R, against ${losses} losses` +
         `${deepLoss ? ` (${deepLoss} deeper than −2R)` : ""}.` +
         ` Winners are being booked before they can pay for a full loss.` + want;
     }
     if (deepLoss >= Math.max(1, Math.round(losses * 0.25))) {
-      return `${deepLoss} of ${losses} losses landed past −2R — a fat left tail means stops are being` +
-        ` overrun or overridden, and each one costs two-plus winners to repair.` + want;
+      return each + `${deepLoss} of ${losses} losses landed past −2R — a fat left tail means stops are being` +
+        ` overrun, and each one costs two-plus winners to repair.` + want;
     }
-    const avgOk = typeof ex.avg === "number" && isFinite(ex.avg);
-    if (!avgOk || ex.avg <= 0) {
-      return `${deepLoss + nearStop} closed at or past −1R and ${inside}, against ${rightTail}` +
-        ` winner${rightTail === 1 ? "" : "s"} past +1R` +
-        (avgOk ? ` — ${fmtAvg(ex.avg)} a trade on average: the right tail is not yet paying for the losses.` : ".");
-    }
-    return `${deepLoss + nearStop} closed at or past −1R and ${inside}, against ${rightTail}` +
-      ` winner${rightTail === 1 ? "" : "s"} past +1R, ${fmtAvg(ex.avg)} a trade on average` +
-      ` — that is the shape the rules are built to produce.`;
+    return each + `${deepLoss + nearStop} closed at or past −1R and ${insideStop} between −1R and 0,` +
+      ` against ${rightTail} winner${rightTail === 1 ? "" : "s"} past +1R` +
+      (!avgOk ? "." : avg > 0 ? " — that is the shape the rules are built to produce."
+        : ": the right tail is not yet paying for the losses.");
   }
 
   function renderAll() {
     renderSide("bot");
     renderPnlHeadline();
+    renderFoldHand();
     renderWeeklyDigest();
     renderRDist();               // UX-20 #10
     renderExitQuality();         // Fix-10 #1
