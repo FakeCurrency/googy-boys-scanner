@@ -178,6 +178,24 @@ def test_content_thresholds_exact(tmp_path):
                     "backup_stale"}
 
 
+def test_phasemap_is_judged_by_its_oldest_market_whatever_its_runs_say(tmp_path):
+    """Each market is scanned after its own close since 22 Dec 2026, so three
+    run_dates are the usual state, and one Yahoo starves stays behind while
+    phasemap.yml's newest run is green."""
+    t = _tree(tmp_path)
+
+    def lag(**days):
+        for m, n in days.items():
+            (t / "public" / "data" / "phasemap" / m / "latest.json").write_text(json.dumps(
+                {"run_date": (NOW.date() - dt.timedelta(days=n)).isoformat()}), encoding="utf-8")
+        return [p["key"] for p in wd.probe_content(t, NOW)]
+    assert lag(asx=0, nasdaq=1, crypto=0) == []
+    assert lag(asx=0, nasdaq=2, crypto=0) == ["phasemap_stale"]
+    # Friday's NASDAQ scan (21:46 UTC) to a Saturday nightly landing as late as 18:30
+    by = {wf: [_run(0.5)] for wf in config.WATCHDOG_RUNS} | {"phasemap.yml": [_run(20.8)]}
+    assert wd.probe_runs(_runs_fetch(by), NOW, repo="x/y") == []
+
+
 # -- the exchange-closure table must not lapse quietly (2026-12-22) ------------
 # The bot books nothing on a closure listed in config.MARKET_HOLIDAYS. A table
 # nobody extended fails in silence (every weekday past its last year reads as

@@ -243,3 +243,31 @@ def test_an_alignment_without_a_vivek_row_carries_no_invented_context(wired):
     e = json.loads(ca.HISTORY_FILE.read_text(encoding="utf-8"))["entries"][0]
     assert e["lenses"] == ["PHASEMAP", "SPECS"]
     assert not {"grade_raw", "score", "is_product"} & set(e), "never a guessed grade"
+
+
+# ── three markets, three days (22 Dec 2026: PhaseMap after each close) ───────
+
+def test_markets_scanned_on_different_days_are_each_joined_on_their_own_file(wired):
+    """PhaseMap lands a market at a time. The join carries no dates, so nothing
+    waits for the slowest one, and the nightly's carried files (the same records
+    under a new run_date) are not new alignments."""
+    def publish(m, **header):
+        (ca.DATA / "phasemap" / m).mkdir(exist_ok=True)
+        (ca.DATA / f"{m}_vivek.json").write_text(json.dumps(
+            {"results": [{"symbol": m.upper(), "dir": "LONG", "grade": "A"}]}), encoding="utf-8")
+        (ca.DATA / "phasemap" / m / "latest.json").write_text(json.dumps(header | {"results": [
+            {"ticker": m.upper(), "direction": "bullish", "state": "SWEPT", "tier": "A"}]}), encoding="utf-8")
+
+    def logged():
+        return [(e["market"], e["ticker"]) for e in
+                json.loads(ca.HISTORY_FILE.read_text(encoding="utf-8"))["entries"]]
+    publish("nasdaq", run_date="2026-12-22", as_of="2026-12-21")
+    publish("crypto", run_date="2026-12-21", as_of="2026-12-20")
+    assert ca.main([]) == 0
+    assert sorted(logged()) == [("crypto", "CRYPTO"), ("nasdaq", "NASDAQ")]
+    publish("asx", run_date="2026-12-22", as_of="2026-12-22")
+    assert ca.main([]) == 0
+    assert sorted(logged()) == [("asx", "ASX"), ("crypto", "CRYPTO"), ("nasdaq", "NASDAQ")]
+    for m, day in (("asx", "2026-12-22"), ("nasdaq", "2026-12-21"), ("crypto", "2026-12-20")):
+        publish(m, run_date="2026-12-23", as_of=day, carried_from="2026-12-22")
+    assert ca.main([]) == 0 and len(logged()) == 3

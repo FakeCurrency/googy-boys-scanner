@@ -355,9 +355,78 @@ def test_bars_that_are_missing_broken_or_old_mean_a_download(monkeypatch, tmp_pa
         given.append(frames)
         return {"market": m, "results": []}
     monkeypatch.setattr(SR, "scan_market", scan)
+    monkeypatch.setattr(SR, "OUT_DIR", str(tmp_path))
     monkeypatch.setattr("scanner.specgrad.update", lambda *a, **k: None)
     assert SR.main(["--market", "asx", "--frames-in", str(tmp_path)]) == 0
     assert [f and list(f) for f in given] == [names]
+
+
+# -- one download a session ----------------------------------------------------
+
+@pytest.mark.parametrize("now, session", [
+    ("2026-12-22T05:39:00", "2026-12-21"), ("2026-12-22T05:40:00", "2026-12-22"),     # 16:40 Sydney
+    ("2026-12-20T12:00:00", "2026-12-18"),                                            # a Sunday
+    ("2026-12-28T12:00:00", "2026-12-24"), ("2026-12-29T06:00:00", "2026-12-29")])    # both shut days
+def test_the_newest_finished_session(now, session):
+    at = dt.datetime.fromisoformat(now + "+00:00")
+    assert SR.newest_session("asx", at).isoformat() == session
+
+
+@pytest.mark.parametrize("reads_to, argv, bars, rc, scans", [
+    # the nightly behind a day's after-close run: PhaseMap carried, no bars
+    ("today", [], False, 5, []),
+    ("today", ["--no-download"], False, 5, []),
+    ("before", [], False, 0, [None]),                       # still behind: downloaded
+    (None, [], False, 0, [None]),                           # a file from before the field
+    ("today", [], True, 0, [["S0.AX"]]),                    # bars handed over are always read
+    # the after-close run reads what it was handed or nothing
+    ("before", ["--no-download"], False, 5, []),
+    ("before", ["--no-download"], True, 0, [["S0.AX"]])])
+def test_a_list_that_reads_to_the_newest_session_is_not_downloaded_again(
+        monkeypatch, tmp_path, reads_to, argv, bars, rc, scans):
+    monkeypatch.setattr(SR, "OUT_DIR", str(tmp_path))
+    monkeypatch.setattr(SR, "newest_session", lambda m: dt.date(2026, 12, 22))
+    monkeypatch.setattr("scanner.specgrad.update", lambda *a, **k: None)
+    day = {"today": "2026-12-22", "before": "2026-12-21", None: None}[reads_to]
+    was = {"generated_at": "2026-12-22T17:20:00+11:00", "last_closed_bar": day, "results": [{"symbol": "S0"}]}
+    (tmp_path / "asx_spec.json").write_text(json.dumps(was), encoding="utf-8")
+    if bars:
+        at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        (tmp_path / "asx.pkl").write_bytes(pickle.dumps({"fetched_at": at, "frames": {"S0.AX": _frame()}}))
+    given = []
+    monkeypatch.setattr(SR, "scan_market", lambda m, limit=None, frames=None, now=None: (
+        given.append(frames and list(frames)) or {"market": m, "results": []}))
+    assert SR.main(["--market", "all", "--frames-in", str(tmp_path), *argv]) == rc
+    assert given == scans
+    # A list found to be current says when it was looked at, and that is all that
+    # moves. One that is left BEHIND says nothing: its age is the page's warning.
+    now = json.loads((tmp_path / "asx_spec.json").read_text(encoding="utf-8"))
+    looked = now.pop("checked_at", None)
+    assert now == was and bool(looked) is (rc == 5 and reads_to == "today")
+    if looked:
+        ago = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(looked)
+        assert dt.timedelta(minutes=-1) < ago < dt.timedelta(minutes=5)
+
+
+def test_a_list_nobody_can_read_is_downloaded(monkeypatch, tmp_path):
+    monkeypatch.setattr(SR, "OUT_DIR", str(tmp_path))
+    monkeypatch.setattr("scanner.specgrad.update", lambda *a, **k: None)
+    seen = []
+    monkeypatch.setattr(SR, "scan_market", lambda m, limit=None: seen.append(m) or {"results": []})
+    for text in (None, "{", "[]"):
+        if text is not None:
+            (tmp_path / "asx_spec.json").write_text(text, encoding="utf-8")
+        assert SR.main(["--market", "asx", "--frames-in", str(tmp_path)]) == 0
+    assert seen == ["asx"] * 3
+
+
+def test_by_hand_without_handed_over_bars_specs_always_scans(monkeypatch, tmp_path):
+    monkeypatch.setattr(SR, "OUT_DIR", str(tmp_path))
+    monkeypatch.setattr(SR, "newest_session", lambda m: dt.date(2026, 12, 22))
+    monkeypatch.setattr("scanner.specgrad.update", lambda *a, **k: None)
+    (tmp_path / "asx_spec.json").write_text('{"last_closed_bar": "2026-12-22"}', encoding="utf-8")
+    monkeypatch.setattr(SR, "scan_market", lambda m, limit=None: None)
+    assert SR.main(["--market", "asx"]) == 3
 
 
 def test_the_floors_live_in_config():

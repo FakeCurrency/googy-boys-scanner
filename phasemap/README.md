@@ -22,29 +22,42 @@ with the disclaimer line.
 
 ## Running
 
-Nightly refresh is automated: `.github/workflows/phasemap.yml` is scheduled
-for 08:30 UTC, but GitHub runs it hours late, at any time of day, so `run_date`
-(the Melbourne date it ran) is normally a day or more after the bars it read.
-`as_of` in each snapshot is the completed bar the results were read to; the page
-shows both. It validates every snapshot against the writer's schema gate and
-commits the data (Cloudflare redeploys). Manual trigger: Actions → "PhaseMap
-nightly scan" → Run workflow, or `gh workflow run phasemap.yml`.
+Automated, two ways into `.github/workflows/phasemap.yml`:
+
+- **After each close, one market** (weekdays): `phasemap_due.yml` wakes on every
+  digest run and `scripts/phasemap_due.py` starts the market whose bar has just
+  become final: ASX 16:45 Sydney, NASDAQ 16:30 New York, crypto 08:00 UTC (Yahoo
+  serves the closed UTC day hours after midnight). At most
+  `AFTER_CLOSE_MAX_TRIES` a market and session, and a starved one only warns.
+- **All three, every day**: scheduled for 08:30 UTC, but GitHub runs it hours
+  late, at any time of day. The backstop, the weekend's crypto scan and the red
+  alarm; behind a day's after-close runs it only carries, after one more
+  download of a market Yahoo cut short.
+
+`run_date` is the Melbourne date a market was published and `as_of` the completed
+bar its results were read to; the page shows both, and the three markets normally
+carry different days. Every snapshot passes the writer's schema gate before it is
+committed (Cloudflare redeploys). Manual trigger: Actions → "PhaseMap nightly
+scan" → Run workflow, or `gh workflow run phasemap.yml`.
 
 - **No unfinished bar is ever scanned.** Crypto drops the forming UTC candle;
   ASX and NASDAQ drop today's bar until its bar-final time
   (`scanner.config.ALERT_RETURNS_BAR_FINAL`: 16:45 Sydney / 16:30 New York) — a
   late cron otherwise read a mid-session NASDAQ candle (`data/session.py`).
-- **No new bar, no rescan.** When a stock market has no newly completed bar
-  since the last snapshot (weekends, exchange holidays, a pre-final run), the
-  last scan's records are re-published under today's `run_date` with
-  `carried_from` set and `as_of` unchanged; exit code 3. A last scan that Yahoo
-  cut short (under `CARRY_MIN_COVERAGE`) is downloaded again first, and replaced
-  only by one with more names. `--force` rescans anyway.
+- **No new bar, no rescan.** When a market has no newly completed bar since the
+  last snapshot (weekends, exchange holidays, a pre-final run, the nightly behind
+  an after-close run), the last scan's records are re-published under today's
+  `run_date` with `carried_from` set and `as_of` unchanged; exit code 3. On the
+  day they were scanned nothing is written at all. A last scan that Yahoo cut
+  short (under `CARRY_MIN_COVERAGE`; crypto has its own share) is downloaded
+  again first, and replaced only by one with more names. `--force` rescans anyway.
 - **An outage keeps the last good files.** Below `PUBLISH_MIN_COVERAGE` of the
   universe fetched, nothing is written or pruned and the run exits 4. The
   backtest keeps last week's files the same way.
 - **One download for two lenses.** `--frames-out DIR` leaves the stock bars for
-  Specs, which runs next in the same job and reads them with `--frames-in DIR`.
+  Specs (ASX), which runs next in the same job and reads them with
+  `--frames-in DIR`. No bars there and a list that already reads to the newest
+  session: Specs leaves it as it is and stamps `checked_at`.
 - **A quick test never touches the live data.** `--limit`/`--tickers` write to
   a scratch dir unless `--publish` is given, and a partial run never prunes.
 

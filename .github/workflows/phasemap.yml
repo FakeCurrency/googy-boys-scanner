@@ -1,17 +1,28 @@
 name: PhaseMap nightly scan
+# The title each run is listed under. scripts/phasemap_due.py counts a market's
+# after-close tries by the first of these (its TITLE, pinned to this line);
+# confluence.yml hooks on `name:` above, which every run keeps.
+run-name: ${{ inputs.after_close && format('PhaseMap after the close - {0}', inputs.market) || github.event_name == 'schedule' && 'PhaseMap nightly scan' || format('PhaseMap by hand - {0}', inputs.market) }}
 
 # Zone-based AMD scanner (phasemap/). EOD daily bars, one snapshot per market:
 #   public/data/phasemap/<market>/latest.json  (+ narrations.json, confluence.json,
 #                                               the two newest dated copies)
 #   public/data/phasemap/charts/<market>/<TICKER>.json  (candles + the record)
-# Scheduled 08:30 UTC, but GitHub lands it hours late, at any time of day and
-# often inside the NASDAQ session, so phasemap.run itself refuses any bar
-# that is not final yet (crypto: the forming UTC candle; ASX/NASDAQ: today's
-# bar before 16:45 Sydney / 16:30 New York — REFINE200 #131). Crypto trades
-# 24/7, so the job runs every day; a stock market with no newly completed bar
-# since its last snapshot (weekends, exchange holidays) is carried forward
-# (exit 3 — REFINE200 #45), after one more download if Yahoo cut the last one
-# short (phasemap/config.py CARRY_MIN_COVERAGE).
+#
+# TWO WAYS IN (22 Dec 2026):
+#   * AFTER EACH CLOSE, one market (`after_close`): phasemap_due.yml starts it on
+#     weekdays once that market's bar is final. Thin Yahoo coverage or a failed
+#     scan only WARNS there: the next wake-up asks again, twice at most.
+#   * THE NIGHTLY, all three markets, every day: scheduled 08:30 UTC, but GitHub
+#     lands it hours late, at any time of day and often inside the NASDAQ
+#     session. It is the backstop and the red alarm. Behind a day's after-close
+#     runs it has little to do: a market with no newly completed bar since its
+#     last snapshot (weekends and exchange holidays too) is carried forward (exit
+#     3 — REFINE200 #45), after one more download if Yahoo cut the last one short
+#     (phasemap/config.py CARRY_MIN_COVERAGE).
+# Neither trusts its clock: phasemap.run refuses any bar that is not final yet
+# (crypto: the forming UTC candle; ASX/NASDAQ: today's bar before 16:45 Sydney /
+# 16:30 New York — REFINE200 #131).
 on:
   # SCHEDULE RE-REGISTRATION (2026-07-30): the scheduler stopped creating runs
   # for EVERY cron in this repo after ~01:15 UTC — the same window in which
@@ -27,6 +38,11 @@ on:
         required: false
         type: choice
         options: ["all", "asx", "nasdaq", "crypto"]
+      after_close:
+        description: "Set by phasemap_due.yml: one market, just after its close. Thin Yahoo coverage only warns"
+        default: false
+        required: false
+        type: boolean
       args:
         description: "Extra args for phasemap.run (--force rescans with no new bar; --limit/--tickers run in a scratch dir and commit nothing)"
         default: ""
@@ -49,7 +65,12 @@ jobs:
     # 40-80 min 3-market cycle and ASX is the bulk of it.
     timeout-minutes: 120
     steps:
+      # main's tip, not the commit the run was created on: a nightly that waited
+      # behind an after-close run would else read that market's old snapshot, scan
+      # it again and push its older copies back over the newer ones.
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
 
       - uses: actions/setup-python@v6
         with:
@@ -73,8 +94,9 @@ jobs:
       # skipped the night. The run-#63 "gate collects, commit always lands"
       # fix only covered the commit step. phasemap.run's exit codes:
       #   0 published   3 carried (no new completed bar; the last scan
-      #   re-published under today's run_date)   4 refused (coverage below
-      #   the floor; the last good files kept)   anything else = failed.
+      #   re-published under today's run_date, or nothing written when the
+      #   files already have it)   4 refused (coverage below the floor; the
+      #   last good files kept)   anything else = failed.
       # The commit step turns them into the must-change gate and the verdict.
       - name: Run PhaseMap scans
         id: scan
@@ -116,7 +138,10 @@ jobs:
       # Specs' last-good price frames: a name Yahoo throttles out of tonight's
       # download is screened off its last bars (scanner/spec_run.py). Its OWN
       # cache namespace, like the momentum and Ignition lenses'.
+      # Not for a run of NASDAQ or crypto alone, nor is Specs itself: its list is
+      # ASX only since 22 Dec 2026, so such a run asked Yahoo for the whole ASX.
       - name: Restore Specs frame cache
+        if: inputs.market != 'nasdaq' && inputs.market != 'crypto'
         uses: actions/cache@v5
         with:
           path: .cache/frames
@@ -124,8 +149,11 @@ jobs:
           restore-keys: |
             specs-frames-
 
-      # Specs — the third lens (volume-spike base breakouts, sub-$0.50).
-      # Nightly cadence like PhaseMap; ASX + NASDAQ only (no crypto).
+      # Specs — the third lens (volume-spike base breakouts, sub-$0.50). ASX only,
+      # screened off the bars the ASX scan above just downloaded. On an after-close
+      # run it reads those or nothing (--no-download). When the nightly carried the
+      # ASX there are none, and a list that already reads to that session is left
+      # as it is; one that does not is downloaded then.
       #
       # TOP100 #54 (2026-07-28) — this was `continue-on-error: true` and
       # nothing else, so a failed Specs run produced a neutral step icon on a
@@ -147,12 +175,21 @@ jobs:
       # failing command and no message runs.
       - name: Run Specs scan
         id: specs
+        if: inputs.market != 'nasdaq' && inputs.market != 'crypto'
+        env:
+          AFTER_CLOSE: ${{ github.event.inputs.after_close }}
         run: |
-          if python -m scanner.spec_run --market all --frames-in "$RUNNER_TEMP/phasemap_bars"; then
+          ONLY=""
+          if [ "${AFTER_CLOSE:-}" = "true" ]; then ONLY="--no-download"; fi
+          RC=0
+          python -m scanner.spec_run --market all --frames-in "$RUNNER_TEMP/phasemap_bars" $ONLY || RC=$?
+          if [ "$RC" = "0" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
+          elif [ "$RC" = "5" ]; then
+            echo "ok=kept" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Specs scan FAILED - public/data/{asx,nasdaq}_spec.json are STALE. scanner/confluence_alert.py reads them with no freshness check, so tonight's confluence banners and @here pings may count a Specs leg that is days old. PhaseMap published normally."
+            echo "::warning::Specs scan FAILED - public/data/asx_spec.json is STALE. scanner/confluence_alert.py reads it with no freshness check, so the next confluence banners may count a Specs leg that is days old. PhaseMap published normally."
           fi
 
       # Confluence alert REMOVED from this workflow (2026-07-20, review H6):
@@ -164,6 +201,9 @@ jobs:
       # starts when THIS workflow completes (2026-10-05; its 08:45 UTC cron is
       # only a backstop) to pick up fresh PhaseMap/Specs alignments. It
       # matches on this file's `name:` - renaming it silently unhooks it.
+      # An after-close run is started with the Actions token, and GitHub's docs do
+      # not say whether workflow_run fires for one. If it does not, the pass inside
+      # the next scan.yml run (hourly, day and night) picks the alignments up.
 
       # Schema gate: every freshly published snapshot must pass the writer's own
       # validator (zones are bands, states/tiers legal, current ruleset version)
@@ -230,6 +270,7 @@ jobs:
           RC_ASX: ${{ steps.scan.outputs.rc_asx }}
           RC_NASDAQ: ${{ steps.scan.outputs.rc_nasdaq }}
           RC_CRYPTO: ${{ steps.scan.outputs.rc_crypto }}
+          AFTER_CLOSE: ${{ github.event.inputs.after_close }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -265,10 +306,10 @@ jobs:
               echo "::warning::$p is not present - nothing to stage for it"
             fi
           done
-          # Must-change gate (2026-07-20 Phase 5): a successful nightly ALWAYS
-          # advances every market's latest.json (run_date is daily) — staging
-          # none of them means output is being lost; fail loudly. Manual
-          # single-market dispatches only warn.
+          # Must-change gate (2026-07-20 Phase 5): a market that PUBLISHED
+          # always has a changed latest.json (phasemap.run calls a rescan
+          # that matches the file CARRIED) — staging none of it means output
+          # is being lost; fail loudly. A run started by hand only warns.
           # THE GATE NO LONGER ABORTS THE COMMIT (2026-09-01 — run #63,
           # 2026-08-29). Yahoo rate-limited crypto so hard its latest.json
           # came out byte-unchanged; the crypto assert exited this step under
@@ -282,12 +323,15 @@ jobs:
           # only the discarding stops.
           # PER MARKET, BY OUTCOME (REFINE200 #198/#45/#197): a market that
           # published (0) must have staged latest.json AND confluence.json —
-          # on a schedule that is the must-change gate, by hand a warning. A
-          # CARRIED market (3) re-published the last scan under today's
-          # run_date; it is not asserted, because a same-day re-run is
-          # legitimately byte-identical. A REFUSED (4) or failed market turns
-          # the run red at the END, after whatever did stage has landed.
+          # on a schedule and after a close that is the must-change gate, by hand
+          # a warning. A CARRIED market (3) stands on its last scan; it is not
+          # asserted, because on the same day nothing is written. A REFUSED (4)
+          # or failed market turns the run red at the END, after whatever did
+          # stage has landed - except after a close, where it only warns: the
+          # next wake-up tries again and the nightly is the alarm.
           GATE_FAILED=0
+          MUST_CHANGE=""
+          if [ "${GITHUB_EVENT_NAME}" = "schedule" ] || [ "${AFTER_CLOSE:-}" = "true" ]; then MUST_CHANGE=yes; fi
           for M in asx nasdaq crypto; do
             case "$M" in
               asx) RC="${RC_ASX:-}" ;;
@@ -297,7 +341,7 @@ jobs:
             case "$RC" in
               "") echo "phasemap $M: not run this time" ;;
               0)
-                if [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
+                if [ -n "$MUST_CHANGE" ]; then
                   bash scripts/assert_staged.sh "phasemap $M" "public/data/phasemap/$M/latest.json" || GATE_FAILED=1
                   bash scripts/assert_staged.sh "phasemap $M confluence" "public/data/phasemap/$M/confluence.json" || GATE_FAILED=1
                 else
@@ -306,17 +350,21 @@ jobs:
                 fi
                 ;;
               3) echo "phasemap $M: no new completed bar since its last snapshot - the last scan was carried forward (not asserted)" ;;
-              4)
-                echo "::error::phasemap $M REFUSED to publish - Yahoo coverage fell below the floor; the last good snapshot and chart files stand"
-                GATE_FAILED=1
-                ;;
               *)
-                echo "::error::phasemap $M failed (exit $RC) - its last snapshot stands"
-                GATE_FAILED=1
+                WHAT="phasemap $M failed (exit $RC) - its last snapshot stands"
+                if [ "$RC" = "4" ]; then
+                  WHAT="phasemap $M REFUSED to publish - Yahoo coverage fell below the floor; the last good snapshot and chart files stand"
+                fi
+                if [ "${AFTER_CLOSE:-}" = "true" ]; then
+                  echo "::warning::$WHAT. The next after-close wake-up tries again, or the nightly does"
+                else
+                  echo "::error::$WHAT"
+                  GATE_FAILED=1
+                fi
                 ;;
             esac
           done
-          if [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
+          if [ -n "$MUST_CHANGE" ]; then
             # TOP100 #54 — the spec files got the same must-change treatment,
             # but GATED on the Specs step having reported success. Asserting
             # them unconditionally would convert a deliberately-tolerated
@@ -327,10 +375,14 @@ jobs:
             # successful scan_market and os.replace()s the file, so rc=0
             # guarantees the file was rewritten and therefore differs. (NASDAQ
             # Specs was dropped 2026-12-22: its last file stays, unasserted.)
+            # "kept" = its list already read to the ASX's newest session, or an
+            # after-close scan left it no bars. A run with no ASX scan has no Specs.
             if [ "$SPECS_OK" = "true" ]; then
               bash scripts/assert_staged.sh "specs asx"    public/data/asx_spec.json || GATE_FAILED=1
-            else
-              echo "::warning::Specs reported failure - skipping its must-change gate. The spec files on the site are last night's or older, and confluence_alert reads them with no freshness check."
+            elif [ "$SPECS_OK" = "kept" ]; then
+              echo "specs asx: nothing new to screen - its list stands (not asserted)"
+            elif [ -n "${RC_ASX:-}" ]; then
+              echo "::warning::Specs reported failure - skipping its must-change gate. The Specs list on the site is the last session's or older, and confluence_alert reads it with no freshness check."
             fi
           fi
           if git diff --cached --quiet; then

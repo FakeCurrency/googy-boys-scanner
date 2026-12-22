@@ -149,6 +149,19 @@ PUBLISH_MIN_COVERAGE = 0.50
 # scan below this share is tried again on the next run, and the retry replaces
 # it only when it brought MORE names, so the same bars never swing back (#45).
 CARRY_MIN_COVERAGE = 0.80
+# Yahoo has bars for ~140 of the ~200 coins (138-147 on the 34 runs to 22 Dec
+# 2026), so a complete crypto scan never reaches the share above, and every carry
+# would start with another download.
+CARRY_MIN_COVERAGE_CRYPTO = 0.60
+# A crypto day closes at 00:00 UTC, but Yahoo leaves it off nearly every coin for
+# hours: the seven runs of 2-16 Dec 2026 that started between 00:00 and 06:02 UTC
+# all read a day short. (UTC hour, minute) from which yesterday's candle counts
+# as there to be read; the Momentum screen measured the same 08:00 over 68 runs.
+CRYPTO_DAY_READY_UTC = (8, 0)
+# After-close runs: scripts/phasemap_due.py starts phasemap.yml for one market
+# once its bar is final, at most this often per market and session. A market
+# still behind after that waits for the 08:30 UTC run of all three.
+AFTER_CLOSE_MAX_TRIES = 2
 # REFINE200 #60: dated snapshots kept beside latest.json. Nothing reads a
 # dated file (grep 2026-10-14: scanner/, scripts/, public/js, tests/,
 # workflows) — they are the full-schema archival copy of the newest run plus
