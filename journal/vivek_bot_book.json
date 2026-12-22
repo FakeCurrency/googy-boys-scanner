@@ -5519,8 +5519,8 @@
       "level_tf": "weekly",
       "signal_entry": 0.37731099,
       "fill_slip_bps": 0.0,
-      "last_mark": 0.32142836,
-      "last_mark_day": "2026-12-21",
+      "last_mark": 0.32152554,
+      "last_mark_day": "2026-12-22",
       "data_source": "yahoo",
       "anchor": [
         "2026-12-20",
@@ -5537,7 +5537,6 @@
       },
       "trigger_bar_forming": true,
       "day_marks": {
-        "2026-12-13": 0.33858502,
         "2026-12-14": 0.33731407,
         "2026-12-15": 0.33597428,
         "2026-12-16": 0.32156938,
@@ -5545,10 +5544,11 @@
         "2026-12-18": 0.32159713,
         "2026-12-19": 0.31673515,
         "2026-12-20": 0.3244552,
-        "2026-12-21": 0.32099307
+        "2026-12-21": 0.32099307,
+        "2026-12-22": 0.32142836
       },
-      "unreal_r": -0.772,
-      "unreal_usd": -370.27,
+      "unreal_r": -0.77,
+      "unreal_usd": -369.63,
       "d14": {
         "day": "2026-12-15",
         "held": 14,
@@ -26935,33 +26935,33 @@
     },
     "crypto": {
       "market": "crypto",
-      "day": "2026-12-21",
+      "day": "2026-12-22",
       "breached": false,
       "breach_kind": null,
       "limit_usd": 4500.0,
       "limit_pct": 3.0,
-      "week_usd": -96.38,
+      "week_usd": -0.29,
       "week_limit_usd": 9000.0,
       "week_limit_pct": 6.0,
       "week_measured": true,
       "week_unpriced_worst_usd": 0.0,
-      "worst_session_usd": 2.88,
-      "worst_week_usd": -96.38,
+      "worst_session_usd": 0.64,
+      "worst_week_usd": -0.29,
       "realised_usd": 0.0,
       "open_realised_usd": 0.0,
-      "unrealised_usd": 2.88,
-      "session_usd": 2.88,
+      "unrealised_usd": 0.64,
+      "session_usd": 0.64,
       "unpriced": [],
       "unpriced_worst_usd": 0.0,
       "open": 1,
-      "open_total_usd": -373.77,
+      "open_total_usd": -373.13,
       "notified": ""
     }
   },
   "summary": {
     "open": 60,
-    "unreal_usd": 2557.73,
+    "unreal_usd": 2558.37,
     "updated_day": "2026-12-22"
   },
-  "updated_at": "2026-12-22T00:17:48+00:00"
+  "updated_at": "2026-12-22T00:25:28+00:00"
 }
