@@ -178,6 +178,28 @@ def test_legacy_roster_rows_are_split_by_the_rule_in_force_when_filed():
     assert aer.hc_rule_of({"base_day": "2026-09-10", "hc_rule": "x"}) == "x", "a stamp always wins"
 
 
+def test_a_name_counts_once_under_each_high_conviction_rule_it_was_filed_under(capsys):
+    """Deduped across the rules, a name first filed under the old rule never
+    reached the live rule's table: 344 of its 783 names were missing on
+    2026-12-21, and at 5 and 10 sessions the comparison came out reversed."""
+    rosters = [_r("2026-09-10", hiconv=False, fwd={"5": -0.04}),       # the retired rule's sighting
+               _r("2026-10-01", hiconv=True, fwd={"5": 0.02}),         # its first under the live rule
+               _r("2026-10-08", hiconv=False, fwd={"5": 0.50})]        # a re-fire under it
+    aer.roster_report([], rosters)
+    out = capsys.readouterr().out.splitlines()
+
+    def block(rule):
+        i = next(i for i, ln in enumerate(out) if ln.endswith(f"rule: {rule}"))
+        return out[i + 1], out[i + 2]                                  # hiconv, not hiconv
+
+    hc, other = block(aer.HC_RULE_FOUR_CELL)
+    assert "n=   1" in hc and "+2.00%" in hc and other.endswith("n=0"), (hc, other)
+    hc, other = block(aer.HC_RULE_RETIRED)
+    assert hc.endswith("n=0") and "n=   1" in other and "-4.00%" in other, (hc, other)
+    head = next(ln for ln in out if "roster A+ dedup" in ln)
+    assert "n=   1" in head and "-4.00%" in head, "one name is still one row in the pooled line"
+
+
 def test_the_legacy_four_cell_label_is_what_the_roster_stamps_today():
     spec2 = importlib.util.spec_from_file_location("edge_rosters", ROOT / "scripts" / "edge_rosters.py")
     er = importlib.util.module_from_spec(spec2)
@@ -198,6 +220,23 @@ def test_the_roster_reader_sees_shards_and_the_unmigrated_file_alike(tmp_path):
     led = er.load_ledger(str(path))
     er.write_ledger(led, str(path))
     assert aer.load_rosters(str(path)) == rows == er.load_ledger(str(path))["entries"]
+
+
+def test_a_ledger_that_cannot_be_read_is_named_and_one_not_there_yet_is_not(tmp_path, capsys):
+    """decision_pack.py reads both ledgers through this loader: a damaged file
+    passed over in silence reads as a ledger with nothing in it."""
+    import json
+    path, shards = tmp_path / "edge_rosters.json", tmp_path / "edge_rosters"
+    assert aer.load_rosters(str(path)) == []
+    assert capsys.readouterr().out == "", "no file yet is not a fault"
+    shards.mkdir()
+    row = dict(_r("2026-10-12"), key="a")
+    (shards / "2026-10.json").write_text(json.dumps({"entries": [row]}), encoding="utf-8")
+    (shards / "2026-11.json").write_text('{"entries": [', encoding="utf-8")
+    path.write_text('{"entries": [', encoding="utf-8")
+    assert aer.load_rosters(str(path)) == [row], "the month that can be read still counts"
+    named = capsys.readouterr().out.splitlines()
+    assert len(named) == 2 and "2026-11.json" in named[0] and "edge_rosters.json" in named[1], named
 
 
 def test_the_report_prints_its_exclusions_and_excess(tmp_path, monkeypatch, capsys):

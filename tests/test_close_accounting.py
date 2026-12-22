@@ -278,8 +278,8 @@ def test_the_guard_reads_nothing_from_them_on_a_closed_row():
     """The one decision-path reader of CLOSED rows is the loss guard's realised
     leg (realized_r x risk_usd, less pre-window partials). Its verdict must not
     move when a closed row loses the open-only fields. (Every display reader --
-    journal.js, app.js, recs.js, stalled.js, book_stress, reco_note,
-    evidence_brief -- walks the open list.)"""
+    journal.js, app.js, stalled.js, book_stress, evidence_brief -- walks the
+    open list.)"""
     from scanner.broker import vivek_guard
     with_fields = _long(status="closed", exit_date=DAY, exit_price=95.0,
                         realized_r=-1.25, exit_reason="stop")

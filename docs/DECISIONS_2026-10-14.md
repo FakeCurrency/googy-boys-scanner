@@ -1283,6 +1283,19 @@ its entries span, and the decision replay's figure for the same cohort in the
 same weeks (NEXT100 #6) - whether a trip could be noise, and whether the
 replay lost the same weeks. The lines themselves stay where they are.
 
+### Read 16 and 20 Nov 2026: hc4-1's last reads
+
+- **PR-1, 3D reclaim: tripped, and final.** Read once more on Mon 16 Nov at 42
+  closes: **-0.264R** a trade, past the second line of -0.15R. There is no
+  second veto. The response written down on 14 Oct is to drop 3D reclaim from
+  the entry cells, for new entries only. **That is your call.** hc4-2 still
+  opens them: 49 of its first 76 entries are 3D reclaims.
+- **PR-2, ASX vs NASDAQ: clear.** Second read on Fri 20 Nov at 31 ASX closes:
+  -0.235R, inside the -0.30R line.
+- **PR-3, A vs A+: on hold for good.** Read on Mon 16 Nov at 15 A closes:
+  -0.115R, inside the -0.30R line. Its second read needs 30 A closes and hc4-1
+  can only ever have 27.
+
 ## Next-cycle candidates (written Tue 3 Nov; nothing here is live)
 
 From the owner's "20 more" list (2 Nov), items 9-12. hc4-2 runs untouched to
@@ -1349,6 +1362,35 @@ resting stop), **0.0345R per slot-month** (0.0627 at a resting stop).
   +8.85R, open ones at today's marks.
 - **V7 (no ASX) is evidence, not an item.** Whether the ASX keeps its slots is
   your call; PR-14 reads the ASX live in hc4-2.
+
+### The 3 Nov replay at live slots: PR-4 and PR-7
+
+Later that day the replay ran again with the book's slots cut to the share of
+the market it samples (15 open, 1 per sector), so a signal has to compete for a
+slot the way it does live. The live rules made **-0.020R a trade over 396
+trades**, no better than random days on the same names (P 0.40). R a trade,
+with the number of trades:
+
+| Rule | ASX | NASDAQ | R per slot-month | The gate |
+|---|---|---|---|---|
+| The live rules | -0.119 (110) | +0.010 (269) | -0.012 | |
+| Weekly level only (PR-4) | +0.060 (88) | +0.107 (213) | +0.059 | PASS, twice |
+| 42 days (PR-7) | -0.088 (76) | +0.070 (174) | +0.011 | fail, first half |
+| No time stop (PR-7) | +0.109 (19) | +0.653 (53) | +0.067 | PASS, twice |
+
+"Twice" means it passed again on a second sample with no name in common.
+
+- **PR-4** asks for +0.05R a trade in both markets and in both halves. It is
+  +0.18R ahead on the ASX and +0.10R on NASDAQ. By half the run prints R per
+  slot-month only, and it is ahead in both.
+- **PR-7** asks for +0.03R a trade in both markets. 42 days just clears it
+  (+0.03R and +0.06R), but one resample in four shows no gain. No time stop
+  clears it easily, on 74 trades in all. 21 days was not run.
+- The 14 Oct replay passed neither. **Whether either now counts as tripped is
+  your call.**
+
+(Actions run 41723121676. `data/research/decision_replay/summary.json` is the
+twin run of the same code, and its verdicts agree.)
 
 ---
 

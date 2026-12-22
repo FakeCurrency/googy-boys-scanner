@@ -17,8 +17,9 @@ READ-ONLY: it opens files for reading and prints to stdout. Nothing is
 written, nothing is downloaded, and nothing under scanner/broker/ is
 imported (tests/test_decision_pack.py pins all three). STDLIB-ONLY: the two
 scanner modules it reads, scanner.time_stop and scanner.config (the rules-exit
-list, the holiday table), are standard library only, and the test walks the
-whole import tree.
+list, the holiday table), and scripts/alert_edge_report.py, whose roster
+statistics it prints, are standard library only, and the test walks the whole
+import tree.
 
 THE PRE-REGISTRATION (PREREG below) is FROZEN on 2026-10-14, deliberately
 hardcoded beside the code that evaluates it -- the evidence_brief pattern.
@@ -50,8 +51,8 @@ THE REPLAY SUMMARY (NEXT100 #6). Beside every checkpoint read the pack prints
 the standard error of the read's mean R (sample SD / sqrt n), the ISO weeks
 its entries span, and the replay's figure for the same cohort entered in the
 same ISO weeks, read from data/research/decision_replay/summary.json (the
-decision replay writes it; until it is committed the line says so). Schema 1,
-the live-rules arm only:
+decision replay writes it; without the file the line says so). Schema 1, the
+live-rules arm only:
 
     {"schema": 1,
      "generated_at": "2026-11-03T10:00:00Z",   # ISO timestamp
@@ -93,6 +94,7 @@ if ROOT not in sys.path:          # runnable as `python scripts/decision_pack.py
 from scanner import config  # noqa: E402  (stdlib-only constants)
 from scanner.config import MARKET_HOLIDAYS  # noqa: E402  (stdlib-only)
 from scanner.time_stop import time_stop_due  # noqa: E402  (stdlib-only: the one definition)
+from scripts import alert_edge_report as aer  # noqa: E402  (stdlib-only: the rosters' statistics)
 
 MARKETS = ("asx", "nasdaq", "crypto")
 REPLAY_SUMMARY = "data/research/decision_replay/summary.json"   # NEXT100 #6, schema above
@@ -119,7 +121,6 @@ HC41 = {
     # rows opened before this carry grade "A+" even when the take was an A
     # (vivek_bot recorded a hard-coded "A+" until 2026-09-24)
     "grade_label_fixed": "2026-09-24",
-    "hands_off": "2026-10-14",
 }
 
 # The hc4-2 cycle (owner approved items 2, 3, 4, 6 and 7 of the hc4-2
@@ -139,8 +140,8 @@ HC42 = {
 }
 
 # FROZEN 2026-10-14. kind:
-#   "live"    -- judged on hc4-1 rows closed by the rules
-#   "replay"  -- judged on the decision_replay output (not committed yet)
+#   "live"    -- judged on the cycle's own rows, as the rules closed them
+#   "replay"  -- judged on the decision_replay run's report
 #   "rosters" -- judged on data/edge_rosters.json forward returns
 #   "forward" -- judged on an Ignition backtest file's forward bucket
 #   "shadow"  -- judged on the book's day-14 stamps (hc4-2 on): the what-if
@@ -197,8 +198,8 @@ PREREG = (
                "in a market, the no-volume-rule variant does at least as well"},
     # -- hc4-2, FROZEN 2026-11-02 (owner approved item 7: the draft in the
     # hc4-2 proposal, written before the cycle's first entry). An entry with
-    # no "cycle" key judges hc4-1; these judge hc4-2's rules closes. "shadow"
-    # is judged on the day-14 stamps (`d14`) the book writes from hc4-2 on.
+    # no "cycle" key judges hc4-1; these judge hc4-2's rows. "shadow" is
+    # judged on the day-14 stamps (`d14`) the book writes from hc4-2 on.
     {"id": "PR-9", "item": "hc4-2", "cycle": "hc4-2", "kind": "live", "read": "entry", "cohort": "all",
      "min_n": 40, "line": -0.25, "pass": 0.00,
      "then": {"min_n": 80, "line": -0.25},
@@ -234,6 +235,17 @@ PREREG = (
                "+0.05R/trade in ASX and NASDAQ separately"},
 )
 
+# What came of the checkpoints decided off the book: a log, not the register.
+OFF_BOOK_READS = {
+    "PR-4": "the 14 Oct replay did not pass it; the 3 Nov replay at live slots has weekly "
+            "level only ahead in both markets and both halves, no ruling yet",
+    "PR-5": "not read, the replay never got the completed-candle label it needs",
+    "PR-6": "read 2026-10-27, TRIPPED; the badge became the plain Bot cell tag on 2 Nov",
+    "PR-7": "the 14 Oct replay did not pass it; the 3 Nov replay at live slots has 42 days "
+            "and no time stop ahead in both markets, no ruling yet",
+    "PR-8": "waiting for 30 forward trades in one market",
+}
+
 
 # -- loading ---------------------------------------------------------------
 
@@ -255,29 +267,6 @@ def load_book(root=ROOT):
         for r in b.get("open") or []:
             opn.append(dict(r, market=r.get("market") or m))
     return closed, opn
-
-
-def load_ledger(root, name):
-    """Entries of an edge ledger. data/edge_rosters.json may be the single
-    v1 file or (REFINE200 #62) a manifest beside monthly shards in
-    data/edge_rosters/<YYYY-MM>.json; both layouts read the same, deduped on
-    the row key. None when the ledger is absent."""
-    p = os.path.join(root, "data", name)
-    shard_dir = os.path.splitext(p)[0]
-    shards = sorted(os.path.join(shard_dir, f) for f in os.listdir(shard_dir)
-                    if f.endswith(".json")) if os.path.isdir(shard_dir) else []
-    if not shards and not os.path.exists(p):
-        return None
-    out, keys = [], set()
-    for sp in shards + ([p] if os.path.exists(p) else []):
-        doc = _load(sp)
-        for e in (doc.get("entries") if isinstance(doc, dict) else None) or []:
-            k = e.get("key")
-            if k is not None and k in keys:
-                continue
-            keys.add(k)
-            out.append(e)
-    return out
 
 
 # -- small helpers ---------------------------------------------------------
@@ -308,11 +297,26 @@ def stats(rows, value=r_of):
             "wins": wins, "win_pct": round(100.0 * wins / n)}
 
 
+def r_text(v, places=2):
+    """'+0.34R'. A figure that rounds to nothing prints +0.00R, not -0.00R."""
+    return f"{round(v, places) + 0.0:+.{places}f}R"
+
+
 def fmt(s):
     if not s["n"]:
         return "n=0"
-    return (f"n={s['n']:<3} {s['total']:+7.2f}R  avg {s['avg']:+.3f}R  "
+    return (f"n={s['n']:<3} {r_text(s['total']):>8}  avg {r_text(s['avg'], 3)}  "
             f"win {s['win_pct']}%")
+
+
+def cycle_name(tag):
+    """A row opened before the first cycle carries no tag."""
+    return f"cycle {tag}" if tag else "before cycles"
+
+
+def counts(c):
+    """{'stop': 4, 'time': 19} as 'time 19, stop 4'."""
+    return ", ".join(f"{k} {n}" for k, n in sorted(c.items(), key=lambda kv: (-kv[1], str(kv[0]))))
 
 
 def group(rows, key):
@@ -457,26 +461,33 @@ def _close_reader(pr, closed):
     return {"n": now["n"], "avg": now["avg"]}, read
 
 
+def _entry_cohort(pr, entries, n):
+    """(cohort, versus rows) an entry-cohort read at n waits for: the line's
+    first n entries and, once those are in, every `versus` entry dated up to
+    the last of them."""
+    cohort = select(entries, pr["cohort"])[:n]
+    if len(cohort) < n or not pr.get("versus"):
+        return cohort, []
+    last = _entry_day(cohort[-1])
+    return cohort, [r for r in select(entries, pr["versus"]) if _entry_day(r) <= last]
+
+
 def _entry_reader(pr, closed, opn):
     """(now, read) for an entry-cohort line: read(n, line) reads the line's
-    first n entries once every one of them -- and, with `versus`, every
-    versus entry dated up to the cohort's last entry -- has its horizon
-    value, on the latest of their horizon days; None before that."""
+    first n entries once every one of them -- and every versus entry beside
+    them (_entry_cohort) -- has its horizon value, on the latest of their
+    horizon days; None before that."""
     ents = horizon_entries(cycle_of(pr), closed, opn)
     val = {id(r): v for r, v in ents if v is not None}
-    rows = select([r for r, _ in ents], pr["cohort"])
-    vrows = select([r for r, _ in ents], pr["versus"]) if pr.get("versus") else []
+    entries = [r for r, _ in ents]
+    rows = select(entries, pr["cohort"])
 
     def value(r):
         return val[id(r)][0]
 
     def read(n, line):
-        cohort = rows[:n]
-        if len(cohort) < n:
-            return None
-        last = _entry_day(cohort[-1])
-        vs_rows = [r for r in vrows if _entry_day(r) <= last]
-        if any(id(r) not in val for r in cohort + vs_rows):
+        cohort, vs_rows = _entry_cohort(pr, entries, n)
+        if len(cohort) < n or any(id(r) not in val for r in cohort + vs_rows):
             return None
         day = max(val[id(r)][1] for r in cohort + vs_rows)
         s = stats(cohort, value)
@@ -565,6 +576,56 @@ def evaluate(pr, closed, opn=()):
     held by the replay veto for its re-read). Close-order lines read only
     the rules closes in `closed`; entry-cohort lines also read `opn`."""
     return _evaluate(pr, closed, opn)[0]
+
+
+# what a line still waits for: words only, the verdict stays evaluate()'s
+
+def next_read(pr, verdict):
+    """The read a line is waiting for, as {min_n, line}; None once it is done."""
+    return {"NOT DUE": pr, "HOLD": pr.get("then")}.get(verdict)
+
+
+def versus_name(pr):
+    return pr["versus"].partition(":")[2]
+
+
+def entry_wait(pr, closed, opn, n):
+    """How far an entry-cohort read at n has got. No average: stop-outs get to
+    the end first, so a cohort read half way always looks worse than it is."""
+    ents = horizon_entries(cycle_of(pr), closed, opn)
+    ahead = {id(r) for r, v in ents if v is None}
+    cohort, vs_rows = _entry_cohort(pr, [r for r, _ in ents], n)
+
+    def there(rows):
+        return sum(1 for r in rows if id(r) not in ahead)
+    text = (f"{len(cohort)} of the first {n} entries in, {there(cohort)} at their "
+            f"day-{_hold_days({'cycle': cycle_of(pr)}) + 1} horizon")
+    if vs_rows:
+        text += f" (and {there(vs_rows)} of the {len(vs_rows)} {versus_name(pr)} entries over the same days)"
+    if len(cohort) == n:
+        # a runner is read on the day its time stop would have fallen due
+        text += ", the last due " + max(due_day(dict(r, tp1_hit=None)) or ""
+                                        for r in cohort + vs_rows if id(r) in ahead)
+    return text
+
+
+def out_of_reach(pr, verdict, closed, opn):
+    """The words beside a line whose cycle ended with too few rows for the read
+    it waits for (journal.js prOutOfReach prints the same string); None for
+    any other line."""
+    due, tag = next_read(pr, verdict), cycle_of(pr)
+    if due is None or tag == config.VIVEK_BOT_CYCLE_TAG:
+        return None
+    if read_mode(pr) == "entry":
+        unit, rows = "entries", [r for r, _ in horizon_entries(tag, closed, opn)]
+    else:
+        unit = "closes"
+        rows = cycle_rules_closes(closed, tag) + [r for r in opn if r.get("cycle") == tag]
+    most = len(select(rows, pr.get("cohort", "all")))
+    if not rows or most >= due["min_n"]:      # no rows at all: a cycle yet to start
+        return None
+    return (f"at most {most} of the {due['min_n']} {unit} its next read needs: {tag} has ended, "
+            f"so the verdict stays {verdict}")
 
 
 SHADOW_MARKETS = ("asx", "nasdaq")
@@ -695,6 +756,8 @@ def spread_text(rd, spec, replay):
         fig = f"n={f['n']} avg {f['avg']:+.3f}R (se {fse})"
     if f["open"]:
         fig += f", {f['open']} still open in the replay (left out)"
+    if 0 < f["n"] < aer.MIN_N:
+        fig += ", too few to read"
     return f"{text}; replay same weeks: {fig}"
 
 
@@ -704,8 +767,8 @@ def headline(closed):
     rules = [r for r in closed if is_rules(r)]
     hand = [r for r in closed if not is_rules(r)]
     return {"all": stats(closed), "rules": stats(rules), "hand": stats(hand),
-            "by_cycle": {str(c): {"rules": stats([r for r in rs if is_rules(r)]),
-                                  "hand": stats([r for r in rs if not is_rules(r)])}
+            "by_cycle": {c: {"rules": stats([r for r in rs if is_rules(r)]),
+                             "hand": stats([r for r in rs if not is_rules(r)])}
                          for c, rs in sorted(group(closed, lambda r: r.get("cycle")).items(),
                                              key=lambda kv: str(kv[0]))}}
 
@@ -867,14 +930,24 @@ def review_label(row):
 
 
 def review_report(closed, opn):
+    """R stats per review label, with the money at risk and made in each
+    market's own currency: {"AUD": .., "USD": ..}, never added together."""
     out = {}
     for name, rows, val in (("closed", closed, r_of), ("open", opn, open_r)):
-        g = group(rows, review_label)
-        out[name] = {k: dict(stats(v, val),
-                             risk_usd=round(sum(r.get("risk_usd") or 0 for r in v)),
-                             usd=round(sum(val(r) * (r.get("risk_usd") or 0) for r in v)))
-                     for k, v in g.items()}
+        out[name] = {}
+        for k, v in group(rows, review_label).items():
+            by_cur = sorted(group(v, lambda r: config.MARKETS[r["market"]].currency).items())
+            out[name][k] = dict(
+                stats(v, val),
+                risk={c: round(sum(r.get("risk_usd") or 0 for r in rs)) for c, rs in by_cur},
+                pnl={c: round(sum(val(r) * (r.get("risk_usd") or 0) for r in rs)) for c, rs in by_cur})
     return out
+
+
+def money_text(by_cur):
+    """{"AUD": -5205, "USD": 340} as '-A$5,205 / US$340'."""
+    sign = {"AUD": "A$", "USD": "US$"}
+    return " / ".join(f"{'-' if v < 0 else ''}{sign[c]}{abs(v):,}" for c, v in by_cur.items())
 
 
 def p12_readout(closed):
@@ -893,8 +966,10 @@ def p12_readout(closed):
 
 def archive_after(root, row, sessions=28):
     """What the completed-bar archive says happened after a close: the first
-    of (original stop, TP1/TP2) touched in the next `sessions` bars, and the
-    last close in R. ASX only (the archive covers the ASX). None if absent."""
+    of (original stop, the next target the trade had not hit) touched in the
+    next `sessions` bars, and the last close in R (None until the session
+    after the exit is archived). ASX only (the archive covers the ASX). None
+    if absent."""
     a = _archive(root, row.get("market", ""), row.get("symbol"))
     if not a:
         return None
@@ -905,18 +980,29 @@ def archive_after(root, row, sessions=28):
     # the archive is dividend-adjusted: rescale to the price actually traded
     scale = (row["exit_price"] / bars[j][4]) if days[j] == row.get("exit_date") and bars[j][4] else 1.0
     entry, risk = row["entry"], row["risk"]
-    stop0, up = entry - risk, (row["tp2"] if row.get("tp1_hit") else row["tp1"])
+    stop0 = entry - risk
+    up = next((k for k in ("tp1", "tp2", "tp3") if not row.get(f"{k}_hit")), None)
     fut = bars[j + 1:j + 1 + sessions]
     first = None
     for b in fut:
         if b[3] * scale <= stop0:
             first = ("orig_stop", b[0])
             break
-        if b[2] * scale >= up:
-            first = ("tp2" if row.get("tp1_hit") else "tp1", b[0])
+        if up and b[2] * scale >= row[up]:
+            first = (up, b[0])
             break
     last_r = round((fut[-1][4] * scale - entry) / risk, 2) if fut else None
     return {"sessions": len(fut), "first": first, "last_r": last_r}
+
+
+def after_text(a):
+    """archive_after()'s answer in words."""
+    first = "no level touched"
+    if a["first"]:
+        level, day = a["first"]
+        first = f"{'original stop' if level == 'orig_stop' else level.upper()} touched {day}"
+    return (f"{first}, last close {r_text(a['last_r'])} "
+            f"({a['sessions']} session{'' if a['sessions'] == 1 else 's'})")
 
 
 def _archive(root, market, symbol):
@@ -1099,7 +1185,7 @@ def hand_close_counterfactual(root, closed):
                         stop = max(stop, entry)
                     elif k == 1:
                         stop = max(stop, tps[0])
-            if not hit[0] and (dt.date.fromisoformat(b[0]) - d0).days >= HC41["max_hold_days"]:
+            if not hit[0] and (dt.date.fromisoformat(b[0]) - d0).days > HC41["max_hold_days"]:
                 gross += (1 - booked) * (c - entry) / risk
                 how = "time"
                 break
@@ -1110,15 +1196,18 @@ def hand_close_counterfactual(root, closed):
     return out
 
 
-def stamp_check(root, cutoff="2026-10-05", tol=0.005):
+BAR_FINAL_FIX = "2026-10-05"
+
+
+def stamp_check(root, cutoff=BAR_FINAL_FIX, tol=0.005):
     """#30: do the ASX forward-return stamps in the two edge ledgers agree
     with the completed-bar archive? A stamp is 'early' when the bar it reads
-    is dated before `cutoff` (the 2026-10-05 bar-final fix)."""
+    is dated before `cutoff`."""
     res = {}
     cache = {}
     for name in ("edge_rosters.json", "alert_forward_returns.json"):
-        entries = load_ledger(root, name)
-        if entries is None:
+        entries = aer.load_rosters(os.path.join(root, "data", name))
+        if not entries:
             continue
         c = Counter()
         for e in entries:
@@ -1145,7 +1234,7 @@ def stamp_check(root, cutoff="2026-10-05", tol=0.005):
                 c[when] += 1
                 if abs(v - (bars[i][4] / bars[bi][4] - 1)) > tol:
                     c[f"{when}_differ"] += 1
-        res[name] = dict(c)
+        res[name] = c
     return res
 
 
@@ -1181,57 +1270,32 @@ def backtest_replica(root=ROOT, name="vivek_backtest_longonly.json"):
             "deep_won_held_over_28d": sum(1 for h in holds if h > HC41["max_hold_days"])}
 
 
-def _signed(e, h):
-    v = (e.get("fwd") or {}).get(h)
-    if v is None:
-        return None
-    return v if e.get("side") == "long" else -v
+def _roster_longs(root):
+    """The A+ rosters' long rows, less the ones the edge report leaves out of
+    every statistic (its clean(): weekend copies, wrong-token crypto rows)."""
+    rows = aer.load_rosters(os.path.join(root, "data", "edge_rosters.json"))
+    prices = aer.crypto_prices(os.path.join(root, "public", "data", "crypto_prices.json"))
+    return [e for e in aer.clean(rows, prices)[0] if e.get("side") == "long"]
 
 
-def _dedup(rows):
-    seen, out = set(), []
-    for x in sorted(rows, key=lambda x: x.get("base_day") or ""):
-        k = (x.get("market"), x.get("ticker"), x.get("side"))
-        if k not in seen:
-            seen.add(k)
-            out.append(x)
-    return out
-
-
-def _mean_se(vals):
-    vals = [v for v in vals if v is not None]
-    n = len(vals)
-    if not n:
-        return {"n": 0, "mean_pct": None, "se_pp": None}
-    se = statistics.pstdev(vals) / math.sqrt(n) if n > 1 else None
-    return {"n": n, "mean_pct": round(100 * statistics.mean(vals), 2),
-            "se_pp": round(100 * se, 2) if se is not None else None}
+def _roster_stats(longs, h):
+    """The return h sessions on, first sighting per name (aer.cohort_stats)."""
+    rows = [e for e in longs if (e.get("fwd") or {}).get(h) is not None]
+    return aer.cohort_stats([e["fwd"][h] for e in aer.dedup_first(rows)])
 
 
 def hc_checkpoint(root=ROOT, since="2026-09-21"):
     """PR-6 / #36: High-conviction vs other A+ longs, first sighting per name."""
-    rows = load_ledger(root, "edge_rosters.json")
-    if rows is None:
-        return None
-    ents = [e for e in rows
-            if e.get("side") == "long" and (e.get("base_day") or "") >= since]
-    out = {}
-    for h in ("5", "10", "20"):
-        ok = [e for e in ents if (e.get("fwd") or {}).get(h) is not None]
-        out[h] = {"hc": _mean_se([_signed(e, h) for e in _dedup([e for e in ok if e.get("hiconv")])]),
-                  "other": _mean_se([_signed(e, h) for e in _dedup([e for e in ok if not e.get("hiconv")])])}
-    return out
+    longs = [e for e in _roster_longs(root) if (e.get("base_day") or "") >= since]
+    return {h: {"hc": _roster_stats([e for e in longs if e.get("hiconv")], h),
+                "other": _roster_stats([e for e in longs if not e.get("hiconv")], h)}
+            for h in ("5", "10", "20")}
 
 
 def roster_market_20(root=ROOT):
     """#1: plain A+ long 20-session returns by market, first sighting per name."""
-    rows = load_ledger(root, "edge_rosters.json")
-    if rows is None:
-        return None
-    ents = [e for e in rows
-            if e.get("side") == "long" and (e.get("fwd") or {}).get("20") is not None]
-    return {m: _mean_se([_signed(e, "20") for e in _dedup([e for e in ents if e["market"] == m])])
-            for m in MARKETS}
+    longs = _roster_longs(root)
+    return {m: _roster_stats([e for e in longs if e["market"] == m], "20") for m in MARKETS}
 
 
 # -- printing --------------------------------------------------------------
@@ -1250,12 +1314,12 @@ def main(argv=None, root=ROOT, out=sys.stdout):
     w(f"rules closes  {fmt(h['rules'])}")
     w(f"hand closes   {fmt(h['hand'])}")
     for c, v in h["by_cycle"].items():
-        w(f"  cycle {c:6} rules {fmt(v['rules'])} | hand {fmt(v['hand'])}")
+        w(f"  {cycle_name(c):13} rules {fmt(v['rules'])} | hand {fmt(v['hand'])}")
     cf = hand_close_counterfactual(root, closed)
     if cf:
         w(f"ASX hand closes the archive can replay: {len(cf)}; taken by hand "
           f"{sum(x['hand_r'] for x in cf):+.2f}R, rules would have made "
-          f"{sum(x['rules_r'] for x in cf):+.2f}R ({dict(Counter(x['how'] for x in cf))})")
+          f"{sum(x['rules_r'] for x in cf):+.2f}R ({counts(Counter(x['how'] for x in cf))})")
 
     def schedule(tag):
         cum = len(cycle_rules_closes(closed, tag))
@@ -1270,6 +1334,8 @@ def main(argv=None, root=ROOT, out=sys.stdout):
                            f"closure{'s' if len({day for x in g for day, _ in x['shut']}) > 1 else ''})"
                            for mk, g in sorted(group(shut, lambda x: x["market"]).items()))
             w(f"  {d} {n:2}  -> {cum} {tag} closes if nothing stops out first{flag}")
+        if not time_stop_schedule(opn, tag):
+            w("  none: no open row is short of TP1")
 
     w("")
     w("## hc4-1 (rules closes only)")
@@ -1339,8 +1405,19 @@ def main(argv=None, root=ROOT, out=sys.stdout):
         for i, rd in enumerate(reads):
             word = "entries" if read_mode(pr) == "entry" else "closes"
             label = "first read" if i == 0 else "re-read"
+            vs = ""
+            if rd["vs"] and rd["vs"]["avg"] is not None:
+                vs = (f" vs {versus_name(pr)} {rd['vs']['avg']:+.3f}R over {rd['vs']['n']} (gap "
+                      f"{rd['vs']['avg'] - rd['s']['avg']:.3f}R, a trip needs {pr['gap']:.2f}R)")
             w(f"{indent}{label} {rd['day']} at {rd['at']} {word} (line {rd['line']:+.2f}R): "
-              f"n={rd['s']['n']} avg {rd['s']['avg']:+.3f}R | {spread_text(rd, pr['cohort'], replay)}")
+              f"n={rd['s']['n']} avg {rd['s']['avg']:+.3f}R{vs} | {spread_text(rd, pr['cohort'], replay)}")
+
+    def remarks(pr, v):
+        note = out_of_reach(pr, v["verdict"], closed, opn)
+        trip = f"the response written down: {pr['action']}" if v["verdict"] == "TRIPPED" else None
+        for line in (v.get("reason"), note, trip):
+            if line:
+                w(f"        {line}")
 
     w("")
     w("## Pre-registered checkpoints (hc4-1 frozen 2026-10-14, hc4-2 frozen 2026-11-02; "
@@ -1349,17 +1426,19 @@ def main(argv=None, root=ROOT, out=sys.stdout):
         tag = cycle_of(pr)
         if pr["kind"] == "live":
             v, reads = _evaluate(pr, closed, opn)
-            avg = f"{v['avg']:+.3f}R" if v["avg"] is not None else "-"
-            read = ""
-            if v.get("read_on"):
-                vs = f" vs {v['versus_avg']:+.3f}R" if v.get("versus_avg") is not None else ""
-                read = f"  read {v['read_on']}: n={v['read_n']} avg {v['read_avg']:+.3f}R{vs}"
-            count = (f"entries {v['entries']}/{v['min_n']} ({v['n']} of the cycle's entries at the horizon)"
-                     if read_mode(pr) == "entry" else f"n={v['n']}/{v['min_n']}")
-            w(f"  {pr['id']:5} {tag} {pr['item']:5} {pr['cohort']:16} {count} "
-              f"avg {avg}  line {pr['line']:+.2f}R{read}  -> {v['verdict']}")
-            if v.get("reason"):
-                w(f"        {v['reason']}")
+            due = next_read(pr, v["verdict"])
+            if read_mode(pr) == "entry" and due:
+                state = (f"{entry_wait(pr, closed, opn, due['min_n'])}; line {due['line']:+.2f}R, "
+                         f"read once all are")
+            else:
+                avg = f"{v['avg']:+.3f}R" if v["avg"] is not None else "-"
+                state = (f"entries {v['entries']}/{v['min_n']}" if read_mode(pr) == "entry"
+                         else f"n={v['n']}/{v['min_n']} avg {avg}") + f"  line {pr['line']:+.2f}R"
+                if v.get("read_on"):
+                    vs = f" vs {v['versus_avg']:+.3f}R" if v.get("versus_avg") is not None else ""
+                    state += f"  read {v['read_on']}: n={v['read_n']} avg {v['read_avg']:+.3f}R{vs}"
+            w(f"  {pr['id']:5} {tag} {pr['item']:5} {pr['cohort']:16} {state}  -> {v['verdict']}")
+            remarks(pr, v)
             reads_text(pr, reads, "        ")
         elif pr["kind"] == "shadow":
             v = evaluate_shadow(pr, closed)
@@ -1371,18 +1450,23 @@ def main(argv=None, root=ROOT, out=sys.stdout):
                     for m, b in v["by_market"].items())
             w(f"  {pr['id']:5} {tag} {pr['item']:5} day-14 cut (shadow) n={v['n']}/{v['min_n']}"
               f"{read}  -> {v['verdict']}")
+            remarks(pr, v)
         else:
-            w(f"  {pr['id']:5} {tag} {pr['item']:9} {pr['kind']}: {pr['action']}")
-    w("  what-if, hc4-1 (open rows close at today's marks, booked + open, on their "
-      "time-stop day):")
-    proj = closed + projected_closes(opn)
-    for pr in PREREG:
-        if pr["kind"] == "live" and cycle_of(pr) == HC41["tag"]:
-            v, reads = _evaluate(pr, proj)
-            read = (f"read {v['read_on']}: n={v['read_n']} avg {v['read_avg']:+.3f}R"
-                    if v.get("read_on") else f"n={v['n']}/{v['min_n']}")
-            w(f"    {pr['id']} {read} -> {v['verdict']}")
-            reads_text(pr, reads, "      ")
+            w(f"  {pr['id']:5} {tag} {pr['item']:9} {pr['kind']}, off the book: {OFF_BOOK_READS[pr['id']]}")
+            w(f"        the response written down: {pr['action']}")
+    proj = projected_closes(opn)
+    if proj:
+        w("  what-if, hc4-1 (open rows close at today's marks, booked + open, on their "
+          "time-stop day):")
+        for pr in PREREG:
+            if pr["kind"] == "live" and cycle_of(pr) == HC41["tag"]:
+                v, reads = _evaluate(pr, closed + proj)
+                read = (f"read {v['read_on']}: n={v['read_n']} avg {v['read_avg']:+.3f}R"
+                        if v.get("read_on") else f"n={v['n']}/{v['min_n']}")
+                w(f"    {pr['id']} {read} -> {v['verdict']}")
+                reads_text(pr, reads, "      ")
+    else:
+        w("  what-if, hc4-1: nothing left to project, no open row is short of TP1")
 
     w("")
     w("## Live book by market / cell / level (all cycles)")
@@ -1390,13 +1474,13 @@ def main(argv=None, root=ROOT, out=sys.stdout):
                        ("level", lambda r: r.get("level_tf"))):
         g = group(closed, key)
         for k in sorted(g, key=str):
-            w(f"  {label:6} {str(k):12} all {fmt(stats(g[k]))} | rules "
+            w(f"  {label:6} {k or 'none':12} all {fmt(stats(g[k]))} | rules "
               f"{fmt(stats([r for r in g[k] if is_rules(r)]))}")
 
     w("")
     w("## #34 MAE: closes that were ever -0.5R or worse")
     m = mae_report(closed, opn)
-    w(f"  closed {m['closed']}, won {m['won']}, by exit {m['by_exit']}; "
+    w(f"  closed {m['closed']}, won {m['won']}, by exit: {counts(m['by_exit']) or '-'}; "
       f"open {m['open']} (now positive {m['open_now_positive']})")
 
     w("")
@@ -1432,7 +1516,7 @@ def main(argv=None, root=ROOT, out=sys.stdout):
             continue
         ra = "-" if a["r_per_slot_month"] is None else f"{a['r_per_slot_month']:+.4f}"
         rb = "-" if b["r_per_slot_month"] is None else f"{b['r_per_slot_month']:+.4f}"
-        w(f"  cycle {str(tag):6} rules closes n={a['n']:<3} {ra} R/slot-month | with "
+        w(f"  {cycle_name(tag):13} rules closes n={a['n']:<3} {ra} R/slot-month | with "
           f"{len(op)} open at today's marks {rb}")
     h1 = [r for r in closed if r.get("cycle") == HC41["tag"] and is_rules(r)]
     for mk, rows in sorted(group(h1, lambda r: r.get("market")).items(), key=lambda kv: str(kv[0])):
@@ -1445,30 +1529,34 @@ def main(argv=None, root=ROOT, out=sys.stdout):
     rv = review_report(closed, opn)
     for side in ("closed", "open"):
         for k, v in sorted(rv[side].items()):
-            w(f"  {side:6} {k:8} {fmt(v)}  risk ${v['risk_usd']:,}  P&L ${v['usd']:,}")
+            w(f"  {side:6} {k:8} {fmt(v)}  risk {money_text(v['risk'])}  P&L {money_text(v['pnl'])}")
 
     w("")
     w("## #32 time-stop exits")
     t = [r for r in closed if str(r.get("exit_reason")) == "time"]
     w(f"  {fmt(stats(t))}")
-    for r in t:
-        a = archive_after(root, r)
-        tail = (f" | next {a['sessions']} sessions: first {a['first']}, last {a['last_r']:+.2f}R"
-                if a and a["last_r"] is not None else "")
-        w(f"  {r['market']:6} {r['symbol']:6} {r.get('exit_date')} {r_of(r):+.2f}R{tail}")
+    for mk, rows in sorted(group(t, lambda r: r["market"]).items()):
+        w(f"  {mk:6} {fmt(stats(rows))}")
+    after = [(r, a) for r, a in ((r, archive_after(root, r)) for r in t) if a and a["last_r"] is not None]
+    if after:
+        got = Counter(a["first"][0] if a["first"] else None for _, a in after)
+        w(f"  up to 28 sessions after the exit, for the {len(after)} the ASX archive can follow: "
+          f"{got['tp1']} touched TP1 first, {got['orig_stop']} the original stop, {got[None]} neither")
+    for r, a in after:
+        w(f"  {r['market']:6} {r['symbol']:6} {r.get('exit_date')} {r_text(r_of(r))} | {after_text(a)}")
 
     w("")
     w("## #33 P12 readout")
     p = p12_readout(closed)
     w(f"  rules closes {p['rules_closes']}; MFE >= 1R: {p['mfe_ge_1r']}, of which exited "
-      f"<= +0.2R: {p['mfe_ge_1r_exit_le_0p2r']}")
-    w(f"  TP1 hit: {p['tp1_hits']} {p['tp1_symbols']} avg MFE {p['tp1_avg_mfe']}R, "
-      f"avg realised {p['tp1_avg_r']}R")
+      f"<= +0.2R: {', '.join(p['mfe_ge_1r_exit_le_0p2r']) or 'none'}")
+    if p["tp1_hits"]:
+        w(f"  TP1 hit: {p['tp1_hits']} ({', '.join(p['tp1_symbols'])}), avg MFE "
+          f"{r_text(p['tp1_avg_mfe'])}, avg realised {r_text(p['tp1_avg_r'])}")
     for r in [r for r in closed if is_rules(r) and r.get("tp1_hit")]:
         a = archive_after(root, r)
-        if a:
-            w(f"  after breakeven exit {r['symbol']}: first {a['first']}, last {a['last_r']:+.2f}R "
-              f"({a['sessions']} sessions)")
+        if a and a["last_r"] is not None:
+            w(f"  after the runner's exit {r['symbol']}: {after_text(a)}")
 
     w("")
     w("## Backtest replica of hc4-1 (vivek_backtest_longonly.json, no time stop)")
@@ -1483,20 +1571,19 @@ def main(argv=None, root=ROOT, out=sys.stdout):
 
     w("")
     w("## #36 High conviction vs other A+ longs (rosters since 2026-09-21)")
-    hcp = hc_checkpoint(root)
-    if hcp:
-        for hz, v in hcp.items():
-            w(f"  {hz:>2} sessions  HC {v['hc']}  other {v['other']}")
+    for hz, v in hc_checkpoint(root).items():
+        w(aer.fmt(v["hc"], f"  {hz:>2} sessions  high conviction"))
+        w(aer.fmt(v["other"], f"  {hz:>2} sessions  other A+ longs "))
     w("## #1 plain A+ long rosters, 20 sessions, by market")
-    rm = roster_market_20(root)
-    if rm:
-        for k, v in rm.items():
-            w(f"  {k:6} {v}")
+    for k, v in roster_market_20(root).items():
+        w(aer.fmt(v, f"  {k:6}"))
 
     w("")
     w("## #30 ASX ledger stamps vs the completed-bar archive (differ = > 0.5pp)")
     for name, c in stamp_check(root).items():
-        w(f"  {name:28} {c}")
+        w(f"  {name:28} bars before {BAR_FINAL_FIX}: {c['early_differ']} of {c['early']} differ; "
+          f"since: {c['late_differ']} of {c['late']}; no bar to check {c['uncheckable']}, "
+          f"no archive {c['no_archive']}")
     return 0
 
 

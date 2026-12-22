@@ -38,7 +38,7 @@ from scanner import config, output                                  # noqa: E402
 
 BOOK = os.path.join(ROOT, "journal", "vivek_bot_book.json")
 OUT = os.path.join(ROOT, "public", "data", "book_stress.json")
-SHOCKS = tuple(getattr(config, "BOOK_STRESS_SHOCKS", (0.03, 0.05, 0.08, 0.10)))
+SHOCKS = tuple(config.BOOK_STRESS_SHOCKS)
 
 
 def _finite(x) -> bool:
@@ -119,19 +119,21 @@ def main(argv=None) -> int:
         "book_updated_at": book.get("updated_at") or (book.get("summary") or {}).get("updated_at"),
         **stress(book.get("open") or []),
     }
-    line = " · ".join(f"-{s['shock_pct']:.0f}%: {s['unreal_r']:+.1f}R ({s['stopped']} stopped)"
+    line = " | ".join(f"-{s['shock_pct']:.0f}%: {s['unreal_r']:+.1f}R ({s['stopped']} stopped)"
                       for s in payload["shocks"])
     print(f"book stress: base {payload['base_unreal_r']:+.2f}R over {payload['n_long']} longs | {line}")
     if payload["n_skipped_unpriced"]:
         print(f"WARNING {payload['n_skipped_unpriced']} unpriced/malformed rows skipped "
               f"(never valued at zero)")
-    # No-op honesty (the reco_note pattern): a timestamp is not a change. If
+    # No-op honesty (the skip-on-UNCHANGED pattern): a timestamp is not a
+    # change, this run's or the book's own (every scan re-dates the book). If
     # the stress CONTENT matches what is already published, say so and let the
     # workflow skip the commit instead of re-dating the file daily.
     try:
         with open(OUT, encoding="utf-8") as fh:
             prev = json.load(fh)
-        strip = lambda d: {k: v for k, v in d.items() if k != "generated_at"}  # noqa: E731
+        strip = lambda d: {k: v for k, v in d.items()  # noqa: E731
+                           if k not in ("generated_at", "book_updated_at")}
         if strip(prev) == strip(payload):
             print("BOOK_STRESS_UNCHANGED")
             return 0

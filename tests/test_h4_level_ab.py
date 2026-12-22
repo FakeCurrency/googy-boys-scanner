@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from scanner import config, scan, vivek
+from scripts import h4_level_ab
 
 
 def _frame(n=340, seed=7):
@@ -61,6 +62,21 @@ def test_no_production_caller_passes_h4_sma_yet():
 def test_the_engine_still_labels_the_proxy_honestly():
     src = open(vivek.__file__, encoding="utf-8").read()
     assert 'Daily-200 proxy for the H4 200 SMA' in src
+
+
+def _plan(trigger, rr):
+    return {"armed": True, "entry_trigger": trigger, "rr": rr,
+            "entry": 100.0, "stop": 96.0, "tp1": 104.0, "tp2": 108.0, "tp3": 112.0}
+
+
+def test_a_name_is_graded_on_the_plan_the_scan_grades(monkeypatch):
+    """scan.py since hc4-2 (#7): an armed 1W retest is no entry cell, so the
+    armed 3D reclaim under it sets the grade, not the weekly plan's poor R:R."""
+    monkeypatch.setattr(vivek, "score_and_grade", lambda sig: (9, "A+", []))
+    monkeypatch.setattr(vivek, "build_plans",
+                        lambda df, sig: {"1W": _plan("retest", 1.0), "3D": _plan("reclaim", 2.0)})
+    out = h4_level_ab.outcome(_frame())
+    assert (out["armed_tf"], out["grade"]) == ("3D", "A+")
 
 
 def test_the_ab_harness_never_writes_anything():

@@ -7,8 +7,9 @@ code it describes -- so the note goes stale loudly, not silently:
     script would print;
   * change what the gate reads (grade_raw, the plan's entry, a missing
     level_tf) and the behavioural pin for that line goes red.
-When one fails after a deliberate rule change, re-run the script and commit
-the regenerated note in the same PR -- that is the point of the pin.
+When one fails after a deliberate rule change, paste the script's
+`--predicates` block into the note in the same PR -- that is the point of the
+pin. The rest of the note stays as dated.
 
 The classifier and the freshness mirror are tested on synthetic rows only:
 journal/ is live data and never a test fixture.
@@ -45,7 +46,16 @@ def _block() -> dict:
 
 def test_the_committed_block_is_what_the_config_says_today():
     assert bvc.predicates_block() in NOTE, (
-        "a bot constant moved: re-run scripts/bot_vs_cells.py and commit the note")
+        "a bot constant moved: run scripts/bot_vs_cells.py --predicates and paste the block "
+        "into the note")
+
+
+def test_predicates_prints_that_block_and_needs_nothing_else(capsys):
+    """The step the message above names: no note, no prose file, no book read."""
+    assert bvc.main(["--predicates"]) == 0
+    assert capsys.readouterr().out == bvc.predicates_block() + "\n"
+    with pytest.raises(SystemExit):
+        bvc.main(["--out", "note.md"])                 # a note needs its prose too
 
 
 def test_the_first_line_is_the_verdict():
@@ -178,8 +188,9 @@ def test_a_missing_level_is_unknown_not_out():
 
 
 def test_the_grade_comes_from_the_scan_once_A_is_takeable():
-    """plan_trade stamps "A+" on every ticket, so after 2026-09-21 the book's
-    grade cannot be trusted; the scan row's grade_raw can."""
+    """plan_trade stamped "A+" on every ticket until 2026-09-24, so from
+    2026-09-21 to then the book's grade cannot be trusted; the scan row's
+    grade_raw can. From the 24th the book records the grade the gate read."""
     late = _pos(entry_date=bvc.A_TAKEABLE_SINCE)
     assert bvc.classify(late)["unknown"] == ["grade"]
     c = bvc.classify(late, {"grade_raw": "A"})
@@ -187,6 +198,8 @@ def test_the_grade_comes_from_the_scan_once_A_is_takeable():
     assert bvc.classify(late, {"grade_raw": "B+"})["why"] == ["grade B+"]
     old = bvc.classify(_pos(entry_date="2026-07-01"))
     assert old["cls"] == "unknown" and old["unknown"] == ["grade source"]
+    for day, cls in (("2026-09-23", "unknown"), ("2026-09-24", "in"), ("2026-12-15", "in")):
+        assert bvc.classify(_pos(entry_date=day, grade="A"))["cls"] == cls, day
 
 
 def test_the_stop_is_read_at_the_plan_and_the_fill_is_flagged_separately():

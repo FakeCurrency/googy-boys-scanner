@@ -352,7 +352,8 @@ def test_the_roster_ledger_reads_the_same_single_file_or_sharded(tmp_path):
     (sd / "2026-09.json").write_text(json.dumps({"entries": rows[:1]}), encoding="utf-8")
     (sd / "2026-10.json").write_text(json.dumps({"entries": rows[1:] + rows[:1]}), encoding="utf-8")
     a, b = dp.hc_checkpoint(str(single)), dp.hc_checkpoint(str(sharded))
-    assert a == b and a["20"]["hc"]["n"] == 1 and a["20"]["other"]["n"] == 1
+    assert repr(a) == repr(b)                 # compared as text: one row's SE is NaN, never == itself
+    assert a["20"]["hc"]["n"] == 1 and a["20"]["other"]["n"] == 1
 
 
 def test_the_hand_close_counterfactual_runs_the_ladder_on_traded_prices(tmp_path):

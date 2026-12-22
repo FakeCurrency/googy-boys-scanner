@@ -10,11 +10,10 @@ scan snapshots; from today it simply accrues.
 Each run copies each finished session's A+ rows (grade_raw, both directions)
 into the ledger with the context the edge questions need frozen at entry:
 score, STRONG STRUCTURE chip, the High-conviction condition (IMPORTED from
-scanner/conviction.py) and the rule it was judged under (`hc_rule`), sector,
-is_product, and the market's breadth on that day. Forward returns are
-stamped by the exact machinery the alert ledger uses (imported from
-alert_returns.py, never re-typed): frozen at first measurement, right-
-censored until mature.
+scanner/conviction.py) and the rule it was judged under (`hc_rule`), sector
+and is_product. Forward returns are stamped by the exact machinery the alert
+ledger uses (imported from alert_returns.py, never re-typed): frozen at first
+measurement, right-censored until mature.
 
 WHICH SCAN IS A SESSION'S ROSTER (REFINE200, 2026-10-14). It used to be
 whatever <m>_vivek.json was on disk when the late cron landed - on 2026-10-14
@@ -43,7 +42,6 @@ EDGE_ROSTERS_UNCHANGED when a run changed nothing so the workflow can skip
 its commit. ASCII-only prints; atomic writes via scanner.output.write_json.
 """
 import datetime as dt
-import glob
 import importlib.util
 import json
 import os
@@ -55,6 +53,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from scanner import config, conviction, output                      # noqa: E402
+from scripts._edge_common import read_shards                        # noqa: E402
 
 # The stamping machinery is IMPORTED from the alert ledger (mirror-drift rule:
 # two forward-return implementations would diverge exactly when it matters).
@@ -91,21 +90,11 @@ def load_ledger(path: str | None = None) -> dict:
     from what little survived."""
     path = path or LEDGER
     led = _fresh()
-    led["unreadable"] = []
-    keys = set()
-    for sp in sorted(glob.glob(os.path.join(_shard_dir(path), "*.json"))):
-        try:
-            with open(sp, encoding="utf-8") as fh:
-                rows = json.load(fh)["entries"]
-            if not isinstance(rows, list):
-                raise ValueError("entries is not a list")
-        except (OSError, ValueError, KeyError, TypeError) as e:
-            print(f"WARNING roster shard unreadable: {os.path.basename(sp)}: {e.__class__.__name__}")
-            led["unreadable"].append(sp)
-            continue
-        for r in rows:
-            led["entries"].append(r)
-            keys.add(r.get("key"))
+    led["entries"], bad = read_shards(path)
+    for sp, why in bad:
+        print(f"WARNING roster shard unreadable: {os.path.basename(sp)}: {why}")
+    led["unreadable"] = [sp for sp, _ in bad]
+    keys = {r.get("key") for r in led["entries"]}
     try:
         with open(path, encoding="utf-8") as fh:
             head = json.load(fh)
@@ -350,13 +339,12 @@ def ingest_today(ledger: dict, now: dt.datetime | None = None) -> int:
     now = now or dt.datetime.now(dt.timezone.utc)
     have = {e.get("key") for e in ledger["entries"]}
     filed = {(e.get("market"), e.get("base_day")) for e in ledger["entries"]}
-    breadth = ar._breadth_series()
     added = 0
     for m in MARKETS:
         snaps = session_snapshots(m, now)
         if snaps is None:
             snaps = _disk_snapshot(m, now)
-        for day, scan, gen in snaps:
+        for day, scan, _gen in snaps:
             iso = day.isoformat()
             if (m, iso) in filed:
                 continue
@@ -365,9 +353,6 @@ def ingest_today(ledger: dict, now: dt.datetime | None = None) -> int:
                 if row["key"] in have:
                     continue
                 have.add(row["key"])
-                b = breadth.get(m, {}).get(row["base_day"])
-                if b is not None:
-                    row["breadth200"] = round(float(b), 4)
                 ledger["entries"].append(row)
                 added += 1
     return added
@@ -400,7 +385,7 @@ def main(argv=None) -> int:
     migrated = bool(ledger.get("migrate"))
 
     entries = ledger["entries"]
-    per_h = " · ".join(f"{h}s {sum(1 for e in entries if e['fwd'].get(str(h)) is not None)}/{len(entries)}"
+    per_h = " | ".join(f"{h}s {sum(1 for e in entries if e['fwd'].get(str(h)) is not None)}/{len(entries)}"
                        for h in HORIZONS)
     print(f"edge rosters: +{added} ingested, +{stamped} stamps; {len(entries)} tracked "
           f"(no cap - monthly shards){' - migrating the single file to shards' if migrated else ''}")

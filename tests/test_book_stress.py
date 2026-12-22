@@ -105,10 +105,24 @@ def test_nothing_in_the_engine_reads_the_stress_file():
             f"the stress report is display/research only: {p}"
 
 
-def test_unchanged_content_is_a_stated_noop_not_a_redate():
-    src = (ROOT / "scripts" / "book_stress.py").read_text(encoding="utf-8")
-    assert "BOOK_STRESS_UNCHANGED" in src
-    assert 'k != "generated_at"' in src, "the comparison must ignore only the timestamp"
+def test_unchanged_content_is_a_stated_noop_not_a_redate(tmp_path, monkeypatch, capsys):
+    """The same positions at the same marks are not a change, whatever the two
+    timestamps say: every scan re-dates the book, so a check that read
+    book_updated_at could never print UNCHANGED."""
+    book, out = tmp_path / "book.json", tmp_path / "book_stress.json"
+    monkeypatch.setattr(bs, "BOOK", str(book))
+    monkeypatch.setattr(bs, "OUT", str(out))
+
+    def run(updated_at, mark):
+        book.write_text(json.dumps({"updated_at": updated_at, "open": [_pos(mark=mark)]}), encoding="utf-8")
+        assert bs.main([]) == 0
+        return "BOOK_STRESS_UNCHANGED" in capsys.readouterr().out
+
+    assert not run("2026-12-20T01:00:00+00:00", 110.0)
+    first = out.read_bytes()
+    assert run("2026-12-21T01:00:00+00:00", 110.0), "only the book's stamp moved"
+    assert out.read_bytes() == first, "a no-op never re-dates the file"
+    assert not run("2026-12-21T02:00:00+00:00", 108.0), "a moved mark is a change"
 
 
 def test_the_workflow_runs_and_stages_it():

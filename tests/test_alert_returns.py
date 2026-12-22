@@ -8,8 +8,8 @@ Four families:
   3. The fences — this is research infrastructure: the script must never
      write alert_history.json (the scan mutex owns it) and nothing in
      scanner/ or broker/ may read the ledger back.
-  4. Workflow shape — the reco_note commit pattern: skip on UNCHANGED,
-     surgical staging + assert_staged, outside the scan mutex.
+  4. Workflow shape — the skip-on-UNCHANGED commit pattern, surgical
+     staging + assert_staged, outside the scan mutex.
   5. Completed bars only (2026-10-05) — a stamp is frozen, so it may never be
      read off a daily bar that is still forming (the ASX mid-session runs).
   6. The backstop gate, EXECUTED — anchored on the 22:00 UTC slot, satisfied
@@ -153,6 +153,29 @@ def test_trim_never_drops_an_entry_still_waiting_on_a_horizon(monkeypatch):
     assert ar.trim(led2) == 0, "all waiting -> nothing trimmed even over cap"
 
 
+# ── a damaged ledger ─────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("damage", ["{truncated", '{"entries": null}', "[]"])
+def test_an_unreadable_ledger_stops_the_run_instead_of_starting_fresh(damage, tmp_path, monkeypatch, capsys):
+    """Read as a fresh start, a truncated ledger was rewritten from the alert
+    history's 800 rows, with no returns, over 6,098 measured ones. Only a
+    MISSING file is a fresh start; the workflow's pipefail turns the 2 into a
+    red run before the commit step (the roster's shards already work so)."""
+    hist = tmp_path / "history.json"
+    hist.write_text(json.dumps({"entries": [_entry()]}), encoding="utf-8")
+    ledger = tmp_path / "ledger.json"
+    ledger.write_text(damage, encoding="utf-8")
+    monkeypatch.setattr(ar, "HISTORY", str(hist))
+    monkeypatch.setattr(ar, "LEDGER", str(ledger))
+    monkeypatch.setattr(ar, "price_frames", lambda *a, **k: ({}, {}))
+    assert ar.main([]) == 2
+    assert "refusing to write over it" in capsys.readouterr().out
+    assert ledger.read_text(encoding="utf-8") == damage, "the damaged file is left for a human"
+    ledger.unlink()
+    assert ar.main([]) == 0
+    assert len(json.loads(ledger.read_text(encoding="utf-8"))["entries"]) == 1
+
+
 # ── the 1-session horizon migration (batch-100 WS-A) ─────────────────────────
 
 def test_the_horizons_now_include_1_session():
@@ -188,28 +211,23 @@ def test_enrich_is_blank_only_and_day_honest(monkeypatch):
     led = ar._fresh()
     ar.ingest(led, [_entry(ticker="BHP", market="asx", date="2026-08-03T05:00:00+00:00"),
                     _entry(ticker="OLD", market="asx", date="2026-07-15T05:00:00+00:00")])
-    monkeypatch.setattr(ar, "_load_sectors", lambda: {("asx", "BHP"): "Materials",
-                                                      ("asx", "OLD"): "Energy"})
-    monkeypatch.setattr(ar, "_breadth_series", lambda: {"asx": {"2026-08-03": 0.4321}})
+    monkeypatch.setattr(ar, "load_sectors", lambda: {("asx", "BHP"): "Materials",
+                                                     ("asx", "OLD"): "Energy"})
     # The scan join carries ITS OWN day — only same-day entries may take it.
     monkeypatch.setattr(ar, "_scan_day_rows", lambda: {
         ("asx", "2026-08-03"): {"BHP": {"grade_raw": "A+", "score": 9, "is_product": False}}})
     n = ar.enrich(led)
     bhp, old = led["entries"]
     assert bhp["sector"] == "Materials" and old["sector"] == "Energy"
-    assert bhp["breadth200"] == 0.4321
-    assert "breadth200" not in old or old.get("breadth200") is None, \
-        "no breadth row for 2026-07-15 in the fixture - never guessed"
     assert bhp["grade_raw"] == "A+" and bhp["score"] == 9 and bhp["is_product"] is False
     assert old.get("grade_raw") is None, "a different-day scan must never stamp grades backwards"
-    assert n == 6
+    assert n == 5
     # Frozen once written: a second pass with DIFFERENT sources changes nothing.
-    monkeypatch.setattr(ar, "_load_sectors", lambda: {("asx", "BHP"): "Tech"})
-    monkeypatch.setattr(ar, "_breadth_series", lambda: {"asx": {"2026-08-03": 0.9}})
+    monkeypatch.setattr(ar, "load_sectors", lambda: {("asx", "BHP"): "Tech"})
     monkeypatch.setattr(ar, "_scan_day_rows", lambda: {
         ("asx", "2026-08-03"): {"BHP": {"grade_raw": "B+", "score": 1, "is_product": True}}})
     assert ar.enrich(led) == 0
-    assert bhp["sector"] == "Materials" and bhp["breadth200"] == 0.4321 and bhp["grade_raw"] == "A+"
+    assert bhp["sector"] == "Materials" and bhp["grade_raw"] == "A+"
 
 
 def test_enrichment_counts_as_a_change_for_the_commit_gate():
