@@ -7,16 +7,17 @@ lacking 1-2 years of data on most charts whereas the nasdaq charts seem to have
 more") with measurements instead of inference, because the two things that
 decide the answer are both empirical and neither is visible from a dev box:
 
-  1. Does Yahoo HAVE more than the 5 years the site currently asks for, and does
+  1. Does Yahoo HAVE more than the 5 years the site asked for then, and does
      it have as much for .AX as for NASDAQ?
   2. Yahoo silently DEGRADES deep range= requests to coarser candles (this repo
      measured "max/1d observed returning monthly candles" on 2026-08-15, which
-     is why public/js/chart.js settled on range=5y). Does asking by explicit
+     is why public/js/chart.js had settled on range=5y). Does asking by explicit
      DATE WINDOW (period1/period2) dodge that, so deep history can be stitched
-     from chunks at true 1d granularity?
+     from chunks at true 1d granularity? It does: the chart has asked for 25
+     years of stitched windows since (chart.js DAILY_RANGE).
 
 It probes, prints a table, and changes nothing -- no git, no commit, no config.
-The printed post-mortem IS the deliverable (the backfill_history.py pattern).
+The printed table IS the deliverable.
 
 Runs on a GitHub runner because a cloud Claude session's egress proxy refuses
 query1.finance.yahoo.com and stooq.com (HTTP 000) -- the same reason ops.yml
@@ -322,10 +323,10 @@ def main(argv: list[str] | None = None) -> int:
     print("FREE DAILY HISTORY — what each source actually returns")
     print("=" * 78)
     print(f"chunk={a.chunk_years}y  back={a.back_years}y  probed {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC")
-    print("\nwhat the site asks for today: chart.js range=5y interval=1d;"
+    print("\nwhat the site asks for today: chart.js range=25y interval=1d;"
           "\n                             scanner VIVEK_DATA_PERIOD = 5y\n")
 
-    summary: dict[str, list[tuple[str, dict, dict, dict]]] = {}
+    summary: dict[str, list[tuple[str, dict, dict]]] = {}
     for market, syms in sample.items():
         print(f"\n{'─' * 78}\n{market.upper()}\n{'─' * 78}")
         print(f"{'symbol':10} {'ask 5y':>26} {'ask max':>26}")
@@ -339,7 +340,7 @@ def main(argv: list[str] | None = None) -> int:
             fm = (f"{mx['bars']:5} {mx['first']} {mx['years']:5.1f} "
                   f"{'COARSE' if mx['degraded'] else 'ok':>5}" if mx["ok"] else "            (failed)")
             print(f"{sym:10} {f5:>26} {fm:>26}")
-            rows.append((sym, five, mx, {}))
+            rows.append((sym, five, mx))
         summary[market] = rows
 
     print(f"\n\n{'=' * 78}\nSTITCHED DATE WINDOWS — {a.chunk_years}y chunks back {a.back_years}y, at interval=1d")

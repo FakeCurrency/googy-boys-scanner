@@ -1509,8 +1509,10 @@ BAR_FINAL = {"asx": ("Australia/Sydney", 16, 40),
 # and the freshness probes treat a holiday weekday as a session; the DISPLAYED
 # time-stop days (the digest's capacity line, bot_rules `capacity`, the journal
 # and its stalled strip) follow time_stop_due, and the watchdog reads only the
-# table's last dates. tests/test_market_holidays.py pins the shape and the certain dates;
-# tests/test_shut_days.py pins the gate.
+# table's last dates. The Discord digest reads it as well, only to SAY a market
+# was shut and which session its prices are from (morning_plays.shut_note,
+# through the same no_session). tests/test_market_holidays.py pins the shape
+# and the certain dates; tests/test_shut_days.py pins the gate.
 MARKET_HOLIDAYS = {
     "asx": {
         "2026-12-25": "Christmas Day",
@@ -1957,8 +1959,8 @@ SECTOR_MOVER_MIN_DVOL_DEFAULT = 1_000_000
 # reads the COMMITTED scan JSON (no scan, no Yahoo, no scan mutex) and posts to
 # Discord. The name is historical -- ASX now goes out in the AFTERNOON.
 #
-# TWO MARKET-SPECIFIC SLOTS, each ~30 min after its market's close (owner,
-# 2026-09-09): ASX at 16:30 Melbourne, NASDAQ + Crypto at 06:30 Melbourne.
+# TWO MARKET-SPECIFIC SLOTS (owner, 2026-09-09), each sent once its market's
+# closing scan is in: ASX from 16:30 Melbourne, NASDAQ + Crypto from 06:30.
 # Crypto trades 24/7 but rides the US slot so both sides land in one message.
 #
 # DELAY-PROOF SCHEDULING (rebuilt 2026-09-10 after the first design missed a
@@ -2115,7 +2117,6 @@ MORNING_PLAYS_MARKETS = tuple(dict.fromkeys(
 # failed post never silently buries a name. 0 = no dedup (repeat freely).
 MORNING_PLAYS_DEDUP_DAYS = 7
 MORNING_PLAYS_SEEN_FILE = ".cache/morning_plays_sent.json"
-MORNING_PLAYS_MAX_ROWS = 20        # per market, to stay inside Discord's limits
 # False = LONG high-conviction plays only (a tight, focused list, ~7/day).
 # True = ALSO every plain LONG A+ play (~100/day across ASX+NASDAQ) -- a much
 # longer watchlist, chunked across several Discord posts. Shorts and

@@ -1387,8 +1387,8 @@ Dec and Mon 28 Dec.
 bot opens nothing and books no stop, target, trail or time stop. The scan
 still runs, and the book is still priced and saved, so the site and the
 "is it alive" alarms behave as on any other day. The journal says when a
-scan ran on a shut day; the dashboard's deck and the Discord digest do not
-say it yet.
+scan ran on a shut day, and so does the Discord digest (one line under its
+header); the dashboard's deck does not say it yet.
 
 - **Rows already booked on a shut day are kept as taken.** Nothing is edited
   or re-priced. The decision pack lists them under "Market holidays" and

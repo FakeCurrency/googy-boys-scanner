@@ -165,6 +165,16 @@ def test_stooq_failure_and_empty_body_never_raise(monkeypatch):
     assert out["ok"] is False and "Exceeded" in out["why"]
 
 
+def test_the_printout_says_what_the_site_asks_for_today():
+    """It still said range=5y three months after the chart moved to 25y."""
+    from scanner import config
+    js = (ROOT / "public" / "js" / "chart.js").read_text(encoding="utf-8")
+    daily = js.split('const DAILY_RANGE = "')[1].split('"')[0]
+    src = (ROOT / "scripts" / "data_depth.py").read_text(encoding="utf-8")
+    assert f"what the site asks for today: chart.js range={daily} interval=1d" in src
+    assert f"scanner VIVEK_DATA_PERIOD = {config.VIVEK_DATA_PERIOD}" in src
+
+
 # ------------------------------------------------------------------- read-only
 def test_the_probe_writes_nothing():
     """Checked on the AST, not on the text: the first version of this test

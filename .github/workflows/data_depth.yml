@@ -11,7 +11,7 @@ name: Data depth probe (how much free history can we get?)
 # Read-only by construction, so -- like evidence_brief.yml and ops.yml -- it has
 # NO git, NO assert_staged call and NO WATCHDOG_RUNS entry: it commits nothing.
 # Not scheduled: the answer only changes when a data source does, and the
-# printed table IS the deliverable (the backfill_history.yml pattern).
+# printed table IS the deliverable.
 #
 # The script is stdlib-only, so there is no pip install step to go stale.
 

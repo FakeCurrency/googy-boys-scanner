@@ -71,17 +71,18 @@ jobs:
         with:
           python-version: "3.12"
 
-      # stdlib-only: no pip install. Inputs travel through env, never ${{ }}
-      # inside the run block (2026-07-20 security pass).
+      # stdlib-only: no pip install. The action travels through env, never
+      # ${{ }} inside the run block (2026-07-20 security pass). The args do NOT
+      # go through env: they can carry a secret (a var value, a job URL with
+      # key=), and the runner prints a step's env in the public log before
+      # ops.py can mask anything. ops.py reads them from the run's event file.
       # Exits 0 whatever the action did -- see "A FAILED ACTION IS A GREEN
       # RUN" above. The ::error:: line names the action only, reduced to
-      # [a-z-]: ARGS can carry a secret (a var value, a job URL with key=)
-      # that ops.py's redaction never sees there, and an action name with a
-      # newline or "::" in it must not become a workflow command.
+      # [a-z-]: an action name with a newline or "::" in it must not become a
+      # workflow command.
       - name: Run the action
         env:
           ACTION: ${{ github.event.inputs.action }}
-          ARGS: ${{ github.event.inputs.args }}
           CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -90,7 +91,7 @@ jobs:
           set -o pipefail
           OUT="${RUNNER_TEMP:-/tmp}/ops.txt"
           rc=0
-          python3 scripts/ops.py "$ACTION" "$ARGS" 2>&1 | tee "$OUT" || rc=$?
+          python3 scripts/ops.py "$ACTION" 2>&1 | tee "$OUT" || rc=$?
           if [ "$rc" = "0" ]; then
             echo "OPS RESULT: OK" | tee -a "$OUT"
           else

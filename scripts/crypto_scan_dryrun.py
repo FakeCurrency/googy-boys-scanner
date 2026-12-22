@@ -10,9 +10,8 @@ the scan's side file lands in that temp dir. No bot, no book, no publish.
 
 It prints what the switch changes: where the bars came from, which coins the
 identity check refused, how fresh the bars are, which setups appear /
-disappear / change grade versus the published Yahoo scan, the HIGH
-CONVICTION and bot-considerable counts, and the open book's marks on the new
-source.
+disappear / change grade versus the published scan, the HIGH CONVICTION and
+bot-considerable counts, and the open book's marks on the new source.
 
     python scripts/crypto_scan_dryrun.py
 """
@@ -120,7 +119,7 @@ def main() -> int:
 
     gb, hb, bb = summary(b)
     ga, ha, ba = summary(a)
-    print("\n### Setups: published (Yahoo) vs dry (exchange)\n")
+    print("\n### Setups: published vs dry\n")
     print(f"- rows {len(b)} -> {len(a)}; grades {gb} -> {ga}")
     print(f"- HIGH CONVICTION {hb} -> {ha}; bot-considerable (A/A+ long at a weekly/3d level) {bb} -> {ba}")
     new = sorted(set(a) - set(b))

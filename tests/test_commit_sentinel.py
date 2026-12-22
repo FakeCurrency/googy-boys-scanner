@@ -101,12 +101,15 @@ def test_the_historical_one_offs_are_NOT_allowlisted(tmp_path):
         assert _run(tmp_path, _event(commits=[_commit(email=email)])) == 1
 
 
-def test_a_truncated_payload_is_itself_an_anomaly(tmp_path, capsys):
-    # GitHub caps commits at 20/payload. "Could not see everything" must never
-    # read as "everything was fine".
-    rc = _run(tmp_path, _event(commits=[_commit()], size=25))
-    assert rc == 1
-    assert "PARTIAL VISIBILITY" in capsys.readouterr().out
+def test_a_commit_list_at_githubs_cap_is_itself_an_anomaly(tmp_path, capsys):
+    # GitHub lists at most 20 commits and gives an Actions run no total, so a
+    # full list may be a cut one: an 88-commit merge read "OK: 20 commit(s)".
+    # "Could not see everything" must never read as "everything was fine".
+    assert _run(tmp_path, _event(commits=[_commit()] * 19)) == 0
+    assert "OK: 19 commit(s)" in capsys.readouterr().out
+    assert _run(tmp_path, _event(commits=[_commit()] * 20)) == 1
+    out = capsys.readouterr().out
+    assert "PARTIAL VISIBILITY" in out and "bbbbbbbbb..ccccccccc" in out
 
 
 def test_a_force_push_is_flagged(tmp_path, capsys):
@@ -131,7 +134,7 @@ def test_a_bad_event_path_is_a_crash_not_an_anomaly(capsys):
 
 
 def test_the_report_is_ascii_only(tmp_path, capsys):
-    _run(tmp_path, _event(pusher="grok-connector[bot]", forced=True, size=25))
+    _run(tmp_path, _event(pusher="grok-connector[bot]", forced=True, commits=[_commit()] * 20))
     out = capsys.readouterr().out
     assert all(ord(ch) < 128 for ch in out), "scanner-side prints are ASCII-only (project rule 9)"
 
@@ -167,7 +170,7 @@ def test_the_finding_still_reaches_the_run_page_after_the_discord_removal():
     # until the replacement channel takes over delivery.
     assert "DISCORD_WEBHOOK_URL" not in WF, "the removed channel crept back in"
     assert "GITHUB_STEP_SUMMARY" in WF
-    assert "::warning::unrecognized commit identity" in WF
+    assert "::warning::the push check found something on main" in WF
 
 
 def test_it_fires_on_every_push_to_main_with_no_path_filter():

@@ -47,6 +47,40 @@ def test_caller_supplied_values_are_masked_too():
     assert "callervalue-FAKE-000003" not in out
 
 
+def test_a_secret_is_masked_as_json_prints_it_too(monkeypatch, capsys):
+    """The result is printed as JSON, where a quote, a backslash or an accent is
+    escaped: masking only the plain form left the escaped one in the log."""
+    secret = 'fa"ke\\s\u00e9cret-000007'
+    monkeypatch.setattr(ops, "call", lambda *a, **k: (400, {"error": f"bad value {secret}"}))
+    for k, v in ENV.items():
+        monkeypatch.setenv(k, v)
+    assert ops.main(["cf-set-var", json.dumps({"name": "NEW_VAR", "value": secret})]) == 1
+    out = capsys.readouterr().out
+    assert '"error": "bad value ***"' in out, out
+
+
+def test_the_read_back_names_the_variable_and_still_hides_every_value(monkeypatch, capsys):
+    """Masking every argument printed `"set": "***"` and blanked the type of every
+    variable of the same type, so a change could not be confirmed."""
+    secret = "callervalue-FAKE-000008"
+    for k, v in ENV.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(ops, "call", lambda *a, **k: (200, {"result": {
+        "deployment_configs": {"production": {"env_vars": {
+            "PRICES_TRY_BINANCE": {"type": "plain_text", "value": secret},
+            "OTHER_NAME": {"type": "plain_text"}}}}}}))
+    assert ops.main(["cf-set-var", json.dumps(
+        {"name": "PRICES_TRY_BINANCE", "value": secret, "type": "plain_text"})]) == 0
+    out = capsys.readouterr().out
+    assert '"set": "PRICES_TRY_BINANCE"' in out and '"OTHER_NAME": "plain_text"' in out
+    assert "***" not in out and secret not in out
+    # a name nobody listed stays masked: a job URL, or a mistyped "value"
+    monkeypatch.setattr(ops, "call", lambda *a, **k: (400, f"bad field {secret}"))
+    for name in ("url", "vlaue"):
+        assert ops.main(["cronjob-update", json.dumps({"id": 5, name: secret})]) == 1
+        assert secret not in capsys.readouterr().out
+
+
 def test_cf_list_vars_prints_names_and_types_but_never_values():
     """Cloudflare returns plain_text values in the clear; a run log on a public
     repo must never carry them (GH_DISPATCH_TOKEN was stored as Text)."""
@@ -239,7 +273,7 @@ def test_the_workflow_uses_the_script_through_env_and_declares_the_three_secrets
     wf = (ROOT / ".github" / "workflows" / "ops.yml").read_text()
     for s in ("CRONJOB_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"):
         assert f"{s}: ${{{{ secrets.{s} }}}}" in wf
-    assert 'python3 scripts/ops.py "$ACTION" "$ARGS"' in wf
+    assert 'python3 scripts/ops.py "$ACTION" 2>&1' in wf
     assert "permissions:\n  contents: read" in wf
     assert "git " not in wf.split("jobs:")[1], "ops.yml must never touch git"
     for a in ops.ACTIONS:
@@ -331,7 +365,7 @@ def _run_step(tmp_path, *, rc=None, env_extra=None, cwd=None):
     Returns (exit code, combined output, marker)."""
     marker = uuid.uuid4().hex
     env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path),
-           "RUNNER_TEMP": str(tmp_path), "ACTION": "cronjob-get", "ARGS": "{}"}
+           "RUNNER_TEMP": str(tmp_path), "ACTION": "cronjob-get"}
     if rc is not None:
         stub = tmp_path / "bin"
         stub.mkdir()
@@ -398,16 +432,79 @@ def test_the_real_script_failing_is_still_a_green_run(tmp_path):
     assert "OPS RESULT: FAILED (exit 2)" in out
 
 
-def test_the_annotation_never_carries_the_args(tmp_path):
-    """ARGS can hold a secret (cf-set-var's value, a job URL with key=) and an
-    ::error:: annotation is printed raw, outside ops.py's redaction."""
-    body = _step("Run the action")["run"]
-    (line,) = [l for l in body.splitlines() if "::error" in l]
-    assert "ARGS" not in line
-    secret = "callervalue-FAKE-SECRET-999"
-    code, out, _ = _run_step(tmp_path, rc=1, env_extra={"ARGS": json.dumps({"value": secret})})
-    annotations = [l for l in out.splitlines() if l.startswith("::error")]
-    assert annotations and not any(secret in l for l in annotations)
+# --------------------------------------------------------------------------
+# the args: read off the event file, never through the step's env (2026-12-22)
+# --------------------------------------------------------------------------
+# The runner prints a step's `env:` block in the PUBLIC log before the step
+# starts, so an ARGS entry there showed cf-set-var's value and a job URL's key=
+# whatever ops.py masked afterwards.
+
+ECHO_API = """
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("ops", {path!r})
+ops = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ops)
+ops.call = lambda method, url, headers=None, body=None, raw_body=None: (400, {{"sent": [url, body]}})
+sys.exit(ops.main())
+"""
+
+
+def _event(tmp_path, payload):
+    path = tmp_path / "event.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return str(path)
+
+
+def test_a_secret_in_the_args_shows_nowhere_in_the_run(tmp_path):
+    """The real step and script against an API that echoes all it was sent."""
+    workflow = (ROOT / ".github" / "workflows" / "ops.yml").read_text(encoding="utf-8")
+    code = "\n".join(ln for ln in workflow.splitlines() if not ln.lstrip().startswith("#"))
+    assert set(re.findall(r"\$\{\{ *(.*?) *\}\}", code)) == {
+        "github.event.inputs.action", *(f"secrets.{s}" for s in ops.SECRET_ENV)}, (
+        "whatever ops.yml puts in a step's env is printed: nothing there may hold the args")
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "ops.py").write_text(
+        ECHO_API.format(path=str(ROOT / "scripts" / "ops.py")), encoding="utf-8")
+    secret = 'fake"value\\-000009'
+    args = {"name": "NEW_VAR", "value": secret, "type": "plain_text"}
+    code, out, _ = _run_step(tmp_path, env_extra={
+        **ENV, "ACTION": "cf-set-var",
+        "GITHUB_EVENT_PATH": _event(tmp_path, {"inputs": {"action": "cf-set-var",
+                                                          "args": json.dumps(args)}})})
+    assert code == 0 and "ops: cf-set-var -> HTTP 400" in out, out
+    assert '"NEW_VAR"' in out and '"value": "***"' in out, "the args did reach the call"
+    for text in (out, (tmp_path / "ops.txt").read_text(), _summary(tmp_path)):
+        assert "000009" not in text
+
+
+@pytest.mark.parametrize("action", ops.ACTIONS)
+def test_every_action_gets_its_args_exactly_as_dispatched(tmp_path, monkeypatch, action):
+    got = []
+    monkeypatch.setattr(ops, "run", lambda a, args, env=None: got.append((a, args)) or (200, {}))
+    for args in ({"value": 'it\'s "quoted" $HOME `id` \\ back\nnext line\ttab'},
+                 {"title": "Caf\u00e9 \u2014 \u65e5\u672c \U0001f3af", "hours": [6]},
+                 {"id": 7, "deep": {"a": [None, True, 1.5, {"b": "{}"}]}, "empty": ""}):
+        for text in (json.dumps(args), json.dumps(args, ensure_ascii=False, indent=2)):
+            monkeypatch.setenv("GITHUB_EVENT_PATH", _event(tmp_path, {"inputs": {"args": text}}))
+            assert ops.main([action]) == 0
+            assert got.pop() == (action, args)
+    for payload in ({"inputs": {"args": "{}"}}, {"inputs": {"args": ""}}, {"inputs": {}},
+                    {"inputs": None}, {}):
+        monkeypatch.setenv("GITHUB_EVENT_PATH", _event(tmp_path, payload))
+        assert ops.main([action]) == 0 and got.pop() == (action, {}), payload
+    # on a laptop there is no event file: the second argument, or nothing
+    monkeypatch.delenv("GITHUB_EVENT_PATH")
+    assert ops.main([action, '{"id": 9}']) == 0 and got.pop() == (action, {"id": 9})
+    assert ops.main([action]) == 0 and got.pop() == (action, {})
+
+
+def test_args_that_are_not_json_are_refused_without_being_quoted(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(ops, "run", lambda *a, **k: pytest.fail("must not run"))
+    for bad in ('{"value": "callervalue-FAKE-000010"', '["callervalue-FAKE-000010"]'):
+        monkeypatch.setenv("GITHUB_EVENT_PATH", _event(tmp_path, {"inputs": {"args": bad}}))
+        assert ops.main(["cf-set-var"]) == 2
+        out = capsys.readouterr().out
+        assert out.startswith("ops: args ") and "000010" not in out
 
 
 def test_an_odd_action_name_cannot_become_a_workflow_command(tmp_path):

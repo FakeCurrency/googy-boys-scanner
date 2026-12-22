@@ -28,6 +28,9 @@ ACTIONS
     cf-set-var       {"name","value","type":"secret_text"|"plain_text"}
     cf-delete-var    {"name"}
     cf-redeploy                        new production deployment (picks up vars)
+    cf-deployments                     the last 8 production deployments (read-only)
+    site-probe       {"paths":["/api/health"],"base":URL}   what the live site
+                                       serves; both optional (read-only)
 
 SECRETS (GitHub Actions secrets, read from env -- never printed)
     CRONJOB_API_KEY          cron-job.org -> Settings -> API -> Create key
@@ -36,12 +39,14 @@ SECRETS (GitHub Actions secrets, read from env -- never printed)
     CLOUDFLARE_ACCOUNT_ID    the 32-hex id in every dash.cloudflare.com URL
 
 REDACTION IS THE ONLY SECURITY PROPERTY HERE and it is pinned in
-tests/test_ops.py: any secret value present in the environment is masked out of
-everything printed, `key=...` query values in job URLs are masked, and
-cf-list-vars prints names and types but NEVER values -- Cloudflare returns
-plain_text values in the clear, and a run log is a public artefact on a public
-repo. `GH_DISPATCH_TOKEN` was stored as plain Text at the time of writing;
-this is exactly the leak that rule prevents.
+tests/test_ops.py: any secret value present in the environment or passed in the
+args is masked out of everything printed, `key=...` query values in job URLs are
+masked, and cf-list-vars prints names and types but NEVER values -- Cloudflare
+returns plain_text values in the clear, and a run log is a public artefact on a
+public repo. `GH_DISPATCH_TOKEN` was stored as plain Text at the time of
+writing; this is exactly the leak that rule prevents. The args are read here,
+from the run's event file: in the step's env the runner would print them in the
+log before this script starts.
 """
 from __future__ import annotations
 
@@ -95,7 +100,8 @@ def redact(text, env=None, extra=()):
     """Mask every secret value and every `key=<value>` query parameter."""
     out = str(text)
     for v in list(_secret_values(env)) + [e for e in extra if e and len(str(e)) >= 6]:
-        out = out.replace(str(v), "***")
+        for form in (str(v), json.dumps(str(v))[1:-1]):      # as it is, and as JSON prints it
+            out = out.replace(form, "***")
     out = re.sub(r"([?&](?:key|token|secret)=)[^&\s\"']+", r"\1***", out)
     return out
 
@@ -357,6 +363,23 @@ def run(action, args, env=None):
     return do_cloudflare(action, args, env)
 
 
+# The arguments that are never a secret. Masking them blanks the read-back that
+# confirms a change (`"set": "***"`); any other name stays masked.
+_PLAIN_ARGS = (*_ID_KEYS, "name", "type", "title", "timezone", "base")
+
+
+def _args_text(argv):
+    """The JSON args: the second argument when there is one (a local run), else
+    the dispatch's own `args` input, from the event file GitHub writes."""
+    if len(argv) > 1:
+        return argv[1]
+    path = os.environ.get("GITHUB_EVENT_PATH")
+    if not path:
+        return ""
+    event = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    return (event.get("inputs") or {}).get("args") or ""
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
@@ -364,7 +387,8 @@ def main(argv=None):
         return 2
     action = argv[0]
     try:
-        args = json.loads(argv[1]) if len(argv) > 1 and argv[1].strip() else {}
+        raw = _args_text(argv)
+        args = json.loads(raw) if raw.strip() else {}
     except ValueError as e:
         print(f"ops: args is not valid JSON: {e}")
         return 2
@@ -373,7 +397,7 @@ def main(argv=None):
         return 2
     # Values the caller passed in (a var value, a job URL with a key) are
     # secrets too, whatever the env says.
-    extra = [str(v) for v in args.values() if isinstance(v, str)]
+    extra = [v for k, v in args.items() if isinstance(v, str) and k not in _PLAIN_ARGS]
     try:
         status, result = run(action, args)
     except OpsError as e:

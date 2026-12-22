@@ -47,7 +47,7 @@ Several workflows go red in the same window, and the next run of each is green. 
 - **scan.yml**: a run whose gate printed `-> skip` scanned nothing and is green. A heartbeat run that lost its write only warns (`::warning::book not staged (manual run ...)`). Trust the data stamps.
 - **momentum / ignition**: exit 3 (`published nothing - the download came back empty and the previous file was kept`) is green by design.
 - **evidence_brief.yml**: exit 1 ("brief names an ISSUE") stays green.
-- **commit_sentinel.yml**: an anomaly is a green run with `COMMIT SENTINEL: <k> anomaly(ies)` and a warning.
+- **commit_sentinel.yml**: an anomaly is a green run with `COMMIT SENTINEL: <k> anomaly(ies)` and a warning. `PARTIAL VISIBILITY` alone means the push had 20 or more commits and GitHub lists only 20: normal when a big pull request is rebase-merged. Check the range it names.
 
 ## 4. The digest (morning_plays.yml, job `digest`, step `Post the morning digest`)
 
@@ -58,6 +58,7 @@ Several workflows go red in the same window, and the next run of each is green. 
   2. `morning_plays: asx slot: 6 new of 9 qualifying long plays (asx 6); 1 message(s)` (6 = tickers posted, 9 = qualifying before the 7-day de-dup).
   3. `morning_plays: delivered 1 message(s).`
 - **Zero new.** "0 new of 9" (all already shared this week) and "0 new of 0" (nothing qualified) are healthy deliveries. Both still post one message.
+- **A day the exchange was shut.** The scan still runs, so the digest still goes out at its usual time, with one line under its header (`ASX was shut Fri 25 Dec (Christmas Day): prices are from Thu 24 Dec.`). The log does not print that line. Not a fault.
 - **Later rungs** print `slot already went out today (<Day HH:MM> Australia/Melbourne) - no-op.` That means success. `slot is before its target time` means the run came before the floor.
 - **What the logs never show.** The tickers and the Discord text. The de-dup state lives in the Actions cache, not the repo.
 
@@ -94,7 +95,7 @@ A heartbeat for crypto prints `scan gate: heartbeat:  -> crypto`.
 **Dispatching an ops read**
 1. `mcp__github__actions_run_trigger` method `run_workflow`, workflow_id `ops.yml`, ref `main`, inputs `{"action": "<action>", "args": "<JSON as a string>"}`.
 2. Find the newest ops run, wait until it completes (15 to 30 s), get its job, read the log.
-3. The result is `ops: <action> -> HTTP <status>`, then JSON, then `OPS RESULT: OK` or `OPS RESULT: FAILED (exit N)`. Exit codes: 1 HTTP error, 2 bad args or missing secret, 3 network, 4 unexpected.
+3. The result is `ops: <action> -> HTTP <status>`, then JSON, then `OPS RESULT: OK` or `OPS RESULT: FAILED (exit N)`. Exit codes: 1 HTTP error, 2 bad args or missing secret, 3 network, 4 unexpected. The log names the action, never the args.
 4. Dispatch one at a time: the `ops` queue keeps only one pending run.
 
 **Actions**
