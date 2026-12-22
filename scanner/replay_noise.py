@@ -15,7 +15,7 @@ Three readings the replay's tables did not carry:
   slot-month moves when the calendar is redrawn. A variant is read PAIRED:
   the months are drawn once and applied to both arms, and P(no gain) is the
   share of resamples where the variant's figure is not above the baseline's.
-* ``placebo_pass_rate`` -- with 17 variants a run, two or three false PASSes
+* ``placebo_pass_rate`` -- with this many variants a run, a few false PASSes
   are expected by chance. Each placebo drops the same share of the baseline's
   trades at random as the real variant dropped and is scored with the real
   ``variant_passes`` gate; the rate of placebo PASSes is printed beside the
