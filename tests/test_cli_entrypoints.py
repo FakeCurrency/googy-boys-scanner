@@ -38,6 +38,9 @@ class TestKillSwitchCLI:
 
         monkeypatch.setattr(ks, "run_standalone", fake_standalone)
         monkeypatch.setattr(ks, "_write_step_summary", fake_summary)
+        # main() also leaves a verdict file when KILL_SWITCH_RESULT names one
+        # (2026-12-22); these tests are about the CLI, so none is asked for.
+        monkeypatch.delenv("KILL_SWITCH_RESULT", raising=False)
         return calls
 
     def test_bare_invocation_is_a_LIVE_check(self, monkeypatch):

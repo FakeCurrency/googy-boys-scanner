@@ -633,3 +633,135 @@ def test_a_zero_limit_is_off_as_it_is_in_the_guard(stub_alerts):
     j = {"session_usd": -10_000.0}
     assert ks.check_and_kill(j, dry_run=True, limit_usd=0.0) is False
     assert ks.check_and_kill(j, dry_run=True, limit_usd=300.0) is True
+
+
+# ── the verdict the watchdog reads (2026-12-22, game plan phase 2) ─────────────
+#
+# A fired switch was a green run with an annotation, and with no alert channel
+# configured it reached nobody. The check still ends green; it now leaves its
+# verdict in the file KILL_SWITCH_RESULT names, and the watchdog step of the
+# same job (scanner/watchdog.probe_kill_switch) turns a fire into one red run.
+
+SHIPPED_ROUTING = {"asx": (), "nasdaq": ("alpaca",), "crypto": ("bybit",)}
+
+
+def test_run_standalone_reports_the_figures_each_market_was_judged_on(book_on_disk, stub_alerts):
+    book_on_disk(_breached_book(["nasdaq"]))
+    out = ks.run_standalone(dry_run=True)
+    assert out["triggered"] == ["nasdaq"]
+    assert out["sessions"] == {
+        m: {"session_usd": -100_000.0 if m == "nasdaq" else 0.0, "limit_usd": 300.0}
+        for m in config.MARKETS}
+
+
+def test_the_report_cannot_stand_between_a_breach_and_the_switch(
+        book_on_disk, spy_flatten, both_keyed, stub_alerts, monkeypatch):
+    """REPORT ONLY: the same verdict and the same flatten whether the report
+    works, fails or is never taken."""
+    book_on_disk(_breached_book(["crypto"]))
+    monkeypatch.setattr(config, "VIVEK_KILL_SWITCH_BROKERS", SHIPPED_ROUTING, raising=False)
+    want = ks.run_standalone()
+    assert (want["triggered"], want["flattened"], spy_flatten) == (["crypto"], ["bybit"], ["bybit"])
+    monkeypatch.setattr(ks, "_session_total", lambda j, real=ks._session_total: (
+        (_ for _ in ()).throw(RuntimeError("report bug")) if j.get("_reporting") else real(j)))
+    real_note = ks._note_session
+    monkeypatch.setattr(ks, "_note_session",
+                        lambda out, market, j, limit: real_note(out, market, dict(j, _reporting=True), limit))
+    del spy_flatten[:]
+    got = ks.run_standalone()
+    assert got["sessions"] == {}, "the report failed for every market"
+    assert (got["triggered"], got["checked"], got["flattened"]) == (
+        want["triggered"], want["checked"], want["flattened"])
+    assert spy_flatten == ["bybit"]
+
+
+def test_the_check_leaves_its_verdict_where_it_is_told_to(
+        book_on_disk, spy_flatten, both_keyed, stub_alerts, monkeypatch, tmp_path, capsys):
+    book_on_disk(_breached_book(["crypto"]))
+    monkeypatch.setattr(config, "VIVEK_KILL_SWITCH_BROKERS", SHIPPED_ROUTING, raising=False)
+    path = tmp_path / "scratch" / "verdict.json"            # the directory does not exist yet
+    monkeypatch.setenv("KILL_SWITCH_RESULT", str(path))
+    assert ks.main([]) == 0, "the check itself still ends green"
+    assert "::error::KILL SWITCH TRIGGERED for: crypto" in capsys.readouterr().out
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    assert sorted(doc) == ["at", "checked", "dry_run", "flattened", "sessions", "triggered", "unreadable"]
+    assert (doc["triggered"], doc["flattened"], doc["dry_run"], doc["unreadable"]) == (
+        ["crypto"], ["bybit"], False, None)
+    assert doc["checked"] == list(config.MARKETS)
+    assert doc["sessions"]["crypto"] == {"session_usd": -100_000.0, "limit_usd": 300.0}
+    assert dt.datetime.fromisoformat(doc["at"]).utcoffset() == dt.timedelta(0)
+    # a dry run says so, and flattened nothing
+    assert ks.main(["--dry-run"]) == 0
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    assert (doc["triggered"], doc["flattened"], doc["dry_run"]) == (["crypto"], [], True)
+
+
+def test_no_verdict_file_is_written_unless_asked(book_on_disk, stub_alerts, monkeypatch):
+    import scanner.output as so
+    book_on_disk(_breached_book(["asx"]))
+    monkeypatch.delenv("KILL_SWITCH_RESULT", raising=False)
+    monkeypatch.setattr(so, "write_json", lambda *a, **k: pytest.fail("wrote a verdict nobody asked for"))
+    assert ks.main([]) == 0
+
+
+def test_a_verdict_that_cannot_be_written_never_breaks_the_check(
+        book_on_disk, stub_alerts, monkeypatch, tmp_path, capsys, caplog):
+    book_on_disk(_breached_book(["asx"]))
+    blocker = tmp_path / "not_a_directory"
+    blocker.write_text("x", encoding="utf-8")
+    monkeypatch.setenv("KILL_SWITCH_RESULT", str(blocker / "verdict.json"))
+    with caplog.at_level("WARNING"):
+        assert ks.main([]) == 0
+    assert "::error::KILL SWITCH TRIGGERED for: asx" in capsys.readouterr().out
+    assert "could not write the verdict file" in caplog.text
+
+
+def test_an_unreadable_book_leaves_a_verdict_that_says_nothing_was_checked(
+        tmp_path, monkeypatch, stub_alerts):
+    import scanner.broker.vivek_run as vr
+    p, path = tmp_path / "vivek_bot_book.json", tmp_path / "verdict.json"
+    p.write_text('{"open": [', encoding="utf-8")
+    monkeypatch.setattr(vr, "BOOK_FILE", p)
+    monkeypatch.setenv("KILL_SWITCH_RESULT", str(path))
+    assert ks.main([]) == 0
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    assert (doc["checked"], doc["triggered"], doc["sessions"]) == ([], [], {})
+    assert doc["unreadable"].startswith("JSONDecodeError")
+
+
+def test_a_fired_switch_reaches_the_owner_as_one_red_run(
+        book_on_disk, stub_alerts, monkeypatch, tmp_path, capsys):
+    """THE WHOLE PATH, both halves real: the kill-switch step on a breached
+    book, then the watchdog step of the same job reading what it left. The
+    check exits 0 (its job stays green and the watchdog state still saves) and
+    the watchdog hands the fire to the alarm job as its `alarm=` output."""
+    from scanner import watchdog as wd
+    book_on_disk(_breached_book(["nasdaq"]))
+    verdict, out, state = tmp_path / "verdict.json", tmp_path / "gh_output", tmp_path / "state.json"
+    out.write_text("", encoding="utf-8")
+    monkeypatch.setenv("KILL_SWITCH_RESULT", str(verdict))
+    monkeypatch.setenv("WATCHDOG_STATE", str(state))
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    monkeypatch.setenv("WATCHDOG_RAISE", "1")
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.delenv("WATCHDOG_SITE_HEALTH", raising=False)         # no site read in a test
+    monkeypatch.setattr(wd, "probe_content", lambda root, n: [])     # not the live journal/
+    monkeypatch.setattr(wd, "probe_runs", lambda fetch, n, notes=None: [])
+    monkeypatch.setattr(wd, "_dispatch", lambda sev, text: [])
+
+    assert ks.main([]) == 0
+    # the watchdog step runs moments later: its clock is read off the verdict's own stamp
+    at = dt.datetime.fromisoformat(json.loads(verdict.read_text(encoding="utf-8"))["at"])
+    res = wd.run(now=at + dt.timedelta(minutes=1))
+    assert [(f["key"], f["severity"]) for f in res["alarm"]] == [("kill_switch_nasdaq", "CRITICAL")]
+    line = out.read_text(encoding="utf-8")
+    assert line.startswith("alarm=KILL SWITCH FIRED for NASDAQ: session P&L -$100,000.00 is past the "
+                           "daily loss limit of -$300.00 - ") and line.count("\n") == 1
+    assert "no broker was flattened" in line, "no API keys in this test: the message must not claim a flatten"
+    assert "::error title=Watchdog CRITICAL::KILL SWITCH FIRED for NASDAQ" in capsys.readouterr().out
+    # the next check, half an hour on, still firing: no second red run for the same fire
+    assert ks.main([]) == 0
+    at = dt.datetime.fromisoformat(json.loads(verdict.read_text(encoding="utf-8"))["at"])
+    out.write_text("", encoding="utf-8")
+    assert wd.run(now=at + dt.timedelta(minutes=31))["alarm"] == []
+    assert out.read_text(encoding="utf-8") == "alarm=\n"

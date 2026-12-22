@@ -1,4 +1,4 @@
-/* Cloudflare Pages Function — GET /api/health[?market=asx][&max_h=N]
+/* Cloudflare Pages Function — GET /api/health[?market=asx][&max_h=N][&strict=1]
  *
  * GitHub-INDEPENDENT freshness heartbeat (2026-07-21, Phase 6 P2).
  *
@@ -36,7 +36,8 @@
  * asset path is never built from raw user input.
  *
  * WHO CALLS WHICH MODE (updated 2026-10-14). The default mode is the external
- * uptime monitor's alarm and the deck/status lamp's read (app.js, status.js).
+ * uptime monitor's alarm and the deck/status lamp's read (app.js, status.js);
+ * ?strict=1 (below) is for a second monitor and has no caller in this repo.
  * The per-market mode has NO automated caller any more: scan.yml's backstop
  * was replaced by scripts/scan_gate.py on 2026-10-05, which reads the market
  * calendar itself, and /api/heartbeat (the healer) reads the same sidecars
@@ -72,6 +73,38 @@
  *     answer's 200/503 (the book's age still decides); the status lamp shows
  *     an amber "KV unreadable" note.
  *
+ * STRICT MODE (?strict=1, 2026-12-22) -- FOR A SECOND UPTIME MONITOR
+ * ----------------------------------------------------------------
+ * The default answer's 200/503 is the combined book's age and nothing else, so
+ * a stock market that has stopped scanning is a `breached` entry on a 200: the
+ * lamp turns amber, and a monitor watching the status code never hears of it
+ * (crypto's hourly commit keeps the book fresh). With ?strict=1 the SAME
+ * answer also turns 503 when
+ *
+ *   - any stock market is past STOCK_STALE_SESSION_H session hours since its
+ *     own last scan (the `breached` entries of kind "stale"), or
+ *   - a stock market's prices sidecar could not be read, so that question
+ *     could not be answered at all. The default mode leaves such a market
+ *     unjudged and silent; an alarm that cannot look must not say "all well".
+ *
+ * A loss-guard halt (a `breached` entry of any other kind) never moves it:
+ * that is the machine working, and the watchdog raises it by itself.
+ *
+ * The body is the default body with `ok` made the strict verdict (so a
+ * keyword monitor on "ok":true agrees with the status code) and four keys
+ * appended: strict:true, book_ok (the default mode's ok), stale_markets and
+ * unjudged_markets. `strict:true` is the read-back that the mode is on.
+ * strict=1|true is on and strict=0|false (or no strict at all) is off; any
+ * other value, a bare "?strict" included, is a 400, and so is strict with
+ * ?market= (that probe has its own rule), so a mistyped monitor fails at
+ * set-up instead of quietly watching the lenient rule.
+ *
+ * THE DEFAULT ANSWER IS UNTOUCHED: with no strict parameter every byte of the
+ * body and the 200/503 rule are what they were (test/health.test.js holds the
+ * bytes). The status lamp, the deck and the watchdog call the default mode
+ * and must keep doing so: the lamp shows a quiet market as AMBER off the
+ * `breached` list, and a 503 there would turn it red.
+ *
  * No secrets, read-only, never cached (a cached "ok" would defeat the point).
  */
 
@@ -79,6 +112,10 @@ import { tokenExpiryOf } from "./_token_expiry.js";
 
 // Fixed allowlist — the asset path is NEVER interpolated from raw input.
 const MARKETS = new Set(["asx", "nasdaq", "crypto"]);
+
+// ?strict= values (see STRICT MODE in the header). Anything else is a 400.
+const STRICT_ON = new Set(["1", "true"]);
+const STRICT_OFF = new Set(["0", "false"]);
 
 // GH_DISPATCH_TOKEN's warning line (NEXT100 #12): with fewer than this many
 // whole days left before the token expires, the answer says
@@ -141,27 +178,36 @@ function sessionHours(startMs, endMs, win) {
   return total / 36e5;
 }
 
-// The stock markets past STOCK_STALE_SESSION_H session hours since their own
-// last scan, as `breached` entries. Never throws: an unreadable sidecar is
-// left unjudged rather than invented into a finding.
-async function staleMarkets(context, nowMs) {
-  const rows = await Promise.all(Object.keys(SCAN_WINDOWS).map(async (m) => {
+// Each stock market against its own last scan. Never throws.
+//   stale     the markets past STOCK_STALE_SESSION_H session hours, as
+//             `breached` entries, in SCAN_WINDOWS order;
+//   unjudged  the markets whose sidecar could not be read (missing, not JSON,
+//             no parseable generated_at). Such a market is left out of `stale`
+//             rather than invented into a finding; only ?strict=1 reads this
+//             list.
+async function stockMarkets(context, nowMs) {
+  const names = Object.keys(SCAN_WINDOWS);
+  const UNJUDGED = {};
+  const rows = await Promise.all(names.map(async (m) => {
     try {
       const res = await context.env.ASSETS.fetch(
         new Request(new URL(`/data/${m}_prices.json`, context.request.url)));
-      if (!res.ok) return null;
+      if (!res.ok) return UNJUDGED;
       const stamp = String((await res.json()).generated_at || "");
       const t = Date.parse(stamp);
-      if (!Number.isFinite(t)) return null;
+      if (!Number.isFinite(t)) return UNJUDGED;
       const h = sessionHours(t, nowMs, SCAN_WINDOWS[m]);
       return h > STOCK_STALE_SESSION_H
         ? { market: m, kind: "stale", session_h: Math.round(h * 100) / 100, updated_at: stamp }
         : null;
     } catch (_) {
-      return null;
+      return UNJUDGED;
     }
   }));
-  return rows.filter(Boolean);
+  return {
+    stale: rows.filter((r) => r && r !== UNJUDGED),
+    unjudged: names.filter((_, i) => rows[i] === UNJUDGED),
+  };
 }
 
 // The markets whose loss guard has halted new entries, as the book's `guard`
@@ -192,6 +238,18 @@ export async function onRequestGet(context) {
     return json(400, { ok: false, error: `unknown market '${market}'` });
   }
 
+  // ?strict=1 (see the header). Absent = the default answer, byte for byte. A
+  // value that is neither on nor off is refused, never read as off: a monitor
+  // set up with a typo must fail at set-up, not watch the lenient rule.
+  const strictRaw = params.has("strict") ? params.get("strict").trim().toLowerCase() : null;
+  if (strictRaw !== null && !STRICT_ON.has(strictRaw) && !STRICT_OFF.has(strictRaw)) {
+    return json(400, { ok: false, error: "strict takes 1 (on) or 0 (off)" });
+  }
+  const strict = strictRaw !== null && STRICT_ON.has(strictRaw);
+  if (strict && market) {
+    return json(400, { ok: false, error: "strict is the pipeline answer's mode - it cannot be combined with market" });
+  }
+
   // Per-market: that market's prices sidecar. Default: the combined book.
   const path = market ? `/data/${market}_prices.json` : "/data/vivek_bot_book.json";
   const stampKey = market ? "generated_at" : "updated_at";
@@ -201,9 +259,9 @@ export async function onRequestGet(context) {
     const nowMs = Date.now();
     // The pipeline answer also reads the stock sidecars and the token's
     // expiry; neither helper throws, so only the book read can fail this.
-    const [res, stale, token] = await Promise.all([
+    const [res, stock, token] = await Promise.all([
       context.env.ASSETS.fetch(new Request(assetURL)),
-      market ? null : staleMarkets(context, nowMs),
+      market ? null : stockMarkets(context, nowMs),
       market ? null : tokenExpiryOf(context.env.JOURNAL_KV, nowMs),
     ]);
     if (!res.ok) return json(503, { ok: false, error: `asset ${path} HTTP ${res.status}` });
@@ -224,12 +282,21 @@ export async function onRequestGet(context) {
       // status lamp can show a breach without every page downloading the book.
       ...(market ? { market } : {
         open: Array.isArray(doc.open) ? doc.open.length : null,
-        breached: breachedOf(doc.guard).concat(stale),
+        breached: breachedOf(doc.guard).concat(stock.stale),
         ...token,
         token_expiring: token.token_days_left !== null && token.token_days_left < TOKEN_WARN_DAYS,
         token_warn_days: TOKEN_WARN_DAYS,
       }),
     };
+    if (strict) {
+      // The default body, with `ok` made the strict verdict and the reasons
+      // appended. Nothing above this line knows the mode exists.
+      body.book_ok = body.ok;
+      body.ok = body.ok && !stock.stale.length && !stock.unjudged.length;
+      body.strict = true;
+      body.stale_markets = stock.stale.map((e) => e.market);
+      body.unjudged_markets = stock.unjudged;
+    }
     return json(body.ok ? 200 : 503, body);
   } catch (e) {
     return json(503, { ok: false, error: String(e && e.message || e) });

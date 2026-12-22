@@ -1376,15 +1376,16 @@ ALERT_SEVERITY = {
 # Telegram did not deliver (watchdog.channel_problem), so it is no longer hidden.
 TELEGRAM_ENABLED = False
 
-# Map severity → alert channels (telegram / email; discord REMOVED 2026-08-27
-# by owner ruling — "get rid of the discord aspect, I will work on
+# Map severity → alert channels (telegram / email / ntfy; discord REMOVED
+# 2026-08-27 by owner ruling — "get rid of the discord aspect, I will work on
 # implementing something new in the future". The router, tiers and rate
-# limits all stay: the next channel plugs in here by adding its name to the
-# tiers below and a sender to alert_dispatch. Until then CRITICAL/WARNING
-# route to telegram+email, both currently unconfigured, so delivery is the
-# router's "NOBODY WAS TOLD" log line plus GitHub's own red-run emails.)
+# limits all stay: a channel plugs in here by adding its name to the tiers
+# below and a sender to alert_dispatch. telegram is muted and email has no
+# SMTP secrets, and "ntfy" (the phone push, 2026-12-22, below) is INERT until
+# the owner sets the NTFY_TOPIC secret, so until then delivery is the router's
+# "NOBODY WAS TOLD" log line plus GitHub's own red-run emails.)
 ALERT_CHANNELS = {
-    "CRITICAL": ["telegram", "email"],
+    "CRITICAL": ["telegram", "email", "ntfy"],
     "WARNING":  ["telegram"],
     "INFO":     [],  # log only — no push notification for routine events
     # NOTICE was Discord-only by the 2026-07-28 ruling (market observations,
@@ -1392,7 +1393,41 @@ ALERT_CHANNELS = {
     # events are still computed, logged and deduped by their owners, so the
     # future channel inherits them by adding itself to this list.
     "NOTICE":   [],
+    # NOT a severity: the watchdog's all-clear for a CRITICAL finding
+    # ("... recovered"). The recovery notice has always gone down the WARNING
+    # tier, whose channels hear every finding. A channel that hears CRITICAL
+    # ONLY is listed here instead and is sent the all-clear for exactly the
+    # findings it was told about, never for a WARNING it never carried. A
+    # channel belongs to this list or to the WARNING tier, never both (it
+    # would get two notices) -- tests/test_ntfy_channel.py holds that.
+    "CRITICAL_RECOVERY": ["ntfy"],
 }
+
+# ── Phone push: ntfy (2026-12-22, game plan phase 2: "a failure reaches your
+# phone in minutes") ──────────────────────────────────────────────────────────
+# OFF UNTIL THE OWNER SETS A SECRET. alert_dispatch._ntfy publishes to the
+# topic named by the NTFY_TOPIC secret on the server named by NTFY_SERVER
+# (optional; the default below). No NTFY_TOPIC = no request is ever made and
+# everything behaves as it did before the channel existed. The topic name is
+# the only thing protecting the feed (anyone who knows it can read and post),
+# so it is a secret: it is never logged, and it travels in the request body,
+# never in a URL.
+NTFY_DEFAULT_SERVER = "https://ntfy.sh"
+NTFY_TIMEOUT_S = 10
+# ntfy's own scale, 1 (min) .. 5 (max: long vibration, pops over the screen);
+# its default, an ordinary notification, is 3, and that is what a tier not
+# listed here gets. A CRITICAL is 5 the first time it reaches the phone. Its
+# 6-hourly reminders, its weekly repeats and the all-clear are ordinary: the
+# phone should shout once per problem, not every six hours through a weekend.
+# (A loss-guard halt rings twice: the scan that halted says so itself through
+# the router, once a day per kind, and the watchdog's alert follows minutes
+# later. The second is the one the reminders and the all-clear belong to.)
+NTFY_PRIORITY = {"CRITICAL": 5, "CRITICAL_REMINDER": 3, "CRITICAL_RECOVERY": 3}
+# ntfy turns a message over 4,096 bytes into a file attachment and refuses a
+# JSON body over twice that, so a long batch is cut here with a note saying
+# so. The title is one line of the notification.
+NTFY_MAX_MESSAGE_BYTES = 3000
+NTFY_MAX_TITLE_CHARS = 120
 
 # Per-event-type rate limit in seconds (0 = no limit; prevents alert storms)
 ALERT_RATE_LIMITS = {
@@ -1472,7 +1507,9 @@ VIVEK_SPLIT_RATIO_TOL = 0.03
 # Harmless only while no alert channel is live. CRITICAL routes per
 # ALERT_CHANNELS (incl. email); WARNING skips email. One alert on first
 # detection, one reminder every WATCHDOG_RENOTIFY_HOURS, one recovery notice —
-# never more.
+# never more. (One exception, only where a channel is switched on: a CRITICAL
+# no channel has accepted is tried again on every check until one takes it --
+# watchdog._critical_push.)
 WATCHDOG_RENOTIFY_HOURS = 6.0
 WATCHDOG_BOOK_MAX_AGE_H = 4.0          # combined book updated_at (money path)
 WATCHDOG_CRYPTO_SCAN_MAX_AGE_H = 4.0   # crypto_vivek.json generated_at
@@ -1525,10 +1562,60 @@ WATCHDOG_NO_BAR_WARN_SESSION_H = 1.0
 # Left alone, a second key, `holiday_table_lapsed`, raises a second red run the
 # day after a market's last listed closure (or at once for an unreadable table).
 WATCHDOG_HOLIDAY_TABLE_MIN_DAYS = 45
+# A FIRED KILL SWITCH OR A LOSS-GUARD HALT IS A RED RUN (2026-12-22, game plan
+# phase 2: "Turn a kill-switch fire or loss-guard halt into a red run now, so
+# GitHub's email carries it"). Both were green runs that reached nobody, since
+# every channel in ALERT_CHANNELS is unconfigured. The watchdog reports each as
+# a finding, per market, at the severity the router gives the event itself
+# (ALERT_SEVERITY "kill_switch" / "vivek_guard", both CRITICAL), so
+# kill_switch.yml's watchdog-alarm job goes red once per episode:
+#   loss_guard_<market>   the market's canonical book carries a guard stamp
+#                         that reads breached (the stamp the status lamp shows
+#                         AMBER; the lamp is unchanged)
+#   kill_switch_<market>  the kill-switch step of the SAME job fired for it
+# Neither changes what the guard or the switch does. The kill switch commits
+# nothing, so it leaves its verdict for the watchdog step as a small JSON file
+# named by the KILL_SWITCH_RESULT env var (set once, on kill_switch.yml's
+# `check` job). The watchdog believes a verdict only while it is younger than
+# this many minutes -- twice that job's 15-minute timeout -- so a file left by
+# an earlier run can never be read as this run's answer. No verdict
+# (crypto_bot.yml's copy of the watchdog, a stale or unreadable file) means
+# "not judged": an open finding rides through unchanged and is never announced
+# as recovered.
+WATCHDOG_KILL_SWITCH_RESULT_MAX_AGE_MIN = 30
+# GH_DISPATCH_TOKEN'S EXPIRY AS AN ALARM, NOT ONLY A LAMP (2026-12-22, phase 2).
+# One token starts almost every scan (cron-job.org -> /api/heartbeat), the SCAN
+# button, both digest ladders and the emergency close, and its expiry showed
+# only on the site lamp, inside health.js's own 14-day TOKEN_WARN_DAYS. On the
+# host that sets WATCHDOG_SITE_HEALTH=1 (kill_switch.yml) the watchdog reads
+# token_days_left off SITE_URL + WATCHDOG_HEALTH_PATH (one GET a run; a network
+# or parse failure is "not judged", never a finding) and raises CRITICAL
+# `dispatch_token` once this many whole days or fewer are left, then
+# `dispatch_token_expired` (its own episode, so its own red run) once the date
+# has passed. Both repeat weekly (WATCHDOG_ALARM_REPEAT_DAYS below).
+# NOT a mirror of health.js TOKEN_WARN_DAYS: that is the lamp's line, this is
+# the email's, and it is earlier on purpose.
+WATCHDOG_DISPATCH_TOKEN_MIN_DAYS = 30
+WATCHDOG_HEALTH_PATH = "/api/health"       # on SITE_URL; a GET, read-only
+WATCHDOG_HEALTH_TIMEOUT_S = 15
+# HOW LONG A SCAN RUN WAITED FOR GITHUB TO START IT (2026-12-22, phase 2). Run
+# 50688006593 was created 20 Dec 22:22:17Z and its first job started
+# 23:00:28Z: 38 minutes against the usual 6-8 seconds, with every component
+# green. WARNING `queue_wait_<workflow>` when a run the run-history probe has
+# already read the jobs of (no extra API call) started its WATCHDOG_RUNS
+# `queue_job` more than this many minutes after the run was created. The
+# newest measured wait is noted on every watchdog run, so the frequency can be
+# counted from the logs.
+WATCHDOG_QUEUE_WAIT_MAX_MIN = 10.0
 # CRITICAL findings whose red run REPEATS while they stay open, every this many
-# days (owner, 2026-12-22: "Do it all" to a weekly reminder). Every other
-# CRITICAL keeps one red run per episode.
-WATCHDOG_ALARM_REPEAT_DAYS = {"holiday_table": 7, "holiday_table_lapsed": 7}
+# days (owner, 2026-12-22: "Do it all" to a weekly reminder for the closure
+# table; the GitHub key's expiry joined it the same day, phase 2). Every other
+# CRITICAL keeps one red run per episode. Once a channel has accepted one of
+# these (the phone push), the channel re-sends it on this cadence too, in
+# place of the 6-hourly reminder every other CRITICAL gets: they stay open
+# for weeks by design (watchdog._critical_push).
+WATCHDOG_ALARM_REPEAT_DAYS = {"holiday_table": 7, "holiday_table_lapsed": 7,
+                              "dispatch_token": 7, "dispatch_token_expired": 7}
 
 # ── Confluence forward-return ledger (scripts/alert_returns.py, 2026-08-20) ──
 # Research artefact only: measures whether multi-lens alignment predicts
@@ -1774,8 +1861,13 @@ WATCHDOG_RUNS = {
     # `session_aware` measures only the hours a market was actually OPEN, which
     # accrue at ~11h/day on weekdays and not at all at the weekend — so 12h is
     # about one missed session, and a quiet Sunday is correctly silent.
+    # `queue_job` (2026-12-22): the run's FIRST job, whose start says how long
+    # the run waited for GitHub to start it (WATCHDOG_QUEUE_WAIT_MAX_MIN). It
+    # must need no other job and sit outside every concurrency group, or a wait
+    # for the `scan` mutex would read as a wait for a runner (pinned,
+    # tests/test_watchdog.py).
     "scan.yml":        {"max_age_h": 12.0, "severity": "WARNING", "session_aware": True,
-                        "job": "scan"},
+                        "job": "scan", "queue_job": "gate"},
     "phasemap.yml":    {"max_age_h": 26.0, "severity": "WARNING"},
     # Since 2026-12-08 every finished scan wakes backup_book.yml and most of
     # those runs skip (tonight's snapshot already taken), so this probe only

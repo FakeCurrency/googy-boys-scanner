@@ -9,6 +9,14 @@ Runs as the kill_switch.yml workflow (python -m scanner.broker.kill_switch)
 after every finished scan, with a half-hourly cron as the fallback. (The
 bybit_run / paper_run pre-trade callers were removed with the AI BOT page on
 2026-09-17.)
+
+A FIRE REACHES THE OWNER AS A RED RUN (2026-12-22, game plan phase 2). This
+step still ends green (firing is the safety net working), but main() now
+leaves its verdict in the file the KILL_SWITCH_RESULT env var names, and the
+watchdog step that follows in the same job (scanner/watchdog.probe_kill_switch)
+raises a fired market as a CRITICAL finding, which kill_switch.yml's separate
+watchdog-alarm job turns into one red run per episode. The file reports what
+this check decided; nothing reads it back to decide anything.
 """
 
 import logging
@@ -352,6 +360,23 @@ def _book_market_journal(book: dict, market: str, market_day: str,
             "positions": len(open_rows), "live_marks": live_n}
 
 
+def _note_session(out: dict, market: str, j: dict, limit: float) -> None:
+    """Record the two numbers check_and_kill is about to compare for `market`,
+    for the run's verdict file (_write_result) -- REPORT ONLY (2026-12-22).
+
+    Nothing reads `out["sessions"]` to decide anything, and it cannot cost a
+    market its check: whatever goes wrong here is logged and swallowed, and
+    the decision is made from `j` and `limit` on the lines that follow,
+    exactly as before.
+    """
+    try:
+        out.setdefault("sessions", {})[market] = {
+            "session_usd": _session_total(j), "limit_usd": limit}
+    except Exception as e:      # a report must never stand between a breach and the switch
+        log.warning("kill-switch: could not record the %s session figure for "
+                    "the verdict file: %s", market, e)
+
+
 def run_standalone(dry_run: bool = False) -> dict:
     """Check the BOT BOOK — the one-and-only track record — per market.
 
@@ -364,7 +389,10 @@ def run_standalone(dry_run: bool = False) -> dict:
     the market-local day; see _book_market_journal, REFINE200 #16).
     Returns {"triggered": [markets], "checked": [markets], "flattened": [brokers]},
     plus "unreadable" (the error) when the book could not be read, in which
-    case nothing was checked and all three lists are empty.
+    case nothing was checked and all three lists are empty. "sessions"
+    (2026-12-22) is the figure each market was judged on, {market:
+    {"session_usd", "limit_usd"}}: a REPORT of the numbers already compared
+    (the watchdog's red-run message quotes them), read by nothing that decides.
 
     EACH BROKER IS FLATTENED AT MOST ONCE PER RUN (2026-07-28). The loop calls
     check_and_kill once per market and the flatten is account-wide, so two
@@ -411,12 +439,13 @@ def run_standalone(dry_run: bool = False) -> dict:
 
     limit = _vivek_daily_limit()
     routing = config.VIVEK_KILL_SWITCH_BROKERS or {}
-    out = {"triggered": [], "checked": [], "flattened": []}
+    out = {"triggered": [], "checked": [], "flattened": [], "sessions": {}}
     done: set[str] = set()
     for market, mkt in config.MARKETS.items():
         market_day = dt.datetime.now(ZoneInfo(mkt.timezone)).strftime("%Y-%m-%d")
         j = _book_market_journal(book, market, market_day, quotes=quotes)
         out["checked"].append(market)
+        _note_session(out, market, j, limit)
 
         if market in routing:
             brokers = tuple(b for b in routing[market] if b not in done)
@@ -463,7 +492,10 @@ def _write_step_summary(result: dict, dry_run: bool) -> None:
 
     Deliberately NOT made to fail the job: firing is the safety net WORKING,
     and a red run here would train the eye to ignore red on the one workflow
-    where red must mean something. The summary is the signal.
+    where red must mean something. The summary is the signal -- and, since
+    2026-12-22, so is ONE red run per episode from the workflow's separate
+    watchdog-alarm job (see _write_result): with no alert channel configured a
+    summary on a green run reached nobody. This job itself still ends green.
 
     Deliberately does NOT halt the next scan either — `vivek_run`'s own
     `vivek_guard` owns that, in the book, per market. Wiring this into entry
@@ -507,6 +539,46 @@ def _write_step_summary(result: dict, dry_run: bool) -> None:
         log.warning("kill-switch: could not write step summary: %s", e)
 
 
+def _write_result(result: dict, dry_run: bool, now=None) -> None:
+    """Leave this check's verdict for the NEXT STEP of the same job (2026-12-22).
+
+    A fired switch was a green run with an annotation, and with no alert
+    channel configured that reached nobody (game plan phase 2). The watchdog
+    step that follows in kill_switch.yml can raise a red run, once per
+    episode, from a separate job -- but it has to be told, and this job
+    commits nothing. So when the KILL_SWITCH_RESULT env var names a file
+    (kill_switch.yml sets it on the `check` job; unset anywhere else, which
+    makes this a no-op) the verdict is written there: when, dry or live, the
+    markets checked / triggered, the brokers flattened, the unreadable-book
+    error if any, and the session figure each market was judged on.
+
+    REPORT ONLY. The file says what this check already decided; nothing reads
+    it back to decide anything, here or in the trade path. It is .cache/
+    scratch (gitignored), written atomically, and a failure to write it is
+    logged and swallowed: the hand-off must never break the safety net.
+    """
+    path = (os.environ.get("KILL_SWITCH_RESULT") or "").strip()
+    if not path:
+        return
+    try:
+        import datetime as dt
+
+        from scanner.output import write_json
+        p = pathlib.Path(path)
+        stamp = now or dt.datetime.now(dt.timezone.utc)
+        write_json(p if p.is_absolute() else ROOT / p, {
+            "at": stamp.isoformat(timespec="seconds"),
+            "dry_run": bool(dry_run),
+            "checked": list(result.get("checked") or []),
+            "triggered": list(result.get("triggered") or []),
+            "flattened": list(result.get("flattened") or []),
+            "unreadable": result.get("unreadable") or None,
+            "sessions": dict(result.get("sessions") or {}),
+        })
+    except Exception as e:      # the hand-off must never break the safety net
+        log.warning("kill-switch: could not write the verdict file: %s", e)
+
+
 def main(argv: list[str] | None = None) -> int:
     """The CLI kill_switch.yml runs. Extracted from the bare ``__main__``
     block 2026-08-20 so the entrypoint the workflow actually invokes can be
@@ -514,7 +586,10 @@ def main(argv: list[str] | None = None) -> int:
     is the old block verbatim, plus an explicit ``return 0``: the run stays
     GREEN even when the switch fires, per _write_step_summary's doctrine
     (firing is the safety net WORKING; the summary + ::error:: annotation
-    are the signal, never a red job)."""
+    are the signal, never a red job). The red run a fire now raises
+    (2026-12-22) comes from the watchdog step reading _write_result's file,
+    through the workflow's separate watchdog-alarm job; this exit code is
+    still 0."""
     import argparse
     logging.basicConfig(
         level=logging.INFO,
@@ -526,6 +601,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     _result = run_standalone(dry_run=args.dry_run)
     _write_step_summary(_result, args.dry_run)
+    _write_result(_result, args.dry_run)
     if _result.get("triggered"):
         # ::error:: so it surfaces in the Actions UI annotation rail even when
         # the job stays green. See _write_step_summary for why it stays green.

@@ -189,6 +189,10 @@ jobs:
           GBS_SMTP_PASS:       ${{ secrets.GBS_SMTP_PASS }}
           GBS_ALERT_TO:        ${{ secrets.GBS_ALERT_TO }}
           GBS_ALERT_FROM:      ${{ secrets.GBS_ALERT_FROM }}
+          # The phone push (ntfy, 2026-12-22): OFF until the NTFY_TOPIC secret
+          # is set. From this step it carries crypto's loss-guard halt.
+          NTFY_TOPIC:          ${{ secrets.NTFY_TOPIC }}
+          NTFY_SERVER:         ${{ secrets.NTFY_SERVER }}
           # What started this run (2026-08-20) — stamped into funnel_history
           # rows as `trigger`. The heartbeat healer dispatches scan.yml, not
           # this file, so here it is only ever cron or manual.
@@ -279,8 +283,12 @@ jobs:
       # pipeline and annotates THIS run's page. The host that matters is
       # kill_switch.yml: every finished run of this workflow wakes it, it keeps
       # the memory, and it alone raises the red-run alarm. This step saves no
-      # memory, so if an alert channel is ever set up, a finding it sees first
-      # is sent twice: from here, then from the kill switch.
+      # memory, so a finding it sees first would be sent twice: from here,
+      # then from the kill switch.
+      # THAT IS WHY NTFY_TOPIC IS NOT EXPORTED HERE (2026-12-22): the phone
+      # push goes out from ONE host, the kill switch's copy, minutes after
+      # this one. Adding it to this step makes every alert, reminder and
+      # all-clear reach the phone twice (tests/test_ntfy_channel.py).
       - name: Freshness watchdog
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

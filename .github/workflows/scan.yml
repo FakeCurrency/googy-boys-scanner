@@ -327,9 +327,15 @@ jobs:
           # is gone from this block. Telegram + SMTP stay exported so the
           # router's remaining channels work the moment their secrets are
           # configured; NOTICE-tier events (trade_review, scan_dry, ...)
-          # push nowhere until the replacement channel lands.
+          # push nowhere: the phone push below takes CRITICAL only.
           TELEGRAM_BOT_TOKEN:  ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID:    ${{ secrets.TELEGRAM_CHAT_ID }}
+          # The phone push (ntfy, 2026-12-22): OFF until the NTFY_TOPIC secret
+          # is set (an unset secret arrives as "", which reads as off). From
+          # this step it carries a loss-guard halt, the one CRITICAL the scan
+          # itself routes by tier. NTFY_SERVER is optional (default ntfy.sh).
+          NTFY_TOPIC:          ${{ secrets.NTFY_TOPIC }}
+          NTFY_SERVER:         ${{ secrets.NTFY_SERVER }}
           # Free-text input via env, never ${{ }} in run: (2026-07-20 security pass)
           ARGS: ${{ github.event.inputs.args }}
           MARKETS: ${{ needs.gate.outputs.markets }}

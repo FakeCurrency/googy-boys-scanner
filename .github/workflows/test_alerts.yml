@@ -2,11 +2,17 @@ name: Alert-path self-test
 
 # Manual-only (2026-07-21, Phase 6 P2): proves the alert channels DELIVER by
 # forcing one test message through every configured route (Telegram,
-# email) via `scanner.watchdog --test-alert`, running where the real secrets
-# live. An unexercised email path is a CRITICAL that silently degrades to
-# a single channel — run this once after ANY alert-secret change and read the
-# per-channel result in the job summary. It sends real (clearly-labelled)
-# test messages, so it has NO schedule and never runs automatically.
+# email, the ntfy phone push) via `scanner.watchdog --test-alert`, running
+# where the real secrets live. An unexercised email path is a CRITICAL that
+# silently degrades to a single channel — run this once after ANY
+# alert-secret change and read the per-channel result in the job summary. It
+# sends real (clearly-labelled) test messages, so it has NO schedule and
+# never runs automatically.
+#
+# THE PHONE PUSH (2026-12-22): set the NTFY_TOPIC secret, run this, and the
+# phone gets two test notifications (the loud CRITICAL route, then the
+# all-clear route at ordinary priority). With no NTFY_TOPIC the summary says
+# so by name.
 
 on:
   workflow_dispatch:
@@ -44,6 +50,8 @@ jobs:
           GBS_SMTP_PASS: ${{ secrets.GBS_SMTP_PASS }}
           GBS_ALERT_TO: ${{ secrets.GBS_ALERT_TO }}
           GBS_ALERT_FROM: ${{ secrets.GBS_ALERT_FROM }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
         run: |
           # TOP100 #51 (2026-07-28) — `a | tee b` exits with TEE's status, and
           # tee succeeds essentially always. GitHub's default shell is
