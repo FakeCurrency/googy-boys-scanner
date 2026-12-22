@@ -193,7 +193,7 @@ them.
 
 ---
 
-## Workflows (27)
+## Workflows (28)
 
 | Workflow | Trigger | Does |
 |---|---|---|
@@ -202,8 +202,9 @@ them.
 | `kill_switch.yml` | every completed `scan.yml`/`crypto_bot.yml` run (`workflow_run`, since 2026-12-21: cron-job.org's clock) + `15,45 * * * *` as the fallback | job `check`: per-market session-loss check + watchdog; job `watchdog-alarm`: one red run per CRITICAL episode, which since 2026-12-22 includes a fired kill switch (`kill_switch_<market>`), a loss-guard halt (`loss_guard_<market>`) and the GitHub key's expiry (the holiday-list and key alarms repeat every 7 days, `WATCHDOG_ALARM_REPEAT_DAYS`) |
 | `close_position.yml` | manual | `journal_type=bot` closes (batch ≤ 60); re-dispatches itself (max 3) if the mutex evicts it |
 | `resize_book.yml` | push touching `.github/resize-kick`; manual (dry by default) | one-shot open-book restatement + `bot_rules.json`, one commit |
-| `confluence.yml` | `workflow_run` after PhaseMap + `45 8` backstop | post-nightly confluence pass (alert log + signed state) |
-| `phasemap.yml` | `30 8` UTC (lands hours late) | PhaseMap + Specs + schema gate; healthy markets always land |
+| `confluence.yml` | `workflow_run` after every PhaseMap run + `45 8` backstop | the confluence pass over fresh PhaseMap files (alert log + signed state). Unproven for a run the Actions token started (every after-close one): then the pass inside the next `scan.yml`, hourly day and night, picks the alignments up |
+| `phasemap.yml` | one market after its close (started by `phasemap_due.yml`); all three at `30 8` UTC (lands hours late) | PhaseMap + schema gate, Specs with the ASX; healthy markets always land. An after-close run (`after_close`) only WARNS on thin coverage or a failed scan: the nightly is the red alarm |
+| `phasemap_due.yml` | after each morning_plays run; manual | `scripts/phasemap_due.py` names the ONE market whose newest final bar its `latest.json` lacks and starts `phasemap.yml` for it: never while a run of it is going, at most `AFTER_CLOSE_MAX_TRIES` (2) a market and session, nothing when GitHub's run list cannot be read. Commits nothing (no assert_staged, no WATCHDOG entry) |
 | `ignition.yml` · `_asx` · `_nasdaq` | crypto `14 0`, ASX `24 6`, NASDAQ `34 21` + backstops, intraday, a Sunday replay; push `.github/ignition[-asx\|-nasdaq]-kick` | IGNITION screen + chart sidecar (+ replay); structural twins |
 | `momentum.yml` | `30 6`, `30 21` Mon–Fri, `20 8`, `41 */3`, after each morning_plays run | MOMENTUM, the newest market due |
 | `morning_plays.yml` | cron-job.org ladders via `/api/morning_plays`; backstops `58 5,6`, `50 7,8`, `50 21,22` Mon–Fri | HIGH CONVICTION digest to Discord |
@@ -683,9 +684,10 @@ controls or calls-to-action).
   reads it (above: nothing is booked on a closure). The decision pack lists
   the time stops a closure moved and audits anything the book dated on one
   (`shut_day_bookings`; after the ruling that is a FAULT line, printed when
-  the pack is run: no workflow runs it). PhaseMap's nightly treats a closure
-  like a weekend: it carries its last scan instead of scanning the same bars
-  again (`session.latest_trading_session`, through the same `no_session`).
+  the pack is run: no workflow runs it). PhaseMap treats a closure like a
+  weekend: no after-close run starts and the nightly carries its last scan
+  instead of scanning the same bars again (`session.latest_trading_session`,
+  through the same `no_session`).
   Nothing else DECIDES on it: the VIVEK scans, the other lenses, the digest's
   send gate and the freshness probes treat a holiday weekday as a session, so
   a scan still runs and the digest still goes out, with one line saying the
@@ -726,19 +728,36 @@ controls or calls-to-action).
 
 ## Lenses
 
-**PhaseMap.** `phasemap.run` exits 0 published / 3 carried (no new completed
-bar, exchange holidays included; records re-published with `carried_from`) / 4
-refused (coverage < `PUBLISH_MIN_COVERAGE` 0.5; last good files kept) / 1
-failed. A last scan that covered under `CARRY_MIN_COVERAGE` (0.80) is downloaded
-again before it is carried, and gives way only to one with more names. The
+**PhaseMap.** Each market is scanned on weekdays once its own daily bar is final
+(2026-12-22, finding #76): ASX from 16:45 Sydney, NASDAQ from 16:30 New York,
+crypto from 08:00 UTC (`CRYPTO_DAY_READY_UTC`; Yahoo serves the closed UTC day
+hours late). The 08:30 UTC run of all three is the backstop, crypto's weekend
+scan and the red alarm; behind a day's after-close runs it only downloads again a
+market Yahoo had cut short (the ASX on 10 of its 18 fresh scans to 22 Dec).
+`session.newest_bar` is the one answer the gate and the carry both ask, and the
+gate reads GitHub's run list BEFORE it checks out main, so a scan that lands in
+between is not started twice. So the three markets normally carry different days,
+and one Melbourne day can hold two scans of a market: tell scans apart by
+`as_of`, never by `run_date` alone.
+`phasemap.run` exits 0 published / 3 carried (no new completed bar, exchange
+holidays included, crypto too; records re-published with `carried_from`, or
+nothing written when the file already has today's `run_date` or a rescan found
+exactly what it holds) / 4 refused (coverage < `PUBLISH_MIN_COVERAGE` 0.5; last
+good files kept) / 1 failed. A last scan that covered under `CARRY_MIN_COVERAGE`
+(0.80; crypto 0.60, `CARRY_MIN_COVERAGE_CRYPTO`) is downloaded again before it is
+carried, and gives way only to one with more names. The
 weekly replay (`phasemap.backtest`) refuses under the same 0.5 floor (exit 4, a
 warning in `lens_backtest.yml`; last week's files stand), and its `--limit`
 writes to scratch. PhaseMap's stock bars go on to Specs inside both jobs
 (`--frames-out` / `--frames-in`, a pickle in `$RUNNER_TEMP`, at most
-`SPEC_FRAMES_MAX_AGE_H` 2 hours old); without them Specs downloads its own.
+`SPEC_FRAMES_MAX_AGE_H` 2 hours old); without them Specs downloads its own,
+unless its list already reads to the newest session (exit 5: only `checked_at`
+moves, which the page's 30-hour age badge reads, so a weekend is not "old") or the
+run is an after-close one (`--no-download`). A run of NASDAQ or crypto alone runs
+no Specs.
 `phasemap.yml`'s
-scan step never fails; commits gate per market; a bad market turns the run red
-after the healthy ones land. Header: `run_date` (Melbourne), `as_of` (the
+scan step never fails; commits gate per market; a bad market turns the nightly
+red after the healthy ones land. Header: `run_date` (Melbourne), `as_of` (the
 newest completed bar at least half the names have), `fetched`, `carried_from`.
 Chart files rewrite only on byte
 change; 2 dated snapshots kept; `--limit`/`--tickers` write to scratch unless

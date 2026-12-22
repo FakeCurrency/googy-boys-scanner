@@ -250,7 +250,7 @@
         <tr><td>Grade</td><td class="rule" data-r="grades">A+ / A</td><td>Aligned to HIGH CONVICTION 🎯 (2026-09-21): in the 600-name replay of 2026-09-20 (not published) grade A matched A+ inside the four cells the rule had then, with 70% more trades. Today’s numbers: <a href="#backtest">§8</a></td></tr>
         <tr><td>Direction</td><td class="rule" data-r="allow_shorts">long-only</td><td>Shorts lost on every cell and every market in that replay; the owner ruled them out (2026-09-21)</td></tr>
         <tr><td>Entry cells</td><td class="rule blue" data-r="entry_cells">1W reclaim/break · 1D break</td><td>Walked <span data-r="entry_cells_walk">1W → 1D</span>; the first armed plan whose trigger sits in its cell is traded. Retest is in no cell (worst trigger on every timeframe). The 3D reclaim was a cell until 2026-12-22, dropped after its live checkpoint tripped</td></tr>
-        <tr><td>Level gate</td><td class="rule blue">weekly / 3d</td><td>Rows reacting at the Weekly or 3-Day 200 only — the thrice-replicated w3 cohort; unchanged by the 2026-09-21 alignment</td></tr>
+        <tr><td>Level gate</td><td class="rule blue">weekly / 3d</td><td>Rows reacting at the Weekly or 3-Day 200 only. Older replays favoured these rows three times; live, the first cycle that traded only them lost 0.19R a trade over its 30 closes</td></tr>
         <tr><td>Minimum R:R (to TP2)</td><td class="rule" data-r="min_rr">1.5</td><td>Skip poor-reward setups</td></tr>
         <tr><td>Funds / REITs / ETFs / LICs</td><td class="rule red" data-r="exclude_funds">excluded</td><td>They hug the 200-SMA (false reactions) and CFD brokers don’t list them</td></tr>
         <tr><td>Listed products: preferred shares / notes / warrants / LICs</td><td class="rule red" data-r="exclude_products">excluded</td><td>Not ordinary company shares. Matched on the listing’s name, so it catches the ones the fund rule above misses. New entries only, since cycle hc4-3 (2026-12-22); positions already open stay</td></tr>
@@ -389,7 +389,7 @@
         also that the original long-only claim was made <em>excluding NASDAQ</em>, while the published replay
         includes it, so the two were never measuring the same population.</p>
       <p>Forward evidence accrues in the paper book on the <a href="journal.html">journal</a> page (the
-        Performance fold’s “what’s working” card reads expectancy per cell from real closed trades — it needs ~20
+        Performance fold’s setup card reads each setup the bot trades by the rules’ own closes; it needs ~20
         per cell to mean anything). The replays refresh automatically: weekly (canonical) + monthly (long-only).</p>
     </section>
 
@@ -410,7 +410,7 @@
 
   <script src="js/util.js?v=2"></script>
   <script src="js/nav.js?v=40"></script>
-  <script src="js/status.js?v=17"></script>
+  <script src="js/status.js?v=18"></script>
   <script src="js/system-backtest.js?v=10"></script>
   <script>
   /* Contents jumps: publish the sticky top bar's height as --sys-bar so

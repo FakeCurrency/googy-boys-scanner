@@ -81,9 +81,10 @@ failed: Clock check"). A job created again gets a new id: change it in
 asx/nasdaq 15, crypto 45, all 90), at most 30 heals per market per UTC day,
 with a 25-minute heal window per market. `scan.yml`'s gate
 (`scripts/scan_gate.py`) then scans only a market that is in its hours (or owes
-its closing scan). Each completed morning_plays run also wakes `momentum.yml`.
+its closing scan). Each completed morning_plays run also wakes `momentum.yml` and
+`phasemap_due.yml`.
 
-### Workflows (all 27)
+### Workflows (all 28)
 
 | Workflow | Trigger | What it does |
 |---|---|---|
@@ -92,8 +93,9 @@ its closing scan). Each completed morning_plays run also wakes `momentum.yml`.
 | `kill_switch.yml` | every completed `scan.yml` / `crypto_bot.yml` run (workflow_run, since 2026-12-21) + a `15,45` cron as the fallback | per-market session-loss check on the book; hosts the watchdog; the `watchdog-alarm` job goes red once per CRITICAL episode |
 | `close_position.yml` | manual | closes bot-book positions (`journal_type=bot`, batch up to 60) — Runbook 4 |
 | `resize_book.yml` | push touching `.github/resize-kick`; manual (dry run by default) | one-shot restatement of the OPEN book at the configured notional + republished `bot_rules.json` — Runbook 7 |
-| `phasemap.yml` | `30 8` UTC (GitHub runs it hours late, at any time of day) | PhaseMap + Specs + schema gate |
-| `confluence.yml` | when PhaseMap nightly completes; `45 8` UTC backstop | post-nightly confluence check |
+| `phasemap.yml` | one market after its close (started by `phasemap_due.yml`, weekdays); all three at `30 8` UTC (GitHub runs it hours late, at any time of day) | PhaseMap + schema gate, and Specs with the ASX. The run's title says which: "PhaseMap after the close - asx", "PhaseMap nightly scan", "PhaseMap by hand - asx" |
+| `phasemap_due.yml` | every completed morning_plays run; manual | names the one market whose newest finished bar PhaseMap has not read and starts `phasemap.yml` for it (twice at most per market and session); most runs start nothing |
+| `confluence.yml` | when a PhaseMap run completes; `45 8` UTC backstop | the confluence check over the fresh PhaseMap files |
 | `ignition.yml` | `14 0` UTC + backstops `14 1,2` + intraday `44 5,11,17,21` + Sunday `37 3` replay; push `.github/ignition-kick` | IGNITION crypto screen + mini charts (+ replay) |
 | `ignition_asx.yml` | `24 6` UTC Mon–Fri + backstops `24 7,9` + intraday `54 0,2,4` + Sunday `17 2` replay; push `.github/ignition-asx-kick` | IGNITION ASX |
 | `ignition_nasdaq.yml` | `34 21` UTC Mon–Fri + backstops `34 22,23` + intraday `54 14,16,18` + Sunday `47 4` replay; push `.github/ignition-nasdaq-kick` | IGNITION NASDAQ |
@@ -137,8 +139,8 @@ through `/api/heartbeat` that dispatches `scan.yml`.
 | Ignition ASX | GitHub `24 6` UTC Mon–Fri | `24 7,9` (`scripts/ignition_due.py asx`, also re-runs on a lagging tape) | STALE after 50 weekday hours, or more than half the names behind the last close |
 | Ignition NASDAQ | GitHub `34 21` UTC Mon–Fri | `34 22,23` (`ignition_due.py nasdaq`) | as for the ASX |
 | Ignition weekly replays | GitHub Sunday `37 3` / `17 2` / `47 4` UTC | a manual dispatch with `backtest` or a kick push | the forward bucket stops growing; `<m>_backtest.json` older than a week |
-| PhaseMap + Specs | GitHub `phasemap.yml` `30 8` UTC | none scheduled; dispatch "PhaseMap nightly scan" by hand | PhaseMap page `run_date` a day behind; watchdog WARNING at 26h (run history) / 2 days (`latest.json`) |
-| Confluence ping | `workflow_run` when PhaseMap completes | GitHub `45 8` UTC | no new nightly alignments on the ALERTS page; watchdog WARNING at 26h |
+| PhaseMap + Specs | each completed morning_plays run (so the ladders) wakes `phasemap_due.yml`, which starts `phasemap.yml` for the market whose bar has just become final: ASX 16:45 Sydney, NASDAQ 16:30 New York, crypto 08:00 UTC, weekdays | the next rung (one more try), then GitHub `phasemap.yml` `30 8` UTC, all three markets, every day; or dispatch "PhaseMap nightly scan" by hand | the PhaseMap page's "bars to" a session behind for that market; its after-close runs green with a `::warning::`, then a red nightly; watchdog WARNING at 26h (no successful run) / 2 days (`latest.json`, its oldest market) |
+| Confluence ping | `workflow_run` when PhaseMap completes | the same pass inside every `scan.yml` run (hourly); GitHub `45 8` UTC | no new alignments on the ALERTS page after a PhaseMap run; watchdog WARNING at 26h |
 | Edge pipeline | GitHub `alert_returns.yml` `20 22` UTC | `50 23` (skips when the ledgers are already updated) | `edge_summary.json` older than a day; watchdog WARNING at 26h |
 | Evidence brief | GitHub `evidence_brief.yml` `0 21` UTC | none | no brief in that day's run summary (nothing else depends on it) |
 | Clock check (are the cron-job.org jobs still on?) | GitHub `clock_check.yml` `33 1` UTC, hours late on most days; never cron-job.org, which is what it checks | none; dispatch "Clock check" by hand | no "Clock check" run that day (nothing else depends on it). Green runs that end `CLOCK CHECK: COULD NOT CHECK` for several days in a row: the key was revoked (HTTP 401 or 403 in the log) or the API changed, and nothing is watching the jobs until that is fixed |
@@ -302,7 +304,9 @@ and the watchdog stays quiet about it. Thresholds: `WATCHDOG_*` in config.
   to the workflow file. If the fix waits, disable the workflow meanwhile
   (Actions → "Backup bot book" → ⋯ → Disable workflow) and re-enable it
   after; the watchdog's backup_stale still counts the hours.
-- *"PhaseMap latest.json is N days behind"* — dispatch "PhaseMap nightly scan".
+- *"PhaseMap latest.json is N days behind"* — that is its oldest market. Open
+  that market's last runs ("PhaseMap after the close - <market>", then the
+  nightly) for the reason, and dispatch "PhaseMap nightly scan" for it.
 - *"<MARKET> book last saved by a scan ... hours of its own trading session
   ago"* (CRITICAL `scan_stale_asx` / `scan_stale_nasdaq`, NEXT100 #13) — that
   stock market's in-session scans stopped saving its book for more than 3

@@ -419,7 +419,7 @@ jobs:
         run: python -m scanner.broker.vivek_run --verify
 
       # Multi-lens confluence engine. VIVEK results just refreshed; PhaseMap/
-      # Specs files are the nightly ones from the checkout. Writes the ALERTS
+      # Specs files are the last published ones in the checkout. Writes the ALERTS
       # page log (which the edge pipeline ingests) and tracks push-owed state.
       # DELIVERY REMOVED 2026-08-27 — no webhook env; undelivered alignments
       # accrue as negative state counts for the future channel. Never blocks

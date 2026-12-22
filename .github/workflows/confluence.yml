@@ -1,15 +1,15 @@
 name: Confluence alert (post-nightly)
 
 # Multi-lens confluence engine (ALERTS log + push-owed state; delivery
-# removed 2026-08-27), run when the PhaseMap/Specs nightly
-# finishes (2026-07-20, review H6). This workflow exists so the
+# removed 2026-08-27), run when a PhaseMap/Specs run finishes, after a
+# close or overnight (2026-07-20, review H6). This workflow exists so the
 # confluence dedupe state (journal/confluence_state.json +
 # public/data/phasemap/alert_history.json) has a SINGLE committing owner:
 # the "scan" concurrency group. Previously phasemap.yml (its own group)
 # also ran confluence and committed the state, so the two groups could
 # revert each other's dedupe keys — duplicate @here pings or silenced
 # alerts. Intraday confluence still runs inside scan.yml after every scan;
-# this run only picks up alignments created by the nightly data refresh.
+# this run only picks up alignments created by PhaseMap's own data refresh.
 
 on:
   # SCHEDULE RE-REGISTRATION (2026-07-30): the scheduler stopped creating runs

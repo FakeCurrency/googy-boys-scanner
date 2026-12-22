@@ -18,8 +18,8 @@ Paper only: no order is ever placed with real capital.
 | Lens | What it looks for | Grades | Cadence |
 |---|---|---|---|
 | **VIVEK** | Reaction at the 200-SMA, with Weekly / 3-day / Daily plans | A+ / A / B+ / WATCH | Hourly in each market's session, plus a closing scan; crypto hourly 24/7 |
-| **PhaseMap** | Sweep → displacement zones (the owner's master spec is the source of truth) | zone quality | Nightly |
-| **Specs** | 3× volume-spike base breakouts under $0.50 | A+ / A / B | Nightly, discovery-only |
+| **PhaseMap** | Sweep → displacement zones (the owner's master spec is the source of truth) | zone quality | After each close |
+| **Specs** | 3× volume-spike base breakouts under $0.50 | A+ / A / B | After the ASX close, discovery-only |
 
 Multi-lens agreement raises a **confluence** banner, a chip on the deck and a line
 on the ALERTS page (labelled unproven: the evidence so far shows no edge). Specs
@@ -120,7 +120,7 @@ journal/              the books — vivek_bot_book.<market>.json is the track re
 data/                 sector map (feeds the sector cap), edge ledgers, research outputs
 tests/ · test/        Python suites · JS suites
 docs/                 decision pack, REFINE200 ledger, CLAUDE.md history, archived notes
-.github/workflows/    27 workflows; OPERATIONS.md has the schedule
+.github/workflows/    28 workflows; OPERATIONS.md has the schedule
 ```
 
 ## Operating it
