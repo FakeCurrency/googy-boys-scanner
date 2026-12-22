@@ -2405,8 +2405,8 @@
   }
 
   // HIGH CONVICTION (matches the dashboard, owner ruling 2026-09-20): an A/A+
-  // row with an ARMED plan in one of the four backtest-edge cells — 1W
-  // reclaim, 1W break, 3D reclaim, 1D break. One 🎯 per cell it fires on.
+  // row with an ARMED plan in one of the bot's entry cells, the table below
+  // (hc4-3 took the 3D reclaim out). The BOT CELL chip counts them.
   // PARITY: the HC_CELLS literal is parsed out of this file by
   // tests/test_conviction.py and must equal scanner/conviction.py HC_CELLS.
   function convictionCells(d) {
@@ -4633,6 +4633,12 @@
       // (chart.css), because STALLED beside a position reads as the journal's.
       const chips = $("#ct-chips");
       if (chips) { chips.hidden = held && !d._pm; chips.classList.toggle("is-pm", held && !!d._pm); }
+      // The scan's read on the setup line goes with its plan too ("D armed ·
+      // R:R 4.88" over a position whose own panel says 1.29). It keeps its
+      // ROOM on the line: where it wraps onto a row of its own (9 of 39 held
+      // names at 360px), taking it out would move the chart 18px on each tap.
+      const read = document.querySelector(".csl-mtf");
+      if (read) read.style.visibility = held ? "hidden" : "";
       if (tfNotice) tfNotice.hidden = held || !(tfs[curTF] || {}).approx;
       if (typeof d._recalcMySize === "function") d._recalcMySize();
       paintPlanSwitch();
@@ -5805,6 +5811,11 @@
       const taken = r1 != null ? (isLong ? pos.entry - r1 : pos.entry + r1) : null;
       const slTxt = taken != null && pos.stop != null && Math.abs(pos.stop - taken) > 1e-9 * Math.max(1, Math.abs(taken))
         ? `trail SL ${fp(pos.stop)} (${fp(taken)} as taken)` : `SL ${fp(pos.stop)}`;
+      // The first target LEFT, by the BOT lines' own definition (positionPlan).
+      // It printed TP1 whatever had been banked: WMT read "TP1 116.59" over a
+      // panel ticking TP1 and TP2 (2026-12-22). With none left it names none.
+      const plan = positionPlan(pos);
+      const next = plan && plan.tps.find((t) => !t.banked);
       // The fill date as "16 Oct"; the full date is on the title.
       const day = /^\d{4}-\d{2}-\d{2}$/.test(String(pos.entry_date || ""))
         ? new Date(pos.entry_date + "T00:00:00Z").toLocaleDateString("en-AU",
@@ -5815,7 +5826,7 @@
       setLinePart("csl-pos", isLong ? "long" : "short",
         `<span title="${esc(`Claude's paper book holds ${want} ${dirUp}, taken ${pos.entry_date || "?"} @ ${fp(pos.entry)}`)}">` +
         `🤖 <b class="csl-dir">${isLong ? "▲ LONG" : "▼ SHORT"}</b><span class="csl-full"> held</span> · ${esc(day)} @ ${fp(pos.entry)} · ` +
-        `${slTxt} · TP1 ${fp(pos.tp1)}</span>` + flip, true);
+        `${slTxt}${next ? ` · ${next.name} ${fp(next.price)}` : ""}</span>` + flip, true);
     } catch (_) { /* banner is best-effort */ }
   }
 

@@ -14,7 +14,9 @@
         ARE the book's levels, the scan ladder is not drawn under them, and
         the scan's plan is one tap away and never drawn at the same time;
      3. the write-up is built from the plan of the timeframe on screen, or
-        names the other timeframe it belongs to.
+        names the other timeframe it belongs to;
+     4. the line above the chart names the first target NOT yet banked, and
+        the scan's own read is on it only while the scan's plan is.
 
    Every test runs the SHIPPED code: module functions and render()'s own
    painters are sliced out of public/js/chart.js by asking the parser where a
@@ -155,7 +157,7 @@ function recordingSeries() {
 }
 function fakeDom() {
   const mk = () => {
-    const e = { innerHTML: "", textContent: "", hidden: false, attrs: {}, cls: new Set(), nextSibling: null,
+    const e = { innerHTML: "", textContent: "", hidden: false, style: {}, attrs: {}, cls: new Set(), nextSibling: null,
       setAttribute(k, v) { e.attrs[k] = v; }, after(x) { e.movedAfterMe = x; },
       // Keyboard focus: `holdsFocus` says the active element is inside this
       // part; focusing its lit button is counted.
@@ -598,6 +600,40 @@ test("the scan's chips go with the scan's plan; PhaseMap's stay, named as PhaseM
   assert.match(css, /\.ct-chips\.is-pm::before \{\s*content: "PhaseMap";/);
 });
 
+test("the scan's read on the setup line goes with the scan's plan too, and never moves the chart", async () => {
+  const p = page("m=asx&s=WHC&mode=vivek", BOOK);
+  // What renderTFSetups writes on render(), before the book is asked.
+  const mtf = () => p.dom.setLinePart("csl-mtf", "s-armed", "D armed \u00b7 R:R 4.88");
+  mtf();
+  const read = p.dom.parts["csl-mtf"];
+  const seen = () => read.style.visibility !== "hidden";
+  const ch = p.start(scanRow());
+  assert.equal(seen(), true, "the scan's plan is up: so is its read");
+  ch.adoptPosition(await p.botPositionHere());
+  assert.equal(seen(), false, "\"R:R 4.88\" is not said over a position whose own R:R is 2.13");
+  // Out of sight, never out of the flow: on a phone the read can wrap onto a
+  // row of its own, and a row that comes and goes with the tap moves the chart.
+  assert.deepEqual([read.hidden, read.style.display, p.dom.parts["csl-mtf"] === read], [false, undefined, true]);
+  p.tap("lens");
+  assert.equal(seen(), true, "one tap brings the plan and its read back");
+  ch.selectTF("3D");
+  assert.equal(seen(), true);
+  p.tap("position");
+  assert.equal(seen(), false);
+  ch.selectTF("1D");
+  assert.equal(seen(), false, "a timeframe switch does not bring it back over the position");
+  // A name that is not held keeps it, and so does a held one opened by its
+  // reader on the scan's plan (the choice a re-render keeps).
+  const q = page("m=asx&s=BHP&mode=vivek", BOOK);
+  q.dom.setLinePart("csl-mtf", "s-armed", "D armed");
+  q.start(scanRow()).adoptPosition(await q.botPositionHere());
+  assert.notEqual(q.dom.parts["csl-mtf"].style.visibility, "hidden");
+  p.tap("lens");
+  ch.tearDown();
+  p.start(scanRow()).adoptPosition(await p.botPositionHere());
+  assert.equal(seen(), true);
+});
+
 test("the switch tapped during a replay does not bring back what the replay cut", async () => {
   const p = page("m=asx&s=IPH&mode=vivek", BOOK);
   const d = scanRow();
@@ -878,7 +914,62 @@ test("a trailed stop is a Trail SL beside the stop as taken; banked targets are 
   assert.ok(!/disclaimer|not financial advice/i.test(org + evt));
 });
 
-/* ═══════════════ 5. the wiring ════════════════════════════════════════════ */
+/* ═══════════════ 5. the line above the chart ══════════════════════════════ */
+suite("the line above the chart names the target that is left");
+
+// wireBotPosBanner itself, run on a book row: the words it puts on the line.
+const banner = async (row, scanDir) => {
+  const parts = {};
+  await new Function("market", "symbol", "document", "fetchJsonOnce", "setLinePart",
+    `${constSrc("esc")} ${fnSrc("openBotPosition")} ${fnSrc("positionPlan")} ${fnSrc("wireBotPosBanner")} return wireBotPosBanner;`)(
+    row.market, row.symbol, { querySelector: () => ({}) },
+    (url) => Promise.resolve(/bot_book/.test(url) ? { open: [row] }
+      : { results: scanDir ? [{ symbol: row.symbol, dir: scanDir }] : [] }),
+    (part, cls, html) => { parts[part] = html; })();
+  assert.ok(parts["csl-pos"], "the banner was written");
+  return parts["csl-pos"].replace(/<[^>]*>/g, "");
+};
+const after = (words) => words.slice(words.indexOf("SL "));
+
+test("TP1 until it is banked, then the next one left; none when all three are", async () => {
+  assert.equal(after(await banner(IPH)), "SL 2.77 \u00b7 TP1 4.61");
+  // It said "TP1 7.95" here while the panel under it ticked TP1.
+  assert.equal(after(await banner(WHC)), "SL 7.24 (6.59 as taken) \u00b7 TP2 8.63");
+  assert.equal(after(await banner(EVT)), "SL 14.55 (12.31 as taken) \u00b7 TP3 17.17", "both banked: TP3, not the trail's own price again");
+  assert.equal(after(await banner(ORG)), "SL 11.51 (10.46 as taken)", "every target banked: the line ends at the stop");
+  // Banked by its flag alone, as the BOT lines count it; a missing rung is stepped over.
+  assert.equal(after(await banner(Object.assign({}, IPH, { tp1_hit: true }))), "SL 2.77 \u00b7 TP2 6.26");
+  assert.equal(after(await banner(Object.assign({}, WHC, { tp2: null }))), "SL 7.24 (6.59 as taken) \u00b7 TP3 9.07");
+  assert.equal(after(await banner(Object.assign({}, IPH, { tp1: null, tp2: null, tp3: null }))), "SL 2.77", "never \"TP1 \u2014\"");
+  // The flip chip still follows it.
+  assert.equal(after(await banner(WHC, "SHORT")),
+    "SL 7.24 (6.59 as taken) \u00b7 TP2 8.63 \u26a0 now reads SHORT \u00b7 was A+ LONG reclaim");
+});
+
+test("the target on the line is the first BOT target drawn under it", async () => {
+  const P = posApi();
+  for (const row of [IPH, WHC, EVT, ORG]) {
+    const first = P.positionLines(P.positionPlan(row)).find((l) => /^tp/.test(l.key));
+    const said = /\bTP\d [\d.]+/g;
+    assert.deepEqual((await banner(row)).match(said) || [],
+      first ? [`${first.title.replace("BOT ", "")} ${first.price.toFixed(2)}`] : [], row.symbol);
+  }
+});
+
+test("chart.html's own words for the BOT CELL chip name no setup, so none can go stale there", () => {
+  // It still said "HIGH CONVICTION" after the badge became a plain BOT CELL tag,
+  // and "3D reclaim" after the bot stopped trading it. The setups are header()'s
+  // to name, off the table tests/test_conviction.py pins.
+  const html = fs.readFileSync(path.join(ROOT, "public", "chart.html"), "utf8");
+  const chip = /<span class="ct-hiconv" id="ct-hiconv"([^>]*)>([^<]*)<\/span>/.exec(html);
+  assert.ok(chip, "the chip is on the page");
+  assert.match(chip[1], /\bhidden\b/, "and hidden until the name is in a cell");
+  assert.equal(chip[2], "BOT CELL");
+  assert.match(fnSrc("header"), /hc\.textContent = `BOT CELL\$\{/, "the word header() writes");
+  assert.ok(!/conviction|\b(1W|3D|1D)\b|reclaim|break|retest/i.test(chip[1] + chip[2]), chip[0]);
+});
+
+/* ═══════════════ 6. the wiring ════════════════════════════════════════════ */
 suite("one reader of the book, one drawing of the position");
 
 test("the banner and the lines read the same row from the same request", () => {
