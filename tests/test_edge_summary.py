@@ -12,6 +12,8 @@ import importlib.util
 import json
 import pathlib
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("edge_summary", ROOT / "scripts" / "edge_summary.py")
 es = importlib.util.module_from_spec(spec)
@@ -243,3 +245,136 @@ def test_schema_1_keys_survive(tmp_path, monkeypatch):
         assert k in out
     assert set(out["aligned"]["5"]) >= {"dedup", "long", "short"}
     json.dumps(out, allow_nan=False)
+
+
+# ---------------------------------------------------------------- 2026-12-22, schema 3
+
+@pytest.fixture
+def hc43(monkeypatch):
+    """The bot's tables as cycle hc4-3 set them, held still for these fixtures
+    (the report's bot_cell() reads config at call time; its own tests pin that)."""
+    config = es.aer.config
+    monkeypatch.setattr(config, "VIVEK_BOT_ENTRY_CELLS", {"1W": ("reclaim", "break"), "1D": ("break",)})
+    monkeypatch.setattr(config, "VIVEK_BOT_LEVEL_TF_ALLOW", ("weekly", "3d"))
+    monkeypatch.setattr(config, "VIVEK_BOT_CYCLE_TAG", "hc4-3")
+
+
+def _setup(ticker, armed, level, day="2026-12-22", fwd=0.01, bench=None, **kw):
+    row = dict(_entry(ticker=ticker, day=day, fwd={"5": fwd, "10": None, "20": None}),
+               armed_plans=armed, level_tf=level, **kw)
+    if bench is not None:
+        row["bench"] = {"5": bench}
+    return row
+
+
+def test_schema_3_only_adds_blocks(tmp_path, monkeypatch):
+    """The system page reads by_market[m].baseline_aplus["20"].excess.long:
+    every schema-2 block must come out exactly as it did before the two new
+    ones were added beside it."""
+    aligned = [_entry(ticker="BHP")]
+    rosters = [_entry(ticker="CBA"), dict(_entry(market="nasdaq", ticker="AAPL", fwd={"20": 0.03}),
+                                          bench={"20": 0.01})]
+    _write(tmp_path, monkeypatch, aligned, rosters)
+    out = es.build()
+    assert out["schema_version"] == 3
+    assert list(out)[:8] == ["schema_version", "generated_at", "note", "exclusions", "aligned",
+                             "baseline_aplus", "by_market", "sectors"], "schema 2, in its order"
+    assert set(out) - set(list(out)[:8]) == {"bot_setups", "weekly"}
+    ex = out["by_market"]["nasdaq"]["baseline_aplus"]["20"]["excess"]["long"]
+    assert ex["n"] == 1 and abs(ex["mean"] - 0.02) < 1e-12, "the page's accessor"
+    assert set(out["baseline_aplus"]["5"]) == {"dedup", "long", "short", "bench_n", "excess"}
+    for block in (out["baseline_aplus"], out["by_market"]["asx"]["baseline_aplus"]):
+        five = block["5"]
+        for stat in (five["dedup"], five["long"], out["sectors"]["baseline_aplus"]["(no sector)"]):
+            assert set(stat) == {"n", "mean", "se", "median", "win"}, "no key was slipped into an old stat"
+        assert five["short"] == {"n": 0} and five["excess"] == {s: {"n": 0} for s in ("dedup", "long", "short")}
+    assert set(ex) == {"n", "mean", "se", "median", "win"}
+    json.dumps(out, allow_nan=False)
+
+
+def test_the_weekly_block_recuts_the_headline_rows(tmp_path, monkeypatch):
+    rosters = [_entry(ticker="A", day="2026-10-12", fwd={"5": 0.10}),
+               _entry(ticker="B", day="2026-10-13", fwd={"5": 0.06}),
+               _entry(ticker="A", day="2026-10-19", fwd={"5": 0.50}),          # a re-fire
+               _entry(ticker="C", day="2026-10-20", fwd={"5": -0.02}),
+               _entry(ticker="D", day="2026-10-27", fwd={"5": -0.06}),
+               _entry(ticker="S", day="2026-10-27", side="short", fwd={"5": -0.09})]
+    _write(tmp_path, monkeypatch, [], rosters)
+    out = es.build()
+    head = out["baseline_aplus"]["5"]["long"]
+    wk = out["weekly"]["baseline_aplus_long"]["5"]
+    assert {k: wk["long"][k] for k in head} == head, "the same rows as the headline block"
+    assert wk["long"]["weeks"] == 3
+    assert abs(wk["long"]["se_week"] - 0.0458258) < 1e-6, "sqrt(3/2 * (.12^2 + .04^2 + .08^2)) / 4"
+    assert wk["long"]["se_week"] > head["se"], "three weeks are fewer draws than four rows"
+    assert [(r["week"], r["n"]) for r in wk["by_week"]] == \
+        [("2026-W42", 2), ("2026-W43", 1), ("2026-W44", 1)]
+    assert sum(r["n"] for r in wk["by_week"]) == head["n"]
+    assert wk["by_week"][0] == {"week": "2026-W42", "n": 2, "mean": 0.08, "win": 1.0,
+                                "bench_n": 0, "excess": None}
+    assert set(out["weekly"]) == {"aligned_long", "baseline_aplus_long", "bot_setups"}
+    assert set(out["weekly"]["aligned_long"]) == set(es.aer.HORIZONS)
+    assert out["weekly"]["baseline_aplus_long"]["20"] == \
+        {"long": {"n": 0}, "bench_n": 0, "excess": {"long": {"n": 0}}, "by_week": []}
+
+
+def test_a_weeks_figures_are_rounded_for_the_file(tmp_path, monkeypatch):
+    assert es._r6(1 / 3) == 0.333333 and es._r6(None) is None and es._r6(0.5) == 0.5
+    rosters = [_entry(ticker=t, day="2026-10-12", fwd={"5": v}) for t, v in
+               (("A", 0.01), ("B", 0.01), ("C", -0.03))]
+    _write(tmp_path, monkeypatch, [], rosters)
+    wk = es.build()["weekly"]["baseline_aplus_long"]["5"]["by_week"]
+    assert wk == [{"week": "2026-W42", "n": 3, "mean": -0.003333, "win": 0.666667,
+                   "bench_n": 0, "excess": None}]
+
+
+def test_the_bot_setups_block_says_how_many_rows_can_tell(hc43, tmp_path, monkeypatch):
+    rosters = [_setup("INCELL", {"1W": "reclaim"}, "weekly", fwd=0.04, bench=0.01),
+               _setup("DAILY", {"1W": "retest", "1D": "break"}, "3d", fwd=0.02, market="nasdaq"),
+               _setup("RETEST", {"1W": "retest"}, "weekly", fwd=-0.02),
+               _setup("FUND", {"1W": "reclaim"}, "weekly", fwd=0.30, is_product=True),
+               _setup("H4", {"1W": "reclaim"}, "h4", fwd=-0.06),
+               dict(_entry(ticker="OLD", day="2026-10-01", fwd={"5": 0.9}), hiconv=True)]
+    _write(tmp_path, monkeypatch, [_entry(ticker="INCELL", day="2026-12-22")], rosters)
+    out = es.build()
+    bs = out["bot_setups"]
+    assert out["weekly"]["bot_setups"]["5"]["long"] == bs["in_cell"]["5"]["long"], \
+        "the weekly table recuts the pooled bot-setup line, the same rows"
+    assert bs["cycle"] == "hc4-3" and bs["levels"] == ["weekly", "3d"]
+    assert bs["cells"] == ["1W reclaim", "1W break", "1D break"]
+    assert bs["rows"] == {"can_tell": 5, "cannot_tell": 1, "since": "2026-12-22"}
+    cut = bs["in_cell"]["5"]
+    assert cut["long"]["n"] == 2 and abs(cut["long"]["mean"] - 0.03) < 1e-12, \
+        "INCELL and DAILY - an aligned name stays in (the bot takes it either way)"
+    assert cut["bench_n"] == 1 and abs(cut["excess"]["long"]["mean"] - 0.03) < 1e-12
+    assert bs["by_cell"]["1W reclaim"]["5"]["long"]["n"] == 1
+    assert bs["by_cell"]["1D break"]["5"]["long"]["n"] == 1 and bs["by_cell"]["1W break"]["5"]["long"]["n"] == 0
+    assert bs["by_market"]["nasdaq"]["5"]["long"]["n"] == 1 and bs["by_market"]["crypto"]["5"]["long"]["n"] == 0
+    assert bs["other"]["5"]["long"]["n"] == 3, "the retest, the product and the h4-level row"
+    assert set(bs["in_cell"]) == set(es.aer.HORIZONS) and "by_week" not in cut
+
+
+def test_a_ledger_whose_rows_cannot_tell_publishes_an_empty_cut_not_a_guess(hc43, tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, [], [dict(_entry(ticker="OLD"), hiconv=True)])
+    bs = es.build()["bot_setups"]
+    assert bs["rows"] == {"can_tell": 0, "cannot_tell": 1, "since": None}
+    assert bs["in_cell"]["5"] == {"long": {"n": 0}, "bench_n": 0, "excess": {"long": {"n": 0}}}
+
+
+def test_the_new_blocks_are_strictly_finite(hc43, tmp_path, monkeypatch):
+    # one row: no SE of either kind. Both must be null, never a NaN token.
+    _write(tmp_path, monkeypatch, [_entry(ticker="BHP")], [_setup("INCELL", {"1W": "reclaim"}, "weekly")])
+    out = es.build()
+    stat = out["bot_setups"]["in_cell"]["5"]["long"]
+    assert stat["n"] == 1 and stat["se"] is None and stat["se_week"] is None and stat["weeks"] == 1
+    json.dumps({k: out[k] for k in ("bot_setups", "weekly")}, allow_nan=False)
+
+
+def test_the_new_cuts_are_the_reports_own_too():
+    src = (ROOT / "scripts" / "edge_summary.py").read_text(encoding="utf-8")
+    for fn in ("aer.weekly(", "aer.bot_setups(", "aer.long_cohorts(", "aer.bot_cell_names(", "aer.bot_levels("):
+        assert fn in src, f"summary must call the report's own {fn}"
+    assert "sqrt" not in src and "import math" not in src and "isocalendar" not in src, \
+        "the clustered SE and the week key have one home: the report"
+    assert "VIVEK_BOT_ENTRY_CELLS" not in src and "VIVEK_BOT_LEVEL_TF_ALLOW" not in src, \
+        "the bot's tables are read once, by the report's bot_cell()"

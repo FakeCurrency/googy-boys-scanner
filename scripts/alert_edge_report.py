@@ -42,9 +42,40 @@ METHOD NOTES (the parts that keep the numbers honest):
     printed with its own n, which starts small and only grows.
   * Sectors are folded to the 11 GICS sectors for analysis only
     (config.EDGE_SECTOR_ALIASES, REFINE200 #40); the bot's labels are untouched.
+  * BOT SETUPS (2026-12-22): the A+ longs that sat in one of the bot's live
+    cells on a level its level gate allows, read off two facts frozen on the
+    roster row (`armed_plans`, `level_tf`: edge_rosters.py) under the bot's
+    CURRENT tables in config - so the cut follows a rule change by itself,
+    and the weeks before a change are a look back, not a forward test of it.
+    WHAT A ROW CAN TELL: the alignment ledger carries no timeframe, entry
+    type or level at all; a roster row carries them only when filed once
+    edge_rosters.py stamped them (late December 2026) or backfilled from its
+    own scan, and never before 2026-10-14. Rows that cannot tell are counted
+    and left out; their nearest cut is the High-conviction tag by rule (any
+    cell, any level). It is the SETUP, not the bot's trade: A+ only (the bot
+    also takes A: 40 of its 130 long entries from 14 Oct to 22 Dec 2026),
+    the session's CLOSING scan (the bot acts on the hourly ones, and by the
+    close a plan's trigger can read differently: of the 90 A+ entries, 49
+    had the name in that day's roster and 37 of those carried the entry's
+    own plan; measured once, on a backfilled copy), close-to-close moves, no
+    fill, stop, target or time stop and none of the bot's other gates (the
+    published plans carry no price levels, so not even "a complete plan").
+    A product in a cell is not a bot setup and counts with the other A+
+    longs. Each name counts at its first sighting in the line's own group, so
+    the first week whose rows can tell is a backlog of names already
+    mid-setup.
+  * BY ISO WEEK (2026-12-22): the same rows as the headline lines (each name
+    once, at its first sighting), filed under the ISO week of the session
+    they were flagged in, one row per week. Rows flagged in one week share
+    the market's weather, so the row-count SE beside a pooled mean is too
+    small: clustered_se() is the SE of the SAME mean with the weeks as the
+    independent draws (cluster-robust, with the G/(G-1) factor for few
+    weeks). A 20-session move spans four weeks, so neighbouring weeks still
+    overlap and even that SE is on the small side.
 """
 import argparse
 import collections
+import datetime as dt
 import json
 import math
 import os
@@ -98,8 +129,9 @@ def cohort_stats(values):
 def fmt(s, label):
     if s["n"] == 0:
         return f"{label}: n=0"
+    se = f"{s['se']*100:.2f}pp" if s["se"] == s["se"] else "n/a"     # one row has no SE
     line = (f"{label}: n={s['n']:4d}  mean={s['mean']*100:+.2f}%"
-            f" (SE {s['se']*100:.2f}pp)  median={s['median']*100:+.2f}%"
+            f" (SE {se})  median={s['median']*100:+.2f}%"
             f"  win={s['win']*100:.0f}%")
     if s["n"] < MIN_N:
         line += "   [TOO THIN - not a finding]"
@@ -202,6 +234,150 @@ def hc_rule_of(e):
     if day <= "2026-09-20":
         return HC_RULE_UNKNOWN
     return HC_RULE_FOUR_CELL
+
+
+# ── by ISO week, and the week-clustered SE ───────────────────────────────────
+
+def iso_week(day):
+    """'2026-W43' for an ISO date, None when it cannot be read."""
+    try:
+        year, week, _ = dt.date.fromisoformat(str(day)[:10]).isocalendar()
+    except ValueError:
+        return None
+    return f"{year}-W{week:02d}"
+
+
+def week_of(e):
+    """The ISO week a row is filed under: the week of the session whose close
+    is its base (a weekend stock row rolls to Monday, as it was measured)."""
+    return iso_week(base_day_for(e.get("base_day"), e.get("market")))
+
+
+def clustered_se(groups):
+    """SE of the mean of every value in `groups` (one list per cluster) when
+    the CLUSTERS, not the rows, are the independent draws: the cluster-robust
+    sandwich for a mean, sqrt(G/(G-1) * sum over clusters of (the cluster's
+    summed deviations from the pooled mean)^2) / n. With one value per cluster
+    it is the textbook SD/sqrt(n). NaN under two clusters."""
+    groups = [[v for v in g if v is not None] for g in groups]
+    groups = [g for g in groups if g]
+    n, k = sum(len(g) for g in groups), len(groups)
+    if k < 2:
+        return float("nan")
+    mean = sum(sum(g) for g in groups) / n
+    return math.sqrt(k / (k - 1) * sum(sum(v - mean for v in g) ** 2 for g in groups)) / n
+
+
+def week_stats(rows, value):
+    """cohort_stats() of value(row) over `rows`, plus `se_week` (the same
+    mean's SE with ISO weeks as the draws) and `weeks` (how many weeks hold a
+    value). A row whose value is None is not an observation."""
+    by = collections.defaultdict(list)
+    for e in rows:
+        v = value(e)
+        if v is not None:
+            by[week_of(e)].append(v)
+    s = cohort_stats([v for g in by.values() for v in g])
+    if s["n"]:
+        s["se_week"], s["weeks"] = clustered_se(by.values()), len(by)
+    return s
+
+
+def first_matured(rows, h):
+    """The rows a headline line counts at horizon h: matured, each name once."""
+    return dedup_first([e for e in rows if (e.get("fwd") or {}).get(h) is not None])
+
+
+def weekly(rows, h):
+    """One cohort at one horizon, cut by ISO week - the SAME rows its headline
+    line counts (first_matured), so the weeks sum to the headline n. Returns
+    {"all": week_stats of the signed move, "excess": week_stats of the move
+    beyond the index, "by_week": [(week, cohort_stats, excess cohort_stats)]}
+    in week order."""
+    first = first_matured(rows, h)
+
+    def raw(e):
+        return signed(e["fwd"][h], e["side"])
+
+    def beyond(e):
+        return excess(e, h)
+
+    by = collections.defaultdict(list)
+    for e in first:
+        by[week_of(e)].append(e)
+    return {"all": week_stats(first, raw), "excess": week_stats(first, beyond),
+            "by_week": [(wk, cohort_stats([raw(e) for e in g]), cohort_stats([beyond(e) for e in g]))
+                        for wk, g in sorted(by.items(), key=lambda kv: str(kv[0]))]}
+
+
+# ── the bot's own setups ─────────────────────────────────────────────────────
+
+def bot_cell_names():
+    """The bot's live cells in its own walk order: 1W reclaim, 1W break, ..."""
+    return [f"{tf} {et}" for tf, ets in config.VIVEK_BOT_ENTRY_CELLS.items() for et in ets]
+
+
+def bot_levels():
+    """The levels the bot's level gate allows, normalised as the gate does."""
+    return tuple(str(a).strip().lower() for a in (config.VIVEK_BOT_LEVEL_TF_ALLOW or ()))
+
+
+def bot_cell(e):
+    """The live bot cell a roster row sat in, read off the facts frozen on the
+    row: "1W reclaim". "" = in none (nothing armed is a known no); None = the
+    row cannot tell (no `armed_plans` on it, or the level gate is on and it has
+    no level). The walk is the bot's: its cell table in order, the first armed
+    plan whose trigger the cell lists, on a row whose level the gate allows (an
+    empty gate allows every level). Tables read from config at call time, never
+    typed here."""
+    armed = e.get("armed_plans")
+    if not isinstance(armed, dict):
+        return None
+    levels = bot_levels()
+    if levels:
+        level = str(e.get("level_tf") or "").strip().lower()
+        if not level:
+            return None
+        if level not in levels:
+            return ""
+    for tf, triggers in config.VIVEK_BOT_ENTRY_CELLS.items():
+        if armed.get(tf) in tuple(triggers or ()):
+            return f"{tf} {armed[tf]}"
+    return ""
+
+
+def bot_setups(rosters):
+    """The roster's long rows split by what the bot's tables say of them:
+    {"in": {cell: [rows]} (products left out, as the bot leaves out funds and
+    products), "other": [rows that can tell and are not a bot setup],
+    "blind": [rows that cannot tell]}."""
+    out = {"in": {c: [] for c in bot_cell_names()}, "other": [], "blind": []}
+    for e in rosters:
+        if e.get("side") != "long":
+            continue
+        cell = bot_cell(e)
+        if cell is None:
+            out["blind"].append(e)
+        elif cell and e.get("is_product") is not True:
+            out["in"].setdefault(cell, []).append(e)
+        else:
+            out["other"].append(e)
+    return out
+
+
+def long_cohorts(entries, rosters):
+    """The three long cohorts the weekly cut follows, {name: rows}: the
+    aligned ledger, the A+ baseline (rosters minus that day's aligned names -
+    the roster report's own disjoint pool) and the bot setups (every roster
+    row in a bot cell, aligned or not: the bot takes them either way)."""
+    aligned_days = {(e["market"], e["base_day"], e["ticker"]) for e in entries}
+    setups = bot_setups(rosters)
+    return {
+        "aligned_long": [e for e in entries if e["side"] == "long"],
+        "baseline_aplus_long": [e for e in rosters if e["side"] == "long"
+                                and (e["market"], e["base_day"], e["ticker"]) not in aligned_days],
+        "bot_setups": [e for rows in setups["in"].values() for e in rows],
+    }
 
 
 # ── ledger mode ──────────────────────────────────────────────────────────────
@@ -416,6 +592,147 @@ def roster_report(entries, rosters):
                       "      not hiconv           "))
 
 
+# ── the bot's setups, and every long cohort by ISO week ──────────────────────
+
+def fmt_weeks(s, label):
+    """fmt() plus the same mean's week-clustered SE, when it has one."""
+    line = fmt(s, label)
+    se = s.get("se_week")
+    if se is not None and se == se:
+        line += f"   [SE by week {se*100:.2f}pp, {s['weeks']} weeks]"
+    return line
+
+
+def setup_report(rosters):
+    """BOT SETUPS: the A+ longs that sat in one of the bot's live cells on a
+    level its gate allows, against the other A+ longs that can tell - and,
+    first, how many rows can tell at all."""
+    setups = bot_setups(rosters)
+    in_rows = [e for rows in setups["in"].values() for e in rows]
+    told = in_rows + setups["other"]
+    blind = len(setups["blind"])
+    print("\n" + "=" * 72)
+    print(f"BOT SETUPS ({config.VIVEK_BOT_CYCLE_TAG or 'no cycle'}): A+ longs in a live bot cell")
+    print(f"cells: {', '.join(bot_cell_names())}; level: {'/'.join(bot_levels()) or 'any'}")
+    print("(scanner/config.py as it stands now: every row is cut by these, whatever")
+    print("cells were live on the day it was filed. Weeks from before these cells were")
+    print("chosen are a look back at them, not a forward test)")
+    print("=" * 72)
+    print("What a row can tell: the alignment ledger carries no timeframe, entry")
+    print("type or level, so it cannot be cut by cell. A roster row can when it")
+    if told:
+        print(f"carries its level and armed plans: {len(told)} of {len(told) + blind} long rows do")
+        print(f"(from {min(str(e.get('base_day')) for e in told)}), {blind} do not and are left out."
+              " For those the nearest")
+    else:
+        print(f"carries its level and armed plans: none of the {blind} long rows does yet,")
+        print("so there is nothing to cut. Until rows carry them the nearest")
+    print("cut is the High-conviction tag by rule, above: any of its cells, any level.")
+    print("This is the SETUP, not the bot's trade: A+ only (the bot also takes A),")
+    print("read off each session's closing scan (the bot acts on the hourly scans,")
+    print("and by the close a plan's trigger can read differently), close-to-close")
+    print("moves with no fill, stop, target or time stop, and none of the bot's")
+    print("price, liquidity, R:R, stop-width, earnings, cooldown or slot gates.")
+    print("A product (the row's is_product flag) is never a bot setup: it counts with")
+    print("the other A+ longs. Each name counts once per line, at its first sighting")
+    print("in that line's group - so the first week rows can tell is a BACKLOG (every")
+    print("name already in a cell that week, not fresh setups): read it apart in the")
+    print("weekly table below.")
+    shown = False
+    for h in HORIZONS:
+        cut, other = first_matured(in_rows, h), first_matured(setups["other"], h)
+        if not cut and not other:
+            continue
+        shown = True
+
+        def raw(e, h=h):
+            return signed(e["fwd"][h], e["side"])
+
+        def beyond(e, h=h):
+            return excess(e, h)
+
+        print(f"\n-- {h}-session --")
+        # the move itself, then the same lines beyond the market index
+        for value, tag in ((raw, ""), (beyond, " vs index")):
+            print(fmt_weeks(week_stats(cut, value), f"  {'in a bot cell' + tag:25}"))
+            for cell in bot_cell_names():
+                print(fmt_weeks(week_stats(first_matured(setups["in"][cell], h), value), f"    {cell:23}"))
+            for m in MARKETS:
+                print(fmt_weeks(week_stats([e for e in cut if e["market"] == m], value), f"    {m:23}"))
+            print(fmt_weeks(week_stats(other, value), f"  {'other A+ longs' + tag:25}"))
+    if told and not shown:
+        print("\n(no row that can tell has matured yet: the first 5-session figures"
+              " land about a week after rows start carrying their plans)")
+
+
+WEEKLY_COHORTS = (("aligned_long", "aligned longs"),
+                  ("baseline_aplus_long", "roster A+ longs (the baseline)"),
+                  ("bot_setups", "bot setups"))
+
+
+def _pct(v, unit="%", sign="+"):
+    """A fraction as a percent; a dot when there is none."""
+    return f"{v * 100:{sign}.2f}{unit}" if v is not None and v == v else "."
+
+
+def _week_cell(n, mean, beyond, thin=False, thin_beyond=False):
+    """One horizon's three figures in a fixed 27 columns: n, mean, vs idx,
+    a figure standing on too few rows marked with a star."""
+    return (f"{n:>5}{'*' if thin else ' '}{mean:>8} "
+            f"{beyond:>8}{'*' if thin_beyond else ' '}   ")
+
+
+def weekly_report(entries, rosters):
+    """One row per ISO week for each long cohort, the three horizons side by
+    side, and under each cohort both SEs of its pooled mean: counting rows as
+    independent draws, and counting weeks."""
+    cohorts = long_cohorts(entries, rosters)
+
+    def thin(s):
+        return 0 < s["n"] < MIN_N
+
+    print("\n" + "=" * 72)
+    print("BY ISO WEEK (longs; the same rows as the lines above: each name once,")
+    print("at its first sighting, filed under the week of the session it was")
+    print("flagged in). mean = the move over the horizon; vs idx = the same rows'")
+    print("move beyond the market index (rows stamped since 2026-10-14 only).")
+    print(f"* = stands on under {MIN_N} rows, too thin to read alone.")
+    print("=" * 72)
+    for name, label in WEEKLY_COHORTS:
+        cuts = {h: weekly(cohorts[name], h) for h in HORIZONS}
+        weeks = sorted({wk for c in cuts.values() for wk, _, _ in c["by_week"]}, key=str)
+        if not weeks:
+            print(f"\n-- {label}: nothing matured yet --")
+            continue
+        print(f"\n-- {label} --")
+        print(f"  {'week':13}" + "".join(f"{h + '-session':<27}" for h in HORIZONS).rstrip())
+        print(f"  {'':13}" + "".join(_week_cell("n", "mean", "vs idx") for _ in HORIZONS).rstrip())
+        for wk in weeks:
+            cells = []
+            for h in HORIZONS:
+                s, x = next(((s, x) for w2, s, x in cuts[h]["by_week"] if w2 == wk), ({"n": 0}, {"n": 0}))
+                cells.append(_week_cell(s["n"] or ".", _pct(s.get("mean")), _pct(x.get("mean")),
+                                        thin(s), thin(x)))
+            print(f"  {str(wk or 'no date'):13}" + "".join(cells).rstrip())
+        tot = [(cuts[h]["all"], cuts[h]["excess"]) for h in HORIZONS]
+        for foot, cell in (
+                ("all weeks", lambda a, x: _week_cell(a["n"] or ".", _pct(a.get("mean")), _pct(x.get("mean")),
+                                                      thin(a), thin(x))),
+                ("SE, by rows", lambda a, x: _week_cell("", _pct(a.get("se"), "pp", ""),
+                                                        _pct(x.get("se"), "pp", ""))),
+                ("SE, by weeks", lambda a, x: _week_cell("", _pct(a.get("se_week"), "pp", ""),
+                                                         _pct(x.get("se_week"), "pp", ""))),
+                ("weeks", lambda a, x: _week_cell("", a.get("weeks", "."), x.get("weeks", "."))),
+                ("rows vs idx", lambda a, x: _week_cell("", "", x["n"] or "."))):
+            print(f"  {foot:13}" + "".join(cell(a, x) for a, x in tot).rstrip())
+    print("\nSE, by rows treats every row as an independent draw; SE, by weeks treats")
+    print("each ISO week as one draw (rows flagged in a week share the market's")
+    print("weather). Where the two differ read the larger: a by-weeks SE under the")
+    print("by-rows one is noise, not extra precision. A 20-session move spans four")
+    print("weeks, so neighbouring weeks still overlap and even the by-weeks SE is on")
+    print("the small side.")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="Confluence alert edge report")
     p.add_argument("--baseline", action="store_true",
@@ -433,9 +750,11 @@ def main(argv=None):
     ledger_report(entries)
     if rosters:
         roster_report(entries, rosters)
+        setup_report(rosters)
     else:
         print("\n(no roster ledger yet - the A+ baseline starts accruing with the"
               " next daily run; --baseline uses git snapshots)")
+    weekly_report(entries, rosters)
     if args.baseline:
         baseline_report(entries)
     return 0
