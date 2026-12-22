@@ -17,7 +17,9 @@ Scanner", never "Vivek's Beta Scanner" as the primary name ("BETA SCANNER" as a
 subtitle under the wordmark is fine). **Personal use only** (2026-09-28): no
 disclaimers anywhere (the Discord digest included), no business goal, no
 compliance or "reads like advice" flags. **PAPER ONLY**: `bybit_client.py` /
-`alpaca_client.py` survive only as the kill switch's flatten path; no keys set.
+`alpaca_client.py` survive only as the kill switch's flatten path; no LIVE key is
+set (the Bybit testnet key and the Alpaca paper pair are; the owner keeps the
+Bybit ones, 2026-12-22: "Keep bybit keys").
 
 **Lenses in confluence** (direction-aligned 2+/3 agreements → banners, the
 ALERTS log, the deck's ⨂ Multi-lens pill and row chips — all carrying
@@ -30,7 +32,10 @@ ALERTS log, the deck's ⨂ Multi-lens pill and row chips — all carrying
 2. **PhaseMap** (`phasemap/`) — liquidity sweep → displacement; zones are always
    bands. The owner's master spec is law.
 3. **Specs** (`scanner/spec.py`, `spec_run.py`) — sub-$0.50 base breakouts on a
-   ≥3× volume spike (ASX + NASDAQ). A shortlist generator, NOT an entry system.
+   ≥3× volume spike (ASX only since 2026-12-22, "Drop the tab": the NASDAQ
+   half listed nothing in 100 nights; its last empty file stays for the
+   readers). A shortlist generator, NOT an entry system. Its 9-over-26 bonus
+   needs the cross inside `SPEC_CROSS_LOOKBACK` (12) bars.
 
 **Report-only, outside confluence and every signal path (test-fenced):**
 **MOMENTUM** (`scanner/momentum/`) — a 20/50/200-EMA + RSI-divergence screen
@@ -188,7 +193,7 @@ them.
 |---|---|---|
 | `scan.yml` | heartbeat dispatches (cron-job.org) + superset crons; gate `scripts/scan_gate.py` | VIVEK scan of the market(s) in hours + their book slice + confluence alert. Hours = `config.MARKET_SCAN_WINDOWS` (ASX 11:00–16:45 Sydney, NASDAQ 10:30–16:45 NY, weekdays) + a missed closing scan; ≤1 stock market per scheduled run, never crypto; gate crash fails open |
 | `crypto_bot.yml` | `:22` hourly every day + `:52` backstop | crypto scan + crypto book slice; hosts the watchdog |
-| `kill_switch.yml` | `15,45 * * * *` | job `check`: per-market session-loss check + watchdog; job `watchdog-alarm`: one red run per CRITICAL episode |
+| `kill_switch.yml` | `15,45 * * * *` | job `check`: per-market session-loss check + watchdog; job `watchdog-alarm`: one red run per CRITICAL episode (the holiday-list alarms repeat every 7 days, `WATCHDOG_ALARM_REPEAT_DAYS`) |
 | `close_position.yml` | manual | `journal_type=bot` closes (batch ≤ 60); re-dispatches itself (max 3) if the mutex evicts it |
 | `resize_book.yml` | push touching `.github/resize-kick`; manual (dry by default) | one-shot open-book restatement + `bot_rules.json`, one commit |
 | `confluence.yml` | `workflow_run` after PhaseMap + `45 8` backstop | post-nightly confluence pass (alert log + signed state) |
@@ -412,7 +417,7 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   the same run with the table emptied books everything), the case table,
   `test/time_stop_cases.test.js`. Known gaps on 22 Dec, none of which
   decides a trade: the deck does not say a market is shut (the Discord
-  digest does); the stale probe still stamps `stale_pinged` on a shut day; the
+  digest does); the
   journal's stale badge calls calendar days "sessions"; nothing on the
   journal says a market is shut before that day's first scan. Two limits DO
   decide trades and are the owner's call (the decision record's "Not

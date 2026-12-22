@@ -666,3 +666,25 @@ def test_the_recurrence_was_kept_and_only_the_pandas_lookups_were_dropped():
     assert "BIT-IDENTICAL" in body
     assert "cannot be" in body
     assert ".iat[" not in body, "the pandas element access is the thing that went"
+
+
+def test_the_9_over_26_bonus_needs_a_cross_inside_the_look_back(monkeypatch):
+    """Owner, 2026-12-22: the bonus is for a FRESH cross. A 9-SMA that has sat
+    above the 26 for longer than SPEC_CROSS_LOOKBACK bars earns nothing."""
+    from scanner.indicators import sma
+    seen = set()
+    for seed in range(12):
+        df = _spec_breakout(seed)
+        sig = spec.evaluate(df)
+        if sig is None:
+            continue
+        above = (sma(df["Close"], 9) > sma(df["Close"], 26)).to_numpy()
+        prior = above[-config.SPEC_CROSS_LOOKBACK - 1:-1]
+        assert sig["reclaim"] == bool(above[-1] and not prior.all()), seed
+        seen.add(sig["reclaim"])
+        # with a look-back of one bar only a cross on the newest bar counts
+        monkeypatch.setattr(config, "SPEC_CROSS_LOOKBACK", 1)
+        assert spec.evaluate(df)["reclaim"] == bool(above[-1] and not above[-2]), seed
+        monkeypatch.undo()
+    assert seen, "no fixture frame produced a Specs signal"
+    assert config.SPEC_CROSS_LOOKBACK == 12

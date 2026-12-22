@@ -69,8 +69,12 @@ def evaluate(df: pd.DataFrame, max_price: float | None = None) -> dict | None:
 
     new_high_long = bool(c >= float(high.iloc[-config.SPEC_NEWHIGH_LONG:-b].max()) * config.SPEC_BREAKOUT_TOL)
 
-    # ---- 9-SMA above the 26 (bonus) --------------------------------------
-    reclaim = s9l > s26l
+    # ---- FRESH 9-over-26 cross (bonus) -----------------------------------
+    # Above now, and at or under it on at least one of the previous
+    # SPEC_CROSS_LOOKBACK bars (owner, 2026-12-22: the bonus used to pay any
+    # name whose 9 sat above its 26, however long ago it crossed).
+    prior = (s9 > s26).iloc[-config.SPEC_CROSS_LOOKBACK - 1:-1]
+    reclaim = bool(s9l > s26l and len(prior) and not prior.all())
 
     # ---- RSI turning up, not exhausted ----------------------------------
     rsi_ = rsi(close, config.SPEC_RSI_PERIOD)
@@ -96,7 +100,7 @@ def score_and_grade(sig: dict) -> tuple[int, str | None, list[str]]:
 
     volume   up to 4   (3x→2, 5x→+1, 8x→+1)
     breakout up to 3   (broke the base→2, also at its 3-month high→+1)
-    reclaim       2    (the 9-SMA is above the 26)
+    reclaim       2    (the 9-SMA crossed above the 26 recently)
     base     up to 1   (deep base ≥60% off the high)
     rsi           1    (RSI turning up through its line)
     """
@@ -145,7 +149,7 @@ def build_chips(fired: list[str], sig: dict) -> list[str]:
         elif key == "breakout":
             chips.append("3-MONTH HIGH" if sig["new_high_long"] else "BASE BREAKOUT")
         elif key == "reclaim":
-            chips.append("9-SMA ABOVE 26")
+            chips.append("FRESH 9/26 CROSS")
         elif key == "base":
             chips.append(f"DEEP BASE -{sig['off_high'] * 100:.0f}% OFF HIGH")
         elif key == "rsi":
@@ -184,7 +188,7 @@ def spec_narrative(symbol: str, sig: dict, lv: dict, spike_day: str, cur: str) -
     if sig["new_high_long"]:
         p.append("Price is at or above its previous 3-month high.")
     if sig["reclaim"]:
-        p.append("The 9-SMA is above the 26 — short-term momentum is up.")
+        p.append("The 9-SMA has just crossed above the 26 — short-term momentum is turning up.")
     if sig["rsi_sig"]:
         p.append("RSI has turned up through its signal line.")
     p.append(f"Trade idea: entry {cur}{lv['entry']:.4f}, stop {cur}{lv['stop']:.4f}, "

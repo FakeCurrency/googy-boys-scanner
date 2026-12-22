@@ -43,7 +43,11 @@ import zoneinfo
 
 from . import config, data, output, scanerrors, spec, universe
 
-MARKETS = ("asx", "nasdaq")
+# ASX only since 2026-12-22 (owner: "Drop the tab"): the NASDAQ half listed
+# nothing on any of 100 published nights (12 Sep - 22 Dec), because almost no
+# Global Select share trades under US$0.50. public/data/nasdaq_spec.json stays
+# as its last empty file, so the deck, chart and confluence readers still load.
+MARKETS = ("asx",)
 # No "C": the minimum score is 4 (a volume spike 2 + a breakout 2, both
 # mandatory), which already grades B (REFINE200 #182).
 GRADE_RANK = {"A+": 0, "A": 1, "B": 2}

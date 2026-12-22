@@ -444,3 +444,25 @@ def test_each_markets_listed_years_are_consecutive_and_end_in_december():
         assert years == list(range(years[0], years[-1] + 1)), (market, years)
         last = max(config.MARKET_HOLIDAYS[market])
         assert last[5:7] == "12", f"{market}: the table stops at {last}, before that year's Christmas closures"
+
+
+# ── the stale probe stays quiet on a day nobody can act (owner, 2026-12-22) ──
+
+@pytest.mark.parametrize("market,shut,nxt", SHUT, ids=SHUT_IDS)
+def test_the_stale_probe_is_not_run_on_a_shut_day_and_runs_on_the_next_session(market, shut, nxt, tmp_path,
+                                                                                monkeypatch):
+    _enable(monkeypatch, tmp_path)
+    probed = []
+    monkeypatch.setattr(vr, "_stale_probe", lambda *a, **k: probed.append(a[2]) or [])
+    _run(market, tmp_path, monkeypatch, _at(market, shut, 12, 0))
+    assert probed == [], "a closure day pinged the stale probe"
+    _run(market, tmp_path, monkeypatch, _at(market, nxt, 12, 0), seed=False)
+    assert probed == [nxt]
+
+
+def test_the_stale_probe_still_runs_at_the_closing_scan_outside_the_bots_window(tmp_path, monkeypatch):
+    _enable(monkeypatch, tmp_path)
+    probed = []
+    monkeypatch.setattr(vr, "_stale_probe", lambda *a, **k: probed.append(a[2]) or [])
+    _run("asx", tmp_path, monkeypatch, _at("asx", "2026-12-29", 16, 50))     # after the 16:45 window
+    assert probed == ["2026-12-29"]

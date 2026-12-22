@@ -1489,6 +1489,30 @@ after Anzac Day in 2026 and in 2021) and is shut on Tue 28 Dec 2027 (as on
 web page could not be opened from a cloud session, so one look at its 2027
 calendar is still worth a minute before April.
 
+## 22 Dec 2026, second ruling: "Do it all"
+
+Viv was shown 21 open decisions with their numbers and answered "Do it all.
+Keep bybit keys we need it for accurate findings", then three choices: the
+trade-rule changes start a NEW cycle now (hc4-3), the NASDAQ Specs tab is
+dropped, and the two untested ideas (a 7-day wait after a time stop; skip a
+market whose newest bar is not today's) are replayed first and switched on
+only if the numbers hold up. Half days stay ordinary sessions.
+
+Shipped first, because none of it decides a bot trade:
+
+- **Specs is ASX only.** The NASDAQ half listed nothing on 100 published
+  nights. Its last empty file stays so the deck, chart and confluence readers
+  still load.
+- **The Specs 9-over-26 bonus is for a fresh cross** (inside 12 bars). It used
+  to pay any name whose 9 sat above its 26. Specs grades can drop by this.
+- **The holiday-list alarm repeats weekly** while it stays open.
+- **The stale probe is quiet on a weekend or a shut day.**
+- **Broker keys stay.** The documents now say what is set (a Bybit testnet
+  key, an Alpaca paper pair, no live key).
+
+Still to come under this ruling: the PhaseMap batch under one ruleset bump,
+and cycle hc4-3.
+
 ---
 
 *Regenerate the live-book figures with `python scripts/decision_pack.py`. It

@@ -325,10 +325,10 @@ jobs:
             # tolerance never covered: Specs exited 0 and still wrote nothing.
             # Safe because scanner/spec_run.py stamps `generated_at` on every
             # successful scan_market and os.replace()s the file, so rc=0
-            # guarantees both files were rewritten and therefore differ.
+            # guarantees the file was rewritten and therefore differs. (NASDAQ
+            # Specs was dropped 2026-12-22: its last file stays, unasserted.)
             if [ "$SPECS_OK" = "true" ]; then
               bash scripts/assert_staged.sh "specs asx"    public/data/asx_spec.json || GATE_FAILED=1
-              bash scripts/assert_staged.sh "specs nasdaq" public/data/nasdaq_spec.json || GATE_FAILED=1
             else
               echo "::warning::Specs reported failure - skipping its must-change gate. The spec files on the site are last night's or older, and confluence_alert reads them with no freshness check."
             fi

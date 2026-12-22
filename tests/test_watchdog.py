@@ -693,6 +693,24 @@ def test_a_critical_is_raised_once_per_episode(monkeypatch, tmp_path):
     assert [a["key"] for a in res3["alarm"]] == ["book_stale"]
 
 
+def test_the_closure_table_alarm_repeats_weekly_and_no_other_alarm_does(monkeypatch, tmp_path):
+    """Owner, 2026-12-22: the holiday-list reminder is a red run every 7 days
+    while it stays open; every other CRITICAL keeps one red run per episode."""
+    assert config.WATCHDOG_ALARM_REPEAT_DAYS == {"holiday_table": 7, "holiday_table_lapsed": 7}
+    both = [_f("holiday_table", "CRITICAL"), _f("book_stale", "CRITICAL")]
+    res, _, _ = _live_run(monkeypatch, tmp_path, both, env=RAISE)
+    assert sorted(a["key"] for a in res["alarm"]) == ["book_stale", "holiday_table"]
+    almost = NOW + dt.timedelta(days=7) - dt.timedelta(minutes=1)
+    res, _, _ = _live_run(monkeypatch, tmp_path, both, env=RAISE, now=almost)
+    assert res["alarm"] == []
+    week = NOW + dt.timedelta(days=7)
+    res, state, _ = _live_run(monkeypatch, tmp_path, both, env=RAISE, now=week)
+    assert [a["key"] for a in res["alarm"]] == ["holiday_table"]
+    assert state["holiday_table"]["raised"] == week.isoformat(timespec="seconds")
+    res, _, _ = _live_run(monkeypatch, tmp_path, both, env=RAISE, now=week + dt.timedelta(days=1))
+    assert res["alarm"] == []
+
+
 def test_a_critical_first_seen_by_the_other_host_is_raised_by_this_one(monkeypatch, tmp_path):
     seen = {"book_stale": {"first": _iso(0.4), "last_alert": _iso(0.4)}}   # crypto_bot alerted
     res, _, _ = _live_run(monkeypatch, tmp_path, [_f("book_stale", "CRITICAL")],
