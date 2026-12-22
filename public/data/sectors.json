@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23T06:14:13+11:00",
+  "generated_at": "2026-12-23T06:24:21+11:00",
   "tz_label": "AEDT",
   "markets": {
     "asx": {
@@ -479,9 +479,9 @@
         {
           "symbol": "SPX",
           "name": "S&P 500",
-          "last": 7307.3,
-          "chg": -41.83,
-          "chg_pct": -0.57,
+          "last": 7306.4,
+          "chg": -42.76,
+          "chg_pct": -0.58,
           "closes": [
             [
               "2026-12-21",
@@ -489,16 +489,16 @@
             ],
             [
               "2026-12-22",
-              7307.3301
+              7306.3999
             ]
           ]
         },
         {
           "symbol": "COMP",
           "name": "Nasdaq",
-          "last": 24709.5,
-          "chg": -307.81,
-          "chg_pct": -1.23,
+          "last": 24706.8,
+          "chg": -310.45,
+          "chg_pct": -1.24,
           "closes": [
             [
               "2026-12-21",
@@ -506,16 +506,16 @@
             ],
             [
               "2026-12-22",
-              24709.4727
+              24706.8262
             ]
           ]
         },
         {
           "symbol": "DJI",
           "name": "Dow Jones",
-          "last": 49714.8,
-          "chg": -85.07,
-          "chg_pct": -0.17,
+          "last": 49709.7,
+          "chg": -90.17,
+          "chg_pct": -0.18,
           "closes": [
             [
               "2026-12-21",
@@ -523,16 +523,16 @@
             ],
             [
               "2026-12-22",
-              49714.7617
+              49709.6602
             ]
           ]
         },
         {
           "symbol": "RUT",
           "name": "Russell 2000",
-          "last": 2679.6,
-          "chg": -16.11,
-          "chg_pct": -0.6,
+          "last": 2678.9,
+          "chg": -16.72,
+          "chg_pct": -0.62,
           "closes": [
             [
               "2026-12-21",
@@ -540,16 +540,16 @@
             ],
             [
               "2026-12-22",
-              2679.554
+              2678.9429
             ]
           ]
         },
         {
           "symbol": "VIX",
           "name": "VIX",
-          "last": 17.2,
-          "chg": 0.2,
-          "chg_pct": 1.18,
+          "last": 17.28,
+          "chg": 0.28,
+          "chg_pct": 1.65,
           "closes": [
             [
               "2026-12-21",
@@ -557,16 +557,16 @@
             ],
             [
               "2026-12-22",
-              17.2
+              17.28
             ]
           ]
         },
         {
           "symbol": "US10Y",
           "name": "10Y Yield",
-          "last": 5.02,
-          "chg": 0.01,
-          "chg_pct": 0.12,
+          "last": 5.0,
+          "chg": -0.01,
+          "chg_pct": -0.14,
           "closes": [
             [
               "2026-12-21",
@@ -574,7 +574,7 @@
             ],
             [
               "2026-12-22",
-              5.016
+              5.003
             ]
           ]
         }
@@ -583,9 +583,9 @@
         {
           "symbol": "XLK",
           "name": "Technology",
-          "last": 164.46,
-          "chg": -4.13,
-          "chg_pct": -2.45,
+          "last": 164.44,
+          "chg": -4.15,
+          "chg_pct": -2.46,
           "closes": [
             [
               "2026-12-21",
@@ -593,7 +593,7 @@
             ],
             [
               "2026-12-22",
-              164.46
+              164.44
             ]
           ]
         },
@@ -601,8 +601,8 @@
           "symbol": "XLF",
           "name": "Financials",
           "last": 55.06,
-          "chg": 0.1,
-          "chg_pct": 0.19,
+          "chg": 0.11,
+          "chg_pct": 0.2,
           "closes": [
             [
               "2026-12-21",
@@ -610,16 +610,16 @@
             ],
             [
               "2026-12-22",
-              55.055
+              55.06
             ]
           ]
         },
         {
           "symbol": "XLE",
           "name": "Energy",
-          "last": 61.42,
-          "chg": 0.88,
-          "chg_pct": 1.45,
+          "last": 61.48,
+          "chg": 0.93,
+          "chg_pct": 1.54,
           "closes": [
             [
               "2026-12-21",
@@ -627,16 +627,16 @@
             ],
             [
               "2026-12-22",
-              61.425
+              61.48
             ]
           ]
         },
         {
           "symbol": "XLV",
           "name": "Health Care",
-          "last": 178.58,
-          "chg": 0.52,
-          "chg_pct": 0.29,
+          "last": 178.54,
+          "chg": 0.48,
+          "chg_pct": 0.27,
           "closes": [
             [
               "2026-12-21",
@@ -644,16 +644,16 @@
             ],
             [
               "2026-12-22",
-              178.58
+              178.535
             ]
           ]
         },
         {
           "symbol": "XLI",
           "name": "Industrials",
-          "last": 166.2,
-          "chg": -0.55,
-          "chg_pct": -0.33,
+          "last": 166.12,
+          "chg": -0.63,
+          "chg_pct": -0.38,
           "closes": [
             [
               "2026-12-21",
@@ -661,16 +661,16 @@
             ],
             [
               "2026-12-22",
-              166.2
+              166.12
             ]
           ]
         },
         {
           "symbol": "XLY",
           "name": "Cons. Disc.",
-          "last": 117.96,
-          "chg": 0.42,
-          "chg_pct": 0.36,
+          "last": 117.89,
+          "chg": 0.35,
+          "chg_pct": 0.29,
           "closes": [
             [
               "2026-12-21",
@@ -678,16 +678,16 @@
             ],
             [
               "2026-12-22",
-              117.96
+              117.885
             ]
           ]
         },
         {
           "symbol": "XLP",
           "name": "Cons. Staples",
-          "last": 87.79,
-          "chg": 0.53,
-          "chg_pct": 0.61,
+          "last": 87.78,
+          "chg": 0.52,
+          "chg_pct": 0.6,
           "closes": [
             [
               "2026-12-21",
@@ -695,16 +695,16 @@
             ],
             [
               "2026-12-22",
-              87.79
+              87.78
             ]
           ]
         },
         {
           "symbol": "XLU",
           "name": "Utilities",
-          "last": 42.94,
-          "chg": 0.1,
-          "chg_pct": 0.25,
+          "last": 42.95,
+          "chg": 0.11,
+          "chg_pct": 0.26,
           "closes": [
             [
               "2026-12-21",
@@ -712,16 +712,16 @@
             ],
             [
               "2026-12-22",
-              42.945
+              42.9501
             ]
           ]
         },
         {
           "symbol": "XLB",
           "name": "Materials",
-          "last": 48.92,
-          "chg": 0.07,
-          "chg_pct": 0.13,
+          "last": 48.9,
+          "chg": 0.05,
+          "chg_pct": 0.09,
           "closes": [
             [
               "2026-12-21",
@@ -729,15 +729,15 @@
             ],
             [
               "2026-12-22",
-              48.915
+              48.895
             ]
           ]
         },
         {
           "symbol": "XLRE",
           "name": "Real Estate",
-          "last": 44.11,
-          "chg": 0.17,
+          "last": 44.12,
+          "chg": 0.18,
           "chg_pct": 0.4,
           "closes": [
             [
@@ -746,16 +746,16 @@
             ],
             [
               "2026-12-22",
-              44.1139
+              44.115
             ]
           ]
         },
         {
           "symbol": "XLC",
           "name": "Comm. Services",
-          "last": 116.06,
-          "chg": 0.83,
-          "chg_pct": 0.72,
+          "last": 116.02,
+          "chg": 0.79,
+          "chg_pct": 0.69,
           "closes": [
             [
               "2026-12-21",
@@ -763,13 +763,13 @@
             ],
             [
               "2026-12-22",
-              116.06
+              116.02
             ]
           ]
         }
       ],
-      "summary": "S&P 500 -0.6%; Nasdaq -1.2%; Dow Jones -0.2%; Russell 2000 -0.6%. VIX 17.2 (+1.2%) \u00b7 10Y 5.02% (+0.1%). Breadth 9 up / 2 down across sectors \u2014 Energy led (+1.4%), Technology lagged (-2.5%). Tone reads risk-off / defensive \u2014 cyclicals +0.0% vs defensives +0.4%. See the calendar below for the events behind it.",
-      "rotation": "Money rotated INTO XLE (+1.4%), XLC (+0.7%), XLP (+0.6%) and OUT OF XLK (-2.5%), XLI (-0.3%). Defensives leading (Cons. Staples +0.6%) \u2014 a cautious, risk-off lean.",
+      "summary": "S&P 500 -0.6%; Nasdaq -1.2%; Dow Jones -0.2%; Russell 2000 -0.6%. VIX 17.28 (+1.6%) \u00b7 10Y 5.00% (-0.1%). Breadth 9 up / 2 down across sectors \u2014 Energy led (+1.5%), Technology lagged (-2.5%). Tone reads risk-off / defensive \u2014 cyclicals -0.0% vs defensives +0.4%. See the calendar below for the events behind it.",
+      "rotation": "Money rotated INTO XLE (+1.5%), XLC (+0.7%), XLP (+0.6%) and OUT OF XLK (-2.5%), XLI (-0.4%). Defensives leading (Cons. Staples +0.6%) \u2014 a cautious, risk-off lean.",
       "upcoming": [
         {
           "date": "Thu 24 Dec",
