@@ -476,8 +476,9 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
 
     # Exchange closures (2026-12-22): the bot books nothing on a day listed in
     # config.MARKET_HOLIDAYS, and a table that has run out fails in silence -
-    # past a market's last listed day every weekday reads as a session, so the
-    # bot would trade the next Christmas at the last session's close. ONE
+    # past a market's last listed day every weekday reads as a session, and only
+    # the no-price-bar check (VIVEK_BOT_SKIP_NO_BAR_TODAY) then keeps the bot from
+    # trading the next Christmas at the last session's close. ONE
     # finding for the whole table while there is still time to add the next
     # year (the markets are extended together, so it names them all: one red
     # run, not one per market), and a SECOND key once a market's last listed
@@ -511,7 +512,8 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
         out.append(_finding(
             "holiday_table_lapsed", "CRITICAL",
             f"the exchange-closure table has run out or cannot be read for {' and '.join(lapsed)} "
-            f"(last listed closures: {listed}) - the bot now trades on days "
+            f"(last listed closures: {listed}) - only the no-price-bar check now "
+            f"keeps the bot from trading on days "
             f"{'those markets are' if len(lapsed) > 1 else 'that market is'} shut. "
             f"Add the coming year's closures {todo}"))
     left = [(last - today).days for last in ends.values() if last is not None and last >= today]
@@ -520,7 +522,8 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
         out.append(_finding(
             "holiday_table", "CRITICAL",
             f"the exchange-closure table runs out {when} (last listed closures: {listed}) - "
-            f"past them the bot trades on days the market is shut. Add next year's closures "
+            f"past them only the no-price-bar check keeps the bot from trading on a shut day. "
+            f"Add next year's closures "
             f"{todo}"))
     return out
 

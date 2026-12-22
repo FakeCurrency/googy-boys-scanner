@@ -242,14 +242,15 @@ def test_a_closure_table_that_has_run_out_is_a_second_finding_naming_the_market(
     assert "runs out in 3 day(s)" in probs["holiday_table"]["msg"]
     assert all(p["severity"] == "CRITICAL" and p["msg"].isascii() for p in probs.values())
     # the red run's message says what happened and the one file to edit
-    assert " - the bot now trades on days that market is shut. " in lapsed
+    assert " - only the no-price-bar check now keeps the bot from trading on days that market is shut. " in lapsed
     assert lapsed.endswith("Add the coming year's closures for every market to config.MARKET_HOLIDAYS "
                            "(scanner/config.py)"), lapsed
     _closures(monkeypatch, asx=-3, nasdaq=-10)                          # both behind us: only the lapse
     probs = wd.probe_content(root, NOW)
     assert [p["key"] for p in probs] == ["holiday_table_lapsed"]
     assert "cannot be read for ASX and NASDAQ (" in probs[0]["msg"]
-    assert " - the bot now trades on days those markets are shut. " in probs[0]["msg"]
+    assert (" - only the no-price-bar check now keeps the bot from trading on days those markets are "
+            "shut. ") in probs[0]["msg"]
 
 
 def test_the_day_before_the_last_listed_closure_is_not_called_today(tmp_path, monkeypatch):
