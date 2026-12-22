@@ -122,6 +122,7 @@ SPEC_BASE_HIGH_LOOKBACK = 252 # window for the "1-year high"
 SPEC_BELOW200_LOOKBACK = 60   # recently traded below the 200 SMA => beaten down
 SPEC_BREAKOUT_BASE = (40, 3)  # base = highs from bar -40 to -3; breakout = close above it
 SPEC_NEWHIGH_LONG = 63        # bonus if it's also at or above its previous ~3-month high
+SPEC_CROSS_LOOKBACK = 12      # the 9-over-26 bonus needs the cross inside this many bars (owner, 2026-12-22)
 SPEC_SLOPE_BARS = 5           # bars used to judge the 9-SMA is curling up
 SPEC_RSI_PERIOD = 14
 SPEC_RSI_MA = 14              # SMA of RSI (the yellow RSI line on the charts)
@@ -1454,6 +1455,10 @@ WATCHDOG_STOCK_SCAN_MAX_SESSION_H = 3.0
 # Left alone, a second key, `holiday_table_lapsed`, raises a second red run the
 # day after a market's last listed closure (or at once for an unreadable table).
 WATCHDOG_HOLIDAY_TABLE_MIN_DAYS = 45
+# CRITICAL findings whose red run REPEATS while they stay open, every this many
+# days (owner, 2026-12-22: "Do it all" to a weekly reminder). Every other
+# CRITICAL keeps one red run per episode.
+WATCHDOG_ALARM_REPEAT_DAYS = {"holiday_table": 7, "holiday_table_lapsed": 7}
 
 # ── Confluence forward-return ledger (scripts/alert_returns.py, 2026-08-20) ──
 # Research artefact only: measures whether multi-lens alignment predicts

@@ -846,11 +846,28 @@ def raise_alarm(new_state: dict, findings: list[dict], now: dt.datetime,
     out = []
     for f in findings:
         entry = new_state.get(f["key"])
-        if f["severity"] != "CRITICAL" or entry is None or entry.get("raised"):
+        if f["severity"] != "CRITICAL" or entry is None:
+            continue
+        if entry.get("raised") and not _repeat_due(f["key"], entry["raised"], now):
             continue
         new_state[f["key"]] = {**entry, "raised": now.isoformat(timespec="seconds")}
         out.append(f)
     return out
+
+
+def _repeat_due(key: str, raised: str, now: dt.datetime) -> bool:
+    """True when a finding listed in WATCHDOG_ALARM_REPEAT_DAYS was last raised
+    at least that many days ago (an unreadable stamp repeats: fail loud)."""
+    days = config.WATCHDOG_ALARM_REPEAT_DAYS.get(key)
+    if not days:
+        return False
+    try:
+        last = dt.datetime.fromisoformat(str(raised))
+        if last.tzinfo is None:
+            last = last.replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return True
+    return now - last >= dt.timedelta(days=days)
 
 
 def _write_alarm_output(alarm: list[dict]) -> None:

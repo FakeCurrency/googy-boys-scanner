@@ -7,7 +7,7 @@
 (() => {
   "use strict";
 
-  const MARKETS = ["asx", "nasdaq"];
+  const MARKETS = ["asx"];   // NASDAQ dropped 2026-12-22 (nothing listed in 100 nights)
   const GRADE_VAR = { "A+": "var(--grade-aplus)", A: "var(--grade-a)", B: "var(--grade-b)" };
 
   const state = {

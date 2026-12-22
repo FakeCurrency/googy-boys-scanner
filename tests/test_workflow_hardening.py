@@ -378,7 +378,7 @@ def test_the_spec_must_change_gate_is_gated_on_the_specs_outcome():
     )
     run = step["run"]
     assert '[ "$SPECS_OK" = "true" ]' in run
-    for label in ("specs asx", "specs nasdaq"):
+    for label in ("specs asx",):      # NASDAQ Specs was dropped 2026-12-22
         assert f'assert_staged.sh "{label}"' in run
     # The gate must sit INSIDE the schedule branch and INSIDE the SPECS_OK
     # branch. Cheapest structural proof: the SPECS_OK test appears before the

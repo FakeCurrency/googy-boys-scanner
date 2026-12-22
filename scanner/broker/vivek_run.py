@@ -56,6 +56,7 @@ from .mark_sanity import (_DAY_MARK_KEEP,  # noqa: F401  (read by the tests)
 from ..vivek_journal import (_close_remaining, _current_price, _excursion, _mark,
                              _snapshot, costs_for, market_open)
 from ..journal_common import atomic_write
+from ..time_stop import no_session as _no_session
 
 log = logging.getLogger("vivek_run")
 
@@ -2221,7 +2222,12 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         log.info("vivek_run [%s]: %s", market, line)
 
     _notify_reviews(market, opened_events)
-    _stale_probe(market, book, day)
+    # Not on a weekend or a day the exchange is shut all day (owner, 2026-12-22):
+    # a ping there asks for a call nobody can act on and spends the repeat.
+    # Gated on the DAY, never on is_open: the 16:40 closing scan is outside the
+    # bot's window and must still ping.
+    if not _no_session(market, dt.date.fromisoformat(str(day)[:10])):
+        _stale_probe(market, book, day)
 
     # Trade-event digest through the shared alert dispatcher. OFF by default:
     # the scan workflow exports SMTP creds and alert_dispatch fires every
