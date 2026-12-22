@@ -199,6 +199,12 @@ def _close_remaining(trade: dict, price: float, day: str, reason: str,
 
     The exit fill is folded into MAE/MFE (#144) and the open-only mark fields
     are dropped (#24) -- for closes from now on; closed rows are never edited.
+
+    `closed_at` (2026-12-22, REPORT ONLY) is the UTC instant this writer ran,
+    in `opened_at`'s own format: `exit_date` is the market's calendar day and
+    says nothing of when in it the close was booked. Wall clock, like
+    `opened_at`; written on every close from now on and never back-filled
+    (a row closed before it has none). Nothing reads it to decide anything.
     """
     _excursion(trade, price)
     is_long = trade.get("direction") == "long"
@@ -213,6 +219,7 @@ def _close_remaining(trade: dict, price: float, day: str, reason: str,
     trade["status"] = "closed"
     trade["exit_price"] = round(price, 8)
     trade["exit_date"] = day
+    trade["closed_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     trade["exit_reason"] = exit_reason or reason
     _apply_costs(trade, costs)
     try:

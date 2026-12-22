@@ -596,6 +596,21 @@ def test_the_resting_stop_report_splits_the_stops_the_book_took_from_the_ones_it
     assert dp.resting_stop_report([_row("BARE", -1.0, "stop")]) == {}
 
 
+def test_a_close_whose_bars_cannot_say_is_named_as_left_out(assumed, tmp_path):
+    """Booked since the stamps shipped (closed_at), never at TP1, no stamp: it
+    is in no figure of the readout, so the pack says how many there are. A row
+    from before the stamps, a hand close and a trail are not such rows."""
+    new = {"closed_at": "2026-12-23T00:12:00+00:00"}
+    rows = _rested() + [_row("EARLY", -1.1, "stop", **new), _row("ALSO", -0.2, "time", **new),
+                        _row("OLD", -1.0, "stop"), _row("HAND", 0.1, "manual", **new),
+                        _row("TRAIL", 0.5, "trail", tp1_hit=True, **new)]
+    v = dp.resting_stop_report(rows)["asx"]
+    assert (v["n"], v["hit"], v["bare"], v["book_total"]) == (3, 2, 2, -0.7)
+    part = _section(_printed(_book(tmp_path, rows)), "Fill and close stamps")
+    assert ("| 2 more closed before TP1 with no stamp (their bars cannot say whether the order filled "
+            "earlier): left out, so touches are undercounted") in part
+
+
 def test_the_scoreboard_puts_book_resting_stop_and_net_of_fees_side_by_side(assumed):
     rows = [dict(r, entry=10.0, units=250.0, risk_usd=250.0) for r in _rested()]
     held = dict(_open("HELD", "2026-11-04", unreal_r=0.5, units=250.0, risk_usd=250.0), entry=10.0,

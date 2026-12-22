@@ -28,7 +28,10 @@ pytestmark = pytest.mark.risk
 
 # Fields a later REFINE200 item adds to (ADDED) or removes from (DROPPED) a
 # closed row on purpose. Everything else must be byte-identical.
-ADDED = {"stop_slip_r"}                            # #26: stop fills only
+ADDED = {"stop_slip_r",                            # #26: stop fills only
+         # 2026-12-22, REPORT ONLY: the UTC instant the close writer ran, on
+         # EVERY new close (pinned in tests/test_close_stamps.py)
+         "closed_at"}
 DROPPED = {"unreal_r", "unreal_usd"}  # #24: open-only mark fields (day_marks stays: the guard reads it)
 
 

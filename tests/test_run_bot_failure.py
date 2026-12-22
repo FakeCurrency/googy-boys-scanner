@@ -83,6 +83,21 @@ def test_a_healthy_bot_run_still_exits_cleanly(harness, monkeypatch, capsys):
     assert json.loads((harness / "nasdaq_prices.json").read_text())["prices"] == {"AAA": 1.0}
 
 
+def test_the_bot_is_handed_the_clock_the_scan_judged_forming_bars_by(harness, monkeypatch):
+    """REPORT ONLY (2026-12-22): the fill's `level_asof` stamp names the newest
+    daily bar the scan built its plans on, which depends on the minute the
+    SCAN read the clock, not the minute the bot started. run.py passes the
+    scan payload's own generated_at."""
+    seen = {}
+
+    def fake(*a, **k):
+        seen.update(k)
+        return {"open": []}
+    _bot(monkeypatch, fake)
+    runmod.main()
+    assert seen.get("scan_at") == "2026-10-14T10:00:00+00:00"
+
+
 def test_the_bot_line_says_when_the_exchange_is_shut_all_day(harness, monkeypatch, capsys):
     """Owner, 2026-12-22: on a full-day exchange closure the bot prices and
     saves the book and books nothing. The runner's own log line says so too,
