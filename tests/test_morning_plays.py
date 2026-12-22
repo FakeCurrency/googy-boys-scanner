@@ -64,7 +64,7 @@ def test_the_ticker_list_is_clean_and_the_target_marks_ride_the_header():
     carry NO marks (mp.sym), and the \U0001F3AF cell count moves to the group
     HEADER instead -- one header per (label, cell-count), fewer marks first."""
     two = {"1W": {"armed": True, "entry_trigger": "reclaim"},
-           "3D": {"armed": True, "entry_trigger": "reclaim"}}     # 2 cells
+           "1D": {"armed": True, "entry_trigger": "break"}}     # 2 cells
     assert mp.sym(_row("XRF")) == "XRF"
     assert mp.sym(_row("ENR", plans=two)) == "ENR", "the ticker itself never wears a mark"
     msgs = mp.build_messages(
@@ -110,7 +110,7 @@ def test_the_label_says_why_a_play_made_the_cut():
 
 
 def test_select_filters_and_sorts_by_cells_then_score():
-    two = _row("TWO", score=5); two["plans"]["3D"] = {"armed": True, "entry_trigger": "reclaim"}
+    two = _row("TWO", score=5); two["plans"]["1D"] = {"armed": True, "entry_trigger": "break"}
     rows = [_row("LOW", score=1), _row("HI", score=99), two,
             _row("SHORT_HC", direction="SHORT", score=50),           # dropped: short
             _row("FUND", is_product=True, score=50)]                 # dropped: product
@@ -139,7 +139,7 @@ def test_the_message_groups_by_label_and_cell_count_with_clean_tickers():
     """Owner, 2026-09-21: `**ASX PLAYS**` / `High conviction A+ \U0001F3AF` / NIC / PPT,
     tickers CLEAN (no per-row mark, no arrow), the \U0001F3AF count on the header."""
     two = {"1W": {"armed": True, "entry_trigger": "reclaim"},
-           "3D": {"armed": True, "entry_trigger": "reclaim"}}
+           "1D": {"armed": True, "entry_trigger": "break"}}
     picks = {"asx": [_row("NIC", grade="A+", score=9), _row("PPT", grade="A+", score=8),
                      _row("ENR", grade="A+", score=10, plans=two),
                      _row("TLS", grade="A", score=7)],

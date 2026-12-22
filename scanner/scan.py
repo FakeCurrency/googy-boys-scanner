@@ -210,6 +210,8 @@ def _bar_is_forming(market_key: str, last_date, now: dt.datetime) -> bool:
     """Is the trailing daily bar still forming (the current session's incomplete
     bar)? True only when the last bar is TODAY in the market tz and today's session
     has not yet closed; crypto (no session) forms until UTC midnight (all day)."""
+    if last_date > now.date():
+        return True                        # dated after today: never a completed bar (hc4-3)
     if last_date != now.date():
         return False                       # a prior, completed day's bar
     sess = config.VIVEK_JOURNAL_SESSION.get(market_key)

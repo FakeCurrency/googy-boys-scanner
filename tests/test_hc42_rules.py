@@ -88,9 +88,9 @@ CELLS = config.VIVEK_BOT_ENTRY_CELLS
 
 def test_first_cell_tf_walks_the_cells_like_the_bot():
     plans = {"1W": _p(103, trigger="retest", rr=1.0), "3D": _p(101), "1D": _p(100, trigger="break")}
-    assert vivek.first_cell_tf(plans, CELLS) == "3D"
+    assert vivek.first_cell_tf(plans, CELLS) == "1D"         # the 3D reclaim left the cells with hc4-3
     row = {"symbol": "X", "plans": plans, "entry_types": ["retest"]}
-    assert vb._pick_plan(row, CELLS)[0] == "3D", "the scanner and the bot must walk to the same plan"
+    assert vb._pick_plan(row, CELLS)[0] == "1D", "the scanner and the bot must walk to the same plan"
 
 
 def test_first_cell_tf_needs_armed_complete_and_a_cell_trigger():
@@ -129,10 +129,11 @@ def _scan_row():
 def test_a_non_cell_weekly_with_a_poor_rr_no_longer_marks_the_row_down(monkeypatch):
     """The case #7 is for: an armed 1W RETEST (no cell) at R:R 1.0 used to be
     the headline, demoting the row to B+ -- while the bot would have traded
-    the armed 3D reclaim underneath it."""
-    _stub(monkeypatch, {"1W": _p(103, trigger="retest", rr=1.0), "3D": _p(101), "1D": _p(100, armed=False)})
+    the armed plan underneath it (a 1D break since hc4-3)."""
+    _stub(monkeypatch, {"1W": _p(103, trigger="retest", rr=1.0), "3D": _p(101, armed=False),
+                        "1D": _p(100, trigger="break")})
     row = _scan_row()
-    assert row["headline_tf"] == "3D" and row["entry"] == 101
+    assert row["headline_tf"] == "1D" and row["entry"] == 100
     assert row["grade_raw"] == "A+" and row["grade"] == "A+"
 
 
@@ -144,12 +145,13 @@ def test_without_a_cell_plan_the_old_gate_stands(monkeypatch):
 
 
 def test_the_backtest_grades_the_same_way(monkeypatch):
-    _stub(monkeypatch, {"1W": _p(103, trigger="retest", rr=1.0), "3D": _p(101), "1D": _p(100, armed=False)})
+    _stub(monkeypatch, {"1W": _p(103, trigger="retest", rr=1.0), "3D": _p(101, armed=False),
+                        "1D": _p(100, trigger="break")})
     idx = pd.date_range(end="2024-01-02", periods=30, freq="D")
     df = pd.DataFrame({"Open": 100.0, "High": 101.0, "Low": 99.0, "Close": 100.0,
                        "Volume": 1_000_000.0}, index=idx)
     row, plans, grade = vivek_backtest._build_row(dict(_SIG), df, "BHP", "BHP", "Materials")
-    assert grade == "A+" and row["entry_types"] == ["reclaim"]
+    assert grade == "A+" and row["entry_types"] == ["break"]
 
 
 # ── 3b · #12: one position per company ───────────────────────────────────────
@@ -253,7 +255,8 @@ def test_bot_rules_publishes_the_table_the_deck_mirrors():
     p = run.bot_rules_payload()
     assert p["sector_gics"] == config.VIVEK_BOT_SECTOR_GICS
     assert p["one_per_company"] is True and p["fill_recheck_triggers"] == ["break"]
-    assert p["cycle_tag"] == "hc4-2"
+    assert p["cycle_tag"] == "hc4-3" and p["exclude_products"] is True
+    assert p["entry_cells"] == {"1W": ["reclaim", "break"], "1D": ["break"]}
 
 
 # ── 3d · #148: the W+H4 point needs both averages near the PRICE ─────────────

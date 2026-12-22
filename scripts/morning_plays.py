@@ -26,7 +26,7 @@ WHAT QUALIFIES (owner spec): LONG only, never a SHORT; never a fund/REIT/LIC/
 preferred (`is_product`); and either
   * HIGH CONVICTION  -- the four-cell rule (owner, 2026-09-20), IMPORTED from
     scanner/conviction.py (conviction.HC_CELLS): grade A/A+ with an ARMED plan
-    in a 1W reclaim, 1W break, 3D reclaim or 1D break -- one target mark per
+    in a 1W reclaim, 1W break or 1D break (the 3D reclaim went with hc4-3) -- one target mark per
     cell it fires on; or
   * (opt-in) a plain A+ long, when MORNING_PLAYS_INCLUDE_ALL_APLUS is True.
 

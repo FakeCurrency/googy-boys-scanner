@@ -23,15 +23,15 @@ def test_it_is_the_shared_rule_not_a_copy():
     from scanner import conviction
     assert is_high_conviction({"timeframe": "1W", "entry_type": "reclaim", "grade": "A+"})
     for tr in ({"timeframe": "1W", "entry_type": "break", "grade": "A"},
-               {"timeframe": "3D", "entry_type": "reclaim", "grade": "A+"},
                {"timeframe": "1D", "entry_type": "break", "grade": "A+"}):
         assert is_high_conviction(tr) == conviction.trade_is_high_conviction(tr) is True
 
 
-def test_the_four_cells_the_grade_gate_and_the_dropped_structure_branch():
+def test_the_cells_the_grade_gate_and_the_dropped_structure_branch():
     hc = lambda tf, et, **k: is_high_conviction(dict({"timeframe": tf, "entry_type": et,
                                                        "grade": "A+"}, **k))
-    assert hc("1W", "reclaim") and hc("1W", "break") and hc("3D", "reclaim") and hc("1D", "break")
+    assert hc("1W", "reclaim") and hc("1W", "break") and hc("1D", "break")
+    assert not hc("3D", "reclaim"), "the 3D reclaim left the cells with hc4-3 (2026-12-22)"
     assert hc("1W", "reclaim", grade="A")
     assert not hc("1W", "reclaim", grade="B+", structural_tps=5), \
         "the structure branch stood alone under the OLD rule; it measured -0.07R and was dropped"
@@ -63,9 +63,9 @@ def test_the_report_carries_the_cohort_and_splits_it_from_the_rest():
     from scanner import conviction
     assert rep["conviction_rule"] == conviction.RULE_TEXT
     cells = rep["by_conviction_cell_long"]
-    assert list(cells) == ["1W reclaim", "1W break", "3D reclaim", "1D break"]
+    assert list(cells) == ["1W reclaim", "1W break", "1D break"]
     assert cells["1W reclaim"]["n"] == 1 and cells["1D break"]["n"] == 1
-    assert cells["1W break"]["n"] == 0 and cells["3D reclaim"]["n"] == 0
+    assert cells["1W break"]["n"] == 0
 
 
 def test_structural_tps_reaches_the_trade_record():

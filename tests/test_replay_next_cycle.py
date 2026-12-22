@@ -33,7 +33,7 @@ def test_the_grid_carries_the_next_cycle_candidates():
     for want in ("V9_no_1w_break", "V10_1d_break_crypto_only", "V11_cut_mae0.5"):
         assert want in names
     v9 = _variant("V9_no_1w_break").cells_for("nasdaq")
-    assert v9.get("1W") == ("reclaim",) and "1D" in v9 and "3D" in v9
+    assert v9.get("1W") == ("reclaim",) and "1D" in v9 and "3D" not in v9
     v10 = _variant("V10_1d_break_crypto_only")
     assert "1D" not in v10.cells_for("asx") and "1D" not in v10.cells_for("nasdaq")
     assert "break" in v10.cells_for("crypto")["1D"]

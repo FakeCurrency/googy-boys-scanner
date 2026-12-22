@@ -39,6 +39,7 @@ journal use (row["plans"][tf]) — it never recomputes a level.
 """
 
 import logging
+import re
 
 from scanner import config as _cfg
 
@@ -77,6 +78,18 @@ def _is_fund_or_reit(row: dict) -> bool:
     if sector in _NON_OPERATING_SECTORS:              # ETFs / LICs carry no operating sector
         return True
     return any(kw in name for kw in _FUND_NAME_KEYWORDS)
+
+
+# hc4-3 (owner, 2026-12-22, TIGHTENING): the listing classes the keyword list
+# misses -- preferred lines, notes, warrants, listed investment companies. The
+# patterns are config.PRODUCT_NAME_PATTERNS, the ones the deck's product tag
+# already reads; the bot never reads the display field itself.
+_PRODUCT_RES = tuple(re.compile(p) for p in _cfg.PRODUCT_NAME_PATTERNS)
+
+
+def _is_listed_product(row: dict) -> bool:
+    name = str(row.get("name") or "").upper()
+    return any(rx.search(name) for rx in _PRODUCT_RES)
 
 
 def _cells() -> dict:
@@ -134,6 +147,8 @@ def evaluate_setup(row: dict, cells: dict | None = None, min_rr: float | None = 
     # Don't trade REITs / ETFs / LICs / managed funds (they hug the 200 SMA).
     if _cfg.VIVEK_BOT_EXCLUDE_FUNDS and _is_fund_or_reit(row):
         return skip("fund_reit", f"{sym} is a REIT/ETF/fund — excluded from bot trading")
+    if _cfg.VIVEK_BOT_EXCLUDE_PRODUCTS and _is_listed_product(row):
+        return skip("listed_product", f"{sym} is a preferred line, note, warrant or LIC — excluded from bot trading")
 
     # Data freshness (2026-07-20): a row computed off a cache-reused frame is
     # days old — its "armed" trigger and prices describe a market that has

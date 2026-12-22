@@ -2082,7 +2082,7 @@
   // PARITY: the HC_CELLS literal is parsed out of this file by
   // tests/test_conviction.py and must equal scanner/conviction.py HC_CELLS.
   function convictionCells(d) {
-    const HC_CELLS = { "1W": ["reclaim", "break"], "3D": ["reclaim"], "1D": ["break"] };
+    const HC_CELLS = { "1W": ["reclaim", "break"], "1D": ["break"] };
     if (!d || (d.grade !== "A+" && d.grade !== "A")) return [];
     const out = [];
     for (const tf of Object.keys(HC_CELLS)) {
@@ -2257,7 +2257,7 @@
         // PR-6 (owner, 2026-11-02): a plain tag, no longer a gold badge -- see
         // app.js hiconvBadge for the read that demoted it.
         hc.textContent = `BOT CELL${cells.length > 1 ? ` ×${cells.length}` : ""}`;
-        hc.title = `Bot cell: ${cells.join(" + ")} — armed A/A+ in one of the bot's four entry cells`;
+        hc.title = `Bot cell: ${cells.join(" + ")} — armed A/A+ in one of the bot's three entry cells`;
       }
     }
     $("#ct-chips").innerHTML = (d.chips || [])

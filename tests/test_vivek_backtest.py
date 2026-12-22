@@ -159,9 +159,9 @@ def test_a_runner_still_open_at_the_end_says_so():
 
 
 def test_portfolio_sim_same_day_ties_go_in_the_bots_cell_walk():
-    """3D before 1D whatever order the list is in: the trade that happened to
+    """1W before 1D whatever order the list is in: the trade that happened to
     close first used to win the slot, which is known only afterwards."""
-    slow = _sim_trade("AAA", "2026-01-05", "2026-03-01", timeframe="3D", r=2.0)
+    slow = _sim_trade("AAA", "2026-01-05", "2026-03-01", timeframe="1W", r=2.0)
     fast = _sim_trade("AAA", "2026-01-05", "2026-01-20", timeframe="1D", entry_type="break", r=-1.0)
     for order in ([slow, fast], [fast, slow]):
         r = bt.portfolio_sim(order)

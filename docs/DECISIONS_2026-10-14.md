@@ -1529,7 +1529,36 @@ Shipped first, because none of it decides a bot trade:
   twice ("1.040–1.040") is text about resting orders, not a zone, and is
   unchanged.
 
-Still to come under this ruling: cycle hc4-3.
+**Cycle hc4-3, live from 22 Dec 2026.** hc4-2 ended the same day; its open
+rows keep their tag and run to their exits. For NEW entries and the guards:
+
+1. **No 3D reclaim.** PR-1's final read was -0.264R a trade over 42 rules
+   closes against a -0.15R line. The bot trades three cells: 1W reclaim, 1W
+   break, 1D break. The deck's Bot-cell tag and the Discord digest follow.
+   A row is graded on its 1W or 1D cell plan, so some rows that were graded
+   on a 3D reclaim now show the grade of their first armed plan.
+2. **No preferred lines, notes, warrants or listed investment companies.**
+   The book held HBANP, STRF twice, HM1 and NGI. Rows already taken stay.
+3. **Crypto universe:** CHFAU (a franc peg) and the seven tokenised loan
+   notes are out.
+4. **A candle that has not opened yet is not a bar** (Coinbase could answer
+   tomorrow's).
+5. **The loss guard reads the last accepted price** for a position whose
+   print was refused as a bad tick or split on that run. Before, a 10:1
+   split read as a large session loss and could halt new entries.
+6. **The kill switch keeps the book's mark** over a stock quote that is
+   older than it.
+7. **Half days** stay ordinary sessions.
+
+Not in, waiting for their replay numbers: a 7-day wait after a time stop,
+and skipping a market whose newest bar is not today's.
+
+hc4-2's lines PR-9..PR-15 stopped short of their counts and are not read
+early. hc4-3 has no pre-registered lines yet; proposing them is the next
+step, and they are frozen before any hc4-3 row closes.
+
+The replay's 3D-reclaim variants are read the other way round from here
+(`V6_with_3d_reclaim`, `V8_3d_reclaim_off_asx_only`): they put the cell back.
 
 ---
 

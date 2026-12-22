@@ -941,7 +941,7 @@
   // tests/test_conviction.py and must equal scanner/conviction.py HC_CELLS —
   // the digest, roster baseline, backtest cohort and chart chip all read it.
   function convictionCells(r) {
-    const HC_CELLS = { "1W": ["reclaim", "break"], "3D": ["reclaim"], "1D": ["break"] };
+    const HC_CELLS = { "1W": ["reclaim", "break"], "1D": ["break"] };
     if (!r || !r.plans || (r.grade !== "A+" && r.grade !== "A")) return [];
     const out = [];
     for (const tf of Object.keys(HC_CELLS)) {
@@ -972,7 +972,7 @@
     // phone row keeps its two whole chips. A held name says nothing here.
     const nt = notTaken(r);
     return `<span class="rbadge hiconv${nt ? " hiconv-nt" : ""}" title="Bot cell: ${esc(cells.join(" + "))} — ` +
-      `armed A/A+ in one of the bot's four entry cells (1W reclaim/break, 3D reclaim, 1D break)` +
+      `armed A/A+ in one of the bot's three entry cells (1W reclaim/break, 1D break)` +
       `${live.length ? esc(". Live, the bot's rules closes: " + live.join("; ")) : ""}` +
       `${nt ? esc(`. Not taken at the last ${String(state.market || "").toUpperCase()} run (${nt.at}): ${nt.long}.`) : ""}">` +
       `Bot cell${cells.length > 1 ? ` ×${cells.length}` : ""}${nt ? ` · ${esc(nt.short)}` : ""}</span>`;
@@ -1004,6 +1004,7 @@
     stale_data: ["old data", "its prices were too old to trade on"],
     bad_level_order: ["bad levels", "its entry, stop and targets are out of order"],
     fund_reit: ["fund", "the bot skips funds and REITs"],
+    listed_product: ["product", "the bot skips preferred shares, notes, warrants and listed investment companies"],
     shorts_disabled: ["long only", "the bot takes longs only"],
   };
   function notTaken(r) {
@@ -2644,7 +2645,7 @@
       `<span class="vkf-legend" title="Chip colour = backtest edge (avg R)">🟢 best · 🟠 ok · 🔴 weak</span>` +
       `<span class="vkf-sep"></span>` +
       `<button class="vkf-chip vkf-highconv${state.vkHighConv ? " is-active" : ""}" data-high="1" ` +
-        `title="Rows the bot could take: armed A/A+ in one of its four entry cells (1W reclaim/break, 3D reclaim, 1D break). Plain since PR-6 (2026-11-02)">Bot cells <b>${nHigh}</b></button>` +
+        `title="Rows the bot could take: armed A/A+ in one of its three entry cells (1W reclaim/break, 1D break; the 3D reclaim went on 2026-12-22). Plain since PR-6 (2026-11-02)">Bot cells <b>${nHigh}</b></button>` +
       `<button class="vkf-chip vkf-recent${state.vkRecent ? " is-active" : ""}" data-recent="1" ` +
         `title="Triggered recently — setups whose trigger fired on or near the latest scanned bar">⚡ Triggered <b>${nRecent}</b></button>` +
       `<span class="vkf-sep"></span>` +

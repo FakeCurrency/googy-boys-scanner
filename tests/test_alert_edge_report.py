@@ -200,12 +200,17 @@ def test_a_name_counts_once_under_each_high_conviction_rule_it_was_filed_under(c
     assert "n=   1" in head and "-4.00%" in head, "one name is still one row in the pooled line"
 
 
-def test_the_legacy_four_cell_label_is_what_the_roster_stamps_today():
+def test_the_legacy_four_cell_label_is_frozen_and_the_roster_stamps_the_live_rule():
+    """hc4-3 (2026-12-22) dropped the 3D reclaim. Rows filed before a row
+    carried its own rule keep the frozen four-cell label; new rows stamp the
+    rule that judged them, so the report prints the two apart."""
     spec2 = importlib.util.spec_from_file_location("edge_rosters", ROOT / "scripts" / "edge_rosters.py")
     er = importlib.util.module_from_spec(spec2)
     spec2.loader.exec_module(er)
-    assert er.hc_rule() == aer.HC_RULE_FOUR_CELL, \
-        "HC_CELLS moved: keep HC_RULE_FOUR_CELL as the 2026-09-21..10-14 rule, do not edit it"
+    assert aer.HC_RULE_FOUR_CELL == "cells=1W:reclaim/break;3D:reclaim;1D:break grades=A+/A"
+    assert er.hc_rule() == "cells=1W:reclaim/break;1D:break grades=A+/A"
+    assert aer.hc_rule_of({"hc_rule": er.hc_rule(), "base_day": "2026-12-23"}) == er.hc_rule()
+    assert aer.hc_rule_of({"base_day": "2026-10-01"}) == aer.HC_RULE_FOUR_CELL
 
 
 def test_the_roster_reader_sees_shards_and_the_unmigrated_file_alike(tmp_path):

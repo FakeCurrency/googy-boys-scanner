@@ -35,8 +35,8 @@ The predicates, as the code reads today (`tests/test_bot_vs_cells.py` fails if t
 direction        = long only
 grades           = A+, A
 grade_source     = grade_raw
-cells            = 1W reclaim, 1W break, 3D reclaim, 1D break
-cell_walk        = 1W > 3D > 1D
+cells            = 1W reclaim, 1W break, 1D break
+cell_walk        = 1W > 1D
 level_tf         = weekly, 3d
 level_tf_missing = dropped
 max_stop_pct     = 25

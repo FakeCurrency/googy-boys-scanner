@@ -136,26 +136,29 @@ def _variant(name: str) -> vp.ParityRules:
 
 def test_the_grid_carries_the_owners_decision_variants():
     names = [r.name for r in vp.variant_grid()]
-    for want in ("V1_hold_off", "V5_aplus_only", "V6_no_3d_reclaim", "V7_no_asx",
-                 "V8_asx_3d_reclaim_off"):
+    for want in ("V1_hold_off", "V5_aplus_only", "V6_with_3d_reclaim", "V7_no_asx",
+                 "V8_3d_reclaim_off_asx_only"):
         assert want in names
-    assert "3D" not in _variant("V6_no_3d_reclaim").cells_for("nasdaq")
-    v8 = _variant("V8_asx_3d_reclaim_off")
-    assert "3D" not in v8.cells_for("asx") and "3D" in v8.cells_for("nasdaq")
+    # hc4-3: the live rules have no 3D reclaim, so the variants put it back
+    assert "3D" not in vp.baseline_rules().cells_for("nasdaq")
+    v6 = _variant("V6_with_3d_reclaim").cells_for("nasdaq")
+    assert list(v6) == ["1W", "3D", "1D"] and v6["3D"] == ("reclaim",)
+    v8 = _variant("V8_3d_reclaim_off_asx_only")
+    assert "3D" not in v8.cells_for("asx") and "3D" in v8.cells_for("nasdaq") and "3D" in v8.cells_for("crypto")
 
 
 def test_the_variants_walk_the_cells_like_the_bot():
-    """Dropping the 3D reclaim cell does not drop the row: the walk falls
+    """Without the 3D reclaim cell the row is not dropped: the walk falls
     through to its armed 1D break, as vivek_bot._pick_plan would."""
     both = {"3D": "reclaim", "1D": "break"}
     asx = _series("X", market="asx", signals=[(0, both, "A+", "3d")])
     nas = _series("Y", market="nasdaq", signals=[(0, both, "A", "3d")])
     tf = lambda rules: {t["symbol"]: t["timeframe"] for t in vp.run_book([asx, nas], rules)["taken"]}  # noqa: E731
-    assert tf(vp.baseline_rules()) == {"X": "3D", "Y": "3D"}
-    assert tf(_variant("V6_no_3d_reclaim")) == {"X": "1D", "Y": "1D"}
-    assert tf(_variant("V8_asx_3d_reclaim_off")) == {"X": "1D", "Y": "3D"}
-    assert tf(_variant("V7_no_asx")) == {"Y": "3D"}
-    assert tf(_variant("V5_aplus_only")) == {"X": "3D"}
+    assert tf(vp.baseline_rules()) == {"X": "1D", "Y": "1D"}
+    assert tf(_variant("V6_with_3d_reclaim")) == {"X": "3D", "Y": "3D"}
+    assert tf(_variant("V8_3d_reclaim_off_asx_only")) == {"X": "1D", "Y": "3D"}
+    assert tf(_variant("V7_no_asx")) == {"Y": "1D"}
+    assert tf(_variant("V5_aplus_only")) == {"X": "1D"}
 
 
 def test_a_market_the_variant_drops_is_reported_not_gated():
@@ -243,11 +246,30 @@ def test_the_full_pack_builds_serialises_and_summarises(monkeypatch, tmp_path):
     assert base["portfolio"]["params"]["level_tf_allow"] == list(config.VIVEK_BOT_LEVEL_TF_ALLOW)
     sl = base["portfolio_slices"]
     assert {"by_cell", "by_grade", "by_market_cell", "by_cell_quarter"} <= set(sl)
-    assert "3D reclaim" in sl["by_cell"] and "expectancy_r_house" in sl["by_cell"]["3D reclaim"]
+    assert "1W reclaim" in sl["by_cell"] and "expectancy_r_house" in sl["by_cell"]["1W reclaim"]
+    assert "3D reclaim" not in sl["by_cell"], "hc4-3: the live rules open no 3D reclaim"
     assert rep["variants"]["V7_no_asx"]["slices"]["by_market"].get("asx") is None
     assert rep["params"]["stop_fill"].startswith("worst print")
     output.write_json(tmp_path / "r.json", rep)                    # no NaN / inf anywhere
     md = vp.summary_markdown(rep)
     for want in ("### Overall (book)", "### By market (book)", "### By cell (book)",
-                 "### By grade (book)", "V8_asx_3d_reclaim_off", "V1_hold_off"):
+                 "### By grade (book)", "V8_3d_reclaim_off_asx_only", "V1_hold_off"):
         assert want in md
+
+
+def test_v12_waits_after_a_time_stop_too_and_the_live_rules_do_not():
+    """Owner, 22 Dec 2026 ("Replay first"): the 7-day re-entry wait applied to
+    a time stop as well. A replay variant only; the live bot waits after a
+    stop alone."""
+    v12 = _variant("V12_wait_after_time_stop")
+    assert v12.cooldown_reasons == ("stop", "time") and vp.baseline_rules().cooldown_reasons == ("stop",)
+    hold = int(config.VIVEK_BOT_MAX_HOLD_DAYS)
+    sig = [(k, W1R, "A+", "weekly") for k in range(0, hold + 30)]
+    a = _series("A", n=hold + 80, signals=sig)
+    base = vp.run_book([a], max_total=math.inf, max_sector=0)["taken"]
+    wait = vp.run_book([a], v12, max_total=math.inf, max_sector=0)["taken"]
+    assert base[0]["exit_reason"] == "time" == wait[0]["exit_reason"]
+    gap = lambda book: (dt.date.fromisoformat(book[1]["entry_date"])            # noqa: E731
+                        - dt.date.fromisoformat(book[0]["exit_date"])).days
+    assert gap(base) <= 1, "live: a time-stopped name is re-bought on its next signal"
+    assert gap(wait) >= vp.cooldown_days()

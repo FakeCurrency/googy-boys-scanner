@@ -175,11 +175,17 @@ def test_FENCE_nothing_in_broker_reads_the_flag_or_its_patterns():
     mid-w3-1, without a sign-off. This test names the file so the diff review
     starts in the right place.
     """
+    # hc4-3 (owner, 2026-12-22, "Do it all"): the bot now refuses the listing
+    # classes itself, off config.PRODUCT_NAME_PATTERNS, in vivek_bot.py only.
+    # It still never reads the DISPLAY field, and no other broker file may
+    # read either.
     offenders = []
     for f in sorted(BROKER.rglob("*.py")):
         src = f.read_text(encoding="utf-8")
-        if "is_product" in src or "PRODUCT_NAME_PATTERNS" in src:
+        if "is_product" in src or ("PRODUCT_NAME_PATTERNS" in src and f.name != "vivek_bot.py"):
             offenders.append(str(f.relative_to(ROOT)))
+    bot = (BROKER / "vivek_bot.py").read_text(encoding="utf-8")
+    assert "VIVEK_BOT_EXCLUDE_PRODUCTS and _is_listed_product(row)" in bot
     assert offenders == [], (
         f"the display flag leaked into the decision path: {offenders} — "
         "if this is intentional it is a TRADE change and needs the owner, "

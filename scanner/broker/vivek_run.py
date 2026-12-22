@@ -1696,6 +1696,13 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
     # which both read this one function. `stale_marks` names them for the log.
     max_mark_h = float(config.VIVEK_BOT_MAX_MARK_AGE_H or 0)
     stale_marks: dict[str, float] = {}
+    refused_marks: dict[str, float | None] = {}      # symbol -> its last ACCEPTED mark
+
+    def guard_price_of(sym):
+        """The loss guard's price: the last accepted mark for a position whose
+        print mark-sanity refused this run (None = valued at its stop, the
+        guard's own fail-closed rule), else the run's price."""
+        return refused_marks[sym] if sym in refused_marks else price_of(sym)
 
     def price_of(sym):
         t = yf_map.get(sym)
@@ -1817,6 +1824,10 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         if price is not None:
             price = _mark_sanity(pos, price, market, session_open=is_open,
                                  frame=frames.get(yf_map.get(pos["symbol"])), day=day)
+            if price is None:
+                # hc4-3 (owner, 2026-12-22): the loss guard below must not
+                # value the position at the print this run just refused.
+                refused_marks[pos["symbol"]] = _book_mark(pos)
         if price is not None:
             # An ACCEPTED mark is a price the book used -- it becomes last_mark,
             # unreal_r and tomorrow's guard reference -- so it belongs in
@@ -1864,7 +1875,7 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
     # The previous run's ping memory has to be read BEFORE the new guard dict
     # replaces it on the next line, or every scan re-announces the same breach.
     _prev_notified = ((book.get("guard") or {}).get(market) or {}).get("notified") or ""
-    guard = vivek_guard.check(book, market, day, equity, price_of)
+    guard = vivek_guard.check(book, market, day, equity, guard_price_of)
     guard["notified"] = _prev_notified          # carried forward, stamped below
     book.setdefault("guard", {})[market] = guard
     if guard["breached"]:

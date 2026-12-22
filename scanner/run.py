@@ -177,6 +177,7 @@ def bot_rules_payload() -> dict:
         "leverage": dict(config.VIVEK_BOT_LEVERAGE),
         "max_daily_loss_pct": config.VIVEK_BOT_MAX_DAILY_LOSS_PCT,
         "exclude_funds": config.VIVEK_BOT_EXCLUDE_FUNDS,
+        "exclude_products": config.VIVEK_BOT_EXCLUDE_PRODUCTS,
         # Tradeability gates (2026-07: quality-of-fill filters, not strategy)
         "min_price": dict(config.VIVEK_BOT_MIN_PRICE),
         "max_stop_pct": config.VIVEK_BOT_MAX_STOP_PCT,

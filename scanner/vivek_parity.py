@@ -116,6 +116,9 @@ class ParityRules:
     cells: Cells | None = None                  # None = config.VIVEK_BOT_ENTRY_CELLS
     market_cells: tuple[tuple[str, Cells], ...] | None = None  # per-market cell override
     drop_markets: tuple[str, ...] = ()          # markets the variant does not trade
+    # exit reasons that start the re-entry wait (live: a stop only). V12 adds
+    # "time": the owner's untested idea of 22 Dec, replayed before it is used.
+    cooldown_reasons: tuple[str, ...] = ("stop",)
     long_only: bool = True
     apply_adv_gate: bool = True
     apply_tradeability: bool = True
@@ -175,8 +178,9 @@ def variant_grid() -> list[ParityRules]:
 
     V1/V2 are exit rules (the time stop's own effect is V1 against the
     baseline); V3..V10 are entry rules. V5..V8 are the owner's 2026-10 decision
-    questions: A+ only vs A/A+, drop the 3D reclaim cell, drop ASX, and ASX
-    without its 3D reclaim cell. V9..V11 are the next cycle's: no 1W break, the
+    questions: A+ only vs A/A+, the 3D reclaim cell (dropped from the live
+    rules by hc4-3, so the variants put it BACK), drop ASX, and the 3D reclaim
+    off the ASX only. V9..V11 are the next cycle's: no 1W break, the
     1D break on crypto only, and a cut at -0.5R adverse (an exit rule)."""
     out: list[ParityRules] = []
     for d in getattr(config, "VIVEK_PARITY_V1_HOLD_DAYS", (42, 56, 0)):
@@ -192,10 +196,15 @@ def variant_grid() -> list[ParityRules]:
     out.append(ParityRules(name="V4_break_only", entry_types=("break",)))
     out.append(ParityRules(name="V4_reclaim_break", entry_types=("reclaim", "break")))
     out.append(ParityRules(name="V5_aplus_only", grades=("A+",)))
-    no_3dr = _without_cell(_bot_cells(), "3D", "reclaim")
-    out.append(ParityRules(name="V6_no_3d_reclaim", cells=no_3dr))
+    # hc4-3 (2026-12-22) dropped the 3D reclaim from the LIVE rules, so V6 and
+    # V8 are read the other way round: the cell put back (hc4-2's table, walked
+    # 1W > 3D > 1D), everywhere and off the ASX only. They show what the drop
+    # costs or saves; the old "no 3D reclaim" names would now equal the baseline.
+    with_3dr = _with_3d_reclaim(_bot_cells())
+    out.append(ParityRules(name="V6_with_3d_reclaim", cells=with_3dr))
     out.append(ParityRules(name="V7_no_asx", drop_markets=("asx",)))
-    out.append(ParityRules(name="V8_asx_3d_reclaim_off", market_cells=(("asx", no_3dr),)))
+    out.append(ParityRules(name="V8_3d_reclaim_off_asx_only",
+                           market_cells=(("nasdaq", with_3dr), ("crypto", with_3dr))))
     # The owner's "20 more" (2 Nov), next-cycle candidates #10, #11 and #5:
     # the one cell that loses across markets in the 10-year backtest, the 1D
     # break on stocks (negative there, positive on crypto), and an adverse cut.
@@ -205,10 +214,21 @@ def variant_grid() -> list[ParityRules]:
                            market_cells=(("asx", no_1db), ("nasdaq", no_1db))))
     for cut in getattr(config, "VIVEK_PARITY_MAE_CUTS", (0.5,)):
         out.append(ParityRules(name=f"V11_cut_mae{float(cut):g}", mae_cut_r=float(cut)))
+    # 22 Dec 2026, "Replay first": the re-entry wait after a TIME stop as well
+    # (live: 10 of 113 time stops were re-bought inside 7 days). Not a live rule.
+    out.append(ParityRules(name="V12_wait_after_time_stop", cooldown_reasons=("stop", "time")))
     return out
 
 
 # ── entry detection + management ──────────────────────────────────────────────
+
+def _with_3d_reclaim(cells: dict) -> Cells:
+    """`cells` with the 3D reclaim cell back in hc4-2's walk order (1W, 3D, 1D)."""
+    out = {tf: tuple(v) for tf, v in cells.items()}
+    out["3D"] = tuple(dict.fromkeys((*out.get("3D", ()), "reclaim")))
+    order = ("1W", "3D", "1D")
+    return tuple((tf, out[tf]) for tf in sorted(out, key=lambda t: order.index(t) if t in order else len(order)))
+
 
 def _bot_cells() -> dict:
     cells = getattr(config, "VIVEK_BOT_ENTRY_CELLS", None)
@@ -651,7 +671,7 @@ def run_book(series: list[SymbolSeries], rules: ParityRules | None = None, *,
                 held_companies[(mkk, co)] -= 1
             if sk:
                 sector_count[(mkk, sk)] -= 1
-            if cool and reason == "stop":
+            if cool and reason in rules.cooldown_reasons:
                 cool_until[key] = max(cool_until.get(key, -1), ex_day + cool)
         key = f"{mk}:{sym}"
         if key in held:

@@ -1502,6 +1502,8 @@ const HC_BOOK = {
   ],
 };
 const CELLS4 = [["1W", "reclaim"], ["1W", "break"], ["3D", "reclaim"], ["1D", "break"]];
+// The page's own offline fallback (hc4-3's three cells), captured before any test moves it.
+const CELLS_FALLBACK = JSON.parse(JSON.stringify(hcctx.cells()));
 
 test("each cell counts its own opens, closes, rules R and hand closes", () => {
   const c = hcctx.cycleCells(HC_BOOK, "hc4-1", CELLS4);
@@ -1529,8 +1531,9 @@ test("a stamped row outside every cell lands in 'other', never vanishes", () => 
 
 test("the board renders per cell with avg R, and is INERT", () => {
   // The fixture is an hc4-1 book; the offline fallback names the live cycle
-  // (hc4-2 since 2026-11-02), so the board is pointed at hc4-1 explicitly.
-  hcctx.setLive("hc4-1");
+  // (hc4-3 since 2026-12-22), so the board is pointed at hc4-1 and its four
+  // cells explicitly.
+  hcctx.setLive("hc4-1", CELLS4);
   const h = hcctx.cycleLine(HC_BOOK);
   assert.ok(/hc4-1 · current cycle · <b>3<\/b> open · <b>4<\/b> closed · <b>3<\/b> by the rules · <b>1<\/b> by hand/.test(h), h);
   assert.ok(/3-Day reclaim<\/td><td class="num">1<\/td><td class="num">3<\/td>/.test(h), h);
@@ -1565,7 +1568,8 @@ test("the fallback cells equal config's VIVEK_BOT_ENTRY_CELLS (order included)",
   const pairs = [];
   for (const mm of m[1].matchAll(/"(\w+)"\s*:\s*\(([^)]*)\)/g))
     for (const et of mm[2].matchAll(/"(\w+)"/g)) pairs.push([mm[1], et[1]]);
-  assert.deepEqual(JSON.parse(JSON.stringify(hcctx.cells())), pairs);
+  assert.deepEqual(CELLS_FALLBACK, pairs);
+  assert.equal(CELLS_FALLBACK.length, 3, "hc4-3 trades three cells");
 });
 
 

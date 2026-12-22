@@ -30,7 +30,11 @@ added 2026-12-22: the shut-day rule under P1.
 
 ## 2. Priorities (ordered)
 
-### P1 — Let hc4-2 run untouched to its own checkpoints
+### P1 — Let the live cycle run untouched to its own checkpoints
+
+**22 Dec 2026: hc4-3 is live** (owner: "Do it all", "New cycle now"). hc4-2
+ended that day; the record is `docs/DECISIONS_2026-10-14.md`, "second ruling".
+The paragraphs below describe hc4-2 as it ran.
 The discipline has not changed since the first read: **rules frozen for the
 whole cycle**, read only at pre-registered checkpoints. w3-1 answered its
 question with a KILL; hc4-1 tripped three of its lines, and the owner's

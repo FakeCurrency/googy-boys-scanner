@@ -204,7 +204,8 @@ def test_the_bar_end_offsets_match_the_real_resamplers(tf, resample):
             for lab, c in out["Close"].items()}
     assert offs == {vr._BAR_END_OFFSET_DAYS[tf]}
     assert vr._BAR_END_OFFSET_DAYS["1D"] == 0
-    assert set(vr._BAR_END_OFFSET_DAYS) == set(config.VIVEK_BOT_ENTRY_CELLS)
+    # every cell the bot walks has an offset; 3D stays for rows opened before hc4-3
+    assert set(vr._BAR_END_OFFSET_DAYS) >= set(config.VIVEK_BOT_ENTRY_CELLS)
 
 
 # ── H: the horizon stamp ─────────────────────────────────────────────────────
