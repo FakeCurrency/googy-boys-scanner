@@ -31,11 +31,18 @@ def passing_variants(variant_results: dict) -> list[str]:
             if (vr.get("verdict") or {}).get("pass")]
 
 
+# A run that drew every name is checked on the two halves of its list instead
+# (scanner/replay_halves.py): how many of them the pass held in.
+HALVES_LABEL = {2: "PASS (both halves)", 1: "PASS (one half only)", 0: "PASS (neither half)"}
+
+
 def verdict_label(verdict: dict | None) -> str:
     """The one wording the markdown and the JSON share."""
     v = verdict or {}
     if not v.get("pass"):
         return "fail"
+    if v.get("halves_passed") is not None:
+        return HALVES_LABEL[v["halves_passed"]]
     rep = v.get("replicated")
     if rep is None:
         return "PASS"
