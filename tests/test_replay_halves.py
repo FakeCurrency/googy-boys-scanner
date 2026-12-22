@@ -170,7 +170,8 @@ def test_the_report_leads_with_the_live_rules_on_the_whole_list_and_each_half(mo
         assert f"| half {h} | {b[h]['names']} | {b[h]['taken']} | {want[0]} ({want[1]}) | " in md
         assert f"| half {h}, asx | " in md and f"| half {h}, nasdaq | " in md
     assert "- make money (average R above zero)? Whole list: no. Halves: neither half." in md
-    assert "- beat random days by more than luck (a better average, and P at or under 0.10)? " in md
+    assert "- beat random days by more than luck (a better average, and both Ps at or under 0.10)? " in md
+    assert " | P | P by month |" in md and "read the larger" in md
     assert "| V1_hold_42d | PASS (both halves) | " in md
     # not asked for: the report, and its text, are what they always were
     plain = vp.run_parity(["asx", "nasdaq"], None, "5y", loaded=loaded)
@@ -182,18 +183,22 @@ def test_the_report_leads_with_the_live_rules_on_the_whole_list_and_each_half(mo
 # -- the plain words ----------------------------------------------------------
 
 def _words(whole: tuple, a: tuple, b: tuple, markets=("asx", "nasdaq"), variants=None) -> str:
-    """The printed section for (average R, random days' R, P) on the whole list
-    and on each half."""
+    """The printed section for (average R, random days' R, P, P by month) on the
+    whole list and on each half; a row of three uses its P for both."""
+    whole, a, b = (v if len(v) == 4 else (*v, v[2]) for v in (whole, a, b))
+
     def row(v):
         return {"names": 10, "taken": 5, "expectancy_r": v[0], "expectancy_r_house": v[0],
                 "r_per_slot_month": v[0], "r_per_slot_month_house": v[0],
-                "random_mean_r": v[1], "random_mean_r_house": v[1], "p_value": v[2], "by_market": {}}
+                "random_mean_r": v[1], "random_mean_r_house": v[1], "p_value": v[2],
+                "p_by_month": v[3], "by_market": {}}
     return "\n".join(rh.halves_lines({
         "coverage": {mk: {} for mk in markets},
         "baseline": {"portfolio": {"taken": 10, "r_per_slot_month": 0.0, "r_per_slot_month_house": 0.0,
                                    "portfolio": {"expectancy_r": whole[0], "expectancy_r_house": whole[0]}}},
         "versus": {"random_timing": {"draws_per_trade": 20, "overall": {
-            "p_value": whole[2], "random": {"mean_r": whole[1], "mean_r_house": whole[1]}}}},
+            "p_value": whole[2], "p_by_month": whole[3],
+            "random": {"mean_r": whole[1], "mean_r_house": whole[1]}}}},
         "halves": {"ran": True, "whole_caps": CAPS, "caps": rh.half_caps(CAPS), "variants": variants or {},
                    "baseline": {"A": row(a), "B": row(b)}}}))
 
@@ -212,6 +217,18 @@ def test_a_better_average_alone_is_not_called_better_than_random():
     assert "0.10)? Whole list: yes. Halves: half A only." in got
     got = _words((None, None, None), (None, None, None), (0.3, None, None))      # a half with no trade
     assert "zero)? Whole list: no. Halves: half B only." in got and "0.10)? Whole list: no. Halves: neither half." in got
+
+
+def test_trades_that_only_won_together_are_not_called_better_than_random():
+    """22 Dec 2026, the first run over every name: no random book did as well as
+    the live rules (P 0.00), but with whole months moved together the gain was gone
+    1 time in 5 (0.21). The words follow the larger figure, whichever it is."""
+    got = _words((0.032, 0.006, 0.0, 0.21), (0.06, 0.01, 0.0, 0.10), (0.04, 0.0, 0.15, 0.0))
+    assert "0.10)? Whole list: no. Halves: half A only." in got
+    assert "| +0.006 (+0.006) | 0.00 | 0.21 |" in got
+    # a run that cannot resample months (one month of trades) has not shown it either
+    got = _words((0.3, 0.0, 0.0, None), (0.3, 0.0, 0.0, None), (0.3, 0.0, 0.0, 0.0))
+    assert "0.10)? Whole list: no. Halves: half B only." in got and "| 0.00 | - |" in got
 
 
 def test_a_half_that_took_no_trade_prints_no_average():

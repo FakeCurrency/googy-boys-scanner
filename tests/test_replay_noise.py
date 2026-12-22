@@ -63,6 +63,30 @@ def test_the_real_entry_beats_random_timing_on_the_only_up_day_series():
     assert res == rs.random_timing([s], book["taken"], draws=20, window=182, seed=5)  # seeded
 
 
+def test_p_by_month_keeps_the_trades_of_one_month_together():
+    """The same trades and the same average gain over random days, twice: spread
+    over 40 months it is an edge; bunched in 2 months of 40 it is two lucky
+    months. The share of random books as good cannot tell the two apart."""
+    def versus(months):
+        edge = np.array([1.0] * 40 + [-0.02] * 760)              # +0.031R a trade over 800 trades
+        draws = np.random.default_rng(3).normal(0.0, 0.05, size=(800, 20))
+        return rs._versus((edge + draws.mean(axis=1)).tolist(), edge.tolist(), draws, draws, months, 11)
+    names = [f"20{20 + k // 12}-{k % 12 + 1:02d}" for k in range(40)]
+    spread = versus(names + [names[i % 40] for i in range(760)])
+    bunched = versus([names[i % 2] for i in range(40)] + [names[i % 40] for i in range(760)])
+    assert spread["p_value"] == bunched["p_value"] == 0.0 and spread["delta_r"] == bunched["delta_r"]
+    assert spread["p_by_month"] == 0.0
+    assert 0.05 < bunched["p_by_month"] < 0.35
+    # by hand: 2 lucky months of 40; a resample with neither of them (about 1 in 8) reads -0.02R
+    assert abs(bunched["p_by_month"] - (1 - 2 / 40) ** 40) < 0.04
+
+
+def test_p_by_month_needs_two_months_and_no_trade_has_none():
+    one = rs._versus([0.5, 0.4], [0.5, 0.4], np.zeros((2, 4)), np.zeros((2, 4)), ["2024-01"] * 2, 1)
+    assert one["p_value"] == 0.0 and one["p_by_month"] is None
+    assert rs._versus([], [], np.zeros((0, 4)), np.zeros((0, 4)), [], 1)["p_by_month"] is None
+
+
 def test_the_draws_stay_in_the_window_skip_the_real_bar_and_need_a_next_open():
     s = _series("X", n=120)
     s.o[8] = float("nan")                                   # signal bar 7 has no fill open

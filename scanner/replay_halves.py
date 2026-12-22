@@ -9,8 +9,8 @@ market and ticker, which no other name and no later listing can change. Each
 half is its own book at half the caps, so it is as crowded as the whole one,
 and two things are read on it:
 
-  * the live rules by themselves -- average R, R per slot-month and P against
-    random entry days -- because "are the rules any good" is the first
+  * the live rules by themselves -- average R, R per slot-month and the two Ps
+    against random entry days -- because "are the rules any good" is the first
     question, and an answer that holds in one half only is not an answer;
   * every variant that passed the grid on the whole list, scored by the same
     gate (``vivek_parity.variant_passes``) against that half's own baseline.
@@ -91,7 +91,7 @@ def _row(taken: list[dict], random_block: dict | None) -> dict:
             "r_per_slot_month": vp._slot_month_stats(taken)[1],
             "r_per_slot_month_house": vp._slot_month_stats(taken, "realized_r_house")[1],
             "random_mean_r": rnd.get("mean_r"), "random_mean_r_house": rnd.get("mean_r_house"),
-            "p_value": real_vs.get("p_value")}
+            "p_value": real_vs.get("p_value"), "p_by_month": real_vs.get("p_by_month")}
 
 
 def _baseline_half(series: list, taken: list[dict], rules) -> dict:
@@ -153,10 +153,13 @@ def check_halves(series: list, coverage: dict, caps: dict, variant_results: dict
 # ── printing (the report's own numbers; nothing here computes one) ─────────────
 
 def _beat_luck(r: dict) -> bool:
-    """A better average than the random days AND few random books as good
-    (``VIVEK_PARITY_HALVES_MAX_P``): a better average alone is a coin toss."""
-    real, rnd, p = r.get("expectancy_r"), r.get("random_mean_r"), r.get("p_value")
-    return None not in (real, rnd, p) and real > rnd and p <= float(config.VIVEK_PARITY_HALVES_MAX_P)
+    """A better average than the random days AND both Ps at or under
+    ``VIVEK_PARITY_HALVES_MAX_P``: a better average alone is a coin toss, and
+    few random books as good is not enough while the real trades of one month
+    win and lose together (``replay_noise._p_by_month``)."""
+    real, rnd, p, by_month = (r.get(k) for k in ("expectancy_r", "random_mean_r", "p_value", "p_by_month"))
+    return (None not in (real, rnd, p, by_month) and real > rnd
+            and max(p, by_month) <= float(config.VIVEK_PARITY_HALVES_MAX_P))
 
 
 def _made_money(r: dict) -> bool:
@@ -184,15 +187,17 @@ def halves_lines(report: dict) -> list[str]:
             f"{caps['max_sector']} per sector per market, half the whole list's "
             f"{whole['max_total']} / {whole['max_sector']}. Random days = the same names bought on "
             f"random days with the same exits. P = the share of the {timing.get('draws_per_trade')} "
-            "random books that did as well or better, so small is good.", "",
-            "| list | names replayed | trades | average R (house) | R/slot-month (house) | "
-            "random days average R (house) | P |", "|---|---|---|---|---|---|---|"]
+            "random books that did as well or better, so small is good. P by month asks the same with "
+            "each entry month's trades kept together, which is how they win and lose: read the larger.",
+            "", "| list | names replayed | trades | average R (house) | R/slot-month (house) | "
+            "random days average R (house) | P | P by month |", "|---|---|---|---|---|---|---|---|"]
 
     def line(label: str, r: dict) -> str:
         return (f"| {label} | {r.get('names')} | {r.get('taken')} | {fmt(r.get('expectancy_r'))} "
                 f"({fmt(r.get('expectancy_r_house'))}) | {fmt(r.get('r_per_slot_month'))} "
                 f"({fmt(r.get('r_per_slot_month_house'))}) | {fmt(r.get('random_mean_r'))} "
-                f"({fmt(r.get('random_mean_r_house'))}) | {p2(r.get('p_value'))} |")
+                f"({fmt(r.get('random_mean_r_house'))}) | {p2(r.get('p_value'))} | "
+                f"{p2(r.get('p_by_month'))} |")
 
     rt = timing.get("overall") or {}
     pm, rnd = port.get("portfolio") or {}, rt.get("random") or {}
@@ -202,7 +207,7 @@ def halves_lines(report: dict) -> list[str]:
         "r_per_slot_month": port.get("r_per_slot_month"),
         "r_per_slot_month_house": port.get("r_per_slot_month_house"),
         "random_mean_r": rnd.get("mean_r"), "random_mean_r_house": rnd.get("mean_r_house"),
-        "p_value": rt.get("p_value")}
+        "p_value": rt.get("p_value"), "p_by_month": rt.get("p_by_month")}
     out.append(line("whole list", every))
     for h in HALVES:
         out.append(line(f"half {h}", base[h]))
@@ -212,7 +217,7 @@ def halves_lines(report: dict) -> list[str]:
     out += ["", "In plain words, did the live rules:", "",
             f"- make money (average R above zero)? Whole list: {yes[_made_money(every)]}. Halves: "
             f"{_held(base, _made_money)}.",
-            f"- beat random days by more than luck (a better average, and P at or under "
+            f"- beat random days by more than luck (a better average, and both Ps at or under "
             f"{float(config.VIVEK_PARITY_HALVES_MAX_P):.2f})? Whole list: {yes[_beat_luck(every)]}. "
             f"Halves: {_held(base, _beat_luck)}.", ""]
     if not block.get("variants"):

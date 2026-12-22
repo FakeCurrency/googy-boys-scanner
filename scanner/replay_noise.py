@@ -130,13 +130,38 @@ def _bar_of(s: vp.SymbolSeries, day: str | None) -> int | None:
     return k if k < len(s.days) and int(s.days[k]) == want else None
 
 
+def _p_by_month(edges: np.ndarray, months: list[str], seed: int) -> float | None:
+    """P for trades that come in bunches: the share of entry-month resamples
+    (whole months, ``VIVEK_PARITY_BOOTSTRAP_N`` of them) in which the real
+    trades did NOT beat their own random days. ``edges`` = each trade's R less
+    the average R of its draws. None under two months: nothing to resample.
+
+    Why ``p_value`` is not enough (22 Dec 2026, the first run over every name):
+    a random book spreads its days out one trade at a time, so its average is
+    steady to about 0.015R over 2,865 trades, while the real trades of one
+    month rise and fall together and their average is steady only to about
+    0.03R. None of the 20 random books did as well as the live rules (P 0.00);
+    with whole months moved together the gain was gone in 1 resample in 5 (0.21)."""
+    keys, idx = np.unique(np.asarray(months, dtype=str), return_inverse=True)
+    n = int(config.VIVEK_PARITY_BOOTSTRAP_N)
+    if len(keys) < 2 or n <= 0:
+        return None
+    total = np.bincount(idx, weights=np.asarray(edges, dtype=float), minlength=len(keys))
+    count = np.bincount(idx, minlength=len(keys))
+    pick = np.random.default_rng(seed).integers(0, len(keys), size=(n, len(keys)))
+    means = total[pick].sum(axis=1) / count[pick].sum(axis=1)
+    return round(float(np.mean(means <= 0)), 4)
+
+
 def _versus(real: list[float], real_house: list[float], draws_r: np.ndarray,
-            draws_house: np.ndarray) -> dict:
+            draws_house: np.ndarray, months: list[str], seed: int) -> dict:
     """real vs random on a (trades x draws) matrix: draw b's average over the
-    trades is one random book; P = the share of those averages >= the real
-    mean (resolution 1/draws)."""
+    trades is one random book; ``p_value`` = the share of those averages >= the
+    real mean (resolution 1/draws); ``p_by_month`` = the same question with each
+    entry month's trades kept together. Read the LARGER of the two."""
     if not real:
-        return {"n": 0, "real": None, "random": None, "delta_r": None, "p_value": None}
+        return {"n": 0, "real": None, "random": None, "delta_r": None, "p_value": None,
+                "p_by_month": None}
     real_mean = float(np.mean(real))
     draw_avgs = draws_r.mean(axis=0)
     return {
@@ -148,6 +173,7 @@ def _versus(real: list[float], real_house: list[float], draws_r: np.ndarray,
                    "draw_avg_p95": _pct(draw_avgs.tolist(), 95)},
         "delta_r": round(real_mean - float(draws_r.mean()), 4),
         "p_value": round(float(np.mean(draw_avgs >= real_mean)), 4),
+        "p_by_month": _p_by_month(np.asarray(real) - draws_r.mean(axis=1), months, seed),
     }
 
 
@@ -161,7 +187,7 @@ def random_timing(series: list[vp.SymbolSeries], taken: list[dict],
     re-anchored to that fill (``_reanchored_plan``) and run through the same
     exit model the trade used (``vivek_parity._run_trade`` under ``rules``).
     A draw is filed under its PARENT trade's market. Returns mean R real vs
-    random, the difference and the P value per market and overall, with the
+    random, the difference and the two P values per market and overall, with the
     bookkeeping (draws per trade, window, seed, trades skipped for want of a
     series or an eligible bar)."""
     rules = rules or vp.baseline_rules()
@@ -169,7 +195,7 @@ def random_timing(series: list[vp.SymbolSeries], taken: list[dict],
     window = int(config.VIVEK_PARITY_RANDOM_WINDOW_BARS if window is None else window)
     seed = _seed(seed)
     by_key = {(s.market, s.symbol): s for s in series}
-    rows: dict[str, list] = defaultdict(list)          # market -> [(real, house, [draw r], [draw house])]
+    rows: dict[str, list] = defaultdict(list)   # market -> [(real, house, [draw r], [draw house], month)]
     skipped = {"no_series": 0, "no_bar": 0, "no_draw": 0}
     for tr in taken:
         s = by_key.get((tr.get("market"), tr.get("symbol")))
@@ -195,14 +221,15 @@ def random_timing(series: list[vp.SymbolSeries], taken: list[dict],
                                      is not None else (tr.get("realized_r") or 0.0)),
                                [float(d.get("realized_r") or 0.0) for d in got],
                                [float(d.get("realized_r_house") if d.get("realized_r_house")
-                                      is not None else (d.get("realized_r") or 0.0)) for d in got]))
+                                      is not None else (d.get("realized_r") or 0.0)) for d in got],
+                               str(tr.get("entry_date") or tr.get("signal_date"))[:7]))
 
     def block(items: list) -> dict:
         if not items:
-            return _versus([], [], np.zeros((0, draws)), np.zeros((0, draws)))
+            return _versus([], [], np.zeros((0, draws)), np.zeros((0, draws)), [], seed)
         return _versus([i[0] for i in items], [i[1] for i in items],
                        np.array([i[2] for i in items], dtype=float),
-                       np.array([i[3] for i in items], dtype=float))
+                       np.array([i[3] for i in items], dtype=float), [i[4] for i in items], seed)
 
     every = [i for mk in sorted(rows) for i in rows[mk]]
     return {
@@ -369,16 +396,19 @@ def versus_markdown(report: dict) -> list[str]:
     lines = ["", "### Versus random timing (same names, same exits, random days)", "",
              f"{rt.get('draws_per_trade')} draws per taken trade within +/- {rt.get('window_bars')} "
              f"bars of the real signal; {rt.get('trades')} trades, {rt.get('draws_total')} draws; "
-             f"P = share of random books averaging >= the real mean R (seed {rt.get('seed')}).", "",
-             "| market | n | real mean R (house) | random mean R (house) | delta | P |",
-             "|---|---|---|---|---|---|"]
+             f"P = share of random books averaging >= the real mean R (seed {rt.get('seed')}). "
+             "P by month = the same question with each entry month's trades kept together, which is "
+             "how real trades win and lose; read the larger of the two.", "",
+             "| market | n | real mean R (house) | random mean R (house) | delta | P | P by month |",
+             "|---|---|---|---|---|---|---|"]
     blocks = [("overall", rt.get("overall") or {})] + sorted((rt.get("by_market") or {}).items())
     for label, b in blocks:
         real, rnd = b.get("real") or {}, b.get("random") or {}
         lines.append(f"| {label} | {b.get('n', 0)} | {_fmt(real.get('mean_r'))} "
                      f"({_fmt(real.get('mean_r_house'))}) | {_fmt(rnd.get('mean_r'))} "
                      f"({_fmt(rnd.get('mean_r_house'))}) | {_fmt(b.get('delta_r'))} | "
-                     f"{_fmt(b.get('p_value'), 2, sign=False)} |")
+                     f"{_fmt(b.get('p_value'), 2, sign=False)} | "
+                     f"{_fmt(b.get('p_by_month'), 2, sign=False)} |")
     bs = ((report.get("baseline") or {}).get("stats") or {}).get("bootstrap") or {}
     if bs.get("n"):
         band = bs.get("r_per_slot_month") or {}

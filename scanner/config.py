@@ -1063,8 +1063,9 @@ VIVEK_PARITY_PIECE_MIN_PRICED = {"asx": 0.90, "nasdaq": 0.90, "crypto": 0.40}
 # as LOW PRICES and the run goes on.
 VIVEK_PARITY_PIECE_DEAD_FROM = 5
 # The halves table's plain words (scanner/replay_halves.py): the live rules
-# "beat random days by more than luck" only with a better average AND at most
-# this share of the random books doing as well (2 of the 20).
+# "beat random days by more than luck" only with a better average AND both Ps at
+# or under this: the share of the random books doing as well (2 of the 20), and
+# the same question with each entry month's trades kept together.
 VIVEK_PARITY_HALVES_MAX_P = 0.10
 #  • STALE PROBE (owner ask, 2026-07-29: "no rotation rule. maybe a PROBE that
 #    position has been open for 2 weeks with minimal movement for me then to
