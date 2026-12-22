@@ -422,6 +422,9 @@ def test_a_book_nobody_can_read_makes_no_finding_and_costs_no_other_market_its_o
         root = _tree(tmp_path / str(i), {"asx": junk, "nasdaq": good})
         assert [f["key"] for f in wd.probe_held_prices(root, unjudged)] == ["behind_nasdaq"], junk
         assert unjudged == {"no_trade_asx", "behind_asx", "no_trade_nasdaq"}, junk
+    unjudged = set()                                             # and one that is not there at all
+    assert wd.probe_held_prices(_tree(tmp_path / "gone", {"nasdaq": good}), unjudged)
+    assert unjudged == {"no_trade_asx", "behind_asx", "no_trade_nasdaq"}
     # rows with nothing readable on them are not behind, and crypto is never looked at
     odd = [{"symbol": "A"}, {"last_mark_day": None}, {"last_mark_day": "soon"}, "row", None]
     books = {"asx": _book("asx", odd, "2026-12-22", "11:30"),
