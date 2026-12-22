@@ -1304,9 +1304,13 @@ def _caveats() -> list[str]:
         "what it would refuse live is the 'name is young' row of the table.",
         f"Variants: this grid tries {len(grid)}, and the more are tried the more pass by "
         "luck, so a pass counts only once it repeats (see Replication). The placebo column "
-        "drops trades at random, as an entry filter would; for the variants that sell "
-        f"differently ({', '.join(r.name for r in grid if r.kind() == 'exit_rule')}) it says "
-        "little, and the 90% band is the figure to read. In V17 a trade stopped at its "
+        "drops trades at random and leaves their slots empty. Where the variant's slots "
+        "were filled by other names it prints 'says nothing' and the entries only one of "
+        "the two books holds (out: live's, in: the variant's). When those are many, most "
+        "of a gain can come from trades the rule never touched: which names get a slot "
+        "moves a full-size book by about 15R in ten years on its own. The 90% band is the "
+        "figure to read for the variants that sell differently "
+        f"({', '.join(r.name for r in grid if r.kind() == 'exit_rule')}). In V17 a trade stopped at its "
         "entry stop after TP1 reads as a trail exit, as live labels a stop between TP1 "
         "and TP3, so it starts no re-entry wait.",
     ]

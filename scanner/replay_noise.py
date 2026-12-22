@@ -19,8 +19,12 @@ Three readings the replay's tables did not carry:
   are expected by chance. Each placebo drops the same share of the baseline's
   trades at random as the real variant dropped and is scored with the real
   ``variant_passes`` gate; the rate of placebo PASSes is printed beside the
-  real verdict. It models an entry filter; for an exit-rule variant (whose
-  trades differ in R, not in count) it reads as "what a random subset passes".
+  real verdict. It models a filter whose dropped trades leave their slots
+  EMPTY. In a full book they are filled by other names: the 23 Dec 2026 run
+  had a rule that lost 622 live trades, took 621 others and ended one trade
+  short, so each placebo dropped one trade and "0% of 200" could not have
+  come out otherwise. Such a variant (and an exit rule, which drops nothing)
+  now gets no rate at all, only its two counts.
 
 Everything here reads closed trade lists and the replay's ``SymbolSeries``;
 nothing is a trade path. Seeded from ``VIVEK_PARITY_RANDOM_SEED`` and
@@ -32,7 +36,7 @@ from __future__ import annotations
 
 import math
 import zlib
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import numpy as np
 
@@ -330,16 +334,24 @@ def paired_bands(baseline: list[dict], variant: list[dict], n: int | None = None
 def placebo_pass_rate(baseline: list[dict], variant: list[dict], n: int | None = None,
                       seed: int | None = None, skip_markets: tuple[str, ...] = ()) -> dict:
     """``n`` dropout placebos: each drops, uniformly at random, the same share
-    of the baseline's trades as the real variant dropped (count-wise; a
-    variant with as many trades or more drops nothing, so every placebo IS
-    the baseline and cannot pass a strict gate), scored with the real
-    ``vivek_parity.variant_passes`` gate. Returns the rate of placebo PASSes."""
+    of the baseline's trades as the real variant dropped, scored with the real
+    ``vivek_parity.variant_passes`` gate. Returns the rate of placebo PASSes.
+
+    ``out`` / ``in`` count the entries only one of the two books holds. When the
+    variant is short by less than half of what it lost, other names took the
+    slots: a placebo that only drops trades is not that variant, and the rate is
+    None (it "says nothing") instead of a 0% nothing could have moved."""
     n = int(config.VIVEK_PARITY_PLACEBO_N if n is None else n)
     nb = len(baseline)
     if nb == 0 or n <= 0:
-        return {"n": 0, "passes": 0, "rate": None, "drop_share": None, "dropped": 0}
+        return {"n": 0, "passes": 0, "rate": None, "drop_share": None, "dropped": 0, "out": 0, "in": 0}
     share = max(0.0, min(1.0, 1.0 - len(variant) / nb))
     k = int(round(share * nb))
+    mine, theirs = (Counter((t.get("market"), t.get("symbol"), t.get("entry_date")) for t in arm)
+                    for arm in (baseline, variant))
+    swapped = {"out": sum((mine - theirs).values()), "in": sum((theirs - mine).values())}
+    if 2 * k <= swapped["out"]:
+        return {"n": n, "passes": None, "rate": None, "drop_share": round(share, 4), "dropped": k, **swapped}
     rng = np.random.default_rng(_seed(seed))
     passes = 0
     for _ in range(n):
@@ -348,7 +360,7 @@ def placebo_pass_rate(baseline: list[dict], variant: list[dict], n: int | None =
         if vp.variant_passes(baseline, placebo, skip_markets=skip_markets)["pass"]:
             passes += 1
     return {"n": n, "passes": passes, "rate": round(passes / n, 4),
-            "drop_share": round(share, 4), "dropped": k}
+            "drop_share": round(share, 4), "dropped": k, **swapped}
 
 
 def variant_stats(baseline: list[dict], variant: list[dict], skip_markets: tuple[str, ...] = (),
@@ -381,7 +393,7 @@ def _fmt(v, nd: int = 3, sign: bool = True) -> str:
 
 def stats_cells(stats: dict | None) -> str:
     """The three variant-table cells: 90% band of dR/slot-month, P(no gain),
-    placebo pass rate."""
+    placebo pass rate (or the trades out and in, where it says nothing)."""
     if not stats:
         return "n/a | n/a | n/a"
     band = (stats.get("band") or {}).get("delta_r_per_slot_month") or {}
@@ -389,8 +401,8 @@ def stats_cells(stats: dict | None) -> str:
     pl = stats.get("placebo") or {}
     band_txt = (f"{_fmt(band.get('p5'))}..{_fmt(band.get('p95'))}"
                 if band.get("p5") is not None else "n/a")
-    pl_txt = ("n/a" if pl.get("rate") is None
-              else f"{pl['rate'] * 100:.0f}% of {pl.get('n')}")
+    pl_txt = (f"{pl['rate'] * 100:.0f}% of {pl.get('n')}" if pl.get("rate") is not None
+              else f"says nothing: {pl['out']} out, {pl['in']} in" if pl.get("n") else "n/a")
     return f"{band_txt} | {_fmt(p, 2, sign=False)} | {pl_txt}"
 
 
