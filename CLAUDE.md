@@ -328,9 +328,10 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   count: 0 wrong skips in 1,132 in-session scans over 178 ordinary sessions,
   and it fired on every scan of every shut day): a stock market's in-session
   run whose frames hold not one bar dated today opens, closes and time-stops
-  nothing, which covers a one-off closure no calendar lists. One idea is NOT
-  in and waits for its replay numbers: a 7-day wait after a time stop. hc4-3 has no
-  pre-registered checkpoint lines yet.
+  nothing, which covers a one-off closure no calendar lists. A 7-day wait
+  after a time stop was replayed the same day (V12) and did nothing: NOT
+  adopted. hc4-3 has no pre-registered checkpoint lines yet (draft lines and a
+  draft go-live bar wait for his ruling in the decision doc).
 - **hc4-2 added** (owner-approved 2 Nov; `tests/test_hc42_rules.py`): the row
   is GRADED on the plan the bot walks to (`vivek.first_cell_tf`, used by
   scan.py and the backtest; no cell plan = the first armed plan, as before,
@@ -496,9 +497,11 @@ weekly/3d gate) ENDED; its n=30 read is a KILL (−0.192R/trade). **hc4-1**
 PR-1's trip was held under the replay veto (set 3 Nov, below) and read once
 more on 16 Nov: −0.264R over 42 closes against −0.15R, TRIPPED, final. Its
 response (no new 3D reclaims) went in with hc4-3 on 22 Dec.
-**hc4-2** (2026-11-02 → 2026-12-22) ENDED on the owner's ruling before its
-entry-cohort lines PR-9..PR-15 reached their counts; they are read if and
-when its rows get there, and never pooled with hc4-3's.
+**hc4-2** (2026-11-02 → 2026-12-22) ENDED on the owner's ruling. Its
+entry-cohort lines keep their dates: PR-9, PR-14 and PR-15 have every entry
+in and are read on 24 Dec, PR-10 on 30 Dec, PR-12 on 11 Jan 2027 (first read
+22 Dec: −0.162R over 20, HOLD); PR-11 and PR-13 got no entries and cannot be
+read; PR-16 stands at 29 of 40. Never pooled with hc4-3's.
 **hc4-3** (`VIVEK_BOT_CYCLE_TAG`) is live from 22 Dec; the journal's per-cell
 board reads `cycle_tag` + `entry_cells` from `bot_rules.json`.
 `docs/DECISIONS_2026-10-14.md` holds the OWNER items and a frozen register
@@ -945,7 +948,7 @@ counted exclusions).
   `public/js/*.js` (`new Function(body)()`, one realm; `fnSrc()` lets the parser
   find a function's end). Mutation-verify new pins.
 - **Screenshot gate**: clock frozen to the fixtures' `FROZEN_MS`; the key
-  digests the fixtures + Playwright version (`screenshot-baselines-v37`); a
+  digests the fixtures + Playwright version (`screenshot-baselines-v38`); a
   `.clock` sentinel discards (never fails) a foreign baseline; NO
   `restore-keys`; > 2% drift on a deliberate change → bump the key, record it.
 - **Lighthouse gate** serves a STAGED root on the fixtures: 1.7 MB transfer,
@@ -1153,3 +1156,71 @@ next-cycle candidates H1–H4). No trade rule, grade, gate or book row moved.
 - **Digest:** one line under the header when the book is full, with the
   next time-stop day. **Actions:** checkout@v5, setup-python@v6,
   setup-node@v5, cache@v5, upload-artifact@v5 (Node 24).
+
+## GAME PLAN, phases 1-3 and 6 (2026-12-22)
+
+Owner: *"sprawl as many agents as required to come up with a game plan in
+phases to improve it all ... so I can automate my trading"* → "Go phases 1 2 3
+6". The plan is `docs/GAMEPLAN_2026-12-22.md` (9 phases, the road to real
+money, his open decisions); its 140 reviewed findings are
+`docs/archive/GAMEPLAN_2026-12-22_findings.json`. No trade rule, grade, gate
+or book row moved in these phases. Phases 4, 5, 7, 8 and 9 have not started.
+
+- **The 22 Dec replay on hc4-3 code** ("What the 22 Dec replay said" in the
+  decision doc): today's rules lost (346 trades, −0.100R; 1W reclaim −0.092R
+  over 300), the 7-day wait did nothing, and the 3D reclaim put back scored
+  better (V8 +0.238R over 95). It and the 3 Nov run drew different names
+  (33 shared) and the weekly reclaim changed sign between them, so **no
+  replay figure moves a rule until the full-universe replay (phase 4) has
+  run**; hc4-3 was left alone.
+- **Deck (phase 1):** the bot strip's recent events come from app.js
+  `bookEvents()`: every close is considered (the combined book's closed list
+  is market-ordered, never chronological); a close with `closed_at` is
+  ordered by it and shows an age, a date-only close sits at its exit date and
+  shows the date. A saved or default grade tab with no row for the side on
+  screen gives way to the first tab with one (A+, A, WATCH) under one muted
+  `.tab-note` line; `gbs:prefs.tab` is never rewritten by it and an explicit
+  choice (a tap, the arrow keys, `?tab=`, a saved view) stops it.
+  `triggerState()` is the one place a `trigger_bar` is aged: a trigger on a
+  bar still forming at the scan is current; it mirrors
+  `vivek_run._trigger_bar_forming` (one case table,
+  `tests/test_trigger_bar_forming_mirror.py`). The SMA-proxy chip covers
+  every shown plan measured on a short history (`proxyPlans()`).
+- **Journal (phase 1):** the cycle switch opens on the LIVE cycle
+  (`bot_rules.json` `cycle_tag`; its pill says "live"); a saved
+  `gbs:jr-cycle` still wins, tapping the live pill clears it, All stays one
+  tap away. The six tiles and the equity curve are the RULES' closes of the
+  view (`viewRecord`, built on `prIsRules` / `prR` / `pyRound`); "With open
+  rows" = rules closes at realised R plus every open row at `realized_r +
+  unreal_r`; hand closes (R and $) and the whole book's account value print
+  on lines under the tiles. One case table, `tests/fixtures/record_cases.json`,
+  holds `viewRecord` to the decision pack's own helpers
+  (`tests/test_journal_record_mirror.py`, `test/journal_checkpoints.test.js`):
+  changing either side means editing both. The header sub-line carries the
+  open rows' cycle mix (the phone and tablet headline reserve is three
+  measured bands in journal.css); the slots line and the sector fold wait
+  for the book like the table above them, never "60 of 60 slots free" over
+  a full book; the fold's last line counts NASDAQ fills with no earnings
+  date known at the fill (report only).
+- **Specs and the system page (phase 1):** the Specs header dot is green
+  only when the night's own download covered the whole ASX list, else amber
+  with one sentence in counts under the pills ("covers 1,184 of 2,064 names;
+  the other 880 returned no bars", "N on saved bars"). About 210 ASX names
+  never return bars, so it is amber most nights, as Momentum's is (a
+  threshold is his call). The system page's by-market card labels its replay
+  column "replay, no time stop" and says it is not the live exit rule
+  (`tests/test_system_card_labels.py` holds the label to its facts).
+- **Decision pack (phase 3):** beside every rules-closes figure the pack
+  prints "closes + open" (rules closes plus every open row at booked + open
+  R, with the SE; hand closes stay out; an open row is a mark, not a
+  result). New report-only sections: Scoreboard, Each cycle three ways (R,
+  dollars as sized, dollars at an equal risk a trade), Entry stamps (score,
+  rank third, forming trigger bar; under `VIVEK_PACK_MIN_N` 20 = "too few to
+  read"), R net of an ASSUMED broker minimum fee, Whole shares and ASSUMED
+  exchange ticks, Re-entries, Fill and close stamps. The ASSUMED tables
+  (`VIVEK_ASSUMED_BROKER_MIN_FEE`, `VIVEK_ASSUMED_TICK_SIZE`,
+  `VIVEK_PACK_EQUAL_RISK_PCT`, `VIVEK_PACK_COARSE_TICK_R`) are UNVERIFIED (no
+  broker is chosen) and only the pack may read them (fenced,
+  `tests/test_decision_pack_scoreboard.py`). The checkpoints header says when
+  `summary.json`'s cycle is not the live cycle; the evidence brief's
+  live-cycle line ends "closes + open: ...".

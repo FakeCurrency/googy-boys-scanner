@@ -1558,14 +1558,121 @@ over 88, Aug to Dec 2026) it would never have skipped one, and on every shut
 day in that history (weekends, Labor Day, Thanksgiving) every scan had no
 bar for the day. This covers a one-off closure that no calendar lists.
 
-Not in, waiting for its replay numbers: a 7-day wait after a time stop.
+Not in: a 7-day wait after a time stop. It was replayed the same day (V12)
+and did nothing, so it is not proposed (the figures are below).
 
-hc4-2's lines PR-9..PR-15 stopped short of their counts and are not read
-early. hc4-3 has no pre-registered lines yet; proposing them is the next
-step, and they are frozen before any hc4-3 row closes.
+hc4-2's lines are not read early: five of them have every entry in and are
+read on their dates (the correction below). hc4-3 has no pre-registered
+lines yet; draft lines are below for his ruling, and they are frozen before
+any hc4-3 row closes.
 
 The replay's 3D-reclaim variants are read the other way round from here
 (`V6_with_3d_reclaim`, `V8_3d_reclaim_off_asx_only`): they put the cell back.
+
+### What the 22 Dec replay said (hc4-3 code)
+
+The decision replay on today's code: 5 years, 300 names a market (200 crypto),
+books run at live slot pressure (Actions run 51006490474; every table is in
+its log, and `data/research/decision_replay/summary.json` is now this run).
+
+- **Today's rules lost in it.** 346 trades, **-0.100R a trade** (-0.069R at a
+  resting stop), -0.075R per slot-month, 90% band -0.143 to -0.023. Random
+  entry days on the same names did better (-0.018R); the share of random
+  books that matched or beat the real one was 100%.
+- **The weekly reclaim, the one setup hc4-3 really trades:** 300 trades at
+  -0.092R. With no slot cap: 602 signals at -0.026R.
+- **The 7-day wait after a time stop does nothing.** V12: -0.0754 to -0.0749R
+  per slot-month, fail, band -0.041 to +0.039. It is not proposed.
+- **Putting the 3D reclaim back scored better.** V6 (all markets): -0.008R per
+  slot-month, PASS and repeated on a second set of names. V8 (NASDAQ and
+  crypto only): +0.007, PASS and repeated; its 3D reclaims made +0.238R over
+  95 trades. Even so the best book is about break-even: +0.015R a trade over
+  310.
+- **No time stop** made +0.266R a trade over 75 trades but did not repeat on
+  the second set of names.
+
+**Why none of this can carry a rule decision yet.** The replay draws 300
+names a market, and each run draws different ones: this run and the 3 Nov run
+share 33 names and 15 trades. On those 15 trades the two runs agree to the
+last decimal, so the code is steady. The answers are not:
+
+| Setup | 3 Nov draw | 22 Dec draw |
+|---|---|---|
+| 1W reclaim, every signal (no slot cap) | +0.053R over 505 | -0.026R over 602 |
+| 1W reclaim, in the slot-limited book | +0.106R over 203 | -0.092R over 300 |
+| 3D reclaim, every signal (no slot cap) | +0.065R over 798 | not traded |
+| 3D reclaim, in the slot-limited book | -0.139R over 185 | +0.116R over 130 (V6) |
+
+The weekly reclaim changed sign between the two draws, and so did the 3D
+reclaim inside the slot-limited book. Part of the gap is which names were
+drawn; part is which trades win a contested slot once 3D reclaims stop
+competing for it. Either way a 300-name sample moves the answer by more than
+the edge being looked for (about 0.05R to 0.10R).
+
+**On the 3D reclaim, plainly:** the replay has leaned its way in three of
+its four views, and live it lost -0.264R a trade over 42 rules closes, which
+is what the register's final read acted on. On the trades both saw, the
+replay lost what live lost. So the live loss is real for those weeks; what
+is not known is whether those weeks were typical. That is a question for the
+next cycle's pack, not a reason to change hc4-3 mid-cycle.
+
+**The next step that would settle it** is the same replay over every listed
+name instead of a sample (about 3,250 names; a few hours on the free
+runners). It is the first item of the game plan's phase 4 and waits for his
+go. Until it has run, no replay figure should move a rule.
+
+### hc4-2's lines keep their dates (a correction, 22 Dec)
+
+The note above said hc4-2's lines "stopped short of their counts". That was
+wrong for five of them. They read the first n hc4-2 ENTRIES at their day-29
+horizon, those entries are all in the book, and the pack reads each line once
+on its date whether or not the cycle has ended:
+
+- PR-9 (all, 40 entries), PR-14 (ASX, 15) and PR-15 (grade A, 15): the last
+  entry reaches its horizon on 24 Dec 2026.
+- PR-10 (1W reclaim, 20): 30 Dec 2026.
+- PR-12 (3D reclaim, 40): 11 Jan 2027. Its first read on 22 Dec was -0.162R
+  over 20, HOLD.
+- PR-11 (1W break) and PR-13 (1D break) got 0 of their 20 entries and cannot
+  be read. PR-16 (the day-14 shadow) stands at 29 of 40 rules closes.
+
+### Proposed for hc4-3: checkpoint lines (NOT frozen, his ruling)
+
+Drafted 22 Dec from the research review; nothing below is in the register,
+the pack or the journal until he says yes. Every line reads hc4-3 ENTRIES at
+their day-29 horizon, as PR-9 does, with the error taken from entry weeks.
+
+| Draft line | Reads | First read | Trips at | Second read |
+|---|---|---|---|---|
+| A, the cycle | every hc4-3 entry | 40 entries | -0.25R or worse | 80 entries at -0.15R |
+| B, the weekly reclaim | 1W reclaim entries | 30 entries | -0.30R or worse | 60 entries at -0.15R |
+| C, the two break setups | 1W break + 1D break, pooled | 15 entries, or 31 Mar 2027 if sooner | -0.30R or worse | under 10 entries by then reads "cannot be read live, decide from the replay" |
+| D, ASX against NASDAQ | as PR-14, paired by entry week | 15 ASX entries | ASX 0.30R or more behind | none |
+| E, the GO line | every hc4-3 entry | 150 entries over 20 or more entry weeks | PASS when the average R, less 1.645 standard errors, is above 0 at the book's own fills and no market with 40 or more entries is under -0.10R | not passed by 300 entries: the rule set is replaced, not tuned |
+
+What the numbers behind it say (187 hc4-1 and hc4-2 entries, one trade's R
+varies by about 0.71R): at 40 entries a truly losing system (-0.10R) trips
+line A only about 1 time in 8, and reads at or above zero about 1 time in 4.
+A truly good one (+0.10R) clears line E 42% of the time at 150 entries and
+81% at 450. At hc4-3's rate of about 5 entries a week, 150 entries is over
+half a year. The live book alone is a slow judge; that is the case for
+settling the replay first.
+
+### Proposed: a go-live bar (NOT set, his ruling)
+
+No document says what result would let real money in, or stop it. The draft:
+
+1. **The evidence bar, per market:** line E passed for that market's own
+   entries, AND the full-universe replay positive after real broker fees,
+   above random entry days, in both halves of its history.
+2. **The account:** his numbers. Starting capital in A$, and the size of one
+   position.
+3. **The pause:** the loss, in R and in dollars, that halts a live bot until
+   he restarts it by hand.
+4. **The shelf date:** the day a still-unproven system is put away rather
+   than tuned again.
+
+Today no market passes item 1.
 
 ---
 
