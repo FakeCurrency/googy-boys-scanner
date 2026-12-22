@@ -34,6 +34,7 @@ import pathlib
 import time
 
 from . import config
+from .marketcaps import _key, _yf_sym as _yf_symbol   # both caches: one key, one Yahoo ticker
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CACHE_FILE = ROOT / "data" / "sector_map.json"
@@ -48,10 +49,6 @@ _SCAN_FILES = [
 _GRADE_RANK = {"A+": 0, "A": 1, "B+": 2, "B": 2, "WATCH": 3}
 _DEFAULT_CAP = 40          # per-run fetch budget — full NASDAQ fills in ~a day
 _PACE_S = 1.2              # gentle pacing between profile fetches
-
-
-def _key(market: str, symbol: str) -> str:
-    return f"{market}:{symbol}"
 
 
 def load_cache() -> dict:
@@ -251,18 +248,6 @@ def _targets(symbols: list[tuple[int, str, str]], cache: dict, cap: int) -> list
             if not (cache.get(_key(m, s)) or {}).get("sector")]
     todo.sort()
     return [(m, s) for _, m, s in todo[:max(0, cap)]]
-
-
-def _yf_symbol(market: str, symbol: str) -> str:
-    """The Yahoo ticker: the market's EXCHANGE suffix from config.MARKETS (".AX"
-    on the ASX, "" on NASDAQ) appended to the bare symbol (audit H7: it used to
-    be a hand-typed ".AX"). A pair suffix (crypto's "-USD") is not an exchange
-    suffix and is never appended -- crypto sectors are synthetic and never
-    fetched here -- and an unknown market is left as given, exactly as before.
-    """
-    m = config.MARKETS.get(market)
-    suffix = m.suffix if m is not None else ""
-    return symbol + suffix if suffix.startswith(".") else symbol
 
 
 def _fetch_sector(yf_symbol: str) -> tuple[str, str]:

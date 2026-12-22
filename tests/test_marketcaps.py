@@ -87,3 +87,35 @@ def test_refresh_with_nothing_due_fetches_nothing(files, monkeypatch):
         {k: {"mcap": 1.0, "ts": fresh} for k in ("asx:BHP", "asx:RIO", "nasdaq:AXTI")}))
     monkeypatch.setattr(mc, "fetch_caps", lambda s: pytest.fail("nothing is due"))
     mc.refresh()
+
+
+def _yahoo(monkeypatch, answer):
+    """fetch_caps over a stubbed bulk quote: answer(symbols, call number) gives
+    each request's result rows. Returns (symbols asked per request, waits)."""
+    asked, waits = [], []
+
+    class YfData:
+        def get_raw_json(self, url, params):
+            asked.append(params["symbols"].split(","))
+            return {"quoteResponse": {"result": answer(asked[-1], len(asked))}}
+    monkeypatch.setattr("yfinance.data.YfData", YfData)
+    monkeypatch.setattr(mc.time, "sleep", waits.append)
+    return asked, waits
+
+
+def test_a_fund_with_no_market_cap_is_asked_once(monkeypatch):
+    # 21 Dec 2026: 38 ETFs, trusts and preferreds, asked three times by every
+    # scan with 5 s and 10 s waits between, for a cap Yahoo does not have.
+    asked, waits = _yahoo(monkeypatch, lambda syms, n: [
+        {"symbol": s} if s == "STW.AX" else {"symbol": s, "marketCap": 2e11} for s in syms])
+    assert mc.fetch_caps(["STW.AX", "BHP.AX"]) == {"BHP.AX": 2e11}
+    assert asked == [["STW.AX", "BHP.AX"]]
+    assert waits == [1.0]                      # the pacing between chunks, no back-off
+
+
+@pytest.mark.parametrize("nothing", [None, []])
+def test_a_request_yahoo_did_not_answer_is_asked_again(monkeypatch, nothing):
+    asked, waits = _yahoo(monkeypatch, lambda syms, n: nothing if n == 1 else [
+        {"symbol": s, "marketCap": 2e11} for s in syms])
+    assert mc.fetch_caps(["BHP.AX"]) == {"BHP.AX": 2e11}
+    assert len(asked) == 2 and 5 in waits

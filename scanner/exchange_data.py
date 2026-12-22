@@ -435,7 +435,6 @@ def download_klines(symbols: List[str], *, days: Optional[int] = None,
     for df in frames.values():
         by_source[df.attrs.get("source", "?")] = by_source.get(df.attrs.get("source", "?"), 0) + 1
     report = {
-        "sources_tried": list(sources),
         "dead": dead,
         "errors": errors,
         "by_source": by_source,

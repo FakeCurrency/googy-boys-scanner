@@ -66,3 +66,28 @@ def test_risk_on_names_the_cyclicals_that_led_and_not_a_defensive_leader():
     assert "Property" not in rot.split(". ", 1)[1]
     flat = [_s("XEJ", "Energy", -0.1), _s("XUJ", "Utilities", -0.5)]
     assert "Cyclicals held up better than defensives (-0.1% vs -0.5%)" in _rotation(flat)
+
+
+def test_a_sector_that_rose_is_never_listed_as_losing_money():
+    # The ASX read of 21 Dec 2026: 12 up, 0 down, and the page said money
+    # rotated OUT OF three sectors that had risen.
+    all_up = [_s("XIJ", "Info Tech", 2.6), _s("XFJ", "Financials", 1.6), _s("XEJ", "Energy", 1.6),
+              _s("XMJ", "Materials", 0.9), _s("XUJ", "Utilities", 0.3), _s("XGD", "Gold", 0.2)]
+    rot = _rotation(all_up)
+    assert rot.startswith("Strongest: XIJ (+2.6%), XFJ (+1.6%), XEJ (+1.6%). "
+                          "Weakest: XGD (+0.2%), XUJ (+0.3%), XMJ (+0.9%). "), rot
+    all_down = [_s("XLRE", "Real Estate", -0.1), _s("XLU", "Utilities", -0.6),
+                _s("XLC", "Comm. Services", -0.8), _s("XLK", "Technology", -2.0)]
+    rot = _rotation(all_down, "US")
+    assert rot.startswith("Strongest: XLRE (-0.1%), XLU (-0.6%), XLC (-0.8%). Weakest: XLK (-2.0%), "), rot
+    assert "INTO" not in rot and "OUT OF" not in rot
+
+
+def test_a_mixed_day_names_only_risers_going_in_and_only_fallers_going_out():
+    one_up = [_s("XLE", "Energy", 0.5), _s("XLF", "Financials", -0.2), _s("XLK", "Technology", -1.0),
+              _s("XLV", "Health Care", -1.5), _s("XLY", "Cons. Disc.", -2.0)]
+    assert ("Money rotated INTO XLE (+0.5%) and OUT OF XLY (-2.0%), XLV (-1.5%), XLK (-1.0%). "
+            in _rotation(one_up, "US"))
+    one_down = [_s(r["symbol"], r["name"], -r["chg_pct"]) for r in one_up]
+    assert ("Money rotated INTO XLY (+2.0%), XLV (+1.5%), XLK (+1.0%) and OUT OF XLE (-0.5%). "
+            in _rotation(one_down, "US"))

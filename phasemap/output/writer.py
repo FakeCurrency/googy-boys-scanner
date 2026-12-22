@@ -87,7 +87,7 @@ def validate_published(slim: dict, narrations: dict | None) -> None:
 
 # Header keys beside the spec's four (REFINE200 #196/#197/#45), all optional
 # so an older snapshot still validates and still loads on the page:
-#   as_of         the newest COMPLETED market bar the results were computed on
+#   as_of         the newest COMPLETED market bar at least half the names have
 #                 (run_date is the Melbourne date the run published, a day
 #                 after the bar for every late-landing nightly)
 #   fetched       tickers that came back with bars (universe_size is what was

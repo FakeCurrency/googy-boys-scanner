@@ -379,8 +379,8 @@ def test_the_band_is_threaded_and_there_is_NO_wide_stale_band():
     """ref_tol reaches same_coin. A wider "stale" band (0.2x-5x) shipped for a
     few hours and the pre-merge review proved a Binance 'MET' 43% under the
     real one then priced a HELD coin and fired its stop; it must not return.
-    An old reference is handled by pinning (data.identity_kwargs), never by
-    widening the band."""
+    An old reference is handled by a history anchor (data.identity_kwargs),
+    never by widening the band."""
     df = pd.DataFrame({"Close": [0.57]}, index=[pd.Timestamp("2026-09-27")])
     assert not X.same_coin(df, 1.0)                       # the MET collision: refused
     assert X.same_coin(df, 1.0, 1.0)                      # a caller-supplied band is honoured

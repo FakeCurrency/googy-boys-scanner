@@ -54,6 +54,68 @@ def test_recovery_sweep_reclaims_transiently_throttled(monkeypatch):
     assert "T0.AX" in frames
 
 
+# ── the second pass asks only for names Yahoo has carried (2026-12-21) ────────
+
+def _yahoo(monkeypatch, never=(), late=()):
+    """Yahoo answering every batch: a `never` name always comes back empty, a
+    `late` one only the first time. Returns (batches asked for, waits)."""
+    asked, waits, seen = [], [], set()
+
+    def fake_dl(batch, **kw):
+        asked.append(list(batch))
+        df = _multi_frame(list(batch))
+        for t in batch:
+            if t in never or (t in late and t not in seen):
+                df[t] = np.nan
+        seen.update(batch)
+        return df
+
+    monkeypatch.setattr(data.yf, "download", fake_dl)
+    monkeypatch.setattr(data.time, "sleep", waits.append)
+    return asked, waits
+
+
+def test_the_second_pass_asks_only_for_names_yahoo_has_carried(monkeypatch):
+    # An ASX universe holds 216 names Yahoo has never listed (bonds, test codes).
+    asked, _ = _yahoo(monkeypatch, never=["BOND.AX"], late=["CBA.AX"])
+    frames = data.download(["BOND.AX", "BHP.AX", "CBA.AX"], sweep={"BHP.AX", "CBA.AX"})
+    assert asked == [["BOND.AX", "BHP.AX", "CBA.AX"], ["CBA.AX"]]     # all of them in pass 1
+    assert set(frames) == {"BHP.AX", "CBA.AX"}
+
+
+def test_nothing_yahoo_carries_missing_means_no_second_pass_and_no_wait(monkeypatch):
+    asked, waits = _yahoo(monkeypatch, never=["BOND.AX"])
+    assert set(data.download(["BOND.AX", "BHP.AX"], sweep={"BHP.AX"})) == {"BHP.AX"}
+    assert len(asked) == 1 and waits == []
+
+
+def test_without_a_sweep_set_every_failure_is_asked_again(monkeypatch):
+    asked, _ = _yahoo(monkeypatch, never=["BOND.AX"], late=["CBA.AX"])
+    data.download(["BOND.AX", "BHP.AX", "CBA.AX"])
+    assert asked[1] == ["BOND.AX", "CBA.AX"]
+
+
+def test_the_sweep_set_is_every_name_yahoo_last_priced(tmp_path, monkeypatch):
+    monkeypatch.setattr(data, "_CACHE_DIR", tmp_path / "frames")
+    assert data.carried_by_yahoo("asx") is None          # no cache: sweep every failure
+    data.save_frame_cache("asx", {"BHP.AX": _ohlc()})
+    assert data.carried_by_yahoo("asx") == {"BHP.AX"}
+    coins = {t: _ohlc() for t in ("RIF-USD", "MNT-USD")}
+    coins["RIF-USD"].attrs["source"], coins["MNT-USD"].attrs["source"] = "yahoo", "bybit"
+    data.save_frame_cache("crypto", coins)
+    assert data.carried_by_yahoo("crypto") == {"RIF-USD"}
+
+
+def test_the_scan_hands_the_sweep_set_to_the_download(monkeypatch):
+    import inspect
+
+    from scanner import run as run_mod
+    assert "sweep=carried_by_yahoo(market_key)" in inspect.getsource(run_mod.main)
+    asked, _ = _yahoo(monkeypatch, never=["BOND.AX"])
+    data.fetch("asx", ["BOND.AX", "BHP.AX"], sweep={"BHP.AX"})
+    assert len(asked) == 1                               # fetch() passed it through
+
+
 def test_download_stays_fast_until_heavy_throttling(monkeypatch):
     """Healthy batches incur no long waits; a long cooldown only kicks in after a
     run of consecutive failures (clear heavy throttling)."""

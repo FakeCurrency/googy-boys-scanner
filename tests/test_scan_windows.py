@@ -512,5 +512,5 @@ def test_the_crypto_universe_is_the_top_200():
     # caps per_page at 250 and answers anything larger with its default 100,
     # which is how "top 200" became 86 names (2026-09-20..28). The fetch now
     # pages at the cap; the behaviour is pinned in tests/test_crypto_universe.py.
-    assert "per_page=250" in universe.COINGECKO_URL
+    assert "per_page=250" in universe.coingecko_url(1)
     assert universe.COINGECKO_PER_PAGE_MAX == 250

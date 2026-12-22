@@ -1,4 +1,8 @@
-"""Batched OHLCV download from Yahoo Finance via yfinance."""
+"""Price history for every caller, through the one way in: ``fetch``.
+
+Stocks are batched Yahoo downloads (``download``); crypto is the exchanges' own
+daily candles (exchange_data.py). The frame cache lives here too.
+"""
 
 import datetime as dt
 import gzip
@@ -52,14 +56,15 @@ def load_frame_cache(market_key: str) -> dict[str, pd.DataFrame]:
 
 
 def save_frame_cache(market_key: str, frames: dict[str, pd.DataFrame]) -> None:
-    """Persist the last-good frames for a market (atomic write)."""
+    """Persist the last-good frames for a market (atomic write). Gzip level 1:
+    the default, 9, took ten times as long on every scan for a file 5% smaller."""
     if not frames:
         return
     _CACHE_DIR.mkdir(parents=True, exist_ok=True)
     p = _cache_path(market_key)
     tmp = p.with_suffix(p.suffix + ".tmp")
     try:
-        with gzip.open(tmp, "wb") as f:
+        with gzip.open(tmp, "wb", compresslevel=1) as f:
             pickle.dump(frames, f, protocol=pickle.HIGHEST_PROTOCOL)
         tmp.replace(p)
     except Exception as e:
@@ -314,7 +319,7 @@ def _download_pass(tickers: list[str], period: str, interval: str, chunk: int,
                 if len(df):
                     frames[ticker] = df
                 else:
-                    failed.append(ticker)          # empty → retry it on the recovery sweep
+                    failed.append(ticker)          # empty → up for the recovery sweep
             except Exception as e:
                 failed.append(ticker)
                 log.warning("[%s] %s: %s: %s", label, ticker, type(e).__name__, e)
@@ -326,7 +331,7 @@ def _download_pass(tickers: list[str], period: str, interval: str, chunk: int,
 
 def download(tickers: list[str], period: str | None = None,
              interval: str = "1d", chunk: int | None = None,
-             retries: int | None = None) -> dict[str, pd.DataFrame]:
+             retries: int | None = None, sweep: set | None = None) -> dict[str, pd.DataFrame]:
     """Download OHLCV for many tickers, returned as {ticker: DataFrame}.
 
     Strategy: a FAST main pass (short retry waits) gets the bulk quickly; then a
@@ -334,6 +339,11 @@ def download(tickers: list[str], period: str | None = None,
     cooldown — to reclaim coverage lost to transient throttling. Healthy runs
     (no failures) skip the sweep entirely and stay fast; throttled runs recover
     most of what a slow-but-patient single pass would have, in less time.
+
+    `sweep` = the tickers worth that second ask (None: every one that failed).
+    A universe holds names Yahoo has never carried -- 216 on the ASX, about 30
+    coins -- so no run was ever "healthy": each waited 45 to 90 s to ask for
+    them again and got none (2026-12-21). The scan passes carried_by_yahoo().
     """
     period = period or config.DATA_PERIOD
     chunk = chunk or config.DATA_CHUNK
@@ -346,14 +356,15 @@ def download(tickers: list[str], period: str | None = None,
 
     # Recovery sweep: re-try the failed tickers once. Only worth it when this was
     # partial throttling (we got *some* data) rather than a total outage.
-    if failed and frames and len(failed) < total:
+    again = failed if sweep is None else [t for t in failed if t in sweep]
+    if again and frames and len(failed) < total:
         cooldown = config.DATA_RECOVERY_COOLDOWN * (0.8 + 0.4 * random.random())
-        log.info("recovery sweep: %d/%d failed pass 1 - cooling %.0fs then retrying",
-                 len(failed), total, cooldown)
+        log.info("recovery sweep: %d/%d failed pass 1 - cooling %.0fs then retrying %d",
+                 len(failed), total, cooldown, len(again))
         time.sleep(cooldown)
-        more, still_failed = _download_pass(failed, period, interval, chunk, retries, backoff, pause, "recovery")
+        more, _ = _download_pass(again, period, interval, chunk, retries, backoff, pause, "recovery")
         frames.update(more)
-        log.info("recovery sweep: reclaimed %d/%d tickers", len(more), len(failed))
+        log.info("recovery sweep: reclaimed %d/%d tickers", len(more), len(again))
 
     got = len(frames)
     cov = 100.0 * got / total if total else 0.0
@@ -397,7 +408,7 @@ def fetch(market_key: str, tickers: list[str], period: str | None = None,
 
     `ref_prices` {ticker: CoinGecko price} arms the IDENTITY CHECK
     (`ref_tol`, default config.CRYPTO_IDENTITY_TOL; build the kwargs with
-    identity_kwargs, which pins instead when the prices are old): a source --
+    identity_kwargs, which anchors instead when the prices are old): a source --
     exchange OR Yahoo -- whose latest close is not that coin's price is
     rejected for it, and a coin no source confirms is left out rather than
     scanned as a same-ticker stranger. Such tickers -- and those whose only
@@ -653,6 +664,16 @@ def mark_age_h(df, now: dt.datetime | None = None) -> float:
         return max(0.0, (ref - t).total_seconds() / 3600.0)
     except Exception:  # noqa: BLE001
         return float("inf")
+
+
+def carried_by_yahoo(market_key: str) -> set | None:
+    """The tickers Yahoo has served this market before (their last-good frame
+    came from it; a stock's names no venue): download()'s `sweep`. None with no
+    cache to tell from, which sweeps every failure."""
+    cache = load_frame_cache(market_key)
+    if not cache:
+        return None
+    return {t for t in cache if venue_of(cache, t) in (None, "yahoo")}
 
 
 def venue_of(frames: dict, ticker: str | None) -> str | None:

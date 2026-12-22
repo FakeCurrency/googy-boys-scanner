@@ -72,24 +72,14 @@
 .upc-fp { font: 500 11.5px/1 var(--sans); color: var(--muted); width: 100%; }
 .upc-empty { font-size: 13px; color: var(--muted); padding: 12px 0; list-style: none; }
 
-/* ---- macro cards (next event countdown + latest result) ---- */
+/* ---- macro card (next event countdown) ---- */
 .macro-card { background: var(--panel); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); margin-bottom: 12px; border-left: 5px solid var(--blue); }
-.macro-card.result { border-left-color: var(--muted); }
-.macro-card.result.tone-hawkish { border-left-color: var(--red); }
-.macro-card.result.tone-dovish { border-left-color: var(--green); }
 .macro-label { font: 700 11px/1 var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .macro-title { font: 800 17px/1.2 var(--sans); color: var(--text); margin: 8px 0 4px; }
 .macro-when { font: 600 12.5px/1 var(--sans); color: var(--muted); }
 .macro-countdown { font: 800 24px/1.1 var(--sans); color: var(--blue-ink); margin: 8px 0; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
 .macro-countdown.live { color: var(--orange); font-size: 17px; }
 .macro-exp { font: 500 13.5px/1.5 var(--sans); color: var(--text-2); }
-.macro-result-row { display: flex; gap: 12px; flex-wrap: wrap; font: 600 13.5px/1.4 var(--sans); color: var(--text-2); margin: 6px 0; }
-.macro-actual b { color: var(--text); }
-.macro-tone { font: 700 14px/1.4 var(--sans); margin: 6px 0 4px; }
-.macro-tone.tone-hawkish { color: var(--red-ink); }
-.macro-tone.tone-dovish { color: var(--green); }
-.macro-tone.tone-neutral { color: var(--muted); }
-.macro-note { font: 500 11px/1.4 var(--sans); color: var(--muted-2); }
 
 /* ---- sectors as explained rows ---- */
 .sec-srows { background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }

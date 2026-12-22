@@ -1200,6 +1200,10 @@ MOVER_MEGA_CAP_USD = 10e9     # market cap >= 10B counts as a "mega" company. Co
 # Fallback when a name's market cap isn't cached: tier by 20-day average dollar
 # volume (mega names trade vastly more $ than small caps). Per-market floors.
 MOVER_MEGA_DVOL = {"asx": 30_000_000, "us": 300_000_000}
+# The session the movers are ranked on: the newest bar date that at least this
+# share of the liquid names have. Low, because an hour into the ASX day most
+# names have no bar yet; not zero, so one name with a stray date cannot be it.
+MOVER_SESSION_MIN_SHARE = 0.05
 
 # ---------------------------------------------------------------------------
 # SCALP — intraday scanner (1h bars, cross-asset)
@@ -1768,7 +1772,7 @@ FRAME_CACHE_MAX_AGE_DAYS = 10
 # cooldown). This keeps coverage high without the old fixed 5→75s crawl.
 DATA_CHUNK         = 120      # tickers per yfinance request (smaller = lighter, less likely to be throttled)
 DATA_BATCH_PAUSE   = 0.4      # base seconds to pause between successive batches (+ jitter)
-DATA_RETRIES       = 3        # attempts per batch before giving up on it
+DATA_RETRIES       = 3        # retries after the first attempt before giving up on a batch
 DATA_BACKOFF       = [2, 5, 12]        # short, escalating waits within a single batch's retries
 DATA_HEAVY_AFTER   = 3        # consecutive failed batches => treat as heavy throttling
 DATA_HEAVY_COOLDOWN = 25      # seconds to let Yahoo recover once heavy throttling is detected

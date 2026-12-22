@@ -64,8 +64,8 @@ def _yf_sym(market: str, symbol: str) -> str:
     """The Yahoo ticker: the market's EXCHANGE suffix from config.MARKETS (".AX"
     on the ASX, "" on NASDAQ) appended to the bare symbol (audit H7: it used to
     be a hand-typed ".AX"). A pair suffix (crypto's "-USD") is not an exchange
-    suffix and is never appended -- crypto sectors are synthetic and never
-    fetched here -- and an unknown market is left as given, exactly as before.
+    suffix and is never appended -- neither a coin's cap nor its sector is
+    asked of Yahoo -- and an unknown market is left as given.
     """
     m = config.MARKETS.get(market)
     suffix = m.suffix if m is not None else ""
@@ -138,12 +138,15 @@ def _published_rows() -> dict[str, dict[str, int]]:
 
 # ── Yahoo bulk fetch ──────────────────────────────────────────────────────────
 
-def _fetch_bulk_once(yf_syms: list[str]) -> dict[str, float]:
-    """One bulk quote request per _CHUNK symbols. Returns {yf_sym: market_cap}."""
+def _fetch_bulk_once(yf_syms: list[str]) -> tuple[dict[str, float], list[str]]:
+    """One bulk quote request per _CHUNK symbols. Returns ({yf_sym: market_cap},
+    the symbols of every request that got no answer). A fund or a preferred is
+    answered without a cap: Yahoo has none to give, so it is not unanswered."""
     from yfinance.data import YfData
     from yfinance.const import _QUERY1_URL_
     yfd = YfData()
     out: dict[str, float] = {}
+    unanswered: list[str] = []
     for i in range(0, len(yf_syms), _CHUNK):
         chunk = yf_syms[i:i + _CHUNK]
         params = {"symbols": ",".join(chunk), "formatted": "false",
@@ -152,24 +155,29 @@ def _fetch_bulk_once(yf_syms: list[str]) -> dict[str, float]:
             res = yfd.get_raw_json(f"{_QUERY1_URL_}/v7/finance/quote?", params=params)
         except Exception:
             res = None
-        for item in (res or {}).get("quoteResponse", {}).get("result", []):
+        items = ((res or {}).get("quoteResponse") or {}).get("result") or []
+        if not items:
+            unanswered.extend(chunk)
+        for item in items:
             mc = item.get("marketCap")
             if mc:
                 out[item.get("symbol", "")] = float(mc)
         time.sleep(1.0)   # gentle pacing between chunks
-    return out
+    return out, unanswered
 
 
 def fetch_caps(yf_syms: list[str]) -> dict[str, float]:
-    """Fetch caps, retrying the symbols still missing with back-off. Saves
-    nothing: refresh() is the cache's one writer (the IGNITION lens reads)."""
+    """Fetch caps, asking again with back-off only where a request got no answer
+    (every scan used to wait 15 s and ask three times for the same 38 funds and
+    preferreds). Saves nothing: refresh() is the cache's one writer (the
+    IGNITION lens reads)."""
     remaining = list(yf_syms)
     got: dict[str, float] = {}
     for attempt in range(_RETRIES):
         if not remaining:
             break
-        got.update(_fetch_bulk_once(remaining))
-        remaining = [s for s in yf_syms if s not in got]
+        caps, remaining = _fetch_bulk_once(remaining)
+        got.update(caps)
         if remaining and attempt < _RETRIES - 1:
             time.sleep(5 * (attempt + 1))   # 5s, 10s back-off on throttle
     return got
@@ -186,10 +194,6 @@ def _age_days(entry: dict | None, now: dt.datetime) -> float:
         return (now - dt.datetime.fromisoformat(ts)).total_seconds() / 86400.0
     except Exception:
         return float("inf")
-
-
-def _stale(entry: dict, now: dt.datetime) -> bool:
-    return _age_days(entry, now) > MAX_AGE_DAYS
 
 
 def refresh_targets(rows: dict[str, dict[str, int]], cache: dict, now: dt.datetime,

@@ -1,7 +1,6 @@
 /* Markets & Sectors — single page, ASX (left) + US (right) side by side.
-   Renders public/data/sectors.json with sector explanations, biggest movers,
-   a live "next market-moving event" countdown and a data-derived
-   hawkish/dovish read on the latest high-impact print. (Explain-like-I'm-5,
+   Renders public/data/sectors.json with sector explanations, biggest movers
+   and a live "next market-moving event" countdown. (Explain-like-I'm-5,
    biggest volume, the index cards and the US top-stories widget were removed
    2026-09-27, owner: "I don't need it".) */
 (() => {
@@ -75,7 +74,7 @@
     return "$" + Math.round(v);
   };
 
-  // ---- macro: next market-moving event + latest result --------------------
+  // ---- macro: next market-moving event ------------------------------------
   function nextEvent(m) {
     const up = (m.upcoming || []).filter((e) => e.when);
     const highs = up.filter((e) => e.impact === "High");
@@ -97,7 +96,6 @@
 
   function macroCardHTML(m) {
     const ev = nextEvent(m);
-    const latest = m.latest_event;
     let html = "";
     if (ev) {
       const exp = ev.forecast ? `Market expects <b>${esc(ev.forecast)}</b>${ev.previous ? ` · prev ${esc(ev.previous)}` : ""}`
@@ -108,21 +106,6 @@
         <div class="macro-when">${esc(ev.date)}${ev.time ? ` · ${esc(`${ev.time} ${sydAbbr(ev.when)}`.trim())}` : ""}</div>
         <div class="macro-countdown" data-countdown="${esc(ev.when)}">—</div>
         <div class="macro-exp">${exp}</div>
-      </div>`;
-    }
-    if (latest && latest.tone) {
-      const toneTxt = latest.tone === "hawkish" ? "🦅 Hawkish-leaning"
-        : latest.tone === "dovish" ? "🕊️ Dovish-leaning" : "➖ In line";
-      html += `<div class="macro-card result tone-${esc(latest.tone)}">
-        <div class="macro-label">Latest result · ${esc(latest.when_lbl || "")}</div>
-        <div class="macro-title">${esc(latest.title)}</div>
-        <div class="macro-result-row">
-          <span class="macro-actual">Actual <b>${esc(latest.actual)}</b></span>
-          <span class="macro-vs">vs f/c ${esc(latest.forecast || "—")}</span>
-          ${latest.previous ? `<span class="macro-vs">prev ${esc(latest.previous)}</span>` : ""}
-        </div>
-        <div class="macro-tone tone-${esc(latest.tone)}">${toneTxt} — came in ${esc(latest.surprise || "")}.</div>
-        <div class="macro-note">Auto-read from the print (actual vs forecast) — not market sentiment.</div>
       </div>`;
     }
     return html;
@@ -191,8 +174,8 @@
     // was read, not that the days ahead are quiet.
     if (!Array.isArray(upc)) return '<li class="upc-empty">\u2014</li>';
     if (!upc.length) {
-      return '<li class="upc-empty">No high-impact events flagged in the next few days — ' +
-             'the live economic calendar below has the full schedule.</li>';
+      return '<li class="upc-empty">No more major events this week. Next week\u2019s appear here from ' +
+             'Sunday afternoon; the live economic calendar below has the full schedule.</li>';
     }
     return upc.map((e) => {
       const fp = e.forecast ? `f/c ${esc(e.forecast)}${e.previous ? ` · prev ${esc(e.previous)}` : ""}`

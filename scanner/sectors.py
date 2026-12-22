@@ -8,37 +8,50 @@ the moves (no social/AI). Written to public/data/sectors.json.
 import datetime as dt
 import urllib.request
 import xml.etree.ElementTree as ET
+from collections import Counter
 from zoneinfo import ZoneInfo
 
 import yfinance as yf
 
-# ForexFactory weekly economic-calendar feeds (free, times in UTC).
-FF_URLS = ["https://nfs.faireconomy.media/ff_calendar_thisweek.xml",
-           "https://nfs.faireconomy.media/ff_calendar_nextweek.xml"]
+# ForexFactory's economic calendar for the current week (free, times in UTC).
+# There is no next-week feed: that address never returned an event, so the list
+# is empty from the week's last event until this file rolls over on Sunday.
+FF_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.xml"
 _HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; GoogyBoys/1.0)"}
 
-# (display symbol, name, yfinance ticker, divide_by)
-ASX_INDICES = [("XJO", "S&P/ASX 200", "^AXJO", 1), ("XKO", "ASX 300", "^AXKO", 1),
-               ("XSO", "Small Ords", "^AXSO", 1), ("XVI", "ASX VIX", "^AXVI", 1)]
-ASX_SECTORS = [("XMJ", "Materials", "^AXMJ", 1), ("XEJ", "Energy", "^AXEJ", 1),
-               ("XFJ", "Financials", "^AXFJ", 1), ("XHJ", "Health Care", "^AXHJ", 1),
-               ("XDJ", "Cons. Disc.", "^AXDJ", 1), ("XSJ", "Cons. Staples", "^AXSJ", 1),
-               ("XIJ", "Info Tech", "^AXIJ", 1), ("XUJ", "Utilities", "^AXUJ", 1),
-               ("XNJ", "Industrials", "^AXNJ", 1), ("XTJ", "Comm. Services", "^AXTJ", 1),
-               ("XPJ", "Property", "^AXPJ", 1), ("XGD", "Gold", "^AXGD", 1)]
-US_INDICES = [("SPX", "S&P 500", "^GSPC", 1), ("COMP", "Nasdaq", "^IXIC", 1),
-              ("DJI", "Dow Jones", "^DJI", 1), ("RUT", "Russell 2000", "^RUT", 1),
-              ("VIX", "VIX", "^VIX", 1), ("US10Y", "10Y Yield", "^TNX", 1)]
-US_SECTORS = [("XLK", "Technology", "XLK", 1), ("XLF", "Financials", "XLF", 1),
-              ("XLE", "Energy", "XLE", 1), ("XLV", "Health Care", "XLV", 1),
-              ("XLI", "Industrials", "XLI", 1), ("XLY", "Cons. Disc.", "XLY", 1),
-              ("XLP", "Cons. Staples", "XLP", 1), ("XLU", "Utilities", "XLU", 1),
-              ("XLB", "Materials", "XLB", 1), ("XLRE", "Real Estate", "XLRE", 1),
-              ("XLC", "Comm. Services", "XLC", 1)]
+# (display symbol, name, yfinance ticker)
+ASX_INDICES = [("XJO", "S&P/ASX 200", "^AXJO"), ("XKO", "ASX 300", "^AXKO"),
+               ("XSO", "Small Ords", "^AXSO"), ("XVI", "ASX VIX", "^AXVI")]
+ASX_SECTORS = [("XMJ", "Materials", "^AXMJ"), ("XEJ", "Energy", "^AXEJ"),
+               ("XFJ", "Financials", "^AXFJ"), ("XHJ", "Health Care", "^AXHJ"),
+               ("XDJ", "Cons. Disc.", "^AXDJ"), ("XSJ", "Cons. Staples", "^AXSJ"),
+               ("XIJ", "Info Tech", "^AXIJ"), ("XUJ", "Utilities", "^AXUJ"),
+               ("XNJ", "Industrials", "^AXNJ"), ("XTJ", "Comm. Services", "^AXTJ"),
+               ("XPJ", "Property", "^AXPJ"), ("XGD", "Gold", "^AXGD")]
+US_INDICES = [("SPX", "S&P 500", "^GSPC"), ("COMP", "Nasdaq", "^IXIC"),
+              ("DJI", "Dow Jones", "^DJI"), ("RUT", "Russell 2000", "^RUT"),
+              ("VIX", "VIX", "^VIX"), ("US10Y", "10Y Yield", "^TNX")]
+US_SECTORS = [("XLK", "Technology", "XLK"), ("XLF", "Financials", "XLF"),
+              ("XLE", "Energy", "XLE"), ("XLV", "Health Care", "XLV"),
+              ("XLI", "Industrials", "XLI"), ("XLY", "Cons. Disc.", "XLY"),
+              ("XLP", "Cons. Staples", "XLP"), ("XLU", "Utilities", "XLU"),
+              ("XLB", "Materials", "XLB"), ("XLRE", "Real Estate", "XLRE"),
+              ("XLC", "Comm. Services", "XLC")]
 
 CYCLICAL = {"XMJ", "XEJ", "XFJ", "XDJ", "XIJ", "XNJ", "XTJ",
             "XLK", "XLY", "XLF", "XLI", "XLE", "XLB", "XLC"}
 DEFENSIVE = {"XUJ", "XSJ", "XHJ", "XPJ", "XGD", "XLU", "XLP", "XLV", "XLRE"}
+
+
+def _card(symbol, name, closes):
+    """One index/sector card from its two newest closes, [[date, close], ...].
+    The pair is published with the card: _keep_seen_closes reads it back."""
+    (_, prev), (_, last) = closes
+    chg = last - prev
+    return {"symbol": symbol, "name": name,
+            "last": round(last, 1 if last >= 1000 else 2),
+            "chg": round(chg, 2), "chg_pct": round(chg / prev * 100 if prev else 0.0, 2),
+            "closes": [[day, round(px, 4)] for day, px in closes]}
 
 
 def _fetch(rows):
@@ -49,20 +62,15 @@ def _fetch(rows):
     except Exception:
         return []
     out = []
-    for disp, name, yft, div in rows:
+    for disp, name, yft in rows:
         try:
             close = (data if len(tickers) == 1 else data[yft])["Close"].dropna()
             if len(close) < 2:
                 continue
-            last = float(close.iloc[-1]) / div
-            prev = float(close.iloc[-2]) / div
-            if yft == "^TNX" and last > 15:   # Yahoo sometimes quotes the 10Y as yield×10
-                last, prev = last / 10, prev / 10
-            chg = last - prev
-            pct = chg / prev * 100 if prev else 0.0
-            out.append({"symbol": disp, "name": name,
-                        "last": round(last, 1 if last >= 1000 else 2),
-                        "chg": round(chg, 2), "chg_pct": round(pct, 2)})
+            if yft == "^TNX" and close.iloc[-1] > 15:   # Yahoo sometimes quotes the 10Y as yield×10
+                close = close / 10
+            out.append(_card(disp, name, [[ts.date().isoformat(), float(px)]
+                                          for ts, px in close.tail(2).items()]))
         except Exception:
             continue
     return out
@@ -107,11 +115,17 @@ def _read(label, sectors, indices):
                f"{'risk-on (cyclicals leading)' if risk_on else 'risk-off / defensive'} "
                f"— cyclicals {cyc_avg:+.1f}% vs defensives {dfn_avg:+.1f}%. "
                "See the calendar below for the events behind it.")
-    leaders = ", ".join(f"{s['symbol']} ({s['chg_pct']:+.1f}%)" for s in ranked[:3])
-    laggards = ", ".join(f"{s['symbol']} ({s['chg_pct']:+.1f}%)" for s in ranked[-3:][::-1])
-    rotation = (f"Money rotated INTO {leaders} and OUT OF {laggards}. "
-                + _lean(ranked, risk_on, cyc_avg, dfn_avg))
-    return summary, rotation
+
+    def listed(rows):
+        return ", ".join(f"{s['symbol']} ({s['chg_pct']:+.1f}%)" for s in rows)
+
+    # Money goes INTO a sector that rose and OUT OF one that fell. On a day when
+    # every sector went the same way there was no rotation to report.
+    if up and down:
+        moved = f"Money rotated INTO {listed(up[:3])} and OUT OF {listed(down[-3:][::-1])}. "
+    else:
+        moved = f"Strongest: {listed(ranked[:3])}. Weakest: {listed(ranked[-3:][::-1])}. "
+    return summary, moved + _lean(ranked, risk_on, cyc_avg, dfn_avg)
 
 
 def _lean(ranked, risk_on, cyc_avg, dfn_avg):
@@ -198,6 +212,8 @@ def enrich(m, frames, universe, min_dollar_vol, market_key=None):
     ('asx' / 'us') selects the market-cap cache used to split movers into mega
     vs small companies.
     """
+    from . import config as _cfg
+
     rows = []
     for u in universe:
         df = frames.get(u["yf"])
@@ -210,6 +226,7 @@ def enrich(m, frames, universe, min_dollar_vol, market_key=None):
                 continue
             pct = (last / prev - 1) * 100
             dvol = float((close * vol).tail(20).mean())
+            day = df.index[-1].date()
         except Exception:
             continue
         # keep it to real, liquid names and drop obvious data glitches
@@ -219,8 +236,14 @@ def enrich(m, frames, universe, min_dollar_vol, market_key=None):
                      "sector": (u.get("sector") or "").strip(),
                      "last": round(last, 2 if last >= 1 else 4),
                      "pct": round(pct, 2),
-                     "dvol": round(dvol)})
+                     "dvol": round(dvol), "day": day})
 
+    # One session only: a name with no bar yet today still ends on YESTERDAY's
+    # move (15 Dec 2026, 11:14 Sydney: 11 of the 20 movers under "Today so far").
+    days = Counter(r["day"] for r in rows)
+    session = max((d for d, n in days.items()
+                   if n >= len(rows) * _cfg.MOVER_SESSION_MIN_SHARE), default=None)
+    rows = [r for r in rows if r["day"] == session]
     rows.sort(key=lambda r: r["pct"], reverse=True)
     m["top_movers"] = _split_movers(rows, market_key)
     winners = m["top_movers"]["winners"]
@@ -270,9 +293,34 @@ def enrich(m, frames, universe, min_dollar_vol, market_key=None):
 ENRICHED_KEYS = ("top_movers", "rotation_detail", "enriched_at")
 
 
+def _keep_seen_closes(m: dict, old: dict) -> int:
+    """Rebuild every card whose published twin holds a close this read lacks.
+
+    Yahoo takes back daily closes it has already served. The US cards lost the
+    session just finished from about 20:15 New York, for one to twelve hours;
+    the ASX cards lost YESTERDAY's close during the next session, so the day's
+    move was measured over two (17 Dec 2026, 13:18 Melbourne: the ASX 200 read
+    -1.0% while it was up 0.3%). A card is the two newest closes either read
+    has seen, this read's value winning on a date both have. Returns how many
+    cards were rebuilt; the text is re-read off them."""
+    rebuilt = 0
+    for kind in ("indices", "sectors"):
+        seen = {c.get("symbol"): c.get("closes") or [] for c in old.get(kind) or []}
+        for i, card in enumerate(m.get(kind) or []):
+            closes = sorted({**dict(seen.get(card["symbol"], [])), **dict(card["closes"])}.items())[-2:]
+            if [day for day, _ in closes] != [day for day, _ in card["closes"]]:
+                m[kind][i] = _card(card["symbol"], card["name"], closes)
+                rebuilt += 1
+    if rebuilt:
+        m["summary"], m["rotation"] = _read(m["label"], m["sectors"], m["indices"])
+    return rebuilt
+
+
 def carry_forward(sec: dict, prev: dict) -> int:
     """Copy ENRICHED_KEYS from the previously published sectors.json into any
-    market of ``sec`` that this run did not enrich. Returns how many were moved.
+    market of ``sec`` that this run did not enrich, and the closes Yahoo no
+    longer serves into its cards (_keep_seen_closes). Returns how many fields
+    and cards were carried.
 
     fetch() rebuilds the whole dict from scratch every run, so a crypto-only run
     (crypto_bot.yml, hourly 24/7) used to publish ASX and US with these keys
@@ -285,6 +333,7 @@ def carry_forward(sec: dict, prev: dict) -> int:
     moved = 0
     for key, m in (sec.get("markets") or {}).items():
         old = ((prev.get("markets") or {}).get(key) or {})
+        moved += _keep_seen_closes(m, old)
         for k in ENRICHED_KEYS:
             if k not in m and k in old:
                 m[k] = old[k]
@@ -292,121 +341,52 @@ def carry_forward(sec: dict, prev: dict) -> int:
     return moved
 
 
-def _num(s):
-    """Pull a float out of a ForexFactory value like '3.2%', '-0.1%', '187K', '5.50%'."""
-    s = (s or "").strip().replace(",", "")
-    if not s:
-        return None
-    mult = 1.0
-    if s[-1:] in "KkMmBb":
-        mult = {"k": 1e3, "m": 1e6, "b": 1e9}[s[-1].lower()]
-        s = s[:-1]
-    s = s.rstrip("%")
-    try:
-        return float(s) * mult
-    except ValueError:
-        return None
-
-
-# Events where a HOTTER number (actual > forecast) means a hawkish / higher-for-longer
-# read for rates, and a COOLER number means dovish. (Growth/jobs are read the same way:
-# hotter data => the Fed can stay tighter.)
-_HAWKISH_IF_HOT = ("CPI", "PPI", "INFLATION", "PRICE INDEX", "RATE DECISION", "FUNDS RATE",
-                   "CASH RATE", "EMPLOYMENT", "PAYROLL", "NONFARM", "WAGE", "EARNINGS", "GDP",
-                   "RETAIL SALES", "PMI", "ISM")
-
-
-def _tone(title, actual, forecast):
-    """Plain, data-derived hawkish/dovish read from actual vs forecast (no sentiment)."""
-    if actual is None or forecast is None:
-        return None, None
-    t = title.upper()
-    hot_is_hawk = any(k in t for k in _HAWKISH_IF_HOT)
-    # unemployment rate is inverted (higher = weaker labour market = dovish)
-    if "UNEMPLOYMENT" in t:
-        hot_is_hawk = False
-    diff = actual - forecast
-    if abs(diff) < 1e-9:
-        return "in line with forecast", "neutral"
-    higher = diff > 0
-    surprise = "higher than expected" if higher else "lower than expected"
-    tone = ("hawkish" if higher else "dovish") if hot_is_hawk else ("dovish" if higher else "hawkish")
-    return surprise, tone
-
-
 def _calendar():
-    """High/medium-impact events per market: upcoming, plus the latest released
-    high-impact result with a data-derived hawkish/dovish read."""
-    upcoming = {"us": [], "asx": []}
-    recent = {"us": [], "asx": []}
+    """This week's next seven high/medium-impact events per market, or None for
+    each when the feed could not be read: the page then shows a dash instead of
+    calling the week quiet."""
     now = dt.datetime.now(dt.timezone.utc)
-    horizon = now - dt.timedelta(days=4)
     syd = ZoneInfo("Australia/Sydney")
-    seen = set()
-    for url in FF_URLS:
+    try:
+        req = urllib.request.Request(FF_URL, headers=_HEADERS)
+        root = ET.fromstring(urllib.request.urlopen(req, timeout=25).read())
+    except Exception as e:
+        print(f"  WARNING economic calendar not read ({type(e).__name__}: {e})", flush=True)
+        return {"us": None, "asx": None}
+    upcoming = {"us": [], "asx": []}
+    for e in root.findall("event"):
+        impact = (e.findtext("impact") or "").strip()
+        country = (e.findtext("country") or "").strip()
+        if impact not in ("High", "Medium"):
+            continue
+        mkey = "us" if country == "USD" else "asx" if country == "AUD" else None
+        if not mkey:
+            continue
+        title = (e.findtext("title") or "").strip()
+        ds = (e.findtext("date") or "").strip()
+        ts = (e.findtext("time") or "").strip()
         try:
-            req = urllib.request.Request(url, headers=_HEADERS)
-            root = ET.fromstring(urllib.request.urlopen(req, timeout=25).read())
+            day = dt.datetime.strptime(ds, "%m-%d-%Y").date()
+            if ts[:1].isdigit():
+                t = dt.datetime.strptime(ts, "%I:%M%p").time()
+                when = dt.datetime.combine(day, t, tzinfo=dt.timezone.utc)
+                timed = True
+            else:
+                when = dt.datetime.combine(day, dt.time(23, 59), tzinfo=dt.timezone.utc)
+                timed = False
         except Exception:
             continue
-        for e in root.findall("event"):
-            impact = (e.findtext("impact") or "").strip()
-            country = (e.findtext("country") or "").strip()
-            if impact not in ("High", "Medium"):
-                continue
-            mkey = "us" if country == "USD" else "asx" if country == "AUD" else None
-            if not mkey:
-                continue
-            title = (e.findtext("title") or "").strip()
-            ds = (e.findtext("date") or "").strip()
-            ts = (e.findtext("time") or "").strip()
-            try:
-                day = dt.datetime.strptime(ds, "%m-%d-%Y").date()
-                if ts[:1].isdigit():
-                    t = dt.datetime.strptime(ts, "%I:%M%p").time()
-                    when = dt.datetime.combine(day, t, tzinfo=dt.timezone.utc)
-                    timed = True
-                else:
-                    when = dt.datetime.combine(day, dt.time(23, 59), tzinfo=dt.timezone.utc)
-                    timed = False
-            except Exception:
-                continue
-            key = (mkey, title, ds, ts)
-            if key in seen:
-                continue
-            seen.add(key)
-            forecast = (e.findtext("forecast") or "").strip()
-            previous = (e.findtext("previous") or "").strip()
-            actual = (e.findtext("actual") or "").strip()
-
-            if when >= now:
-                loc = when.astimezone(syd)
-                date_lbl = f"{loc.strftime('%a')} {loc.day} {loc.strftime('%b')}"
-                hr = loc.hour % 12 or 12
-                time_lbl = f"{hr}:{loc.minute:02d}{'am' if loc.hour < 12 else 'pm'}" if timed else ""
-                upcoming[mkey].append({"date": date_lbl, "time": time_lbl, "title": title,
-                                       "impact": impact, "forecast": forecast,
-                                       "previous": previous, "when": when.isoformat(),
-                                       "_s": when.isoformat()})
-            elif impact == "High" and when >= horizon and actual:
-                surprise, tone = _tone(title, _num(actual), _num(forecast))
-                loc = when.astimezone(syd)
-                recent[mkey].append({"title": title, "actual": actual, "forecast": forecast,
-                                     "previous": previous, "surprise": surprise, "tone": tone,
-                                     "when_lbl": f"{loc.strftime('%a')} {loc.day} {loc.strftime('%b')}",
-                                     "_s": when.isoformat()})
-    for k in upcoming:
-        upcoming[k].sort(key=lambda x: x["_s"])
-        upcoming[k] = upcoming[k][:7]
-        for ev in upcoming[k]:
-            ev.pop("_s", None)
-    latest = {}
-    for k in recent:
-        recent[k].sort(key=lambda x: x["_s"], reverse=True)
-        latest[k] = recent[k][0] if recent[k] else None
-        if latest[k]:
-            latest[k].pop("_s", None)
-    return {"upcoming": upcoming, "latest": latest}
+        if when < now:
+            continue
+        loc = when.astimezone(syd)
+        date_lbl = f"{loc.strftime('%a')} {loc.day} {loc.strftime('%b')}"
+        hr = loc.hour % 12 or 12
+        time_lbl = f"{hr}:{loc.minute:02d}{'am' if loc.hour < 12 else 'pm'}" if timed else ""
+        upcoming[mkey].append({"date": date_lbl, "time": time_lbl, "title": title,
+                               "impact": impact, "forecast": (e.findtext("forecast") or "").strip(),
+                               "previous": (e.findtext("previous") or "").strip(),
+                               "when": when.isoformat()})
+    return {k: sorted(evs, key=lambda x: x["when"])[:7] for k, evs in upcoming.items()}
 
 
 def fetch() -> dict:
@@ -421,8 +401,7 @@ def fetch() -> dict:
         summary, rotation = _read(label, sectors, indices)
         markets[key] = {"label": label, "indices": indices, "sectors": sectors,
                         "summary": summary, "rotation": rotation,
-                        "upcoming": cal["upcoming"].get(key, []),
-                        "latest_event": cal["latest"].get(key)}
+                        "upcoming": cal[key]}
 
     now = dt.datetime.now(ZoneInfo("Australia/Sydney"))
     # The abbreviation at THIS instant: AEDT in summer, AEST in winter (it was

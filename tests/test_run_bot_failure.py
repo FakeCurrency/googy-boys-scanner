@@ -163,3 +163,27 @@ def test_the_bots_own_lines_reach_the_scan_log(harness, monkeypatch, capsys, cap
     out = capsys.readouterr().out
     assert "  vivek_run [nasdaq]: TIME-STOP AAA\n" in out
     assert "SKIP" not in out
+
+
+def test_the_data_layers_lines_reach_the_scan_log_too(harness, monkeypatch, capsys, caplog):
+    """ONE log set-up serves the whole scan, not the bot alone: what the
+    download did (frames reused from the cache, the second pass, each crypto
+    source) prints beside the bot's lines in the same indent. The decision
+    engine still stays quiet. A set-up that only turned `vivek_run` up would
+    lose these again."""
+    def fetch(m, t, **k):
+        logging.getLogger("scanner.data").info(
+            "recovery sweep: 3/40 failed pass 1 - cooling 20s then retrying 2")
+        logging.getLogger("vivek_bot").info("SKIP  BBB")
+        return {"AAA": pd.DataFrame({"Close": [1.0]})}, {}
+    monkeypatch.setattr(runmod, "fetch", fetch)
+    _bot(monkeypatch, lambda *a, **k: {"open": []})
+    caplog.set_level("WARNING")                      # both levels as a scan starts
+    caplog.set_level("NOTSET", logger="vivek_bot")   # (and put back afterwards)
+    monkeypatch.setattr(logging.root, "handlers", [])
+    runmod.main()
+    out = capsys.readouterr().out
+    assert "  recovery sweep: 3/40 failed pass 1 - cooling 20s then retrying 2\n" in out
+    assert "SKIP" not in out
+    src = (runmod.REPO_ROOT / "scanner" / "run.py").read_text(encoding="utf-8")
+    assert src.count("logging.basicConfig(") == 1, "one log set-up, not one per layer"

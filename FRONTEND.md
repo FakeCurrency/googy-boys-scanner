@@ -244,5 +244,5 @@ by scan.yml/crypto_bot.yml). A failed fetch falls back to the last-good
 snapshot BEFORE the bundled CSV — after a Saturday ASX scan silently ran on
 93 names when asx.com.au flaked. The ASX cache + `data_universe/asx_tickers.csv`
 were seeded from a mirror of the official directory (2,212 names, GICS
-sectors); the next successful live fetch replaces both organically. The
-dashboard's ⚠ partial-scan pill is the client-side tripwire.
+sectors); every successful live fetch replaces the cache, the CSV stays as it
+was seeded. The dashboard's ⚠ partial-scan pill is the client-side tripwire.
