@@ -358,6 +358,19 @@ def test_about_page_counts_no_cells():
     assert 'href="system.html#bot"' in text and 'id="bot"' in _read(SYSTEM_HTML)
 
 
+def test_about_page_names_the_decks_own_buttons():
+    """The sentence read "Filter by these under 200 SMA interaction", a heading
+    the deck hides on every screen (styles.css `#toolbar .vkf-label`). It names
+    the three buttons, spelled as the deck spells them."""
+    js = _read(APP_JS)
+    table = js[js.index("const VK_ENTRY = ["):]
+    names = re.findall(r'\["\w+",\s+"(\w+)"', table[:table.index("];")])
+    assert len(names) == 3
+    text = " ".join(re.sub(r"<[^>]+>", "", _html_text(ABOUT_HTML)).split())
+    assert f"Filter by these with the {names[0]}, {names[1]} and {names[2]} buttons on the deck." in text
+    assert "SMA interaction" not in text
+
+
 # -- the status sheet ---------------------------------------------------------------
 
 def test_status_sheet_types_no_rule_and_no_close_target():

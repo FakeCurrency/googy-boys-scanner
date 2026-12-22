@@ -2676,7 +2676,14 @@
     if (fw) fw.hidden = !isFundReit(d);
     checkRecentDividend(d);
     $("#ct-price").textContent = fmt(d.price, cur);
-    const g = $("#ct-grade"); g.textContent = d.grade; g.style.color = GRADE_VAR[d.grade] || "var(--grade-c)";
+    // A name only PhaseMap lists: the grade and side are its reading, not the
+    // scanner's, and wear search's "PM" (22 Dec 2026: a held long opened under
+    // "WATCH SHORT"). Over the grade, not beside it: a phone's one line has no
+    // room left for it, and the ticker is what gives.
+    const pm = d._pm && d.dir;
+    const g = $("#ct-grade"); g.style.color = GRADE_VAR[d.grade] || "var(--grade-c)";
+    g.innerHTML = (pm ? `<span style="display:block;margin-bottom:1px;font-size:10px;color:var(--teal)">PM</span>` : "") + esc(d.grade);
+    g.title = pm ? "PhaseMap's reading of this name, not the scanner's" : "";
     const dirEl = $("#ct-dir");
     if (d.dir) {
       const isShort = d.dir.toUpperCase() === "SHORT";
@@ -2684,7 +2691,7 @@
       // (chart.css), where the header is one line.
       dirEl.innerHTML = `<span class="ct-dir-g" aria-hidden="true">${isShort ? "▼" : "▲"}</span>` +
         `<span class="ct-dir-w">${esc(d.dir)}</span>`;
-      dirEl.title = d.dir;
+      dirEl.title = d.dir + (pm ? " on PhaseMap, not the scanner" : "");
       dirEl.classList.toggle("short", isShort);
       dirEl.classList.toggle("long", !isShort);   // explicit colour both ways (LONG green / SHORT red)
     }

@@ -19,13 +19,33 @@
     if (el) el.innerHTML = `<span class="pm-lg-term">${term}</span>${html}`;
   };
 
+  // The bot's own share of the long-only report: the replay half of
+  // bot_rules.json `evidence_by_market` (scanner/run.py), off the one rules
+  // read nav.js already makes here. Files of two different runs, or no rules:
+  // where the figure is instead of the figure.
+  const rulesRead = typeof window !== "undefined" && window.VivekBook && window.VivekBook.rules
+    ? Promise.resolve(window.VivekBook.rules()).catch(() => null) : Promise.resolve(null);
+  const botsOwn = (rules, vb) => {
+    const own = Object.values((rules && rules.evidence_by_market) || {})
+      .map((m) => m && m.backtest).filter((b) => b && b.n);
+    const n = own.reduce((a, b) => a + b.n, 0);
+    if (!n || own.some((b) => b.generated_at !== vb.generated_at))
+      return "The bot's own rule takes only some of them: see section 8 of the System page. ";
+    const r = own.reduce((a, b) => a + b.n * b.avg_r, 0) / n;
+    return `The bot's own rule takes ${n} of them: ${r >= 0 ? "+" : ""}${r.toFixed(3)}R expectancy. `;
+  };
+  // The report says itself that its exits have no time stop; the bot's have.
+  const noTimeStop = (vb) => [].concat(((vb.portfolio || {}).params || {}).not_simulated || [])
+    .some((x) => /^time_stop\b/.test(x));
+
   // VIVEK walk-forward replay — fills independently of the PhaseMap stats.
-  // REFINE200 #193: the LONG-ONLY report leads, because it is the population
-  // the bot trades (long-only since 2026-09-21); the both-directions report
-  // (shorts included) is only the fallback, and the card says which it read.
-  Promise.all([grab("data/vivek_backtest_longonly.json"), grab("data/vivek_backtest.json")])
-    .then(([lo, both]) => {
-      const pickVb = [[lo, "long-only, the trades the bot takes"], [both, "both directions, shorts included"]]
+  // REFINE200 #193: the LONG-ONLY report leads (the bot is long-only since
+  // 2026-09-21); the both-directions report (shorts included) is only the
+  // fallback, and the card says which it read. Neither is the trades the bot
+  // takes, as the label had it: 252 of the long-only 1,841 (22 Dec 2026).
+  Promise.all([grab("data/vivek_backtest_longonly.json"), grab("data/vivek_backtest.json"), rulesRead])
+    .then(([lo, both, rules]) => {
+      const pickVb = [[lo, "long-only, every armed A+ or A setup"], [both, "both directions, shorts included"]]
         .find(([d]) => d && d.results && d.results.overall && d.results.overall.n);
       if (!pickVb) return;
       const [vb, which] = pickVb;
@@ -39,9 +59,9 @@
       const pf = o.profit_factor === null ? "∞" : o.profit_factor;
       set("fi-vivek", "VIVEK, replayed with real management",
         `${o.n} walk-forward trades (${which}; ${(vb.params && vb.params.period) || ""}, real engine, ` +
-        `next-bar-open fills, stop-first, costs included): ${o.win_rate}% win rate, ` +
+        `next-bar-open fills, stop-first, ${noTimeStop(vb) ? "no time stop, " : ""}costs included): ${o.win_rate}% win rate, ` +
         `${o.expectancy_r >= 0 ? "+" : ""}${o.expectancy_r}R expectancy, profit factor ${pf}, ` +
-        `${o.total_r >= 0 ? "+" : ""}${o.total_r}R total. By signal level — ${parts || "n/a"}. ` +
+        `${o.total_r >= 0 ? "+" : ""}${o.total_r}R total. ${botsOwn(rules, vb)}By signal level — ${parts || "n/a"}. ` +
         `Where a level's expectancy holds up is where its badge earns a place on the chart.`);
     });
 
