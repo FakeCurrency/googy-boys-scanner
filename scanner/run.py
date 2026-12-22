@@ -331,11 +331,12 @@ def _capacity(today: dt.date | None = None) -> dict | None:
 BOT_RULES_FILE = REPO_ROOT / "public" / "data" / "bot_rules.json"
 
 
-def _last_run_records(key: str, live, path: pathlib.Path) -> dict:
+def _last_run_records(key: str, live, path: pathlib.Path, fold=None) -> dict:
     """{market: record}: this process's in-session bot runs (`live()`, one of
     vivek_run's per-market dicts) over the last published `key`, so a market
     that did not run keeps its last record (and resize_book's republish keeps
-    them all)."""
+    them all). `fold(previous record, new record)` may carry something over
+    from the record a new one replaces."""
     out: dict = {}
     try:
         prev = json.loads(path.read_text(encoding="utf-8")).get(key)
@@ -344,7 +345,8 @@ def _last_run_records(key: str, live, path: pathlib.Path) -> dict:
     except (OSError, ValueError, AttributeError):
         pass
     try:
-        out.update(live())
+        new = live()
+        out.update({m: fold(out.get(m), rec) for m, rec in new.items()} if fold else new)
     except Exception as e:          # noqa: BLE001 - a display field, never fatal
         print(f"  WARNING {key} not merged ({type(e).__name__}: {e})", flush=True)
     return dict(sorted(out.items()))
@@ -359,16 +361,42 @@ def _skips(path: pathlib.Path = BOT_RULES_FILE) -> dict:
     return _last_run_records("skips", live, path)
 
 
+def _sector_cap_streak(prev, rec):
+    """`rec`, one market's new fail_open record, carrying how many in-session
+    runs IN A ROW have left the sector cap unable to see its rows and when the
+    first of them was: `sector_cap_off_runs` and `sector_cap_off_since`, read
+    off the record this one replaces. Both are there only while it lasts, so a
+    run whose rows have their sectors again publishes neither and the count is
+    over. The same run published twice counts once. REPORT ONLY: the watchdog
+    reads them (sector_cap_<market>)."""
+    def off(r) -> bool:
+        return isinstance(r, dict) and bool(r.get("sector_merge_failed") or r.get("sector_rows_blank"))
+    if not off(rec):
+        return rec
+    runs, since = 1, rec.get("at")
+    if off(prev):
+        try:
+            runs = max(int(prev.get("sector_cap_off_runs") or 1), 1)
+        except (TypeError, ValueError, OverflowError):
+            pass
+        since = prev.get("sector_cap_off_since") or prev.get("at") or since
+        if prev.get("at") != rec.get("at"):
+            runs += 1
+    return {**rec, "sector_cap_off_runs": runs, "sector_cap_off_since": since}
+
+
 def _fail_open(path: pathlib.Path = BOT_RULES_FILE) -> dict:
     """{market: {at, fills, earnings_lookup_failed, earnings_no_date,
     blank_sector, adv_unknown, sector_merge_failed}}: how many fills the
     market's last in-session run took past a gate that could not be answered
     (vivek_run.LAST_FAIL_OPEN, finding #121). COUNTING ONLY, merged exactly
-    as `skips` is; nothing reads it to decide."""
+    as `skips` is; nothing reads it to decide. While the sector cap cannot see
+    its rows the record also says how many rows, for how many runs in a row
+    and since when (_sector_cap_streak), which the watchdog raises."""
     def live():
         from .broker import vivek_run
         return vivek_run.LAST_FAIL_OPEN
-    return _last_run_records("fail_open", live, path)
+    return _last_run_records("fail_open", live, path, _sector_cap_streak)
 
 
 def _evidence_by_market(bt_path: pathlib.Path = ENTRY_QUALITY_SOURCE) -> dict:

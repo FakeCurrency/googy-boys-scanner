@@ -1052,7 +1052,8 @@ VIVEK_BOT_MAX_DATA_AGE_DAYS = 3
 #    stamps every fresh frame with its fetch time and tags a reused one, and a
 #    held position whose frame was fetched more than this many hours ago is
 #    UNPRICED for the run: not marked, no stop/target/time-stop test, counted
-#    by `unpriced_runs` (alerts at 3/10/30), and the loss guard values it at
+#    by `unpriced_runs` (a log line at 3/10/30, and the watchdog's
+#    `unpriced_<market>` from 3), and the loss guard values it at
 #    its own stop (fail closed, TOP100 #15). 2h tolerates ONE missed fetch
 #    after an on-time run (crypto runs hourly, stock scans ~every 45-60 min),
 #    and no more: a coin missing after a dropped-schedule gap, or a stock
@@ -1550,6 +1551,42 @@ WATCHDOG_STOCK_SCAN_MAX_SESSION_H = 3.0
 # WATCHDOG_STOCK_SCAN_MAX_SESSION_H. Hours are the market's own scan window,
 # so a second day counts and a night, a weekend or a listed closure does not.
 WATCHDOG_NO_BAR_WARN_SESSION_H = 1.0
+# A CHECK THAT GOT NO ANSWER, said out loud (2026-12-22). Some of the bot's
+# checks carry on when their answer cannot be had, behind a green run. The
+# watchdog reads what the runs already record about three of them
+# (watchdog.probe_unanswered). It counts RUNS and TRADES, never hours: a night,
+# a weekend or a late clock adds nothing, and no new run at all is
+# scan_stale_<market>'s to say. None of these moves a trade.
+#   sector_cap_<market> (stock markets): the last in-session run could not give
+#     its rows a sector -- the step raised, or most of the list came out blank
+#     -- and a row with no sector is outside VIVEK_BOT_MAX_PER_SECTOR. A
+#     WARNING on one run, CRITICAL (a red run) from this many in a row. The
+#     cause is code, a committed file or an exchange list that lost its sector
+#     column, never one dropped request (a failed list fetch falls back to a
+#     copy that has them), so a second run that fails the same way is a
+#     standing fault, not a hiccup.
+WATCHDOG_SECTOR_CAP_MAX_RUNS = 2
+#     "Most of the list": under this share of the rows carrying a sector, on a
+#     list of at least this many rows. The share is the line vivek_bot logs its
+#     own "the cap cannot bind" at. Measured 22 Dec 2026 on the rows the bot
+#     was given: NASDAQ 100% of 219, ASX 79% of 111; NASDAQ is 0% without
+#     data/sector_map.json, its only source.
+WATCHDOG_SECTOR_MIN_SHARE = 0.5
+WATCHDOG_SECTOR_MIN_ROWS = 20
+#   unpriced_<market>: a held position has had no price for this many runs in a
+#     row (`unpriced_runs` on its book row), so neither its stop nor its time
+#     stop is tested. A WARNING from the first line, CRITICAL from the second:
+#     the 3 and 10 the run's own log line has always used. Ten runs is a little
+#     over a day of stock scans (7 to 9 a weekday) and ten hours of crypto's.
+WATCHDOG_UNPRICED_WARN_RUNS = 3
+WATCHDOG_UNPRICED_MAX_RUNS = 10
+#   earnings_blind_<market>: the newest trades, this many or more in a row, were
+#     taken with the earnings lookup failed (the `earnings` stamp on each row),
+#     so VIVEK_BOT_EARNINGS_BUFFER_DAYS was not applied to any of them. One bad
+#     run can take several trades, so it is a WARNING until the row of failures
+#     covers this many days, then CRITICAL.
+WATCHDOG_EARNINGS_BLIND_FILLS = 3
+WATCHDOG_EARNINGS_BLIND_DAYS = 2
 # The exchange-closure table must not lapse quietly (2026-12-22). The bot books
 # nothing on a closure listed in MARKET_HOLIDAYS (further down); past a
 # market's last listed day every weekday reads as a session, so a table nobody
@@ -1610,7 +1647,8 @@ WATCHDOG_QUEUE_WAIT_MAX_MIN = 10.0
 # CRITICAL findings whose red run REPEATS while they stay open, every this many
 # days (owner, 2026-12-22: "Do it all" to a weekly reminder for the closure
 # table; the GitHub key's expiry joined it the same day, phase 2). Every other
-# CRITICAL keeps one red run per episode. Once a channel has accepted one of
+# CRITICAL keeps one red run per episode (unpriced_<market>: one for each
+# position that reaches its line). Once a channel has accepted one of
 # these (the phone push), the channel re-sends it on this cadence too, in
 # place of the 6-hourly reminder every other CRITICAL gets: they stay open
 # for weeks by design (watchdog._critical_push).

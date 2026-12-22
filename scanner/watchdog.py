@@ -96,6 +96,17 @@ A probe that could NOT LOOK (no verdict file on this host, the site
 unreachable) says nothing either way: its open findings ride through
 unchanged (_hold_unjudged) and are never "recovered" by an outage. None of
 this decides anything: the guard and the kill switch act exactly as before.
+
+THE CHECKS THAT GOT NO ANSWER (2026-12-22). Some of the bot's checks carry on
+when their answer cannot be had, and a green run was the only trace. Three are
+read off what the runs already record (probe_unanswered), each a WARNING
+first and CRITICAL once it stands:
+  * sector_cap_<market>: the run could not give its rows a sector, so the
+    per-sector cap does not see them;
+  * unpriced_<market>: a held position has had no price for several runs, so
+    its stop is not being tested;
+  * earnings_blind_<market>: trade after trade was taken with the earnings
+    lookup failed, so the days-before-results rule was not applied.
 """
 
 import datetime as dt
@@ -386,6 +397,10 @@ def probe_content(root: pathlib.Path, now: dt.datetime) -> list[dict]:
     # day (2026-12-22): read off each canonical book, on its own clock.
     out += probe_no_bar(root, now)
 
+    # Checks that got no answer, so the run carried on without them
+    # (2026-12-22): the sector cap, a held row's stop, the earnings buffer.
+    out += probe_unanswered(root)
+
     # Crypto scan output: generated_at is wall-clock at scan time, hourly 24/7.
     cv = root / "public" / "data" / "crypto_vivek.json"
     if cv.exists():
@@ -626,6 +641,219 @@ def _no_bar_finding(market: str, rec, now: dt.datetime) -> dict | None:
         f"market is shut on a day the closure table does not list (add the date "
         f"to config.MARKET_HOLIDAYS in scanner/config.py), or the price feed is "
         f"not returning the day's bar (stops are untested until it does)")
+
+
+def _count(v) -> int:
+    """A whole number above zero read out of a data file; 0 for anything else.
+    A junk figure must never raise, nor become a finding of its own."""
+    try:
+        return max(int(v), 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def _when(v) -> str:
+    """A stored UTC stamp as a message prints it, or 'unknown'."""
+    try:
+        t = _parse_ts(v)
+    except Exception:                                              # noqa: BLE001
+        t = None
+    return f"{t:%Y-%m-%d %H:%M} UTC" if t is not None else "unknown"
+
+
+def _few(names: list, limit: int = 8) -> str:
+    """The first `limit` names, and how many more there are."""
+    more = f" and {len(names) - limit} more" if len(names) > limit else ""
+    return ", ".join(_ascii(n) for n in names[:limit]) + more
+
+
+def _unanswered_records(root: pathlib.Path) -> dict:
+    """{finding key: what it is judged on} for every finding probe_unanswered
+    can make. None = nothing there to judge: the file or the record in it is
+    missing, unreadable or the wrong shape."""
+    def read(*parts) -> dict:
+        try:
+            doc = json.loads(root.joinpath(*parts).read_text(encoding="utf-8"))
+        except Exception:                                          # noqa: BLE001
+            return {}
+        return doc if isinstance(doc, dict) else {}
+
+    fail_open = read("public", "data", "bot_rules.json").get("fail_open")
+    out: dict = {}
+    for market in config.MARKETS:
+        rec = fail_open.get(market) if isinstance(fail_open, dict) else None
+        book = read("journal", f"vivek_bot_book.{market}.json")
+        rows = book.get("open") if isinstance(book.get("open"), list) else None
+        out[f"sector_cap_{market}"] = rec if isinstance(rec, dict) else None
+        out[f"unpriced_{market}"] = rows
+        out[f"earnings_blind_{market}"] = None if rows is None else [rows, book.get("closed")]
+    return out
+
+
+def unanswered_unread(root: pathlib.Path) -> set[str]:
+    """The probe_unanswered keys with nothing to judge this run. run() holds
+    their open findings as they were (_hold_unjudged): a file nobody could
+    read must neither announce a standing fault as over nor, once it reads
+    again, raise a second red run for it."""
+    return {key for key, seen in _unanswered_records(root).items() if seen is None}
+
+
+def probe_unanswered(root: pathlib.Path) -> list[dict]:
+    """Checks that got no answer, so the run carried on without them behind a
+    green tick (2026-12-22): sector_cap_<market>, unpriced_<market> and
+    earnings_blind_<market>.
+
+    Each is read off what the runs themselves record -- bot_rules.json
+    `fail_open`, the open rows' `unpriced_runs`, the fills' `earnings` stamps
+    -- and counted in RUNS or TRADES, never hours, so there is no clock here: a
+    night, a weekend and a listed closure add nothing, and no new run at all is
+    scan_stale_<market>'s to say. Each recovers when the next record says the
+    check answered. One finding per market, naming everything open in it.
+
+    Reads, never decides. A file that is missing, unreadable or the wrong shape
+    makes no finding (an unreadable book is book_unreadable_<market>'s) and
+    ends none (unanswered_unread), and one market's junk never costs another
+    its finding. A check that breaks says so under its own key, so it can
+    neither fall silent nor be taken for the all-clear.
+    """
+    records = _unanswered_records(root)
+    out: list[dict] = []
+    for market in config.MARKETS:
+        for name, judge in (("sector_cap", _sector_cap_finding), ("unpriced", _unpriced_finding),
+                            ("earnings_blind", _earnings_blind_finding)):
+            seen = records[f"{name}_{market}"]
+            if seen is None:
+                continue
+            try:
+                found = judge(market, seen)
+            except Exception as e:                                 # noqa: BLE001
+                found = _finding(f"{name}_{market}", "WARNING",
+                                 f"{market.upper()}: the watchdog's {name} check failed on what the "
+                                 f"last run recorded ({type(e).__name__}), so nothing is known about "
+                                 f"it either way - the fault is in scanner/watchdog.py")
+            if found:
+                out.append(found)
+    return out
+
+
+def _sector_cap_finding(market: str, rec) -> dict | None:
+    """The market's last in-session run could not give its rows a sector, and
+    a row with no sector is outside the per-sector cap (`fail_open`: the step
+    raised, or most of the list came out blank).
+
+    A WARNING on one such run, CRITICAL from config.WATCHDOG_SECTOR_CAP_MAX_RUNS
+    in a row (run.py counts them on the record). Stock markets only: crypto's
+    buckets are read off the coin's own symbol (vivek_bot._sector_key), so
+    nothing is let down there when this fails.
+    """
+    if market not in config.MARKET_SCAN_WINDOWS or not isinstance(rec, dict):
+        return None
+    raised, blank = bool(rec.get("sector_merge_failed")), _count(rec.get("sector_rows_blank"))
+    if not raised and not blank:
+        return None
+    runs = max(_count(rec.get("sector_cap_off_runs")), 1)
+    limit = config.WATCHDOG_SECTOR_CAP_MAX_RUNS
+    rows, fills = rec.get("sector_rows"), _count(rec.get("fills"))
+    seen = (f"{blank} of the {_count(rows)} names the latest run looked at had none"
+            if isinstance(rows, int) else "how many is not recorded")
+    took = (f"{_count(rec.get('blank_sector'))} of the {fills} trade(s) it opened went in outside it"
+            if fills else "it opened no trade")
+    if raised:
+        what, ends = "The step that gives each name its sector failed", "that step works again"
+        todo = ("open the latest scan run on GitHub, search its log for 'sector merge "
+                "skipped' (that line names the error) and ask Claude to fix it")
+    else:
+        what, ends = "Most of the list came out with no sector", "most names have one again"
+        # NASDAQ's ticker list ships no sector, so the map is its only source;
+        # the ASX's come with the exchange's own list (scanner/universe.py).
+        todo = ("data/sector_map.json, the only place NASDAQ sectors come from, is damaged "
+                "or has shrunk: ask Claude to put the last good copy back from git"
+                if market == "nasdaq" else
+                f"the exchange's own company list came back without its sectors "
+                f"(data/universe_cache/{market}.json is the last copy): ask Claude to look")
+    return _finding(
+        f"sector_cap_{market}", "CRITICAL" if runs >= limit else "WARNING",
+        f"{market.upper()}: the cap of {config.VIVEK_BOT_MAX_PER_SECTOR} positions per "
+        f"sector cannot see every name. {what} on {runs} in-session bot run(s) in a "
+        f"row (first {_when(rec.get('sector_cap_off_since') or rec.get('at'))}, latest "
+        f"{_when(rec.get('at'))}; red from {limit}), and a name with no sector is "
+        f"outside the cap: {seen}, and {took}. One sector can be overfilled until "
+        f"{ends}, which clears this. What to do: {todo}")
+
+
+def _unpriced_finding(market: str, rows) -> dict | None:
+    """Held positions the last runs could not price: the row is not marked and
+    neither its stop nor its time stop is tested (`unpriced_runs`, counted by
+    vivek_run on the row and dropped by the first run with a price).
+
+    The loss guard speaks only once enough of them together could carry a
+    limit at their stops, so one or two frozen rows were a log line. A WARNING
+    from config.WATCHDOG_UNPRICED_WARN_RUNS runs in a row, CRITICAL from
+    config.WATCHDOG_UNPRICED_MAX_RUNS. Every market: while cached bars last,
+    nothing else here shows a dead crypto feed, because the scan republishes
+    its cached list with a fresh time.
+    """
+    frozen = sorted(((_count(p.get("unpriced_runs")), str(p.get("symbol") or "?"), p)
+                     for p in (rows if isinstance(rows, list) else []) if isinstance(p, dict)),
+                    key=lambda t: (-t[0], t[1]))
+    frozen = [t for t in frozen if t[0] >= config.WATCHDOG_UNPRICED_WARN_RUNS]
+    if not frozen:
+        return None
+    limit = config.WATCHDOG_UNPRICED_MAX_RUNS
+    stuck = [_ascii(sym) for n, sym, _ in frozen if n >= limit]
+    listed = _few([f"{sym} ({n} runs in a row, last priced {p.get('last_mark_day') or 'unknown'})"
+                   for n, sym, p in frozen])
+    found = _finding(
+        f"unpriced_{market}", "CRITICAL" if stuck else "WARNING",
+        f"{market.upper()}: {len(frozen)} held position(s) have had no price, so their "
+        f"stops and time stops are not being tested: {listed}. Red from {limit} runs in "
+        f"a row. A position leaves this list on the first run that gets a price. What "
+        f"to do: look the name up. If it still trades, the price feed is dropping it: "
+        f"tap SCAN for that market, and ask Claude to look if it is still listed the "
+        f"next day. If it has stopped trading for good (taken over, renamed, delisted) "
+        f"no price will come back, and closing it is what the journal page's Emergency "
+        f"close is for")
+    found["names"] = stuck              # who is past the red line: raise_alarm reads it
+    return found
+
+
+def _earnings_blind_finding(market: str, rows) -> dict | None:
+    """The newest trades, one after another, were all taken with the earnings
+    lookup FAILED (`earnings.lookup` on the row). The buffer fails open, so
+    while that lasts nothing keeps the bot out before a company reports.
+
+    Read off open and closed rows alike, newest first, back to the last trade
+    whose lookup answered; a row with no stamp is not judged either way. A
+    WARNING from config.WATCHDOG_EARNINGS_BLIND_FILLS trades in a row (one bad
+    run can take several), CRITICAL once they cover
+    config.WATCHDOG_EARNINGS_BLIND_DAYS days.
+    """
+    if market not in config.VIVEK_BOT_EARNINGS_MARKETS or not config.VIVEK_BOT_EARNINGS_BUFFER_DAYS:
+        return None
+    asked = [p for part in rows if isinstance(part, list) for p in part
+             if isinstance(p, dict) and isinstance(p.get("earnings"), dict)]
+    asked.sort(key=lambda p: str(p.get("opened_at") or ""), reverse=True)
+    blind = []
+    for p in asked:
+        if p["earnings"].get("lookup") != "failed":
+            break
+        blind.append(p)
+    if len(blind) < config.WATCHDOG_EARNINGS_BLIND_FILLS:
+        return None
+    days = sorted({str(p.get("entry_date") or "?") for p in blind})
+    limit = config.WATCHDOG_EARNINGS_BLIND_DAYS
+    span = _ascii(days[0] if len(days) == 1 else f"{days[0]} to {days[-1]}")
+    return _finding(
+        f"earnings_blind_{market}", "CRITICAL" if len(days) >= limit else "WARNING",
+        f"{market.upper()}: the last {len(blind)} trades in a row were taken without "
+        f"knowing when the company reports ({_few([p.get('symbol') or '?' for p in blind])}; "
+        f"{span}). Yahoo did not answer the earnings lookup, and the bot carries on "
+        f"when it does not, so the rule that keeps it out for "
+        f"{config.VIVEK_BOT_EARNINGS_BUFFER_DAYS} days before results was not applied "
+        f"to them. Red once it covers {limit} days. The next trade whose lookup works "
+        f"clears this. What to do: nothing to the trades already open; if it goes on, "
+        f"Yahoo has changed or blocked that page, so ask Claude to check the yfinance "
+        f"version in requirements.txt")
 
 
 def _default_fetch(url: str) -> dict:
@@ -1421,6 +1649,7 @@ def run(dry_run: bool = False, now: dt.datetime | None = None) -> dict:
                      lambda: probe_kill_switch(now, notes=notes, unjudged=unjudged),
                      notes, unjudged)
     findings += probe_content(ROOT, now)
+    unjudged |= unanswered_unread(ROOT)
     findings += probe_runs(_default_fetch, now, notes=notes)
     findings += _soft("GitHub key", _TOKEN_KEYS,
                       lambda: probe_token(_default_health, now, notes=notes,
@@ -1554,7 +1783,12 @@ def raise_alarm(new_state: dict, findings: list[dict], now: dt.datetime,
     stamped `raised`, the stamp rides the shared watchdog state, and recovery
     drops the entry, so the next episode raises again. A CRITICAL first seen
     by the other host (crypto_bot, which never raises) is raised by this one
-    on its next run.
+    on its next run. A finding that lists what it is about (`names`:
+    unpriced_<market>) is raised again when a NEW name joins it: a holding
+    that will never have a price again keeps the finding open for good, and
+    must not be what silences the next one. A name that has left the list is
+    forgotten, so the next time it is stuck counts as new too. (With a channel
+    that took the first one, the next reminder names the newcomer instead.)
 
     CARRIED means a channel ACCEPTED an alert naming the finding (its `told`
     stamp, written by run()). Until 2026-12-22 the test was "a CRITICAL
@@ -1577,13 +1811,22 @@ def raise_alarm(new_state: dict, findings: list[dict], now: dt.datetime,
     out = []
     for f in findings:
         entry = new_state.get(f["key"])
-        if f["severity"] != "CRITICAL" or entry is None:
+        if entry is None:
+            continue
+        named, known = f.get("names"), entry.get("raised_names") or []
+        if named is not None and set(known) - set(named):
+            known = [n for n in known if n in named]
+            entry = new_state[f["key"]] = {**entry, "raised_names": known}
+        if f["severity"] != "CRITICAL":
             continue
         if _carried(f["key"], entry, now):
             continue
-        if entry.get("raised") and not _repeat_due(f["key"], entry["raised"], now):
+        if entry.get("raised") and not set(named or ()) - set(known) \
+                and not _repeat_due(f["key"], entry["raised"], now):
             continue
         new_state[f["key"]] = {**entry, "raised": now.isoformat(timespec="seconds")}
+        if named:
+            new_state[f["key"]]["raised_names"] = sorted({*known, *named})
         out.append(f)
     return out
 

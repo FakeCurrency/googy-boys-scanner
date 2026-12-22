@@ -172,11 +172,11 @@ jobs:
           NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
         run: python -m scanner.watchdog
 
-  # THE WATCHDOG'S RED RUN (REFINE200 #77, 2026-10-14). No alert channel is
-  # configured, so a CRITICAL watchdog finding reached nobody. The watchdog
-  # hands one here ONCE per episode (scanner/watchdog.raise_alarm: only for a
-  # finding no channel has carried, stamped `raised` in its state) and this
-  # job fails on it, so GitHub's own failure email carries it. With the phone
+  # THE WATCHDOG'S RED RUN (REFINE200 #77, 2026-10-14). A CRITICAL watchdog
+  # finding that no channel carried (none is switched on, or the push was
+  # refused) would reach nobody. The watchdog hands each one here ONCE per
+  # episode (scanner/watchdog.raise_alarm, stamped `raised` in its state) and
+  # this job fails on it, so GitHub's own failure email carries it. With the phone
   # push switched on (NTFY_TOPIC) it is the FALLBACK: a CRITICAL whose push
   # the server refused still ends here. A SEPARATE job on purpose: the `check`
   # job above stays green, so the kill switch is never reported as failed and
@@ -205,10 +205,11 @@ jobs:
           ALARM: ${{ needs.check.outputs.watchdog_alarm }}
         run: |
           echo "::error title=Watchdog CRITICAL::$ALARM"
-          echo "Watchdog CRITICAL (no alert channel is configured): $ALARM"
+          echo "Watchdog CRITICAL (no channel carried it): $ALARM"
           echo "This job IS the alarm; the check job in this run ran clean. A fired"
           echo "kill switch or a loss-guard halt is the safety net working, and the"
           echo "line above says so; anything else is a finding to fix. One red run"
-          echo "per episode, weekly for the holiday list and the GitHub key"
+          echo "per episode (and one for each further position left with no price),"
+          echo "weekly for the holiday list and the GitHub key"
           echo "(reminders in between: the run page annotations)."
           exit 1
