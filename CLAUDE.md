@@ -169,8 +169,8 @@ scanner/            config.py (ALL constants) · vivek.py · scan.py · run.py (
                     data.py + exchange_data.py (the one fetch path) · universe.py · conviction.py
                     confluence_alert.py · vivek_backtest.py + vivek_parity.py (+ replay_stats.py,
                     replay_noise.py, replay_replicate.py, replay_summary.py,
-                    replay_pieces.py, replay_halves.py) · vivek_journal.py
-                    (trade primitives + the one close writer) · spec*.py · ignition/ · momentum/
+                    replay_pieces.py, replay_halves.py, replay_fair.py) ·
+                    vivek_journal.py (trade primitives + the one close writer) · spec*.py · ignition/ · momentum/
                     watchdog.py · sectorcache.py · marketcaps.py · history_archive.py
 scanner/broker/     vivek_bot.py (decisions, RINGFENCED) · vivek_run.py (the paper book) ·
                     mark_sanity.py (which prices the book accepts, splits) · vivek_guard.py ·
@@ -219,7 +219,7 @@ them.
 | `lens_backtest.yml` | Sunday `0 8` | replays → `vivek_backtest.json`; in the VIVEK and Specs replays a market whose prices came back for under `LENS_BACKTEST_MIN_COVERAGE` (75%) of its names keeps its last good result, with that run's date (PhaseMap's own replay: 50%, under Lenses) |
 | `vivek_backtest.yml` | 1st `0 8` | `vivek_backtest_longonly.json`, under the same 75% floor |
 | `decision_replay.yml` | push `.github/replay-kick`; manual | READ-ONLY parity replay + V1–V17 + live-vs-replay → summary, the LOG + 90-day artifact; red if `public/data` moved. Its second job `commit-summary` (the only one with `contents: write`, own concurrency group, no WATCHDOG entry: it only follows a replay) commits `data/research/decision_replay/summary.json` + `inputs.json` (NEXT100 #14) |
-| `full_replay.yml` | manual; push `.github/full-replay-kick` | READ-ONLY: the decision replay over EVERY name (about 3,150), in pieces. `plan` writes one list, `pieces` (matrix, at most 8 at once) find the signals, `pool` runs one book over all of them at the live caps plus the two-halves check → summary, the LOG + 90-day artifact. Commits nothing, no WATCHDOG entry. A lost piece: "Re-run failed jobs" within 7 days. NOT YET RUN: starting it is the owner's call |
+| `full_replay.yml` | manual; push `.github/full-replay-kick` | READ-ONLY: the decision replay over EVERY name (about 3,150), in pieces. `plan` writes one list, `pieces` (matrix, at most 8 at once) find the signals, `pool` runs one book over all of them at the live caps plus the two-halves check → summary, the LOG + 90-day artifact. Commits nothing, no WATCHDOG entry. A lost piece: "Re-run failed jobs" within 7 days. First run 23 Dec 2026 on his yes (ten years, 16 pieces, about 40 minutes; what it said is under GAME PLAN); another run is his call |
 | `dispatch_scan.yml` | push `.github/scan-kick` | a real `scan.yml` dispatch — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org + Cloudflare actions |
 | `clock_check.yml` | `33 1` daily; manual | are the cron-job.org jobs still on? ONE read of the job list (`scripts/cronjob_check.py` over `config.CLOCK_JOBS`): red, one run a day until fixed, for a job that is missing, off, has no next run, calls something else or has gone quiet. A failed last call is a WARNING line; no key, no answer or a 429 is `COULD NOT CHECK` and green. Read-only: own group, no WATCHDOG entry |
@@ -802,6 +802,12 @@ The tree must not mention `IGNITION_`. Inverted-looking grades and crypto on
 Yahoo are OWNER (spec) items. `RULESET_VERSION` is 1.4.0 (owner, 2026-12-22:
 the zero-volume HALT RISK tag, gapped targets consumed, the range cleared on
 reset, bands never at zero or one price, "closed through" on the cards).
+**Its published 20-session gain is mostly how it is counted** (found 23 Dec, OPEN):
+`harness._finalize` books the signal day's close when the price never came back to the
+entry level inside the window, which nobody could know on the day. Made-up prices with
+nothing in them print +1.9% through it (48,000 signals); NASDAQ is shown at +2.0% on
+Insights. No signal or grade is touched; read `r_model`, which buys every signal at its
+close.
 
 **IGNITION** (REPORT-ONLY). COIL: SMA 9/26/43/200 within 12%, ATR% bottom 25%
 and 20d volume bottom 35% of a 2-year window, ≥50% under the 3-year high; a
@@ -1404,9 +1410,13 @@ trades on a shut market, shipped early on the owner's order of 22 Dec).
   averaging ≥ the real mean R); beside every variant the paired entry-month
   block-bootstrap 90% band of the R/slot-month difference, P(no gain)
   (variant ≤ baseline; an identical variant reads 1.0) and a dropout-placebo
-  pass rate scored with the real `variant_passes` gate (a weak null for
-  exit-rule variants). Reading rule: a PASS whose placebo rate is high or
-  whose band straddles 0 cannot carry a money decision. `scanner/replay_summary.py`
+  pass rate scored with the real `variant_passes` gate. Reading rule: a PASS
+  whose placebo rate is high or whose band straddles 0 cannot carry a money
+  decision. Since 23 Dec 2026 the placebo prints "says nothing: N out, M in"
+  where other names took the variant's freed slots (18 of 23 on a full-size
+  book; it had printed "0% of 200" for V14, which no draw could have moved).
+  Which names get a slot moves a full-size book by about 15R in ten years by
+  itself, so ask how much of a gain came from trades the rule touched. `scanner/replay_summary.py`
   (#14) writes `data/research/decision_replay/summary.json` (schema 1, the
   live-rules arm's taken trades, each variant's verdict; the decision pack's
   same-weeks figure reads it; `run.slot_scale` names the caps the book ran at)
@@ -1418,8 +1428,8 @@ trades on a shut market, shipped early on the owner's order of 22 Dec).
   per replay, ~2× only on a run where a variant passes. Tests:
   `tests/test_replay_fair_judge.py`, `test_replay_noise.py`,
   `test_replay_summary.py`, `test_decision_replay_workflow.py`.
-- **The full-size replay (22 Dec 2026, simulation only; built, NOT YET RUN,
-  starting it is the owner's call):** `scanner/replay_pieces.py` (plan / piece /
+- **The full-size replay (22 Dec 2026, simulation only; first run 23 Dec, what it
+  said is under GAME PLAN):** `scanner/replay_pieces.py` (plan / piece /
   pool) cuts the signal pass over every name into pieces and hands them back to
   `run_parity(loaded=..., halves=True)`; pooled and whole runs are the same, value
   for value. The pool refuses a missing, unreadable or doubled piece and one from
@@ -1431,10 +1441,21 @@ trades on a shut market, shipped early on the owner's order of 22 Dec).
   live rules and each passing variant on two fixed halves of the list at half the
   caps: "PASS (both halves)" / "(one half only)" / "(neither half)", and only the
   first can be `best_variant`. That is not proof: 2.6% of 1,600 made-up variants
-  that change nothing read both halves. "Beat random days by more than luck" needs P
-  at or under `VIVEK_PARITY_HALVES_MAX_P` (0.10). A run of one market can pass no
-  variant (the gate needs ASX and NASDAQ). Tests: `test_replay_pieces.py`,
-  `test_replay_halves.py`, `test_full_replay_workflow.py`.
+  that change nothing read both halves. "Beat random days by more than luck" needs
+  BOTH Ps at or under `VIVEK_PARITY_HALVES_MAX_P` (0.10): the share of random books as
+  good, and since 23 Dec **P by month** (`replay_noise._p_by_month`: whole entry months
+  resampled, because the trades of one month win and lose together; none under
+  `VIVEK_PARITY_MIN_MONTHS` 12). P by month is a STRICT bar, not the chance of luck (with
+  no edge it reads 0.10 or less 3 times in 100), kept so because random days are an easy
+  opponent: half of them lie before the signal, on the way down to the level, which hands
+  the rules about 0.02R. So every replay report also asks two fairer questions
+  (`scanner/replay_fair.py`, `versus.fair`): the PICK, against another share of that
+  market about as jumpy bought the SAME day, and the DAY, against the same book bought
+  LATER (every trade moved the same number of bars, 60 books; P = the share that did as
+  well, nothing resampled). Read these two first; no gate reads them. A run of one
+  market can pass no variant (the gate needs ASX and NASDAQ). Tests:
+  `test_replay_pieces.py`, `test_replay_halves.py`, `test_replay_noise.py`,
+  `test_replay_fair.py`, `test_full_replay_workflow.py`.
 - **V13 to V17 (22 Dec 2026, simulation only; nothing here is live):** all out on
   day 14, R:R at every fill, no short-history level, half at TP1, the entry stop
   until TP2. One `ParityRules` knob each, all off by default; numbers in
@@ -1521,15 +1542,48 @@ phases to improve it all ... so I can automate my trading"* → "Go phases 1 2 3
 6". The plan is `docs/GAMEPLAN_2026-12-22.md` (9 phases, the road to real
 money, his open decisions); its 140 reviewed findings are
 `docs/archive/GAMEPLAN_2026-12-22_findings.json`. No trade rule, grade, gate
-or book row moved in these phases. Phases 4, 5, 7, 8 and 9 have not started.
+or book row moved in these phases. Phase 4's main run, the full replay, ran on
+23 Dec (its own bullet below); phases 5, 7, 8 and 9 have not started.
 
 - **The 22 Dec replay on hc4-3 code** ("What the 22 Dec replay said" in the
   decision doc): today's rules lost (346 trades, −0.100R; 1W reclaim −0.092R
   over 300), the 7-day wait did nothing, and the 3D reclaim put back scored
   better (V8 +0.238R over 95). It and the 3 Nov run drew different names
-  (33 shared) and the weekly reclaim changed sign between them, so **no
-  replay figure moves a rule until the full-universe replay (phase 4) has
-  run**; hc4-3 was left alone.
+  (33 shared) and the weekly reclaim changed sign between them, so neither
+  figure is quoted for or against a rule any more; hc4-3 was left alone.
+- **The full replay (23 Dec: every name, ten years, hc4-3 rules; "What it said" in
+  the decision doc). No edge shown.** 2,865 trades at +0.032R (+0.060R with stops
+  filled at the stop), $42,000 to $69,000 before fees with an error of about $47,000:
+  level with a share about as jumpy bought the same day (+0.006R apart, P 0.30) and with
+  the same book bought later (+0.011R apart, P 0.30), and behind an index fund by 0.6%
+  to 1.0% of the position a trade (error 0.4).
+  - By the letter of the question written before the run the rules PASS (they beat
+    random days on the whole list and in both halves). That was overruled after the
+    figures were in, because random days proved too easy an opponent; say so whenever
+    the answer is quoted.
+  - The nearest thing to an edge is the DAY on the 1,672 trades most like the live ones
+    (a full 200 bars): +0.036R, and 1 of 60 later books did as well (P 0.02). Four fifths
+    of it is one half of the list and an eighth the last three years; a similar share
+    bought on those days did nearly as well (+0.019R apart, P 0.17), an index fund better.
+  - 141 trades bought in six market rebounds made four fifths of what is left after fees.
+  - **None of 23 rule changes and none of nine new ideas cleared the bar set beforehand.**
+    The nine are dropped for good: never re-tuned and tried again. V14 (the reward check at
+    every fill) may go into hc4-4 as a stricter rule, not as a gain; the 3D reclaim stays
+    out. No market passes for real money.
+  - Waiting on the paper book cannot settle it: a true +0.05R a trade needs about 13 years
+    against zero, about 3 against a similar share bought the same day. A next search is
+    judged on those two opponents and the fund, and locks away whole MONTHS, not names: an
+    idea about the state of the market reads the same weeks in both halves of the names.
+- **A count of closed trades alone reads 0.1R to 0.2R too low on a young book** (23
+  Dec): stops and the 28-day clock close the losers inside a month, the winners stay
+  open. hc4-1's lines count that way: on ten years of the same setups, ending at 0R,
+  PR-0's (-0.25R at 40) is crossed four or five times in ten and PR-1's final one (-0.15R
+  at 40) about six, so neither trip says much (the 3D reclaim stays out because the replay
+  shows no gain from it; all 159 live ones, open rows included, average -0.12R). Print
+  "closes + open" beside any closed-only figure, and draw new lines on entries, as PR-9 on
+  do.
+  Counted alike, the live book and the replay agree on the same days (all 302 trades
+  -0.085R against -0.09R to -0.13R): no fault in the bot.
 - **Deck (phase 1):** the bot strip's recent events come from app.js
   `bookEvents()`: every close is considered (the combined book's closed list
   is market-ordered, never chronological); a close with `closed_at` is

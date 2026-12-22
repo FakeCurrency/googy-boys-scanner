@@ -9,6 +9,12 @@
 > **Update, Tue 22 Dec.** You ordered one rule changed inside hc4-2: the bot no
 > longer trades on a day the exchange is shut. The record is the section
 > "Your ruling, Tue 22 Dec" near the end.
+>
+> **Update, Wed 23 Dec.** The replay over every name and ten years has run: no
+> edge is shown for the rules, and none of 23 changes to them earned its place.
+> It also shows that the lines for PR-0 and PR-1 below were drawn too tight (a
+> count of closed trades alone always reads low on a young book). The record is
+> the last section.
 
 REFINE200 found 200 things to fix, and most of them are fixed in this batch.
 The 20 below would change which trades the paper bot takes, how big they are, or when
@@ -1657,7 +1663,8 @@ is live):
 | `V17_stop_holds_to_tp2` | Leave the stop where the entry set it until the second target? | Break-even at TP1, the TP1 price at TP2. |
 
 V13, V16 and V17 change how a trade is sold, so read their 90% band; the placebo
-column is built for entry filters. The grid now tries 23 variants, so some will
+column is built for entry filters (and since 23 Dec it says so itself where it has
+nothing to say). The grid now tries 23 variants, so some will
 pass by luck: only a pass that repeats counts, on other names or, when the run
 holds every name, in both halves of the list. V15's verdict mixes its rule with
 the calendar: what it would refuse live is the "name is young" row above. The
@@ -1666,7 +1673,8 @@ the 15 minutes after the bell is worth, nor a fill on a day the name did not
 trade: it never makes either. It has one bar a day, so it cannot compare the
 open with the first scan's price.
 
-**The next step that would settle it** is the same replay over every listed
+**The next step that would settle it** (run on his yes on 23 Dec; the last section
+of this pack has the answer) is the same replay over every listed
 name instead of a sample (about 3,150 names; about 25 minutes on the free
 runners over five years by the last run's speed, about an hour over ten; under
 an hour and about two and a half at the older, slower figure). The button is
@@ -1710,6 +1718,23 @@ A truly good one (+0.10R) clears line E 42% of the time at 150 entries and
 half a year. The live book alone is a slow judge; that is the case for
 settling the replay first.
 
+**Those chances were too kind (corrected 23 Dec).** They treat every trade as
+its own throw of the dice. In the full replay the trades of one stretch win and
+lose together, so the average of 40 trades in a row swings more than twice as
+wide (0.30R, not 0.13R). Reworked on the replay's own trades, stitched together
+in stretches of 120:
+
+- **Line A** trips 24% of the time on a losing system (-0.10R), 16% on a harmless
+  one (0R) and 10% on a good one (+0.10R). It stops a bad one a little more often
+  than a good one, and no more than that.
+- **Line E as drafted would wave a worthless system through about one time in
+  six**, not one in twenty, at 150 entries or at 450. To make it one in twenty it
+  has to clear 2.5 standard errors, not 1.645. A truly good system (+0.10R) then
+  passes 23% of the time at 150 entries, 37% at 450 and 47% at 900, which is
+  about three years.
+
+If he freezes the lines (his number 18), line E should read 2.5 errors.
+
 ### Proposed: a go-live bar (NOT set, his ruling)
 
 No document says what result would let real money in, or stop it. The draft:
@@ -1725,6 +1750,12 @@ No document says what result would let real money in, or stop it. The draft:
    than tuned again.
 
 Today no market passes item 1.
+
+**Item 1 needs a harder opponent (23 Dec).** "Above random entry days" proved too easy:
+today's rules clear it, and still do no better than a share about as jumpy bought the
+same day, or than an index fund. If he sets the bar (his number 19), the replay's half of
+it should read: positive after real broker fees, ahead of a share about as jumpy bought
+the same day, and ahead of an index fund held on the same days, in both halves.
 
 ---
 
@@ -1770,7 +1801,7 @@ three groups.
 - **The replay still traded listed products.** It now drops them when the
   live switch is on, so the replay and the bot follow one rulebook.
 
-### Waiting for his OK (built and tested, not merged)
+### Merged on his yes, Wed 23 Dec (PR 125)
 
 - **A real late-session halving is booked as a share split.** The split
   check compares the last accepted mark with the close of the mark's own
@@ -1782,7 +1813,7 @@ three groups.
   has never happened in the book. The fix: call it a split only when the
   vendor's bar for that day no longer contains the mark (history was
   rewritten); if the stock really traded at the mark that day, the move is
-  real. It changes what the book records in that case, so it waits for him.
+  real. It changes what the book records in that case, so it waited for him.
 
 ### His rulings (nothing changed)
 
@@ -1863,6 +1894,8 @@ luck. So the questions and the bar for each are fixed here first.
    luck) is put forward for hc4-4 only if it reads PASS (both halves), its 90%
    band clears zero, P(no gain) is at or under 0.05 and the placebo passes
    less than one time in ten. One of those missing: evidence, not an item.
+   (Found afterwards: the placebo part was empty for 18 of the 23. No verdict
+   hung on it; see answer 3.)
 4. **The 3D reclaim (his number 17)** comes back only if V6 or V8 clears
    number 3 AND the 3D reclaim's own trades average above 0R. If not, the
    question closes as no: live it has lost over every cycle.
@@ -1879,6 +1912,201 @@ What it cannot say, whatever comes out: it knows only companies still listed
 today, so every average is kinder than life was (the random days share that,
 which is why number 1 asks for both); it buys at the next open, not at the
 scan's price; and ten good years would not promise an eleventh.
+
+### What it said (23 Dec)
+
+Green in about 40 minutes: 16 pieces, prices for 3,099 of the 3,145 names (98.5%),
+2,982 replayed (ASX 1,639, NASDAQ 1,191, crypto 152). The first year and a bit of
+each download only warms up the averages, so the trades run from Feb 2018 to
+21 Dec 2026. Seven checkers and a sceptic then recounted it with their own code.
+
+**In one line: over nine years today's rules made a little money, and it is not shown
+that the rules are what made it.**
+
+| List | Trades | Average R (house) | Same names, random days | P as printed | P by month |
+|---|---|---|---|---|---|
+| whole list | 2,865 | +0.032 (+0.060) | +0.006 | 0.00 | 0.20 |
+| half A | 1,193 | +0.064 (+0.093) | +0.007 | 0.00 | 0.04 |
+| half B | 1,561 | +0.041 (+0.065) | +0.002 | 0.00 | 0.11 |
+| ASX | 983 | +0.040 (+0.067) | -0.003 | 0.05 | 0.10 |
+| NASDAQ | 1,845 | +0.025 (+0.053) | +0.010 | 0.30 | 0.36 |
+| crypto | 37 | +0.166 (+0.217) | +0.011 | 0.20 | 0.18 |
+
+**By the letter of the test written beforehand, the rules pass. I am calling it a no
+all the same, and that is a judgement made after seeing the figures, so here is all of
+it.**
+
+- The bar in question 1 was: above 0R, and better than the same names bought on random
+  days with a P at or under 0.10, on the whole list and in each half. The report printed
+  0.00 three times.
+- That P was too kind. Its 20 random books spread their days out one trade at a time,
+  while real trades win and lose in bunches. My first correction, whole months kept
+  together (the last column), was too harsh. Two checkers then sized it on made-up
+  histories with no edge in them, and by sliding the whole calendar along the years:
+  luck has about one chance in 12 to 18 on the whole list, and one in 20 to 50 in the
+  halves. That still passes.
+- **The opponent I had picked was too easy.** Half of those random days fall before the
+  signal, while the price was still on its way down to the level: the same trades bought
+  15 to 63 trading days early made -0.07R. That alone hands the rules 0.02R of their
+  0.026R lead, and it would flatter any rule that buys a dip. So the question is asked
+  again below against opponents that hand them nothing.
+
+**Two fairer opponents** (now in every replay report, "The pick and the day"; run
+51175605953 printed them from the stored trades; in brackets, with stops filled at the
+stop, as an order resting with a broker would be):
+
+| The question | Beside | All 2,865 trades | 90% band | P | The 1,672 on a full 200 bars | 90% band | P |
+|---|---|---|---|---|---|---|---|
+| the pick | another share about as jumpy, same day | +0.006R (-0.006R) | -0.015 to +0.028 | 0.30 | +0.019R (+0.008R) | -0.014 to +0.051 | 0.17 |
+| the pick | any other share, same day | +0.034R (+0.002R) | +0.009 to +0.057 | 0.01 | +0.051R (+0.017R) | +0.015 to +0.084 | 0.02 |
+| the day | the same book, bought later | +0.011R (+0.011R) | -0.019 to +0.043 | 0.30 | +0.036R (+0.036R) | +0.005 to +0.067 | 0.02 |
+
+On the whole list nothing is shown, for the pick or for the day: 18 of the 60 books
+bought later did as well. The "any other share" row is the yardstick and not the rules:
+the picks are calmer than the average share, and the replay fills a stop at the day's
+worst price, which costs a jumpy share most. With stops filled at the stop most of that
+lead goes.
+
+**One group does show something: the day, on the trades most like the live ones** (a
+level on a full 200 bars, the last three columns). Only 1 of the 60 later books did as
+well. It is worth about $2,900 a year, and it is the nearest thing to an edge in here.
+
+- For it: the lead is the same at both stop fills, and taking away its two best and its
+  two worst months leaves it where it was.
+- Against it: four fifths of it comes from half B of the list (half A: +0.015R, and 17 of
+  60 later books did as well), and only an eighth from the last three years (+0.010R, 18
+  of 60).
+- It is one of a dozen cuts looked at, by a test found to be a little kind. The sceptic's
+  stricter count of the same trades says luck would do it 6 to 8 times in 100.
+- It is the day and not the pick. A share about as jumpy did nearly as well on those
+  days, and an index fund bought on them did better (the money, below).
+
+So it is worth remembering, not worth money yet.
+
+**"Not shown" is not "shown to be nothing".** A real edge of +0.05R a trade would have been
+seen about nine times in ten, a smaller one often missed. The figures still leave room
+for one worth some $4,000 to $6,000 a year. It is for the rules to show they are worth
+having, and the money is where they fall short.
+
+**The money**, at $2,500 a trade, 60 slots and $150,000 (A$ and US$ added one for one):
+
+| | Stops filled at the day's worst price | At stops like the live book's | Stops filled at the stop |
+|---|---|---|---|
+| made in 8.9 years, before broker fees | +$42,303 | about +$58,000 | +$68,629 |
+| after the ASSUMED minimum fees | +$27,223 | about +$43,000 | +$53,549 |
+| a year on $150,000, after those fees | 2.0% | 3.2% | 4.0% |
+| worst fall of the account | 21% (Aug 2018 to Mar 2020) | | 17% |
+| the same dollars, days and portions in index funds (STW, QQQ) | +$113,251 | +$113,251 | +$113,251 |
+| what the bot trailed the funds by, of the position a trade (error 0.4) | 1.0% | 0.8% | 0.6% |
+
+- The live book's own stops land a third to a half of the way from the stop to the worst
+  price, hence the middle column. The error on the total is about $47,000 either way
+  (whole calendar months of profit redrawn: 95% of them end between -$53,000 and
+  +$133,000), so rules that make nothing would show this much about one time in five.
+  Without its best 26 trades (of 2,865) the first column is nil.
+- Of the +$42,303, $18,751 was banked and $23,552 is the mark on 58 positions still
+  open when the prices ended.
+- **The funds did better in eight of the nine years, and their worst fall was smaller
+  (15%).** It is the firmest result here: at stops like the live book's, luck alone would
+  do it about 2 times in 100 (9 in 100 on the trades most like the live ones). Most
+  of it is NASDAQ against QQQ, in a very good decade for the biggest companies. On the
+  ASX alone it is inside the error, and so it is with STW bought for every trade (0.4%).
+  $150,000 left in STW the whole time became about $310,000; the bot's account $192,000
+  to $219,000.
+- 77% of trades end on the 28-day clock.
+- **A leftover tenth holds a whole slot.** After the third target the last tenth can
+  run for years and still counts as one of the 60. Since 2024 about 32 of the 58
+  open rows were such tenths, so on average only $79,509 of the $150,000 was in the
+  market. It is not a hidden edge: the signals refused for a full book averaged
+  -0.003R on the days they competed.
+
+**Where the gain came from: six market rebounds.** 141 of the 2,865 trades were shares
+bought while fewer than one in five shares of their market stood above its 200-day
+average (Dec 2018 to Jan 2019, Mar to Apr 2020, May to Jul 2022, Sep to Oct 2022, Apr
+2025, Nov 2026). They averaged +0.62R and made about $34,500 of the $43,000 left after
+fees at stops like the live book's. The other 2,724 averaged +0.002R to +0.03R and made
+the other $8,700 between them, in almost nine years. In those weeks nearly everything
+bounced: a share about as jumpy did about as well (+0.52R), and the index funds made as
+much as the bot ($34,800 against $35,200, before fees). So this is the market's rebound
+and not the bot's choosing.
+
+**The eight questions, by the rules written beforehand:**
+
+1. **Are today's rules any good? Not shown, so no.** By the letter of the question, yes;
+   against opponents that hand them nothing, and against an index fund, no (above).
+2. **On a fair history: the same answer.** The 1,672 trades on a full 200 bars averaged
+   +0.040R and the 1,193 on a short history +0.020R. Same sign, so the whole list stands.
+3. **A change of rule: none of the 23 is shown to help.** Eight passed on the whole
+   list; seven of them in neither half, one (no weekly break, V9) in one half only.
+
+   | The nearest | R per slot-month (live +0.016) | 90% band of the gain | P(no gain) | Half A (live +0.026) | Half B (live +0.022) |
+   |---|---|---|---|---|---|
+   | reward check at every fill (V14) | +0.026 | +0.004 to +0.016 | 0.00 | +0.021 | +0.023 |
+   | 3D reclaim back, off the ASX (V8) | +0.027 | -0.003 to +0.026 | 0.09 | +0.029 | +0.021 |
+   | no weekly break (V9) | +0.020 | -0.000 to +0.010 | 0.07 | +0.028 | +0.022 |
+   | A+ only (V5) | +0.022 | -0.001 to +0.013 | 0.08 | +0.018 | +0.020 |
+   | no time stop (V1) | +0.026 | -0.010 to +0.034 | 0.24 | +0.027 | +0.014 |
+
+   **V14's gain is luck of the slots, not its rule.** It refused 103 live trades worth
+   -3.7R. The rest of its +57.8R came from other names landing in the freed slots, trades
+   its rule says nothing about. Asked directly, the 235 weekly reclaims it would refuse
+   made -0.021R and the others +0.025R, a gap inside the error.
+4. **The 3D reclaim (number 17): closed, no.** Everywhere (V6) it failed; off the ASX
+   only (V8) it passed the whole list and neither half, with a band that touches zero.
+   With no cap on slots its 9,591 trades averaged +0.009R.
+5. **How long to hold, how to sell: nothing changes,** because nothing is shown to be
+   better, not because 28 days is shown to be best. Holding 42 or 56 days is a draw,
+   selling half at the first target makes no difference at all, and cutting at -0.5R
+   (V11) costs money at the worst-price stop fill and is a wash at the live one.
+6. **The ASX stays in the paper book.** Leaving it out (V7) passed in neither half, and
+   its own row is above zero in both. After broker minimums little of it would be left.
+7. **The reward check at every fill (V14, number 15) and the wait after a time stop (V12,
+   number 16) are both harmless,** and neither should be expected to gain anything.
+8. **Real money: no market passes.** This one hangs on number 1, so by the letter the
+   replay's half of the bar is met, and I am overruling it for the same reasons: nothing is
+   shown against a fair opponent, and an index fund did better. The ASX comes nearest. Its
+   three rows (the whole list and each half) clear the bar even by month, by a hair: 0.10,
+   0.08 and 0.09. But it leads a share about as jumpy by only +0.024R (P 0.17) and its own
+   trades bought later by +0.022R (P 0.10), and it trails its index fund by 0.2% to 0.5%
+   (error 0.35).
+
+**What the replay cannot see.** It could be relied on to notice a change worth about
++0.02 to +0.03R per slot-month, which is more than the live rules make in all. And which
+names happen to get a slot moves the whole book by about 15R in ten years, by itself; the
+live rules' own book was a slightly unlucky draw, which is why 19 of the 23 changes look
+better than it. So a small gain in one run is not a reason to change anything.
+
+**Waiting will not settle it either.** Judged against zero, the paper book needs about 13
+years before a true +0.05R a trade stands two errors clear. Judged against a similar
+share bought the same day it needs about 3.
+
+**The live book beside it: the bot does what its rules say, at the prices they see.**
+
+| | Every trade (302) | Only the ones the rules have closed (170) |
+|---|---|---|
+| the live book, 28 June to 22 Dec | -0.085R (-25.8R in all) | -0.281R |
+| the same setups on the same days in the replay (two ways of matching them) | -0.09R to -0.13R | -0.26R to -0.29R |
+
+- About one five-month stretch in four or five was as bad or worse. The market the bot
+  buys from fell over these months, and that explains most of it.
+- Rebuilt scan by scan from the published prices, 193 of 199 stock trades land within
+  0.03R of the book. The price paid is the replay's, once later dividends are put back
+  (+0.01% apart). Looking once an hour instead of leaving orders with a broker costs
+  about 0.02R a trade.
+- **A count of closed trades only makes any young book look 0.1R to 0.2R worse than it
+  is.** Stops and the 28-day clock close the losers inside a month; the winners stay
+  open. Start the replay's own book fresh in any month and look six months later: closed
+  trades average -0.09R, the same purchases run to their end +0.03R. So about two thirds
+  of the -0.281R is how it is counted. Read the "closes + open" figure beside it.
+- **That fault was in the first checkpoints too, and I drew them.** They were described as
+  lines a harmless setup would cross less than one time in 20. On ten years of the same
+  setups, bought at the live pace and ending at 0R, the whole-cycle line (PR-0: 40 closes
+  at -0.25R or worse) is crossed four or five times in ten and the 3D-reclaim line (PR-1:
+  40 closes at -0.15R or worse) about six. So those two trips told us next to nothing.
+  hc4-2's lines and the draft ones for hc4-3 read every purchase at day 29 and do not have
+  the fault.
+- **Leaving the 3D reclaim out still stands.** The replay finds no gain in it, and counted
+  in full, open rows and all, the 159 taken live average -0.12R (error 0.06).
 
 ### Looking for a better rule (the test was written before the locked part was opened)
 
@@ -1907,3 +2135,44 @@ An idea passes only if all five hold on the locked part:
 
 A pass is a candidate for hc4-4 and his ruling, to be watched on paper first. A
 fail is dropped for good: the same idea is not adjusted and tried again here.
+
+### What the search found (one run each, 23 Dec)
+
+**All nine ideas failed, and all nine are dropped.** A checker re-ran every one with
+its own code and got the same answer nine times.
+
+- **The nearest miss:** buy a reclaim only while fewer than one in five shares
+  of the market are above their 200-day average. 361 locked trades at +0.34R, above
+  zero in all three pieces, but P 0.008 against the 0.0056 it needed, and about 10
+  trades a year since 2023 against 60. It is not worth watching either: the average
+  share bought on the same days gained more (7.6% in 20 sessions against 5.8%).
+- The same idea held for 56 days made +0.55R, and the average share on the same days
+  about half an R more than that.
+- The other seven averaged from +0.00R to +0.12R on the locked trades. Every one of the
+  nine failed at least two of the five checks.
+- **How far to trust the "no".** A true gain of +0.20R a trade would have been caught
+  about nine times in ten, +0.10R less than half the time. So no big gain was missed; a
+  small one could have been.
+- **A lesson for the next search.** The lock held back other NAMES in the same years. An
+  idea about the state of the market reads the same weeks twice that way, so 314 of the
+  361 trades above were no real test. The next one must lock away whole months.
+
+### Found on the way: PhaseMap's published gain is mostly how it is counted
+
+The Insights page says PhaseMap's signals on NASDAQ gain +2.0% in the next 20 sessions
+against -0.3% for random days (+0.8% against 0.0% on the ASX). **Prices with nothing in
+them print the same.** 3,000 made-up shares, each a fair coin every step, put through
+PhaseMap's own replay code gave 48,000 signals and +1.9%.
+
+- The cause is how it books the purchase (`_finalize` in `phasemap/backtest/harness.py`).
+  If the price comes back to the entry level within 20 sessions, that level is the price
+  paid. If it never comes back, the signal day's close is. But a price that never comes
+  back is one that ran away, and nobody knew on the day that it would. That fifth of the
+  signals printed +11.6% on the made-up prices, the rest -0.7%.
+- PhaseMap's own trade model (`r_model`) buys every signal at its close and is not
+  flattered: on the made-up prices it printed +0.02R, near enough nothing. Read that one.
+  On five years of real prices it says -0.15R a trade on ASX longs and +0.03R on NASDAQ
+  longs.
+- No signal, zone or grade is touched by this, and the bot does not trade PhaseMap. Only
+  the figure on the page is wrong. It is NOT fixed yet: the fix (a signal that never came
+  back is no trade) goes with number 21.
