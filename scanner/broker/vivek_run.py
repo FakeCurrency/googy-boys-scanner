@@ -1316,7 +1316,9 @@ def close_bot_position(symbol: str, market: str, price: float,
     book is then left untouched and unsaved.
     """
     price = float(price)
-    if price <= 0:
+    # NaN and +inf are not <= 0 (CLAUDE.md, NaN discipline): either one closed
+    # the row at a price and an R that are not numbers, for good.
+    if not (math.isfinite(price) and price > 0):
         raise ValueError(f"close price must be positive, got {price!r}")
     book = _load_market_book(market)     # corrupt book -> BookCorruptError (C2)
     sym = str(symbol or "").upper()
@@ -1386,7 +1388,8 @@ def close_bot_batch(entries: list[dict]) -> tuple[list[dict], list[dict]]:
             price = float(e.get("price"))
         except (TypeError, ValueError):
             price = 0.0
-        if market not in config.MARKETS or not sym or price <= 0:
+        if (market not in config.MARKETS or not sym
+                or not (math.isfinite(price) and price > 0)):   # NaN/inf are not <= 0
             failed.append({**e, "why": "invalid entry (symbol/market/price)"})
             continue
         try:
