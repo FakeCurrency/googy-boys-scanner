@@ -425,10 +425,14 @@ def test_bot_walks_the_cells_weekly_first_and_falls_through():
     # Weekly NOT armed → fall through to the Daily plan.
     d = vivek_bot.evaluate_setup(_row(plans={"1D": _bplan(entry_trigger="break"), "1W": _bplan(armed=False)}))
     assert d["timeframe"] == "1D"
-    # Weekly armed on a RETEST (no cell) no longer blocks the row: 3D reclaim is taken.
+    # Weekly armed on a RETEST (no cell) does not block the row: the 1D break is taken.
+    d = vivek_bot.evaluate_setup(_row(plans={"1W": _bplan(entry_trigger="retest"),
+                                             "1D": _bplan(entry_trigger="break")}))
+    assert d["take"] is True and d["timeframe"] == "1D" and d["entry_type"] == "break"
+    # hc4-3 (owner, 2026-12-22): the 3D reclaim is no longer a cell.
     d = vivek_bot.evaluate_setup(_row(plans={"1W": _bplan(entry_trigger="retest"),
                                              "3D": _bplan(entry_trigger="reclaim")}))
-    assert d["take"] is True and d["timeframe"] == "3D" and d["entry_type"] == "reclaim"
+    assert d["take"] is False
     # 1D reclaim / 3D break are NOT cells.
     for plans in ({"1D": _bplan(entry_trigger="reclaim")}, {"3D": _bplan(entry_trigger="break")}):
         d = vivek_bot.evaluate_setup(_row(plans=plans))

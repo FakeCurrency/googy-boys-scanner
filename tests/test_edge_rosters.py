@@ -53,7 +53,7 @@ def test_high_conviction_mirrors_the_deck_condition():
     assert SRC.count("conviction.is_high_conviction(row)") == 1, "the roster re-typed the rule"
     armed_reclaim = {"1W": {"armed": True, "entry_trigger": "reclaim", "structural_tps": 0}}
     assert er.high_conviction(_row(plans=armed_reclaim)) is True          # A+ grade path
-    assert er.high_conviction(_row(plans={"3D": {"armed": True, "entry_trigger": "reclaim"}})) is True
+    assert er.high_conviction(_row(plans={"3D": {"armed": True, "entry_trigger": "reclaim"}})) is False   # hc4-3
     assert er.high_conviction(_row(plans={"1D": {"armed": True, "entry_trigger": "break"}})) is True
     weak = _row(grade_raw="A+", plans=armed_reclaim); weak["grade"] = "B+"
     assert er.high_conviction(weak) is False, "grade A/A+ is required"
@@ -349,7 +349,7 @@ def test_without_history_a_mid_session_file_on_disk_is_not_a_roster(tmp_path, mo
 
 def test_every_new_row_says_which_high_conviction_rule_judged_it(monkeypatch):
     rows = er.roster_rows(_scan([_row()]), "asx")
-    assert rows[0]["hc_rule"] == "cells=1W:reclaim/break;3D:reclaim;1D:break grades=A+/A"
+    assert rows[0]["hc_rule"] == "cells=1W:reclaim/break;1D:break grades=A+/A"
     from scanner import conviction
     monkeypatch.setattr(conviction, "HC_CELLS", {"1W": ("reclaim",)})
     assert er.roster_rows(_scan([_row()]), "asx")[0]["hc_rule"] != rows[0]["hc_rule"], \

@@ -636,6 +636,10 @@ VIVEK_BOT_MIN_RR       = 1.5       # skip setups whose R:R (to TP2) is below thi
 # their 200 SMA so they over-produce reactions, but aren't what we want the bot
 # trading. Affects the bot's selection only; the scanner still displays them.
 VIVEK_BOT_EXCLUDE_FUNDS = True
+# hc4-3 (owner, 2026-12-22): also skip a row whose NAME matches
+# PRODUCT_NAME_PATTERNS (preferred lines, notes, warrants, LICs). The book held
+# HBANP, STRF twice, HM1 and NGI; rows already taken stay as taken.
+VIVEK_BOT_EXCLUDE_PRODUCTS = True
 
 # ── PRODUCT flag — DISPLAY-ONLY, published as `is_product` (2026-08-19) ──────
 # Name patterns for the non-operating instrument classes the fund keyword list
@@ -690,7 +694,10 @@ PRODUCT_NAME_PATTERNS = (
 # what is worth taking; the bot deliberately does NOT import that module
 # (its ruleset stays its own, and the fence in test_conviction.py stays).
 # The level gate below (VIVEK_BOT_LEVEL_TF_ALLOW) still applies on top.
-VIVEK_BOT_ENTRY_CELLS = {"1W": ("reclaim", "break"), "3D": ("reclaim",), "1D": ("break",)}
+# 2026-12-22 (hc4-3, owner: "Do it all"): the 3D reclaim is OUT. Its checkpoint
+# PR-1 was read for the last time on 16 Nov and TRIPPED (-0.264R a trade over
+# 42 rules closes, line -0.15R); the agreed response was to stop opening it.
+VIVEK_BOT_ENTRY_CELLS = {"1W": ("reclaim", "break"), "1D": ("break",)}
 # W3-ONLY LEVEL GATE (owner-signed 2026-08-02, pre-registered cycle "w3-1").
 # The bot considers only candidate rows whose headline plan level_tf is in this
 # tuple. Evidence: three disjoint pre-registered samples (IS / OOS / C3) each
@@ -718,7 +725,12 @@ VIVEK_BOT_LEVEL_TF_ALLOW = ("weekly", "3d")
 # grades, cells and level gate, plus the fill re-check (#152), one position
 # per company (#12), GICS sector buckets (#13/#143), grading on the bot's own
 # plan (#7) and the W+H4 point fix (#148).
-VIVEK_BOT_CYCLE_TAG = "hc4-2"
+# 2026-12-22: cycle "hc4-2" ENDED by the owner's ruling ("Do it all", then "New
+# cycle now"). Its open rows keep their tag and run to their exits. New rows
+# carry "hc4-3": no 3D reclaim, no fund/LIC/preferred product row
+# (VIVEK_BOT_EXCLUDE_PRODUCTS), the loss guard reads the last accepted mark
+# for a price the run refused, and the crypto feed drops unfinished candles.
+VIVEK_BOT_CYCLE_TAG = "hc4-3"
 # THE FILL RE-CHECK (#152, hc4-2). A break plan's entry is the level that was
 # broken, but the trigger bar has already closed above it, so the book fills
 # higher (median 3.96% above the plan entry live; WBC filled 0.03R below its
@@ -929,7 +941,7 @@ VIVEK_PARITY_SLOT_SCALE_MIN = 3
 # live book's market mix at entry, read from these cycles' rows in
 # journal/vivek_bot_book.json at run time (equal weights, with a note, when
 # the book is unreadable).
-VIVEK_PARITY_LIVE_CYCLES = ("hc4-1", "hc4-2")
+VIVEK_PARITY_LIVE_CYCLES = ("hc4-1", "hc4-2", "hc4-3")
 # NEXT100 #18: every variant that passes the grid is re-run (baseline + that
 # variant only) on a second sample that shares no name with the first -- the
 # even stride over the names the first draw left -- before its verdict reads

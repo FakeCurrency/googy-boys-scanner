@@ -25,7 +25,7 @@ def test_the_bot_cells_are_the_deck_cells():
 
 
 def test_the_walk_order_is_weekly_first():
-    assert list(config.VIVEK_BOT_ENTRY_CELLS) == ["1W", "3D", "1D"]
+    assert list(config.VIVEK_BOT_ENTRY_CELLS) == ["1W", "1D"]
 
 
 def test_shorts_stay_off_and_the_level_gate_stands():

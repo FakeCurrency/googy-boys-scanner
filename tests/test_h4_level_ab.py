@@ -71,12 +71,13 @@ def _plan(trigger, rr):
 
 def test_a_name_is_graded_on_the_plan_the_scan_grades(monkeypatch):
     """scan.py since hc4-2 (#7): an armed 1W retest is no entry cell, so the
-    armed 3D reclaim under it sets the grade, not the weekly plan's poor R:R."""
+    armed 1D break under it sets the grade, not the weekly plan's poor R:R
+    (the 3D reclaim did until hc4-3 took it out of the cells)."""
     monkeypatch.setattr(vivek, "score_and_grade", lambda sig: (9, "A+", []))
     monkeypatch.setattr(vivek, "build_plans",
-                        lambda df, sig: {"1W": _plan("retest", 1.0), "3D": _plan("reclaim", 2.0)})
+                        lambda df, sig: {"1W": _plan("retest", 1.0), "1D": _plan("break", 2.0)})
     out = h4_level_ab.outcome(_frame())
-    assert (out["armed_tf"], out["grade"]) == ("3D", "A+")
+    assert (out["armed_tf"], out["grade"]) == ("1D", "A+")
 
 
 def test_the_ab_harness_never_writes_anything():

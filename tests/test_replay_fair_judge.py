@@ -139,7 +139,7 @@ def test_the_live_mix_reads_the_live_cycles_rows_and_falls_back_to_equal_weights
     assert gone["source"] == "equal" and "unreadable" in gone["note"]
     assert set(gone["weights"]) == set(config.MARKETS)
     assert sum(gone["weights"].values()) == pytest.approx(1.0, abs=0.01)
-    assert config.VIVEK_PARITY_LIVE_CYCLES == ("hc4-1", "hc4-2")
+    assert config.VIVEK_PARITY_LIVE_CYCLES == ("hc4-1", "hc4-2", "hc4-3")
 
 
 # ------------------------------------------------- #20 sectors

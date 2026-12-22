@@ -65,7 +65,9 @@ breakout on crypto, ASX and NASDAQ.
   from 2 Nov, items 2, 3, 4, 6, 7 approved; 1 and 5 not) is the second. No rule
   changes mid-cycle (one exception, on his own order of 22 Dec inside hc4-2:
   no trades on a shut market, "Session gate and shut days" below; an hc4-2
-  read can be split on that date); trade-affecting proposals go in
+  read can be split on that date). **hc4-3** is live from 22 Dec 2026 ("Do it
+  all", then "New cycle now"): hc4-2 ended that day, its open rows run to
+  their exits under the rules they were opened with. Trade-affecting proposals go in
   `docs/DECISIONS_2026-10-14.md` and land together as the next cycle. Which
   trades get taken is always his call.
 - **Removed features stay removed** (write-ups in `docs/claude-history.md`):
@@ -89,8 +91,10 @@ breakout on crypto, ASX and NASDAQ.
 - **Reliability without paying** (2026-10-06): free cron-job.org jobs are the
   real clock. **The ASX close is 16:40 Sydney** ("Fix it properly").
 - **Crypto prices come from exchange klines** (2026-09-28).
-- **HIGH CONVICTION = the four cells** (2026-09-20, "Drop it" to the structure
-  branch); the bot trades them at A/A+ (2026-09-21). Since hc4-2 (PR-6 tripped,
+- **HIGH CONVICTION = the bot's cells** (four from 2026-09-20, "Drop it" to
+  the structure branch; THREE since hc4-3, 2026-12-22: 1W reclaim, 1W break,
+  1D break; the 3D reclaim went on PR-1's final trip); the bot trades them at
+  A/A+ (2026-09-21). Since hc4-2 (PR-6 tripped,
   approved 2 Nov) the deck and chart show them as a plain **"Bot cell"** tag
   (`×n` for several cells), not a gold 🎯 badge; the Discord digest's wording
   is unchanged.
@@ -296,16 +300,32 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   one WARNING; #8), and a non-finite fill, stop or risk is refused
   (`bad_fill`). An unreadable book aborts the runner. **Never hand-edit rows;
   never edit a closed row.**
-- **What it takes** (cycle `hc4-2`, since 2026-11-02; hc4-1 ran 2026-09-21 →
-  2026-11-02): `grade_raw` A/A+, LONG,
+- **What it takes** (cycle `hc4-3`, since 2026-12-22; hc4-1 ran 2026-09-21 →
+  2026-11-02, hc4-2 2026-11-02 → 2026-12-22): `grade_raw` A/A+, LONG,
   the first armed complete plan walking `VIVEK_BOT_ENTRY_CELLS` 1W (reclaim,
-  break) → 3D (reclaim) → 1D (break), on a row reacting at a weekly/3d level
+  break) → 1D (break), on a row reacting at a weekly/3d level
   (`VIVEK_BOT_LEVEL_TF_ALLOW`). Funds/REITs out (the bot's own ringfenced
-  substring matcher). Gates: min price, min ADV and ≤2% of ADV, R:R ≥ 1.5,
+  substring matcher), and since hc4-3 preferred lines, notes, warrants and
+  LICs too (`VIVEK_BOT_EXCLUDE_PRODUCTS`: the name against
+  `config.PRODUCT_NAME_PATTERNS`, skip `listed_product`; the bot still never
+  reads the display field `is_product`). Gates: min price, min ADV and ≤2% of ADV, R:R ≥ 1.5,
   stop 1–25% (re-read at the FILL), NASDAQ earnings buffer 3 days on the
   market's date, 7-day re-entry cooldown, data ≤3 days old; a fill off a reused
   cache frame is skipped and retried. Cells pinned equal to
   `conviction.HC_CELLS` (`tests/test_bot_alignment.py`).
+- **hc4-3 changed** (owner, 22 Dec; `tests/test_hc43_rules.py`): no 3D
+  reclaim (a row with only that plan is `no_cell_plan`, and a row is now
+  graded on its 1W or 1D cell plan, else its first armed plan); the listed
+  product block above; the crypto universe drops CHFAU and the "PC" + seven
+  digit loan notes; the Coinbase reader drops a candle that has not opened
+  yet and a bar dated after today always counts as forming; the loss guard
+  values a position whose print mark-sanity refused this run at its last
+  ACCEPTED mark (`guard_price_of`), as the kill switch does; the kill switch
+  keeps the book's mark over a stock quote whose newest bar is older than
+  `last_mark_day`. Half days stay ordinary sessions (his call). Two ideas are
+  NOT in and wait for their replay numbers: a 7-day wait after a time stop,
+  and skipping a market whose newest bar is not today's. hc4-3 has no
+  pre-registered checkpoint lines yet.
 - **hc4-2 added** (owner-approved 2 Nov; `tests/test_hc42_rules.py`): the row
   is GRADED on the plan the bot walks to (`vivek.first_cell_tf`, used by
   scan.py and the backtest; no cell plan = the first armed plan, as before,
@@ -470,8 +490,11 @@ weekly/3d gate) ENDED; its n=30 read is a KILL (−0.192R/trade). **hc4-1**
 (2026-09-21 → 2026-11-02) ENDED with PR-0, PR-1 and PR-6 TRIPPED (27-28 Oct).
 PR-1's trip was held under the replay veto (set 3 Nov, below) and read once
 more on 16 Nov: −0.264R over 42 closes against −0.15R, TRIPPED, final. Its
-response (no new 3D reclaims) is not in: an OWNER decision, still open.
-**hc4-2** (`VIVEK_BOT_CYCLE_TAG`) is live from 2 Nov; the journal's per-cell
+response (no new 3D reclaims) went in with hc4-3 on 22 Dec.
+**hc4-2** (2026-11-02 → 2026-12-22) ENDED on the owner's ruling before its
+entry-cohort lines PR-9..PR-15 reached their counts; they are read if and
+when its rows get there, and never pooled with hc4-3's.
+**hc4-3** (`VIVEK_BOT_CYCLE_TAG`) is live from 22 Dec; the journal's per-cell
 board reads `cycle_tag` + `entry_cells` from `bot_rules.json`.
 `docs/DECISIONS_2026-10-14.md` holds the OWNER items and a frozen register
 PR-0..PR-16, pinned to `PREREG` in `scripts/decision_pack.py`
@@ -1079,7 +1102,10 @@ Owner: *"I want to do another 20 odd things"* → "all the new ones" (the 16
 items that move no trade rule; 9–12 went into the decision pack as
 next-cycle candidates H1–H4). No trade rule, grade, gate or book row moved.
 
-- **Decision replay** (`scanner/vivek_parity.py`): mirrors hc4-2 (a break's
+- **Decision replay** (`scanner/vivek_parity.py`): its baseline is the live
+  rules, so since hc4-3 it opens no 3D reclaim and V6 / V8 are read the other
+  way round (`V6_with_3d_reclaim`, `V8_3d_reclaim_off_asx_only`: the cell put
+  back). It mirrors hc4-2 (a break's
   R:R re-checked at the fill → `fill_rr`; one per company → `dup_company`;
   GICS sectors via the bot's `_sector_key`); a day's candidates go in the
   live scan's order (grade → score → R:R, `_rank_key`; `_build_row` now

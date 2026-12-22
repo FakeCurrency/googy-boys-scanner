@@ -37,9 +37,10 @@ def _row(grade="A+", **plans):
 
 # ── the table itself ─────────────────────────────────────────────────────────
 
-def test_the_four_cells_are_exactly_the_owners_ruling():
-    assert c.HC_CELLS == {"1W": ("reclaim", "break"), "3D": ("reclaim",), "1D": ("break",)}
-    assert c.cell_names() == ["1W reclaim", "1W break", "3D reclaim", "1D break"]
+def test_the_cells_are_exactly_the_owners_ruling():
+    # four cells from 2026-09-20; the 3D reclaim went on 2026-12-22 (hc4-3)
+    assert c.HC_CELLS == {"1W": ("reclaim", "break"), "1D": ("break",)}
+    assert c.cell_names() == ["1W reclaim", "1W break", "1D break"]
     assert c.HC_GRADES == ("A+", "A")
     assert "4H" not in c.HC_CELLS, "the 4H plan is display-only and must not reach the list"
     assert "retest" not in {et for ets in c.HC_CELLS.values() for et in ets}, \
@@ -51,10 +52,9 @@ def test_the_four_cells_are_exactly_the_owners_ruling():
 def test_each_cell_fires_alone_and_nothing_else_does():
     assert c.conviction_cells(_row(**{"1W": _plan("reclaim")})) == ["1W reclaim"]
     assert c.conviction_cells(_row(**{"1W": _plan("break")})) == ["1W break"]
-    assert c.conviction_cells(_row(**{"3D": _plan("reclaim")})) == ["3D reclaim"]
     assert c.conviction_cells(_row(**{"1D": _plan("break")})) == ["1D break"]
     # the cells that are NOT in the rule
-    for tf, et in (("1W", "retest"), ("3D", "break"), ("3D", "retest"),
+    for tf, et in (("1W", "retest"), ("3D", "reclaim"), ("3D", "break"), ("3D", "retest"),
                    ("1D", "reclaim"), ("1D", "retest"), ("4H", "reclaim"), ("4H", "break")):
         assert c.conviction_cells(_row(**{tf: _plan(et)})) == [], (tf, et)
 
@@ -62,10 +62,10 @@ def test_each_cell_fires_alone_and_nothing_else_does():
 def test_the_marks_stack_one_per_cell_and_cap_at_three():
     r = _row(**{"1W": _plan("reclaim"), "3D": _plan("reclaim"), "1D": _plan("break"),
                 "4H": _plan("reclaim")})
-    assert c.conviction_cells(r) == ["1W reclaim", "3D reclaim", "1D break"]
-    assert c.conviction_count(r) == 3 == c.MAX_MARKS
-    two = _row(**{"1W": _plan("break"), "3D": _plan("reclaim"), "1D": _plan("retest")})
-    assert c.conviction_count(two) == 2
+    assert c.conviction_cells(r) == ["1W reclaim", "1D break"]
+    assert c.conviction_count(r) == 2 == c.MAX_MARKS
+    one = _row(**{"1W": _plan("break"), "3D": _plan("reclaim"), "1D": _plan("retest")})
+    assert c.conviction_count(one) == 1
     assert c.conviction_count(_row(**{"1D": _plan("break")})) == 1
     assert c.conviction_count(_row()) == 0
 
@@ -102,7 +102,7 @@ def test_a_lite_plan_carrying_only_the_summary_fields_is_enough():
                               "direction": "long"}.items()
             if k in config.VIVEK_SUMMARY_PLAN_FIELDS}
     assert set(lite) <= set(config.VIVEK_SUMMARY_PLAN_FIELDS)
-    assert c.is_high_conviction({"grade": "A", "plans": {"3D": lite}})
+    assert c.is_high_conviction({"grade": "A", "plans": {"1W": lite}})
 
 
 # ── a backtest trade (one timeframe = at most one cell) ──────────────────────
@@ -111,9 +111,8 @@ def test_a_trade_sits_in_at_most_one_cell():
     t = lambda tf, et, g="A+": {"timeframe": tf, "entry_type": et, "grade": g}
     assert c.trade_cell(t("1W", "reclaim")) == "1W reclaim"
     assert c.trade_cell(t("1W", "break", "A")) == "1W break"
-    assert c.trade_cell(t("3D", "reclaim")) == "3D reclaim"
     assert c.trade_cell(t("1D", "break")) == "1D break"
-    for tf, et in (("1W", "retest"), ("3D", "break"), ("1D", "reclaim"), ("4H", "reclaim")):
+    for tf, et in (("1W", "retest"), ("3D", "reclaim"), ("3D", "break"), ("1D", "reclaim"), ("4H", "reclaim")):
         assert c.trade_cell(t(tf, et)) is None
     assert c.trade_cell(t("1W", "reclaim", "B+")) is None
     for bad in (None, {}, {"timeframe": None}, {"timeframe": "1W", "entry_type": None,

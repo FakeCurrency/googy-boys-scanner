@@ -191,6 +191,18 @@ def check_and_kill(j: dict, dry_run: bool = False,
     return True
 
 
+def _bar_older_than_mark(frame, pos) -> bool:
+    """True when `frame`'s newest bar is dated before the position's
+    `last_mark_day`. Anything unreadable is False (the quote is used, as before)."""
+    try:
+        day = str((pos or {}).get("last_mark_day") or "")[:10]
+        if not day or frame is None or not len(frame):
+            return False
+        return frame.index[-1].date().isoformat() < day
+    except Exception:                                  # noqa: BLE001
+        return False
+
+
 def _live_marks(book: dict) -> dict:
     """(symbol, market) -> latest price for every open book position.
 
@@ -244,6 +256,7 @@ def _live_marks(book: dict) -> dict:
             if m in config.MARKETS:
                 by_key[(p["symbol"], m)] = p
         quotes = {}
+        stale_quotes = 0
         for yf_t, key in want.items():
             px = _current_price(frames, yf_t)
             # NaN passes `px <= 0` AND the sanity ratio below (every NaN
@@ -256,6 +269,13 @@ def _live_marks(book: dict) -> dict:
             # beyond the per-market sanity limit vs the runner's last ACCEPTED
             # mark is dropped -> that position falls back to its stamped mark.
             pos = by_key.get(key)
+            # hc4-3 (owner, 2026-12-22): a stock quote whose newest bar is
+            # dated BEFORE the day the runner last marked the position is an
+            # older price than the mark it would replace (Yahoo serving a
+            # stale batch). Keep the mark.
+            if key[1] != "crypto" and _bar_older_than_mark(frames.get(yf_t), pos):
+                stale_quotes += 1
+                continue
             ref = (pos or {}).get("last_mark") or 0.0
             limit = (config.VIVEK_MARK_SANITY_PCT or {}).get(
                 key[1], 0.0)
@@ -265,6 +285,9 @@ def _live_marks(book: dict) -> dict:
                             key[0], key[1], px, ref, limit * 100)
                 continue
             quotes[key] = px
+        if stale_quotes:
+            log.info("kill-switch: %d stock quote(s) older than the book's mark - "
+                     "kept the mark", stale_quotes)
         return quotes
     except Exception as e:
         log.warning("kill-switch: live quote fetch failed (%s) - falling back "

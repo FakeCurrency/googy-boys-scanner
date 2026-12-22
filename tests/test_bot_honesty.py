@@ -109,7 +109,7 @@ def _row(grade_raw="A", grade="A+", stop=90.0):
     plan = {"entry": 100.0, "stop": stop, "tp1": 110.0, "tp2": 120.0, "tp3": 130.0,
             "armed": True, "entry_trigger": "reclaim", "rr": 2.0, "scale": [0.25, 0.5, 0.15]}
     return {"symbol": "X", "name": "Operating Co", "sector": "Industrials", "dir": "LONG",
-            "grade": grade, "grade_raw": grade_raw, "plans": {"3D": plan}, "data_age_days": 0}
+            "grade": grade, "grade_raw": grade_raw, "plans": {"1W": plan}, "data_age_days": 0}
 
 
 @pytest.mark.parametrize("raw", ["A", "A+"])

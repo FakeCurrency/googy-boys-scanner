@@ -610,7 +610,7 @@ test("isHighConviction passes on a LITE-only plan (the five drift-pin fields)", 
   const litePlan = { armed: true, entry_trigger: "reclaim", structural_tps: 2,
                     level_tf: "weekly", direction: "long" };
   assert.strictEqual(isHighConviction({ grade: "A", plans: { "1W": litePlan } }), true);
-  assert.strictEqual(isHighConviction({ grade: "A+", plans: { "3D": litePlan } }), true, "3D reclaim is a cell");
+  assert.strictEqual(isHighConviction({ grade: "A+", plans: { "3D": litePlan } }), false, "the 3D reclaim left the cells with hc4-3 (2026-12-22)");
   assert.strictEqual(isHighConviction({ grade: "A+", plans: { "1D": { ...litePlan, entry_trigger: "break" } } }), true, "1D break is a cell");
   assert.strictEqual(isHighConviction({ grade: "B+", plans: { "1W": litePlan } }), false,
     "the structure branch (B+ with structural_tps 2) was dropped 2026-09-20");

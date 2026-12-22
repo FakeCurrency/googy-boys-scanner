@@ -36,12 +36,11 @@ from __future__ import annotations
 # only for the tooltip text (1W first, the strongest cell).
 HC_CELLS: dict[str, tuple[str, ...]] = {
     "1W": ("reclaim", "break"),
-    "3D": ("reclaim",),
     "1D": ("break",),
 }
 HC_GRADES: tuple[str, ...] = ("A+", "A")
-MAX_MARKS = 3                                # one mark per timeframe, at most
-RULE_TEXT = "1W reclaim/break, 3D reclaim or 1D break - armed, grade A/A+"
+MAX_MARKS = 2                                # one mark per timeframe, at most
+RULE_TEXT = "1W reclaim/break or 1D break - armed, grade A/A+"
 
 
 def conviction_cells(row: dict) -> list[str]:

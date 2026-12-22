@@ -59,6 +59,7 @@ def coingecko_url(page: int, per_page: int = COINGECKO_PER_PAGE_MAX) -> str:
 # Stablecoins / wrapped-pegged tokens to skip (they don't trend, so the 200-SMA
 # reaction system is meaningless on them — e.g. a "long" on a $1 peg is noise).
 CRYPTO_SKIP = {
+    "CHFAU",       # a Swiss-franc peg (hc4-3, owner 2026-12-22); the CHF prefix is not a rule
     "USDT", "USDC", "DAI", "BUSD", "TUSD", "USDD", "FDUSD", "PYUSD", "USDE", "USDS",
     "GUSD", "LUSD", "USDP", "EURT", "EURC", "USD0", "USDL", "USDX", "CRVUSD",
     "RLUSD", "GHO", "USDG", "USD1", "SUSDE", "SUSDS", "BUIDL", "USDY", "EURS",
@@ -106,6 +107,12 @@ _PEG_NAME = re.compile(
     re.IGNORECASE)
 
 
+# hc4-3 (owner, 2026-12-22): tokenised loan notes list under a "PC" + seven
+# digit code (PC0000015, 23, 33, 49, 77, 85, 97 were in the universe). They
+# accrue interest in a straight line; a 200-SMA reaction on one is noise.
+_LOAN_NOTE = re.compile(r"PC\d{7}")
+
+
 def _is_stable(sym: str, name: str = "") -> bool:
     """True for pegged stablecoins (and the explicit wrapped-token list).
 
@@ -122,6 +129,8 @@ def _is_stable(sym: str, name: str = "") -> bool:
     """
     s = (sym or "").upper()
     if s in CRYPTO_SKIP or s.endswith("USD") or s.startswith(("USD", "EUR", "JPY")):
+        return True
+    if _LOAN_NOTE.fullmatch(s):
         return True
     return bool(name) and bool(_PEG_NAME.search(name))
 

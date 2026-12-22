@@ -204,6 +204,7 @@ def _coinbase(sym: str, days: Optional[int], timeout: float,
     if interval not in _IV["coinbase"]:
         return None                  # no such granularity: the next venue / Yahoo
     host = HOSTS["coinbase"]
+    wall_s = int(dt.datetime.now(dt.timezone.utc).timestamp())
     now = dt.datetime.now(dt.timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     horizon = int(days) + 2 if days else 365 * 12
     out: list = []
@@ -222,8 +223,11 @@ def _coinbase(sym: str, days: Optional[int], timeout: float,
         pages += 1
         if not isinstance(data, list) or not data:
             break
+        # hc4-3 (owner, 2026-12-22): Coinbase can answer a candle that OPENS
+        # after now (the end bound is tomorrow). It is not a bar yet, and as
+        # the newest row it read as a completed day.
         out.extend((int(k[0]) * 1000, float(k[3]), float(k[2]), float(k[1]), float(k[4]),
-                    float(k[4]) * float(k[5])) for k in data)
+                    float(k[4]) * float(k[5])) for k in data if int(k[0]) <= wall_s)
         end = start
         time.sleep(float(config.EXCHANGE_COINBASE_PAUSE_S))
     return _frame(out, "coinbase") if out else None

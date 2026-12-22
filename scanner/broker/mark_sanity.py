@@ -130,12 +130,11 @@ def _mark_sanity(pos: dict, price: float, market: str,
     advance the counter, so the position enters its next session with the full
     budget it was promised.
 
-    The freeze does NOT reach the loss guard. `vivek_guard.check` is handed
-    run_market's raw price reader, not the price this function returns, so on a
-    run that refuses a print the guard still values the row at the refused
-    price, in session or out: a refused collapse counts as that much loss (and
-    can halt new entries), a refused spike as that much gain. Changing that is
-    an owner item; nothing here does.
+    The freeze reaches the loss guard too (hc4-3, owner, 2026-12-22). On a run
+    that refuses a print, run_market hands `vivek_guard.check` the row's last
+    ACCEPTED mark for that position (no mark at all = valued at its stop, the
+    guard's own rule), so a refused collapse is not counted as a loss and a
+    refused spike is not counted as a gain. The kill switch already did this.
 
     SPLITS ARE RESTATED, NOT ACCEPTED AS MOVES (REFINE200 #8). Accepting used to
     rebase only `last_mark`: entry/stop/risk/TPs/units stayed in the old basis,

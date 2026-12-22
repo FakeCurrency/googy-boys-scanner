@@ -960,14 +960,13 @@ def test_sanity_guard_prevents_fake_stop_out_in_run_market(tmp_path, monkeypatch
     assert bk["open"][0]["suspect_price_runs"] == 1
 
 
-def test_a_refused_price_still_reaches_the_loss_guard_and_the_docstring_says_so(
+def test_a_refused_price_never_reaches_the_loss_guard_and_the_docstring_says_so(
         tmp_path, monkeypatch):
-    """A refused price freezes the ROW (no mark, no unrealised figure). It does
-    not freeze the loss guard: `vivek_guard.check` is handed run_market's raw
-    price reader, so it values the row at the refused print. `_mark_sanity`'s
-    docstring said "the loss guard reads no lie". What the guard SHOULD read is
-    the owner's call and is not decided here; this holds the docstring to what
-    the run does, so a change to one has to change the other."""
+    """A refused price freezes the ROW (no mark, no unrealised figure) and,
+    since hc4-3 (owner, 2026-12-22), the loss guard: it reads the last accepted
+    mark for that position, as the kill switch does. Before, a 10:1 split read
+    as a -$2,272 session and halted new entries on a print the run had just
+    refused. This holds the docstring to what the run does."""
     _enable(monkeypatch, tmp_path)
     uni = [{"symbol": "BHP", "yf": "BHP.AX"}]
     vr.run_market("asx", [_row()], {"BHP.AX": _frame(101.0)}, uni,
@@ -977,11 +976,11 @@ def test_a_refused_price_still_reaches_the_loss_guard_and_the_docstring_says_so(
     pos = bk["open"][0]
     assert pos["suspect_price_runs"] == 1 and pos["last_mark"] == 101.0
     assert pos.get("unreal_r") is None, "the refused print was stamped on the row"
-    # ...and the guard's session figure is that print: units x (10.1 - 101)
-    assert bk["guard"]["asx"]["session_usd"] == pytest.approx((10.1 - 101.0) * pos["units"])
+    # ...and the guard measured the last accepted mark, not units x (10.1 - 101)
+    g = bk["guard"]["asx"]
+    assert g["session_usd"] == 0.0 and not g["breached"] and not g.get("unpriced")
     doc = " ".join((vr._mark_sanity.__doc__ or "").split())
-    assert "The freeze does NOT reach the loss guard" in doc
-    assert "reads no lie" not in doc
+    assert "The freeze reaches the loss guard too" in doc
 
 
 # ── sector back-fill sources on the OPEN BOOK (2026-07-28) ─────────────────────
