@@ -1836,3 +1836,46 @@ three groups.
 
 Every name in question, with the smallest change for each, is in
 `docs/archive/PRODUCT_RULE_NAMES_2026-12-22.md`.
+
+---
+
+## 23 Dec 2026: the full replay (every name, ten years)
+
+Started on his yes at 06:37 Melbourne: Actions run 51151111047, 3,145 names
+(1,702 ASX, 1,244 NASDAQ, 199 coins), ten years of prices, today's hc4-3
+rules at the live caps (60 open, 6 a sector per market), on commit 523860a.
+
+### How it will be read (written while it ran, before any figure was in)
+
+A run this size prints several hundred numbers, and some will look good by
+luck. So the questions and the bar for each are fixed here first.
+
+1. **Are today's rules any good?** Read on the "whole list" row. Yes needs
+   all three: the average trade is above 0R, it beats buying the same names on
+   random days with P at or under 0.10, and both of those hold in each half of
+   the list. Above 0R but no better than random days means the market made the
+   money, not the rules, and counts as no.
+2. **On a fair history.** The live scan reads five years back, so a weekly
+   level nearly always has its 200 weeks. The trades that stand on a full 200
+   are the ones like the live ones. If they and the whole book disagree on the
+   sign, the full-200 rows win and the answer says so.
+3. **A change of rule** (23 are tried, so about one pass every second run is
+   luck) is put forward for hc4-4 only if it reads PASS (both halves), its 90%
+   band clears zero, P(no gain) is at or under 0.05 and the placebo passes
+   less than one time in ten. One of those missing: evidence, not an item.
+4. **The 3D reclaim (his number 17)** comes back only if V6 or V8 clears
+   number 3 AND the 3D reclaim's own trades average above 0R. If not, the
+   question closes as no: live it has lost over every cycle.
+5. **How long to hold, and how to sell** (V1, V2, V11, V13, V16, V17): number 3.
+6. **The ASX (V7):** number 3, and the ASX's own row in both halves.
+7. **The reward check at every fill (V14, his number 15) and the wait after a
+   time stop (V12, his number 16)** make the bot stricter, so they need not
+   prove a gain: they are fine unless they cost R per slot-month with a 90%
+   band wholly under zero.
+8. **Real money.** The replay's part of the bar is number 1. If the answer
+   there is no, no market passes, whatever any variant shows.
+
+What it cannot say, whatever comes out: it knows only companies still listed
+today, so every average is kinder than life was (the random days share that,
+which is why number 1 asks for both); it buys at the next open, not at the
+scan's price; and ten good years would not promise an eleventh.
