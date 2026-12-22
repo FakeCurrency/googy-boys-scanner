@@ -48,6 +48,14 @@ def _row(symbol="BHP", direction="long", **kw):
     return r
 
 
+@pytest.fixture(autouse=True)
+def _fixture_frames_end_on_one_fixed_day(monkeypatch):
+    """This file's frames all end on 2024-01-02 whatever `now` a test passes,
+    so the no-bar-today rule (owner, 2026-12-22) would shut every later run.
+    It is switched off here and held by its own tests in test_shut_days.py."""
+    monkeypatch.setattr(config, "VIVEK_BOT_SKIP_NO_BAR_TODAY", False)
+
+
 def _frame(last_close):
     idx = pd.date_range(end="2024-01-02", periods=5, freq="D")
     return pd.DataFrame({"Open": last_close, "High": last_close, "Low": last_close,

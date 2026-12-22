@@ -1649,6 +1649,31 @@ def shut_all_day(market: str, now: dt.datetime | None = None) -> str | None:
     return str(days[key] or "").split(" (")[0] or "exchange closure"
 
 
+def no_bar_today(market: str, frames: dict | None, today: dt.date) -> bool:
+    """True when a STOCK market's frames hold bars and not one of them is dated
+    `today` (the market's own date) or later. Off with
+    VIVEK_BOT_SKIP_NO_BAR_TODAY False; never for crypto (no session); never
+    with no readable frame at all (nothing can be priced then anyway).
+    Measured before it was switched on: 0 wrong skips in 1,132 in-session
+    scans over 178 ordinary sessions (Aug-Dec 2026), and it fired on every
+    scan of every shut day in that history."""
+    if not config.VIVEK_BOT_SKIP_NO_BAR_TODAY or not config.VIVEK_JOURNAL_SESSION.get(market):
+        return False
+    seen = 0
+    for f in (frames or {}).values():
+        try:
+            if f is None or not len(f):
+                continue
+            last = f.index[-1]
+            last = last.date() if hasattr(last, "date") else dt.date.fromisoformat(str(last)[:10])
+        except Exception:                              # noqa: BLE001
+            continue
+        if last >= today:
+            return False
+        seen += 1
+    return seen > 0
+
+
 def run_market(market: str, results: list[dict], frames: dict, universe: list[dict],
                equity: float | None = None, dry_run: bool | None = None,
                now: dt.datetime | None = None) -> dict:
@@ -1686,6 +1711,15 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
     if shut_today:
         log.info("vivek_run [%s]: the exchange is shut all day (%s) - nothing is "
                  "opened, closed or time-stopped on %s", market, shut_today, day)
+    # NO BAR FOR THE DAY (owner, 2026-12-22: "Switch on the skip rule for stale
+    # markets"). A one-off closure is in no calendar; on one, every frame's
+    # newest bar is a past session's, and the run would trade at that close.
+    # The whole run then behaves as on a listed closure.
+    if is_open and no_bar_today(market, frames, now.date()):
+        is_open = False
+        log.warning("vivek_run [%s]: no price bar dated %s in %d frame(s) - treated as "
+                    "a shut market: nothing is opened, closed or time-stopped",
+                    market, day, len(frames or {}))
     yf_map = {u["symbol"]: u["yf"] for u in universe}
     from ..data import anchor_of, mark_age_h, venue_of  # deferred, like fetch below
     costs = costs_for(market)                         # fees + slippage R-drag (None = off)

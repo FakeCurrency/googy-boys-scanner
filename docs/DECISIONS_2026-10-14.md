@@ -1550,8 +1550,15 @@ rows keep their tag and run to their exits. For NEW entries and the guards:
    older than it.
 7. **Half days** stay ordinary sessions.
 
-Not in, waiting for their replay numbers: a 7-day wait after a time stop,
-and skipping a market whose newest bar is not today's.
+**Switched on later the same day ("Switch on the skip rule for stale
+markets"):** a stock market's in-session run with no price bar dated today
+is treated as a shut market. The count that came first: across 1,132
+in-session scans on 178 ordinary sessions (ASX 554 over 90 days, NASDAQ 578
+over 88, Aug to Dec 2026) it would never have skipped one, and on every shut
+day in that history (weekends, Labor Day, Thanksgiving) every scan had no
+bar for the day. This covers a one-off closure that no calendar lists.
+
+Not in, waiting for its replay numbers: a 7-day wait after a time stop.
 
 hc4-2's lines PR-9..PR-15 stopped short of their counts and are not read
 early. hc4-3 has no pre-registered lines yet; proposing them is the next

@@ -322,9 +322,14 @@ its market's timezone, DST-proof) and GitHub's crons are backups. Manage with
   values a position whose print mark-sanity refused this run at its last
   ACCEPTED mark (`guard_price_of`), as the kill switch does; the kill switch
   keeps the book's mark over a stock quote whose newest bar is older than
-  `last_mark_day`. Half days stay ordinary sessions (his call). Two ideas are
-  NOT in and wait for their replay numbers: a 7-day wait after a time stop,
-  and skipping a market whose newest bar is not today's. hc4-3 has no
+  `last_mark_day`. Half days stay ordinary sessions (his call). **No bar for
+  the day = a shut market** (`vivek_run.no_bar_today`,
+  `VIVEK_BOT_SKIP_NO_BAR_TODAY`, switched on by him the same day after the
+  count: 0 wrong skips in 1,132 in-session scans over 178 ordinary sessions,
+  and it fired on every scan of every shut day): a stock market's in-session
+  run whose frames hold not one bar dated today opens, closes and time-stops
+  nothing, which covers a one-off closure no calendar lists. One idea is NOT
+  in and waits for its replay numbers: a 7-day wait after a time stop. hc4-3 has no
   pre-registered checkpoint lines yet.
 - **hc4-2 added** (owner-approved 2 Nov; `tests/test_hc42_rules.py`): the row
   is GRADED on the plan the bot walks to (`vivek.first_cell_tf`, used by

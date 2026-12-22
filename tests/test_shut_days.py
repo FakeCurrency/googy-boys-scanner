@@ -466,3 +466,38 @@ def test_the_stale_probe_still_runs_at_the_closing_scan_outside_the_bots_window(
     monkeypatch.setattr(vr, "_stale_probe", lambda *a, **k: probed.append(a[2]) or [])
     _run("asx", tmp_path, monkeypatch, _at("asx", "2026-12-29", 16, 50))     # after the 16:45 window
     assert probed == ["2026-12-29"]
+
+
+# ── no bar for the day = a shut market (owner, 2026-12-22, after the count) ──
+
+def test_no_bar_today_reads_the_frames_and_only_for_a_stock_market(monkeypatch):
+    day = dt.date(2026, 12, 29)
+    old, new = _frame(dt.date(2026, 12, 24), 10.0), _frame(day, 10.0)
+    assert vr.no_bar_today("asx", {"A": old, "B": old}, day) is True
+    assert vr.no_bar_today("asx", {"A": old, "B": new}, day) is False, "one name with the bar is a session"
+    assert vr.no_bar_today("asx", {}, day) is False and vr.no_bar_today("asx", {"A": None}, day) is False
+    assert vr.no_bar_today("crypto", {"A": old}, day) is False
+    monkeypatch.setattr(config, "VIVEK_BOT_SKIP_NO_BAR_TODAY", False)
+    assert vr.no_bar_today("asx", {"A": old}, day) is False
+
+
+@pytest.mark.parametrize("market,day", [("asx", "2026-12-29"), ("nasdaq", "2026-12-28")])
+def test_a_session_with_no_bar_for_the_day_books_nothing_and_the_next_run_does(market, day, tmp_path,
+                                                                                monkeypatch, caplog):
+    """An unlisted one-off closure: the calendar says session, the feed has no
+    bar for the day. The run behaves as on a listed closure."""
+    _enable(monkeypatch, tmp_path)
+    monkeypatch.setattr(vr, "_earnings_within", lambda *a, **k: False)
+    now = _at(market, day, 12, 0)
+    _write_market_book(tmp_path, market, open_=_book_rows(market, day))
+    before = json.loads(_mfile(tmp_path, market).read_text(encoding="utf-8"))
+    suffix = config.MARKETS[market].suffix
+    uni = [{"symbol": s, "yf": s + suffix} for s in PRICES]
+    stale = {s + suffix: _frame(now.date() - dt.timedelta(days=1), px) for s, px in PRICES.items()}
+    with caplog.at_level("WARNING", logger="vivek_run"):
+        vr.run_market(market, [_row(symbol="NEWCO")], stale, uni, now=now)
+    after = json.loads(_mfile(tmp_path, market).read_text(encoding="utf-8"))
+    assert len(after["open"]) == len(before["open"]) and len(after["closed"]) == len(before["closed"])
+    assert any("no price bar dated " + day in m for m in caplog.messages)
+    bk, saved = _run(market, tmp_path, monkeypatch, now, seed=False)          # the same run with today's bars
+    assert (len(saved["open"]), len(saved["closed"])) != (len(before["open"]), len(before["closed"]))

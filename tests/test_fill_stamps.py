@@ -31,6 +31,14 @@ pytestmark = pytest.mark.risk
 
 STAMPS = ("adv", "adv_share", "score", "rank", "rank_of", "trigger_bar_forming")
 
+@pytest.fixture(autouse=True)
+def _fixture_frames_end_on_one_fixed_day(monkeypatch):
+    """This file's frames all end on 2024-01-02 whatever `now` a test passes,
+    so the no-bar-today rule (owner, 2026-12-22) would shut every later run.
+    It is switched off here and held by its own tests in test_shut_days.py."""
+    monkeypatch.setattr(config, "VIVEK_BOT_SKIP_NO_BAR_TODAY", False)
+
+
 
 def _saved(tmp_path, market):
     return json.loads(_mfile(tmp_path, market).read_text(encoding="utf-8"))
