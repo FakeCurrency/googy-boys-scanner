@@ -641,8 +641,13 @@ VIVEK_BOT_EXCLUDE_FUNDS = True
 # HBANP, STRF twice, HM1 and NGI; rows already taken stay as taken.
 VIVEK_BOT_EXCLUDE_PRODUCTS = True
 # A stock market's run with frames but not one bar dated today is treated as a
-# shut market (owner, 2026-12-22, after the count: 0 wrong skips in 1,132
-# in-session scans). Catches a one-off closure no calendar lists.
+# shut market (owner, 2026-12-22, after the count). Catches a one-off closure
+# no calendar lists. The count, over the bot's own in-session window: in 1,066
+# scans across 178 ordinary sessions (18 Aug to 22 Dec 2026) the rule would
+# have fired once, on the ASX at 10:18 on Fri 25 Sep before any name had
+# traded, and nothing was booked on that scan; every weekend and listed-closure
+# scan in the window had no bar. A skip is counted on the market's book
+# (`no_bar`) and watched: WATCHDOG_NO_BAR_WARN_SESSION_H, further down.
 VIVEK_BOT_SKIP_NO_BAR_TODAY = True
 
 # ── PRODUCT flag — DISPLAY-ONLY, published as `is_product` (2026-08-19) ──────
@@ -1486,6 +1491,19 @@ WATCHDOG_UNIVERSE_CRYPTO_MAX_AGE_H = 12.0
 # three missed (or late) scans in a row to pass 3. functions/api/health.js mirrors it as
 # STOCK_STALE_SESSION_H (pinned, tests/test_js_config_mirrors.py).
 WATCHDOG_STOCK_SCAN_MAX_SESSION_H = 3.0
+# NO PRICE BAR FOR THE DAY, said out loud (2026-12-22). The bot treats an
+# in-session run with no bar dated today as a shut market
+# (VIVEK_BOT_SKIP_NO_BAR_TODAY) and counts each one on the market's book
+# (`no_bar`: runs in a row, first and latest, UTC). A closure nobody listed and
+# a price feed that has stopped returning the day's bar look the same from
+# there, and under the second every stop sits untested behind green runs. The
+# watchdog reads the record: `no_bar_<market>` is silent while the skipping has
+# lasted under this many SESSION hours since its first run (one early scan
+# before any name has traded passes in silence, as on 25 Sep), a WARNING from
+# there, and CRITICAL -- a red run -- once it has lasted more than
+# WATCHDOG_STOCK_SCAN_MAX_SESSION_H. Hours are the market's own scan window,
+# so a second day counts and a night, a weekend or a listed closure does not.
+WATCHDOG_NO_BAR_WARN_SESSION_H = 1.0
 # The exchange-closure table must not lapse quietly (2026-12-22). The bot books
 # nothing on a closure listed in MARKET_HOLIDAYS (further down); past a
 # market's last listed day every weekday reads as a session, so a table nobody

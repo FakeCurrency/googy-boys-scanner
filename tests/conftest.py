@@ -230,6 +230,20 @@ def _isolated_sector_cache(tmp_path, monkeypatch):
                         tmp_path / "public_sector_map.json")
 
 
+@pytest.fixture(autouse=True)
+def _no_carried_no_bar_note():
+    """vivek_run.LAST_NO_BAR is per-PROCESS state too (2026-12-22): the note a
+    run leaves when it skipped for want of the day's price bar, which
+    scanner.run prints on its bot line. A test whose last run skipped would
+    leave it for the next test in the same xdist worker that drives
+    scanner.run.main() with run_market stubbed out, and that test's bot line
+    would grow a sentence. Every test starts and ends with it empty."""
+    from scanner.broker import vivek_run
+    vivek_run.LAST_NO_BAR.clear()
+    yield
+    vivek_run.LAST_NO_BAR.clear()
+
+
 @pytest.fixture
 def freeze_now(monkeypatch):
     """Pin ``<module>.dt.datetime.now(tz)`` to one aware instant, for ONE module.
