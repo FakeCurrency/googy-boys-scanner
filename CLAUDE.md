@@ -827,7 +827,8 @@ open, crypto from 08:00 UTC, once Yahoo serves the day that closed (at 00:30
 the file was a day behind); completed bars only; a run that can screen nothing
 (a blocked download, or every bar over 3 days old, as on the Monday of a
 four-day close) keeps the last good file (exit 3); own group, assert_staged on
-its one path, no WATCHDOG entry; shorts labelled from its own replay.
+its one path, no WATCHDOG entry; shorts labelled from its own replay. The page
+remembers its market (`mo-market`); `?m=` wins.
 
 **Specs:** keeps the last good file on an outage (exit 3), skips stale frames,
 drops forming bars, and screens a name Yahoo dropped that night off its last
@@ -963,10 +964,13 @@ block unchanged).
   each further position that gets there) and `earnings_blind_nasdaq` (the newest 3
   fills in a row with a failed lookup, CRITICAL once they cover 2 days). They count
   runs or trades, never hours, and move no trade. A probe that could not LOOK (no
-  verdict on crypto_bot's copy, the site unreachable, a crashed probe, or for those
-  three and `no_bar_<market>` a `bot_rules.json` or book with nothing to judge:
-  `unanswered_unread`) leaves
-  its open findings as they were: never recovered, never raised twice.
+  verdict on crypto_bot's copy, the site unreachable, a crashed probe, or any file in
+  the checkout that is missing or does not read: `unanswered_unread`) leaves its open
+  findings as they were: never recovered, never raised twice, and named on the run
+  page ("still open, could not be checked this run"). A new finding read off a file
+  adds its line to `_unanswered_records`. The per-market books are read whether or not
+  the combined one is there. Not covered: `run_<workflow>` and `queue_wait_<workflow>`,
+  read off GitHub's API, where one unanswered call still ends the alarm.
 - **Morning plays** (`scripts/morning_plays.py`): HIGH CONVICTION longs, no
   funds, grouped by market then label, one symbol per line, every new name
   listed (no per-market cut). An empty market reads "(none today)" or "(nothing
@@ -1055,7 +1059,13 @@ block unchanged).
   `.deck-top-right`, never inside `.nav-pills`. It lights AMBER for a quiet
   stock market (health's `kind:"stale"` entries, kept apart from the loss
   guards) and for the GitHub key inside health's warning window ("GitHub key
-  expires in N days"); it carries no threshold for either.
+  expires in N days"); it carries no threshold for either. It hands its newest
+  health read to the deck's "Systems go" pill (`window.VivekHealth`): one read a
+  page, one answer in both places.
+- **A lens that could not be read is not an empty one**: `PM.loadConfluence` returns
+  `missing` beside the alignments. The deck then shows a dash (or "8+", a floor),
+  never a 0 the missing file could change, and says "Loading the lens files" until
+  they land.
 
 ## Frontend rules
 
@@ -1090,6 +1100,16 @@ block unchanged).
   page's answer from ours (`loginAnswered`, `loginLink`; the three POSTs use
   `redirect: "manual"` and send `loginHeader`, X-Requested-With:
   XMLHttpRequest, and the helper is asked only about refusals).
+  And it is the ONE way of keeping the reader's place between a list and a chart
+  (2026-12-22): a list page calls `VivekUtil.keepPlace({list, links, view})` once,
+  before its first paint, and the chart's < > step `VivekUtil.keptList()` (the
+  rows that were on screen, each with its own link; no such list = the scan file,
+  as before). Two records in the tab's sessionStorage, `gbs:list` and `gbs:place`,
+  are used only on the way back from a chart (its arrow or the browser's back),
+  never on a reload or a fresh visit; storage refused or full = a first visit.
+  After a few steps the way back opens on the chart last looked at (`chartSeen`).
+  Page names are compared without `.html`: the live host redirects /chart.html to
+  /chart (`test/keep_place.test.js`).
 - **FX** (S5 ruling, 2 Dec): sizing and trade metrics stay in each market's
   currency and R. `public/js/fx.js` (`window.VivekFx`) is the ONE AUD/USD
   reader (fx.json → this browser's last good → `FX_AUDUSD_FALLBACK`; stale
@@ -1100,7 +1120,9 @@ block unchanged).
   labels are the abbreviation at the instant (AEDT/AEST, EDT/EST).
 - Chart: daily+ stock bars re-stamped to their EXCHANGE date; intraday stock
   bars on the exchange's clock; 4H plans on UTC 4H bins; MACD/RSI keep one
-  point per candle (charts sync by bar index).
+  point per candle (charts sync by bar index). Under 560px (`NARROW_CHART_PX`)
+  markers are drawn without their words (`bareMarks`): the right edge cut the
+  newest one.
 - **A held name's chart draws the BOOK row's own levels on every route** (deck,
   alerts, stalled strip, palette, bare link, journal link): solid "BOT SL" ("BOT
   TRAIL SL" once the stop has moved), "BOT ENTRY" and "BOT TP1..3" for targets
@@ -1155,7 +1177,12 @@ block unchanged).
   prices, FX rate and rules have all settled (asked for together). A tap on a cycle
   redraws only the record, its note, the curve and the closed list
   (`renderSide(side, viewOnly)`): a block that starts reading the chosen cycle must
-  move into that group (`test/journal_checkpoints.test.js`).
+  move into that group (`test/journal_checkpoints.test.js`). The open-table sort is
+  kept for the tab's session only (`gbs:jr-sort`), never as a setting.
+- **A page that redraws itself keeps what the reader opened** (22 Dec): the
+  journal's 3-minute refresh used to fold the closed list and throw him up the
+  page (`foldClosed`), and the deck's 5-minute re-read, a filter or a sort shut
+  the row he had open (`openedRows` / `reopenRows`, one market only).
 - **An ASX or NASDAQ chart asks for its prices beside the scan file**
   (`startStockPrices`, 22 Dec; FRONTEND.md): an early reply is used once, by the
   first reader of that address.

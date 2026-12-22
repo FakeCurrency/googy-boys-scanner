@@ -278,7 +278,9 @@ yet (the phone alert is owner step 1), so:
   every check (`watchdog.raise_alarm`).
 
 Noise contract: first detection, a reminder every 6h while unresolved, one
-recovery notice. If a workflow FAILED outright, GitHub's own email is the alert
+recovery notice. A file that is missing or cannot be read ends nothing: what was
+open stays open, named on the run page as "still open, could not be checked this
+run", until that file reads and says otherwise. If a workflow FAILED outright, GitHub's own email is the alert
 and the watchdog stays quiet about it. Thresholds: `WATCHDOG_*` in config.
 
 **What each finding means / what to do:**

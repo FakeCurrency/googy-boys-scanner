@@ -60,7 +60,7 @@ Nothing changes while hc4-3 runs. These are for hc4-4, decided together after nu
 
 | # | Question | My pick |
 |---|---|---|
-| 12 | A trade booked in the 15 minutes after the bell pays a closing price nobody could still get (24 of 182 stock trades). Price those at the next day's open? | Yes |
+| 12 | A trade booked in the 15 minutes after the bell pays a closing price nobody could still get (24 of 182 stock trades). Price those at the next day's open? The same early reading undid 30 of the 119 ASX alerts logged just after 4 pm in December; on a yes they wait for the 4:40 pm scan too | Yes |
 | 13 | A buy needs that stock's own price for the day? One ASX trade (LFG, 26 Nov) was booked at the day before's close, about 0.28R kinder than real | Yes |
 | 14 | And a sale? Peet (PPC, open) has not traded since 16 Dec, yet the bot will book it as sold at its last price, 1.85, on 11 January. NATH went the same way in October | Wait up to two sessions for a real price, then close at the last one and mark it |
 | 15 | Check reward against risk again at the fill for reclaims, as breaks already are? Six open trades sit under the 1.5 minimum (MMSI is at 0.81) | Yes |

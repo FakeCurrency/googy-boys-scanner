@@ -196,7 +196,9 @@ Four cooperating layers keep paint instant without ever serving stale trades:
   into a page script (`test/shared_util.test.js`). It also knows when a login
   page answered SCAN or the emergency close instead of the endpoint
   (`loginAnswered`, and `loginLink` for the "Log in" link the three callers
-  show; `test/login_link.test.js`). Chart colours are
+  show; `test/login_link.test.js`). And it keeps the reader's place between a
+  list and a chart: `keepPlace()` once per list page, `keptList()` on the chart
+  (`test/keep_place.test.js`). Chart colours are
   `CHART_TOKENS` entries mirrored 1:1 from `styles.css` `--chart-*`
   (`test/chart_tokens.test.js`).
 
