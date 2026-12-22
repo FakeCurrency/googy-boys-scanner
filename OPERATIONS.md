@@ -457,6 +457,9 @@ position: stops/TPs pause, `suspect_price_runs` counts on the row, an `anomaly`
 alert fires on the 2nd consecutive hit, and the price is ACCEPTED on the 3rd, so
 a real crash is delayed at most two runs. A clean split ratio is restated into
 the new basis (R unchanged, recorded under `splits`) rather than read as a crash.
+A stock that really moved by a split-like amount late in the last session is not
+a split: that day's own bar still holds the last mark, so the move is booked as
+the loss or gain it is, and the log says "NOT restated as a split".
 The kill switch drops such quotes the same way. Nothing to do if you see one.
 
 ---
