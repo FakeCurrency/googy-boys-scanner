@@ -1178,7 +1178,8 @@
     return `${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[d.getUTCDay()]} ${d.getUTCDate()} ` +
       `${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[d.getUTCMonth()]}`;
   };
-  function capacityText(nOpen) {
+  // `begun`: the live cycle has taken a trade, so there is no first one to come.
+  function capacityText(nOpen, begun) {
     if (!(MAX_OPEN > 0)) return "";
     if (nOpen < MAX_OPEN) return `${MAX_OPEN - nOpen} of ${MAX_OPEN} slots free.`;
     const due = (CAPACITY && Array.isArray(CAPACITY.time_stops_due) ? CAPACITY.time_stops_due : [])
@@ -1188,7 +1189,8 @@
     const rest = due.slice(4).reduce((a, d) => a + (+d[1]), 0);
     return `${nOpen} of ${MAX_OPEN} slots · full. Slots free as time stops fall due: ${head}` +
       (rest ? ` · ${rest} more by ${fmtDue(due[due.length - 1][0])}` : "") +
-      `, unless a stop or TP1 comes first. ${LIVE_CYCLE} takes its first trade in the first free slot.`;
+      ", unless a stop or TP1 comes first." +
+      (begun ? "" : ` ${LIVE_CYCLE} takes its first trade in the first free slot.`);
   }
   function sectorLoadHTML() {
     const load = CAPACITY && CAPACITY.sector_load && typeof CAPACITY.sector_load === "object" ? CAPACITY.sector_load : null;
@@ -1229,7 +1231,8 @@
     // While the book is still on its way the line holds its place with a
     // blank (journal.html ships it that way), so the sentence that lands
     // moves nothing when it fits one line.
-    const txt = known ? capacityText(open.length) : botTried ? "" : "\u00a0";
+    const begun = [...open, ...((state.bot || {}).closed || [])].some((t) => t && t.cycle === LIVE_CYCLE);
+    const txt = known ? capacityText(open.length, begun) : botTried ? "" : "\u00a0";
     line.textContent = txt;
     line.hidden = !txt;
     let fold = $("#bot-sectors");
@@ -1628,12 +1631,20 @@
     }).join("");
     const hidden = Math.max(0, sorted.length - CLOSED_PREVIEW);
     const more = hidden
-      ? `<button class="jr-more-btn" type="button" data-more aria-expanded="false">` +
+      ? `<button class="jr-more-btn" type="button" data-more data-all="Show all ${sorted.length} closed trades " aria-expanded="false">` +
         `Show all ${sorted.length} closed trades <span class="jr-more-n">+${hidden}</span></button>`
       : "";
     return `<div class="jr-closed-wrap">` +
       `<table class="jr-table jr-cardable"><thead>${head}</thead><tbody>${rows}</tbody></table>` +
       `${more}</div>`;
+  }
+
+  // The closed list's one fold: for the tap, and for a repaint that found it open.
+  function foldClosed(btn, open) {
+    if (!btn) return;                          // ten closes or fewer: nothing to fold
+    btn.closest(".jr-closed-wrap").classList.toggle("is-open", open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    btn.firstChild.nodeValue = open ? "Show fewer " : btn.dataset.all;
   }
 
   // UX-20 #13: render a closed trade as a 1000×525 dark PNG card (canvas —
@@ -2497,9 +2508,11 @@
     if (noteEl) noteEl.innerHTML = d0.open.length || d0.closed.length ? recordNote(rec, d0, cycleView) : "";
     if (side === "bot" && !viewOnly) {
       const host = $("#bot-stats");
+      // The checkpoint folds and the old cycle's list of exits keep their
+      // open/shut state across the 3-minute repaint: a re-render must not snap
+      // shut what the owner is reading.
+      const w3Open = !!document.querySelector("#bot-w3 details[open]");
       document.querySelectorAll("#bot-w3, #bot-hc").forEach((el) => el.remove());
-      // The checkpoint fold keeps its open/shut state across the 3-minute
-      // repaint: a re-render must not snap shut what the owner is reading.
       const prOpen = [...document.querySelectorAll("#bot-pr details[open]")].map((f) => f.dataset.cycle);
       document.querySelectorAll("#bot-pr").forEach((el) => el.remove());
       // The current cycle first, its checkpoints, then the ended cycle
@@ -2508,6 +2521,7 @@
       if (host) host.insertAdjacentHTML("beforebegin", checkpointLine(d0));
       for (const f of document.querySelectorAll("#bot-pr details")) if (prOpen.includes(f.dataset.cycle)) f.open = true;
       if (host) host.insertAdjacentHTML("beforebegin", w3Line(d0));
+      if (w3Open) document.querySelectorAll("#bot-w3 details").forEach((f) => { f.open = true; });
       renderTide();
     }
     // The same rules closes as the tiles, in the same exit order, so the Max
@@ -2517,7 +2531,13 @@
       if (side === "bot") drawRulesHand("bot-rchart", d0);
       paintOpen(side);
     }
-    $("#" + pre + "-closed").innerHTML = deciderHTML(d.closed) + closedRows(d.closed, side);
+    // So does the closed list: until 22 Dec 2026 the repaint folded it and threw
+    // whoever was reading it up the page, every three minutes. A tap on another
+    // cycle starts it shut, because that is another list.
+    const box = $("#" + pre + "-closed");
+    const wasOpen = !viewOnly && !!box.querySelector(".jr-closed-wrap.is-open");
+    box.innerHTML = deciderHTML(d.closed) + closedRows(d.closed, side);
+    if (wasOpen) foldClosed(box.querySelector("[data-more]"), true);
     $("#" + pre + "-open-n").textContent = d0.open.length ? `(${d0.open.length})` : "";
     $("#" + pre + "-closed-n").textContent = d.closed.length ? `(${d.closed.length})` : "";
     return s;
@@ -3229,16 +3249,9 @@
       if (card) { downloadTradeCard(card.getAttribute("data-card")); return; }   // UX-20 #13
       // Closed-trade preview: reveal in place. Delegated because the table is
       // re-rendered on every refresh, so a bound listener would die on the next
-      // paint; and it toggles rather than re-renders so an opened list stays
-      // open while the 3-minute refresh runs underneath it.
+      // paint (renderSide opens the new one again when this one was open).
       const more = e.target.closest("[data-more]");
-      if (more) {
-        const wrap = more.closest(".jr-closed-wrap");
-        const open = wrap.classList.toggle("is-open");
-        more.setAttribute("aria-expanded", open ? "true" : "false");
-        more.firstChild.nodeValue = open ? "Show fewer " : "Show all ";
-        return;
-      }
+      if (more) { foldClosed(more, more.getAttribute("aria-expanded") !== "true"); return; }
       // Both affordances — the section-title buttons and the clickable column
       // headers — are the same attribute, so they cannot drift apart.
       const osort = e.target.closest("[data-osort]");

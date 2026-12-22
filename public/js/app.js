@@ -3014,6 +3014,20 @@
     const seen = _rowsToken > 1 ? Math.ceil((window.scrollY + window.innerHeight) / ROW_MIN_PX) : 0;
     return Math.max(40, at + 20, seen);
   };
+  // A row he has open stays open when the list is drawn again: the 5-minute
+  // re-read, a filter, a sort. Until 22 Dec 2026 each of them shut it, and the
+  // rows below jumped up under whoever was reading. Only within one market: the
+  // same ticker on another exchange is another share.
+  let _rowsKey = "";   // the market whose rows are on screen
+  function openedRows(wrap) {
+    const open = _rowsKey === viewKey() ? wrap.querySelectorAll(".row-wrap.open") : [];
+    _rowsKey = viewKey();
+    return new Set([...open].map((w) => w.dataset.sym));
+  }
+  function reopenRows(wrap, open) {
+    if (!open.size) return;
+    for (const w of wrap.querySelectorAll(".row-wrap:not(.open)")) if (open.delete(w.dataset.sym)) toggleRowOpen(w);
+  }
   function renderRows() {
     // R7: no payload for the market on the buttons yet (a cold switch in
     // flight, or its load failed) — leave #results to load(): its skeleton or
@@ -3120,7 +3134,9 @@
     const capNotice = () => heldBack > 0
       ? `<div class="row-cap"><span>Showing the top ${WINDOW_CAP} of ${list.length} — refine filters to narrow, or</span> <button class="row-cap-all" type="button">show all ${list.length}</button></div>`
       : "";
+    const open = openedRows(wrap);
     wrap.innerHTML = noteHtml + renderList.slice(0, FIRST).map((r, idx) => rowOrGroup(r, idx)).join("");
+    reopenRows(wrap, open);
     // Entrance cascade on the FIRST paint only (UI100 #37, see rowHtml) —
     // later renders (filters, sorts, pills) swap instantly.
     _rowsPainted = true;
@@ -3138,6 +3154,7 @@
       const html = renderList.slice(i, i + BATCH).map((r, j) => rowOrGroup(r, i + j)).join("");
       if (olw) olw.insertAdjacentHTML("beforebegin", html);
       else wrap.insertAdjacentHTML("beforeend", html);
+      reopenRows(wrap, open);
       i += BATCH;
       if (i < renderList.length) requestAnimationFrame(step);
       else if (capNotice()) { wrap.insertAdjacentHTML("beforeend", capNotice()); wireCapAll(wrap); }
