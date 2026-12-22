@@ -67,7 +67,7 @@ with a 25-minute heal window per market. `scan.yml`'s gate
 (`scripts/scan_gate.py`) then scans only a market that is in its hours (or owes
 its closing scan). Each completed morning_plays run also wakes `momentum.yml`.
 
-### Workflows (all 25)
+### Workflows (all 26)
 
 | Workflow | Trigger | What it does |
 |---|---|---|
@@ -96,6 +96,7 @@ its closing scan). Each completed morning_plays run also wakes `momentum.yml`.
 | `commit_sentinel.yml` | every push to main | flags unknown pushers / identities, force-pushes and a push of 20 or more commits, which GitHub lists only in part (detection only) |
 | `crypto_source_check.yml` | manual; push `.github/crypto-source-kick` | read-only crypto venue check + a dry crypto scan |
 | `data_depth.yml` | manual | read-only probe of how much free history each source serves |
+| `chart_parity.yml` | `47 22` UTC nightly; manual (`rows`, `symbols`, `seed`) | read-only check that the published 1D/3D/1W/4H levels sit where the chart's own bars put them; a mismatch is a warning on a GREEN run (read the `CHART PARITY:` line) |
 
 ---
 
@@ -126,6 +127,7 @@ through `/api/heartbeat` that dispatches `scan.yml`.
 | Nightly backup | the first `scan.yml` / `crypto_bot.yml` run to FINISH after 21:35 UTC wakes `backup_book.yml` (workflow_run; scan.yml is cron-job.org's hourly clock, so it lands ~21:36–22:30 UTC) | GitHub `35 21` and `35 23` UTC (5–23.5h late in Dec 2026); every automated run skips once a snapshot is stamped at/after that night's 21:35Z opening | newest `backups/<stamp>` over 26h → watchdog CRITICAL → a red "Watchdog CRITICAL" run in kill_switch.yml |
 | Weekly lens backtest | GitHub `lens_backtest.yml` Sunday `0 8` UTC | none | Insights numbers a week stale; watchdog WARNING after 8 days. A run Yahoo throttled is green with a warning: that market keeps its last good numbers and the SYSTEM page's sample line names the run they came from |
 | Monthly long-only backtest | GitHub `vivek_backtest.yml` 1st `0 8` UTC | none | watchdog WARNING after 32 days; a throttled market as for the weekly run |
+| Chart parity probe | GitHub `chart_parity.yml` `47 22` UTC | none (a manual run) | one nightly table fewer; nothing depends on it. It rebuilds each level as the scan saw it, so a late run still works |
 
 If GitHub's scheduler and cron-job.org are both down, `/api/health` (watched by
 the external monitor) is the alarm: it goes 503 once the published book is 4h
@@ -383,6 +385,23 @@ file. Investigate after two consecutive empty scheduled runs: read the run
 log's download errors before touching anything. A bot crash fails the run
 after publishing — the log names the layer that failed.
 
+Reading coverage in the scan log (22 Dec): the `priceable:` line is the real
+figure ("N/M lines have data (P%); K of U left out (filed Not Applic or Class
+Pend, no data)"); the older `coverage:` line counts every directory line, and
+about 216 on the ASX have no price (208 of them codes no scan has priced since
+18 Aug), so it reads about 90% on a perfect scan. Both count a reused cached
+frame as data. Before 22 Dec about four ASX scans in five reused roughly 500
+cached frames (the tail of the directory); since that day's sweep fix the
+second pass reclaims them. Watch `from_cache` in `asx_vivek.json` and the
+`recovery sweep:` log line: a count that climbs again means Yahoo is refusing
+part of the list, and the closing scan's rows for those names usually show an
+earlier price from the same day as the close (on the first scan of the day,
+the last session's close).
+A non-zero `fail_open` count in `bot_rules.json` is information, not an alarm:
+the lasting record is on each row (`earnings.lookup`, a null `adv`, a blank
+sector). `sector_merge_failed: true` means that run's sector merge raised; look
+for the "sector merge skipped" WARNING, which names the error.
+
 ### Runbook 7 — Open-book resize (`resize_book.yml`)
 The 2026-09-27 sizing change ($5,000 × 30 → $2,500 × 60) restated the open rows
 through `resize_book.yml`, fired by a push that touches `.github/resize-kick`
@@ -428,7 +447,7 @@ book, its public twin AND `public/data/bot_rules.json`.
 | `public/data/vivek_backtest.json` / `vivek_backtest_longonly.json` | weekly / monthly backtest evidence |
 | `public/data/edge_summary.json` · `data/alert_forward_returns.json` · `data/edge_rosters/` | the edge ledgers and their summary |
 | `data/sector_map.json` | sector cache — a SIGNAL path (it feeds the per-sector cap) |
-| `data/research/` | parity / OOS / C3 replays, fill sensitivity, confluence study (research; not on the site) |
+| `data/research/` | parity / OOS / C3 replays, fill sensitivity, confluence study, light-run study (research; not on the site) |
 | `backups/<timestamp>/` | nightly snapshots (below) |
 | `journal/journal.json`, `journal/scalp_journal.json` | FROZEN legacy history — never written |
 
@@ -570,7 +589,7 @@ cron-job.org pings and GitHub Actions crons run the Python lenses and write JSON
 into `public/data/`, committed to `main`; Cloudflare Pages serves `public/` as a
 static site plus a few Pages Functions (`/api/*`: scan/close dispatch, the
 heartbeat healer, the digest trigger, price proxies and the GitHub-independent
-`/api/health`). The paper-book runner (`vivek_run.py`) fills A/A+ four-cell long
+`/api/health`). The paper-book runner (`vivek_run.py`) fills A/A+ three-cell long
 plans at observed prices into per-market canonical book files — the system's
 only track record — under windowed daily/weekly loss guards, slot / notional /
 sector caps, mark-sanity and hard integrity gates (corrupt book → loud abort;
