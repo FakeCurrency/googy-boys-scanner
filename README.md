@@ -46,6 +46,8 @@ market server-side every scan.
 It is deliberately boring to change. Trade-rule edits need explicit owner
 sign-off, and while a cycle is running the rules are frozen — every mid-cycle
 tweak resets the sample and throws away the only evidence the system produces.
+(One owner-ordered exception inside hc4-2, 22 Dec 2026: no trades on a day
+the exchange is shut.)
 The current open questions and their pre-registered checkpoints are in
 [`docs/DECISIONS_2026-10-14.md`](docs/DECISIONS_2026-10-14.md);
 [`docs/archive/RESEARCH-LEDGER.md`](docs/archive/RESEARCH-LEDGER.md) records

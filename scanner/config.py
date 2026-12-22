@@ -1420,6 +1420,18 @@ WATCHDOG_UNIVERSE_CRYPTO_MAX_AGE_H = 12.0
 # three missed (or late) scans in a row to pass 3. functions/api/health.js mirrors it as
 # STOCK_STALE_SESSION_H (pinned, tests/test_js_config_mirrors.py).
 WATCHDOG_STOCK_SCAN_MAX_SESSION_H = 3.0
+# The exchange-closure table must not lapse quietly (2026-12-22). The bot books
+# nothing on a closure listed in MARKET_HOLIDAYS (further down); past a
+# market's last listed day every weekday reads as a session, so a table nobody
+# extended brings back trading on shut days with no failure anywhere. CRITICAL
+# `holiday_table` -- ONE red run for the whole table -- once any stock market's
+# LAST listed closure is this many days ahead or fewer: the cue to add the next
+# year's dates for every market. 45 days before the late-December closures is
+# early November (Tue 9 Nov 2027 for the table as it stands), weeks ahead of
+# the first January closure that would be missed.
+# Left alone, a second key, `holiday_table_lapsed`, raises a second red run the
+# day after a market's last listed closure (or at once for an unreadable table).
+WATCHDOG_HOLIDAY_TABLE_MIN_DAYS = 45
 
 # ── Confluence forward-return ledger (scripts/alert_returns.py, 2026-08-20) ──
 # Research artefact only: measures whether multi-lens alignment predicts
@@ -1465,13 +1477,40 @@ BAR_FINAL = {"asx": ("Australia/Sydney", 16, 40),
 # calendar and the NYSE Group 2026/2027 holiday calendar, which the US equity
 # markets (Nasdaq included) share; Nasdaq's own 2027 page could not be fetched.
 # Early closes (ASX 24 and 31 Dec, US 27 Nov 2026 / 24 Dec 2026 / 26 Nov 2027)
-# are NOT closures and are not listed; nor is Mon 26 Apr 2027 (the ASX
-# calendar lists the Anzac Day substitute as a trading day). Crypto never
-# closes. REPORT ONLY today: scripts/decision_pack.py flags a projected time
-# stop landing on one (it would book at a stale close on a shut market) and
-# audits day_marks dated on one; no engine path reads it yet, and
-# scanner/time_stop.py still does not model holidays.
-# tests/test_market_holidays.py pins the shape and the certain dates.
+# are NOT closures and are not listed; nor is Mon 26 Apr 2027 (the Anzac Day
+# substitute is a NSW holiday the ASX trades through, as it did on Mon 27 Apr
+# 2026). Crypto never closes. Re-checked 22 Dec 2026, no date wrong or missing:
+# the ASX's closure rules run against the ASX price archive (16 Aug 2021 on:
+# every rule day was a no-trade day, it traded Mon 27 Apr 2026 and shut 27 and
+# 28 Dec 2021; the only other no-trade weekday was the one-off 22 Sep 2022),
+# a calendar library for both exchanges (exchange_calendars 4.13.4: the same 9
+# and 13 days, and Mon 26 Apr 2021 and 2027 as ASX sessions), and the
+# exchanges' notices as relayed by search. A ONE-OFF closure (a day
+# of mourning: the ASX shut 22 Sep 2022, the US markets 9 Jan 2025) is in no
+# calendar until days before: add it here by hand when it is announced, and
+# the same date to EXTRA in tests/test_market_holidays.py with its reason
+# (that test holds this table to the exchanges' standing rules, so CI is red
+# on the first edit alone).
+# A TRADE GATE since 2026-12-22 (owner: "stop the bot trading on days the
+# market's shut"): scanner/time_stop.py no_session reads it, and through that
+# vivek_journal.market_open -- so on a listed day the bot opens nothing and
+# books no stop, target, trail or time stop -- and time_stop_due, which rolls
+# a time stop past it. Until then a scan on a holiday traded at the last
+# session's close: on Thanksgiving 2026 it opened four NASDAQ rows and
+# time-stopped four more. So an edit here is a TRADE change: a day wrongly
+# listed costs that market one session of management (stops untested for a
+# day); a closure left out brings the stale-price trades back for that day.
+# Adding a year is ONE edit, here: the whole year, both markets together
+# (tests/test_market_holidays.py holds that shape; the shared case table's
+# `holidays` block is a checked subset and needs no new line). The watchdog's
+# holiday_table alarm (WATCHDOG_HOLIDAY_TABLE_MIN_DAYS) says when.
+# bot_rules.json publishes the table as `market_holidays` for the journal's
+# countdown. Nothing else DECIDES on it: scans, lenses, the digest's send gate
+# and the freshness probes treat a holiday weekday as a session; the DISPLAYED
+# time-stop days (the digest's capacity line, bot_rules `capacity`, the journal
+# and its stalled strip) follow time_stop_due, and the watchdog reads only the
+# table's last dates. tests/test_market_holidays.py pins the shape and the certain dates;
+# tests/test_shut_days.py pins the gate.
 MARKET_HOLIDAYS = {
     "asx": {
         "2026-12-25": "Christmas Day",

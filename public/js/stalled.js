@@ -115,7 +115,10 @@
   // day as of the last time the engine touched the book — so the numbers here
   // reproduce the probe's rather than drifting overnight with the viewer's
   // clock. Date-only ISO strings parse as UTC midnight by spec, so the
-  // subtraction is timezone-proof.
+  // subtraction is timezone-proof. (On the journal page a row's days held,
+  // days flagged and days to the time stop come from journal.js instead, on
+  // the market's own date today: see journalStop and journalDay. This day is
+  // then only the fallback and the sort key.)
   const daysBetween = (a, b) => {
     const ta = Date.parse(String(a || "")), tb = Date.parse(String(b || ""));
     if (!isFinite(ta) || !isFinite(tb)) return null;
@@ -128,12 +131,47 @@
     return new Date().toISOString().slice(0, 10);   // first-load fallback only
   };
 
+  // ── the time-stop day ──────────────────────────────────────────────────────
+  // journal.js owns it (timeStopOf, the browser's ONE definition of the day
+  // the engine can act: day 29 on the market's own date, rolled past a
+  // weekend or a listed exchange closure -- owner, 2026-12-22: the bot books
+  // nothing on a shut market). The strip used to count plain calendar days to
+  // day 29 from the book's UTC day, so it read "due" on a holiday the engine
+  // sits out and disagreed with the open table above it. It hands in the
+  // rules IT read, because it can render before journal.js has adopted its
+  // own copy. Returns {left, held, due, shut}; null when no time stop applies
+  // (a runner); undefined when journal.js is not on the page, and the row
+  // then falls back to calendar days.
+  const journalStop = (pos, rules, nowMs) => {
+    const J = (typeof window !== "undefined" && window.VivekJournal) || null;
+    if (!J || typeof J.timeStopOf !== "function") return undefined;
+    const hold = rules && typeof rules.max_hold_days === "number" && isFinite(rules.max_hold_days)
+      ? rules.max_hold_days : undefined;
+    const shut = rules && rules.market_holidays;
+    return J.timeStopOf(pos, nowMs, hold,
+      shut && typeof shut === "object" && !Array.isArray(shut) ? shut : undefined);
+  };
+
+  // The market's own date now, as journal.js counts it (undefined when
+  // journal.js is not on the page). A row with no time stop -- a runner --
+  // has no journalStop answer to take its days from, so its "held" and
+  // "flagged N days ago" are counted to THIS day: every row of the strip then
+  // reads one clock, not the book's last-update day for runners only.
+  const journalDay = (pos, nowMs) => {
+    const J = (typeof window !== "undefined" && window.VivekJournal) || null;
+    if (!J || typeof J.marketDay !== "function") return undefined;
+    const d = J.marketDay(String((pos && pos.market) || "").toLowerCase(), nowMs);
+    return typeof d === "string" && isFinite(Date.parse(d)) ? d : undefined;
+  };
+
   // ── the Status column ──────────────────────────────────────────────────────
   // Three outcomes exist: keep it, let the 28d time-stop take it (pre-TP1
   // only), or close it in the book to free the slot (an emergency only, since
   // 2026-10-14). This function only says which of those apply to a row — it
   // does nothing about any of them. (Headed "Your call" until UI100 #55.)
-  const framing = (pos, held, maxHold) => {
+  // `dueIn` is the journal's own count of days to the time-stop day
+  // (journalStop above); without it the count is plain calendar days.
+  const framing = (pos, held, maxHold, dueIn) => {
     if (pos.tp1_hit) {
       return {
         kind: "runner",
@@ -147,7 +185,8 @@
     // maxHold + 1 -- every time-stop close in the book landed on day 29. This
     // counted to day 28 and said "due" a day early (2026-11-02; the journal's
     // open-table countdown reads the same day).
-    const left = (maxHold != null && held != null) ? maxHold + 1 - held : null;
+    const left = dueIn != null ? dueIn
+      : (maxHold != null && held != null) ? maxHold + 1 - held : null;
     const due = left != null && left <= 0;
     return {
       kind: due ? "due" : "timed",
@@ -264,10 +303,18 @@
       title="${esc(tipFor(sym, px, pos.market))}">Close</button>`;
   };
 
-  const rowHTML = (pos, day, maxHold) => {
-    const held = daysBetween(pos.entry_date, day);
-    const marked = daysBetween(pos.stale_pinged, day);
-    const f = framing(pos, held, maxHold);
+  // `ts` is journalStop's answer for the row: the days held and the days to
+  // the time stop then read exactly as the open table's cell does. "Flagged
+  // N days ago" is counted to the SAME day (entry + held, the market's own
+  // date), so one tooltip never mixes that clock with the book's last-update
+  // day: overnight the two are a day apart. `day` is the market's own date
+  // too on the journal page (journalDay), which is what a runner's row --
+  // no `ts` -- counts to; off that page it is the book's day.
+  const rowHTML = (pos, day, maxHold, ts) => {
+    const held = ts ? ts.held : daysBetween(pos.entry_date, day);
+    const sinceEntry = ts ? daysBetween(pos.entry_date, pos.stale_pinged) : null;
+    const marked = sinceEntry != null && held != null ? held - sinceEntry : daysBetween(pos.stale_pinged, day);
+    const f = framing(pos, held, maxHold, ts ? ts.left : null);
     const ur = (typeof pos.unreal_r === "number" && isFinite(pos.unreal_r)) ? pos.unreal_r : null;
     const sym = String(pos.symbol || "?").toUpperCase();
     // The ticker opens the chart, same convention as every other surface in the
@@ -528,6 +575,7 @@
     // is the one the summary is really about.
     const ordered = rows.slice().sort((a, b) =>
       (daysBetween(b.entry_date, day) || 0) - (daysBetween(a.entry_date, day) || 0));
+    const now = Date.now();
     host.hidden = false;
     // Folded to one line (UI100 #54): the summary is the count and the combined
     // R, and everything else — the totals, the rows, the Emergency close fold —
@@ -541,7 +589,7 @@
           · ${slotsClause(s)}</p>
         <div class="st-rows">
           <div class="st-row st-cols"><span>Name</span><span>Stall</span><span>Open R</span><span>Grade</span><span>Status</span></div>
-          ${ordered.map((p) => rowHTML(p, day, maxHold)).join("")}
+          ${ordered.map((p) => rowHTML(p, journalDay(p, now) || day, maxHold, journalStop(p, rules, now))).join("")}
         </div>
         <details class="st-emerg">
           <summary>Emergency close</summary>

@@ -1731,10 +1731,13 @@ vm.runInContext(
   + slice("const MECHANICAL_EXITS =", "];\n") + "\n"
   + "const EXITS0 = MECHANICAL_EXITS.slice(); this.exitsRef = MECHANICAL_EXITS;\n"
   + "this.resetExits = () => { MECHANICAL_EXITS.splice(0, MECHANICAL_EXITS.length, ...EXITS0); };\n"
+  + slice("let HOLIDAYS =", ";") + "\n"
+  + slice("function adoptHolidays(j) {", "\n  }") + "\n"
   + slice("async function loadBotRules(fresh) {", "\n  }") + "\n"
   + "this.load = async (rules) => { RULES = rules; NOTIONAL_LIVE = false; POSITION_NOTIONAL = 2500;"
   + " await loadBotRules(); return { live: NOTIONAL_LIVE, notional: POSITION_NOTIONAL,"
-  + " cycle: LIVE_CYCLE, cells: JSON.stringify(ENTRY_CELLS), exits: MECHANICAL_EXITS.slice() }; };",
+  + " cycle: LIVE_CYCLE, cells: JSON.stringify(ENTRY_CELLS), exits: MECHANICAL_EXITS.slice(),"
+  + " holidays: JSON.stringify(HOLIDAYS) }; };",
   rctx);
 
 // init lifts .jr-loading (UI100 review, 2026-10-20): after the repaint that
@@ -1797,6 +1800,23 @@ function initCtx({ throwOn2nd = false } = {}) {
     const k = await rctx.load({ cycle_tag: "  ", entry_cells: "nope" });
     assert.equal(k.cycle, "hc5-1", "a blank tag must not replace a good one");
     assert.equal(k.cells, JSON.stringify([["3D", "reclaim"], ["1D", "break"]]), "a malformed table keeps the last good one");
+  });
+  await atest("the published market_holidays table is adopted, and nothing after it is skipped (2026-12-22)", async () => {
+    // The days the exchange is shut all day (config.MARKET_HOLIDAYS as
+    // bot_rules.json publishes it): the time-stop countdown rolls past them.
+    // Read through the SHIPPED loader, with the keys it adopts after the
+    // table in the same file, so a fault in the adoption cannot cost them.
+    const table = { asx: { "2026-12-25": "Christmas Day" }, nasdaq: { "2026-12-25": "Christmas Day" } };
+    const r = await rctx.load({ market_holidays: table, cycle_tag: "hc5-2" });
+    assert.equal(r.holidays, JSON.stringify(table), "the published closure table is not the one in force");
+    assert.equal(r.cycle, "hc5-2", "the keys read after the table were skipped");
+    for (const bad of [null, "2026-12-25", ["2026-12-25"], 7]) {
+      const k = await rctx.load({ market_holidays: bad, cycle_tag: "hc5-3" });
+      assert.equal(k.holidays, JSON.stringify(table), `a malformed table (${JSON.stringify(bad)}) must keep the last good one`);
+      assert.equal(k.cycle, "hc5-3");
+    }
+    const none = await rctx.load({ max_open_total: 60 });
+    assert.equal(none.holidays, JSON.stringify(table), "an older rules file without the key keeps the last good table");
   });
   await atest("the published rules_exits are adopted IN PLACE and drift-logged (NEXT100 #9)", async () => {
     // (the context's arrays are another realm's: compare copies made here)

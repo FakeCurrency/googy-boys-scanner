@@ -1,5 +1,33 @@
 {
-  "_about": "Shared cases for THE TIME STOP's day-29 boundary (NEXT100 #3). One table, three readers: scanner/time_stop.py time_stop_due (the Python definition) and scanner/broker/vivek_run.run_market (the engine that actually closes the row) in tests/test_time_stop_cases.py, and public/js/journal.js timeStopOf (the journal's countdown) in test/time_stop_cases.test.js. Each case is one open long: market, entry_date, tp1_hit and the max_hold (VIVEK_BOT_MAX_HOLD_DAYS) it runs under, with `due` = the expected first market date the time stop may fire (null = no time stop). Each run is one run_market call at `at` (an ISO instant whose offset IS the market's own clock at that instant), with `session` = market_open() at that instant, `held` = market days since entry and `closes` = whether that run must close the row with exit_reason \"time\". The rule the table pins: a pre-TP1 row closes at the first IN-SESSION run held MORE than max_hold days -- day 29 under 28 -- and a stock whose day falls on a weekend goes at Monday's run.",
+  "_about": "Shared cases for THE TIME STOP's day-29 boundary (NEXT100 #3) and for SHUT DAYS (owner, 2026-12-22: \"stop the bot trading on days the market's shut\"). One table; its readers: scanner/time_stop.py time_stop_due (the Python definition) and scanner/broker/vivek_run.run_market (the engine that actually closes the row) in tests/test_time_stop_cases.py, public/js/journal.js timeStopOf (the journal's countdown) in test/time_stop_cases.test.js, the STALLED strip's row (public/js/stalled.js) in test/stalled.test.js, and the check-in script's own copy of the roll (time_stop_day) in tests/test_vivek5_checkin.py. Each case is one open long: market, entry_date, tp1_hit and the max_hold (VIVEK_BOT_MAX_HOLD_DAYS) it runs under, with `due` = the expected first market date the time stop may fire (null = no time stop). Each run is one run_market call at `at` (an ISO instant whose offset IS the market's own clock at that instant), with `session` = market_open() at that instant, `held` = market days since entry and `closes` = whether that run must close the row with exit_reason \"time\". The rule the table pins: a pre-TP1 row closes at the first IN-SESSION run held MORE than max_hold days -- day 29 under 28 -- and a stock whose day falls on a weekend or on a full-day exchange closure goes at the next session's run; on a shut day no run is in session at any hour. `holidays` is the closure table these cases run against (the table as it stood on 22 Dec 2026), each day in it a day in config.MARKET_HOLIDAYS under the same name (tests/test_time_stop_cases.py checks it; config may list more, so a new year of closures is added to config alone): the browser suites (test/time_stop_cases.test.js and test/stalled.test.js; test/journal_stale.test.js reads this block alone) hand it to journal.js the way bot_rules.json does, so both sides roll past the same days.",
+  "holidays": {
+    "asx": {
+      "2026-12-25": "Christmas Day",
+      "2026-12-28": "Boxing Day (observed; 26 Dec is a Saturday)",
+      "2027-01-01": "New Year's Day",
+      "2027-01-26": "Australia Day",
+      "2027-03-26": "Good Friday",
+      "2027-03-29": "Easter Monday",
+      "2027-06-14": "King's Birthday",
+      "2027-12-27": "Christmas Day (observed; 25 Dec is a Saturday)",
+      "2027-12-28": "Boxing Day (observed; 26 Dec is a Sunday)"
+    },
+    "nasdaq": {
+      "2026-09-07": "Labor Day",
+      "2026-11-26": "Thanksgiving Day",
+      "2026-12-25": "Christmas Day",
+      "2027-01-01": "New Year's Day",
+      "2027-01-18": "Martin Luther King Jr. Day",
+      "2027-02-15": "Washington's Birthday",
+      "2027-03-26": "Good Friday",
+      "2027-05-31": "Memorial Day",
+      "2027-06-18": "Juneteenth (observed; 19 Jun is a Saturday)",
+      "2027-07-05": "Independence Day (observed; 4 Jul is a Sunday)",
+      "2027-09-06": "Labor Day",
+      "2027-11-25": "Thanksgiving Day",
+      "2027-12-24": "Christmas Day (observed; 25 Dec is a Saturday)"
+    }
+  },
   "cases": [
     {
       "name": "nasdaq: day 28 holds, day 29 closes, but not before the open",
@@ -62,6 +90,91 @@
         {"at": "2026-10-30T12:00:00-04:00", "session": true, "held": 29, "closes": false},
         {"at": "2026-11-01T12:00:00-05:00", "session": false, "held": 31, "closes": false},
         {"at": "2026-11-02T12:00:00-05:00", "session": true, "held": 32, "closes": true}
+      ]
+    },
+    {
+      "name": "nasdaq: day 29 on Christmas Day (exchange shut) holds all day and closes at Monday's run",
+      "market": "nasdaq", "entry_date": "2026-11-26", "tp1_hit": false, "max_hold": 28,
+      "due": "2026-12-28",
+      "runs": [
+        {"at": "2026-12-24T12:00:00-05:00", "session": true, "held": 28, "closes": false},
+        {"at": "2026-12-25T09:45:00-05:00", "session": false, "held": 29, "closes": false},
+        {"at": "2026-12-25T12:00:00-05:00", "session": false, "held": 29, "closes": false},
+        {"at": "2026-12-25T16:10:00-05:00", "session": false, "held": 29, "closes": false},
+        {"at": "2026-12-26T12:00:00-05:00", "session": false, "held": 30, "closes": false},
+        {"at": "2026-12-28T09:00:00-05:00", "session": false, "held": 32, "closes": false},
+        {"at": "2026-12-28T12:00:00-05:00", "session": true, "held": 32, "closes": true}
+      ]
+    },
+    {
+      "name": "asx: day 29 on Christmas Day, then the weekend, then Boxing Day (observed): closes on the Tuesday",
+      "market": "asx", "entry_date": "2026-11-26", "tp1_hit": false, "max_hold": 28,
+      "due": "2026-12-29",
+      "runs": [
+        {"at": "2026-12-24T12:00:00+11:00", "session": true, "held": 28, "closes": false},
+        {"at": "2026-12-25T12:00:00+11:00", "session": false, "held": 29, "closes": false},
+        {"at": "2026-12-28T10:30:00+11:00", "session": false, "held": 32, "closes": false},
+        {"at": "2026-12-28T16:10:00+11:00", "session": false, "held": 32, "closes": false},
+        {"at": "2026-12-29T10:00:00+11:00", "session": false, "held": 33, "closes": false},
+        {"at": "2026-12-29T10:30:00+11:00", "session": true, "held": 33, "closes": true},
+        {"at": "2026-12-29T12:00:00+11:00", "session": true, "held": 33, "closes": true}
+      ]
+    },
+    {
+      "name": "nasdaq: day 29 on New Year's Day closes on Monday 4 January",
+      "market": "nasdaq", "entry_date": "2026-12-03", "tp1_hit": false, "max_hold": 28,
+      "due": "2027-01-04",
+      "runs": [
+        {"at": "2026-12-31T12:00:00-05:00", "session": true, "held": 28, "closes": false},
+        {"at": "2027-01-01T12:00:00-05:00", "session": false, "held": 29, "closes": false},
+        {"at": "2027-01-04T12:00:00-05:00", "session": true, "held": 32, "closes": true}
+      ]
+    },
+    {
+      "name": "nasdaq: a mid-week holiday (Thanksgiving) moves the day one session on",
+      "market": "nasdaq", "entry_date": "2027-10-27", "tp1_hit": false, "max_hold": 28,
+      "due": "2027-11-26",
+      "runs": [
+        {"at": "2027-11-24T12:00:00-05:00", "session": true, "held": 28, "closes": false},
+        {"at": "2027-11-25T12:00:00-05:00", "session": false, "held": 29, "closes": false},
+        {"at": "2027-11-26T12:00:00-05:00", "session": true, "held": 30, "closes": true}
+      ]
+    },
+    {
+      "name": "nasdaq: day 29 on a Saturday and the Monday is Labor Day: closes on the Tuesday",
+      "market": "nasdaq", "entry_date": "2027-08-06", "tp1_hit": false, "max_hold": 28,
+      "due": "2027-09-07",
+      "runs": [
+        {"at": "2027-09-03T12:00:00-04:00", "session": true, "held": 28, "closes": false},
+        {"at": "2027-09-06T12:00:00-04:00", "session": false, "held": 31, "closes": false},
+        {"at": "2027-09-07T12:00:00-04:00", "session": true, "held": 32, "closes": true}
+      ]
+    },
+    {
+      "name": "asx: a US holiday (Thanksgiving) is an ordinary ASX session",
+      "market": "asx", "entry_date": "2026-10-28", "tp1_hit": false, "max_hold": 28,
+      "due": "2026-11-26",
+      "runs": [
+        {"at": "2026-11-25T12:00:00+11:00", "session": true, "held": 28, "closes": false},
+        {"at": "2026-11-26T12:00:00+11:00", "session": true, "held": 29, "closes": true}
+      ]
+    },
+    {
+      "name": "nasdaq: an ASX holiday (Australia Day) is an ordinary NASDAQ session",
+      "market": "nasdaq", "entry_date": "2026-12-28", "tp1_hit": false, "max_hold": 28,
+      "due": "2027-01-26",
+      "runs": [
+        {"at": "2027-01-25T12:00:00-05:00", "session": true, "held": 28, "closes": false},
+        {"at": "2027-01-26T12:00:00-05:00", "session": true, "held": 29, "closes": true}
+      ]
+    },
+    {
+      "name": "crypto: Christmas Day is a day like any other",
+      "market": "crypto", "entry_date": "2026-11-26", "tp1_hit": false, "max_hold": 28,
+      "due": "2026-12-25",
+      "runs": [
+        {"at": "2026-12-24T23:52:00+00:00", "session": true, "held": 28, "closes": false},
+        {"at": "2026-12-25T00:22:00+00:00", "session": true, "held": 29, "closes": true}
       ]
     },
     {

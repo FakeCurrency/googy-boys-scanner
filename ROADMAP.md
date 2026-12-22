@@ -7,7 +7,8 @@ This is an **honest** roadmap, not a feature wishlist. The goal is a
 from day one: **prove the edge before building on top of it.**
 
 Last updated: 2026-11-03 (hc4-2 live, NEXT100 under way. Supersedes the
-2026-08-07 version, written while cycle w3-1 was still running).
+2026-08-07 version, written while cycle w3-1 was still running). One line
+added 2026-12-22: the shut-day rule under P1.
 
 ---
 
@@ -51,6 +52,11 @@ ledgers · 4 deck and chart, phone first · 5 journal, pages and digest · 6 dat
 and alarms · 7 the hc4-3 decision-pack write-ups with replay results.
 Report-only work, integrity checks, docs and alarms ship as they are done;
 every trade-affecting item goes to the hc4-3 decision pack, never into hc4-2.
+
+**One exception, on the owner's direct order of Tue 22 Dec 2026:** the bot no
+longer trades on a day the exchange is shut (NEXT100 #96), shipped inside
+hc4-2. The record is `docs/DECISIONS_2026-10-14.md`, "Your ruling, Tue 22
+Dec"; an hc4-2 read can be split on that date.
 
 ### P2 — Data provider decision (OWNER: EODHD ~US$20/mo or Norgate ~A$40/mo)
 Unlocks delisted-aware (honest) backtests, better intraday data, and removes

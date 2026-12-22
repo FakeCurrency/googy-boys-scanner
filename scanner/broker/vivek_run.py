@@ -1917,6 +1917,27 @@ def _open_book_view(book: dict, market: str) -> list[dict]:
 
 # ── per-market run ────────────────────────────────────────────────────────────
 
+
+def shut_all_day(market: str, now: dt.datetime | None = None) -> str | None:
+    """The name of the full-day exchange closure keeping `market` shut at `now`
+    (market-local; default: the market's own clock), else None -- so None on
+    every ordinary day, for crypto, and while the session gate is switched off
+    (config.VIVEK_JOURNAL_MARKET_HOURS False: nothing is then held back). The
+    SHORT name: "Boxing Day", without the table's "(observed; ...)" note, so
+    a sentence can wrap it in brackets.
+    run_market's log line and scanner.run's printed bot line both say it, so
+    a scan log on a holiday shows WHY the run booked nothing (owner,
+    2026-12-22)."""
+    if now is None:
+        now = dt.datetime.now(ZoneInfo(config.MARKETS[market].timezone))
+    # Keyed on the DATE being listed, as the gate is: a closure with an empty
+    # name is still a closure.
+    days, key = config.MARKET_HOLIDAYS.get(market) or {}, now.strftime("%Y-%m-%d")
+    if key not in days or market_open(market, now):
+        return None
+    return str(days[key] or "").split(" (")[0] or "exchange closure"
+
+
 def run_market(market: str, results: list[dict], frames: dict, universe: list[dict],
                equity: float | None = None, dry_run: bool | None = None,
                now: dt.datetime | None = None) -> dict:
@@ -1947,6 +1968,13 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         now = dt.datetime.now(ZoneInfo(mkt.timezone))
     day = now.strftime("%Y-%m-%d")
     is_open = market_open(market, now)
+    # A full-day exchange closure (config.MARKET_HOLIDAYS, read by market_open
+    # through time_stop.no_session; owner, 2026-12-22). The scan still runs on
+    # one, so say in the log why this run books nothing.
+    shut_today = shut_all_day(market, now)
+    if shut_today:
+        log.info("vivek_run [%s]: the exchange is shut all day (%s) - nothing is "
+                 "opened, closed or time-stopped on %s", market, shut_today, day)
     yf_map = {u["symbol"]: u["yf"] for u in universe}
     from ..data import anchor_of, mark_age_h, venue_of  # deferred, like fetch below
     costs = costs_for(market)                         # fees + slippage R-drag (None = off)

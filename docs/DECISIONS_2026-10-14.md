@@ -5,6 +5,10 @@
 > 27 Oct read. The **hc4-2 proposal** that answers them is the last section of
 > this pack ("hc4-2 proposal (2 Nov 2026)"). Everything above it is the 14 Oct
 > record, left as written.
+>
+> **Update, Tue 22 Dec.** You ordered one rule changed inside hc4-2: the bot no
+> longer trades on a day the exchange is shut. The record is the section
+> "Your ruling, Tue 22 Dec" near the end.
 
 REFINE200 found 200 things to fix, and most of them are fixed in this batch.
 The 20 below would change which trades the paper bot takes, how big they are, or when
@@ -1345,6 +1349,103 @@ resting stop), **0.0345R per slot-month** (0.0627 at a resting stop).
   +8.85R, open ones at today's marks.
 - **V7 (no ASX) is evidence, not an item.** Whether the ASX keeps its slots is
   your call; PR-14 reads the ASX live in hc4-2.
+
+---
+
+## Your ruling, Tue 22 Dec: no trades on a day the market is shut
+
+> "stop the bot trading on days the market's shut"
+
+This is the one rule changed inside hc4-2, on your direct order rather than at
+a checkpoint. It is written down here so any hc4-2 read can be split on it.
+
+**What was happening.** The scans run every weekday. On a public holiday the
+exchange is shut, so the price feed still shows the last session's closing
+price, and the bot treated that as a live price. It bought at it, and it
+booked stops, targets and time stops at it.
+
+**What it did.** Thanksgiving, Thu 26 Nov (NASDAQ shut), is the one holiday
+since 1 Sep on which the book traded:
+
+| | Rows | At |
+|---|---|---|
+| Opened (hc4-2) | HSTM, WFRD, GLBE, GRFS | Wednesday's close: 26.61, 77.45, 38.01, 8.25 |
+| Time-stopped (hc4-1) | TYRA +0.14R, DORM +0.32R, IMCR -0.46R, OCFC -0.01R | Wednesday's close |
+
+HSTM, WFRD and GLBE were still open at the 21 Dec close; GRFS was stopped
+on 10 Dec at -1.04R. The R shown is each trade's whole result, not what the
+holiday cost. That was not measured in full: at Friday's close the four it
+bought all stood above the price paid (HSTM 26.90, WFRD 80.63, GLBE 38.18,
+GRFS 8.52, the book's own marks), OCFC opened on Friday at the 17.67 it was
+time-stopped at, and the other three sales (TYRA, DORM, IMCR) were not
+checked against Friday's prices. On Labor Day (Mon 7 Sep) the bot ran but
+booked nothing. No ASX holiday has fallen since 1 Sep; the next are Fri 25
+Dec and Mon 28 Dec.
+
+**What changes.** On a full-day closure in the table
+(`scanner.config.MARKET_HOLIDAYS`: the ASX and NASDAQ, to the end of 2027) the
+bot opens nothing and books no stop, target, trail or time stop. The scan
+still runs, and the book is still priced and saved, so the site and the
+"is it alive" alarms behave as on any other day. The journal says when a
+scan ran on a shut day; the dashboard's deck and the Discord digest do not
+say it yet.
+
+- **Rows already booked on a shut day are kept as taken.** Nothing is edited
+  or re-priced. The decision pack lists them under "Market holidays" and
+  marks anything the bot itself booked after 22 Dec as a FAULT (your own
+  emergency close is listed, never as a fault). The pack is run by hand
+  (nothing runs it on a schedule), so that line is a check to read, not an
+  alarm.
+- **A time stop that falls on a shut day now fires at the next session.**
+  For the rows open at the 21 Dec close: LFG (ASX) moves from Fri 25 Dec to
+  Tue 29 Dec; HSTM, WFRD and GLBE (NASDAQ) from Fri 25 Dec to Mon 28 Dec;
+  HBANP (NASDAQ) from Fri 1 Jan to Mon 4 Jan. The journal's countdown shows the new day and names the
+  closure.
+- **A stop that would have been hit on the holiday's stale price** is tested
+  at the next session's real price instead, which can be better or worse.
+- **Your emergency close still works on a shut day.** The rule holds the bot
+  back, not you. The slot it frees is filled at the next session.
+- **The checkpoints are untouched.** PR-9 to PR-15 read each entry at the day
+  the engine itself stamps, which now waits for a session; the four
+  Thanksgiving entries stay in their cohorts as taken.
+- **The table has to be extended once a year.** The last closures listed are
+  24 Dec 2027 (NASDAQ) and 28 Dec 2027 (ASX). From 45 days before the first
+  of them (Tue 9 Nov 2027) the watchdog raises one red run saying so, and a
+  second if the list is ever left to run out.
+
+**Not covered, and yours to decide.**
+
+1. **Half days.** The ASX closes at 14:10 Sydney on 24 and 31 Dec, and NASDAQ
+   at 13:00 New York on Thu 24 Dec 2026 and on the Friday after Thanksgiving
+   (next: 26 Nov 2027). On those afternoons the bot keeps booking
+   until 16:15 local time, about two hours after the ASX's early close and
+   three after NASDAQ's, at that day's closing price. (On an ordinary day
+   that window is 15 minutes.) It is a real price from the same day, not a
+   day-old one, so the recommendation is to leave it; the fix, if you want
+   one, is a second table of early-close times. On the one half day so far,
+   Fri 27 Nov, nothing was booked in the afternoon.
+2. **A one-off closure.** An exchange sometimes shuts for a single day at
+   short notice (the ASX on 22 Sep 2022, the US markets on 9 Jan 2025). No
+   calendar lists such a day in advance, so the bot would trade it at the
+   previous close unless the date is added by hand first. The fix that needs
+   no person, "skip a market whose newest price bar is not today's", is a
+   rule of its own. It is not on the next-cycle list above; if you want it
+   there it goes in as H5, with its test written first (a count of the
+   ordinary sessions it would have skipped: the replay cannot judge it,
+   because stored history has no bar on a shut day).
+
+**The dates were re-checked on 22 Dec** three ways: the ASX's closure rules
+run against the stored ASX price history (every rule day since Aug 2021 was
+a real no-trade day; the only other one was the one-off 22 Sep 2022), an
+independent calendar library for both exchanges (the same 9 ASX and 13
+NASDAQ days), and the exchanges' own notices as relayed by search. No date
+is wrong or missing. The two that had been in doubt are settled: the ASX
+trades on Mon 26 Apr 2027 (the Anzac Day Monday is a state holiday, in NSW
+and some other states, not a national one; the ASX traded on the Monday
+after Anzac Day in 2026 and in 2021) and is shut on Tue 28 Dec 2027 (as on
+28 Dec 2021). The ASX's own
+web page could not be opened from a cloud session, so one look at its 2027
+calendar is still worth a minute before April.
 
 ---
 

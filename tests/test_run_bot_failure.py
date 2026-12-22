@@ -82,6 +82,57 @@ def test_a_healthy_bot_run_still_exits_cleanly(harness, monkeypatch, capsys):
     assert json.loads((harness / "nasdaq_prices.json").read_text())["prices"] == {"AAA": 1.0}
 
 
+def test_the_bot_line_says_when_the_exchange_is_shut_all_day(harness, monkeypatch, capsys):
+    """Owner, 2026-12-22: on a full-day exchange closure the bot prices and
+    saves the book and books nothing. A scan run prints none of the bot's own
+    log lines, so THIS line is where the scan log says why -- and on every
+    other day it reads exactly as it always has."""
+    from scanner.broker import vivek_run
+    _bot(monkeypatch, lambda *a, **k: {"open": [{"market": "nasdaq", "direction": "long"}]})
+    asked = []
+    monkeypatch.setattr(vivek_run, "shut_all_day",
+                        lambda market, now=None: asked.append(market) or "Christmas Day")
+    runmod.main()
+    out = capsys.readouterr().out
+    assert asked == ["nasdaq"], "the line must ask about the market it just ran"
+    assert ("  bot book: 1 open | 0 short | NASDAQ is shut all day (Christmas Day): "
+            "nothing opened, closed or time-stopped\n") in out
+    out.encode("ascii")
+    monkeypatch.setattr(vivek_run, "shut_all_day", lambda market, now=None: None)
+    runmod.main()
+    out = capsys.readouterr().out
+    assert "  bot book: 1 open | 0 short\n" in out and "shut all day" not in out
+
+
+def test_the_shut_day_wording_keeps_the_dry_run_tag(harness, monkeypatch, capsys):
+    """Both tags print on a dry run. (The closure's short name, "Boxing Day"
+    without the table's note, is shut_all_day's: tests/test_shut_days.py.)"""
+    from scanner.broker import vivek_run
+    _bot(monkeypatch, lambda *a, **k: {"open": [{"market": "nasdaq", "direction": "long"}]})
+    monkeypatch.setattr(vivek_run, "shut_all_day", lambda market, now=None: "Boxing Day")
+    monkeypatch.setattr(config, "VIVEK_BOT_DRY_RUN", True)
+    runmod.main()
+    out = capsys.readouterr().out
+    assert ("  bot book: 1 open | 0 short | DRY-RUN | NASDAQ is shut all day (Boxing Day): "
+            "nothing opened, closed or time-stopped\n") in out
+
+
+def test_a_failure_in_the_shut_day_wording_never_fails_a_bot_run_that_worked(harness, monkeypatch, capsys):
+    """The wording is asked for AFTER run_market has priced and saved the
+    book. If it threw inside the bot's own try, a run that worked would print
+    FAILED and exit 1, and scan.yml would then skip the commit of the book it
+    had just saved."""
+    from scanner.broker import vivek_run
+    _bot(monkeypatch, lambda *a, **k: {"open": [{"market": "nasdaq", "direction": "long"}]})
+
+    def boom(market, now=None):
+        raise KeyError("display helper blew up")
+    monkeypatch.setattr(vivek_run, "shut_all_day", boom)
+    runmod.main()                                   # no SystemExit
+    out = capsys.readouterr().out
+    assert "  bot book: 1 open | 0 short\n" in out and "FAILED" not in out
+
+
 def test_the_bot_failure_is_recorded_not_swallowed():
     """Structural pin beside the behaviour above: the bot handler appends to
     the same list the exit block reads."""

@@ -18,6 +18,8 @@ import re
 import subprocess
 import sys
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "decision_pack.py"
 DOC = ROOT / "docs" / "DECISIONS_2026-10-14.md"
@@ -497,19 +499,268 @@ def test_every_time_stop_day_is_the_engines_day_29_weekend_rolled():
     assert [dp.due_day(r) for r in rows] == ["2026-10-21", "2026-11-02", "2026-10-31", None]
 
 
-def test_a_time_stop_on_a_shut_market_is_flagged_and_past_holiday_marks_are_counted():
+def test_a_time_stop_moves_off_a_shut_market_and_the_pack_says_which_closure_moved_it():
+    """Owner, 2026-12-22: the bot books nothing on a shut market, so a time
+    stop whose day lands on a closure goes at the next session. The pack's
+    schedule uses that day and names the closure that moved it."""
     def o(sym, market, entry, **kw):
         return dict(_row(sym, 0.0, None, market=market, entry_date=entry), status="open", **kw)
     # entered Wed 28 Oct: day 29 is Thu 26 Nov, Thanksgiving on NASDAQ, a trading day on the ASX
     rows = [o("US", "nasdaq", "2026-10-28"), o("AU", "asx", "2026-10-28"),
-            o("RUN", "nasdaq", "2026-10-28", tp1_hit=True)]
+            o("RUN", "nasdaq", "2026-10-28", tp1_hit=True),
+            # entered Thu 26 Nov: day 29 is Christmas Day; the ASX then has the weekend AND Boxing Day (observed)
+            o("XM", "asx", "2026-11-26", cycle="hc4-2"), o("XU", "nasdaq", "2026-11-26", cycle="hc4-2"),
+            o("SAT", "asx", "2026-10-02")]                 # a plain weekend roll moves, but off no closure
+    assert [dp.due_day(r) for r in rows] == ["2026-11-27", "2026-11-26", None, "2026-12-29", "2026-12-28",
+                                             "2026-11-02"]
     got = dp.holiday_stops(rows)
-    assert [(x["day"], x["market"], x["symbol"], x["holiday"]) for x in got] == \
-        [("2026-11-26", "nasdaq", "US", "Thanksgiving Day")]
-    marked = [dict(_row("N1", -1.0, "stop", market="nasdaq"), day_marks={"2026-09-04": 1.0, "2026-09-07": 1.0}),
-              dict(_row("N2", -1.0, "stop", market="nasdaq"), day_marks={"2026-09-07": 2.0}),
-              dict(_row("A1", -1.0, "stop", market="asx"), day_marks={"2026-09-07": 3.0})]   # ASX was open
-    assert dp.holiday_marks(marked) == {("nasdaq", "2026-09-07"): ["N1", "N2"]}
+    assert [(x["day"], x["market"], x["symbol"], x["cycle"], x["holiday"]) for x in got] == [
+        ("2026-11-27", "nasdaq", "US", "hc4-1", "Thanksgiving Day"),
+        ("2026-12-28", "nasdaq", "XU", "hc4-2", "Christmas Day"),
+        ("2026-12-29", "asx", "XM", "hc4-2", "Christmas Day")]
+    assert [d for d, _ in got[2]["shut"]] == ["2026-12-25", "2026-12-28"]
+    assert [d for d, _ in got[1]["shut"]] == ["2026-12-25"]
+    # no time stop is ever scheduled ON a closure any more
+    for r in rows:
+        d = dp.due_day(r)
+        assert d is None or d not in (dp.MARKET_HOLIDAYS.get(r["market"]) or {}), r["symbol"]
+
+
+def test_what_the_book_booked_on_a_shut_market_is_audited_and_a_new_one_is_a_fault():
+    leg = lambda day, reason: {"date": day, "reason": reason, "price": 1.0, "pct": 1.0}   # noqa: E731
+    rows = [
+        # Thanksgiving 2026, before the ruling: opened, and time-stopped, on a shut NASDAQ -- kept as taken
+        dict(_row("OPENED", 0.0, None, market="nasdaq", entry_date="2026-11-26"), status="open"),
+        dict(_row("TIMED", 0.1, "time", market="nasdaq", exit_date="2026-11-26"), exits=[leg("2026-11-26", "time")]),
+        dict(_row("NOLEGS", -1.0, "stop", market="nasdaq", exit_date="2026-11-26")),   # an old row with no exits list
+        # the ASX was open that day, and a NASDAQ row closed the day before is no booking on a closure
+        dict(_row("ASXROW", 0.2, "time", market="asx", entry_date="2026-11-26", exit_date="2026-11-26")),
+        dict(_row("DAYBEFORE", 0.2, "time", market="nasdaq", exit_date="2026-11-25")),
+        # a hand close on Christmas Day is the owner's act, never a fault
+        dict(_row("HAND", 0.3, None, market="nasdaq", exit_date="2026-12-25"), exits=[leg("2026-12-25", "")]),
+    ]
+    got = dp.shut_day_bookings(rows)
+    assert got == {
+        ("nasdaq", "2026-11-26"): {"opened": ["OPENED"], "exits": ["NOLEGS stop", "TIMED time"], "fault": False},
+        ("nasdaq", "2026-12-25"): {"opened": [], "exits": ["HAND hand"], "fault": False}}
+    assert dp.SHUT_DAY_RULING == "2026-12-22"
+    # after the ruling the gate holds every rules booking, so any one of these is a fault to chase
+    for late in (dict(_row("LATEFILL", 0.0, None, market="nasdaq", entry_date="2026-12-25"), status="open"),
+                 dict(_row("LATESTOP", -1.0, "stop", market="asx", exit_date="2026-12-28"),
+                      exits=[leg("2026-12-28", "stop")]),
+                 dict(_row("LATETP", 0.5, None, market="asx", entry_date="2026-12-01"), status="open",
+                      exits=[leg("2027-01-01", "tp1")])):
+        (only,) = dp.shut_day_bookings([late]).values()
+        assert only["fault"] is True, late["symbol"]
+
+
+def _leg(day, reason):
+    return {"date": day, "reason": reason, "price": 1.0, "pct": 1.0}
+
+
+def test_a_hand_close_as_the_book_writes_it_is_never_a_fault():
+    """The live book's hand closes carry exit_reason "manual" and a leg reason
+    "manual" (72 of them on 21 Dec 2026), not a blank reason."""
+    hand = dict(_row("HANDM", 0.3, "manual", market="nasdaq", exit_date="2026-12-25"),
+                exits=[_leg("2026-12-25", "manual")])
+    assert dp.shut_day_bookings([hand]) == {
+        ("nasdaq", "2026-12-25"): {"opened": [], "exits": ["HANDM manual"], "fault": False}}
+
+
+def test_a_fault_on_a_closure_is_not_cleared_by_a_hand_close_on_the_same_day():
+    rows = [dict(_row("LATESTOP", -1.0, "stop", market="asx", exit_date="2026-12-28"),
+                 exits=[_leg("2026-12-28", "stop")]),
+            dict(_row("HAND", 0.3, "manual", market="asx", exit_date="2026-12-28"),
+                 exits=[_leg("2026-12-28", "manual")])]
+    for order in (rows, rows[::-1]):
+        (only,) = dp.shut_day_bookings(order).values()
+        assert only["fault"] is True, [r["symbol"] for r in order]
+
+
+def test_a_closed_rows_target_leg_on_a_closure_is_listed_under_the_legs_day():
+    row = dict(_row("TPTHEN", 0.5, "stop", market="nasdaq", entry_date="2026-11-02", exit_date="2026-12-01"),
+               exits=[_leg("2026-11-26", "tp1"), _leg("2026-12-01", "stop")])
+    assert dp.shut_day_bookings([row]) == {
+        ("nasdaq", "2026-11-26"): {"opened": [], "exits": ["TPTHEN tp1"], "fault": False}}
+
+
+def test_crypto_has_no_shut_day_to_book_on():
+    coin = dict(_row("BTC", 0.0, None, market="crypto", entry_date="2026-12-25"), status="open")
+    sold = dict(_row("ETH", -1.0, "stop", market="crypto", exit_date="2026-12-25"),
+                exits=[_leg("2026-12-25", "stop")])
+    assert dp.shut_day_bookings([coin, sold]) == {}
+
+
+def test_a_closure_the_day_before_the_stop_moves_nothing():
+    # entered Thu 29 Oct: day 28 is Thanksgiving, day 29 is Fri 27 Nov, a (half-day) session
+    eve = dict(_row("EVE", 0.0, None, market="nasdaq", entry_date="2026-10-29"), status="open")
+    assert dp.due_day(eve) == "2026-11-27"
+    assert dp.holiday_stops([eve]) == []
+
+
+def _pack(tmp_path, closed, opn):
+    buf = io.StringIO()
+    assert dp.main([], root=str(_book(tmp_path, closed, opn)), out=buf) == 0
+    return buf.getvalue()
+
+
+def test_the_pack_prints_the_fault_line_for_a_booking_after_the_ruling(tmp_path):
+    """The one line the audit exists for: a rules booking on a closure dated
+    after the ruling is printed as a FAULT, not as 'kept as taken'."""
+    opn = [dict(_row("LATEFILL", 0.0, None, market="nasdaq", entry_date="2026-12-25", cycle="hc4-2"),
+                status="open")]
+    out = _pack(tmp_path, [], opn)
+    assert ("!! FAULT, after the ruling: booked on a shut market, nasdaq 2026-12-25 Christmas Day: "
+            "opened 1 (LATEFILL)") in out
+    assert "kept as taken" not in out
+    # the closure's short name, as on every other line of the section: never the table's note
+    assert dp.MARKET_HOLIDAYS["asx"]["2026-12-28"].startswith("Boxing Day (observed")
+    opn = [dict(_row("MONFILL", 0.0, None, market="asx", entry_date="2026-12-28", cycle="hc4-2"), status="open")]
+    out = _pack(tmp_path, [], opn)             # _book rewrites every market's file
+    assert "booked on a shut market, asx 2026-12-28 Boxing Day: opened 1 (MONFILL)" in out
+    assert "(observed" not in out
+
+
+@pytest.mark.parametrize("name", ["", None, 5], ids=["an empty name", "no name", "a number"])
+def test_a_closure_with_no_usable_name_is_still_listed_and_never_ends_the_pack(tmp_path, monkeypatch, name):
+    """The DATE being listed is what shuts the market. A closure whose name is
+    empty, missing or not text (a table the engine and the check-in both read
+    without complaint) used to print a blank label, or end the whole pack with
+    an AttributeError before any checkpoint line."""
+    monkeypatch.setitem(dp.MARKET_HOLIDAYS["nasdaq"], "2026-12-25", name)
+    word = "unnamed" if not name else str(name)
+    opn = [_held("XU", "nasdaq", "2026-11-26"),                                   # day 29 = Fri 25 Dec -> Mon 28 Dec
+           dict(_row("LATEFILL", 0.0, None, market="nasdaq", entry_date="2026-12-25", cycle="hc4-2"), status="open")]
+    out = _pack(tmp_path, [], opn)
+    assert f"(1 moved here off the NASDAQ {word} closure)" in out
+    assert f"time stop moved to the next session: 2026-12-28 nasdaq, off {word} 2026-12-25: 1 (XU)" in out
+    assert f"booked on a shut market, nasdaq 2026-12-25 {word}: opened 1 (LATEFILL)" in out
+
+
+def test_the_pack_names_every_closure_a_moved_stop_rolled_past(tmp_path):
+    opn = [dict(_row("XM", 0.0, None, market="asx", entry_date="2026-11-26", cycle="hc4-2"), status="open")]
+    out = _pack(tmp_path, [], opn)
+    assert ("time stop moved to the next session: 2026-12-29 asx, off Christmas Day 2026-12-25 "
+            "and Boxing Day 2026-12-28: 1 (XM)") in out
+
+
+def test_a_cycles_schedule_counts_only_its_own_moved_rows(tmp_path):
+    # both due Mon 28 Dec on NASDAQ: the hc4-2 row moved off Christmas Day; the hc4-1 row (entered Fri 27 Nov)
+    # only rolled a weekend (its day 29 is Sat 26 Dec), so no closure moved it
+    opn = [dict(_row("XU", 0.0, None, market="nasdaq", entry_date="2026-11-26", cycle="hc4-2"), status="open"),
+           dict(_row("OLD", 0.0, None, market="nasdaq", entry_date="2026-11-27", cycle="hc4-1"), status="open")]
+    assert [dp.due_day(r) for r in opn] == ["2026-12-28", "2026-12-28"]
+    out = _pack(tmp_path, [], opn)
+    (old,) = [ln for ln in out.splitlines() if "hc4-1 closes if nothing stops out first" in ln]
+    (new,) = [ln for ln in out.splitlines() if "hc4-2 closes if nothing stops out first" in ln]
+    assert "moved here" not in old, old
+    assert "(1 moved here off the NASDAQ Christmas Day closure)" in new, new
+
+
+def test_the_pack_prints_the_shut_day_section_from_a_book_on_disk(tmp_path):
+    opn = [dict(_row("XU", 0.0, None, market="nasdaq", entry_date="2026-11-26", cycle="hc4-2"), status="open")]
+    closed = [dict(_row("TIMED", 0.1, "time", market="nasdaq", exit_date="2026-11-26"),
+                   exits=[{"date": "2026-11-26", "reason": "time"}])]
+    buf = io.StringIO()
+    assert dp.main([], root=str(_book(tmp_path, closed, opn)), out=buf) == 0
+    out = buf.getvalue()
+    assert "the bot books nothing on a shut market, owner ruling 2026-12-22" in out
+    assert "time stop moved to the next session: 2026-12-28 nasdaq, off Christmas Day 2026-12-25: 1 (XU)" in out
+    assert ("kept as taken: booked on a shut market, nasdaq 2026-11-26 Thanksgiving Day: "
+            "opened 1 (XU); exits 1 (TIMED time)") in out
+    # "would book at a stale close" is what this section printed before 22 Dec 2026 (the bot
+    # then DID book on a shut day): the wording must not come back, e.g. through a lane merge
+    assert "would book at a stale close" not in out and "FAULT" not in out
+    assert "(1 moved here off the NASDAQ Christmas Day closure)" in out
+
+
+def test_rows_that_reach_one_session_off_different_closures_are_labelled_with_all_of_them(tmp_path):
+    """The ASX's back-to-back closures (Christmas 2026, Easter and Christmas
+    2027): a Thursday entry's day 29 is Christmas Day and it rolls past Boxing
+    Day too; the Friday entry beside it rolls off Boxing Day alone. Both land
+    on Tue 29 Dec, and the line names both closures, not the first row's."""
+    opn = [dict(_row("THU", 0.0, None, market="asx", entry_date="2026-11-26", cycle="hc4-2"), status="open"),
+           dict(_row("FRI", 0.0, None, market="asx", entry_date="2026-11-27", cycle="hc4-2"), status="open")]
+    moved = dp.holiday_stops(opn)
+    assert [(x["symbol"], x["day"], [d for d, _ in x["shut"]]) for x in moved] == [
+        ("FRI", "2026-12-29", ["2026-12-28"]), ("THU", "2026-12-29", ["2026-12-25", "2026-12-28"])]
+    assert dp.closures_of(moved) == "Christmas Day and Boxing Day"
+    assert dp.closures_of(moved[:1], dated=True) == "Boxing Day 2026-12-28"          # FRI alone: its own closure
+    buf = io.StringIO()
+    assert dp.main([], root=str(_book(tmp_path, [], opn)), out=buf) == 0
+    out = buf.getvalue()
+    assert ("time stop moved to the next session: 2026-12-29 asx, off Christmas Day 2026-12-25 "
+            "and Boxing Day 2026-12-28: 2 (FRI, THU)") in out
+    assert "(2 moved here off the ASX Christmas Day and Boxing Day closures)" in out
+    assert "observed" not in out.split("## Market holidays")[1].split("\n## ")[0]
+
+
+def _due_lines(out):
+    """{day: its line} from the pack's hc4-2 time-stop schedule."""
+    return {ln.split()[0]: ln for ln in out.splitlines() if "hc4-2 closes if nothing stops out first" in ln}
+
+
+def _held(sym, market, entry_date):
+    return dict(_row(sym, 0.0, None, market=market, entry_date=entry_date, cycle="hc4-2"), status="open")
+
+
+def test_the_schedule_flag_counts_the_rows_that_moved_not_every_row_due_that_day(tmp_path):
+    """Mon 28 Dec 2026 on NASDAQ: one row rolled there off Christmas Day and
+    one whose day 29 is the Monday itself (the live book has this: 5 due, 3
+    moved)."""
+    opn = [_held("XU", "nasdaq", "2026-11-26"), _held("WK", "nasdaq", "2026-11-29")]
+    assert [dp.due_day(r) for r in opn] == ["2026-12-28", "2026-12-28"]
+    line = _due_lines(_pack(tmp_path, [], opn))["2026-12-28"]
+    assert line.startswith("  2026-12-28  2  -> ") and line.endswith("  (1 moved here off the NASDAQ Christmas Day closure)"), line
+
+
+def test_two_markets_moved_onto_one_day_are_listed_and_flagged_per_market(tmp_path):
+    """Entered Thu 3 Dec 2026: day 29 is Fri 1 Jan 2027, New Year's Day on
+    BOTH exchanges, so both roll to Mon 4 Jan - one line and one flag each."""
+    opn = [_held("AX", "asx", "2026-12-03"), _held("NQ", "nasdaq", "2026-12-03")]
+    assert [dp.due_day(r) for r in opn] == ["2027-01-04", "2027-01-04"]
+    out = _pack(tmp_path, [], opn)
+    assert "time stop moved to the next session: 2027-01-04 asx, off New Year's Day 2027-01-01: 1 (AX)" in out
+    assert "time stop moved to the next session: 2027-01-04 nasdaq, off New Year's Day 2027-01-01: 1 (NQ)" in out
+    line = _due_lines(out)["2027-01-04"]
+    assert line.endswith("  (1 moved here off the ASX New Year's Day closure)"
+                         "  (1 moved here off the NASDAQ New Year's Day closure)"), line
+
+
+def test_closure_labels_count_the_closures_and_never_read_the_word_and(tmp_path, monkeypatch):
+    """A one-off closure can carry any name. ONE closure whose name contains
+    " and " is still one "closure"; three in a row read "A, B and C". (The
+    table is edited in place: the pack and the engine read the same object.)"""
+    monkeypatch.setitem(dp.MARKET_HOLIDAYS["asx"], "2026-12-01", "Day of Mourning and Remembrance")
+    monkeypatch.setitem(dp.MARKET_HOLIDAYS["asx"], "2026-12-24", "Mourning Day")
+    opn = [_held("ONE", "asx", "2026-11-02"),          # day 29 = Tue 1 Dec, the one-off closure -> Wed 2 Dec
+           _held("TRI", "asx", "2026-11-25")]          # day 29 = Thu 24 Dec -> past 25 and 28 Dec -> Tue 29 Dec
+    moved = {x["symbol"]: x for x in dp.holiday_stops(opn)}
+    assert [d for d, _ in moved["TRI"]["shut"]] == ["2026-12-24", "2026-12-25", "2026-12-28"]
+    assert (moved["ONE"]["day"], moved["TRI"]["day"]) == ("2026-12-02", "2026-12-29")
+    assert dp.closures_of([moved["ONE"]]) == "Day of Mourning and Remembrance"
+    assert dp.closures_of([moved["TRI"]]) == "Mourning Day, Christmas Day and Boxing Day"
+    assert dp.closures_of([moved["TRI"]], dated=True) == ("Mourning Day 2026-12-24, Christmas Day 2026-12-25 "
+                                                          "and Boxing Day 2026-12-28")
+    lines = _due_lines(_pack(tmp_path, [], opn))
+    assert lines["2026-12-02"].endswith("  (1 moved here off the ASX Day of Mourning and Remembrance closure)")
+    assert lines["2026-12-29"].endswith("  (1 moved here off the ASX Mourning Day, Christmas Day and Boxing Day closures)")
+
+
+def test_two_days_listed_under_one_name_are_named_once_and_still_counted_as_two(tmp_path, monkeypatch):
+    """A two-day closure under one name: the label names it once, and the
+    plural counts the DAYS (two closures), never the distinct names (one)."""
+    monkeypatch.setitem(dp.MARKET_HOLIDAYS["asx"], "2026-12-01", "Mourning Day")
+    monkeypatch.setitem(dp.MARKET_HOLIDAYS["asx"], "2026-12-02", "Mourning Day")
+    opn = [_held("TWO", "asx", "2026-11-02")]          # day 29 = Tue 1 Dec -> past both -> Thu 3 Dec
+    moved = dp.holiday_stops(opn)
+    assert [d for d, _ in moved[0]["shut"]] == ["2026-12-01", "2026-12-02"] and moved[0]["day"] == "2026-12-03"
+    assert dp.closures_of(moved) == "Mourning Day"
+    assert dp.closures_of(moved, dated=True) == "Mourning Day 2026-12-01 and Mourning Day 2026-12-02"
+    out = _pack(tmp_path, [], opn)
+    assert _due_lines(out)["2026-12-03"].endswith("  (1 moved here off the ASX Mourning Day closures)")
+    assert ("time stop moved to the next session: 2026-12-03 asx, off Mourning Day 2026-12-01 and "
+            "Mourning Day 2026-12-02: 1 (TWO)") in out
 
 
 def test_an_open_row_is_valued_at_booked_plus_open():
