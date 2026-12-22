@@ -152,6 +152,12 @@ jobs:
       - name: Chart refinements (REFINE200 #101-#118)
         if: success() || failure()
         run: node test/chart_refine.test.js
+      - name: Chart position lines (a held name draws the book's levels)
+        if: success() || failure()
+        run: node test/chart_position.test.js
+      - name: Chart honesty (proxy SMA name, per-timeframe TradingView note, bars-as-of stamp, direct Binance)
+        if: success() || failure()
+        run: node test/chart_honesty.test.js
       - name: System page live backtest panel
         if: success() || failure()
         run: node test/system_backtest.test.js

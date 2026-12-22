@@ -84,6 +84,14 @@
    chart (chart.html), between the numbers and the analysis. */
 .ct-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: -2px 0 14px; }
 .ct-chips:empty { display: none; }
+/* Under Claude's position the scan's chips step aside with the scan's plan;
+   PhaseMap's stay (its zones are still drawn) and say whose they are
+   (chart.js applyPlanView, 2026-12-22). */
+.ct-chips[hidden] { display: none; }
+.ct-chips.is-pm::before {
+  content: "PhaseMap"; align-self: center; margin-right: 2px;
+  font: 600 10px/1 var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--muted);
+}
 .ct-chips .chip { background: var(--blue-soft); color: var(--blue-ink); }
 .ct-chips .chip.weekly { background: var(--green-soft); color: var(--green); }
 
@@ -166,12 +174,45 @@
   font: 800 11px/1.3 var(--sans); color: #1a1205; background: var(--orange);
 }
 .csl-short { display: none; }
+/* the bot's book did not load, so "held or not" is unknown (botPositionHere) */
+.csl-book { color: var(--amber); }
 .csl-mtf { color: var(--muted); }
 .csl-mtf.s-strong, .csl-mtf.s-armed { color: var(--green); }
 .csl-mtf.s-weak { color: #ffb020; }
 .csl-mtf.s-near { color: var(--blue-ink); }
+/* 2026-12-22: which plan's lines the chart draws on a HELD name -- Claude's
+   position (the default, lit) or the lens's own plan (the quiet button beside
+   it). Two joined buttons after the position on the setup line (chart.js
+   paintPlanSwitch); the line wraps, so on a phone they take a row of their
+   own under it. */
+.csl-plan { display: inline-flex; align-items: center; }
+.csl-pv-lbl {
+  margin-right: 7px; font: 600 10px/1 var(--sans); letter-spacing: 1px;
+  text-transform: uppercase; color: var(--muted);
+}
+.csl-pv {
+  appearance: none; cursor: pointer; margin: 0; padding: 4px 10px;
+  font: 700 11px/1.2 var(--sans); color: var(--muted);
+  background: transparent; border: 1px solid var(--border-2);
+}
+.csl-pv:first-of-type { border-radius: 999px 0 0 999px; }
+.csl-pv:last-of-type { border-radius: 0 999px 999px 0; border-left: 0; }
+.csl-pv.is-on { color: var(--blue-ink); background: var(--blue-soft); }
+.csl-pv:not(.is-on):hover { color: var(--text); }
+.csl-pv:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+/* a finger's target on any touch screen (a tablet is wider than the phone
+   block below). The target is an invisible ::after, not padding: this row
+   lands after the candles, and 33px-tall buttons pushed a held name's chart
+   down 40px as it loaded (18px before the switch existed). */
+@media (pointer: coarse) {
+  .csl-pv { position: relative; z-index: 1; padding: 1px 13px; }
+  .csl-pv::after { content: ""; position: absolute; inset: -8px 0; }
+}
 
 .cf-tvnote { color: var(--muted); font-size: 11.5px; margin: 10px 0 0; max-width: 760px; }
+/* The note is per timeframe and can be two lines (2026-12-22): a short-history
+   line, then the TradingView cross-check. chart.js joins them with a newline. */
+.cf-tvnote { white-space: pre-line; line-height: 1.45; }
 .chart-legend {
   position: absolute; top: 20px; left: 28px; z-index: 5;
   display: flex; flex-direction: column; gap: 3px;
@@ -189,6 +230,12 @@
    20 1.622 ..."), not a row per line; wraps only if a price is that long. */
 .chart-legend .cl-lines { flex-wrap: wrap; align-items: center; gap: 2px 11px; }
 .chart-legend .cl-lead { color: var(--muted); }
+/* The dashed short-history line's "(proxy)" (2026-12-22): spelt out where
+   there is room, dropped at phone width so the values stay on ONE row; the
+   footer's "SMA 86 (W, PROXY)" and the note under it say it there. (inline:
+   the `.chart-legend span` rule above would make it a flex box.) */
+.chart-legend .cl-px { display: inline; }
+@media (max-width: 560px) { .chart-legend .cl-px { display: none; } }
 /* Hovered-candle OHLC + day move readout */
 .cl-ohlc { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .cl-ohlc:empty { display: none; }
@@ -738,4 +785,18 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
   .chart-top { position: static; }
   .chart-main { min-height: 0; }
   .chart-canvas { min-height: 240px; height: calc(100dvh - 24px); }
+}
+
+/* -- "bars as of HH:MM" (2026-12-22, finding #61) and the venue note (#62) ----
+   Two muted .ct-delayed notes that chart.js makes when it has something to
+   say (neither is in chart.html). The stamp's digits are tabular so a new
+   minute never shifts the header. On a PC the header is one flex row (the two
+   wrappers are display:contents), so `order` lifts the stamp out of the note
+   group to sit straight after the price it qualifies; a phone keeps it in the
+   group the dots button opens, where "~15m delayed" already is (its one line
+   has no room for it). */
+.ct-barsat { font-variant-numeric: tabular-nums lining-nums; }
+@media (min-width: 681px) {
+  .chart-top .back-link, .chart-top .ct-nav, .chart-top .ct-sym, .chart-top .ct-price { order: -2; }
+  .chart-top .ct-barsat { order: -1; }
 }
