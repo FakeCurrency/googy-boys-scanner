@@ -19,8 +19,8 @@
 # that folds in anything main grew mid-run.
 #
 # 22:20 UTC: after NASDAQ close data (21:07 scan) and clear of the 21:00
-# evidence brief and 21:35 backup crons. Watchdogged at 26h like the other
-# daily writers (config.WATCHDOG_RUNS).
+# evidence brief and 21:35 backup crons. Watchdogged at 34h like the other
+# nightly jobs (config.WATCHDOG_RUNS).
 
 name: Alert forward returns
 
