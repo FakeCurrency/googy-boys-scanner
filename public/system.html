@@ -68,6 +68,12 @@
       /* At 360px the backtest tables' nowrap number columns still ran up to
          13px past the panel border; the coverage table sat 2px off it. */
       .sys-t.bt-t th, .sys-t.bt-t td, #sys-cov-t th, #sys-cov-t td { padding-left: 4px; padding-right: 4px; }
+      /* The by-market card's cells hold a figure AND its sample size on one
+         unbroken line, so it needed 326px whatever the screen: out of its
+         panel at 375px, and the whole page 39px sideways at 320px. The sample
+         size drops under its figure (2026-12-22). */
+      .sys-t.bt-mkt td:nth-child(n+2) { white-space: normal; }
+      .sys-t.bt-mkt .bt-note { display: block; }
       /* Contents links were 23px tall: too small to hit with a thumb. */
       .sys-toc { gap: 8px; }
       .sys-toc a { padding: 10px 12px; font-size: 12.5px; }
@@ -82,6 +88,13 @@
       #bot .sys-t th, #bot .sys-t td { border-bottom: 0; }
       #bot .sys-t th:nth-child(3) { display: none; }
       #bot .sys-t td:nth-child(3) { grid-column: 1 / -1; padding-top: 0; color: var(--muted); }
+    }
+    /* The narrowest phones: at 320px every other table here still ran up to
+       23px past its panel. Thinner margins give all of them the room. */
+    @media (max-width: 359px) {
+      .syswrap { padding-left: 10px; padding-right: 10px; }
+      section.sys { padding-left: 10px; padding-right: 10px; }
+      .sys-t.bt-t th, .sys-t.bt-t td { padding-left: 2px; padding-right: 2px; }
     }
     /* Any touch screen, a phone held sideways included (it is wider than 600px). */
     @media (hover: none) { .sys-toc { gap: 8px; } .sys-toc a { padding: 10px 12px; } }
@@ -213,30 +226,34 @@
       <h2>4 · Grading</h2>
       <table class="sys-t">
         <tr><th>Grade</th><th>Meaning</th><th>Gates</th></tr>
-        <tr><td><span class="pill-g">A+</span></td><td>Top tier — the bot trades it inside the four HIGH-CONVICTION cells</td><td>Must be ARMED (a trigger actually fired) + clean structure + R:R ≥ minimum</td></tr>
-        <tr><td><span class="pill-a">A</span></td><td>Also traded by the bot inside the four cells since 2026-09-21 (same edge as A+ there, see §5)</td><td>ARMED required</td></tr>
+        <tr><td><span class="pill-g">A+</span></td><td>Top tier — the bot trades it inside its entry cells (listed in §5)</td><td>Must be ARMED (a trigger actually fired) + clean structure + R:R ≥ minimum</td></tr>
+        <tr><td><span class="pill-a">A</span></td><td>Also traded by the bot inside its entry cells since 2026-09-21 (same edge as A+ there, see §5)</td><td>ARMED required</td></tr>
         <tr><td><span class="pill-b">B+</span></td><td>Watching — near the level, no trigger yet</td><td>Un-armed setups cap here</td></tr>
         <tr><td><span class="pill-w">WATCH</span></td><td>Informational</td><td>—</td></tr>
       </table>
-      <p>Low R:R demotes a grade. <strong>High Conviction 🎯</strong> = an A/A+ setup with an ARMED plan in one of
-        the four cells that carried the edge in the walk-forward backtest — <strong>1W reclaim, 1W break, 3D reclaim,
-        1D break</strong> (widened 2026-09-20 from “weekly reclaim only”; the old “strong structure” branch measured
-        negative and was dropped). A name fires on up to three cells and wears one 🎯 per cell. This line used to
-        quote fixed numbers; it now points at <a href="#backtest">section 8</a>, which reads whatever the latest
-        run actually produced.</p>
+      <p>Low R:R demotes a grade. <strong>High Conviction</strong> = an A/A+ setup with an ARMED plan in one of
+        the bot’s entry cells — <strong data-r="entry_cells_list">1W reclaim, 1W break, 1D break</strong>. The rule
+        was widened on 2026-09-20 from “weekly reclaim only” to four cells (the old “strong structure” branch
+        measured negative and was dropped), and the 3D reclaim came out on 2026-12-22 with cycle hc4-3.
+        A name can sit in more than one cell, one per timeframe; the deck and the chart mark it with a plain
+        <em>Bot cell</em> tag (<em>×2</em> for two cells), which replaced the 🎯 on 2026-11-02. The Discord digest
+        still calls these names High Conviction. So does the backtest in <a href="#backtest">section 8</a>, where each
+        report prints the rule it was run under: one run before 2026-12-22 still counts the 3D reclaim. This line
+        used to quote fixed numbers; section 8 reads whatever the latest run actually produced.</p>
     </section>
 
     <!-- ═══════════════ 5 · BOT RULEBOOK ═══════════════ -->
     <section class="sys" id="bot">
-      <h2>5 · Autonomous bot rulebook <span class="who">(live from bot_rules.json)</span></h2>
+      <h2>5 · Autonomous bot rulebook <span class="who">(live from bot_rules.json · cycle <span data-r="cycle_tag">hc4-3</span>)</span></h2>
       <table class="sys-t">
         <tr><th>Rule</th><th>Value</th><th>Why</th></tr>
-        <tr><td>Grade</td><td class="rule" data-r="grades">A+ / A</td><td>Aligned to HIGH CONVICTION 🎯 (2026-09-21): in the 600-name replay of 2026-09-20 (not published) grade A matched A+ inside the four cells, with 70% more trades. Today’s numbers: <a href="#backtest">§8</a></td></tr>
+        <tr><td>Grade</td><td class="rule" data-r="grades">A+ / A</td><td>Aligned to HIGH CONVICTION 🎯 (2026-09-21): in the 600-name replay of 2026-09-20 (not published) grade A matched A+ inside the four cells the rule had then, with 70% more trades. Today’s numbers: <a href="#backtest">§8</a></td></tr>
         <tr><td>Direction</td><td class="rule" data-r="allow_shorts">long-only</td><td>Shorts lost on every cell and every market in that replay; the owner ruled them out (2026-09-21)</td></tr>
-        <tr><td>Entry cells</td><td class="rule blue" data-r="entry_cells">1W reclaim/break · 1D break</td><td>Walked 1W → 1D; the first armed plan whose trigger sits in its cell is traded. Retest is in no cell (worst trigger on every timeframe)</td></tr>
+        <tr><td>Entry cells</td><td class="rule blue" data-r="entry_cells">1W reclaim/break · 1D break</td><td>Walked <span data-r="entry_cells_walk">1W → 1D</span>; the first armed plan whose trigger sits in its cell is traded. Retest is in no cell (worst trigger on every timeframe). The 3D reclaim was a cell until 2026-12-22, dropped after its live checkpoint tripped</td></tr>
         <tr><td>Level gate</td><td class="rule blue">weekly / 3d</td><td>Rows reacting at the Weekly or 3-Day 200 only — the thrice-replicated w3 cohort; unchanged by the 2026-09-21 alignment</td></tr>
         <tr><td>Minimum R:R (to TP2)</td><td class="rule" data-r="min_rr">1.5</td><td>Skip poor-reward setups</td></tr>
         <tr><td>Funds / REITs / ETFs / LICs</td><td class="rule red" data-r="exclude_funds">excluded</td><td>They hug the 200-SMA (false reactions) and CFD brokers don’t list them</td></tr>
+        <tr><td>Listed products: preferred shares / notes / warrants / LICs</td><td class="rule red" data-r="exclude_products">excluded</td><td>Not ordinary company shares. Matched on the listing’s name, so it catches the ones the fund rule above misses. New entries only, since cycle hc4-3 (2026-12-22); positions already open stay</td></tr>
         <tr><td>Open positions (all markets)</td><td class="rule" data-r="max_open_total">60</td><td>The binding book cap — ASX, NASDAQ and crypto share it, so the book concentrates wherever the A+ setups are instead of holding a fixed slice each. A full book benches new setups until something closes</td></tr>
         <tr><td>Positions per market</td><td class="rule" data-r="max_positions">60</td><td>Set equal to the total, so one market <em>can</em> hold the whole book — the shared cap above is what actually binds</td></tr>
         <tr><td>One per symbol</td><td class="rule">always</td><td>No pyramiding</td></tr>
@@ -358,10 +375,13 @@
         so its figures are not quoted here.</p>
       <ul>
         <li><strong>Long only.</strong> Shorts ran negative in every cell on every market, so the bot takes none.</li>
-        <li><strong>Four cells.</strong> 1W reclaim, 1W break, 3D reclaim and 1D break carried the edge — the
-          cells High Conviction 🎯 selects for, and since 2026-09-21 the ONLY cells the bot trades, walked
-          1W → 3D → 1D.</li>
-        <li><strong>A and A+ both, retests never.</strong> Inside the four cells grade A carried the same edge
+        <li><strong>The entry cells.</strong> In that replay four cells carried the edge — 1W reclaim, 1W break,
+          3D reclaim and 1D break — and from 2026-09-21 they were the only cells the bot traded. Live, the 3D
+          reclaim did not hold up: its pre-registered checkpoint (PR-1) tripped, and it was dropped for new
+          entries on 2026-12-22. Now, in cycle <span data-r="cycle_tag">hc4-3</span>, the bot trades
+          <span data-r="entry_cells_list">1W reclaim, 1W break, 1D break</span>, walked
+          <span data-r="entry_cells_walk">1W → 1D</span>, and High Conviction selects the same cells.</li>
+        <li><strong>A and A+ both, retests never.</strong> Inside those four cells grade A carried the same edge
           as A+; the retest trigger was the worst on every timeframe and sits in no cell.</li>
       </ul>
       <p class="bt-warn"><a href="#backtest">Section 8</a> reads the current published reports, and the numbers
@@ -479,11 +499,23 @@
       if (Array.isArray(j.grades)) set("grades", j.grades.join(" / "));
       set("allow_shorts", j.allow_shorts ? "longs + shorts" : "long-only");
       if (j.entry_cells && typeof j.entry_cells === "object") {
-        set("entry_cells", Object.keys(j.entry_cells)
-          .map((tf) => `${tf} ${(j.entry_cells[tf] || []).join("/")}`).join(" · "));
+        // One table, three wordings: the rule cell, the cells named in prose
+        // and the walk order (2026-12-22: three passages still listed the 3D
+        // reclaim after hc4-3 dropped it). An empty or malformed table leaves
+        // the static words.
+        const tfs = Object.keys(j.entry_cells).filter((tf) => Array.isArray(j.entry_cells[tf]) && j.entry_cells[tf].length);
+        if (tfs.length) {
+          set("entry_cells", tfs.map((tf) => `${tf} ${j.entry_cells[tf].join("/")}`).join(" · "));
+          set("entry_cells_list", tfs.map((tf) => j.entry_cells[tf].map((et) => `${tf} ${et}`).join(", ")).join(", "));
+          set("entry_cells_walk", tfs.join(" → "));
+        }
       }
+      if (typeof j.cycle_tag === "string" && j.cycle_tag.trim()) set("cycle_tag", j.cycle_tag.trim());
       set("min_rr", j.min_rr);
       set("exclude_funds", j.exclude_funds ? "excluded" : "allowed");
+      // hc4-3 (2026-12-22). A rules file from before the key keeps the static
+      // cell: an absent key is not "allowed".
+      if (typeof j.exclude_products === "boolean") set("exclude_products", j.exclude_products ? "excluded" : "allowed");
       set("max_positions", j.max_positions);
       // Older cached bot_rules.json has no global cap — leave the static cell.
       if (j.max_open_total != null) set("max_open_total", j.max_open_total || "off");

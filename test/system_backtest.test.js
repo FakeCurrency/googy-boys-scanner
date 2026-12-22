@@ -315,6 +315,40 @@ test("the page hosts the panel and loads the script", () => {
   assert.ok(/js\/system-backtest\.js\?v=/.test(html));
 });
 
+/* The by-market card's cells hold a figure and its sample size on one line
+ * ("-0.009R n 71"), and styles.css never wraps a number column. On a phone the
+ * card ran out of its panel (375px) and took the whole page 39px sideways
+ * (320px, measured 2026-12-22). The CI sweep at 320px cannot see that: its
+ * fixtures carry no backtest file, and section 8 only loads on scroll. So the
+ * page's own phone rules are held here, to the markup the script writes. */
+function phoneRules(html, maxWidth) {
+  const at = html.indexOf(`@media (max-width: ${maxWidth}px) {`);
+  assert.ok(at > 0, `system.html has no @media (max-width: ${maxWidth}px) block`);
+  let depth = 0;
+  for (let i = html.indexOf("{", at); i < html.length; i++) {
+    if (html[i] === "{") depth++;
+    else if (html[i] === "}" && --depth === 0) return html.slice(at, i).replace(/\/\*[\s\S]*?\*\//g, "");
+  }
+  return assert.fail("the block never closes");
+}
+
+test("on a phone the by-market card's sample size drops under its figure, so the card fits", async () => {
+  const css = phoneRules(fs.readFileSync(path.join(ROOT, "public/system.html"), "utf8"), 600);
+  assert.match(css, /\.sys-t\.bt-mkt td:nth-child\(n\+2\) \{ white-space: normal; \}/, "the figure cells may wrap");
+  assert.match(css, /\.sys-t\.bt-mkt \.bt-note \{ display: block; \}/, "the sample size takes its own line");
+  // ... and those selectors are the ones the card is really drawn with.
+  const { html: card } = await renderWithRules({ evidence_by_market: EV });
+  assert.match(card, /<table class="sys-t bt-t bt-mkt">/);
+  assert.match(card, /<td class="bt-neg">-0\.031R <span class="bt-note">n 128<\/span><\/td>/);
+});
+
+test("the narrowest phones get thinner margins, so no table on the page runs past its panel", () => {
+  const css = phoneRules(fs.readFileSync(path.join(ROOT, "public/system.html"), "utf8"), 359);
+  assert.match(css, /\.syswrap \{ padding-left: 10px; padding-right: 10px; \}/);
+  assert.match(css, /section\.sys \{ padding-left: 10px; padding-right: 10px; \}/);
+  assert.match(css, /\.sys-t\.bt-t th, \.sys-t\.bt-t td \{ padding-left: 2px; padding-right: 2px; \}/);
+});
+
 test("it renders against the REAL published reports without throwing", async () => {
   const lo = readJSON("public/data/vivek_backtest_longonly.json");
   const both = readJSON("public/data/vivek_backtest.json");

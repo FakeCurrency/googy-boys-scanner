@@ -917,8 +917,14 @@ def test_the_digest_carries_the_site_link_from_site_url():
 
 
 def test_the_docstring_describes_the_rule_the_code_imports():
-    doc = mp.__doc__
-    assert "conviction.HC_CELLS" in doc and "four-cell" in doc
+    """It names every entry cell the code imports as one that qualifies, and
+    the one hc4-3 took out only as gone."""
+    from scanner import conviction
+    doc = " ".join(mp.__doc__.split())
+    assert "conviction.HC_CELLS" in doc
+    said = doc.split("with an ARMED plan in a ")[1].split(" (")[0]
+    named = {tuple(c.split()) for c in said.replace(" or ", ", ").split(", ")}
+    assert named == {(tf.upper(), trig) for tf, trigs in conviction.HC_CELLS.items() for trig in trigs}
     assert ">= 2 structural" not in doc, "the structure branch was dropped 2026-09-20"
 
 

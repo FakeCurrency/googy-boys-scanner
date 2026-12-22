@@ -256,6 +256,14 @@ jobs:
       - name: Status control (read-only promise / uptime clamp / states matrix)
         if: success() || failure()
         run: node test/status.test.js
+      # Rule wording (2026-12-22, hc4-3). The System page's own hydrator fills
+      # the cells, the walk order, the cycle tag and the product row from one
+      # rules file (a missing key keeps the typed words), and the status
+      # sheet's cycle section is a close count with no target and no typed
+      # rule. The typed words are held to config by tests/test_rule_wording.py.
+      - name: Rule wording follows the rules file (system page, status sheet)
+        if: success() || failure()
+        run: node test/rule_wording.test.js
       # MOMENTUM (2026-09-22). The lens is report-only, so what is gated here is
       # the nav contract and the page's honest failures rather than any signal:
       # TABS stays at exactly 5 (the bottom bar is a 6-column grid = 5 tabs +
