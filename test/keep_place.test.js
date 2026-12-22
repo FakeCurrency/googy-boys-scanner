@@ -572,9 +572,9 @@ test("the deck's status pill has its place before the first rows, and is seen on
     const kids = [], sub = { appendChild: (n) => kids.push(n) };
     const doc = { querySelector: (s) => (s === ".deck-sub" ? sub : null), getElementById: (id) => kids.find((k) => k.id === id) || null,
       createElement: () => ({ style: {}, setAttribute() {}, addEventListener() {} }) };
-    const f = new Function("document", "fetchT", "MEASURE", "toggleSysPopover",
+    const f = new Function("document", "fetchT", "MEASURE", "toggleSysPopover", "vbReady", "window",
       fnSrc(APP, "sysPill") + fnSrc(APP, "renderSystemStatus") + "return { sysPill, renderSystemStatus };")(
-      doc, async () => { if (!answer) throw new Error("offline"); return { ok: true, status: 200, json: async () => answer }; }, false, () => {});
+      doc, async () => { if (!answer) throw new Error("offline"); return { ok: true, status: 200, json: async () => answer }; }, false, () => {}, null, {});
     return { kids, ...f };
   };
   const up = mk({ ok: true, age_h: 0.5, max_h: 4 });

@@ -838,9 +838,10 @@
     const c = deckCounts(res, isFundReit);
     const nAplus = c.aplus, nA = c.a;
     // The two filter pills count what they leave, like the buttons under them
-    // (filterRows). At level leaves the funds out of its number, as the tabs do.
-    const nAt = state.vkConfl && !state.confl ? "…" : deckCounts(filterRows(all, { atLevel: true }), isFundReit).atLevel;
-    const nConf = state.confl ? filterRows(all, { confl: true }).length : null;
+    // (rowsLeft). At level leaves the funds out of its number, as the tabs do.
+    const nAt = rowsLeft(all, { atLevel: true }, (l) => deckCounts(l, isFundReit).atLevel);
+    const nConf = rowsLeft(all, { confl: true });
+    const lost = lensLost();
     // #93: every filter pill carries aria-pressed so its on/off state is exposed
     // to assistive tech, not just conveyed by the is-active colour.
     // `extra` is finished markup appended after the count (Ignition's "+p").
@@ -873,7 +874,8 @@
             "ig", "⚡ Ignition", ign.n, ign.title, ign.open, ign.mark);
     box.innerHTML =
       ignPillHTML +
-      pill(`data-pill="confl"`, "o", "⨂ Multi-lens", nConf ?? "…",
+      pill(`data-pill="confl"`, "o", "⨂ Multi-lens", nConf,
+        (lost ? `Couldn't load ${lost}, so names may be missing. ` : "") +
         "Names with 2+ lenses aligned right now — click to filter the list to them. " +
         ((window.PM && PM.CONFLUENCE_UNPROVEN) || ""), state.vkConfl) +
       pill(`data-pill="atlevel"`, "t", "◎ At level", nAt,
@@ -2394,11 +2396,11 @@
 
   // ----------------------------------------------------------- list build
   // `tab` = the grade tab to list (renderRows passes the one tabNow() shows).
-  function buildList(tab) {
+  function buildList(tab, over) {
     const all = (state.data && state.data.results) || [];
     // Watch tab: B/C for the daily scanners; B+/WATCH for VIVEK.
     const grades = TAB_GRADES[tab || state.tab] || TAB_GRADES.watch;
-    const list = filterRows(all.filter((r) => grades.includes(r.grade)));
+    const list = filterRows(all.filter((r) => grades.includes(r.grade)), over);
     return sortRows(list.slice(), state.sort, sortDirOf());
   }
   // ONE filter for the list and for the numbers on the buttons (2026-12-22).
@@ -2441,6 +2443,23 @@
       list = list.filter(triggeredRecently);
     }
     return list;
+  }
+  // The lenses Multi-lens could not read this time, in words ("PhaseMap and
+  // Specs"); "" when it read them all, or is still reading.
+  function lensLost() {
+    return ((state.confl && state.confl.missing) || []).join(", ").replace(/, (?=[^,]*$)/, " and ");
+  }
+  // The number on a button: the rows it leaves (`count` = another way to count
+  // them). Where Multi-lens is part of it the lens files decide how much is
+  // known: "…" until they are here; with one that could not be read, the rows
+  // found are a floor ("5+") and none found is "–", never 0. A number that file
+  // cannot change (no row left to ask it about) stays a plain number.
+  function rowsLeft(rows, over, count = (l) => l.length) {
+    const n = (more) => count(filterRows(rows, Object.assign({}, over, more)));
+    if (!state.vkConfl && !(over && over.confl)) return n();
+    if (!state.confl) return "…";
+    const found = n();
+    return !lensLost() || found === n({ confl: false }) ? found : found ? `${found}+` : "–";
   }
 
   // CANONICAL NULL-LAST SORT (audit B17, 2026-12-02). The old comparators
@@ -2619,8 +2638,13 @@
       // H1: the health answer's own default line (max_h 4 =
       // WATCHDOG_BOOK_MAX_AGE_H, owned by health.js) — not a retyped ?max_h=4;
       // the threshold in the tooltip is read back from the answer.
-      const r = await fetchT("/api/health", { cache: "no-store" });
-      if (r.ok || r.status === 503) health = await r.json();
+      // The lamp in the header asks for the same answer: take its newest one,
+      // and paint again at each it asks for later (status.js VivekHealth). A
+      // page without the lamp asks here.
+      await vbReady;
+      const lamp = window.VivekHealth && window.VivekHealth(renderSystemStatus);
+      const r = lamp ? await lamp : await fetchT("/api/health", { cache: "no-store" });
+      if (r && (r.ok || r.status === 503)) health = lamp ? r.json : await r.json();
     } catch (_) {}
     if (!health || typeof health.ok !== "boolean") { pill.hidden = true; return; }
     pill.hidden = false;
@@ -2866,11 +2890,11 @@
       return;
     }
     box.hidden = false;
-    // Each number = the rows that button leaves (filterRows). An entry type
+    // Each number = the rows that button leaves (rowsLeft). An entry type
     // counts its own rows: with two pressed the list shows both. Multi-lens on
-    // with the lens files still coming: nobody knows yet, so "…" as its pill
-    // says, never a 0 (which also switched the Shorts button off).
-    const left = (over) => (state.vkConfl && !state.confl ? "…" : filterRows(all, over).length);
+    // with a lens file still coming, or not read: "…" or "–" as its pill says,
+    // never a 0 (which also switched the Shorts button off).
+    const left = (over) => rowsLeft(all, over);
     const sel = state.vkEntry;
     const chip = (code, label, full, n) => {
       const active = code === "all" ? sel.size === 0 : sel.has(code);
@@ -3025,10 +3049,18 @@
       // "none".
       const full = !tv.partial;
       const isLong = state.vkDir === "LONG";
+      // Only Multi-lens empties this list, and a lens file is still coming or
+      // could not be read: that is not "no match" (2026-12-22).
+      const lost = lensLost();
+      const unsure = (!state.confl || lost) && buildList(tv.shown, { confl: false }).length;
       const msg = full && !tv.total
           ? { h: "No setups on this scan", p: "The gates are strict — a quiet tape can pass nothing, and that is the honest reading. Check back after the next scan (ASX and NASDAQ scan only while their market trades; crypto scans around the clock)." }
           : full && state.vkDir && !tv.side
           ? { h: `${tv.total} setup${tv.total === 1 ? "" : "s"}, none ${isLong ? "long" : "short"}`, p: `Tap ${isLong ? "▼ Shorts" : "▲ Longs"} to see ${tv.total === 1 ? "it" : "them"}, or tap ${isLong ? "▲ Longs" : "▼ Shorts"} again to list both sides.` }
+          : unsure && !lost
+          ? { h: "Loading the lens files…", p: "Multi-lens can't tell which setups line up until they are in." }
+          : unsure
+          ? { h: `Couldn't load ${lost}`, p: "So Multi-lens can't tell if any setup here lines up. It tries again at the next refresh, or tap ⨂ Multi-lens to see the setups without it." }
           : activeFilters.length
           ? { h: "No setups match these filters", p: `${activeFilters.join(" + ")} has no matches in ${state.market ? state.market.toUpperCase() : "this market"} on this tab — tap a pill or filter to widen, or switch market/tab.` }
           : { h: "No setups in this tab", p: "The gates are strict — a quiet tape can pass nothing, and that is the honest reading. Try another grade tab or market, or check back after the next scan (ASX and NASDAQ scan only while their market trades; crypto scans around the clock)." };
@@ -3150,7 +3182,10 @@
   function applyPayload(d, stale = false) {
     // Another market's alignments must not count (or chip) this one's rows
     // until its own lens files land; a refresh of the same market keeps them.
-    if (state.dataKey !== viewKey()) state.confl = null;
+    // Without the loader (phasemap-shared.js never arrived) nobody asks for
+    // those files: that is "not loaded", not "loading" for good.
+    if (!(window.PM && PM.loadConfluence)) state.confl = { missing: ["the lens files"], of: () => null, all: () => [] };
+    else if (state.dataKey !== viewKey()) state.confl = null;
     state.data = d;
     state.dataKey = `${state.market}:${state.mode}`;
     state.staleView = stale;
@@ -3212,8 +3247,12 @@
       state.confl = null;
       // Pass the payload we just rendered so the vivek file isn't fetched
       // twice (Wave 2). A head-cache paint is truncated — let it fetch full.
-      PM.loadConfluence(state.market, d._head ? null : d).then((c) => {
-        if (state.data !== d) return;   // view moved on while lenses loaded
+      const read = state.conflRead = PM.loadConfluence(state.market, d._head ? null : d);
+      read.then((c) => {
+        // The view moved on while the lenses loaded, or a newer read of the
+        // same payload is out (away and back within five minutes): an old read
+        // that failed late must not replace that one's answer.
+        if (state.data !== d || state.conflRead !== read) return;
         state.confl = c;
         renderRows();
         renderDeckPills(d);
@@ -4173,7 +4212,9 @@
       const pHits = idx.phasemap.filter((r) => match(r.ticker, r.name)).slice(0, 6);
       const sHits = idx.specs.filter((r) => match(r.symbol, r.name)).slice(0, 6);
       if (!vHits.length && !pHits.length && !sHits.length) {
-        searchResults.innerHTML = `<div class="sr-empty">No results for "${esc(searchInput.value)}" in any lens</div>`;
+        // "in any lens" only when every lens file was read
+        searchResults.innerHTML = `<div class="sr-empty">No results for "${esc(searchInput.value)}" ${
+          idx.ok ? "in any lens" : "on this scan. Not every other lens file loaded, so try again in a moment"}</div>`;
         return;
       }
       const rows = [];

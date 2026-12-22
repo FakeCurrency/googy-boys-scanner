@@ -1770,7 +1770,7 @@ body { letter-spacing: -0.012em; }
 @media (max-width: 680px) {
   .deck:has(> .deck-bot) { min-height: 180px; }
   .deck-pills { min-height: 38px; }
-  .deck .deck-bot[hidden] { min-height: 34px; }   /* the book is one line now */
+  .deck .deck-bot[hidden] { min-height: 36px; }   /* the book is one line now */
 }
 .fpill {
   appearance: none; cursor: pointer; text-decoration: none;

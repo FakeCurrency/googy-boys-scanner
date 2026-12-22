@@ -118,6 +118,8 @@
 
   // Deck pills (backlog #19): grade counts as tab shortcuts, Multi-lens as a
   // click-to-filter toggle — the SCAN page pattern, replacing the old banner.
+  // the lenses that could not be read, in words (loadConfluence's `missing`); "" = none
+  const lensLost = () => ((state.confl && state.confl.missing) || []).join(", ").replace(/, (?=[^,]*$)/, " and ");
   function renderPills() {
     const box = $("#sp-pills");
     if (!box) return;
@@ -126,8 +128,10 @@
     // after a FAILED load there is no count at all (a "…" would read as
     // still loading under the retry line)
     const n = (g) => (state.data ? res.filter((r) => r.grade === g).length : (state.loading ? "…" : null));
-    const nConf = state.confl && state.data ? res.filter((r) => alignedOf(r)).length
-      : (state.loading || state.data ? "…" : null);
+    // a lens file not read: the names found are a floor ("5+"), none found is "–" (as on the deck)
+    const found = res.filter((r) => alignedOf(r)).length;
+    const nConf = !state.confl || !state.data ? (state.loading || state.data ? "…" : null)
+      : !lensLost() || found === res.length ? found : found ? `${found}+` : "–";
     const pill = (attrs, cls, label, count, title, active) =>
       `<button class="fpill ${cls}${active ? " is-active" : ""}" ${attrs} aria-pressed="${active ? "true" : "false"}" title="${PM.esc(title)}">` +
       `${label}${count == null ? "" : ` <b>${count}</b>`}</button>`;
@@ -159,9 +163,15 @@
         : "";
       return;
     }
-    const rows = visibleRows();
+    const rows = visibleRows(), lost = lensLost();
     list.innerHTML = rows.length
       ? rows.map(rowHTML).join("")
+      : state.confOnly && lost
+      ? `<div class="placeholder"><h3>Couldn't load ${lost}</h3>
+         <p>So Multi-lens can't tell if any spec here lines up. Reload to try again, or tap ⨂ Multi-lens to see the specs without it.</p></div>`
+      : state.confOnly && !state.confl
+      ? `<div class="placeholder"><h3>Loading the lens files…</h3>
+         <p>Multi-lens can't tell which specs line up until they are in.</p></div>`
       : `<div class="placeholder"><h3>No spec setups in this view</h3>
          <p>${state.confOnly
           ? "No multi-lens agreement among these specs right now — tap the pill to widen."
