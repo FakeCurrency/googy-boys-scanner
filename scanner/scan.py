@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from . import config, scanerrors
 from .data import download, fetch, _frame_age_days
-from .universe import load_universe
+from .universe import load_universe, not_priceable
 
 
 def _bars(market_key: str, tickers: list, period: str, interval: str = "1d",
@@ -516,6 +516,23 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
     # Rank by VIVEK grade, then score, then R:R.
     _finalize_vivek(results)
     downloaded = len(frames)
+    # Coverage over the lines a feed can price (finding #106, 2026-12-22). The
+    # ASX directory lists about 208 codes, mostly debt, that no scan since
+    # August has priced, so `coverage_pct` reads 90 on a perfect download. They
+    # are left out of THIS figure only: `coverage_pct`, `universe_size` and the
+    # funnel keep their meaning, and nothing is dropped from the universe.
+    left_out = not_priceable(universe, frames)
+    priceable = len(universe) - len(left_out)
+    with_data = sum(1 for u in universe if u.get("yf") in frames)
+    priceable_pct = round(100 * with_data / max(priceable, 1), 1)
+    # Printed on every run, like the lines above: the scan log is where a
+    # check-in reads coverage, and run.py's own line counts every line. It
+    # names the two directory labels because "no industry class" would be
+    # untrue on NASDAQ and crypto: every line there has a blank class, and one
+    # with no data counts as missing, it is not left out.
+    print(f"  priceable: {with_data}/{priceable} lines have data ({priceable_pct}%); "
+          f"{len(left_out)} of {len(universe)} left out (filed Not Applic or "
+          f"Class Pend, no data) [{market_key}]")
 
     # The "liquidity arriving" report file (owner-ruled 2026-07-30) — its OWN
     # artefact, never a payload key: the bot's entire input surface is this
@@ -564,6 +581,17 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
         "fresh": max(0, downloaded - from_cache),
         "universe_size": len(universe),
         "coverage_pct": round(100 * downloaded / max(len(universe), 1)),
+        # Additive like `funnel` and `errors` below (no schema bump). The same
+        # coverage over the lines a feed can price: universe_size = priceable +
+        # not_priceable, where not_priceable counts the lines the directory
+        # files under a no-class label that have no data this scan
+        # (universe.not_priceable). 99.6 on a healthy ASX scan; on NASDAQ and
+        # crypto, whose lines carry no such label, it is coverage_pct to one
+        # decimal. A frame reused from the cache counts as data in both (see
+        # `from_cache`). REPORT ONLY.
+        "priceable": priceable,
+        "not_priceable": len(left_out),
+        "coverage_priceable_pct": priceable_pct,
         "score_max": config.VIVEK_SCORE_MAX,
         "sma": config.VIVEK_SMA,
         # Pipeline funnel (2026-07-29, additive like `errors` below — no schema

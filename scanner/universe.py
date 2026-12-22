@@ -404,6 +404,47 @@ def _fetch_crypto(suffix: str, limit: int | None = None) -> list[dict]:
     return items
 
 
+# ── lines no feed prices: a REPORT figure, never a filter ────────────────────
+# The ASX directory files debt (RMBS and ABS trusts, bank and government
+# bonds), some funds, and codes whose class is still pending under these two
+# "industry group" strings. On 22 Dec 2026 that was 328 of 2,064 lines: 120
+# priced (funds, new listings) and 208 did not, and all 208 are absent from
+# every one of the 1,089 scans published since 18 Aug. They hold the coverage
+# figure at 90% on a perfect download, and a scan missing 196 real names would
+# still read 80 and trip neither low-coverage warning (the deck's amber pill,
+# run.py's "!! LOW"). Fourteen of the 208 are funds: the directory carries
+# three-letter codes only, so a fund that trades under a longer one is filed
+# under a code nothing prices (GEA for GEAR).
+# NOTHING IS DROPPED ON THESE LABELS: a labelled line that prices is scanned
+# and published like any other (113 "Not Applic" lines do, most of them funds
+# and listed investment companies; 78 labelled names had rows in an offline
+# scan of the committed bar archive, 22 of them A+).
+# Lower case; a blank sector (every NASDAQ and crypto line) is NOT in the set.
+NO_CLASS_SECTORS = frozenset({"not applic", "class pend"})
+
+
+def not_priceable(universe: list[dict], priced) -> list[str]:
+    """Symbols of the lines filed under a no-class label (NO_CLASS_SECTORS; a
+    blank sector is not one) AND with no price in ``priced`` (anything ``in``
+    works on, keyed by the Yahoo ticker): the lines a coverage figure should
+    leave out.
+
+    Both tests are needed. The label alone would write off funds that price;
+    "no price" alone would write off the names an outage lost, which is the
+    one thing the figure is for. An ordinary company with no price (eight on
+    22 Dec 2026: four last priced in September, four not once since 18 Aug)
+    therefore still counts as missing. Order follows ``universe``. Counts only:
+    no caller may use this to choose what is downloaded, scanned or traded."""
+    out = []
+    for u in universe or []:
+        if str(u.get("sector") or "").strip().lower() not in NO_CLASS_SECTORS:
+            continue
+        if u.get("yf") in priced:
+            continue
+        out.append(str(u.get("symbol") or u.get("yf") or ""))
+    return out
+
+
 def load_universe(market_key: str, full: bool = True) -> list[dict]:
     """Return [{symbol, name, sector, yf}, ...] for a market: the live list, else
     the last good one, else the bundled CSV. ``full=False`` goes straight to the
