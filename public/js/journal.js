@@ -109,6 +109,11 @@
   // a week was drawing a week-old close as its current price, computing an
   // unrealised R off it, and showing nothing at all to say so. The number is not wrong so much as it is
   // not what it claims to be, and that is the failure worth surfacing.
+  //
+  // The cache is only one way to get there, and by Dec 2026 the rare one: of the
+  // 418 ASX names with an age on 22 Dec none came from it. A name that has not
+  // traded yet, or has stopped trading, carries an age too, so the badge names
+  // the DAY the price is from and never a cause (staleNote).
   const scanAge = new Map();
   const ageOf = (key) => scanAge.get(key) || 0;
   const staleWord = (d) => `${d} session${d === 1 ? "" : "s"}`;
@@ -367,8 +372,8 @@
   // A scan still runs on a day the exchange is shut (the bot books nothing on
   // it), and on that day EVERY name's newest close is the last session's, so
   // the scan's price_age is 1 or more across the whole market. That is not
-  // the fault the stale badge names (a name dropped from the scan and filled
-  // from the cache), and badging all 60 rows teaches the eye to read past it.
+  // what the stale badge is for (one name's price falling behind the rest),
+  // and badging all 60 rows teaches the eye to read past it.
   // shutAge = how old the newest close CAN be on the day of the latest scan:
   // 0 unless that day is a LISTED closure, then the days back to the last
   // session (the closure, plus any weekend or closure before it). A scan on a
@@ -386,6 +391,20 @@
   function staleAge(mkt, sym) {
     const d = ageOf(mkt + ":" + String(sym || "").toUpperCase());
     return d > shutAge(mkt) ? d : 0;
+  }
+  // What the badge says of a held row's price, "" while it is as new as the
+  // scan. A share the run has stamped as not trading (last_trade_day: a whole
+  // session has gone by without a trade) says since when: the feed back-fills
+  // its missed days with flat bars, so its age never read more than one session
+  // however long it had been halted (PPC, 22 Dec 2026). Any other old price
+  // says the day it is from, off the row's own last_mark_day; a row marked on
+  // the scan's own day is not old, whatever the scan's copy of the name was.
+  function staleNote(t) {
+    const day = (iso) => /^\d{4}-\d\d-\d\d$/.test(iso || "") && !isNaN(Date.parse(iso)) ? prDate(iso) : "";
+    if (day(t.last_trade_day)) return `no trade since ${day(t.last_trade_day)}`;
+    const mkt = marketOf(t), d = staleAge(mkt, t.symbol), from = day(t.last_mark_day);
+    if (!d || (from && t.last_mark_day >= scanDay.get(mkt))) return "";
+    return from ? `price from ${from}` : `close ${staleWord(d)} old`;
   }
   // The headline's one note for it, e.g. "ASX + NASDAQ shut Fri, 25 Dec
   // (Christmas Day): last session's closes" -- the stock markets among `rows`
@@ -991,8 +1010,8 @@
       // price map comes from — so it inherits the same fossil risk and earns the
       // same badge (TOP100 #24). The class and title are set inline here
       // (this branch returns HTML).
-      const d = staleAge(marketOf(t), t.symbol);
-      const cls = "num jr-now" + (d > 0 ? " jr-stale" : "");
+      const old = staleNote(t);
+      const cls = "num jr-now" + (old ? " jr-stale" : "");
       // batch-100 item 24: distance to the REAL stop rides the Now cell —
       // "how much tide can this survive" per row (the -3% stress line above
       // is the book-level twin). Wins the title only when the cell is not
@@ -1000,9 +1019,8 @@
       const mark = now;
       const dist = (mark != null && t.stop != null && mark > 0)
         ? (isLong ? (mark - t.stop) / mark : (t.stop - mark) / mark) : null;
-      const tip = d > 0
-        ? ` title="Marked off a ${staleWord(d)}-old close - this name was missing`
-          + ` from the latest scan and is being filled from the last-good cache."`
+      const tip = old
+        ? ` title="${old[0].toUpperCase() + old.slice(1)}: the latest scan had no newer price for this name."`
         : (dist != null && isFinite(dist)
           ? ` title="Stop ${(dist * 100).toFixed(1)}% away from the last mark"` : "");
       // batch-100 item 25: the open trade's high-water (MFE) on the R cell —
@@ -1013,7 +1031,7 @@
       // data-note: the same fact as the title, short enough to PRINT under the
       // value on a touch phone, where a title is unreachable (journal.css,
       // hover:none). A sentence-length title wraps to three lines in a card.
-      const note = d > 0 ? ` data-note="stale: close ${staleWord(d)} old"`
+      const note = old ? ` data-note="${old}"`
         : (dist != null && isFinite(dist) ? ` data-note="stop ${(dist * 100).toFixed(1)}% away"` : "");
       return {
         now: `<td class="${cls}" data-label="Now"${tip}${note}>${now != null ? px(now) : "—"}</td>`,
@@ -2613,7 +2631,7 @@
     // the one number on the page that gets read every time, and a total summed
     // partly from week-old closes should not present itself as today's P&L in
     // silence.
-    const fossil = botOpen.filter((t) => staleAge(marketOf(t), t.symbol) > 0).length;
+    const fossil = botOpen.filter(staleNote).length;
     // ... and a scan that ran on a shut exchange is said once, here, instead
     // of on every row (staleAge leaves the last session's close unbadged).
     const shutNote = shutScanNote(botOpen);

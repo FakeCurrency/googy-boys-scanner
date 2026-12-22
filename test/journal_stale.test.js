@@ -124,14 +124,6 @@ test("there is no live-quote path left to mis-badge", () => {
             "a live per-symbol quote fetch is back on the journal page");
 });
 
-test("the bot side gets the badge too", () => {
-  // The bot's marks are computed SERVER-SIDE, but off the same merged frames
-  // the price map comes from, so they inherit exactly the same fossil risk.
-  // Marking only the manual side would leave the larger book unlabelled.
-  assert.ok(SRC.includes('const cls = "num jr-now" + (d > 0 ? " jr-stale" : "");'),
-            "the bot Now cell no longer carries the stale class");
-});
-
 test("the P&L headline counts them", () => {
   // The row badge is only seen by someone already looking at that row. The
   // headline is the one number on the page that gets read every time, and a
@@ -145,12 +137,9 @@ test("the badge and the headline count leave the last session's close alone on a
   // A scan still runs on a day the exchange is shut, and every name's newest
   // close is then the last session's (price_age 1+ for the whole market).
   // staleAge waives exactly that much; test/time_stop_cases.test.js runs the
-  // arithmetic on the shared closure table. Here: the three places that must
-  // go through it, and the loader that stamps the scan's day.
-  assert.ok(SRC.includes("const d = staleAge(marketOf(t), t.symbol);"),
-            "the bot Now cell no longer asks staleAge for its badge");
-  assert.ok(SRC.includes("const fossil = botOpen.filter((t) => staleAge(marketOf(t), t.symbol) > 0).length;"),
-            "the headline's stale count no longer asks staleAge");
+  // arithmetic on the shared closure table, and "what the badge says" below
+  // runs the cell and the headline that read it. Here: the loader that stamps
+  // the scan's day, and the note beside the total.
   assert.ok(SRC.includes("(shutNote ? ` \u00b7 ${shutNote}` : \"\") +"),
             "the headline no longer says the exchange was shut");
   assert.ok(SRC.includes("if (isFinite(at)) scanDay.set(mkt, marketDay(mkt, at)); else scanDay.delete(mkt);"),
@@ -179,7 +168,13 @@ function journalPage(env) {
     + slice("const ageOf = (key)", ";\n") + "\n"
     + slice("function shutAge(mkt, day = scanDay.get(mkt), table = HOLIDAYS) {", "\n  }") + "\n"
     + slice("function staleAge(mkt, sym) {", "\n  }") + "\n" + slice("function shutScanNote(rows) {", "\n  }") + "\n"
-    + slice("const dueLabel = ", ";\n") + "\n"
+    + slice("const staleWord = (d)", ";\n") + "\n" + slice("function staleNote(t) {", "\n  }") + "\n"
+    + slice("const prDate = (iso)", ";\n") + "\n" + slice("const dueLabel = ", ";\n") + "\n"
+    // the Now cell, with only the figures it does not decide on stubbed
+    + "const esc = String, numAttr = String, px = String, rfmt = String, rcls = () => '', legacyCell = () => ({ cls: '', tip: '' });\n"
+    + slice("const finiteOr = ", ";\n") + "\n"
+    + slice("function markOf(t) {", "\n  }") + "\n" + slice("function liveCellParts(t, side) {", "\n  }") + "\n"
+    + "Object.assign(env.cell || {}, { prDate, liveCellParts });\n"
     + "const { $, state, fetchT } = env; let botTried = true, botLoadErr = null; const fxOf = () => 1;\n"
     // the open rows' cycle mix the headline names (finding #38, 22 Dec)
     + "let LIVE_CYCLE = env.live || 'hc4-3';\n"
@@ -195,6 +190,68 @@ function journalPage(env) {
     + "return { staleAge, shutScanNote, dueLabel, renderPnlHeadline, renderAll, marksAge, loadScanMeta, scanAge, scanDay, scanAt, scanMiss };")(
     Object.assign({ holidays: HOLIDAY_TABLE }, env || {}));
 }
+
+// ── what the badge says (22 Dec 2026) ────────────────────────────────────────
+// It read "stale: close 1 session old", and "this name was missing from the
+// latest scan and is being filled from the last-good cache", over a share that
+// had not traded for four sessions and that no scan had missed.
+const cellPage = () => { const cell = {}; return Object.assign(journalPage({ cell }), cell); };
+const nowCell = (J, t) => {
+  const td = J.liveCellParts(Object.assign({ stop: 1.35, last_mark: 1.85, unreal_r: 0.19 }, t), "bot").now;
+  const at = (k) => (new RegExp(`${k}="([^"]*)"`).exec(td) || [])[1];
+  return { stale: /\bjr-stale\b/.test(at("class")), title: at("title"), note: at("data-note") };
+};
+const headline = (els, state, set) => {
+  Object.assign(els, { "#jr-pnl": { hidden: true, style: {} }, "#jr-pnl-total": {}, "#jr-pnl-sub": {} });
+  const J = journalPage({ $: (s) => els[s], state });
+  set(J); J.renderPnlHeadline();
+  return els["#jr-pnl-sub"].textContent;
+};
+
+test("a share that has stopped trading says since when, and blames no scan", () => {
+  const J = cellPage(), ppc = { market: "asx", symbol: "PPC", last_mark_day: "2026-12-21", last_trade_day: "2026-12-16" };
+  J.scanDay.set("asx", "2026-12-22"); J.scanAge.set("asx:PPC", 1);
+  const since = J.prDate("2026-12-16");
+  assert.ok(/\b16\b/.test(since) && /Dec/.test(since), since);
+  assert.deepEqual(nowCell(J, ppc), { stale: true, note: `no trade since ${since}`,
+    title: `No trade since ${since}: the latest scan had no newer price for this name.` });
+  // the stamp speaks whatever age the scan gives the name: a flat bar for the scan's own day reads as fresh
+  J.scanAge.delete("asx:PPC");
+  assert.equal(nowCell(J, ppc).note, `no trade since ${since}`);
+  // it trades again: the run takes the stamp off and the cell is an ordinary one
+  const back = { market: "asx", symbol: "PPC", last_mark_day: "2026-12-22" };
+  assert.deepEqual(nowCell(J, back), { stale: false, note: "stop 27.0% away", title: "Stop 27.0% away from the last mark" });
+});
+
+test("any other old price says the day it is from, never why", () => {
+  const J = cellPage();
+  J.scanDay.set("asx", "2026-12-22"); J.scanAge.set("asx:LFG", 1);
+  const lfg = { market: "asx", symbol: "LFG", last_mark_day: "2026-12-21" };
+  assert.deepEqual(nowCell(J, lfg), { stale: true, note: `price from ${J.prDate("2026-12-21")}`,
+    title: `Price from ${J.prDate("2026-12-21")}: the latest scan had no newer price for this name.` });
+  // the run fetched the name again by itself and has the scan day's own price: not old
+  assert.equal(nowCell(J, Object.assign({}, lfg, { last_mark_day: "2026-12-22" })).stale, false);
+  // a row with no day on it (or a junk one) keeps the scan's own count
+  for (const day of [undefined, null, "", "soon", "2026-13-45", 20261221]) {
+    assert.equal(nowCell(J, Object.assign({}, lfg, { last_mark_day: day, last_trade_day: day })).note, "close 1 session old", String(day));
+  }
+  // the last session's close on a shut exchange is still nobody's fault
+  J.scanDay.set("asx", "2026-12-25");
+  assert.equal(nowCell(J, Object.assign({}, lfg, { last_mark_day: "2026-12-24" })).stale, false);
+  for (const said of ["last-good cache.", "this name was missing"]) assert.ok(!SRC.includes(said), `the badge blames the scan again: ${said}`);
+});
+
+test("the headline counts the same rows the badge marks", () => {
+  const row = (sym, more) => Object.assign({ market: "asx", symbol: sym, unreal_usd: 1, last_mark_day: "2026-12-22" }, more);
+  const open = [row("PPC", { last_mark_day: "2026-12-21", last_trade_day: "2026-12-16" }), row("LFG", { last_mark_day: "2026-12-21" }),
+                row("PMT"), row("TNE")];
+  const text = headline({}, { bot: { open, closed: [], updated_at: null } }, (J) => {
+    J.scanDay.set("asx", "2026-12-22");
+    // PPC has a stamp and no age; the run got its own fresh price for PMT and TNE
+    J.scanAge.set("asx:LFG", 1); J.scanAge.set("asx:PMT", 2); J.scanAge.set("asx:TNE", 1);
+  });
+  assert.equal(text, "4 open positions \u00b7 US$ \u00b7 2 priced off a stale close");
+});
 
 test("the painted headline carries the shut note, built from the OPEN rows", () => {
   const els = { "#jr-pnl": { hidden: true, style: {} }, "#jr-pnl-total": {}, "#jr-pnl-sub": {} };
