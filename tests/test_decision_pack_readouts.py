@@ -66,8 +66,8 @@ def test_a_split_sized_scale_or_a_missing_bar_is_not_guessed(tmp_path):
                                       _stop("NAS", 8.9, market="nasdaq")])
     assert a["asx"]["n"] == 2 and a["asx"]["with_bar"] == 0
     assert a["nasdaq"] == {"n": 1, "avg_exit_r": pytest.approx(-1.1), "slip_total": pytest.approx(0.1),
-                           "slip_avg": pytest.approx(0.1), "with_bar": 0, "gap_total": 0.0,
-                           "lag_total": 0.0}
+                           "slip_avg": pytest.approx(0.1), "with_bar": 0, "stamped": 0,
+                           "gap_total": 0.0, "lag_total": 0.0}
 
 
 # -- #5 the -0.5R cut ---------------------------------------------------------

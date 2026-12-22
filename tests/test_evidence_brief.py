@@ -315,3 +315,63 @@ def test_a_missing_scan_is_named_not_aged(tmp_path, capsys):
                    nasdaq_vivek={"generated_at": "2026-12-04T21:40:00+00:00"})
     assert "crypto scan missing or unreadable; nasdaq scan stale (81.2h)" in lines[0], lines[0]
     assert "asx scan" not in lines[0] and "None" not in lines[0]
+
+
+# ── 2026-12-22: closes plus open rows on the live cycle's line ───────────────
+
+def _live_book():
+    """hc4-3: one rules close (-1.00R), one hand close, two open rows at
+    booked + open +0.90R and +0.40R; hc4-2 rows that must stay out."""
+    return {"closed": [{"symbol": "A", "cycle": "hc4-3", "exit_date": "2026-12-07", "exit_reason": "stop",
+                        "realized_r": -1.0, "hold_days": 5},
+                       {"symbol": "H", "cycle": "hc4-3", "exit_date": "2026-12-07", "exit_reason": "manual",
+                        "realized_r": 3.0, "hold_days": 5},
+                       {"symbol": "OLD", "cycle": "hc4-2", "exit_date": "2026-12-01", "exit_reason": "stop",
+                        "realized_r": -9.0, "hold_days": 5}],
+            "open": [{"symbol": "RUN", "cycle": "hc4-3", "realized_r": 0.4, "unreal_r": 0.5},
+                     {"symbol": "NEW", "cycle": "hc4-3", "realized_r": -0.01, "unreal_r": 0.41},
+                     {"symbol": "ELSE", "cycle": "hc4-2", "realized_r": 0.0, "unreal_r": 5.0}]}
+
+
+RULES = {"cycle_tag": "hc4-3", "max_open_total": 60, "rules_exits": ["stop", "time", "trail", "target"]}
+
+
+def test_the_live_cycle_line_ends_with_closes_plus_open(tmp_path, capsys):
+    """Closes alone leave the runners out (22 Dec: hc4-2's 29 rules closes
+    read -0.418R a trade, its 79 rows with the open ones -0.119R). The figure
+    is the decision pack's: rules closes + open rows at booked + open R."""
+    book = _live_book()
+    line = next(ln for ln in _brief(tmp_path, capsys, book, book, bot_rules=RULES)
+                if ln.startswith("cycle hc4-3 (live):"))
+    # -1.00, +0.90, +0.40: mean +0.100; sample sd sqrt(1.94 / 2) = 0.985; se 0.985 / sqrt 3 = 0.569
+    assert line.endswith("| 2 open | closes + open: n=3 avg +0.100R (se 0.569R)"), line
+    assert line.startswith("cycle hc4-3 (live): 2 closed (exp +1.000R/t"), "the closes figure is unchanged"
+
+
+def test_closes_plus_open_counts_rules_closes_and_open_rows_only():
+    eb = _mod()
+    book = _live_book()
+    live = lambda rows: [r for r in rows if r["cycle"] == "hc4-3"]   # noqa: E731
+    n, mean, se = eb.closes_plus_open(live(book["closed"]), live(book["open"]), RULES["rules_exits"])
+    assert n == 3 and mean == pytest.approx(0.1) and se == pytest.approx((1.94 / 2 / 3) ** 0.5)
+    # one row has no standard error; no rows is no figure
+    assert eb.closes_plus_open(live(book["closed"]), [], ["stop"]) == (1, -1.0, None)
+    assert eb.closes_plus_open([], [], ["stop"]) is None
+    # a missing, null or NaN R counts 0, never poisons the mean
+    odd = [{"realized_r": None, "unreal_r": float("nan")}, {"unreal_r": 0.5}]
+    assert eb.closes_plus_open([], odd, ["stop"])[:2] == (2, 0.25)
+
+
+def test_the_live_cycle_line_says_none_yet_and_stays_quiet_without_the_exit_list(tmp_path, capsys):
+    empty = {"closed": [], "open": []}
+    line = next(ln for ln in _brief(tmp_path / "a", capsys, empty, empty, bot_rules=RULES)
+                if ln.startswith("cycle hc4-3 (live):"))
+    assert line == "cycle hc4-3 (live): 0 closed (no closes yet) | 0 open | closes + open: none yet"
+    # the rules-exit list is the published one: without it the brief does not guess what a rules close is
+    book = _live_book()
+    for rules in ({"cycle_tag": "hc4-3"}, {"cycle_tag": "hc4-3", "rules_exits": []},
+                  {"cycle_tag": "hc4-3", "rules_exits": "stop"}):
+        line = next(ln for ln in _brief(tmp_path / "b", capsys, book, book, bot_rules=rules)
+                    if ln.startswith("cycle hc4-3 (live):"))
+        assert line.endswith("| 2 open") and "closes + open" not in line, line
+    assert 'rules.get("rules_exits")' in SRC, "read from bot_rules.json, never typed (no scanner import)"

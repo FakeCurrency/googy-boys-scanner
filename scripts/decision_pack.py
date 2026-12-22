@@ -76,6 +76,51 @@ commit-summary job commits the file after every replay, beside inputs.json
 moved verdict can be told apart from re-based data). summary.json also
 carries a free-form "variants" block (each variant's verdict and R per
 slot-month) the reader above ignores.
+
+THE SCOREBOARD (22 Dec 2026, game plan phase 3; REPORT ONLY). Nothing below
+is stamped on a row, read by a trade path or judged by the register:
+  * CLOSES PLUS OPEN ROWS. Beside every rules-closes figure the pack prints
+    the same cohort with its open rows added: each rules close at its
+    realised R, each open row at booked + open R (book_r), with the standard
+    error of the mean. Closes alone leave the runners out. An open row is a
+    mark, not a result; hand closes stay out, as in every rules figure.
+  * THREE WAYS. Each cycle in total R, in dollars as sized (R x the row's own
+    risk_usd, the book's one R-to-dollars rule) and in dollars at an equal
+    risk a trade (config.VIVEK_PACK_EQUAL_RISK_PCT of the position notional),
+    per currency, never added.
+  * ENTRY STAMPS. Mean R by `score`, by the third of its run a fill ranked in
+    (`rank` / `rank_of`) and by `trigger_bar_forming` per cell; a cut under
+    config.VIVEK_PACK_MIN_N rows says "too few to read".
+  * ASSUMED TABLES. config.VIVEK_ASSUMED_BROKER_MIN_FEE (a minimum commission
+    per fill) and config.VIVEK_ASSUMED_TICK_SIZE (price steps) are UNVERIFIED
+    guesses, no broker is chosen. From them the pack prints R net of the fee
+    shortfall (the minimum less the commission the book already charged, per
+    fill) and what whole units and tick rounding do to a row's size, stop and
+    TP1. The shortfall in R and the share whole units keep depend on the
+    size of the position, and the book holds rows from before the resizes:
+    whole units are read on the rows held at today's notional only, and a
+    fee line says how many of its rows were held at another size
+    (other_size()). A tick in R does not depend on the size.
+  * RE-ENTRIES. A symbol bought again within the cooldown window of its own
+    close, by the first trade's exit, with the second trade's result.
+  * THE REPLAY'S CYCLE. One line under the checkpoints header: the summary's
+    run.cycle_tag against config.VIVEK_BOT_CYCLE_TAG ("!!" when they differ).
+  * FILL AND CLOSE STAMPS, read when a row carries them (the paper-book run
+    writes them, from new fills and closes on; the pack only reads, and a
+    section with none says "no stamped rows yet"):
+      resting_stop {"hit": "YYYY-MM-DD" | null, "px", "r"}  a row closed
+          before TP1: the first daily bar after the fill bar whose low
+          reached the ORIGINAL stop, filled at the stop or at that bar's open
+          when it gapped through; r before costs (resting_value takes the
+          row's own cost_r off)
+      stop_bar {"date", "open", "low"}   the exit day's bar on a stop or
+          trail exit: the gap / scan-lag split for every market (used only
+          when its date is the row's exit_date; the ASX archive is the
+          fallback)
+      fill_bar {"date", "open"}, post_bell true, next_open {"date", "open"}
+          the paper fill against that day's open, and an after-the-bell fill
+          against the next session's open
+      sma_window   the bars in the average the level was read from
 """
 from __future__ import annotations
 
@@ -317,6 +362,11 @@ def cycle_name(tag):
 def counts(c):
     """{'stop': 4, 'time': 19} as 'time 19, stop 4'."""
     return ", ".join(f"{k} {n}" for k, n in sorted(c.items(), key=lambda kv: (-kv[1], str(kv[0]))))
+
+
+def plural(n, word):
+    """'1 row' / '6 rows'."""
+    return f"{n} {word}{'' if n == 1 else 's'}"
 
 
 def group(rows, key):
@@ -763,14 +813,26 @@ def spread_text(rd, spec, replay):
 
 # -- report sections -------------------------------------------------------
 
-def headline(closed):
+def cycles_in(closed, opn=()):
+    """Every cycle tag the book carries (None = before cycles), in print order."""
+    return sorted({r.get("cycle") for r in closed} | {r.get("cycle") for r in opn}, key=str)
+
+
+def headline(closed, opn=()):
+    """The book's record: every close, the rules' closes, the hand closes, and
+    `with_open` -- the rules' closes plus the open rows (closes_plus_open) --
+    over the whole book and per cycle. A cycle with open rows and no close
+    yet is listed too."""
     rules = [r for r in closed if is_rules(r)]
     hand = [r for r in closed if not is_rules(r)]
+
+    def of(rows, c):
+        return [r for r in rows if r.get("cycle") == c]
     return {"all": stats(closed), "rules": stats(rules), "hand": stats(hand),
-            "by_cycle": {c: {"rules": stats([r for r in rs if is_rules(r)]),
-                             "hand": stats([r for r in rs if not is_rules(r)])}
-                         for c, rs in sorted(group(closed, lambda r: r.get("cycle")).items(),
-                                             key=lambda kv: str(kv[0]))}}
+            "with_open": spread(closes_plus_open(closed, opn), book_r),
+            "by_cycle": {c: {"rules": stats(of(rules, c)), "hand": stats(of(hand, c)),
+                             "with_open": spread(closes_plus_open(of(closed, c), of(opn, c)), book_r)}
+                         for c in cycles_in(closed, opn)}}
 
 
 def unreal_of(row):
@@ -785,6 +847,59 @@ def open_r(row):
     already scaled to the fraction still held). NEXT100 #4: the pack used to
     read unreal_r alone and missed the runners' booked R."""
     return r_of(row) + unreal_of(row)
+
+
+# -- closes plus open rows (22 Dec 2026, report only) -------------------------
+# A rules-closes figure leaves the runners out: the quick losers close first
+# and the winners are still open. The "closes plus open rows" figure beside it
+# counts every rules close at its realised R and every open row at booked +
+# open R (open_r). An open row's part is a MARK, not a result, and it has not
+# paid its closing costs yet. Hand closes stay out, as in every rules figure.
+
+def book_r(row):
+    """What one row counts in a "closes plus open rows" figure: an open row
+    (status "open") at booked + open R, any other row at its realised R."""
+    return open_r(row) if row.get("status") == "open" else r_of(row)
+
+
+def closes_plus_open(closed, opn):
+    """The rows behind a "closes plus open rows" figure: every rules close in
+    `closed`, then every row of `opn`. book_r values them."""
+    return [r for r in closed if is_rules(r)] + list(opn)
+
+
+def spread(rows, value=r_of):
+    """n, total R, mean R and the standard error of that mean (sample SD /
+    sqrt n; None under two rows) of `value` over `rows`."""
+    vals = [value(r) for r in rows]
+    n = len(vals)
+    if not n:
+        return {"n": 0, "total": 0.0, "avg": None, "se": None}
+    tot = 0.0
+    for v in vals:            # left to right, as stats() adds
+        tot += v
+    se = round(statistics.stdev(vals) / math.sqrt(n), 3) if n > 1 else None
+    return {"n": n, "total": round(tot, 2), "avg": round(tot / n, 3), "se": se}
+
+
+def avg_se(s):
+    """'-0.119R (se 0.065R)' for a spread(); '-' for an empty one. A single
+    row has no standard error: 'se -'."""
+    if not s["n"]:
+        return "-"
+    se = "-" if s["se"] is None else f"{s['se']:.3f}R"
+    return f"{r_text(s['avg'], 3)} (se {se})"
+
+
+def fig(s, min_n=0, total=False):
+    """A spread() in words: 'n=108 avg -0.043R (se 0.076R)' -- with the total
+    R after n when asked -- 'n=0' for no rows, and ', too few to read' when
+    there are fewer than `min_n` of them."""
+    if not s["n"]:
+        return "n=0"
+    tot = f" {r_text(s['total']):>8} " if total else ""
+    few = ", too few to read" if s["n"] < min_n else ""
+    return f"n={s['n']:<3}{tot} avg {avg_se(s)}{few}"
 
 
 def _hold_days(row):
@@ -1039,17 +1154,49 @@ def _open_on(root, row):
     return o * scale
 
 
-def stop_audit(root, closed):
+def _num(v):
+    """True for a finite int or float (never a bool)."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _pos(v):
+    """True for a finite number above zero. NaN-safe: a NaN is not a number here."""
+    return _num(v) and v > 0
+
+
+def _stamped_open(row):
+    """The exit day's OPEN from the row's own `stop_bar` stamp ({"date",
+    "open", "low"}: the daily bar of a stop or trail exit, in the prices the
+    book traded), or None -- no stamp, a bar that is not the exit day's, or
+    an open that is not a positive number."""
+    b = row.get("stop_bar")
+    if not isinstance(b, dict) or not row.get("exit_date"):
+        return None
+    if str(b.get("date") or "")[:10] != str(row.get("exit_date"))[:10]:
+        return None
+    return float(b["open"]) if _pos(b.get("open")) else None
+
+
+STOP_EXITS = ("stop",)               # a full stop-out before TP1
+TRAIL_EXITS = ("trail", "target")    # the trailed stop after TP1 / after TP3
+
+
+def stop_audit(root, closed, reasons=STOP_EXITS):
     """#4 How far past its stop each stop-out filled, in R, and why. The book
     fills a stop at the scan that sees it (hourly, on ~15-min-delayed data);
     a resting stop order would fill AT the stop, or at the open when the bar
-    gapped through it. Where the archive has the exit day's bar (ASX), the
-    distance splits into the GAP (stop to the open, unavoidable) and the LAG
-    (resting fill to the actual fill: what a resting stop would have saved)."""
+    gapped through it. Where the exit day's bar is known the distance splits
+    into the GAP (stop to the open, unavoidable) and the LAG (resting fill to
+    the actual fill: what a resting stop would have saved). The bar is the
+    row's own `stop_bar` stamp when it carries one (any market; `stamped`
+    counts those), else the completed-bar archive (ASX only). `reasons` picks
+    the exits: STOP_EXITS, or TRAIL_EXITS for the trailed stop after TP1
+    (measured past the stop as it stood at the exit, per unit held)."""
     out = {}
     for mk in MARKETS:
-        rows = [r for r in closed if r.get("market") == mk and r.get("exit_reason") == "stop"]
+        rows = [r for r in closed if r.get("market") == mk and r.get("exit_reason") in reasons]
         slips, gaps, lags, exit_r = [], [], [], []
+        stamped = 0
         for r in rows:
             try:
                 entry, risk, px = float(r["entry"]), float(r["risk"]), float(r["exit_price"])
@@ -1063,7 +1210,11 @@ def stop_audit(root, closed):
             stop = float(stop) if isinstance(stop, (int, float)) and stop > 0 else entry - sign * risk
             slips.append(sign * (stop - px) / risk)
             exit_r.append(r_of(r))
-            o = _open_on(root, r)
+            o = _stamped_open(r)
+            if o is not None:
+                stamped += 1
+            else:
+                o = _open_on(root, r)
             if o is None:
                 continue
             rest = min(o, stop) if long_ else max(o, stop)
@@ -1072,7 +1223,7 @@ def stop_audit(root, closed):
         if slips:
             out[mk] = {"n": len(slips), "avg_exit_r": round(sum(exit_r) / len(exit_r), 3),
                        "slip_total": round(sum(slips), 2), "slip_avg": round(sum(slips) / len(slips), 3),
-                       "with_bar": len(gaps), "gap_total": round(sum(gaps), 2),
+                       "with_bar": len(gaps), "stamped": stamped, "gap_total": round(sum(gaps), 2),
                        "lag_total": round(sum(lags), 2)}
     return out
 
@@ -1298,6 +1449,524 @@ def roster_market_20(root=ROOT):
     return {m: _roster_stats([e for e in longs if e["market"] == m], "20") for m in MARKETS}
 
 
+# -- the honest scoreboard (game plan phase 3, 2026-12-22): report only ------
+# Every figure below is computed at read time from the rows as they stand.
+# Nothing is stamped, nothing decides anything, and the frozen register above
+# is neither read nor moved. The ASSUMED tables (a broker's minimum fee, an
+# exchange's ticks) are unverified guesses in scanner.config: no broker is
+# chosen.
+
+CUR_SIGN = {"AUD": "A$", "USD": "US$"}
+
+
+def currency_of(market):
+    """'AUD' / 'USD' for a market the config knows, else None."""
+    mc = config.MARKETS.get(market)
+    return mc.currency if mc else None
+
+
+def risk_of(row):
+    """The dollars one R is worth on this row (`risk_usd`, in the market's own
+    currency), or None when it is not a positive finite number."""
+    v = row.get("risk_usd")
+    return float(v) if _pos(v) else None
+
+
+def cost_of(row):
+    """The row's own round-trip cost in R (`cost_r`; 0 when absent or not a number)."""
+    c = row.get("cost_r")
+    return float(c) if _num(c) else 0.0
+
+
+# #51 each cycle three ways --------------------------------------------------
+
+def equal_risk():
+    """What every trade risks in the "equal risk" figure: config's
+    VIVEK_PACK_EQUAL_RISK_PCT % of the position notional, in the market's own
+    currency. None when sizing is not fixed-notional (no notional to take a
+    share of)."""
+    v = config.VIVEK_BOT_POSITION_NOTIONAL * config.VIVEK_PACK_EQUAL_RISK_PCT / 100.0
+    return v if v > 0 else None
+
+
+def other_size(row):
+    """True for a row held at another notional than today's (a closed row
+    keeps the size it was really held at across the book's resizes)."""
+    n, target = row.get("notional"), config.VIVEK_BOT_POSITION_NOTIONAL
+    return _num(n) and target > 0 and abs(n - target) > 0.01 * target
+
+
+def three_ways(rows, value=book_r):
+    """One cohort three ways. `r`: its total R. `sized`: dollars AS SIZED, R x
+    the row's own risk_usd (the book's one R-to-dollars rule). `equal`:
+    dollars at an EQUAL RISK a trade, R x equal_risk(). Under fixed-notional
+    sizing a wide stop risks more dollars than a tight one, so the two differ
+    by how the results fell across stop widths; `mean_risk`, the average
+    risk_usd as sized, says how far apart the two scales are. Dollars are per
+    currency ({"AUD": .., "USD": ..}) and never added. `unsized` rows (no
+    usable risk_usd or currency) are in the R and in neither dollar figure;
+    `other_size` counts rows held at another notional than today's."""
+    eq = equal_risk()
+    by_cur = defaultdict(list)
+    unsized = 0
+    for r in rows:
+        risk, cur = risk_of(r), currency_of(r.get("market"))
+        if risk is None or cur not in CUR_SIGN:
+            unsized += 1
+            continue
+        by_cur[cur].append((value(r), risk))
+    out = {"n": len(rows), "r": spread(rows, value)["total"], "unsized": unsized,
+           "other_size": sum(1 for r in rows if other_size(r)),
+           "sized": {}, "equal": {}, "mean_risk": {}}
+    for cur, pairs in sorted(by_cur.items()):
+        out["sized"][cur] = round(sum(v * risk for v, risk in pairs))
+        out["mean_risk"][cur] = round(sum(risk for _, risk in pairs) / len(pairs))
+        if eq is not None:
+            out["equal"][cur] = round(sum(v for v, _ in pairs) * eq)
+    return out
+
+
+# #52 / #32 does the order the bot fills in carry information? ---------------
+
+def rank_third(row):
+    """'top' / 'middle' / 'bottom': the third of its run's slot seekers a fill
+    ranked in, from (rank - 1) / rank_of -- so rank 1 is always the top third
+    and a run with one seeker has only a top. None without the stamp."""
+    rank, of = row.get("rank"), row.get("rank_of")
+    if not (_num(rank) and _num(of) and 1 <= rank <= of):
+        return None
+    if 3 * (rank - 1) < of:
+        return "top"
+    return "middle" if 3 * (rank - 1) < 2 * of else "bottom"
+
+
+def entry_quality(rows, value=book_r):
+    """Mean R (a spread() each) by `score`, by rank_third and, per cell, by
+    `trigger_bar_forming` (the weekly / 3-day bar the trigger fired on was
+    still forming at the fill), over the rows that carry each stamp -- fills
+    since 3 Nov 2026. `stamped` counts rows with any of them, `ranked` /
+    `rank1` the rows with a rank and those that were first of their run."""
+    scored = [r for r in rows if _num(r.get("score"))]
+    ranked = [(t, r) for t, r in ((rank_third(r), r) for r in rows) if t]
+    formed = [r for r in rows if isinstance(r.get("trigger_bar_forming"), bool)]
+    stamped = {id(r) for r in scored} | {id(r) for _, r in ranked} | {id(r) for r in formed}
+    return {"stamped": len(stamped), "ranked": len(ranked),
+            "rank1": sum(1 for _, r in ranked if r["rank"] == 1),
+            "score": [(k, spread(v, value)) for k, v in
+                      sorted(group(scored, lambda r: r["score"]).items(), reverse=True)],
+            "rank": [(t, spread([r for x, r in ranked if x == t], value))
+                     for t in ("top", "middle", "bottom")],
+            "forming": [(c, spread([r for r in v if r["trigger_bar_forming"]], value),
+                         spread([r for r in v if not r["trigger_bar_forming"]], value))
+                        for c, v in sorted(group(formed, cell).items())]}
+
+
+# #7 R net of an ASSUMED broker minimum fee ----------------------------------
+
+def min_fee(market):
+    """The ASSUMED minimum commission one fill pays on `market`, in its own
+    currency (config.VIVEK_ASSUMED_BROKER_MIN_FEE: unverified, no broker is
+    chosen). 0.0 = none assumed."""
+    v = config.VIVEK_ASSUMED_BROKER_MIN_FEE.get(market)
+    return float(v) if _pos(v) else 0.0
+
+
+def fills_of(row):
+    """Fills a row has made so far: its entry and one per exit leg."""
+    return 1 + sum(1 for e in row.get("exits") or [] if isinstance(e, dict))
+
+
+def fee_drag_r(row):
+    """The R one row gives up to the ASSUMED minimum fee beyond what the book
+    already charged it. Per fill -- the entry and each exit leg -- the
+    shortfall is the minimum less the commission the book's cost model
+    charges on that fill's value (config.VIVEK_COMMISSION_BPS), never under
+    0; the row's shortfalls over its risk_usd are the drag. 0.0 where no
+    minimum is assumed; None when the row cannot be priced (no usable
+    risk_usd, entry or units)."""
+    mk = row.get("market")
+    fee = min_fee(mk)
+    if not fee:
+        return 0.0
+    risk, entry, units = risk_of(row), row.get("entry"), row.get("units")
+    if risk is None or not _pos(entry) or not _pos(units):
+        return None
+    bps = config.VIVEK_COMMISSION_BPS.get(mk, config.VIVEK_COMMISSION_BPS["default"])
+    comm = bps / 10_000.0 if config.VIVEK_COSTS_ENABLED else 0.0
+    short = max(0.0, fee - comm * entry * units)
+    for e in row.get("exits") or []:
+        if not isinstance(e, dict):
+            continue
+        px = e["price"] if _pos(e.get("price")) else entry
+        pct = e["pct"] if _pos(e.get("pct")) else 0.0
+        short += max(0.0, fee - comm * px * units * pct)
+    return short / risk
+
+
+def fee_report(rows, value=book_r):
+    """One cohort against the assumed minimum fee: `booked` (a spread() of
+    the R as the book has it), `net` (the same rows less fee_drag_r), the
+    average drag and fills a trade, and the `unpriced` rows left out of all
+    of them. An open row has paid for its fills so far; its closing fill is
+    still to come. `other_size` counts the priced rows held at another
+    notional than today's (other_size()): a fixed fee is a larger share of 1R
+    on a smaller position (the risk-% rows of June-July 2026 put ASX's
+    all-cycles shortfall at 0.073R a trade on 22 Dec 2026, against 0.038R and
+    0.027R for the two cycles held at 2,500), so a cohort that mixes sizes is
+    not the figure for today's."""
+    priced = [(r, d) for r, d in ((r, fee_drag_r(r)) for r in rows) if d is not None]
+    keep = [r for r, _ in priced]
+    drag = {id(r): d for r, d in priced}
+    n = len(keep)
+    return {"n": n, "unpriced": len(rows) - n,
+            "other_size": sum(1 for r in keep if other_size(r)),
+            "booked": spread(keep, value),
+            "net": spread(keep, lambda r: value(r) - drag[id(r)]),
+            "drag_avg": round(sum(d for _, d in priced) / n, 3) if n else None,
+            "fills_avg": round(sum(fills_of(r) for r in keep) / n, 1) if n else None}
+
+
+def fee_text(f):
+    """fee_report() in words."""
+    if not f["n"]:
+        return "n=0" + (f" ({f['unpriced']} cannot be priced)" if f["unpriced"] else "")
+    left = f"; {f['unpriced']} left out, cannot be priced" if f["unpriced"] else ""
+    if f["other_size"]:
+        left += f"; {f['other_size']} held at another size"
+    return (f"n={f['n']:<3} booked {r_text(f['booked']['avg'], 3)} -> net {avg_se(f['net'])}; "
+            f"the fee shortfall {f['drag_avg']:.3f}R a trade over {f['fills_avg']:.1f} fills{left}")
+
+
+# #8 whole shares and exchange ticks -----------------------------------------
+
+def tick_of(market, price):
+    """The ASSUMED tick at `price` on `market` (config.VIVEK_ASSUMED_TICK_SIZE:
+    ascending (price below, tick) steps, None = and above), or None when the
+    market has no schedule or the price is not a positive number."""
+    if not _pos(price):
+        return None
+    for below, tick in config.VIVEK_ASSUMED_TICK_SIZE.get(market) or ():
+        if below is None or price < below:
+            return tick
+    return None
+
+
+def tick_floor(market, price):
+    """`price` rounded DOWN to its assumed tick, or None without a schedule.
+    A price within float noise of a tick IS that tick: book prices are
+    float32-derived, so 0.395 is stored as 0.39500001 or 0.39499998."""
+    tick = tick_of(market, price)
+    if tick is None:
+        return None
+    return round(math.floor((price + price * 2e-7 + 1e-9) / tick) * tick, 8)
+
+
+def row_shape(row):
+    """One LONG row against whole shares and the assumed ticks, from the row
+    as it stands (nothing is stamped). None when its market has no tick
+    schedule or it lacks a usable entry, risk or units; else
+      units  -- the units as booked (fractional)
+      whole  -- the whole units they round down to
+      kept   -- whole / units: the share of the booked position that buys
+      tick_r -- one tick at the entry price, in R
+      stop_r -- how much further away (R) the ORIGINAL stop, entry - risk,
+                sits once rounded DOWN a tick (never tighter by accident)
+      tp1_r  -- how much nearer (R) TP1 sits once rounded DOWN a tick
+    stop_r / tp1_r are None when that price is missing."""
+    mk, entry, risk, units = row.get("market"), row.get("entry"), row.get("risk"), row.get("units")
+    if row.get("direction", "long") != "long" or not (_pos(entry) and _pos(risk) and _pos(units)):
+        return None
+    tick = tick_of(mk, entry)
+    if tick is None:
+        return None
+
+    def moved(price):
+        low = tick_floor(mk, price)
+        return None if low is None else max(0.0, (price - low) / risk)
+    whole = math.floor(units + 1e-9)
+    return {"units": units, "whole": whole, "kept": whole / units, "tick_r": tick / risk,
+            "stop_r": moved(entry - risk), "tp1_r": moved(row.get("tp1"))}
+
+
+def shape_report(rows):
+    """row_shape over one market's rows. WHOLE UNITS are read on the rows held
+    at today's notional only (`sized` of them): how many have fractional
+    units, what share of the position whole units buy (`kept_avg` /
+    `kept_min`, None when no row is held at today's size) and the symbols
+    that buy no whole unit at all (`zero`). What whole units keep depends on
+    the size of the position, and older rows were held at other sizes:
+    `other_size` counts them (other_size(): the risk-% rows of June-July 2026
+    at a few hundred dollars each, the closes from before the resizes at
+    5,000) and they are left out of those figures. Read with them, a July
+    2026 TSLA row held at US$210 printed "buy no whole unit: TSLA", while the
+    September row at 2,500 holds 6.66 units. TICKS do not depend on the size,
+    so every row is read: what one tick is worth in R (`coarse`: (R, symbol)
+    for rows where it is config.VIVEK_PACK_COARSE_TICK_R or more, largest
+    first) and how far tick rounding moves the stop and TP1. None when no row
+    can be read; `skipped` counts the rows that could not."""
+    shapes = [(r, s) for r, s in ((r, row_shape(r)) for r in rows) if s]
+    if not shapes:
+        return None
+
+    def col(key):
+        return [s[key] for _, s in shapes if s[key] is not None]
+
+    def avg_max(key):
+        vals = col(key)
+        return (sum(vals) / len(vals), max(vals)) if vals else (None, None)
+    sized = [(r, s) for r, s in shapes if not other_size(r)]
+    kept, ticks = [s["kept"] for _, s in sized], col("tick_r")
+    return {"n": len(shapes), "skipped": len(rows) - len(shapes),
+            "sized": len(sized), "other_size": len(shapes) - len(sized),
+            "fractional": sum(1 for _, s in sized if abs(s["units"] - s["whole"]) > 1e-9),
+            "kept_avg": sum(kept) / len(kept) if kept else None,
+            "kept_min": min(kept) if kept else None,
+            "zero": sorted({str(r.get("symbol")) for r, s in sized if s["whole"] == 0}),
+            "tick_med": statistics.median(ticks), "tick_max": max(ticks),
+            "coarse": sorted(((s["tick_r"], str(r.get("symbol"))) for r, s in shapes
+                              if s["tick_r"] >= config.VIVEK_PACK_COARSE_TICK_R), reverse=True),
+            "stop": avg_max("stop_r"), "tp1": avg_max("tp1_r")}
+
+
+# #47 the re-entry record ----------------------------------------------------
+
+def _days_between(a, b):
+    """Calendar days from ISO day `a` to ISO day `b`; None if either is not a day."""
+    try:
+        return (dt.date.fromisoformat(str(b or "")[:10]) - dt.date.fromisoformat(str(a or "")[:10])).days
+    except ValueError:
+        return None
+
+
+def exit_word(row):
+    """A closed row's exit as the pack names it: its rules reason, or 'hand'."""
+    return str(row.get("exit_reason")).strip().lower() if is_rules(row) else "hand"
+
+
+def reentries(closed, opn, window=None):
+    """Every row whose market + symbol had been closed within `window`
+    calendar days before its entry. The default window is the re-entry
+    cooldown, config.VIVEK_BOT_REENTRY_COOLDOWN_DAYS -- which only follows a
+    stop-out, so after any other exit the bot may buy the name again at once.
+    A pair is an entry and the close of that symbol just before it: [{"gap":
+    days, "first": the closed row, "second": the row that bought again}], in
+    the second's entry order."""
+    window = config.VIVEK_BOT_REENTRY_COOLDOWN_DAYS if window is None else window
+    out = []
+    for rows in group(list(closed) + list(opn), lambda r: (r.get("market"), r.get("symbol"))).values():
+        rows = sorted(rows, key=lambda r: (_entry_day(r), str(r.get("opened_at") or "")))
+        for a, b in zip(rows, rows[1:]):
+            if a.get("status") == "open":
+                continue
+            gap = _days_between(a.get("exit_date"), b.get("entry_date"))
+            if gap is not None and 0 <= gap <= window:
+                out.append({"gap": gap, "first": a, "second": b})
+    out.sort(key=lambda p: (_entry_day(p["second"]), str(p["second"].get("market")),
+                            str(p["second"].get("symbol"))))
+    return out
+
+
+def reentry_summary(pairs):
+    """reentries() by the FIRST trade's exit (exit_word): how many, how many
+    came within a day, the first trades' spread(), and the second trades'
+    result -- its rules closes and open rows as one book_r spread
+    (`second_open` of them still open), a second closed by hand counted
+    apart (`second_hand`)."""
+    out = {}
+    for word, ps in sorted(group(pairs, lambda p: exit_word(p["first"])).items()):
+        seconds = [p["second"] for p in ps]
+        live = [r for r in seconds if r.get("status") == "open" or is_rules(r)]
+        out[word] = {"n": len(ps), "within_a_day": sum(1 for p in ps if p["gap"] <= 1),
+                     "first": spread([p["first"] for p in ps]),
+                     "second": spread(live, book_r),
+                     "second_open": sum(1 for r in live if r.get("status") == "open"),
+                     "second_hand": len(seconds) - len(live)}
+    return out
+
+
+def gap_words(days):
+    return {0: "the same day", 1: "the next day"}.get(days, f"{days} days later")
+
+
+def result_words(row):
+    """How a row stands, in words: 'open, +0.12R at the mark', 'time -0.07R'
+    or 'closed by hand +0.30R'."""
+    if row.get("status") == "open":
+        return f"open, {r_text(open_r(row))} at the mark"
+    if is_rules(row):
+        return f"{exit_word(row)} {r_text(r_of(row))}"
+    return f"closed by hand {r_text(r_of(row))}"
+
+
+# #113 whose rules the committed replay summary ran --------------------------
+
+def replay_cycle_note(summary, live=None):
+    """(warn, words) on whose rules the committed replay summary ran: its
+    run.cycle_tag against the live cycle (config.VIVEK_BOT_CYCLE_TAG). `warn`
+    is True when they differ -- every "replay same weeks" figure then judges
+    another cycle's rules -- and when the summary names no cycle at all."""
+    live = config.VIVEK_BOT_CYCLE_TAG if live is None else live
+    run = summary.get("run") if isinstance(summary.get("run"), dict) else {}
+    tag = run.get("cycle_tag")
+    when = str(summary.get("generated_at") or "")[:10] or "an unknown day"
+    if not (isinstance(tag, str) and tag):
+        return True, (f"replay summary of {when} names no cycle (run.cycle_tag): it cannot be "
+                      f"checked against the live cycle {live or 'none'}")
+    if tag != live:
+        return True, (f"!! replay summary of {when} ran cycle {tag}'s rules and the live cycle is "
+                      f"{live or 'none'}: its same-weeks figures and variant verdicts are not this "
+                      f"cycle's (run decision_replay.yml again)")
+    return False, f"replay summary of {when}: cycle {tag}'s rules, the live cycle"
+
+
+# the fill and close stamps another lane writes (read when a row carries them)
+
+def resting_value(row):
+    """What a row closed before TP1 counts under a RESTING stop order, from
+    its `resting_stop` stamp ({"hit": day or null, "px", "r"}: the first
+    daily bar after the fill bar whose low reached the ORIGINAL stop, filled
+    at the stop, or at that bar's open when it gapped through; r before
+    costs). Reached: the stamp's R less the row's own cost_r. Not reached:
+    the book's own result stands. None: no stamp, or one that cannot be
+    read."""
+    s = row.get("resting_stop")
+    if not isinstance(s, dict):
+        return None
+    if s.get("hit") is None:
+        return r_of(row)
+    if not (isinstance(s["hit"], str) and len(s["hit"]) >= 10 and _num(s.get("r"))):
+        return None
+    return round(s["r"] - cost_of(row), 4)
+
+
+def resting_stop_report(closed):
+    """The book's stops against resting stop orders, per market, over the
+    closed rows that carry `resting_stop`: how many the order would have
+    reached (`hit`); of those, the ones the book stopped too (`both`: the
+    difference is the scan's lag and how the gap was filled) and the ones
+    the book carried on with (`missed`: an intrabar touch no hourly scan
+    saw), each as {"n", "book", "rest"} average R; and both totals over all
+    of the market's stamped rows. `unreadable` stamps are left out."""
+    out = {}
+    for mk in MARKETS:
+        stamped = [(r, resting_value(r)) for r in closed
+                   if r.get("market") == mk and isinstance(r.get("resting_stop"), dict)]
+        rows = [(r, v) for r, v in stamped if v is not None]
+        if not stamped:
+            continue
+        hit = [(r, v) for r, v in rows if r["resting_stop"].get("hit") is not None]
+
+        def pair(ps):
+            n = len(ps)
+            return {"n": n, "book": round(sum(r_of(r) for r, _ in ps) / n, 3) if n else None,
+                    "rest": round(sum(v for _, v in ps) / n, 3) if n else None}
+        out[mk] = {"n": len(rows), "unreadable": len(stamped) - len(rows), "hit": len(hit),
+                   "both": pair([(r, v) for r, v in hit if r.get("exit_reason") == "stop"]),
+                   "missed": pair([(r, v) for r, v in hit if r.get("exit_reason") != "stop"]),
+                   "book_total": round(sum(r_of(r) for r, _ in rows), 2),
+                   "rest_total": round(sum(v for _, v in rows), 2)}
+    return out
+
+
+def fill_bar_report(rows):
+    """The paper fill against the daily bar it landed in, per market, over
+    LONG rows (open or closed) with a usable entry and risk:
+      `vs_open`  a spread() of (fill - that bar's open) / risk over the rows
+                 carrying `fill_bar` ({"date", "open"}); + = filled above
+                 the day's open
+      `bell`     rows flagged `post_bell` (booked after the regular close);
+                 `waiting` of them have no `next_open` yet
+      `vs_next`  a spread() of (next session's open - fill) / risk over the
+                 `bell` rows carrying `next_open` ({"date", "open"}); + =
+                 the next session opened above the paper fill
+      `under_stop` / `past_tp1`  of those, how many opened at or under the
+                 original stop, or at or past TP1 (a fill the don't-chase
+                 guard refuses)."""
+    out = {}
+    for mk in MARKETS:
+        mine = [r for r in rows if r.get("market") == mk and r.get("direction", "long") == "long"
+                and _pos(r.get("entry")) and _pos(r.get("risk"))]
+
+        def bar(r, key):
+            b = r.get(key)
+            return b["open"] if isinstance(b, dict) and _pos(b.get("open")) else None
+        filled = [r for r in mine if bar(r, "fill_bar") is not None]
+        bell = [r for r in mine if r.get("post_bell") is True]
+        nxt = [r for r in bell if bar(r, "next_open") is not None]
+        if not (filled or bell):
+            continue
+        out[mk] = {"vs_open": spread(filled, lambda r: (r["entry"] - bar(r, "fill_bar")) / r["risk"]),
+                   "bell": len(bell), "waiting": len(bell) - len(nxt),
+                   "vs_next": spread(nxt, lambda r: (bar(r, "next_open") - r["entry"]) / r["risk"]),
+                   "under_stop": sum(1 for r in nxt if bar(r, "next_open") <= r["entry"] - r["risk"]),
+                   "past_tp1": sum(1 for r in nxt if _pos(r.get("tp1")) and bar(r, "next_open") >= r["tp1"])}
+    return out
+
+
+def level_window_report(rows, value=book_r):
+    """Rows carrying `sma_window` (the bars in the average their level was
+    read from at the fill): a full config.VIVEK_SMA against a shorter
+    history, each a spread()."""
+    stamped = [r for r in rows if _pos(r.get("sma_window"))]
+    return {"n": len(stamped),
+            "full": spread([r for r in stamped if r["sma_window"] >= config.VIVEK_SMA], value),
+            "short": spread([r for r in stamped if r["sma_window"] < config.VIVEK_SMA], value)}
+
+
+# book R / resting-stop R / R net of assumed fees, side by side ---------------
+
+def scoreboard(rows):
+    """One cohort of rules closes and open rows three ways, each a spread():
+      `book`     as the book has it (book_r)
+      `resting`  every row carrying a readable `resting_stop` stamp counted
+                 at resting_value, the rest as booked; None while no row in
+                 the cohort is stamped (`stamped` counts them)
+      `net`      book_r less the ASSUMED minimum-fee shortfall (fee_drag_r),
+                 over the rows that can be priced (`unpriced` are left out)
+      `both`     resting and net together; None while nothing is stamped."""
+    rest = {id(r): v for r, v in ((r, resting_value(r)) for r in rows
+                                  if r.get("status") != "open") if v is not None}
+
+    def rested(r):
+        return rest.get(id(r), book_r(r))
+    priced = [(r, d) for r, d in ((r, fee_drag_r(r)) for r in rows) if d is not None]
+    drag = {id(r): d for r, d in priced}
+    keep = [r for r, _ in priced]
+    return {"n": len(rows), "book": spread(rows, book_r), "stamped": len(rest),
+            "resting": spread(rows, rested) if rest else None,
+            "net": spread(keep, lambda r: book_r(r) - drag[id(r)]),
+            "both": spread(keep, lambda r: rested(r) - drag[id(r)]) if rest else None,
+            "unpriced": len(rows) - len(keep)}
+
+
+def scoreboard_text(b):
+    """scoreboard() as one line."""
+    if b["resting"] is None:
+        rest = "resting stop: no stamped rows yet"
+    else:
+        rest = f"resting stop {avg_se(b['resting'])}, {b['stamped']} stamped"
+    net = f"net of assumed fees {avg_se(b['net'])}"
+    if b["unpriced"]:
+        net += f", {b['unpriced']} left out (cannot be priced)"
+    both = "" if b["both"] is None else f" | both {avg_se(b['both'])}"
+    return f"n={b['n']:<3} book {avg_se(b['book'])} | {rest} | {net}{both}"
+
+
+def fee_words(market):
+    """'A$6' / 'US$1' for a market's assumed minimum fee, 'none' for 0."""
+    fee = min_fee(market)
+    return f"{CUR_SIGN.get(currency_of(market), '')}{fee:g}" if fee else "none"
+
+
+def tick_words(market):
+    """A market's assumed tick schedule in words, or 'not modelled'."""
+    steps = config.VIVEK_ASSUMED_TICK_SIZE.get(market)
+    if not steps:
+        return "not modelled"
+    return ", ".join(f"{tick:g} above" if below is None else f"{tick:g} under {below:.2f}"
+                     for below, tick in steps) if len(steps) > 1 else f"{steps[0][1]:g}"
+
+
 # -- printing --------------------------------------------------------------
 
 def main(argv=None, root=ROOT, out=sys.stdout):
@@ -1307,19 +1976,22 @@ def main(argv=None, root=ROOT, out=sys.stdout):
     w("# Decision pack numbers (scripts/decision_pack.py)")
     w(f"book: {len(closed)} closed, {len(opn)} open")
     w(f"open rows at today's marks (#4: booked + open): booked "
-      f"{sum(r_of(r) for r in opn):+.2f}R + open {sum(unreal_of(r) for r in opn):+.2f}R "
-      f"= {sum(open_r(r) for r in opn):+.2f}R")
-    h = headline(closed)
+      f"{r_text(sum(r_of(r) for r in opn))} + open {r_text(sum(unreal_of(r) for r in opn))} "
+      f"= {r_text(sum(open_r(r) for r in opn))}")
+    h = headline(closed, opn)
     w(f"all closes    {fmt(h['all'])}")
     w(f"rules closes  {fmt(h['rules'])}")
     w(f"hand closes   {fmt(h['hand'])}")
+    w(f"closes + open {fig(h['with_open'], total=True)}  (the rules closes plus every open row "
+      f"at booked + open R: a mark, not a result)")
     for c, v in h["by_cycle"].items():
-        w(f"  {cycle_name(c):13} rules {fmt(v['rules'])} | hand {fmt(v['hand'])}")
+        w(f"  {cycle_name(c):13} rules {fmt(v['rules'])} | hand {fmt(v['hand'])} | closes + open "
+          f"{fig(v['with_open'])}")
     cf = hand_close_counterfactual(root, closed)
     if cf:
         w(f"ASX hand closes the archive can replay: {len(cf)}; taken by hand "
-          f"{sum(x['hand_r'] for x in cf):+.2f}R, rules would have made "
-          f"{sum(x['rules_r'] for x in cf):+.2f}R ({counts(Counter(x['how'] for x in cf))})")
+          f"{r_text(sum(x['hand_r'] for x in cf))}, rules would have made "
+          f"{r_text(sum(x['rules_r'] for x in cf))} ({counts(Counter(x['how'] for x in cf))})")
 
     def schedule(tag):
         cum = len(cycle_rules_closes(closed, tag))
@@ -1343,14 +2015,21 @@ def main(argv=None, root=ROOT, out=sys.stdout):
     hcc = hc41_rules_closes(closed)
     w(f"rows {len(hc)}: closed {sum(1 for r in hc if r.get('status') == 'closed')} "
       f"(rules {len(hcc)}), open {sum(1 for r in hc if r.get('status') == 'open')}")
+
+    def with_open(rows):
+        """' | closes + open n=.. avg ..R (se ..R)' for one cut of a cycle's rows."""
+        o = [r for r in rows if r.get("status") == "open"]
+        c = [r for r in rows if r.get("status") == "closed"]
+        return f" | closes + open {fig(spread(closes_plus_open(c, o), book_r))}"
+    w(f"  all                 closed {fmt(stats(hcc))}{with_open(hc)}")
     for label, key in (("cell", cell), ("market", lambda r: r.get("market")),
                        ("grade", lambda r: r.get("grade")), ("level", lambda r: r.get("level_tf"))):
         g = group(hc, key)
         for k in sorted(g, key=str):
             o = [r for r in g[k] if r.get("status") == "open"]
             c = [r for r in g[k] if r.get("status") == "closed" and is_rules(r)]
-            w(f"  {label:6} {str(k):12} open {len(o):2} at {sum(open_r(r) for r in o):+6.2f}R "
-              f"(booked {sum(r_of(r) for r in o):+5.2f}R) | closed {fmt(stats(c))}")
+            w(f"  {label:6} {str(k):12} open {len(o):2} at {r_text(sum(open_r(r) for r in o)):>7} "
+              f"(booked {r_text(sum(r_of(r) for r in o)):>6}) | closed {fmt(stats(c))}{with_open(g[k])}")
     schedule(HC41["tag"])
 
     w("")
@@ -1359,13 +2038,14 @@ def main(argv=None, root=ROOT, out=sys.stdout):
     h2c = cycle_rules_closes(closed, HC42["tag"])
     w(f"rows {len(h2)}: closed {sum(1 for r in h2 if r.get('status') == 'closed')} "
       f"(rules {len(h2c)}), open {sum(1 for r in h2 if r.get('status') == 'open')}")
+    w(f"  all                 closed {fmt(stats(h2c))}{with_open(h2)}")
     for label, key in (("cell", cell), ("market", lambda r: r.get("market"))):
         g = group(h2, key)
         for k in sorted(g, key=str):
             o = [r for r in g[k] if r.get("status") == "open"]
             c = [r for r in g[k] if r.get("status") == "closed" and is_rules(r)]
-            w(f"  {label:6} {str(k):12} open {len(o):2} at {sum(open_r(r) for r in o):+6.2f}R "
-              f"| closed {fmt(stats(c))}")
+            w(f"  {label:6} {str(k):12} open {len(o):2} at {r_text(sum(open_r(r) for r in o)):>7} "
+              f"| closed {fmt(stats(c))}{with_open(g[k])}")
     stamped = [r for r in h2 if isinstance(r.get("d14"), dict)]
     w(f"day-14 stamps (#4, report only): {len(stamped)} rows; on closed rules closes the "
       f"cut would apply to {sum(1 for r in h2c if whatif_d14(r, HC42['d14_mfe_floor']) != r_of(r))}")
@@ -1422,6 +2102,8 @@ def main(argv=None, root=ROOT, out=sys.stdout):
     w("")
     w("## Pre-registered checkpoints (hc4-1 frozen 2026-10-14, hc4-2 frozen 2026-11-02; "
       "PR-1's veto and hc4-2's entry-cohort reads set 2026-11-03)")
+    if isinstance(replay, dict):
+        w(f"  {replay_cycle_note(replay)[1]}")
     for pr in PREREG:
         tag = cycle_of(pr)
         if pr["kind"] == "live":
@@ -1472,10 +2154,11 @@ def main(argv=None, root=ROOT, out=sys.stdout):
     w("## Live book by market / cell / level (all cycles)")
     for label, key in (("market", lambda r: r.get("market")), ("cell", cell),
                        ("level", lambda r: r.get("level_tf"))):
-        g = group(closed, key)
-        for k in sorted(g, key=str):
-            w(f"  {label:6} {k or 'none':12} all {fmt(stats(g[k]))} | rules "
-              f"{fmt(stats([r for r in g[k] if is_rules(r)]))}")
+        g, go = group(closed, key), group(opn, key)
+        for k in sorted(set(g) | set(go), key=str):
+            both = spread(closes_plus_open(g.get(k, []), go.get(k, [])), book_r)
+            w(f"  {label:6} {k or 'none':12} all {fmt(stats(g.get(k, [])))} | rules "
+              f"{fmt(stats([r for r in g.get(k, []) if is_rules(r)]))} | closes + open {fig(both)}")
 
     w("")
     w("## #34 MAE: closes that were ever -0.5R or worse")
@@ -1485,25 +2168,37 @@ def main(argv=None, root=ROOT, out=sys.stdout):
 
     w("")
     w("## Stops: how far past the stop they filled (2 Nov list #4)")
-    for mk, a in stop_audit(root, closed).items():
-        line = (f"  {mk:7} n={a['n']:<3} avg exit {a['avg_exit_r']:+.3f}R | past the stop "
-                f"{a['slip_total']:+.2f}R (avg {a['slip_avg']:+.3f}R)")
-        if a["with_bar"]:
-            line += (f" | {a['with_bar']} with the day's bar: gap {a['gap_total']:+.2f}R, "
-                     f"scan lag {a['lag_total']:+.2f}R (what a resting stop would save)")
-        else:
-            line += " | no archived bar (the archive is ASX only)"
-        w(line)
+
+    def stop_lines(audit, indent):
+        for mk, a in audit.items():
+            line = (f"{indent}{mk:7} n={a['n']:<3} avg exit {r_text(a['avg_exit_r'], 3)} | past the stop "
+                    f"{r_text(a['slip_total'])} (avg {r_text(a['slip_avg'], 3)})")
+            if a["with_bar"]:
+                src = f" ({a['stamped']} from the row's own stop_bar stamp)" if a["stamped"] else ""
+                line += (f" | {a['with_bar']} with the day's bar{src}: gap {r_text(a['gap_total'])}, "
+                         f"scan lag {r_text(a['lag_total'])} (what a resting stop would save)")
+            else:
+                line += (" | no bar for the exit day: no stop_bar stamp on the row and no archived bar "
+                         "(the archive is ASX only)")
+            w(line)
+    stop_lines(stop_audit(root, closed), "  ")
+    trailed = stop_audit(root, closed, TRAIL_EXITS)
+    if trailed:
+        w("  the trailed stop after TP1 (trail and target exits; past the stop as it stood at the "
+          "exit, per unit still held):")
+        stop_lines(trailed, "    ")
+    if not any(isinstance(r.get("stop_bar"), dict) for r in closed):
+        w("  stop_bar stamps (the exit day's bar on the row, any market): no stamped rows yet")
 
     w("")
     w("## What-if: cut at -0.5R adverse (2 Nov list #5; report only, before slippage)")
     for label, tag in (("all cycles", None), (HC41["tag"], HC41["tag"]), (HC42["tag"], HC42["tag"])):
         m = mae_cut_whatif(closed, tag=tag)
         w(f"  {label:10} rules n={m['n']:<3} reached -0.5R {m['hit']:<3} (winners among them "
-          f"{m['winners_cut']}) | rules {m['rules_total']:+.2f}R -> cut {m['cut_total']:+.2f}R")
+          f"{m['winners_cut']}) | rules {r_text(m['rules_total'])} -> cut {r_text(m['cut_total'])}")
         for mk, b in m["by_market"].items():
-            w(f"    {mk:7} n={b['n']:<3} hit {b['hit']:<3} | {b['rules_total']:+.2f}R -> "
-              f"{b['cut_total']:+.2f}R")
+            w(f"    {mk:7} n={b['n']:<3} hit {b['hit']:<3} | {r_text(b['rules_total'])} -> "
+              f"{r_text(b['cut_total'])}")
 
     w("")
     today = book_today(opn, closed)
@@ -1523,6 +2218,206 @@ def main(argv=None, root=ROOT, out=sys.stdout):
         v = r_per_slot_month(rows)["r_per_slot_month"]
         w(f"    {HC41['tag']} {str(mk):7} n={len(rows):<3} "
           f"{'-' if v is None else f'{v:+.4f}'} R/slot-month")
+
+    def of_cycle(tag):
+        return ([r for r in closed if r.get("cycle") == tag], [r for r in opn if r.get("cycle") == tag])
+
+    live = config.VIVEK_BOT_CYCLE_TAG
+    tags = cycles_in(closed, opn)
+    tags_live = tags + ([live] if live and live not in tags else [])
+
+    def tag_name(tag):
+        return cycle_name(tag) + (" (live)" if tag and tag == live else "")
+    few = config.VIVEK_PACK_MIN_N
+
+    w("")
+    w("## Scoreboard: book R / resting-stop R / R net of ASSUMED fees (rules closes + open rows; "
+      "report only)")
+    w(f"  the fee is an ASSUMED minimum per fill and UNVERIFIED, no broker is chosen: "
+      f"{', '.join(f'{mk} {fee_words(mk)}' for mk in MARKETS)}; an open row is a mark, not a result, "
+      f"and has not paid its closing fill")
+    for tag in tags_live:
+        c, o = of_cycle(tag)
+        rows = closes_plus_open(c, o)
+        if not rows:
+            w(f"  {tag_name(tag)}: no rows yet")
+            continue
+        for mk in ("all",) + MARKETS:
+            rs = rows if mk == "all" else [r for r in rows if r.get("market") == mk]
+            if rs:
+                w(f"  {tag_name(tag):20} {mk:7} {scoreboard_text(scoreboard(rs))}")
+
+    w("")
+    w("## Each cycle three ways: total R, dollars as sized, dollars at equal risk (#51; report only)")
+    eq = equal_risk()
+    w("  as sized = R x the row's own risk_usd, the way the book and the journal count dollars; "
+      + (f"equal risk = R x {eq:,.0f} a trade in the market's own currency "
+         f"({config.VIVEK_PACK_EQUAL_RISK_PCT:g}% of the {config.VIVEK_BOT_POSITION_NOTIONAL:,} position)"
+         if eq is not None else "equal risk: not shown, sizing is not fixed-notional")
+      + "; A$ and US$ are never added")
+    for tag in tags:
+        c, o = of_cycle(tag)
+        for label, rows in (("rules closes ", closes_plus_open(c, [])),
+                            ("closes + open", closes_plus_open(c, o))):
+            if not rows or (label == "closes + open" and not o):
+                continue
+            t = three_ways(rows)
+            line = (f"  {cycle_name(tag):13} {label} n={t['n']:<3} {r_text(t['r']):>8} | as sized "
+                    f"{money_text(t['sized']) or '-'}")
+            if t["equal"]:
+                line += f" | equal risk {money_text(t['equal'])}"
+            line += f" | mean risk as sized {money_text(t['mean_risk']) or '-'}"
+            if t["other_size"]:
+                line += f" | {t['other_size']} held at another size"
+            if t["unsized"]:
+                line += f" | {t['unsized']} with no usable risk_usd, in the R only"
+            w(line)
+
+    w("")
+    w("## Entry stamps: mean R by score, by rank and by forming trigger bar (#52, #32; report only)")
+    w(f"  rules closes + open rows carrying the stamps (fills since 2026-11-03); a cut under "
+      f"n={few} is too few to read; rank = the fill's place among its run's slot seekers")
+    quality = [(tag, entry_quality(closes_plus_open(*of_cycle(tag)))) for tag in tags_live]
+    for tag, q in quality:
+        if not q["stamped"]:
+            if tag and tag == live:
+                w(f"  {tag_name(tag)}: no stamped rows yet")
+            continue
+        w(f"  {tag_name(tag)}: {plural(q['stamped'], 'stamped row')}")
+        for score, sp in q["score"]:
+            w(f"    score {score:<12g} {fig(sp, few)}")
+        for third, sp in q["rank"]:
+            if sp["n"]:
+                w(f"    rank  {third + ' third':12} {fig(sp, few)}")
+        if q["ranked"]:
+            w(f"    first of its run (rank 1): {q['rank1']} of {q['ranked']} ranked fills")
+        for name, forming, done in q["forming"]:
+            w(f"    {name:12} trigger bar still forming {fig(forming, few)} | completed {fig(done, few)}")
+
+    w("")
+    w("## R net of an ASSUMED broker minimum fee (#7; UNVERIFIED, no broker is chosen; report only)")
+    bps = config.VIVEK_COMMISSION_BPS
+    assumed = ", ".join(f"{mk} {fee_words(mk)}" for mk in MARKETS)
+    charged = ", ".join(f"{mk} {bps.get(mk, bps['default']):g} bps" for mk in MARKETS)
+    w(f"  assumed minimum per fill: {assumed}. The book already charges a commission on each "
+      f"fill's value ({charged}), so only the shortfall under the minimum comes off, per fill "
+      f"(the entry and each exit leg); an open row's closing fill is still to come")
+    for mk in MARKETS:
+        if not min_fee(mk):
+            continue
+        mc = [r for r in closed if r.get("market") == mk]
+        mo = [r for r in opn if r.get("market") == mk]
+        cuts = [("all cycles", mc, mo)] + [
+            (cycle_name(tag), [r for r in mc if r.get("cycle") == tag],
+             [r for r in mo if r.get("cycle") == tag]) for tag in tags]
+        for name, c, o in cuts:
+            rules = closes_plus_open(c, [])
+            if rules:
+                w(f"  {mk:7} {name:13} rules closes  {fee_text(fee_report(rules))}")
+            if o:
+                w(f"  {mk:7} {name:13} closes + open {fee_text(fee_report(closes_plus_open(c, o)))}")
+
+    w("")
+    w("## Whole shares and ASSUMED exchange ticks (#8; UNVERIFIED; read from each row, nothing "
+      "is stamped)")
+    w(f"  assumed ticks: {'; '.join(f'{mk} {tick_words(mk)}' for mk in MARKETS)}. The paper book "
+      f"buys fractional units at any price; a real order is whole units at a tick")
+    coarse_r = config.VIVEK_PACK_COARSE_TICK_R
+    for mk in MARKETS:
+        sh = shape_report([r for r in closed + opn if r.get("market") == mk])
+        if not sh:
+            continue
+        # whole units are read at today's size only (shape_report says why)
+        size = f"today's {config.VIVEK_BOT_POSITION_NOTIONAL:,}"
+        if not sh["sized"]:
+            whole = (f"whole units: no row is held at {size} ({plural(sh['other_size'], 'row')} at "
+                     f"another size, not read for them)")
+        else:
+            whole = f"fractional units {sh['fractional']}"
+            if sh["other_size"]:
+                whole += (f" of the {sh['sized']} held at {size} ({plural(sh['other_size'], 'row')} at "
+                          f"another size left out of the whole-unit figures)")
+            whole += (f" | whole units keep {100 * sh['kept_avg']:.1f}% of the position on average, "
+                      f"{100 * sh['kept_min']:.1f}% at the least | buy no whole unit: "
+                      f"{', '.join(sh['zero']) or 'none'}")
+        w(f"  {mk:7} n={sh['n']:<3} {whole}"
+          + (f" | {plural(sh['skipped'], 'row')} cannot be read" if sh["skipped"] else ""))
+        names = ", ".join(f"{sym} {r_text(v)[1:]}" for v, sym in sh["coarse"][:8])
+        more = f" and {len(sh['coarse']) - 8} more" if len(sh["coarse"]) > 8 else ""
+        w(f"          one tick at the entry is {sh['tick_med']:.3f}R at the median, "
+          f"{sh['tick_max']:.3f}R at the most; {coarse_r:g}R or more on {plural(len(sh['coarse']), 'row')}"
+          + (f" ({names}{more})" if names else ""))
+        (sa, sm), (ta, tm) = sh["stop"], sh["tp1"]
+        if sa is not None and ta is not None:
+            w(f"          the original stop rounded down a tick sits {sa:.3f}R further away on average "
+              f"({sm:.3f}R at the most); TP1 rounded down a tick {ta:.3f}R nearer ({tm:.3f}R at the most)")
+
+    w("")
+    window = config.VIVEK_BOT_REENTRY_COOLDOWN_DAYS
+    w(f"## Re-entries: the same symbol bought again within {window} days of its close (#47; "
+      f"report only)")
+    w(f"  the {window}-day re-entry cooldown follows a stop-out before TP1 only: after a time "
+      f"stop, a trailed stop or a hand close the bot may buy the name again at once")
+    pairs = reentries(closed, opn)
+    if not pairs:
+        w("  none in the book")
+    for word, v in reentry_summary(pairs).items():
+        second = fig(v["second"])
+        if v["second_open"]:
+            second += f", {v['second_open']} of them still open at the mark"
+        if v["second_hand"]:
+            second += f"; {v['second_hand']} more closed by hand, left out"
+        w(f"  {'after a ' + word + ' close':19} n={v['n']:<3} ({v['within_a_day']} within a day) | "
+          f"the first trades {fig(v['first'])} | bought again: {second}")
+    for pair in pairs:
+        a, b = pair["first"], pair["second"]
+        w(f"    {b.get('entry_date')} {str(b.get('market')):6} {str(b.get('symbol')):6} "
+          f"{exit_word(a)} {r_text(r_of(a))}, bought again {gap_words(pair['gap'])} "
+          f"({b.get('cycle') or 'before cycles'}, {cell(b)}): {result_words(b)}")
+
+    w("")
+    w("## Fill and close stamps (report only: read when a row carries them, written from new "
+      "fills and closes on)")
+    w("  resting stop (the first daily bar after the fill bar whose low reached the original "
+      "stop: filled at the stop, or at that bar's open when it gapped through; rows closed "
+      "before TP1):")
+    rest = resting_stop_report(closed)
+    if not rest:
+        w("    no stamped rows yet")
+    for mk, v in rest.items():
+        parts = [f"    {mk:7} n={v['n']:<3} stamped closes: a resting stop was reached on {v['hit']}"]
+        if v["both"]["n"]:
+            parts.append(f"the book stopped {v['both']['n']} of them too, at avg "
+                         f"{r_text(v['both']['book'], 3)} against {r_text(v['both']['rest'], 3)} resting")
+        if v["missed"]["n"]:
+            parts.append(f"the book carried on with {v['missed']['n']} (they closed at avg "
+                         f"{r_text(v['missed']['book'], 3)}; resting {r_text(v['missed']['rest'], 3)})")
+        parts.append(f"all {v['n']}: book {r_text(v['book_total'])}, resting stop "
+                     f"{r_text(v['rest_total'])}")
+        if v["unreadable"]:
+            parts.append(f"{plural(v['unreadable'], 'stamp')} cannot be read")
+        w(" | ".join(parts))
+    w("  fill bar (the paper fill against that day's open; a fill booked after the bell against "
+      "the next session's open; in R of the row's own risk):")
+    bars = fill_bar_report(closed + opn)
+    if not bars:
+        w("    no stamped rows yet")
+    for mk, v in bars.items():
+        line = f"    {mk:7} fill less the day's open {fig(v['vs_open'])} | booked after the bell {v['bell']}"
+        if v["bell"]:
+            line += (f"; the next session's open less the fill {fig(v['vs_next'])}, of which at or "
+                     f"under the stop {v['under_stop']}, at or past TP1 {v['past_tp1']}")
+            if v["waiting"]:
+                line += f"; {v['waiting']} with no next open stamped yet"
+        w(line)
+    w(f"  level window (the bars in the average the level was read from at the fill; a full "
+      f"window is {config.VIVEK_SMA}):")
+    lw = level_window_report(closes_plus_open(closed, opn))
+    if not lw["n"]:
+        w("    no stamped rows yet")
+    else:
+        w(f"    rules closes + open, a full window {fig(lw['full'], few)} | fewer bars "
+          f"{fig(lw['short'], few)}")
 
     w("")
     w("## #35 review flags")
