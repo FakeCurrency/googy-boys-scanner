@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T04:24:19Z",
+  "generated_at": "2026-12-22T05:13:50Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -269,31 +269,31 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-22T04:15:51Z",
+      "at": "2026-12-22T05:13:48Z",
       "reasons": {
         "360": "dup_symbol",
-        "ACF": "dup_symbol",
+        "AAC": "illiquid",
         "AGE": "wide_stop",
-        "DGT": "fund_reit",
-        "EL8": "shorts_disabled",
         "EXR": "shorts_disabled",
-        "FAL": "wide_stop",
         "FBU": "dup_symbol",
-        "GMG": "fund_reit",
+        "GOZ": "fund_reit",
         "HM1": "fund_reit",
         "IPH": "dup_symbol",
-        "KCN": "wide_stop",
-        "LF1": "shorts_disabled",
-        "LFG": "illiquid",
-        "MVA": "fund_reit",
-        "PCI": "shorts_disabled",
+        "MMI": "shorts_disabled",
+        "MVB": "fund_reit",
+        "NST": "shorts_disabled",
+        "NWS": "global_cap",
+        "OZF": "fund_reit",
+        "PAC": "shorts_disabled",
+        "PCI": "fund_reit",
         "PPM": "global_cap",
         "QRI": "fund_reit",
-        "RF1": "shorts_disabled",
-        "TNE": "dup_symbol",
+        "SNL": "global_cap",
+        "SX2": "shorts_disabled",
+        "SYL": "global_cap",
         "VEA": "global_cap",
-        "WAA": "shorts_disabled",
-        "WIA": "global_cap"
+        "WAA": "fund_reit",
+        "WMX": "fund_reit"
       }
     },
     "crypto": {

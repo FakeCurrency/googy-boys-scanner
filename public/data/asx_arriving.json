@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "market": "asx",
-  "generated_at": "2026-12-22T15:15:07+11:00",
+  "generated_at": "2026-12-22T16:13:26+11:00",
   "rule": {
     "floor": 100000,
     "min_rvol": 3.0,
@@ -22,15 +22,41 @@
       "is_product": false
     },
     {
-      "symbol": "RHI",
-      "name": "Red Hill Minerals Limited",
-      "sector": "Materials",
+      "symbol": "VFY",
+      "name": "Vitrafy Life Sciences Limited",
+      "sector": "Pharmaceuticals, Biotechnology & Life Sciences",
       "dir": "LONG",
-      "price": 4.1500001,
-      "turnover_avg20": 32537,
-      "turnover_today": 139805,
-      "rvol": 4.4,
-      "adv_usd": 32537.96,
+      "price": 2.88000011,
+      "turnover_avg20": 89718,
+      "turnover_today": 398064,
+      "rvol": 4.0,
+      "adv_usd": 89718.94,
+      "fund": false,
+      "is_product": false
+    },
+    {
+      "symbol": "ANX",
+      "name": "Anax Metals Limited",
+      "sector": "Materials",
+      "dir": "SHORT",
+      "price": 0.027,
+      "turnover_avg20": 47223,
+      "turnover_today": 334235,
+      "rvol": 7.1,
+      "adv_usd": 47223.18,
+      "fund": false,
+      "is_product": false
+    },
+    {
+      "symbol": "AIM",
+      "name": "AI-Media Technologies Limited",
+      "sector": "Software & Services",
+      "dir": "SHORT",
+      "price": 0.22,
+      "turnover_avg20": 62123,
+      "turnover_today": 194476,
+      "rvol": 3.2,
+      "adv_usd": 62123.61,
       "fund": false,
       "is_product": false
     },
@@ -48,30 +74,30 @@
       "is_product": false
     },
     {
-      "symbol": "SLA",
-      "name": "Solara Minerals Ltd",
+      "symbol": "KZR",
+      "name": "Kalamazoo Resources Limited",
       "sector": "Materials",
       "dir": "LONG",
-      "price": 0.155,
-      "turnover_avg20": 16138,
-      "turnover_today": 115464,
-      "rvol": 6.5,
-      "adv_usd": 16138.84,
+      "price": 0.125,
+      "turnover_avg20": 40060,
+      "turnover_today": 126744,
+      "rvol": 3.1,
+      "adv_usd": 40060.14,
       "fund": false,
       "is_product": false
     },
     {
-      "symbol": "CD3",
-      "name": "CD Private Equity Fund III",
-      "sector": "Not Applic",
-      "dir": "SHORT",
-      "price": 0.73500001,
-      "turnover_avg20": 22210,
-      "turnover_today": 113160,
-      "rvol": 4.9,
-      "adv_usd": 22210.76,
-      "fund": true,
-      "is_product": true
+      "symbol": "SND",
+      "name": "Saunders International Limited",
+      "sector": "Capital Goods",
+      "dir": "LONG",
+      "price": 0.87,
+      "turnover_avg20": 29015,
+      "turnover_today": 116586,
+      "rvol": 3.7,
+      "adv_usd": 29015.07,
+      "fund": false,
+      "is_product": false
     }
   ]
 }
