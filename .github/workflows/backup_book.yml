@@ -236,6 +236,50 @@ jobs:
           done
           echo "Could not push backup after retries"; exit 1
 
+      # OFF-SITE COPY (2026-12-22). The commit above and the artifact are both
+      # on the one GitHub account that holds the book, so a force-push, a
+      # lockout or a bad history rewrite takes the record and every backup
+      # together. This sends tonight's snapshot, tarred and encrypted, to a
+      # Cloudflare R2 bucket (scripts/backup_journal.py `offsite`: openssl
+      # AES-256 with a PBKDF2 key, the runner's aws CLI against R2's S3
+      # endpoint, then a read-back of the object's size).
+      #
+      # INERT until the owner sets all five secrets below: with none it logs
+      # one notice and does nothing. OPERATIONS.md "Off-site copy" has his
+      # steps and the restore commands.
+      #
+      # IT CAN NEVER FAIL THIS JOB, three ways over: the script returns 0
+      # whatever happens and says why in a ::warning::; continue-on-error
+      # covers a crash of the script itself; and the step's own time limit
+      # (the script's timeouts add up to under 3 minutes) keeps a hung upload
+      # from eating the job's 10 minutes. A failed upload is therefore a
+      # yellow note on the run page, not an email.
+      #
+      # AFTER the push, so it can never delay or lose the snapshot, and BEFORE
+      # the verify step: verify stays last for the reason in its own comment,
+      # and an incomplete snapshot still beats none off-site as well.
+      #
+      # The secrets reach the script through env only. The passphrase and the
+      # two keys never appear in a command line; the workflow never echoes any
+      # of the five.
+      #
+      # A wake-up can come from a pull request's run of a workflow that borrows
+      # a scan's name on a branch it calls main (kill_switch.yml guards its
+      # broker keys against that). It gains nothing here: this job checks out
+      # main, runs main's script and reads nothing from the run that woke it
+      # (pinned in tests/test_backup_offsite.py).
+      - name: Off-site encrypted copy (does nothing until its secrets are set)
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          OFFSITE_BACKUP_PASSPHRASE: ${{ secrets.OFFSITE_BACKUP_PASSPHRASE }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: python3 scripts/backup_journal.py offsite
+
       # TOP100 #50 (2026-07-28) — the gate above proves a DIRECTORY appeared.
       # It cannot see what is IN it, so a path quietly dropped from
       # BACKUP_FILES, or a source file gone from the tree (backup() prints

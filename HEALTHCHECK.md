@@ -3,7 +3,8 @@
 Step-by-step checks to confirm the whole system is healthy, plus what to do
 when an email arrives. Written 2026-07-26 after the scheduler-ghosting +
 CI-flake week; updated 2026-10-14 (REFINE200 #100) for the cron-job.org clock
-and the watchdog's red alarm run. Times are Melbourne unless marked UTC. Or
+and the watchdog's red alarm run, and 2026-12-22 for the kill switch's real
+clock and the owner's switch-on steps. Times are Melbourne unless marked UTC. Or
 just ask Claude "how's the scanner going?" — the check-in skill runs all of
 this and answers in plain English.
 
@@ -18,8 +19,9 @@ this and answers in plain English.
      NORMAL — they scan only while open, plus one closing scan (ASX ~16:45
      Sydney, NASDAQ just after 16:05 New York).
    - Crypto scans every hour, every day: never older than ~1–2 h.
-   - On a public holiday the stock scans still run, at the last session's
-     prices; the paper bot opens and closes nothing on that market that day.
+   - On a day the exchange is shut the stock scans still run, at the last
+     session's prices; the paper bot opens and closes nothing on that market
+     that day.
 2. **Open `/api/health`** (bookmark `googy-boys-scanner.pages.dev/api/health`).
    - `"ok": true` and `age_h` under 4 → the whole pipeline heartbeat is good.
    - It reads the PUBLISHED bot book off the live site — scanner, commit and
@@ -31,6 +33,10 @@ this and answers in plain English.
    expires in N days" means the scan key needs renewing (OPERATIONS.md).
 
 All three good → everything is moving. Done.
+
+**Away, asleep or just not looking?** OPERATIONS.md, Runbook 8 ("The bot is
+unattended"): who is told what and how soon, the same check from a phone, and
+how to stop the scans.
 
 ## The 5-minute weekly check
 
@@ -49,18 +55,42 @@ All three good → everything is moving. Done.
 
 ## When an email arrives — triage by subject
 
-- **"…/api/health is down"** (uptime monitor): open `/api/health` yourself.
+- **"…/api/health is down"** (from the uptime monitor; one was set up in
+  August 2026 and has not been confirmed since: OPERATIONS.md "Owner steps",
+  step 3): open `/api/health` yourself.
   `ok:true` → a seconds-long blip (usually mid-deploy) — ignore; the "up
   again" mail follows. `ok:false` with `age_h` > 4 → tap SCAN; if a manual scan
-  doesn't land either, check Actions for red runs.
-- **"Run failed: Kill-switch check"** with a red job named "Watchdog CRITICAL
-  (the kill-switch check itself passed)": the watchdog found something stale
-  or missing (the book, the backups, a workflow not running), or, once a
-  year in November, the list of market holidays is about to run out (ask
-  Claude to add next year's). The kill switch
-  itself is fine. The run's error line names the finding; it fires once per
-  episode, and reminders are annotations on later runs. Tap SCAN for a stale
-  book; ask Claude for anything else.
+  doesn't land either, check Actions for red runs. If it was the strict
+  monitor and the plain address says `ok:true`, open the strict address
+  (`/api/health?strict=1`): `stale_markets` names a stock market whose scans
+  stopped in its session, `unjudged_markets` one whose price file could not
+  be read. Pick that market on the dashboard and tap SCAN; if it is still
+  named an hour later, ask Claude.
+- **"Run failed: Kill-switch check"** with a red job whose name starts
+  "Watchdog CRITICAL": read the run's error line first, it names the
+  finding. One of four kinds:
+  - something stale or missing (the book, the backups, a workflow not
+    running): tap SCAN for a stale book; ask Claude for anything else;
+  - **"… found no price bar for the day"**: the scans of that stock market
+    run, but none of its prices is dated today, so the bot is leaving that
+    market alone. Check whether the exchange is open (your broker's app).
+    Shut today: nothing is wrong; ask Claude to add the date to the list of
+    market holidays. Open: the price feed is behind and no stop in that market
+    is being checked; tap SCAN for it, and ask Claude if the alarm is still
+    there an hour later. Close nothing by hand. It clears by itself on the
+    first scan that finds a price for today;
+  - since the 22 Dec alarm change, the safety net working: a loss guard has
+    halted new entries in a market, or the kill switch fired. Nothing to
+    fix and nothing to click (OPERATIONS.md, Runbook 3);
+  - a date coming up: the GitHub key that starts the scans expires within 30
+    days (renew it: OPERATIONS.md "Watchdog alerts"), or, once a year in
+    November, the list of market holidays is about to run out (ask Claude to
+    add next year's).
+  The red job is the alarm, not a broken kill switch: the check itself ran.
+  It fires once per episode (the two dated ones repeat weekly), and
+  reminders are annotations on later runs. With the phone alert on, the same
+  alarm comes as a push whose title says "WATCHDOG CRITICAL" instead: same
+  words, same meaning. A loss-guard halt can buzz twice, minutes apart.
 - **"Run failed: Code checks (CI)"**: a quality gate on a CODE push — the live
   site is unaffected and keeps deploying. If the failed step is e2e tooling
   (screenshot-diff, lighthouse), it's plumbing, not the scanner.
@@ -73,10 +103,14 @@ All three good → everything is moving. Done.
 **Universal remedy: tap SCAN.** It is the manual override for nearly every
 freshness problem.
 
-## One-time settings that cut email noise (owner side)
+## One-time settings (owner side)
 
-- Uptime monitor: alert only after **2–3 consecutive failed checks** (deploy
-  blips last one check; real outages last many).
+- **Four switch-on steps wait in OPERATIONS.md, "Owner steps"**, about ten
+  minutes each: a phone alert (ntfy), a login on the close and scan buttons
+  (Cloudflare Access), the uptime monitor on `/api/health` (confirm the one
+  from August 2026 or set it up again), and the off-site copy of the book.
+- Uptime monitor: alert only after **2–3 consecutive failed checks** if the
+  service offers it (deploy blips last one check; real outages last many).
 - GitHub → Settings → Notifications → Actions: email on **failed workflows
   only** (the "succeeded/fixed" mails read like alarms at a glance).
 
@@ -85,10 +119,24 @@ freshness problem.
 - **cron-job.org heals**: hourly pings per market (plus a 16:40 Sydney ASX
   closing ping and a 17:20 probe) dispatch a scan whenever a market's data is
   stale; GitHub's crons stay as backups.
-- **Watchdog** (half-hourly in the kill switch, hourly in the crypto bot):
+- **Watchdog** (in the kill switch, which since 21 Dec 2026 runs after every
+  finished scan: a check every 3 to 51 minutes in the first 7 hours measured,
+  22 at the median, while scans are landing. When no scan runs at all, only
+  GitHub's own timer is left, 3 to 4 runs a day with gaps up to a day. The
+  crypto bot's copy, about 8 runs a day, only annotates):
   annotates every stale output on the run page (first / 6-hour reminder /
   recovery) and turns a CRITICAL into ONE red run per episode — that red run
-  is the email. No other alert channel is configured.
+  is the email. No other alert channel is switched on yet (the phone alert is
+  owner step 1 in OPERATIONS.md; once it is on, the push comes instead and
+  the email only if the push fails).
+- **Kill switch**: after every finished scan it re-measures each market's
+  session loss. Since the 22 Dec alarm change a fire, like a loss-guard
+  halt, is one red run and GitHub's email (OPERATIONS.md, Runbook 8); the
+  loss guards are what halt new entries.
+- **Nightly backup** of the book, kept 30 nights in the repository and 90
+  days as a GitHub artifact; restored in a timed drill on 2026-12-22
+  (OPERATIONS.md "Backup and restore"). The encrypted copy outside GitHub
+  starts once owner step 4 is done.
 - **assert_staged** makes a scheduled run that commits nothing FAIL loudly —
   silent-green is impossible.
 - **Tests** gate every code push (pytest, the JS suites, an e2e smoke,

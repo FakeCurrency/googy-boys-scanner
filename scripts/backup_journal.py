@@ -6,6 +6,10 @@ Usage:
   python scripts/backup_journal.py verify [<path>]  # check the newest is complete
   python scripts/backup_journal.py restore <path>   # restore DATA from a backup dir
   python scripts/backup_journal.py list             # list available backups
+  python scripts/backup_journal.py offsite          # encrypted copy of the newest
+                                                    # snapshot to the R2 bucket; does
+                                                    # nothing until its secrets are set
+                                                    # (see OFFSITE_ENV below)
 
 Backup directory: backups/YYYY-MM-DDTHH-MM-SS/
 Files backed up (2026-07-21 — trimmed to the LIVE state set; the scalp-era
@@ -37,11 +41,16 @@ Restore:
 """
 
 import argparse
+import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
+import subprocess
 import sys
+import tarfile
+import tempfile
 from datetime import datetime, timezone
 
 ROOT       = pathlib.Path(__file__).resolve().parents[1]
@@ -412,6 +421,275 @@ def restore(backup_path: str, allow_incomplete: bool = False,
     return restored
 
 
+# ---------------------------------------------------------------------------
+# Off-site encrypted copy (2026-12-22)
+# ---------------------------------------------------------------------------
+# Until now every copy of the book sat on one GitHub account: the repository,
+# backups/ inside that repository, and a 90-day run artifact. A force-push, an
+# account lockout or a bad history rewrite takes all three together.
+# `offsite` tars the newest snapshot, encrypts it with openssl and uploads it
+# to a Cloudflare R2 bucket through R2's S3 endpoint with the runner's aws
+# CLI. backup_book.yml runs it once the snapshot is committed.
+#
+# INERT until the owner sets all five secrets (OFFSITE_ENV): with none set it
+# prints one ::notice:: and does nothing; with only some set it prints one
+# ::warning:: naming the missing ones (names, never values).
+#
+# IT NEVER FAILS THE BACKUP: offsite() returns 0 whatever happens and says why
+# in a ::warning::. The snapshot is committed by then, and an extra copy must
+# not turn that night's run red or cost it the verify step.
+#
+# What stays off every command line: the passphrase (openssl reads it from the
+# environment, `-pass env:`) and both R2 keys (the aws CLI reads them from the
+# environment). The bucket name and the account id are addresses, not keys,
+# and do appear in the aws arguments.
+OFFSITE_ENV = ("OFFSITE_BACKUP_PASSPHRASE", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID",
+               "R2_SECRET_ACCESS_KEY", "R2_BUCKET")
+OFFSITE_PREFIX = "book-backups"          # objects are <prefix>/<stamp>.tar.gz.enc
+OFFSITE_README = "README-RESTORE.txt"    # how to open one, kept beside them
+# AES-256, the key made from the passphrase by PBKDF2 (SHA-256, 600,000
+# rounds). Spelled out, never left to openssl's defaults: those have moved
+# between versions (the digest did, 1.0 to 1.1), and a restore years from now
+# must not depend on which openssl took the copy. OPERATIONS.md and the README
+# object repeat OFFSITE_DECRYPT; tests/test_backup_offsite.py holds the three
+# together and runs the documented command against a real copy.
+OFFSITE_CIPHER = ("-aes-256-cbc", "-pbkdf2", "-iter", "600000", "-md", "sha256")
+OFFSITE_DECRYPT = ("openssl enc -d " + " ".join(OFFSITE_CIPHER)
+                   + " -in {stamp}.tar.gz.enc -out {stamp}.tar.gz")
+# The whole step is held well inside backup_book.yml's 4-minute step limit:
+# two openssl calls, the upload, its read-back and the README.
+OFFSITE_OPENSSL_TIMEOUT_S = 30
+OFFSITE_UPLOAD_TIMEOUT_S = 75
+OFFSITE_READBACK_TIMEOUT_S = 20
+# A shorter passphrase earns a warning; the copy is still made.
+OFFSITE_PASSPHRASE_MIN = 20
+# config.clean_secret's trim set, character for character (a pasted secret can
+# carry a byte-order mark or a trailing newline nobody can see: the 2026-08-01
+# incident). This script runs on a bare Python and imports nothing from
+# scanner/, so the set is repeated here and pinned equal by test. It matters
+# most for the passphrase: a stored copy with a stray newline would encrypt
+# with it, and the passphrase typed at restore time would not open the copy.
+_SECRET_TRIM = " \t\r\n\ufeff\u200b\u200c\u200d\u200e\u200f"
+
+
+class OffsiteProblem(Exception):
+    """Why the off-site copy was not made, worded for the run page."""
+
+
+def _clean_secret(value) -> str:
+    return str(value or "").strip(_SECRET_TRIM)
+
+
+def _annotate(level: str, msg: str) -> None:
+    """One GitHub annotation (notice / warning) on the run page. Always ONE
+    line of plain ASCII: the text can carry a tool's own error message or an
+    exception's, and a second line would fall outside the annotation (one
+    starting `::` would be read by the runner as a command of its own), while
+    a character the console cannot encode would raise inside the handler
+    that promises never to."""
+    text = " ".join(str(msg).split()).encode("ascii", "replace").decode("ascii")
+    print(f"::{level}::{text}", flush=True)
+
+
+def _scrub(text: str, env: dict) -> str:
+    """`text` (a tool's or an exception's own words), shortened, with every
+    off-site secret's value replaced by ***. GitHub masks a secret in the log
+    as well, but only its exact text: an account id pasted as the whole
+    address would still show inside the address aws prints back, and this
+    repository's run logs are public. So the bare id is hidden too."""
+    hide = {_clean_secret(env.get(k)) for k in OFFSITE_ENV}
+    hide.update(re.findall(r"[0-9a-f]{32}",
+                           _clean_secret(env.get("R2_ACCOUNT_ID")).lower()))
+    for value in sorted(hide, key=len, reverse=True):
+        if len(value) >= 4:
+            text = text.replace(value, "***")
+    # Shortened only AFTER the scrub: a cut through the middle of a value
+    # leaves half of it, which no mask can match. The start says what was
+    # being done, the end is where a tool prints its reason.
+    return text if len(text) <= 480 else f"{text[:160]} ... {text[-300:]}"
+
+
+def _r2_endpoint(account: str) -> str | None:
+    """R2's S3 endpoint for an account. Takes the bare 32-character account
+    id, or the whole S3 address pasted from the R2 page (the likelier slip:
+    that page shows the address), with its jurisdiction part if it has one."""
+    v = account.strip().lower()
+    m = re.fullmatch(r"(?:https://)?([0-9a-f]{32})((?:\.[a-z0-9-]+)?)"
+                     r"\.r2\.cloudflarestorage\.com(?:/.*)?", v)
+    if m:
+        return f"https://{m.group(1)}{m.group(2)}.r2.cloudflarestorage.com"
+    if re.fullmatch(r"[0-9a-f]{32}", v):
+        return f"https://{v}.r2.cloudflarestorage.com"
+    return None
+
+
+def _offsite_readme() -> str:
+    """The note uploaded beside the copies: how to open one. If GitHub is
+    gone, OPERATIONS.md went with it, so the recipe lives in the bucket too.
+    No secret in it."""
+    return (
+        "Vivek 5.0 - off-site copies of the paper bot book\n"
+        "\n"
+        "Each <stamp>.tar.gz.enc here is one nightly snapshot: the folder the\n"
+        "repository keeps as backups/<stamp>/ (the stamp is UTC), tarred,\n"
+        "gzipped and encrypted with OpenSSL - AES-256-CBC, the key made from\n"
+        f"the passphrase by PBKDF2 (SHA-256, {OFFSITE_CIPHER[3]} rounds).\n"
+        "\n"
+        "To open one (OpenSSL 1.1.1 or newer; it asks for the passphrase):\n"
+        "\n"
+        f"  {OFFSITE_DECRYPT.format(stamp='<stamp>')}\n"
+        "  tar -xzf <stamp>.tar.gz\n"
+        "\n"
+        "The passphrase is not stored in this bucket. It is the\n"
+        "OFFSITE_BACKUP_PASSPHRASE secret of the GitHub repository, and the\n"
+        "copy its owner kept when setting it. The full restore steps are in\n"
+        "the repository's OPERATIONS.md, \"Backup and restore\".\n"
+    )
+
+
+def _sha256(path: pathlib.Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _tool(argv: list[str], env: dict, timeout: int, doing: str) -> str:
+    """Run openssl or aws; return its stdout. Any failure becomes an
+    OffsiteProblem that says what was being done. `from None` on purpose: the
+    original exception's text carries the argument list."""
+    try:
+        p = subprocess.run(argv, env=env, timeout=timeout,
+                           capture_output=True, text=True)
+    except subprocess.TimeoutExpired:
+        raise OffsiteProblem(f"{doing} took longer than {timeout}s") from None
+    except OSError as e:
+        raise OffsiteProblem(
+            f"{doing} could not start ({e.strerror or type(e).__name__})") from None
+    if p.returncode != 0:
+        said = " ".join((p.stderr or p.stdout or "").split())
+        raise OffsiteProblem(f"{doing} failed (exit {p.returncode}): {said}")
+    return p.stdout
+
+
+def _offsite(env: dict) -> None:
+    vals = {k: _clean_secret(env.get(k)) for k in OFFSITE_ENV}
+    missing = [k for k in OFFSITE_ENV if not vals[k]]
+    if len(missing) == len(OFFSITE_ENV):
+        _annotate("notice",
+                  "Off-site copy is switched off: none of its secrets is set, "
+                  "so this snapshot is kept on GitHub only. OPERATIONS.md, "
+                  "\"Off-site copy\", has the steps to switch it on.")
+        return
+    if missing:
+        raise OffsiteProblem("these secrets are not set: " + ", ".join(missing))
+
+    dated = _dated_dirs()
+    if not dated:
+        raise OffsiteProblem("there is no snapshot under backups/ to copy")
+    snap = dated[-1]            # the one this run took: the step follows it
+    endpoint = _r2_endpoint(vals["R2_ACCOUNT_ID"])
+    if not endpoint:
+        raise OffsiteProblem("R2_ACCOUNT_ID is not a Cloudflare account id "
+                             "(32 letters and digits)")
+    bucket = vals["R2_BUCKET"]
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", bucket):
+        raise OffsiteProblem("R2_BUCKET is not a bucket name (3 to 63 "
+                             "lower-case letters, digits and dashes)")
+    for tool in ("openssl", "aws"):
+        if not shutil.which(tool, path=env.get("PATH")):
+            raise OffsiteProblem(f"`{tool}` is not on this machine")
+    phrase = vals["OFFSITE_BACKUP_PASSPHRASE"]
+    if len(phrase) < OFFSITE_PASSPHRASE_MIN or not phrase.isascii():
+        _annotate("warning",
+                  "OFFSITE_BACKUP_PASSPHRASE is shorter than "
+                  f"{OFFSITE_PASSPHRASE_MIN} characters, or has characters "
+                  "outside plain English letters, digits and punctuation. The "
+                  "copy is still made. A longer plain passphrase is harder to "
+                  "guess and types the same on every keyboard.")
+
+    # Neither tool sees the other's secrets, and no stray AWS_* setting of the
+    # machine (a profile, a session token) rides along.
+    base = {k: v for k, v in env.items()
+            if k not in OFFSITE_ENV and not k.startswith("AWS_")}
+    ssl_env = {**base, "OFFSITE_BACKUP_PASSPHRASE": phrase}
+    aws_env = {**base,
+               "AWS_ACCESS_KEY_ID": vals["R2_ACCESS_KEY_ID"],
+               "AWS_SECRET_ACCESS_KEY": vals["R2_SECRET_ACCESS_KEY"],
+               "AWS_DEFAULT_REGION": "auto",          # R2's one region name
+               "AWS_EC2_METADATA_DISABLED": "true",
+               # aws CLI 2.23+ adds a checksum header by default that S3
+               # look-alikes have refused; "when required" is right for both.
+               "AWS_REQUEST_CHECKSUM_CALCULATION": "when_required",
+               "AWS_RESPONSE_CHECKSUM_VALIDATION": "when_required",
+               "AWS_PAGER": ""}
+    key = f"{OFFSITE_PREFIX}/{snap.name}.tar.gz.enc"
+    with tempfile.TemporaryDirectory(prefix="offsite-") as tmp:
+        work = pathlib.Path(tmp)
+        tgz = work / f"{snap.name}.tar.gz"
+        enc = work / f"{snap.name}.tar.gz.enc"
+        back = work / "roundtrip.tar.gz"
+        with tarfile.open(tgz, "w:gz") as tar:
+            tar.add(snap, arcname=snap.name)
+        pass_arg = ["-pass", "env:OFFSITE_BACKUP_PASSPHRASE"]
+        _tool(["openssl", "enc", *OFFSITE_CIPHER, "-salt",
+               "-in", str(tgz), "-out", str(enc), *pass_arg],
+              ssl_env, OFFSITE_OPENSSL_TIMEOUT_S, "encrypting the snapshot")
+        # A copy nobody can open is worse than none: it reads as safety.
+        # Decrypt it here, before it leaves, and compare.
+        _tool(["openssl", "enc", "-d", *OFFSITE_CIPHER,
+               "-in", str(enc), "-out", str(back), *pass_arg],
+              ssl_env, OFFSITE_OPENSSL_TIMEOUT_S, "decrypting the copy to check it")
+        digest = _sha256(tgz)
+        if _sha256(back) != digest:
+            raise OffsiteProblem("the encrypted copy did not decrypt back to "
+                                 "the snapshot; nothing was uploaded")
+        size = enc.stat().st_size
+        where = ["--endpoint-url", endpoint]
+        _tool(["aws", "s3", "cp", str(enc), f"s3://{bucket}/{key}", *where,
+               "--only-show-errors"],
+              aws_env, OFFSITE_UPLOAD_TIMEOUT_S, "uploading to the R2 bucket")
+        # "aws said OK" is not "the bucket holds it": read the size back.
+        got = _tool(["aws", "s3api", "head-object", "--bucket", bucket,
+                     "--key", key, *where,
+                     "--query", "ContentLength", "--output", "text"],
+                    aws_env, OFFSITE_READBACK_TIMEOUT_S,
+                    "reading the upload back").strip()
+        if got != str(size):
+            raise OffsiteProblem(f"the bucket reports {got[:20] or 'no size'} "
+                                 f"for {key}; the upload was {size} bytes")
+        note = ""
+        readme = work / OFFSITE_README
+        readme.write_text(_offsite_readme(), encoding="ascii")
+        try:
+            _tool(["aws", "s3", "cp", str(readme),
+                   f"s3://{bucket}/{OFFSITE_PREFIX}/{OFFSITE_README}", *where,
+                   "--only-show-errors"],
+                  aws_env, OFFSITE_READBACK_TIMEOUT_S, "uploading the README")
+        except OffsiteProblem as e:
+            note = (" The how-to-open note beside it was not refreshed "
+                    f"({_scrub(str(e), env)}).")
+    _annotate("notice",
+              f"Off-site copy uploaded and read back: {key} ({size:,} bytes; "
+              f"the snapshot's tar has sha256 {digest[:16]}).{note}")
+
+
+def offsite(env=None) -> int:
+    """Encrypted copy of the newest snapshot to the R2 bucket. ALWAYS returns
+    0: every failure is a ::warning:: on the run page, never a failed step
+    (see the block comment above). `env` is for tests; default os.environ."""
+    env = dict(os.environ if env is None else env)
+    try:
+        _offsite(env)
+    except Exception as e:                                 # noqa: BLE001
+        why = str(e) if isinstance(e, OffsiteProblem) else f"{type(e).__name__}: {e}"
+        _annotate("warning",
+                  f"Off-site copy NOT made: {_scrub(why, env)}. The snapshot itself is "
+                  "committed; only the extra copy outside GitHub is missing.")
+    return 0
+
+
 def list_backups() -> None:
     if not BACKUP_DIR.exists():
         print("No backups directory found.")
@@ -447,6 +725,8 @@ if __name__ == "__main__":
     vp = sub.add_parser("verify", help="Check a backup contains every required file")
     vp.add_argument("path", nargs="?", default=None,
                     help="Backup dir (default: the newest)")
+    sub.add_parser("offsite", help="Encrypted copy of the newest backup to the "
+                                   "R2 bucket (does nothing without its secrets)")
     args = ap.parse_args()
 
     if args.cmd == "backup":
@@ -457,5 +737,7 @@ if __name__ == "__main__":
         list_backups()
     elif args.cmd == "verify":
         sys.exit(verify(args.path))
+    elif args.cmd == "offsite":
+        sys.exit(offsite())
     else:
         ap.print_help()
