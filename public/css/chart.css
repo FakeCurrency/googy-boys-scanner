@@ -752,13 +752,19 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
   }
   /* prev / next at the line's far end */
   .ct-nav { order: 1; margin-left: auto; flex: none; gap: 2px; }
-  .ct-nav-btn { width: 26px; height: 26px; }
+  .ct-nav-btn { width: 26px; height: 26px; position: relative; }
+  /* Drawn at 26px, tapped at 38 by 44: the finger's area reaches past the ring
+     and covers nothing else in the header (NEXT100 #50, 2026-12-22). */
+  .ct-nav-btn::after { content: ""; position: absolute; inset: -9px -6px; }
   .ct-nav-pos { min-width: 0; font-size: 10.5px; }
 }
 /* 360px phones: the "15 / 202" count goes before the symbol would (it is on
    the arrows' title); the arrows and the swipe still step the list. */
 @media (max-width: 380px) {
   .ct-nav-pos { display: none; }
+  /* side by side with the count gone: each arrow's area grows outward */
+  #ct-prev::after { inset: -9px -1px -9px -11px; }
+  #ct-next::after { inset: -9px -8px -9px -1px; }
 }
 /* 320px phones: the header line ran 5px short and cut a three-letter ticker
    to "M…". Tighter side padding and gaps buy ~20px, so a ticker of up to

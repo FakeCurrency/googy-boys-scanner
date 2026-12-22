@@ -201,7 +201,7 @@ function page(qs, book) {
   const mod = new Function("env", `
     const { market, symbol, mode, C, LC, $, document, setLinePart, fetchJsonOnce, calls } = env;
     const liveState = { price: null, listeners: [] };
-    ${constSrc("NARROW_CHART_PX")} ${constSrc("SMA_TF_CODE")} ${constSrc("smaTfCode")} ${constSrc("esc")}
+    ${constSrc("NARROW_CHART_PX")} ${constSrc("bareMarks")} ${constSrc("SMA_TF_CODE")} ${constSrc("smaTfCode")} ${constSrc("esc")}
     ${constSrc("smaProxyWin")} ${constSrc("smaLevelName")}
     ${constSrc("VK_TF_NAME")} ${fnSrc("fmt")} ${fnSrc("buildEntryMarker")}
     ${fnSrc("bookRowFor")} ${fnSrc("heldPlanChart")}

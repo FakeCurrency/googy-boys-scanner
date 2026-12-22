@@ -192,7 +192,7 @@
     // 320px it pushed ILLIQUID past the card edge. The head line wraps
     // rather than clip a warning (phasemap.css).
     const cue = `<span class="pm-chart-cue" aria-hidden="true"><span class="pm-cue-word">CHART </span>→</span>`;
-    const head = `<article class="pm-card pm-card-link${aligned && ci.count >= 3 ? " pm-card-triple" : ""}" data-idx="${idx}" title="Open chart" tabindex="0">
+    const head = `<article class="pm-card pm-card-link${aligned && ci.count >= 3 ? " pm-card-triple" : ""}" data-idx="${idx}" data-href="${PM.esc(chartURL(rec))}" title="Open chart" tabindex="0">
       <div class="pm-card-head">
         <span class="pm-ticker">${PM.esc(rec.ticker)}</span>
         ${PM.headBadgesHTML(rec)}${PM.warnTagsHTML(rec)}
@@ -310,6 +310,7 @@
       $("#pm-more").hidden = true;
       return;
     }
+    if (state.spareStrip) renderConfBanner();   // nothing aligned: its empty line goes with this redraw
     const rows = filtered();
     const shown = rows.slice(0, state.shown);
     list.innerHTML = shown.length
@@ -361,18 +362,21 @@
   }
 
   // UI100 review (2026-10-20): the multi-lens read a card or the strip may
-  // use is the CURRENT market's only. state.confl outlives a failed market
-  // switch (it is cleared on the success path), so "+N more" or a rotate
-  // after ASX -> NASDAQ (NASDAQ's file failing) drew 39 ASX names linking
-  // to chart.html?m=nasdaq. A fetch result applies only to the market it
-  // was started for.
+  // use is the CURRENT market's only. state.confl used to outlive a failed
+  // market switch, so "+N more" or a rotate after ASX -> NASDAQ (NASDAQ's
+  // file failing) drew 39 ASX names linking to chart.html?m=nasdaq. A fetch
+  // result applies only to the market it was started for.
   const conflNow = () => (state.confl && state.conflMarket === state.market ? state.confl : null);
 
   function renderConfBanner() {
     let el = document.getElementById("conf-banner");
     const confl = conflNow();
     const rows = confl ? confl.all() : [];
-    if (!rows.length) { if (el) el.remove(); return; }
+    // Not answered yet: an unseen one-name strip keeps its line, so the cards
+    // under it do not slide down when the real one lands (2026-12-22).
+    const waiting = !confl && (state.loading || !!state.data);
+    state.spareStrip = false;
+    if (!rows.length && !waiting) { if (el) el.remove(); return; }
     if (!el) {
       el = document.createElement("section");
       el.id = "conf-banner";
@@ -380,6 +384,11 @@
       const anchor = document.querySelector("#pm-tabs");
       if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
       else return;
+    }
+    el.style.visibility = waiting ? "hidden" : "";
+    if (waiting) {
+      el.innerHTML = PM.confluenceBannerHTML([{ ticker: "–", lenses: [], count: 2 }], state.market, 1);
+      return;
     }
     // UI100 #75 (2026-10-20): one line on a phone (CONF_CAP_PHONE names);
     // "+N more" opens the whole list, on a PC too, until the market changes.
@@ -579,6 +588,7 @@
       if (btn.dataset.market === state.market) return;
       state.market = btn.dataset.market;
       try { localStorage.setItem("pm-market", state.market); } catch (_) {}
+      VivekUtil.nameMarket(state.market);
       syncMarketButtons();
       state.shown = PAGE;
       load();
@@ -742,17 +752,33 @@
     state.data = null;
     state.loading = true;
     state.sinceInfo = null;
+    state.confl = null;
+    state.confOpen = false;
     setDot("sync", "Loading the latest scan");
-    renderConfBanner();   // another market's strip goes now (conflNow), not on success
+    renderConfBanner();   // another market's names go now (conflNow), not on success
     $("#pm-sub").textContent = "Loading latest scan…";
     render();             // the skeleton, the cleared counts and chips: shimmer, not a blank page
+    // narrations ship in a sidecar file (latest.json is ~25% lighter);
+    // fetched in parallel and merged back. Old full payloads still work.
+    const scan = Promise.all([
+      PM.fetchTimeout(`data/phasemap/${market}/latest.json`, { cache: "no-cache", ...sig }),
+      PM.fetchTimeout(`data/phasemap/${market}/narrations.json`, { cache: "no-cache", ...sig }).catch(() => null),
+    ]);
+    // multi-lens confluence badges + strip: asked for beside the scan and
+    // behind it in the queue, not after it (2026-12-22), so they are usually
+    // in when the cards are drawn
+    PM.loadConfluence(market).then((c) => {
+      if (stale() || !(state.loading || state.data)) return;   // superseded, or the scan failed
+      state.confl = c;
+      state.conflMarket = market;
+      // Nothing aligned, and the cards are already up: taking the empty line
+      // away would slide them, so it goes with the next redraw he asks for.
+      if (state.data && !c.all().length) { state.spareStrip = true; return; }
+      if (state.data) render();
+      renderConfBanner();
+    });
     try {
-      // narrations ship in a sidecar file (latest.json is ~25% lighter);
-      // fetched in parallel and merged back. Old full payloads still work.
-      const [res, narrRes] = await Promise.all([
-        PM.fetchTimeout(`data/phasemap/${market}/latest.json`, { cache: "no-cache", ...sig }),
-        PM.fetchTimeout(`data/phasemap/${market}/narrations.json`, { cache: "no-cache", ...sig }).catch(() => null),
-      ]);
+      const [res, narrRes] = await scan;
       if (stale()) return;
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
@@ -787,21 +813,12 @@
         staleBadge ? "The last scan is older than expected" : "Scan is current");
       state.sinceDismissed = false;
       diffSinceLastVisit();
-      // multi-lens confluence badges + banner (async — re-render when known)
-      state.confl = null;
-      state.confOpen = false;
-      renderConfBanner();
-      PM.loadConfluence(market).then((c) => {
-        if (stale()) return;
-        state.confl = c;
-        state.conflMarket = market;
-        render();
-        renderConfBanner();
-      });
     } catch (err) {
       if (stale()) return;
       state.data = null;
       state.loading = false;
+      state.confl = null;
+      renderConfBanner();   // no scan: no strip, and no line kept for one
       setDot("warn", "The scan could not be loaded");
       // 404 = the artefact is genuinely missing; anything else is a
       // connection/CDN failure where the scan EXISTS and deserves a retry
@@ -833,6 +850,18 @@
     if (!dot) return;
     dot.className = "deck-dot " + cls;
     dot.title = title || "";
+  }
+
+  // Back from a chart (js/util.js): the list as it was left -- its filters, its
+  // search, how far "show more" had gone -- and the place on it. The chart
+  // steps this list from the filters in its own address (chartURL's flt), so
+  // no list is kept for it.
+  const KEPT = ["market", "view", "tier", "dir", "sort", "hideIlliquid", "q", "shown"];
+  const back = VivekUtil.keepPlace({ list: "#pm-list", links: () => null,
+    view: () => Object.fromEntries(KEPT.map((k) => [k, state[k]])) });
+  if (back) {
+    KEPT.forEach((k) => { if (typeof back[k] === typeof state[k]) state[k] = back[k]; });
+    $("#pm-search").value = state.q;
   }
 
   syncMarketButtons();

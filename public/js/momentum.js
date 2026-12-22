@@ -67,10 +67,17 @@
 
   /* ---- data ------------------------------------------------------------ */
 
-  function marketFromUrl() {
-    const m = new URLSearchParams(location.search).get("m");
-    return MARKETS.includes(m) ? m : "asx";
+  // The market to open on: the one the address names, else the chart's own when
+  // "← Momentum" led here, else the one that was `left` for a chart, else the
+  // last one picked (kept the way PhaseMap and Specs keep theirs), else ASX.
+  function marketFromUrl(left) {
+    const chart = VivekUtil.fromChart();
+    let saved = null;
+    try { saved = localStorage.getItem("mo-market"); } catch (_) { /* site data blocked */ }
+    return [new URLSearchParams(location.search).get("m"), chart && chart.get("m"), left, saved]
+      .find((m) => MARKETS.includes(m)) || "asx";
   }
+  const saveMarket = (m) => { try { localStorage.setItem("mo-market", m); } catch (_) { /* site data blocked */ } };
 
   async function load(market) {
     // R4 (audit 2026-12-02): a switch used to keep the previous market's rows
@@ -452,8 +459,9 @@
         // one are each worse than a blank: read another lens's payload, fetch
         // per-row history (ASX-only, one request per card), or draw something
         // that is not the price. The box is held so the card height matches the
-        // 5.0 deck and the absence is stated rather than filled. If the scanner
-        // ever publishes `spark`, this is where it goes.
+        // 5.0 deck and the absence is stated rather than filled (a phone,
+        // which has no width to spare, drops the empty box: momentum.css). If
+        // the scanner ever publishes `spark`, this is where it goes.
         `<a class="mo-spark${sparkVals ? "" : " is-empty"}" href="${href}" ` +
           `title="${sparkVals ? "Open chart" : "No price series in this payload — open the chart for one"}">` +
           `${sparkVals ? spark(sparkVals, 64, 28, dir === "bear" ? "var(--red)" : "var(--green)") : `<span class="mo-nospark">no spark</span>`}` +
@@ -510,11 +518,17 @@
   /* ---- wiring ---------------------------------------------------------- */
 
   function init() {
-    state.market = marketFromUrl();
+    // Back from a chart (js/util.js): the filter, and the place on the list.
+    const back = VivekUtil.keepPlace({ list: "#mo-list",
+      view: () => ({ market: state.market, filter: state.filter }) }) || {};
+    if (FILTERS.some(([key]) => key === back.filter)) state.filter = back.filter;
+    state.market = marketFromUrl(back.market);
+    saveMarket(state.market);
     document.getElementById("mo-market").addEventListener("click", (e) => {
       const b = e.target.closest(".market-btn");
       if (!b || b.dataset.market === state.market) return;
       state.market = b.dataset.market;
+      saveMarket(state.market);
       const u = new URL(location.href);
       u.searchParams.set("m", state.market);
       history.replaceState(null, "", u);

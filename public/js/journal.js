@@ -1058,11 +1058,12 @@
   // `renderAll()` re-enters openRows from scratch every 3 minutes and would
   // otherwise throw the choice away.
   //
-  // DELIBERATELY NOT PERSISTED. A sort is a question you are asking right now
-  // ("what is my biggest winner?"), not a setting. Sticky "$ descending" would
-  // silently bury the thing the default order exists for — the position you
-  // opened most recently, which is the one most likely to still need a
-  // decision — under a sort you chose weeks ago and no longer remember.
+  // KEPT FOR THIS TAB'S SESSION ONLY (2026-12-22). Opening a chart and coming
+  // back is still the same question ("what is my biggest winner?"), so the
+  // order holds. It is not a setting: a sticky "$ descending" would silently
+  // bury the thing the default order exists for — the position you opened most
+  // recently, which is the one most likely to still need a decision — under a
+  // sort you chose weeks ago and no longer remember.
   //
   const OPEN_SORT_KEYS = ["opened", "r", "usd", "stop", "target", "time"];
   const OPEN_SORT_LABELS = { opened: "Newest", r: "R", usd: "$", stop: "Stop", target: "Target", time: "Time" };
@@ -1079,6 +1080,10 @@
   // nearest" (ascending). Either way the first click puts the answer on top.
   const OPEN_SORT_FIRST = { opened: -1, r: -1, usd: -1, stop: 1, target: 1, time: 1 };
   let openSort = { key: "opened", dir: -1 };   // dir -1 = best/newest at the top
+  try {
+    const [k, d] = (sessionStorage.getItem("gbs:jr-sort") || "").split(":");
+    if (OPEN_SORT_KEYS.includes(k)) openSort = { key: k, dir: d === "1" ? 1 : -1 };
+  } catch (_) { /* storage blocked: the default order */ }
 
   // The two numbers a row can be sorted by — ONE resolver, so the order can
   // never disagree with the cells it is ordering. It still takes `side`: the
@@ -1153,6 +1158,7 @@
     // nearest-first for the stop, the target and the time stop.
     if (openSort.key === key) openSort = { key, dir: -openSort.dir };
     else openSort = { key, dir: OPEN_SORT_FIRST[key] || -1 };
+    try { sessionStorage.setItem("gbs:jr-sort", `${openSort.key}:${openSort.dir}`); } catch (_) { /* this page only */ }
     paintOpen("bot");
   }
 
@@ -3261,6 +3267,10 @@
   }
 
   async function init() {
+    // Back from a chart (js/util.js): the place on the list, and the closed
+    // trades unfolded if they were.
+    const back = VivekUtil.keepPlace({ list: "#bot-open, #bot-closed",
+      view: () => ({ closed: !!document.querySelector("#bot-closed .jr-closed-wrap.is-open") }) });
     // ONE paint, once everything it reads has settled, and all of it asked for
     // at once. The rules are in that list (#40): a paint without them would
     // print every $ figure off the FALLBACK constants. Until 22 Dec 2026 a
@@ -3280,6 +3290,8 @@
       document.body.classList.remove("jr-loading");
     }
     wire();
+    const more = back && back.closed ? document.querySelector("#bot-closed [data-more]") : null;
+    if (more) more.click();
   }
 
   // stalled.js (the next script on journal.html) asks THIS file for a row's

@@ -350,6 +350,10 @@
   // The "<market>:<mode>" the deck is SHOWING (its buttons), which the
   // on-screen payload must match before anything paints from it (R7).
   const viewKey = () => `${state.market}:${state.mode}`;
+  // A list row's chart. `src=deck` says the chart was opened from THIS list, so
+  // its < and > step it; a search result or a chip opens the same chart without
+  // it (js/util.js keptList).
+  const deckHref = (sym) => `chart.html?m=${state.market}&s=${encodeURIComponent(sym)}&mode=${state.mode}&src=deck`;
 
   // Sort direction. Each sort has a natural default (numeric -> descending,
   // alphabetical -> ascending). The #sort-cycle label moves to the next sort
@@ -463,6 +467,32 @@
       savePrefs();
     }
   } catch (_) {}
+  // Back from a chart (js/util.js keepPlace): the list as it was left -- its
+  // market, tab, sort and filters (most are saved nowhere else, and another
+  // browser tab may have saved its own since) -- and the scroll with it.
+  // Ignition's own rows are the panel's; every other link steps the deck's list.
+  {
+    const panel = () => document.getElementById("ignition-panel");
+    const back = VivekUtil.keepPlace({
+      list: "#results, #ignition-panel",
+      links: (el) => (el.closest("#ignition-panel") ? undefined : (state._rows || []).map((r) => deckHref(r.symbol))),
+      view: () => ({ ...captureView(), tab: state.tab, picked: !!state.tabExplicit, all: !!state._showAll,
+        ign: panel() && !panel().hidden ? panel().offsetHeight : 0 }),
+    });
+    if (back && isTab(back.tab)) {
+      consumeViewApply(back);
+      if (isMarket(back.market)) state.market = back.market;
+      state.tabExplicit = back.picked === true;
+      state.dimFunds = back.funds !== false;
+      state._showAll = back.all === true;
+    }
+    // "← Ignition" comes back to the open panel, this once: a reload or a
+    // later visit finds it shut, as every first visit does.
+    const from = VivekUtil.fromChart();
+    const ign = !!from && from.get("src") === "ignition";
+    if (ign && isMarket(from.get("m"))) state.market = from.get("m");
+    if (window.Ignition && (ign || (back && back.ign > 0))) window.Ignition.toggle(state.market, back && back.ign);
+  }
   // Sync UI controls to restored preferences
   (function syncPrefsUI() {
     document.querySelectorAll(".market-btn").forEach((b) => {
@@ -597,7 +627,7 @@
       document.body.appendChild(scrim);
       scrim.addEventListener("click", (e) => { if (e.target === scrim) closeQuickActions(); });
     }
-    const chartHref = `chart.html?m=${state.market}&s=${encodeURIComponent(sym)}&mode=vivek`;
+    const chartHref = deckHref(sym);
     scrim.innerHTML =
       `<div class="qa-sheet" role="dialog" aria-modal="true" aria-label="Actions for ${esc(sym)}">` +
         `<div class="more-sheet-grip" aria-hidden="true"></div>` +
@@ -1428,9 +1458,10 @@
     location.href = `index.html?${q.toString()}`;
   }
   // one-shot consumer — runs at boot, after prefs load
-  function consumeViewApply() {
-    let v = null;
-    try {
+  // (`back`: the view the reader left for a chart, put back the same way)
+  function consumeViewApply(back) {
+    let v = back || null;
+    if (!v) try {
       v = JSON.parse(localStorage.getItem("gbs:view-apply") || "null");
       localStorage.removeItem("gbs:view-apply");
     } catch (_) {}
@@ -1610,7 +1641,8 @@
   function rowHtml(r, i) {
     // Stagger index drives the entrance animation delay (capped so long lists
     // don't trail off into a slow cascade).
-    const enter = _rowsPainted ? "" : " row-in";
+    // None when he is being put back on a row: he has seen this list.
+    const enter = _rowsPainted || VivekUtil.heldRow() ? "" : " row-in";
     const stagger = Math.min(i || 0, 12);
     // Row chips: the critical warnings below plus vkBadges, capped by
     // rowChips(). UI100 #40: a dimmed fund/REIT row shows none — the dim says it.
@@ -1652,7 +1684,7 @@
       `<span class="rdir ${isShort ? "short" : "long"}" title="${isShort ? "SHORT" : "LONG"} setup" aria-label="${isShort ? "SHORT" : "LONG"}">${isShort ? "▼" : "▲"}</span>`;
     const dimmed = state.dimFunds !== false && isFundReit(r);
 
-    const chartHref = `chart.html?m=${state.market}&s=${encodeURIComponent(r.symbol)}&mode=${state.mode}`;
+    const chartHref = deckHref(r.symbol);
     // v2 #47: FUND/REIT rows dim (default on) — not ordinary company shares, and
     // they crowd the A+ list. Toggled by the deck's ⊘ products chip; hover/open restores.
     const dimCls = dimmed ? " row-dim" : "";
@@ -1991,7 +2023,7 @@
     const tfTxt = r.level_tf === "weekly" ? "Weekly 200 SMA" : r.level_tf === "3d" ? "3-Day 200 SMA" : "H4 200 SMA";
     const pctFrom = (v) => (r.entry ? ((v - r.entry) / r.entry) * 100 : 0);
     const sgn = (v) => signedPct(v, 1, "−");
-    const chartHref = `chart.html?m=${state.market}&s=${encodeURIComponent(r.symbol)}&mode=vivek`;
+    const chartHref = deckHref(r.symbol);
 
     // How long ago was this scan? (helps judge whether the price is actionable)
     const scanAge = () => {
@@ -2560,11 +2592,28 @@
   // popover. Hides silently where the endpoint doesn't exist (local dev, CI
   // harnesses) and never runs in ?lite measurement mode.
   let _sysPopover = null;
+  // The pill, unseen until there is an answer. Made before the first rows are
+  // drawn: on a phone it takes a second line, and coming late it pushed the
+  // whole list down 25px.
+  function sysPill() {
+    const sub = document.querySelector(".deck-sub");
+    let pill = document.getElementById("sys-pill");
+    if (pill || !sub) return pill;
+    pill = document.createElement("button");
+    pill.id = "sys-pill"; pill.type = "button";
+    pill.className = "sys-pill";
+    pill.textContent = "● Systems go";
+    pill.style.visibility = "hidden";
+    pill.setAttribute("aria-haspopup", "true");
+    pill.setAttribute("aria-expanded", "false");
+    sub.appendChild(pill);
+    pill.addEventListener("click", (e) => { e.stopPropagation(); toggleSysPopover(pill); });
+    return pill;
+  }
   async function renderSystemStatus() {
     if (MEASURE) return;
-    const sub = document.querySelector(".deck-sub");
-    if (!sub) return;
-    let pill = document.getElementById("sys-pill");
+    const pill = sysPill();
+    if (!pill) return;
     let health = null;
     try {
       // H1: the health answer's own default line (max_h 4 =
@@ -2573,16 +2622,9 @@
       const r = await fetchT("/api/health", { cache: "no-store" });
       if (r.ok || r.status === 503) health = await r.json();
     } catch (_) {}
-    if (!health || typeof health.ok !== "boolean") { if (pill) pill.hidden = true; return; }
-    if (!pill) {
-      pill = document.createElement("button");
-      pill.id = "sys-pill"; pill.type = "button";
-      pill.setAttribute("aria-haspopup", "true");
-      pill.setAttribute("aria-expanded", "false");
-      sub.appendChild(pill);
-      pill.addEventListener("click", (e) => { e.stopPropagation(); toggleSysPopover(pill); });
-    }
+    if (!health || typeof health.ok !== "boolean") { pill.hidden = true; return; }
     pill.hidden = false;
+    pill.style.visibility = "";
     pill._health = health;
     const ok = health.ok === true;
     pill.className = "sys-pill " + (ok ? "ok" : "warn");
@@ -2937,6 +2979,17 @@
   }
 
   let _rowsToken = 0;   // invalidates in-flight rAF batches when a newer render starts
+  // How many rows the first, synchronous batch draws: 40, or enough to reach
+  // past the row the reader is being put back on (js/util.js heldRow) and, on
+  // a repaint, past the screen he is on. Fewer would shorten the page for a
+  // frame, and the browser then throws him up the list.
+  const ROW_MIN_PX = 40;   // shorter than any row, so the count errs long
+  const firstBatch = (list) => {
+    const held = VivekUtil.heldRow();
+    const at = held ? list.findIndex((r) => deckHref(r.symbol) === held) : -1;
+    const seen = _rowsToken > 1 ? Math.ceil((window.scrollY + window.innerHeight) / ROW_MIN_PX) : 0;
+    return Math.max(40, at + 20, seen);
+  };
   function renderRows() {
     // R7: no payload for the market on the buttons yet (a cold switch in
     // flight, or its load failed) — leave #results to load(): its skeleton or
@@ -2953,7 +3006,7 @@
     const noteHtml = note
       ? `<div class="tab-note" title="${esc(`Your saved tab is still ${TAB_NAME[state.tab]}: it opens again when it has a row. Tap a tab to choose one yourself.`)}">${esc(note)}</div>`
       : "";
-    const list = buildList(tv.shown);
+    const list = state._rows = buildList(tv.shown);   // _rows: what a chart opened from here steps
     _rowsToken++;
     if (!list.length) {
       // Are active toggle-filters the reason it's empty? Point that out so an
@@ -3031,7 +3084,7 @@
     // the list is instantly usable; the tail streams in rAF batches so a
     // 400-row NASDAQ list can't block the first paint. Delegated row handlers
     // keep working on appended rows; the token kills a superseded stream.
-    const FIRST = 40, BATCH = 60;
+    const FIRST = firstBatch(renderList), BATCH = 60;
     const capNotice = () => heldBack > 0
       ? `<div class="row-cap"><span>Showing the top ${WINDOW_CAP} of ${list.length} — refine filters to narrow, or</span> <button class="row-cap-all" type="button">show all ${list.length}</button></div>`
       : "";
@@ -3865,6 +3918,7 @@
       state.tabExplicit = false;
       paintTabs(state.tab);
       savePrefs();
+      VivekUtil.nameMarket(state.market);
       load().then(() => { if (!MEASURE) whenIdle(warmDetail); });
     }));
 
@@ -4525,6 +4579,7 @@
     refreshScanAgeChips();   // #53: keep open panels' "scanned Xm ago" honest
   }, 30000);
   // UX #2: refresh the system-status pill every 5 min while the tab is open.
+  if (!MEASURE) sysPill();
   if (!MEASURE) setInterval(() => { if (!document.hidden) renderSystemStatus(); }, 300000);
   // #61: idle-time prefetch of the other markets (requestIdleCallback with a
   // timer fallback) — was a fixed 300ms that could contend with first paint.
@@ -4551,20 +4606,6 @@
     // own declaration is a temporal-dead-zone ReferenceError at boot — which
     // `node --check` passes cleanly, because it is not a syntax error.
     if (!MEASURE) whenIdle(loadEntryQuality);
-    // UX #10: coming BACK from a chart lands you where you left the list, not
-    // at the top. Position saved per market+tab on leave; restored only when
-    // the referrer is the chart page (bfcache does it natively when it can —
-    // this covers the loads it can't).
-    try {
-      const skey = () => `gbs:scroll:${state.market}:${state.tab}`;
-      window.addEventListener("pagehide", () => {
-        try { sessionStorage.setItem(skey(), String(Math.round(window.scrollY))); } catch (_) {}
-      });
-      if (/chart\.html/.test(document.referrer || "")) {
-        const y = parseInt(sessionStorage.getItem(skey()) || "0", 10);
-        if (y > 0) requestAnimationFrame(() => window.scrollTo(0, y));
-      }
-    } catch (_) {}
     // #69: first-paint→interactive timing beacon (console only) — before/after
     // evidence for the perf program, zero UI cost.
     try {

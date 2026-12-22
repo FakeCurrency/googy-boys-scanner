@@ -352,6 +352,10 @@
   // their "% vs live" / "· nR" suffix and Momentum labels drop their words.
   // Read off the canvas, not the viewport, so a narrow desktop window counts.
   const NARROW_CHART_PX = 560;
+  // ...and a marker drops its word: the newest ones sit on the last candles,
+  // where the right edge cut it ("rete", "DISPLAC"). The arrow or dot stays.
+  const bareMarks = (el, marks) => (el.clientWidth > 0 && el.clientWidth < NARROW_CHART_PX
+    ? marks.map((m) => Object.assign({}, m, { text: "" })) : marks);
   function placeMomTfBar(bar, beforePane, home, phone) {
     if (!bar || !home || !home.parent) return;
     if (phone) {
@@ -3856,11 +3860,12 @@
         // also had a PhaseMap record. Behaviour-preserving elsewhere -- every
         // other path sets `markers` only alongside `levels`, which this block
         // already excludes.
-        const mk = ((tfs[key] || {}).markers || []).slice();
-        if (sweepT) mk.push({ time: sweepT, position: bull ? "belowBar" : "aboveBar",
+        const ev = [];
+        if (sweepT) ev.push({ time: sweepT, position: bull ? "belowBar" : "aboveBar",
           color: C("warnInk"), shape: bull ? "arrowUp" : "arrowDown", text: "SWEEP" });
-        if (dispT) mk.push({ time: dispT, position: bull ? "belowBar" : "aboveBar",
+        if (dispT) ev.push({ time: dispT, position: bull ? "belowBar" : "aboveBar",
           color: C("bullInk"), shape: bull ? "arrowUp" : "arrowDown", text: "DISPLACE" });
+        const mk = ((tfs[key] || {}).markers || []).concat(bareMarks(el, ev));
         mk.sort((a, b) => a.time - b.time);
         candle.setMarkers(mk);
       }
@@ -4202,7 +4207,7 @@
         const ms = ((tfs[key] || {}).markers || []).slice();
         const em = buildEntryMarker(entryEpoch, ivSec, posDir);
         if (em) { ms.push(em); ms.sort((a, b) => a.time - b.time); }
-        candle.setMarkers(ms);
+        candle.setMarkers(bareMarks(el, ms));
         // FLASH the bars where the system spoke (blue tint = VIVEK events)
         vkFlashes = ms.map((m) => ({ time: m.time, color: C("accentFill") }));
         setFlashes([...vkFlashes, ...pmFlashes]);
@@ -5254,7 +5259,7 @@
         });
         if (momSeries) momSeries.setData((tf.histogram || []).filter((p) => p.time <= tCut));
         if (typeof candle.setMarkers === "function")
-          candle.setMarkers((tf.markers || []).filter((m) => m.time <= tCut));
+          candle.setMarkers(bareMarks(el, (tf.markers || []).filter((m) => m.time <= tCut)));
         setFlashes([...vkFlashes, ...pmFlashes].filter((f) => f.time <= tCut));
         shadeSeries.setData(shadeRows(c.slice(0, idx), curTF, intradayTz));
         rsTrim(tCut);
@@ -5870,13 +5875,21 @@
     return { file: `data/${market}${mode === "spec" ? "_spec" : "_vivek"}.json`, sOf: (r) => r.symbol };
   }
 
-  // ── prev / next through the scanner result list ──────────────────────────────
-  // Lets you step down the same scan (e.g. all ASX VIVEK setups) without bouncing
-  // back to the dashboard. Reads the scan-results JSON that backs this chart,
-  // finds the current symbol's position, and wires the header arrows + ←/→ keys.
+  // ── prev / next through the list this chart was opened from ─────────────────
+  // The list that was ON THE SCREEN (js/util.js keptList): its rows, its order,
+  // its filters, and each row's own link, so a step from the journal stays on
+  // held names and the back arrow still says Journal. With no such list (a
+  // typed address, a shared link, a search result) it steps the scan file that
+  // backs this chart, as it always did.
   async function wireScanNav() {
-    const nav = $("#ct-nav"), prevB = $("#ct-prev"), nextB = $("#ct-next"), posEl = $("#ct-nav-pos");
-    if (!nav || !symbol) return;
+    if (!$("#ct-nav") || !symbol) return;
+    const kept = VivekUtil.keptList();
+    if (kept) {
+      const n = kept.links.length;
+      seenHere(kept.links[kept.at], kept.links.slice(0, kept.at));
+      if (n > 1) wireSteps(kept.at, n, (i) => VivekUtil.stepList(kept, i), `${kept.at + 1} of ${n} on the list you came from`);
+      return;
+    }
 
     // src=phasemap|specs (2026-07-03): step through the lens the user came
     // from — previously the arrows only knew the VIVEK list, so browsing
@@ -5888,7 +5901,8 @@
       ? `chart.html?m=scalp&s=${encodeURIComponent(s)}`
       // A Momentum chart steps the Momentum list and stays a Momentum chart.
       : isMomentum ? `chart.html?m=${market}&s=${encodeURIComponent(s)}&src=momentum`
-      : `chart.html?m=${market}&s=${encodeURIComponent(s)}&mode=${mode}`;
+      // ...and any other chart keeps the page it goes back to.
+      : `chart.html?m=${market}&s=${encodeURIComponent(s)}&mode=${mode}` + (SRC_BACK_MAP[srcParam] ? `&src=${srcParam}` : "");
 
     // flt=… carries the source page's filters + sort, so the arrows step
     // through exactly the list the user was looking at (2026-07-03).
@@ -5965,39 +5979,52 @@
           : symbol.toUpperCase();
         const idx  = list.findIndex((s) => String(s).toUpperCase() === cur.toUpperCase());
         if (idx < 0 || list.length < 2) return;   // not in this list → leave nav hidden
-
-        nav.hidden = false;
-        posEl.textContent = `${idx + 1} / ${list.length}`;
-        nav.title = `Setup ${idx + 1} of ${list.length}`;   // the count, where a 360px phone hides it
-        const go = (i) => { if (i >= 0 && i < list.length) location.href = hrefFor(list[i]); };
-        prevB.disabled = idx === 0;
-        nextB.disabled = idx === list.length - 1;
-        prevB.onclick = () => go(idx - 1);
-        nextB.onclick = () => go(idx + 1);
-        document.addEventListener("keydown", (e) => {
-          if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-          if (e.key === "ArrowLeft"  && idx > 0)               go(idx - 1);
-          if (e.key === "ArrowRight" && idx < list.length - 1) go(idx + 1);
-        });
-        // #75: swipe left/right to step the list — but NOT on the chart canvas
-        // (it owns horizontal drag for panning) or the drawing layer. Swiping
-        // the header / toolbar / footer frame changes setup; a clear, mostly-
-        // horizontal flick only.
-        let tsX = 0, tsY = 0, onCanvas = false;
-        document.addEventListener("touchstart", (e) => {
-          const t = e.changedTouches[0]; tsX = t.clientX; tsY = t.clientY;
-          onCanvas = !!(e.target.closest && e.target.closest("#chart, .draw-layer, .draw-tools"));
-        }, { passive: true });
-        document.addEventListener("touchend", (e) => {
-          if (onCanvas) return;
-          const t = e.changedTouches[0];
-          const dx = t.clientX - tsX, dy = t.clientY - tsY;
-          if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
-          if (dx > 0 && idx > 0) go(idx - 1);              // swipe right → previous
-          else if (dx < 0 && idx < list.length - 1) go(idx + 1);  // swipe left → next
-        }, { passive: true });
+        if (navSrc === "phasemap") seenHere(hrefFor(list[idx]));
+        wireSteps(idx, list.length, (i) => hrefFor(list[i]), `Setup ${idx + 1} of ${list.length}`);
       })
       .catch(() => {});
+  }
+
+  // The way back opens on the chart last looked at (js/util.js chartSeen), also
+  // when the browser's back button brings one back from memory.
+  function seenHere(href, above) {
+    const tell = () => VivekUtil.chartSeen(href, above);
+    tell();
+    window.addEventListener("pageshow", (e) => { if (e.persisted) tell(); });
+  }
+
+  // Row `idx` of `n`: the count, the two arrows, the ←/→ keys and the swipe.
+  function wireSteps(idx, n, hrefAt, title) {
+    const nav = $("#ct-nav"), prevB = $("#ct-prev"), nextB = $("#ct-next"), posEl = $("#ct-nav-pos");
+    nav.hidden = false;
+    posEl.textContent = `${idx + 1} / ${n}`;
+    nav.title = title;                       // the count, where a 360px phone hides it
+    const go = (i) => { if (i >= 0 && i < n) location.href = hrefAt(i); };
+    prevB.disabled = idx === 0;
+    nextB.disabled = idx === n - 1;
+    prevB.onclick = () => go(idx - 1);
+    nextB.onclick = () => go(idx + 1);
+    document.addEventListener("keydown", (e) => {
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      if (e.key === "ArrowLeft")  go(idx - 1);
+      if (e.key === "ArrowRight") go(idx + 1);
+    });
+    // #75: swipe left/right to step the list — but NOT on the chart canvas
+    // (it owns horizontal drag for panning) or the drawing layer. Swiping
+    // the header / toolbar / footer frame changes setup; a clear, mostly-
+    // horizontal flick only.
+    let tsX = 0, tsY = 0, onCanvas = false;
+    document.addEventListener("touchstart", (e) => {
+      const t = e.changedTouches[0]; tsX = t.clientX; tsY = t.clientY;
+      onCanvas = !!(e.target.closest && e.target.closest("#chart, .draw-layer, .draw-tools"));
+    }, { passive: true });
+    document.addEventListener("touchend", (e) => {
+      if (onCanvas) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - tsX, dy = t.clientY - tsY;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
+      go(dx > 0 ? idx - 1 : idx + 1);        // swipe right → previous, left → next
+    }, { passive: true });
   }
 
   // The base instrument symbol (scalp charts are keyed "<SYM>_<dir>", but the

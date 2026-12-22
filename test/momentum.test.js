@@ -1054,6 +1054,16 @@ ok(/src=momentum/.test(MOM), "the row asks for the momentum chart");
     const rule = /\.mo-spark\s*\{([^}]*)\}/.exec(css);
     ok(rule, "momentum.css sizes the slot");
     ok(/width:\s*64px/.test(rule[1]), "at the deck's 64px spark width");
+    // A phone has no room for a slot nothing is drawn in (2026-12-22): it left
+    // the price floating mid-card, lined up with neither the name nor the chips.
+    const flat = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const phone = [...flat.matchAll(/@media \(max-width: 560px\) \{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)].map((m) => m[1]).join("\n");
+    const last = (sel, prop) => [...phone.matchAll(new RegExp(`\\.${sel}\\s*\\{[^}]*?(?:^|[;{\\s])${prop}:\\s*([^;}]+)`, "g"))].map((m) => m[1].trim()).pop();
+    eq(last("mo-spark\\.is-empty", "display"), "none", "a phone hides the empty slot");
+    eq(last("mo-right", "grid-column"), "3 / -1", "the price starts in the column the name and chips start in");
+    eq(last("mo-pricewrap", "text-align"), "left", "and at its left edge");
+    ok(!/\.mo-spark\.is-empty\s*\{[^}]*display/.test(flat.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, "")),
+       "a PC keeps the slot, so its column of prices does not move");
   }
 
   // 5e — NO OTHER LENS'S PAYLOAD. Reading <market>_vivek.json here would make a

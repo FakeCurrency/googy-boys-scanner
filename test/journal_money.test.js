@@ -519,14 +519,39 @@ test("the header cell is reachable by a screen reader as a sort control", () => 
   assert.ok(/aria-sort=/.test(CODE), "the sortable headers no longer announce their state");
 });
 
-test("the sort is NOT persisted", () => {
-  // Deliberate. A sort is a question you are asking right now, not a setting;
+// A page load of the shipped sort block over this tab's storage: the order it
+// opens with, and the control that changes it.
+function loadSort(sessionStorage) {
+  return new Function("sessionStorage", "paintOpen",
+    slice("const OPEN_SORT_KEYS =", ";\n") + slice("const OPEN_SORT_FIRST =", ";\n")
+    + slice("let openSort = {", "the default order */ }") + "\n"
+    + slice("function setOpenSort(key) {", "\n  }")
+    + "\nreturn { tap: setOpenSort, now: () => openSort.key + ':' + openSort.dir };")(sessionStorage, () => {});
+}
+
+test("the sort lasts the tab's session: a chart and back keeps it, a new visit does not", () => {
+  // Opening a chart and coming back is the same question, so the order holds
+  // (2026-12-22: the journal came back on Newest). It is still not a setting:
   // sticky "$ descending" would bury the newest position — the one most likely
   // to still need a decision — under a choice made weeks ago and forgotten.
-  assert.ok(!/openSort[\s\S]{0,200}localStorage/.test(CODE),
-    "the open sort is being persisted — see the note on openSort for why it is not");
-  assert.ok(!/(jr_open_sort|open_sort|osort)["']\s*[,)]/.test(CODE.replace(/data-osort/g, "")),
-    "a storage key for the open sort has appeared");
+  const store = new Map();
+  const tab = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+  loadSort(tab).tap("r");
+  assert.equal(loadSort(tab).now(), "r:-1", "back from a chart, the journal lost its sort");
+  loadSort(tab).tap("r");
+  assert.equal(loadSort(tab).now(), "r:1", "and its direction");
+  loadSort(tab).tap("stop");
+  assert.equal(loadSort(tab).now(), "stop:1");
+  store.set("gbs:jr-sort", "pnl:-1");
+  assert.equal(loadSort(tab).now(), "opened:-1", "an order this page does not know is the default one");
+  store.clear();
+  assert.equal(loadSort(tab).now(), "opened:-1", "a new tab opens newest first");
+  const denied = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
+  const s = loadSort(denied);
+  s.tap("usd");
+  assert.equal(s.now(), "usd:-1", "with storage refused the control still sorts this page");
+  assert.ok(!/openSort[\s\S]{0,200}localStorage|localStorage[^\n]*sort/i.test(CODE),
+    "the open sort is kept past the session — see the note on openSort for why it is not");
 });
 
 test("the sort control survives a re-render", () => {
@@ -2474,7 +2499,7 @@ function initCtx({ fault = false, rules = Promise.resolve() } = {}) {
   const classes = new Set(["jr-loading"]);
   const log = { paints: [], wired: 0, asked: [] };
   const ictx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF,
-    setTimeout, Promise,
+    setTimeout, Promise, VivekUtil: { keepPlace: () => null },   // a first visit: nothing to put back
     document: { body: { classList: { remove: (c) => classes.delete(c), contains: (c) => classes.has(c) } } },
     loadBotRules: () => { log.asked.push("rules"); return rules.then(() => { log.ruled = true; }); },
     loadScanMeta: async () => { log.asked.push("prices"); }, loadFx: async () => { log.asked.push("fx"); },

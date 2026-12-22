@@ -58,7 +58,9 @@
         ? `<span class="chip warn" title="Yahoo had no newer price for this one: its price and levels are from ${PM.esc(PM.fmtDay(r.last_bar))}">AS OF ${PM.esc(PM.fmtDay(r.last_bar).toUpperCase())}</span>` : "",
     ].filter(Boolean);
     const detailChips = (r.chips || []).map((c) => `<span class="chip">${PM.esc(c)}</span>`).join("");
-    return `<div class="row-wrap sp-row" data-idx="${idx}" style="--grade-color:${gc};--row-i:${Math.min(idx, 12)}">
+    // no entrance slide when he is being put back on a row: he has seen this list
+    const still = VivekUtil.heldRow() ? ";animation:none" : "";
+    return `<div class="row-wrap sp-row" data-idx="${idx}" style="--grade-color:${gc};--row-i:${Math.min(idx, 12)}${still}">
       <div class="row">
         <div class="row-grade">${PM.esc(r.grade)}</div>
         <div class="row-main">
@@ -403,6 +405,17 @@
     render();
   }));
   $("#sp-search").addEventListener("input", (e) => { state.q = e.target.value; render(); });
+
+  // Back from a chart (js/util.js): the filters, and the place on the list.
+  const KEPT = ["grade", "sort", "q", "confOnly"];
+  const back = VivekUtil.keepPlace({ list: "#sp-list",
+    view: () => Object.fromEntries(KEPT.map((k) => [k, state[k]])) });
+  if (back) {
+    KEPT.forEach((k) => { if (typeof back[k] === typeof state[k]) state[k] = back[k]; });
+    $$("#sp-grade-filter .seg-btn").forEach((c) => c.classList.toggle("is-active", c.dataset.grade === state.grade));
+    $$("#sp-sort-filter .seg-btn").forEach((c) => c.classList.toggle("is-active", c.dataset.sort === state.sort));
+    $("#sp-search").value = state.q;
+  }
 
   syncMarketButtons();
   load();
