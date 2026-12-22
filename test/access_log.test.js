@@ -54,6 +54,9 @@ const GUARD_HELPERS = STRIP_EXPORTS(SRC("_secrets.js")) + "\n" + STRIP_EXPORTS(S
 function loadModule(file, { strip = [], sandboxExtra = {} } = {}) {
   let source = SRC(file);
   source = source.replace(LOCAL_IMPORTS, "");
+  // The one-line GET of scan.js / close.js is a constant page and nothing here
+  // calls it: test/login_link.test.js runs both files whole, as real modules.
+  source = source.replace(/^export const onRequestGet = \(\) => loginPage\(.*\);$/m, "");
   source = GUARD_HELPERS + "\n" + HELPER + "\n" + DISPATCH_HELPER + "\n" + source;
   for (const [re, sub] of strip) source = source.replace(re, sub);
   const sandbox = {

@@ -3928,12 +3928,18 @@
       try {
         const res = await fetchT("/api/scan", {
           method: "POST", signal: ctrl.signal,
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...VivekUtil.loginHeader },
           body: JSON.stringify({ market: mkt }),
+          redirect: "manual",   // this and the header: so a login's answer is not a dead line (util.js)
         });
-        const data = await res.json().catch(() => ({}));
+        const data = (await res.json().catch(() => null)) || {};
         const kind = res.ok ? "ok" : (res.status === 503 || data.configured === false) ? "info" : "warn";
-        flashScan(data.message || (res.ok ? "Scan started — results will update in ~10–20 min." : "Couldn't start a scan — reloaded latest data."), kind);
+        if (!res.ok && VivekUtil.loginAnswered("/api/scan", res, data)) {
+          flashScan("SCAN needs you to log in first, so no scan was started. Log in, come back here and tap SCAN again.",
+            "warn", VivekUtil.loginLink("/api/scan"));
+        } else {
+          flashScan(data.message || (res.ok ? "Scan started — results will update in ~10–20 min." : "Couldn't start a scan — reloaded latest data."), kind);
+        }
         scanTriggered = res.ok;
       } catch (err) {
         flashScan(err && err.name === "AbortError"
@@ -3954,7 +3960,9 @@
       if (scanTriggered) pollForFreshScan(oldGenAt, market, mode);
     });
 
-    function flashScan(msg, kind) {
+    // `link` (the login's, and nothing else's) makes this the one toast that
+    // takes a tap: it stays up long enough to read and hit (.has-login).
+    function flashScan(msg, kind, link) {
       let el = document.getElementById("scan-toast");
       if (!el) {
         el = document.createElement("div");
@@ -3963,11 +3971,13 @@
         document.body.appendChild(el);
       }
       el.textContent = msg;
+      if (link) el.insertAdjacentHTML("beforeend", link);
+      el.classList.toggle("has-login", !!link);
       el.classList.toggle("warn", kind === "warn");
       el.classList.toggle("info", kind === "info");
       el.classList.add("show");
       clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.remove("show"), 6000);
+      el._t = setTimeout(() => el.classList.remove("show"), link ? 30000 : 6000);
     }
 
     // (Audit D1, 2026-12-02: the .scan-btn mode switch handler went — no

@@ -347,6 +347,27 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 .scan-toast.warn { border-color: rgba(255,178,36,0.5); border-left-color: var(--orange); }
 .scan-toast.info { border-color: rgba(77,163,255,0.5); border-left-color: var(--blue); }
 
+/* "Log in" (2026-12-22): drawn only when the login in front of SCAN or the
+   emergency close answered instead of the endpoint (js/util.js loginLink).
+   On the toast it is the one thing there to tap: the toast then takes taps,
+   sits above the phone's tab bar and in front of the "new version" bar
+   (z-index 9999, js/telemetry.js: the same place, and it stays until tapped),
+   and the link leaves with it. */
+.login-link {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; min-width: 88px; padding: 0 18px; border-radius: 10px;
+  border: 1px solid var(--blue); color: var(--blue-ink); background: var(--panel-2);
+  font: 700 14px/1 var(--sans); text-decoration: none;
+}
+.login-link:hover { border-color: var(--blue-ink); }
+.scan-toast .login-link { display: flex; margin-top: 10px; }
+.scan-toast.has-login { z-index: 10000; width: max-content; }   /* or left: 50% squeezes it to half a phone */
+.scan-toast.has-login.show { pointer-events: auto; }
+.scan-toast.has-login:not(.show) .login-link { visibility: hidden; }
+@media (max-width: 680px) {
+  body.has-site-tabs .scan-toast.has-login { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
+
 /* UI100 #10/#11 (2026-10-20): the shared page width; the bottom padding was
    64px of blank before a footer that adds its own 16px. */
 .wrap { max-width: var(--page-max); margin-inline: auto; padding: 18px 20px 24px; }

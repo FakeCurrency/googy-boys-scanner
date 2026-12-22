@@ -25,11 +25,15 @@
  * same-origin (see _same_origin.js), body {"market": "asx|nasdaq|crypto|all"}.
  * A missing, unparseable or unknown market is a 400. It used to fall back to a
  * FULL scan, so the cheapest junk POST bought the most expensive run.
+ *
+ * GET (2026-12-22): one constant page saying what this address is, with the way
+ * back (_login_page.js). It takes no argument and starts nothing.
  */
 import { withAccessLog } from "./_access_log.js";
 import { dispatchWorkflow } from "./_dispatch.js";
 import { crossSiteRefusal } from "./_same_origin.js";
 import { cleanSecret } from "./_secrets.js";
+import { loginPage } from "./_login_page.js";
 import { SCAN_MARKETS, SCAN_DAILY_CAP, SCAN_COOLDOWN_SEC,
          cooldownKeys, cooldownWriteKeys, dayKey, readDayCounts, ghRepo, ghRef } from "./_limits.js";
 // SCAN_DAILY_CAP: manual scans per UTC day, all markets together (_limits.js, H2).
@@ -39,6 +43,8 @@ const json = (status, body) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
+
+export const onRequestGet = () => loginPage("/api/scan");
 
 export const onRequestPost = withAccessLog("/api/scan", async ({ env, request }) => {
   const token = cleanSecret(env.GH_DISPATCH_TOKEN);

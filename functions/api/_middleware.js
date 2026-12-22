@@ -13,8 +13,9 @@
  *
  * Deliberately NOT here: a Content-Security-Policy. The answers are JSON and a
  * script-src policy on them buys nothing while risking the site's own pages
- * (owner brief: nothing that could break the site). A header a Function already
- * set is left exactly as it is.
+ * (owner brief: nothing that could break the site). The one HTML answer, a GET
+ * of /api/scan or /api/close, sets its own (_login_page.js). A header a
+ * Function already set is left exactly as it is.
  *
  * The response is re-wrapped before its headers are touched: a Response that
  * came back from caches.default or fetch() has IMMUTABLE headers, and setting

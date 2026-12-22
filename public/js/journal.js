@@ -2956,6 +2956,10 @@
   // false | "sending" (the POST is out) | "landing" (accepted; waiting for the
   // published book to drop the rows). Truthy = the button stays locked.
   let closeAllBusy = false;
+  // True from an answer that was the login page (VivekUtil.loginAnswered) until
+  // the next try: the way in then stands under the button, through every
+  // repaint. An alert cannot hold a link.
+  let closeAllLogin = false;
   // AUDIT R13 (2026-12-02): the lock used to lift on the 202, while the book
   // still listed every row, so a second Close-all a minute later dispatched a
   // second run that failed red ("no open position matches"). The lock now
@@ -2999,7 +3003,9 @@
     const who = side === "bot" ? "Claude's" : "your";
     return `<button type="button" class="jr-close-all" data-closeall="${side}"` +
       ` title="Close all ${list.length} of ${who} open positions. The exact count is confirmed first; nothing is sent until then.">` +
-      `Close all ${list.length}</button>`;
+      `Close all ${list.length}</button>` +
+      (closeAllLogin ? `<span class="jr-login-note">Nothing was closed: this button needs you to log in first. ` +
+        `Log in, come back here and press it again.${VivekUtil.loginLink("/api/close")}</span>` : "");
   }
 
   function closeAllBot() {
@@ -3031,6 +3037,7 @@
                  `This writes the bot book, which is the real track record, and cannot be undone from this page.${skipNote}`)) return;
     if (closeAllBusy) return;
     closeAllBusy = "sending";
+    closeAllLogin = false;
     paintOpen("bot");
     const sent = new Set(entries.map((e) =>
       String(e.market || "").toLowerCase() + ":" + String(e.symbol || "").toUpperCase()));
@@ -3042,12 +3049,20 @@
     // do) must be able to await it.
     return fetch("/api/close", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...VivekUtil.loginHeader },
       body: JSON.stringify({ journal_type: "bot", closes: entries }),
       signal: timeoutSignal(),
+      redirect: "manual",   // this and the header: so a login's answer is not a dead line (util.js)
     })
-      .then((r) => r.json().catch(() => ({})).then((b) => ({ ok: r.ok, b })))
-      .then(({ ok, b }) => {
+      .then((r) => r.json().catch(() => ({})).then((b) => ({ ok: r.ok, b, login: !r.ok && VivekUtil.loginAnswered("/api/close", r, b) })))
+      .then(({ ok, b, login }) => {
+        // The login answered, not the endpoint: nothing was sent on, and
+        // nothing is sent again by itself. The unlock below paints the note.
+        if (login) {
+          closeAllLogin = true;
+          alert("The close was NOT queued.\n\nThis button needs you to log in first. The Log in link is now under the button.");
+          return;
+        }
         if (ok) landing = true;
         alert(ok
           ? `${entries.length} closes queued as one run. The book updates when that run lands — the button stays locked until it does (up to ~16 minutes behind a scan).`

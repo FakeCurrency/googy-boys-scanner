@@ -182,7 +182,10 @@ Four cooperating layers keep paint instant without ever serving stale trades:
   the first script that uses it) holds the one null-last comparator
   (`cmpNullLast`) and the one timed fetch: `fetch(url, VivekUtil.timedInit(opts,
   ms))` composes the caller's AbortSignal with the deadline. Don't copy either
-  into a page script (`test/shared_util.test.js`). Chart colours are
+  into a page script (`test/shared_util.test.js`). It also knows when a login
+  page answered SCAN or the emergency close instead of the endpoint
+  (`loginAnswered`, and `loginLink` for the "Log in" link the three callers
+  show; `test/login_link.test.js`). Chart colours are
   `CHART_TOKENS` entries mirrored 1:1 from `styles.css` `--chart-*`
   (`test/chart_tokens.test.js`).
 
