@@ -134,9 +134,21 @@ def test_only_the_later_row_is_read_as_whole_books(monkeypatch):
     seen: list = []
     monkeypatch.setattr(rf, "_block", lambda rows, moved, seed: seen.append((len(rows[0]["other"]), moved)))
     ss = [_name("PICK", signal=True, n=BARS + 40), *(_name(f"N{i}", n=BARS + 40) for i in range(6))]
-    res = rf.fair_opponents(ss, _book(ss))
-    assert [k for k in res] == ["alike", "any", "later"]                 # each: overall, then its one market
-    assert seen == [(config.VIVEK_PARITY_RANDOM_DRAWS, False)] * 4 + [(60, True)] * 2
+    res = rf.fair_opponents(ss, [{**t, "sma_proxy": False} for t in _book(ss)])
+    assert [k for k in res] == ["alike", "any", "later"]                 # each: overall, full 200, then its one market
+    assert seen == [(config.VIVEK_PARITY_RANDOM_DRAWS, False)] * 6 + [(60, True)] * 3
+
+
+def test_the_trades_like_the_live_ones_have_a_row_of_their_own():
+    ss = [_name("FULL", signal=True), _name("SHORT", 2.0, signal=True), _name("UNKNOWN", 3.0, signal=True),
+          *(_name(f"N{i}") for i in range(6))]
+    stands = {"FULL": False, "SHORT": True, "UNKNOWN": None}
+    taken = [{**t, "sma_proxy": stands[t["symbol"]]} for t in _book(ss)]
+    assert {t["symbol"] for t in taken} == set(stands)
+    both, alone = rf.fair_opponents(ss, taken), rf.fair_opponents(ss, [t for t in taken if t["symbol"] == "FULL"])
+    for k in both:                                       # only a level KNOWN to stand on a full 200 counts
+        assert both[k]["overall"]["n"] == 3 and both[k]["full_history"] == alone[k]["overall"] and alone[k]["overall"]["n"] == 1
+    assert rf.fair_opponents(ss, [t for t in taken if t["symbol"] != "FULL"])["later"]["full_history"]["n"] == 0
 
 
 def test_no_band_and_no_odds_on_a_handful_of_months():
@@ -169,14 +181,20 @@ def test_the_section_prints_the_opponents_and_answers_in_words():
         return {"n": 9, "real_r": 0.03, "real_r_house": 0.06, "other_r": 0.03 - edge, "other_r_house": 0.06 - edge,
                 "edge": edge, "edge_house": edge, "band": [-0.01, 0.05], "p": p, "jumpiness_pct": jump}
 
-    def report(alike, later):
+    def report(alike, later, full=None):
         fair = {"alike": alike, "any": block(0.04, 0.0, [1.8, 2.7]), "later": later}
-        return {"versus": {"fair": {k: {"draws_per_trade": 20, "left_out": 0, "overall": b, "by_market": {"asx": b}}
-                                    for k, b in fair.items()}}}
+        return {"versus": {"fair": {k: {"draws_per_trade": 20, "left_out": 0, "overall": b, "full_history": full or b,
+                                        "by_market": {"asx": b}} for k, b in fair.items()}}}
     text = "\n".join(rf.fair_lines(report(block(0.005, 0.38, [1.8, 1.9]), block(0.05, 0.02))))
     assert "| the pick | another share about as jumpy, same day | overall | 9 | +0.030 (+0.060) | +0.025 (+0.055) | " \
            "+0.005 (+0.005) | -0.010..+0.050 | 0.38 | 1.8% / 1.9% |" in text
     assert "a share about as jumpy, bought the same day? no." in text and "the same book, bought later? yes." in text
+    assert text.count(" | level on a full 200 bars | 9 | ") == 3
+    # the trades like the live ones answer for themselves, and a run that has none says nothing of them
+    own = "\n".join(rf.fair_lines(report(block(0.005, 0.38), block(0.01, 0.3), block(0.04, 0.02))))
+    assert own.count("? no. On the trades most like the live ones (a level on a full 200 bars): yes.") == 2
+    none = "\n".join(rf.fair_lines(report(block(0.005, 0.38), block(0.01, 0.3), {**block(0.0, None), "n": 0})))
+    assert "a full 200 bars" not in none and none.count("? no.") == 2
     # a better average with a good P is needed, and a worse average is never a yes
     worse = "\n".join(rf.fair_lines(report(block(-0.01, 0.0), block(0.05, 0.11))))
     assert worse.count("? no.") == 2 and "? yes." not in worse
