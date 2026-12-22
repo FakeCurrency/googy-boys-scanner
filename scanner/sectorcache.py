@@ -19,8 +19,10 @@ names by. Same design as the market-cap cache (scanner/marketcaps.py):
   2. Refreshed BEFORE the scan (the fresh-IP window marketcaps already uses),
      reading the PREVIOUS scan's results for symbols still missing a sector.
      Sectors are static, so cached entries are never re-fetched.
-  3. Best-effort by design: every failure path leaves the cache as-is and
-     exits 0 — this step must never fail a scan run.
+  3. Best-effort by design: a failed refresh leaves the cache as it was and
+     exits 1, which scan.yml turns into a warning on the run page; it never
+     fails a scan run. Failed = it broke, the map could not be written, or
+     Yahoo answered for none of the names asked.
 
     python -m scanner.sectorcache            # fetch up to --cap missing sectors
     python -m scanner.sectorcache --cap 10   # smaller batch
@@ -71,7 +73,8 @@ def save_cache(cache: dict) -> None:
             tmp.write_text(payload, encoding="utf-8")
             os.replace(tmp, path)
         except Exception:
-            pass
+            if path == CACHE_FILE:
+                raise               # the map did not advance: main() says so
 
 
 def sector_map_for(market: str, cache: dict | None = None) -> dict:
@@ -318,6 +321,8 @@ def refresh(cap: int = _DEFAULT_CAP) -> dict:
         print(f"  sectors: WARNING {failed} profile fetch(es) FAILED - those names "
               f"learned nothing this run and stay exempt from the per-sector cap "
               f"until a later scan succeeds")
+    if failed == len(targets):
+        raise RuntimeError(f"Yahoo answered for none of the {failed} name(s) asked")
     return cache
 
 
@@ -328,8 +333,9 @@ def main() -> None:
     args = ap.parse_args()
     try:
         refresh(cap=args.cap)
-    except Exception as exc:  # noqa: BLE001 - best-effort step, never fail a scan
+    except Exception as exc:  # noqa: BLE001 - whatever broke, the map did not advance
         print(f"  sectors: WARNING refresh failed ({exc}) - cache left as-is")
+        raise SystemExit(1)       # scan.yml prints its warning on this and scans on
 
 
 if __name__ == "__main__":

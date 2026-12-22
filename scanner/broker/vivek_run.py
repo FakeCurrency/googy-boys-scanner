@@ -364,7 +364,9 @@ def verify_books(head: bool = True) -> list[str]:
       6. open-row money: entry, risk, units, notional finite and > 0; a long's
          stop at or above its original (entry - risk; the stop only ever
          moves up); booked_pct in [0, 1] and equal to its exits' pct sum;
-         realized_r finite (_open_row_money_problems).
+         realized_r finite; risk_usd, where the row has one, finite and > 0;
+         and entry_date, which the time stop counts from: a date, and not
+         after the day the book was saved (_open_row_money_problems).
     """
     problems: list[str] = []
     market_files = [m for m in config.MARKETS if _market_book_file(m).exists()]
@@ -382,7 +384,7 @@ def verify_books(head: bool = True) -> list[str]:
             parse_ok = False
             continue
         if isinstance(mb.get("open"), list):
-            problems += _open_row_money_problems(market, mb["open"])
+            problems += _open_row_money_problems(market, mb["open"], _saved_day(market, mb))
         if market in head_books and isinstance(mb.get("open"), list) \
                 and isinstance(mb.get("closed"), list):
             problems += _append_only_problems(market, head_books[market], mb)
@@ -440,11 +442,29 @@ _STOP_TOL_REL = 1e-9
 _PCT_TOL = 1e-6
 
 
-def _open_row_money_problems(market: str, rows: list) -> list[str]:
+def _saved_day(market: str, book: dict) -> str | None:
+    """The market's own date when its book was last saved, or None when
+    `updated_at` does not read. That stamp is UTC and `entry_date` is the
+    market's date: an ASX morning is still the day before in UTC."""
+    try:
+        at = dt.datetime.fromisoformat(book["updated_at"])
+        return at.astimezone(ZoneInfo(config.MARKETS[market].timezone)).date().isoformat()
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def _open_row_money_problems(market: str, rows: list, saved_day: str | None = None) -> list[str]:
     """Open-row money checks (NEXT100 #7), one ASCII line per failure naming
     the market, the row id and the field. Split-restated rows divide entry,
     stop and risk by the same ratio and resized rows freeze all three, so the
-    stop invariant holds on both."""
+    stop invariant holds on both.
+
+    And the row's entry_date (2026-12-22), read as the time stop reads it
+    (_held_days): one it cannot read never fires it, one after `saved_day`
+    fires it late, and nothing said so."""
+    todo = ("What to do: OPERATIONS.md, Runbook 2. If main's own copy of the book fails "
+            "this too, put the last good copy back; if it passes, this run made the fault "
+            "and nothing was saved. Never type a value in")
     out: list[str] = []
     for row in rows:
         if not isinstance(row, dict):
@@ -455,6 +475,20 @@ def _open_row_money_problems(market: str, rows: list) -> list[str]:
             if _finite_pos(row.get(k)) is None:
                 out.append(f"{market}: open {rid} '{k}' is not a finite number > 0 "
                            f"({row.get(k)!r})")
+        if "risk_usd" in row and _finite_pos(row["risk_usd"]) is None:
+            out.append(f"{market}: open {rid} 'risk_usd' is not a finite number > 0 "
+                       f"({row['risk_usd']!r}) - the loss guard turns R into dollars with it, "
+                       f"so this position's loss would not count. {todo}")
+        # With no save stamp to hold it to, only whether it reads.
+        held = _held_days(row, saved_day or row.get("entry_date"))
+        if held is None:
+            out.append(f"{market}: open {rid} 'entry_date' does not read as a date "
+                       f"({row.get('entry_date')!r}) - its {config.VIVEK_BOT_MAX_HOLD_DAYS}-day "
+                       f"time stop would never fire. {todo}")
+        elif held < 0:
+            out.append(f"{market}: open {rid} 'entry_date' {row['entry_date']} is after the day "
+                       f"the book was saved ({saved_day}) - its "
+                       f"{config.VIVEK_BOT_MAX_HOLD_DAYS}-day time stop would fire late. {todo}")
         entry, risk = _finite_pos(row.get("entry")), _finite_pos(row.get("risk"))
         stop = vivek_guard._finite(row.get("stop"))
         if stop is None:

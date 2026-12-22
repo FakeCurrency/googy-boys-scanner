@@ -839,8 +839,9 @@ def _few(names: list, limit: int = 8) -> str:
 
 def _unanswered_records(root: pathlib.Path) -> dict:
     """{finding key: what it is judged on} for every finding probe_unanswered
-    can make. None = nothing there to judge: the file or the record in it is
-    missing, unreadable or the wrong shape."""
+    can make, and for probe_no_bar's, which is read off the same book. None =
+    nothing there to judge: the file or the record in it is missing, unreadable
+    or the wrong shape."""
     def read(*parts) -> dict:
         try:
             doc = json.loads(root.joinpath(*parts).read_text(encoding="utf-8"))
@@ -857,14 +858,19 @@ def _unanswered_records(root: pathlib.Path) -> dict:
         out[f"sector_cap_{market}"] = rec if isinstance(rec, dict) else None
         out[f"unpriced_{market}"] = rows
         out[f"earnings_blind_{market}"] = None if rows is None else [rows, book.get("closed")]
+        # A book that reads and holds no `no_bar` HAS answered: no skip is standing.
+        skips = book.get("no_bar")
+        first = skips.get("first") if isinstance(skips, dict) else None
+        lost = skips is not None and _when(first) == "unknown"
+        out[f"no_bar_{market}"] = None if rows is None or lost else [skips]
     return out
 
 
 def unanswered_unread(root: pathlib.Path) -> set[str]:
-    """The probe_unanswered keys with nothing to judge this run. run() holds
-    their open findings as they were (_hold_unjudged): a file nobody could
-    read must neither announce a standing fault as over nor, once it reads
-    again, raise a second red run for it."""
+    """The probe_unanswered and no_bar_<market> keys with nothing to judge this
+    run. run() holds their open findings as they were (_hold_unjudged): a file
+    nobody could read must neither announce a standing fault as over nor, once
+    it reads again, raise a second red run for it."""
     return {key for key, seen in _unanswered_records(root).items() if seen is None}
 
 

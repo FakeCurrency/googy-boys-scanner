@@ -312,7 +312,7 @@ jobs:
       - name: Refresh sector cache
         run: |
           if ! python -m scanner.sectorcache; then
-            echo "::warning::sector cache refresh FAILED - data/sector_map.json did not advance this run. It is a SIGNAL PATH (REFINEMENTS #38): rows with no sector are exempt from the per-sector cap (config VIVEK_BOT_MAX_PER_SECTOR), so the cap binds LESS than intended until coverage refills. Check summary.sector_coverage in the scan output - expect ~1.0."
+            echo "::warning::sector cache refresh FAILED - data/sector_map.json did not advance this run. A name still without a sector stays outside the bot's per-sector cap (config VIVEK_BOT_MAX_PER_SECTOR) until a later scan learns it. One run like this needs nothing; if it is on every run, this step's log says why."
           fi
 
       - name: Run market scans (small markets first, then ASX uncontended)

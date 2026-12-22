@@ -477,7 +477,8 @@ def test_a_record_nobody_can_read_is_not_a_recovery_and_not_a_second_red_run(tmp
     findings as they were. Through the real run(), on its own state file: a
     file that is missing, empty, cut short or from before the record existed
     used to announce a standing fault as over, and to raise it again on the
-    next check that could read it."""
+    next check that could read it. no_bar_<market> is read off the same book and
+    keeps the same rule."""
     monkeypatch.setattr(wd, "ROOT", tmp_path / "root")
     monkeypatch.setattr(wd, "probe_runs", lambda *a, **k: [])
     monkeypatch.setattr(wd, "_dispatch", lambda severity, text: [])
@@ -493,18 +494,23 @@ def test_a_record_nobody_can_read_is_not_a_recovery_and_not_a_second_red_run(tmp
         for path in gone:
             root.joinpath(*path).unlink()
         res = wd.run(now=next(clock))
-        return [sorted(k for k in keys if k.startswith(("sector_cap", "unpriced", "earnings_blind")))
+        return [sorted(k for k in keys
+                       if k.startswith(("sector_cap", "unpriced", "earnings_blind", "no_bar")))
                 for keys in ([f["key"] for f in res["alarm"]], res["recovered"])]
 
     bad = {"nasdaq": {"at": "2026-12-21T17:12:00Z", "sector_merge_failed": True, "sector_cap_off_runs": 2}}
     fills = [_fill(s, d, "failed") for s, d in (("A", "2026-12-11"), ("B", "2026-12-14"), ("C", "2026-12-15"))]
-    book = {"open": [{"symbol": "PMT", "unpriced_runs": 10}, *fills], "closed": []}
-    ours = ["earnings_blind_nasdaq", "sector_cap_nasdaq", "unpriced_nasdaq"]
+    # Four runs in a row with no price bar for the day, from Thursday 11:10 in New York.
+    skips = {"runs": 4, "first": "2023-12-28T16:10:00Z", "last": "2023-12-29T16:10:00Z"}
+    book = {"open": [{"symbol": "PMT", "unpriced_runs": 10}, *fills], "closed": [], "no_bar": skips}
+    ours = ["earnings_blind_nasdaq", "no_bar_nasdaq", "sector_cap_nasdaq", "unpriced_nasdaq"]
     assert check(bad, book) == [ours, []]
     for rules in ("", "{", "[]", '{"max_per_sector": 6}', '{"fail_open": {}}'):
         assert check(rules, book) == [[], []], rules
     for broken in ("", "<<<<<<< HEAD", "[]", "{}", '{"open": 5}'):
         assert check(bad, broken) == [[], []], broken
+    for junk in ("yes", 7, [], {}, {"runs": 4}, {"runs": 4, "first": "garbage"}):
+        assert check(bad, {**book, "no_bar": junk}) == [[], []], junk
     assert check(bad, book, gone=[("public", "data", "bot_rules.json"),
                                   ("journal", "vivek_bot_book.nasdaq.json")]) == [[], []]
     assert check(bad, book) == [[], []], "readable again: the same episode"

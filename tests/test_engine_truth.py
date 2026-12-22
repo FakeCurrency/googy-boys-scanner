@@ -448,7 +448,9 @@ def test_refresh_caches_only_what_it_actually_learned(monkeypatch, capsys):
 
 
 def test_the_warning_fires_on_a_failure_and_names_the_consequence(monkeypatch, capsys):
-    _run_refresh(monkeypatch, {"AAA": ("", "failed")})
+    # One name failed out of two. ALL of them failing is a failed refresh, which
+    # also exits 1 (tests/test_sector_cache.py).
+    _run_refresh(monkeypatch, {"AAA": ("", "failed"), "BBB": ("", "none")})
     out = capsys.readouterr().out
     assert "WARNING 1 profile fetch(es) FAILED" in out
     # the sentence that makes it actionable: this is a CORRELATION-CAP problem
