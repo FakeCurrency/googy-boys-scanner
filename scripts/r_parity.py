@@ -14,7 +14,9 @@ numbers can be read side by side:
   costs     the house table (VIVEK_SLIPPAGE_BPS / VIVEK_COMMISSION_BPS)
   notional  LENS_BACKTEST_NOTIONAL ($1,000 a trade): $ = R x 1000 x risk/entry
   min stop  VIVEK_BOT_MIN_STOP_PCT (1%): a closer stop is not a trade
-  universe  today's universe, less the bot's fund/REIT exclusion, for all four
+  universe  today's universe, less the bot's fund/REIT exclusion and (hc4-3,
+            while VIVEK_BOT_EXCLUDE_PRODUCTS is on) the listed products it
+            refuses, for all four
 
 Each lens keeps its OWN signals and management (5.0: armed A+/A plans, one
 slot per timeframe, the 3-target ladder; PhaseMap: A+/A signals, exit at the
@@ -210,7 +212,7 @@ def replay_frames(market: str, frames: dict, by_yf: dict) -> dict:
     """Every lens over one market's frames. One name that throws is counted
     against its lens and skipped, never allowed to sink the shard."""
     trades, errors = [], collections.Counter()
-    excluded = replayed = 0
+    excluded = listed = replayed = 0
     gated = {k: collections.Counter() for k in LENSES}
     check = collections.Counter()
     for yf, df in sorted(frames.items()):
@@ -219,6 +221,12 @@ def replay_frames(market: str, frames: dict, by_yf: dict) -> dict:
             continue
         if _is_fund_or_reit({"name": u.get("name"), "sector": u.get("sector")}):
             excluded += 1
+            continue
+        # hc4-3: nor a listed product the bot refuses (its own matcher behind
+        # its own switch, through the replay's one helper). The shards
+        # partition the universe before this, so no other name moves.
+        if vbt.refused_as_product(u):
+            listed += 1
             continue
         replayed += 1
         df = drop_forming(df[~df.index.duplicated(keep="last")].sort_index(), market)
@@ -238,9 +246,15 @@ def replay_frames(market: str, frames: dict, by_yf: dict) -> dict:
             except Exception as e:  # noqa: BLE001 -- counted and logged, per name
                 errors[lens] += 1
                 log.warning("%s %s %s: %s", lens, market, yf, e)
-    return {"trades": trades, "errors": dict(errors), "product_excluded": excluded,
-            "replayed": replayed, "gated": {k: dict(v) for k, v in gated.items()},
-            "vivek_check": dict(check)}
+    out = {"trades": trades, "errors": dict(errors), "product_excluded": excluded,
+           "replayed": replayed, "gated": {k: dict(v) for k, v in gated.items()},
+           "vivek_check": dict(check)}
+    # "product_excluded" has always counted the FUNDS / REITs. The listed
+    # products get their own key, and only while the rule is on: its presence
+    # is how the report knows a shard applied the rule.
+    if config.VIVEK_BOT_EXCLUDE_PRODUCTS:
+        out["listed_excluded"] = listed
+    return out
 
 
 def _load_frames(frames_dir: pathlib.Path, rows: list) -> dict:
@@ -339,12 +353,15 @@ def coverage(shards: list) -> dict:
     for s in shards:
         c = cov.setdefault(s["market"], {"universe": s["universe"], "of": s["of"], "shards": set(),
                                          "symbols": 0, "downloaded": 0, "excluded": 0,
+                                         "listed": 0, "ruled": 0,
                                          "replayed": 0, "errors": collections.Counter()})
         c["universe"] = max(c["universe"], s["universe"])
         c["shards"].add(s["shard"])
         c["symbols"] += s["shard_symbols"]
         c["downloaded"] += s["downloaded"]
         c["excluded"] += s.get("product_excluded", 0)
+        c["listed"] += s.get("listed_excluded", 0)
+        c["ruled"] += "listed_excluded" in s          # shards that applied the product rule
         c["replayed"] += s.get("replayed", 0)
         c["errors"].update(s.get("errors") or {})
     for c in cov.values():
@@ -356,8 +373,9 @@ def coverage(shards: list) -> dict:
 
 def coverage_line(market: str, c: dict) -> str:
     pct = 100.0 * c["downloaded"] / c["universe"] if c["universe"] else 0.0
+    listed = f"{c['listed']:,} listed products excluded, " if c.get("ruled") else ""
     line = (f"- **{market.upper()}**: {c['downloaded']:,} downloaded / {c['universe']:,} in "
-            f"the universe ({pct:.1f}%); {c['excluded']:,} funds/REITs excluded, "
+            f"the universe ({pct:.1f}%); {c['excluded']:,} funds/REITs excluded, {listed}"
             f"{c['replayed']:,} names replayed; shards {c['shards']}/{c['of']}")
     if c["missing_shards"]:
         line += f" -- MISSING shards {c['missing_shards']}, so the missing names are not in any number below"
@@ -392,6 +410,13 @@ def build_report(shards: list, verdict: str = "") -> tuple[str, dict]:
     dates = sorted(t["d"] for t in trades)
     span = f"{dates[0]} to {dates[-1]}" if dates else "no trades"
     periods = sorted({s["period"] for s in shards})
+    # The universe rule, as the shards themselves record it: a shard written
+    # while the bot's product rule was on carries "listed_excluded".
+    ruled = sum(1 for s in shards if "listed_excluded" in s)
+    less = "the bot's fund/REIT exclusion"
+    if ruled:
+        less += " and its listed-product exclusion" + (
+            "" if ruled == len(shards) else f" (the second in {ruled} of {len(shards)} shards)")
 
     L = ["# Like-for-like R across the four lenses -- 2026-09-24", "",
          "One fill rule, one cost table, one notional, one minimum stop, applied to every "
@@ -409,7 +434,7 @@ def build_report(shards: list, verdict: str = "") -> tuple[str, dict]:
          "$50), so a lens or market with wide stops can show $ and R with different signs; "
          "R/trade is the like-for-like number.",
          f"- Window: {', '.join(periods)} of daily bars; trades entered {span}. Universe: "
-         "today's, less the bot's fund/REIT exclusion, identically for all four lenses.",
+         f"today's, less {less}, identically for all four lenses.",
          "", "## Coverage", ""]
     L += [coverage_line(m, cov[m]) for m in markets]
     L += ["", SURVIVORSHIP, "", "## Headline -- longs only", ""] + HEAD
