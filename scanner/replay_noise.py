@@ -130,18 +130,9 @@ def _bar_of(s: vp.SymbolSeries, day: str | None) -> int | None:
     return k if k < len(s.days) and int(s.days[k]) == want else None
 
 
-def _p_by_month(edges: np.ndarray, months: list[str], seed: int) -> float | None:
-    """P for trades that come in bunches: the share of entry-month resamples
-    (whole months, ``VIVEK_PARITY_BOOTSTRAP_N`` of them) in which the real
-    trades did NOT beat their own random days. ``edges`` = each trade's R less
-    the average R of its draws. None under two months: nothing to resample.
-
-    Why ``p_value`` is not enough (22 Dec 2026, the first run over every name):
-    a random book spreads its days out one trade at a time, so its average is
-    steady to about 0.015R over 2,865 trades, while the real trades of one
-    month rise and fall together and their average is steady only to about
-    0.03R. None of the 20 random books did as well as the live rules (P 0.00);
-    with whole months moved together the gain was gone in 1 resample in 5 (0.21)."""
+def _month_means(edges: np.ndarray, months: list[str], seed: int) -> np.ndarray | None:
+    """The average of ``edges`` in each of ``VIVEK_PARITY_BOOTSTRAP_N`` resamples
+    of whole entry months. None under two months: nothing to resample."""
     keys, idx = np.unique(np.asarray(months, dtype=str), return_inverse=True)
     n = int(config.VIVEK_PARITY_BOOTSTRAP_N)
     if len(keys) < 2 or n <= 0:
@@ -149,8 +140,23 @@ def _p_by_month(edges: np.ndarray, months: list[str], seed: int) -> float | None
     total = np.bincount(idx, weights=np.asarray(edges, dtype=float), minlength=len(keys))
     count = np.bincount(idx, minlength=len(keys))
     pick = np.random.default_rng(seed).integers(0, len(keys), size=(n, len(keys)))
-    means = total[pick].sum(axis=1) / count[pick].sum(axis=1)
-    return round(float(np.mean(means <= 0)), 4)
+    return total[pick].sum(axis=1) / count[pick].sum(axis=1)
+
+
+def _p_by_month(edges: np.ndarray, months: list[str], seed: int) -> float | None:
+    """P for trades that come in bunches: the share of entry-month resamples
+    (whole months, ``VIVEK_PARITY_BOOTSTRAP_N`` of them) in which the real
+    trades did NOT beat their own random days. ``edges`` = each trade's R less
+    the average R of its draws. None under two months.
+
+    Why ``p_value`` is not enough (22 Dec 2026, the first run over every name):
+    a random book spreads its days out one trade at a time, so its average is
+    steady to about 0.015R over 2,865 trades, while the real trades of one
+    month rise and fall together and their average is steady only to about
+    0.03R. None of the 20 random books did as well as the live rules (P 0.00);
+    with whole months moved together the gain was gone in 1 resample in 5 (0.21)."""
+    means = _month_means(edges, months, seed)
+    return None if means is None else round(float(np.mean(means <= 0)), 4)
 
 
 def _versus(real: list[float], real_house: list[float], draws_r: np.ndarray,
