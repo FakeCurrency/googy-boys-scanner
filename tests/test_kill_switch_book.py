@@ -748,7 +748,7 @@ def test_a_fired_switch_reaches_the_owner_as_one_red_run(
     monkeypatch.setattr(wd, "probe_content", lambda root, n: [])     # not the live journal/
     monkeypatch.setattr(wd, "probe_held_prices", lambda *a: [])
     monkeypatch.setattr(wd, "unanswered_unread", lambda root: set())
-    monkeypatch.setattr(wd, "probe_runs", lambda fetch, n, notes=None: [])
+    monkeypatch.setattr(wd, "probe_runs", lambda *a, **k: [])
     monkeypatch.setattr(wd, "_dispatch", lambda sev, text: [])
 
     assert ks.main([]) == 0
