@@ -1787,7 +1787,8 @@
   // stamp as a bonus). dataset.filled makes repeat opens free.
   //
   // v5 adds the second lazy layer: on a split payload the heavy fields come
-  // from the detail sidecar, fetched here on FIRST expand. Failure shows a
+  // from the detail sidecar, fetched while the page is idle (warmDetail) or
+  // here, on the first expand, when it is not in yet. Failure shows a
   // retry chip inside this panel only — the LIST never degrades.
   function fillDetail(wrap) {
     const inner = wrap.querySelector(".detail-inner");
@@ -3864,7 +3865,7 @@
       state.tabExplicit = false;
       paintTabs(state.tab);
       savePrefs();
-      load();
+      load().then(() => { if (!MEASURE) whenIdle(warmDetail); });
     }));
 
     // Poll for a new generated_at after triggering a cloud scan.
@@ -4068,8 +4069,8 @@
     if (searchCancel) searchCancel.addEventListener("click", closeSearch);
     // ── cross-lens search (2026-07-03): "/" searches VIVEK + PhaseMap +
     // Specs for the current market, each hit badged by lens and linking to
-    // the right chart view. Lens files are fetched lazily on first search
-    // and re-fetched when the market changes.
+    // the right chart view. Lens files are fetched when the box gets the
+    // focus and re-fetched when the market changes.
     // Audit R8 (2026-12-02): the index is tagged with the market it FETCHED
     // (captured before the await), kept per market, and re-read once it is
     // LENS_IDX_TTL_MS old or when a lens file failed to load — it used to be
@@ -4159,6 +4160,9 @@
     };
     // Debounced ~150ms (UI Wave 1): one search per typing pause, not one per
     // keystroke — the stale-keystroke guard above still drops late responses.
+    // The lens files are asked for the moment the box has the focus, not at
+    // the first pause in the typing.
+    if (searchInput) searchInput.addEventListener("focus", () => { if (!saveData()) loadLensIndex(state.market); });
     let _searchT = null;
     if (searchInput) searchInput.addEventListener("input", () => {
       clearTimeout(_searchT);
@@ -4281,9 +4285,21 @@
   // The header's city clocks live in js/clocks.js (every page carries them,
   // owner 2026-12-16); this page only tells it when the next re-read is due.
 
+  // The browser asked for less data (a phone on Data Saver): nothing is
+  // downloaded ahead of being wanted.
+  const saveData = () => !!(navigator.connection && navigator.connection.saveData);
+
+  // The full plans behind a row (ensureDetail), fetched while the page is idle
+  // so the first row opened does not wait for them. A failure stays quiet
+  // here: opening a row asks again, and that panel carries the Retry.
+  function warmDetail() {
+    if (!saveData()) ensureDetail().catch(() => {});
+  }
+
   // Warm the other markets in the background after first paint so the
   // ASX / NASDAQ / CRYPTO toggle renders instantly from cache.
   function prefetchMarkets() {
+    if (saveData()) return;
     for (const m of ["asx", "nasdaq", "crypto"]) {
       const key = `${m}:${state.mode}`;
       if (m === state.market || state.cache[key]) continue;
@@ -4518,6 +4534,7 @@
     // ?lite=1 (perf measurement): skip the auto-refresh timer + idle cross-market
     // prefetch so the trace sees a stable payload, not a random ~1.6MB extra.
     if (!MEASURE) startAutoRefresh();
+    if (!MEASURE) whenIdle(warmDetail);
     if (!MEASURE) whenIdle(prefetchMarkets);
     if (!MEASURE) whenIdle(renderSystemStatus);   // UX #2: status pill after first paint
     if (!MEASURE) whenIdle(maybeOnboard);         // UX #3: first-visit intro (once, ever)

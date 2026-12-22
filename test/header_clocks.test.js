@@ -55,6 +55,10 @@
  *     in the popover but for that class. Kept everywhere (2026-12-15), they
  *     made Ignition's caveat note ~200px taller, off a short touch screen
  *
+ *   - a screen too narrow for the box builds no formatter at all (a phone paid
+ *     ~19 ms a page for clocks it never shows, 22 Dec 2026), at the width the
+ *     stylesheet hides the box, and the box is painted the moment it appears
+ *
  * The once-a-minute tick and the hidden-tab guard are pinned in leaks.test.js.
  */
 "use strict";
@@ -112,6 +116,57 @@ test("four city clocks, in session order: Melbourne, Tokyo, London, New York", (
   assert.deepEqual(zones, ["Australia/Melbourne", "Asia/Tokyo", "Europe/London", "America/New_York"]);
   // the date line of each tooltip entry is formatted on the same zone
   assert.deepEqual(CLOCKS.map((c) => c.date.resolvedOptions().timeZone), zones);
+});
+
+// The whole file on a stub page of a given width. `built` counts the formatters
+// made; widen() / narrow() turn the screen the way a tablet does.
+function pageAt(narrow) {
+  const els = {}, timers = [], on = [];
+  let built = 0, asked = "";
+  const mq = { matches: narrow, addEventListener: (ev, fn) => { assert.equal(ev, "change"); on.push(fn); } };
+  const doc = { hidden: false, addEventListener() {},
+    getElementById: (id) => (els[id] = els[id] || { id, textContent: "", title: "" }) };
+  const CountedIntl = { DateTimeFormat: function (...a) { built++; return new Intl.DateTimeFormat(...a); } };
+  new Function("document", "window", "matchMedia", "Intl", "setTimeout", APP)(
+    doc, {}, (q) => { asked = q; return mq; }, CountedIntl, (fn) => { timers.push(fn); });
+  const turn = (to) => { mq.matches = to; on.forEach((fn) => fn({ matches: to })); };
+  return { els, timers, asked: () => asked, built: () => built, listeners: on.length,
+           widen: () => turn(false), narrow: () => turn(true) };
+}
+
+test("a phone builds no clock formatter, tick after tick; the box is painted the moment the window widens", () => {
+  const p = pageAt(true);
+  assert.equal(p.built(), 0, "the formatters were built for clocks the page hides");
+  assert.deepEqual(Object.keys(p.els), [], "the hidden box was painted");
+  p.timers.pop()();                                   // the next minute, still narrow
+  assert.equal(p.built(), 0);
+  p.widen();
+  assert.equal(p.built(), 8, "a time and a date formatter for each of the four cities");
+  for (const id of IDS) assert.match(p.els[id].textContent, /^[A-Z ]+ \d\d:\d\d$/, `${id} stayed blank after the turn`);
+  assert.match(p.els.microclock.title, /^Melbourne /);
+  p.timers.pop()(); p.narrow(); p.widen();
+  assert.equal(p.built(), 8, "built once, kept for every later paint");
+});
+
+test("a wide page paints at once, and an old Safari with no change event still gets its minute tick", () => {
+  const p = pageAt(false);
+  assert.equal(p.built(), 8);
+  assert.match(p.els["clk-mel-time"].textContent, /^MELBOURNE \d\d:\d\d$/, "painted before the first frame");
+  const timers = [];
+  let narrow = true, painted = 0;
+  new Function("document", "window", "matchMedia", "setTimeout", APP)(
+    { hidden: false, addEventListener() {}, getElementById: () => { painted++; return {}; } }, {},
+    () => ({ get matches() { return narrow; } }), (fn) => { timers.push(fn); });
+  assert.equal(painted, 0);
+  narrow = false; timers.pop()();
+  assert.ok(painted > 0, "the next tick paints it");
+});
+
+test("the script stands down at exactly the width styles.css hides the clock box", () => {
+  const asked = pageAt(true).asked();
+  const css = read("public/css/styles.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const hides = [...css.matchAll(/@media (\([^{]+\)) \{\s*\.microclock \{ display: none; \}/g)].map((m) => m[1].trim());
+  assert.deepEqual(hides, [asked], "one of the two moved: a hidden box would be painted, or a visible one left blank");
 });
 
 test("southern summer: AEDT / JST / GMT / EST", () => {

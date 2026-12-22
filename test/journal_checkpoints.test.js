@@ -287,7 +287,7 @@ test("a two-sided entry line says how the other side stands too: it is read only
 });
 
 test("renderSide draws it beside the cycle board and keeps the fold's state over a repaint", () => {
-  const body = slice("function renderSide(side) {", "\n  }");
+  const body = slice("function renderSide(side, viewOnly) {", "\n  }");
   // d0 = the whole book: the cycle switch (2 Nov) narrows the stats, the
   // curve and the closed table, never the checkpoints.
   assert.ok(/host\.insertAdjacentHTML\("beforebegin", checkpointLine\(d0\)\)/.test(body), "renderSide no longer draws the strip");
@@ -556,7 +556,7 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     + "var CYC_KEY = 'gbs:jr-cycle', store = {}, storeThrows = false, paints = [];\n"
     + "var localStorage = { setItem: (k, v) => { if (storeThrows) throw new Error('denied'); store[k] = String(v); },"
     + " removeItem: (k) => { if (storeThrows) throw new Error('denied'); delete store[k]; } };\n"
-    + "function renderSide(side) { paints.push(side); }\n"
+    + "function renderSide(side, viewOnly) { paints.push(viewOnly ? side : side + ' (whole page)'); }\n"
     + slice("const fmtDue = (iso) => {", "\n  };") + "\n"
     + slice("function capacityText(nOpen) {", "\n  }") + "\n"
     + slice("function sectorLoadHTML() {", "\n  }") + "\n"
@@ -690,7 +690,7 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     J2.pickCycle("hc4-3");
     assert.deepEqual(plain(J2.store()), {}, "the live cycle is the default, so nothing is stored for it");
     assert.equal(J2.saved(), "");
-    assert.deepEqual(plain(J2.paints()), ["bot", "bot", "bot"], "every tap repaints the bot side once");
+    assert.deepEqual(plain(J2.paints()), ["bot", "bot", "bot"], "every tap repaints what follows the cycle, once");
     // ... so when hc4-4 starts, a viewer who last tapped the live pill is on hc4-4
     J2.set("LIVE_CYCLE", "hc4-4");
     assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["hc4-4"]);
@@ -704,7 +704,7 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
   });
 
   test("renderSide settles the switch before it narrows the rows, and the tiles and the curve read the rules closes alone", () => {
-    const body = slice("function renderSide(side) {", "\n  }");
+    const body = slice("function renderSide(side, viewOnly) {", "\n  }");
     const iPick = body.indexOf('const pickHTML = side === "bot" ? cyclePick(d0) : "";');
     const iView = body.indexOf("closed: inView(d0.closed || [])");
     assert.ok(iPick >= 0 && iView > iPick, "cyclePick must run before inView reads cycleView, or the first paint shows the last view");
@@ -717,6 +717,42 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     // and the boot reads the saved choice without assuming storage works
     assert.ok(/let cycleSaved = "";\n  try \{ cycleSaved = localStorage\.getItem\(CYC_KEY\) \|\| ""; \} catch \(_\) \{/.test(SRC));
     assert.ok(/if \(cyc\) \{ pickCycle\(cyc\.getAttribute\("data-cyc"\) \|\| "all"\); return; \}/.test(SRC), "the pills are not wired to pickCycle");
+  });
+
+  // The SHIPPED renderSide on a stub page: which blocks one paint draws. A tap
+  // on a cycle used to redraw the whole page (73 ms with no phone slowdown,
+  // 22 Dec 2026), the 60-row open table included.
+  test("a tap on a cycle redraws what follows the cycle and nothing else; a full paint draws the lot", () => {
+    const drew = [], els = {};
+    const el = (sel) => (els[sel] = els[sel] || {
+      set innerHTML(v) { drew.push(sel); }, set textContent(v) { drew.push(sel); },
+      insertAdjacentHTML(where, html) { drew.push(html); } });
+    const doc = { querySelector: () => null, querySelectorAll: () => [] };
+    const said = (name) => () => { drew.push(name); return ""; };
+    const block = (name) => () => name;
+    const book = { closed: [{ cycle: "hc4-2" }, { cycle: "hc4-3" }], open: [{ cycle: "hc4-3" }] };
+    const args = {
+      state: { bot: book }, $: el, document: doc, cycleView: "hc4-2",
+      cyclePick: () => "", inView: (rows) => rows.filter((r) => r.cycle === "hc4-2"),
+      viewRecord: (d) => ({ rules: d.closed, nRules: d.closed.length, nHand: 0, nOpen: d.open.length }),
+      stats: () => ({}), statCards: () => { drew.push("#bot-stats"); }, recordEmpty: () => "", openMix: () => "", recordNote: () => "",
+      cycleLine: block("#bot-hc"), checkpointLine: block("#bot-pr"), w3Line: block("#bot-w3"), renderTide: said("#bot-tide"),
+      series: () => [], drawEquity: (id) => { drew.push("#" + id); }, drawRulesHand: (id) => { drew.push("#" + id); },
+      paintOpen: said("#bot-open"), deciderHTML: () => "", closedRows: () => "" };
+    const renderSide = new Function(...Object.keys(args),
+      slice("function renderSide(side, viewOnly) {", "\n  }") + "\nreturn renderSide;")(...Object.values(args));
+    const FOLLOWS = ["#bot-cycle-pick", "#bot-stats", "#bot-rec", "#bot-equity", "#bot-closed", "#bot-closed-n"];
+    const WHOLE_BOOK = ["#bot-hc", "#bot-pr", "#bot-w3", "#bot-tide", "#bot-rchart", "#bot-open"];
+    renderSide("bot", true);
+    assert.deepEqual([...new Set(drew)].filter((x) => x !== "#bot-open-n").sort(), [...FOLLOWS].sort());
+    drew.length = 0;
+    renderSide("bot");
+    assert.deepEqual([...new Set(drew)].filter((x) => x !== "#bot-open-n").sort(), [...FOLLOWS, ...WHOLE_BOOK].sort(),
+      "the load and the 3-minute refresh still draw every block");
+    // and none of the blocks a tap leaves standing reads the chosen cycle
+    for (const fn of ["cycleLine", "checkpointLine", "w3Line", "renderTide", "drawRulesHand", "paintOpen"]) {
+      assert.ok(!/\b(cycleView|inView)\b/.test(slice(`function ${fn}(`, "\n  }")), `${fn} reads the chosen cycle: a tap must redraw it`);
+    }
   });
 
   // ── finding #38: the record the tiles print is the decision pack's maths ──
