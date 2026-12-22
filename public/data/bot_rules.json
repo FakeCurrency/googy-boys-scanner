@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T01:40:36Z",
+  "generated_at": "2026-12-22T02:15:39Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -98,6 +98,34 @@
   },
   "max_notional_pct_adv": 2.0,
   "max_hold_days": 28,
+  "market_holidays": {
+    "asx": {
+      "2026-12-25": "Christmas Day",
+      "2026-12-28": "Boxing Day (observed; 26 Dec is a Saturday)",
+      "2027-01-01": "New Year's Day",
+      "2027-01-26": "Australia Day",
+      "2027-03-26": "Good Friday",
+      "2027-03-29": "Easter Monday",
+      "2027-06-14": "King's Birthday",
+      "2027-12-27": "Christmas Day (observed; 25 Dec is a Saturday)",
+      "2027-12-28": "Boxing Day (observed; 26 Dec is a Sunday)"
+    },
+    "nasdaq": {
+      "2026-09-07": "Labor Day",
+      "2026-11-26": "Thanksgiving Day",
+      "2026-12-25": "Christmas Day",
+      "2027-01-01": "New Year's Day",
+      "2027-01-18": "Martin Luther King Jr. Day",
+      "2027-02-15": "Washington's Birthday",
+      "2027-03-26": "Good Friday",
+      "2027-05-31": "Memorial Day",
+      "2027-06-18": "Juneteenth (observed; 19 Jun is a Saturday)",
+      "2027-07-05": "Independence Day (observed; 4 Jul is a Sunday)",
+      "2027-09-06": "Labor Day",
+      "2027-11-25": "Thanksgiving Day",
+      "2027-12-24": "Christmas Day (observed; 25 Dec is a Saturday)"
+    }
+  },
   "reentry_cooldown_days": 7,
   "rules_exits": [
     "stop",
@@ -173,28 +201,20 @@
         6
       ],
       [
-        "2026-12-25",
-        4
-      ],
-      [
         "2026-12-28",
-        2
+        5
       ],
       [
         "2026-12-29",
-        3
+        4
       ],
       [
         "2026-12-30",
         2
       ],
       [
-        "2027-01-01",
-        1
-      ],
-      [
         "2027-01-04",
-        2
+        3
       ],
       [
         "2027-01-05",
@@ -207,6 +227,14 @@
       [
         "2027-01-08",
         1
+      ],
+      [
+        "2027-01-11",
+        3
+      ],
+      [
+        "2027-01-13",
+        4
       ]
     ],
     "sector_load": {
@@ -241,15 +269,30 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-22T01:17:05Z",
+      "at": "2026-12-22T02:15:35Z",
       "reasons": {
         "360": "dup_symbol",
         "ACF": "dup_symbol",
+        "AGE": "wide_stop",
+        "DGT": "fund_reit",
+        "EL8": "shorts_disabled",
+        "EXR": "shorts_disabled",
+        "FAL": "wide_stop",
         "FBU": "dup_symbol",
+        "GMG": "fund_reit",
+        "HM1": "fund_reit",
         "IPH": "dup_symbol",
+        "KCN": "wide_stop",
+        "LF1": "shorts_disabled",
+        "LFG": "illiquid",
+        "MVA": "fund_reit",
+        "PCI": "shorts_disabled",
         "PPM": "global_cap",
+        "QRI": "fund_reit",
+        "RF1": "shorts_disabled",
         "TNE": "dup_symbol",
         "VEA": "global_cap",
+        "WAA": "shorts_disabled",
         "WIA": "global_cap"
       }
     },
