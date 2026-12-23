@@ -212,6 +212,12 @@ def momentum_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
                              scale=tuple(momentum_config.BT_SCALE["long"]), done=box["targets"][0])
 
 
+def _under(close: np.ndarray, average: np.ndarray) -> np.ndarray:
+    """Per bar: did it close under the average? Prices move in cents, so a close can
+    sit exactly on it, and 3.88 is not under 3.8800000000000003."""
+    return (close < average) & ~np.isclose(close, average, rtol=1e-9, atol=0)
+
+
 def ignition_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
     """Every trigger the page could have shown. Out on a close under its trail, or
     after the longest hold its own replay allows. Each comes twice: judged under
@@ -219,7 +225,7 @@ def ignition_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
     feats = ignition.base_features(ignition.clean(frame), b.market)
     rules = ignition.apply_rules(feats, ignition.Params.from_config(b.market))
     shown_from = ignition.bars(b.market, "IGNITION_MIN_BARS") - 1
-    over = (feats["close"] < feats["trail"]).to_numpy()
+    over = _under(feats["close"].to_numpy(), feats["trail"].to_numpy())
     symbol = b.ticker.removesuffix(config.MARKETS[b.market].suffix)
     for i in np.flatnonzero(rules["trigger"]):
         if i < shown_from:
