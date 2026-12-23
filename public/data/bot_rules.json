@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23T20:24:40Z",
+  "generated_at": "2026-12-23T21:13:38Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -159,7 +159,7 @@
       0.15
     ]
   },
-  "open_total": 59,
+  "open_total": 60,
   "closed_total": 244,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
@@ -252,9 +252,9 @@
       "nasdaq": {
         "health care": 6,
         "information technology": 6,
+        "industrials": 5,
         "consumer discretionary": 4,
         "financials": 4,
-        "industrials": 4,
         "consumer staples": 3,
         "energy": 3,
         "utilities": 3,
@@ -282,26 +282,26 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-23T20:13:58Z",
+      "at": "2026-12-23T21:13:34Z",
       "reasons": {
-        "BLLN": "shorts_disabled",
+        "AGNCZ": "listed_product",
+        "AXON": "shorts_disabled",
         "CAR": "wide_stop",
-        "CHRD": "dup_symbol",
-        "DAKT": "shorts_disabled",
-        "DHC": "level_gate",
+        "CMPS": "level_gate",
+        "CRUS": "shorts_disabled",
         "FNKO": "shorts_disabled",
         "GBDC": "fund_reit",
-        "HBANL": "level_gate",
         "HTO": "shorts_disabled",
-        "HWKN": "level_gate",
         "ICLR": "wide_stop",
+        "ISRG": "sector_cap",
         "JCAP": "shorts_disabled",
-        "KMTS": "shorts_disabled",
-        "MFIC": "fund_reit",
+        "NOVTU": "level_gate",
+        "ON": "shorts_disabled",
         "OPRA": "dup_symbol",
-        "SVRA": "sector_cap",
+        "PPLI": "shorts_disabled",
+        "STRD": "listed_product",
+        "STRF": "listed_product",
         "SWKS": "shorts_disabled",
-        "TTEK": "shorts_disabled",
         "TUSK": "shorts_disabled"
       }
     }
@@ -326,8 +326,8 @@
       "sector_merge_failed": false
     },
     "nasdaq": {
-      "at": "2026-12-23T20:13:58Z",
-      "fills": 0,
+      "at": "2026-12-23T21:13:34Z",
+      "fills": 1,
       "earnings_lookup_failed": 0,
       "earnings_no_date": 0,
       "blank_sector": 0,
