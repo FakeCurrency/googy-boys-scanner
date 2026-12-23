@@ -136,6 +136,9 @@ def test_an_order_that_cannot_be_put_down_again_is_left_out():
     for odd in ({"signal_index": 399}, {"close": 0.0, "entry_mid": 0.0}):
         got = random_baseline(frames, [{**signal, **odd}])["matched"]
         assert (got["filled"], got["fwd_20"]) == (0, None), odd
+    # an order the end of the data cut short is still waiting, not one that never came back
+    late = random_baseline(frames, [{**signal, "signal_index": 395, "entry_mid": 0.5}])["matched"]
+    assert (late["filled"], late["never_filled"]) == (0, 0)
 
 
 @pytest.fixture
