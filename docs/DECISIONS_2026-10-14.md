@@ -2176,3 +2176,112 @@ PhaseMap's own replay code gave 48,000 signals and +1.9%.
 - No signal, zone or grade is touched by this, and the bot does not trade PhaseMap. Only
   the figure on the page is wrong. It is NOT fixed yet: the fix (a signal that never came
   back is no trade) goes with number 21.
+
+## 23 Dec 2026: the other three screens take the same exam
+
+His yes to number 21 ("Test the other screens", 23 Dec, about noon Melbourne). One free
+run on GitHub puts PhaseMap, Momentum and Ignition, and one plain rule beside them,
+against two opponents. **Report only: no trade rule, grade, gate or book row moves.**
+
+### The pass mark, written before any price was run
+
+Written, committed and pushed before the test was built. It may be changed only before
+the first real price goes through it, and any change is logged at the end of this part.
+
+**Who sits it.** Four contestants, longs only, each judged whole:
+
+1. **PhaseMap:** every card graded A+ or A on the day of its signal (the grade that day's
+   card showed). Stop at the setup's hard floor; out when the first target is done or the
+   engine drops the setup.
+2. **Momentum:** every long its page lists (rule A, the RSI divergence). The page's own
+   box: its stop, its three targets, sold 25 / 50 / 15 with 10 left to run.
+3. **Ignition:** every trigger. Its own stop and its own exit (a close under the 9-day
+   average). DTR from 1 September 2026 stays out: the rule was drawn from that chart.
+4. **The plain rule:** on the last session of each month, on each market, rank the shares
+   by their change from 252 to 21 sessions ago and hold the top 30. A name that stays on
+   the list is kept; the others are sold. No stop.
+
+**Where.** ASX and NASDAQ together, ASX alone, NASDAQ alone. Four contestants in three
+places is twelve chances to be lucky, and the bar below allows for that. Crypto is left
+out: only the coins that survived are on today's list, and their old prices are too poor.
+
+**The rules everyone plays by**
+
+- Ten years of daily prices. Buys count from 1 January 2019, once each screen has the
+  history it needs. **Early years** are 2019 to 2022, **late years** 2023 to now.
+- Only shares the bot could buy that day: its own price and turnover floors, no funds and
+  no listed products, at least 250 sessions of prices, and a stop 1% to 25% below the
+  price paid (the plain rule has no stop).
+- Decided at one close, bought at the next session's open. No trade if the share does not
+  trade that session, or if it opens at or under the stop, or at or past the first target.
+- Whatever a rule decides at a close is done at the next open the share trades. A stop is
+  a resting order: filled at its level, or at the open if the price jumped past it. If a
+  bar touches both the stop and a target, the stop comes first.
+- $2,500 a trade, one open trade per share per contestant, no limit on slots, so no result
+  hangs on which name got the last slot. A trade still open at the end counts at its last
+  price.
+
+**Opponent 1, a similar share.** The average of the 50 shares nearest to it that day, on
+the same market and also buyable that day, ranked by how much they move in a day (over 250
+sessions) and by dollars traded (over 20). Never more than a third of that day's names; a
+trade with fewer than 10 to compare with is left out and counted. They are bought at the
+same open and sold in the same portions on the same days (at the open if the trade sold at
+an open, else at that day's close). Both sides pay the same fees, so fees drop out.
+
+**Opponent 2, an index fund.** The same dollars on the same days in the same portions in
+STW (ASX) or QQQ (NASDAQ), dividends in. The contestant pays its fees: slippage, plus the
+larger of the commission and an assumed broker minimum of A$6 or US$1 a fill. The fund
+pays nothing.
+
+**The score.** Each day's lead over the opponent is added up by calendar month, 96 of them,
+both markets in one month together. The lead is the average month; its error comes from how
+much the months differ. So one lucky month cannot pass for a rule that works.
+
+**A contestant PASSES in a place only if all four hold there:**
+
+1. its lead over the similar share is at least **2.5 times its own error**, or more if the
+   months ask for more: the run takes every real lead out, redraws whole months 10,000
+   times (the same months for all twelve) and finds how far the luckiest of the twelve
+   gets in 1 history out of 20. If that is above 2.5, that is the bar;
+2. that lead is above zero in the early years AND in the late years;
+3. after its fees it is ahead of the index fund in the early years AND in the late years;
+4. (the three screens only) its lead is still above zero against similar shares that had
+   also risen or fallen about as much over the past year. Today's list holds only
+   companies that survived, which is kind to anything that buys after a fall.
+
+Anything else is **NOT SHOWN**, with the range the true figure could still be in.
+
+**Why this bar.** On made-up months with nothing in them, a flat 2.5 let one of the twelve
+through 6 times in 100 when the months were alike, and up to 32 in 100 when a few bad
+months did the damage (a strongest-shares rule has such months). With the second half of
+rule 1 it was 0 to 6 in 100 in all 18 shapes tried.
+
+**Printed beside it, never judged:** each year; PhaseMap's Watch cards and Momentum's rule
+B; Ignition on its own turnover floors; stops filled at the day's worst price; the fund
+paying fees too; whether the days themselves were good ones; how much of the result came
+from the five best trades; money in the market and the yearly gain on it.
+
+**What it cannot do**
+
+- The list holds today's companies only. The similar shares carry the same kindness, so
+  opponent 1 is fair. The fund does not, so being ahead of it here is easier than in life.
+- Prices are adjusted for later splits and dividends, so a price floor years ago is read
+  off an adjusted price. That is the same for both sides.
+- Eight years cannot settle the plain rule: its months swing so much that it could pass
+  only by being far better than its long public record. It is there as a yardstick. How
+  small an edge the test can see for each of the four is worked out on made-up prices and
+  added below before the run.
+- I am not blind. I have seen each screen's own older replay (all three are published on
+  the site). No setting above was chosen from them.
+
+**What happens afterwards**
+
+- One run, no re-tuning, no second try with a kinder setting. If the test itself turns out
+  to be wrong somewhere, it is fixed and run again, and both answers are printed.
+- The years before 2019 stay unopened. They are the second exam for anything that passes.
+- **A pass is not real money.** It earns a place on paper, with a similar share and the
+  fund written down beside every buy, and that is his ruling.
+- **If nothing passes,** I stop looking for a share-picking rule in these screens, and the
+  honest thing to automate is a regular index-fund purchase.
+
+**Changes to the pass mark after it was first written:** none.
