@@ -236,6 +236,7 @@ def build(market: str, shares: list, fund, sessions, buyable_of) -> Market:
     before[lately:] = odd[:-lately]
     year = np.full(shape, np.nan)
     year[past:] = K[past:, :N] / K[:-past, :N] - 1
+    year[n_bars <= past] = np.nan                             # check 4 asks for that many sessions of its own prices
     fk, fko = _walk(np.where(fund.o > 0, fund.o, fund.c), fund.c)
     at, on = _last_bar(fund.day, sessions)
     fund_close = np.where(at >= 0, fk[at], np.nan)
