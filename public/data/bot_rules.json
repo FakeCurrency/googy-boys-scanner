@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23T15:24:20Z",
+  "generated_at": "2026-12-23T15:44:47Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -160,7 +160,7 @@
     ]
   },
   "open_total": 60,
-  "closed_total": 242,
+  "closed_total": 243,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
     "generated_at": "2026-12-02T05:34:22Z",
@@ -187,10 +187,6 @@
   },
   "capacity": {
     "time_stops_due": [
-      [
-        "2026-12-23",
-        1
-      ],
       [
         "2026-12-24",
         6
@@ -234,6 +230,10 @@
       [
         "2027-01-14",
         2
+      ],
+      [
+        "2027-01-15",
+        5
       ]
     ],
     "sector_load": {
@@ -252,13 +252,13 @@
       "nasdaq": {
         "health care": 6,
         "information technology": 6,
-        "consumer discretionary": 5,
+        "consumer discretionary": 4,
         "financials": 4,
         "industrials": 4,
         "consumer staples": 3,
+        "energy": 3,
         "utilities": 3,
         "communication services": 2,
-        "energy": 2,
         "materials": 2
       },
       "crypto": {
@@ -285,25 +285,24 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-22T21:13:29Z",
+      "at": "2026-12-23T15:44:42Z",
       "reasons": {
-        "AGNCZ": "listed_product",
-        "AXON": "shorts_disabled",
         "BLLN": "shorts_disabled",
         "CAR": "wide_stop",
-        "CHRD": "global_cap",
-        "CRUS": "shorts_disabled",
+        "DAKT": "shorts_disabled",
+        "DHC": "level_gate",
         "FNKO": "shorts_disabled",
         "GBDC": "fund_reit",
+        "HBANL": "level_gate",
+        "HTO": "shorts_disabled",
+        "HWKN": "level_gate",
         "ICLR": "wide_stop",
-        "ISRG": "global_cap",
+        "JCAP": "shorts_disabled",
         "KMTS": "shorts_disabled",
-        "LFCR": "illiquid",
         "MFIC": "fund_reit",
         "OPRA": "dup_symbol",
-        "STRF": "listed_product",
+        "SVRA": "sector_cap",
         "SWKS": "shorts_disabled",
-        "TREE": "shorts_disabled",
         "TTEK": "shorts_disabled",
         "TUSK": "shorts_disabled"
       }
@@ -329,8 +328,8 @@
       "sector_merge_failed": false
     },
     "nasdaq": {
-      "at": "2026-12-22T21:13:29Z",
-      "fills": 0,
+      "at": "2026-12-23T15:44:42Z",
+      "fills": 1,
       "earnings_lookup_failed": 0,
       "earnings_no_date": 0,
       "blank_sector": 0,
@@ -359,8 +358,8 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 88,
-        "avg_r": -0.296
+        "n": 89,
+        "avg_r": -0.299
       }
     },
     "crypto": {
