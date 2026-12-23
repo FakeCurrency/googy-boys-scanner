@@ -2293,7 +2293,7 @@ from the five best trades; money in the market and the yearly gain on it.
 - Eight years cannot settle the plain rule: its months swing so much that it could pass
   only by being far better than its long public record. It is there as a yardstick. How
   small an edge the test can see for each of the four is worked out on made-up prices and
-  added below before the run.
+  added below before the run (it is there now, after the changes).
 - I am not blind. I have seen each screen's own older replay (all three are published on
   the site). No setting above was chosen from them.
 
@@ -2398,6 +2398,9 @@ Change 8 is the one that can help a contestant: it takes a meaningless bar out o
      With fewer nobody can say, so it is no similar share, and a trade in it is left out and
      counted.
    - A price on a day the market was shut fills nothing, but it stays one of the share's prices.
+     A missing open, high or low reads as that day's close. Dollars traded are over the share's
+     own last 20 prices.
+   - Ignition also sells after 124 daily prices, the longest hold in its own replay.
    - The 24 months are counted once, on all the trades.
 12. *Condition 5 keeps the money the same too.* Found by sending the four through made-up
     markets in which everything rises, as a list of survivors does. A trade that has gone up
@@ -2407,6 +2410,33 @@ Change 8 is the one that can help a contestant: it takes a meaningless bar out o
     it stood let both through. So in condition 5 the money in the similar shares is also kept,
     every morning, as large as what the trade is worth then. With that, between -0.2 and +0.2
     errors of those false leads are left.
+
+**How small an edge it can see,** worked out before the run on made-up prices of the real
+run's size (three histories, 300 exams with the names redrawn). The true lead over similar
+shares, a trade, that gets through 8 times in 10, both markets together:
+
+| | trades | condition 1 alone | all six |
+|---|---|---|---|
+| PhaseMap | 7,300 | 0.5% ($13) | 0.6% ($15) |
+| Momentum | 15,600 | 0.3% ($8) | 0.7% ($18) |
+| Ignition | 250 | 1.7% ($43) | 1.7% ($43) |
+| The plain rule | 2,000 | 3.0% ($75) | 3.0% ($75) |
+
+- All six ask for more where the fees are the hurdle: they are about 0.4% to 0.5% a trade,
+  and the lead has to pay them before it can beat the index fund.
+- One market alone needs about half as much again.
+- Read these as the best case. Real prices are rougher: with fat tails and shares that move
+  together the errors came out 1.1 to 1.7 times as large.
+- With nothing planted, one of the twelve met condition 1 in 10 of the 300 exams and all six
+  in 5 of them.
+
+**Tried before the run, and nothing changed by it.** The blind runs sell at the close, so they
+cannot see whether selling at a stop or a target inside the day flatters a contestant. So that
+was tried apart, with random buys on the repo's stored ASX prices: real prices, but no screen
+and no contestant. Over 40,694 buys sold by Momentum's own box, its levels fetched 0.10% a trade
+**less** than the same days' closes (error 0.02); a plain stop 3%, 6% or 10% under the price
+paid fetched 0.03% to 0.07% less. Prices bounce a little after a stop is touched. It does not
+flatter anyone, so no correction is made.
 
 **So, as it stands, a contestant passes in a place only if all six hold there:** (1) it leads
 its similar shares by the bar or more; (2) in the early years and in the late ones; (3) after
