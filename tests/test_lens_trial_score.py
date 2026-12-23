@@ -211,11 +211,17 @@ def test_twelve_shares_by_hand_every_figure(monkeypatch):
         "same_jumpiness": False, "no_wrong_prices": False}
     assert cell["months_held"] == 2, "bought in January and sold in February"
 
-    # check 5: a share in place p swings by 1 + (p + 1) / 200 and back, so its usual move is in proportion to that less
-    # one over it: A 1.03 - 1 / 1.03 = 0.0591262; B, C and D 0.0493902, 0.0688164 and 0.0784615, 0.0655560 on average.
-    # A moves 0.901919 times as much, so that much of each dollar is set against it: 3.5% - 0.901919 x 1.1667%
-    assert cell["scaled"]["per_trade"] == pytest.approx(0.0244776, abs=1e-7)
-    assert cell["months"]["scaled"] == pytest.approx([0.1030064, -0.0785288], abs=1e-7)
+    # check 5: B, C and D on the money that was in A each morning. They closed at 1.0066667, 0.9966667, 0.9966667 and
+    # 1.0033333, and opened session 11 at 1.02; A was worth 1, 1.04, 1.10 and 1.08 those mornings
+    by_january = 1 * 0.0066667 + 1.04 * (0.9966667 / 1.0066667 - 1)       # -0.36645%
+    first_half = by_january + 1.10 * (1.02 / 0.9966667 - 1)               # sold at the open of session 11: +2.20880%
+    other_half = by_january + 1.10 * 0 + 1.08 * (1.0033333 / 0.9966667 - 1)      # and at the close of 12: +0.35596%
+    # A share in place p swings by 1 + (p + 1) / 200 and back, so its usual move is in proportion to that less one over
+    # it: A 1.03 - 1 / 1.03 = 0.0591262; B, C and D 0.0493902, 0.0688164 and 0.0784615, 0.0655560 on average. A moves
+    # 0.901919 times as much, so that much of each dollar is set against it: 3.5% - 0.901919 x 1.28238%
+    assert cell["scaled"]["per_trade"] == pytest.approx(0.035 - 0.901919 * (first_half + other_half) / 2, abs=1e-7)
+    assert cell["scaled"]["per_trade"] == pytest.approx(0.0234339, abs=1e-7)
+    assert cell["months"]["scaled"] == pytest.approx([0.1033051, -0.0798711], abs=1e-7)
     # check 6: no wrong price was held, so the figures it reads are the same ones
     assert cell["clean"] == {"left_out": 0, "trades": 1, **{k: cell[k] for k in ("lead", "fund", "year", "scaled")}}
 
@@ -275,6 +281,34 @@ def test_twelve_shares_by_hand_every_figure(monkeypatch):
     assert _cell(answer, "ignition")["trades"] == 0 and _cell(answer, "ignition")["verdict"] == "TOO FEW"
 
 
+def test_in_a_market_that_only_rises_holding_the_winners_is_no_lead_in_check_5(monkeypatch):
+    """Every share gains 0.2% a day, give or take 3%, and nobody picks. A trade is held for 100 sessions unless it falls
+    10% first, so the ones still held have risen: more money at work in the same rise. Check 1 takes that for a lead of
+    more than 1% a trade (1.3% over 40 such markets, error 0.1); in check 5 the similar shares have the same money at
+    work, and nothing is left (0.04%)."""
+    _dates(monkeypatch, "2021-01-01", "2022-01-01")
+    day, f, leads = _days("2020-01-06", 1000), np.full(1000, 100.0), []
+    for seed in range(6):
+        c = 10 * np.exp(np.cumsum(np.random.default_rng(seed).normal(0.002 - 0.00045, 0.03, (1000, 60)), axis=0))
+        o = np.vstack([c[:1], c[:-1]])
+        shares = [Bars(f"S{j:02d}", "asx", day, *(x[:, j] for x in (o, np.maximum(o, c), np.minimum(o, c), c)),
+                       np.full(1000, 1e6)) for j in range(60)]
+        trades = []
+        for b in shares:
+            i = 260
+            while i < 890:
+                fell = np.flatnonzero(b.c[i + 1:i + 101] < 0.9 * b.o[i + 1])
+                last = i + 1 + (int(fell[0]) if len(fell) else 99)
+                trades.append(_trade(b, i, [(last, "close", 1.0)]))
+                i = last + 1
+        m = ls.build("asx", shares, Bars("FUND", "asx", day, f, f, f, f, f), day, _any_time)
+        table = {k: np.array(x) for k, x in ls.per_trade(ls.prepare({"asx": m}, trades)).items() if k != "who"}
+        on_its_money = table["alike_scaled"] * table["alike_jumpy"] / table["jumpy"]
+        leads.append([(table["own"] - x).mean() for x in (table["alike"], on_its_money)])
+    check_1, check_5 = np.mean(leads, axis=0)
+    assert check_1 > 0.01 and abs(check_5) < 0.004, leads
+
+
 def test_a_share_that_moves_more_than_its_similar_shares_has_more_money_set_against_it(monkeypatch):
     """D is nearest to A and I (8 away each), then to B and C (10 each; B is the first ticker). It fell 15%, they
     fell 9%, stood still and rose 6%: 1% down on average. Check 5's jumpiness is the one of the day of the signal:
@@ -287,8 +321,12 @@ def test_a_share_that_moves_more_than_its_similar_shares_has_more_money_set_agai
     # D's usual move is in proportion to 1.04 - 1 / 1.04 = 0.0784615, theirs to 0.0591262, 0.0493902 and 1.05 - 1 / 1.05
     # = 0.0976190, on average 0.0687118: 1.141893 times. By the end of January D was down 5% and they were up 4%
     assert cell["lead"]["per_trade"] == pytest.approx(-0.14)
-    assert cell["scaled"]["per_trade"] == pytest.approx(-0.15 + 1.141893 * 0.01, abs=1e-8)
-    assert cell["months"]["scaled"] == pytest.approx([-0.05 - 1.141893 * 0.04, -0.10 + 1.141893 * 0.05], abs=1e-7)
+    # their closes 1.0166667, 1.04, 1.0366667 and 0.99, on the 1, 1.01, 0.95 and 0.90 that D was worth those mornings
+    january = 1 * 0.0166667 + 1.01 * (1.04 / 1.0166667 - 1)               # +3.98470%
+    february = 0.95 * (1.0366667 / 1.04 - 1) + 0.90 * (0.99 / 1.0366667 - 1)     # -4.35593%
+    assert (january, february) == pytest.approx((0.0398470, -0.0435593), abs=1e-7)
+    assert cell["months"]["scaled"] == pytest.approx([-0.05 - 1.141893 * january, -0.10 - 1.141893 * february], abs=1e-7)
+    assert cell["scaled"]["per_trade"] == pytest.approx(-0.1457609, abs=1e-7)
 
 
 def test_the_months_a_contestant_held_something_in(monkeypatch):
@@ -561,6 +599,21 @@ def _walk(t: dict, names: list[str], W: dict) -> tuple[dict, dict]:
     return gain, gain_a
 
 
+def _on_its_money(t: dict, names: list[str], W: dict) -> dict:
+    """{day: what its similar shares made on the money that was in the trade that morning}, a day at a time."""
+    own, base = W[t["sym"]], W[t["sym"]][t["day"]][0]
+    left, mine, theirs, gain = 1.0, 1.0, 1.0, {}
+    part_of = lambda day, at: sum(W[n][day][at] / W[n][t["day"]][0] for n in names) / len(names)
+    for day in [x for x in own if t["day"] <= x <= t["legs"][-1][0]]:
+        gain[day] = 0.0
+        for _d, kind, _price, part, _why in [leg for leg in t["legs"] if leg[0] == day]:
+            gain[day] += part * mine * (part_of(day, 0 if kind == "open" else 1) / theirs - 1)
+            left -= part
+        gain[day] += left * mine * (part_of(day, 1) / theirs - 1)
+        mine, theirs = own[day][1] / base, part_of(day, 1)
+    return gain
+
+
 def test_the_days_of_a_trade_add_up_to_its_result_and_to_the_months(three_years, dates):
     shares, fund, days, _m, _t = three_years
     shares = [replace(b, o=b.o.copy(), h=b.h.copy(), l=b.l.copy(), c=b.c.copy()) for b in shares]
@@ -582,8 +635,8 @@ def test_the_days_of_a_trade_add_up_to_its_result_and_to_the_months(three_years,
     for i, t in enumerate(s.trades):
         walked = dict(zip(("own", "alike"), _walk(t, _names(exam, i), W)))
         walked["fund"] = _walk(t, [fund.ticker], W)[1]                    # the fund is bought and sold as they are
-        move = total["jumpy"][i] / total["alike_jumpy"][i]                # check 5: the same days, as much money
-        walked["alike_scaled"] = {day: move * x for day, x in walked["alike"].items()}
+        move = total["jumpy"][i] / total["alike_jumpy"][i]                # check 5: as jumpy, and as much money
+        walked["alike_scaled"] = {day: move * x for day, x in _on_its_money(t, _names(exam, i), W).items()}
         for side, gains in walked.items():
             assert sum(gains.values()) == pytest.approx(total[side][i], abs=1e-12), (side, t)
             for day, x in gains.items():
@@ -1209,7 +1262,7 @@ def test_the_cells_can_be_recounted_from_the_table_of_trades(two_markets, dates)
     exam, answer, table = two_markets
     f = pd.DataFrame(table)
     f["lead"], f["after"] = f["own"] - f["alike"], f["own"] - f["fees"] - f["fund"]
-    f["low"], f["even"] = f["worst"] - f["alike"], f["own"] - f["jumpy"] / f["alike_jumpy"] * f["alike"]
+    f["low"], f["even"] = f["worst"] - f["alike"], f["own"] - f["alike_scaled"]
     column = {"lead": "lead", "fund": "after", "worst": "low", "year": "year_lead", "scaled": "even", "timing": "timing"}
     for c in answer["cells"] + answer["printed"]:
         mine = f[(f["who"] == c["who"]) & (f["row"] == c["row"]) & ((f["mk"] == c["place"]) | (c["place"] == "both"))]
@@ -1370,8 +1423,11 @@ def test_every_number_in_config_is_the_one_the_pass_mark_states():
         ("(the six)",):
             "only if all six hold there: (1) it leads its similar shares by the bar or more; (2) in the early years and in "
             "the late ones; (3) after its fees it leads the index fund in both; (4) it still leads similar shares with the "
-            "same past year (the three screens only); (5) condition 1 holds again at the same jumpiness; (6) all of that "
-            "holds without the trades that held a wrong price.",
+            "same past year (the three screens only); (5) condition 1 holds again at the same jumpiness and with the same "
+            "money at work; (6) all of that holds without the trades that held a wrong price.",
+        ("(the same money)",):
+            "in condition 5 the money in the similar shares is also kept, every morning, as large as what the trade is worth "
+            "then.",
         ("ALIKE_MAX_SHARE", "ALIKE_MIN"):
             f"Never more than {word[c.LENS_TRIAL_ALIKE_MAX_SHARE]} of that day's names; a trade with fewer than "
             f"{c.LENS_TRIAL_ALIKE_MIN} to compare with is left out and counted.",
