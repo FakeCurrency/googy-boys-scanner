@@ -2221,9 +2221,9 @@ out: only the coins that survived are on today's list, and their old prices are 
   hangs on which name got the last slot. A trade still open at the end counts at its last
   price.
 
-**Opponent 1, a similar share.** The average of the 50 shares nearest to it that day, on
-the same market and also buyable that day, ranked by how much they move in a day (over 250
-sessions) and by dollars traded (over 20). Never more than a third of that day's names; a
+**Opponent 1, a similar share.** The average of the 50 shares nearest to it that day (20
+since change 4 below), on the same market and also buyable that day, ranked by how much
+they move in a day (over 250 sessions) and by dollars traded (over 20). Never more than a third of that day's names; a
 trade with fewer than 10 to compare with is left out and counted. They are bought at the
 same open and sold in the same portions on the same days (at the open if the trade sold at
 an open, else at that day's close). Both sides pay the same fees, so fees drop out.
@@ -2237,7 +2237,8 @@ pays nothing.
 both markets in one month together. The lead is the average month; its error comes from how
 much the months differ. So one lucky month cannot pass for a rule that works.
 
-**A contestant PASSES in a place only if all four hold there:**
+**A contestant PASSES in a place only if all four hold there** (six since changes 5 and 7
+below):
 
 1. its lead over the similar share is at least **2.5 times its own error**, or more if the
    months ask for more: the run takes every real lead out, redraws whole months 10,000
@@ -2299,3 +2300,62 @@ UTC, commit `d723564dc`; no price has been run):
    The other conditions only make a pass harder, so counting them in would have let a wrong
    marking through. The average and the spread of their leads are printed too (about zero,
    and about one error, if the marking is right), so a lean in it would show.
+
+Changes 4 to 10 were written on 23 Dec after the test had been built and tried on made-up
+prices, and before any real price was run. Changes 5 and 7 can only turn a pass down. Change
+4 makes the comparison closer and change 6 keeps false prices out, whichever way they point.
+Change 8 is the one that can help a contestant: it takes a meaningless bar out of its way.
+
+4. *Closer similar shares:* the average of the **20** nearest shares, not 50. Nobody is
+   jumpier than the jumpiest shares, so their 50 nearest were clearly calmer (15%), and
+   where jumpy shares earn more, that alone looks like skill. Survivors do earn more, and
+   today's list holds only survivors. On made-up prices like that, a contestant that bought
+   from the jumpiest tenth blindly led by 1.8 errors against 50 and by 1.1 against 20. The
+   error itself did not grow.
+5. *Condition 5, the same jumpiness.* For what is left of that gap, condition 1 has to hold
+   twice: once as written, and once with the money in the similar shares scaled so that
+   they move as much as the share bought (its usual move in a day over theirs, both known
+   on the day of the signal). With it the same blind contestant led by 0.3.
+6. *A wrong price fills nothing.* Nothing is bought or sold on a day that opens at a wrong
+   price: every order waits for the next day. If only the day's high or low is wrong, the
+   higher and the lower of its open and close stand in for them. (One false day had turned
+   a lead of -$14 into +$6,901.) A share that opens at a wrong price on the day of the buy
+   is not a similar share for that trade.
+7. *Condition 6, without the wrong prices.* A pass has to stand, by all the other
+   conditions, with every trade that held a wrong price left out.
+8. *Too few to judge.* A contestant that held something in fewer than **24 of the 96
+   months** in a place cannot pass there, and has no say in the bar. One with four trades
+   had pushed everybody's bar from 2.6 to 45.
+9. *Words spelled out,* so that two people building this get the same trades:
+   - PhaseMap's first target is done when a day closes above the far edge of its first
+     target zone; that is sold at the next open. The engine lets a setup go 20 sessions
+     after it stalls, or when its floor breaks. The hard floor is a resting stop here,
+     which is stricter than the screen: that waits for a close below it. A+ can only come
+     from the day after the signal, so in practice every card judged is an A.
+   - Momentum's stop moves to the price paid after the first target and to the first
+     target after the second. Its first 260 daily prices give no signal.
+   - A target is a resting order too: sold at its level, or at the open if the price opens
+     above it.
+   - A session is a day on which at least a quarter of the market's listed shares trade.
+     Buyable that day also means that the share traded that day.
+   - The third of that day's names counts the other shares, not the one bought. Condition
+     4's past year is 252 sessions. The range printed beside an answer is two errors either
+     way.
+   - A blind name is drawn from the shares its trade is compared with: never the real name,
+     and never one with a recent wrong price.
+   - A trade still open at the end pays its selling fee as if it had been sold there.
+10. *Two more things it cannot do.*
+   - The bar cannot see a bad month that has not come yet. A rule that earns a little most
+     months and loses a lot once in four years looks good in the stretches that miss it. On
+     made-up months like that one of the twelve got through 14 times in 100, not 0 to 6.
+   - A share's price moves in steps, and nothing here charges for them. One step on a 5 cent
+     share is 2%. So whatever buys the cheapest shares looks better against the fund than it
+     would be.
+
+**So, as it stands, a contestant passes in a place only if all six hold there:** (1) it leads
+its similar shares by the bar or more; (2) in the early years and in the late ones; (3) after
+its fees it leads the index fund in both; (4) it still leads similar shares with the same past
+year (the three screens only); (5) condition 1 holds again at the same jumpiness; (6) all of
+that holds without the trades that held a wrong price. With something held in fewer than 24
+months it is too few to judge, and with more than 5 of the 40 blind runs passing nobody gets an
+answer.
