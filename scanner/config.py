@@ -1092,7 +1092,7 @@ LENS_TRIAL_MIN_SESSIONS = 250           # a share needs this many bars before it
 LENS_TRIAL_SESSION_SHARE = 0.25         # a day counts as a session when at least this share of the names listed
                                         # then traded: a stray bar on a holiday must not make one
 LENS_TRIAL_FUND = {"asx": "STW.AX", "nasdaq": "QQQ"}
-LENS_TRIAL_ALIKE_N = 50                 # a similar share = the average of this many nearest ...
+LENS_TRIAL_ALIKE_N = 20                 # a similar share = the average of this many nearest ...
 LENS_TRIAL_ALIKE_MAX_SHARE = 1 / 3      # ... never more than this share of that day's names ...
 LENS_TRIAL_ALIKE_MIN = 10               # ... and with fewer than this the trade is left out
 LENS_TRIAL_JUMPY_SESSIONS = 250         # how much a share moves in a day, over this many sessions
@@ -1105,6 +1105,8 @@ LENS_TRIAL_YEAR_SESSIONS = 252          # check 4: "over the past year" is the c
 LENS_TRIAL_DAY_LIMIT = 4.0              # a one-day move beyond x4 or 1/4 is a wrong price: counted as that
 LENS_TRIAL_WRONG_SESSIONS = 250         # a share with a wrong price this recently is not picked by the plain rule
                                         # and is nobody's similar share
+LENS_TRIAL_MIN_MONTHS = 24              # a contestant that held something in fewer months than this in a place is
+                                        # too few to judge there: it cannot pass and has no say in the bar
 LENS_TRIAL_MIN_ERRORS = 2.5             # a pass leads by at least this many of its own errors ...
 LENS_TRIAL_LUCK_SHARE = 0.05            # ... and by more than the luckiest of the twelve gets this often
 LENS_TRIAL_LUCK_DRAWS = 10_000
