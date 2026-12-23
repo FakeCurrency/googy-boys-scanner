@@ -929,6 +929,19 @@ def test_ignition_through_its_real_thresholds():
     assert [t["legs"][0][4] for t in trades] == ["rule"] * 2        # out on the close under its trail
 
 
+def test_a_close_exactly_on_ignitions_average_is_not_under_it():
+    """Real prices move in cents, so a close can be the average itself, and the computer's average of nine cents
+    can end in ...003. By hand: the last nine closes add up to 34.92, and 34.92 / 9 is 3.88, the last close."""
+    closes = [3.10] * 280 + [3.85, 3.83, 3.84, 3.85, 3.86, 3.92, 3.94, 3.95, 3.88, 3.87]
+    assert round(sum(closes[280:289]), 10) == 34.92 and round(sum(closes[281:290]), 10) == 34.94
+    f = pd.DataFrame({k: closes for k in ("Open", "High", "Low", "Close")} | {"Volume": 1e6},
+                     index=pd.bdate_range("2024-01-01", periods=290))
+    b = R.bars_of("TST.AX", "asx", f, "Test Ltd", "Materials")
+    trail = ignition.base_features(R._frame(b), "asx")["trail"].to_numpy()
+    assert trail[288] > b.c[288], "the page's own average ends a hair above"
+    assert R._under(b.c, trail)[287:].tolist() == [False, False, True]
+
+
 def test_dtr_stays_out_from_the_day_its_chart_drew_the_rule():
     out = {"signals": 1, "trades": 0, "design_case": 1}
     assert _coil_case("2026-09-01", "DTR.AX") == ([], {"judged": out, "own_floors": out})
