@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23T19:14:02Z",
+  "generated_at": "2026-12-23T19:24:35Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -159,8 +159,8 @@
       0.15
     ]
   },
-  "open_total": 60,
-  "closed_total": 243,
+  "open_total": 59,
+  "closed_total": 244,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
     "generated_at": "2026-12-02T05:34:22Z",
@@ -201,7 +201,7 @@
       ],
       [
         "2026-12-30",
-        2
+        1
       ],
       [
         "2027-01-04",
@@ -260,9 +260,6 @@
         "utilities": 3,
         "communication services": 2,
         "materials": 2
-      },
-      "crypto": {
-        "crypto-alt": 1
       }
     }
   },
@@ -281,7 +278,7 @@
       }
     },
     "crypto": {
-      "at": "2026-12-23T18:24:35Z",
+      "at": "2026-12-23T19:24:32Z",
       "reasons": {}
     },
     "nasdaq": {
@@ -320,7 +317,7 @@
       "sector_merge_failed": false
     },
     "crypto": {
-      "at": "2026-12-23T18:24:35Z",
+      "at": "2026-12-23T19:24:32Z",
       "fills": 0,
       "earnings_lookup_failed": null,
       "earnings_no_date": null,
@@ -371,8 +368,8 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 10,
-        "avg_r": -0.39
+        "n": 11,
+        "avg_r": -0.449
       }
     }
   },

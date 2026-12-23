@@ -2,109 +2,7 @@
   "version": 2,
   "mode": "paper",
   "market": "crypto",
-  "open": [
-    {
-      "id": "GOMINING:long:1W:2026-12-01",
-      "symbol": "GOMINING",
-      "name": "GoMining Token",
-      "sector": "",
-      "market": "crypto",
-      "direction": "long",
-      "grade": "A+",
-      "entry_type": "reclaim",
-      "timeframe": "1W",
-      "entry": 0.37731099,
-      "stop": 0.30489611,
-      "tp1": 0.43726501,
-      "tp2": 0.50969201,
-      "tp3": 0.56509501,
-      "scale": [
-        0.25,
-        0.5,
-        0.15
-      ],
-      "risk": 0.07241488,
-      "rr": 1.83,
-      "trigger_bar": "2026-12-04",
-      "entry_date": "2026-12-01",
-      "opened_at": "2026-12-01T00:01:04+00:00",
-      "status": "open",
-      "tp1_hit": false,
-      "tp2_hit": false,
-      "tp3_hit": false,
-      "booked_pct": 0.0,
-      "realized_r": -0.0073,
-      "gross_r": 0.0,
-      "cost_r": 0.0073,
-      "exits": [],
-      "mae": 0.31051502,
-      "mfe": 0.37803963,
-      "mae_r": -0.922,
-      "mfe_r": 0.01,
-      "entry_type_label": "Close back above the 200 SMA after rejection",
-      "units": 6625.8340368,
-      "notional": 2500.0,
-      "leverage": 0.02,
-      "leverage_target": 3.0,
-      "risk_pct": 0.3199,
-      "risk_usd": 479.81,
-      "risk_usd_basis": "fill",
-      "sizing_mode": "fixed_notional",
-      "cycle": "hc4-2",
-      "review": [
-        {
-          "code": "heavy_risk",
-          "share_pct": 10.7,
-          "stop_pct": 19.2,
-          "risk_usd": 479.81,
-          "limit_usd": 4500.0,
-          "note": "a 1R loss here is $480 - 11% of the $4,500 daily loss guard, on a 19% stop"
-        }
-      ],
-      "source": "vivek_bot",
-      "lens": "vivek",
-      "level_tf": "weekly",
-      "signal_entry": 0.37731099,
-      "fill_slip_bps": 0.0,
-      "last_mark": 0.31051502,
-      "last_mark_day": "2026-12-23",
-      "data_source": "yahoo",
-      "anchor": [
-        "2026-12-22",
-        0.3223949969
-      ],
-      "adv": 13663508.8,
-      "adv_share": 0.00018297,
-      "score": 8,
-      "rank": 1,
-      "rank_of": 1,
-      "freed_by": {
-        "id": "TRX:long:3D:2026-11-19",
-        "exit_reason": "stop"
-      },
-      "trigger_bar_forming": true,
-      "day_marks": {
-        "2026-12-15": 0.33597428,
-        "2026-12-16": 0.32156938,
-        "2026-12-17": 0.31718162,
-        "2026-12-18": 0.32159713,
-        "2026-12-19": 0.31673515,
-        "2026-12-20": 0.3244552,
-        "2026-12-21": 0.32099307,
-        "2026-12-22": 0.32142836,
-        "2026-12-23": 0.32214701
-      },
-      "unreal_r": -0.922,
-      "unreal_usd": -442.58,
-      "d14": {
-        "day": "2026-12-15",
-        "held": 14,
-        "mfe_r": 0.01,
-        "r": -0.547,
-        "tp1_hit": false
-      }
-    }
-  ],
+  "open": [],
   "closed": [
     {
       "id": "BDX:long:1W:2026-06-28",
@@ -1142,6 +1040,128 @@
       "exit_reason": "stop",
       "hold_days": 12,
       "stop_slip_r": 0.011
+    },
+    {
+      "id": "GOMINING:long:1W:2026-12-01",
+      "symbol": "GOMINING",
+      "name": "GoMining Token",
+      "sector": "",
+      "market": "crypto",
+      "direction": "long",
+      "grade": "A+",
+      "entry_type": "reclaim",
+      "timeframe": "1W",
+      "entry": 0.37731099,
+      "stop": 0.30489611,
+      "tp1": 0.43726501,
+      "tp2": 0.50969201,
+      "tp3": 0.56509501,
+      "scale": [
+        0.25,
+        0.5,
+        0.15
+      ],
+      "risk": 0.07241488,
+      "rr": 1.83,
+      "trigger_bar": "2026-12-04",
+      "entry_date": "2026-12-01",
+      "opened_at": "2026-12-01T00:01:04+00:00",
+      "status": "closed",
+      "tp1_hit": false,
+      "tp2_hit": false,
+      "tp3_hit": false,
+      "booked_pct": 1.0,
+      "realized_r": -1.0363,
+      "gross_r": -1.0231,
+      "cost_r": 0.0132,
+      "exits": [
+        {
+          "reason": "stop",
+          "price": 0.30322638,
+          "pct": 1.0,
+          "date": "2026-12-23"
+        }
+      ],
+      "mae": 0.30322638,
+      "mfe": 0.37803963,
+      "mae_r": -1.023,
+      "mfe_r": 0.01,
+      "entry_type_label": "Close back above the 200 SMA after rejection",
+      "units": 6625.8340368,
+      "notional": 2500.0,
+      "leverage": 0.02,
+      "leverage_target": 3.0,
+      "risk_pct": 0.3199,
+      "risk_usd": 479.81,
+      "risk_usd_basis": "fill",
+      "sizing_mode": "fixed_notional",
+      "cycle": "hc4-2",
+      "review": [
+        {
+          "code": "heavy_risk",
+          "share_pct": 10.7,
+          "stop_pct": 19.2,
+          "risk_usd": 479.81,
+          "limit_usd": 4500.0,
+          "note": "a 1R loss here is $480 - 11% of the $4,500 daily loss guard, on a 19% stop"
+        }
+      ],
+      "source": "vivek_bot",
+      "lens": "vivek",
+      "level_tf": "weekly",
+      "signal_entry": 0.37731099,
+      "fill_slip_bps": 0.0,
+      "last_mark": 0.30322638,
+      "last_mark_day": "2026-12-23",
+      "data_source": "yahoo",
+      "anchor": [
+        "2026-12-22",
+        0.3223949969
+      ],
+      "adv": 13663508.8,
+      "adv_share": 0.00018297,
+      "score": 8,
+      "rank": 1,
+      "rank_of": 1,
+      "freed_by": {
+        "id": "TRX:long:3D:2026-11-19",
+        "exit_reason": "stop"
+      },
+      "trigger_bar_forming": true,
+      "day_marks": {
+        "2026-12-15": 0.33597428,
+        "2026-12-16": 0.32156938,
+        "2026-12-17": 0.31718162,
+        "2026-12-18": 0.32159713,
+        "2026-12-19": 0.31673515,
+        "2026-12-20": 0.3244552,
+        "2026-12-21": 0.32099307,
+        "2026-12-22": 0.32142836,
+        "2026-12-23": 0.32214701
+      },
+      "d14": {
+        "day": "2026-12-15",
+        "held": 14,
+        "mfe_r": 0.01,
+        "r": -0.547,
+        "tp1_hit": false
+      },
+      "exit_price": 0.30322638,
+      "exit_date": "2026-12-23",
+      "closed_at": "2026-12-23T19:24:32+00:00",
+      "exit_reason": "stop",
+      "hold_days": 22,
+      "stop_slip_r": 0.0231,
+      "stop_bar": {
+        "date": "2026-12-23",
+        "open": 0.32239452,
+        "low": 0.30322638
+      },
+      "resting_stop": {
+        "hit": "2026-12-23",
+        "px": 0.30489611,
+        "r": -1.0
+      }
     }
   ],
   "guard": {
@@ -1152,28 +1172,28 @@
       "breach_kind": null,
       "limit_usd": 4500.0,
       "limit_pct": 3.0,
-      "week_usd": -44.17,
+      "week_usd": -95.63,
       "week_limit_usd": 9000.0,
       "week_limit_pct": 6.0,
       "week_measured": true,
       "week_unpriced_worst_usd": 0.0,
-      "worst_session_usd": -77.07,
-      "worst_week_usd": -44.17,
-      "realised_usd": 0.0,
+      "worst_session_usd": -128.53,
+      "worst_week_usd": -95.63,
+      "realised_usd": -128.53,
       "open_realised_usd": 0.0,
-      "unrealised_usd": -77.07,
-      "session_usd": -77.07,
+      "unrealised_usd": 0.0,
+      "session_usd": -128.53,
       "unpriced": [],
       "unpriced_worst_usd": 0.0,
-      "open": 1,
-      "open_total_usd": -446.08,
+      "open": 0,
+      "open_total_usd": 0.0,
       "notified": ""
     }
   },
   "summary": {
-    "open": 1,
-    "unreal_usd": -442.58,
+    "open": 0,
+    "unreal_usd": 0,
     "updated_day": "2026-12-23"
   },
-  "updated_at": "2026-12-23T18:24:35+00:00"
+  "updated_at": "2026-12-23T19:24:32+00:00"
 }
