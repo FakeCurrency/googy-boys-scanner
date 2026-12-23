@@ -2323,7 +2323,7 @@ UTC, commit `d723564dc`; no price has been run):
    marking through. The average and the spread of their leads are printed too (about zero,
    and about one error, if the marking is right), so a lean in it would show.
 
-Changes 4 to 10 were written on 23 Dec after the test had been built and tried on made-up
+Changes 4 to 11 were written on 23 Dec after the test had been built and tried on made-up
 prices, and before any real price was run. Changes 5 and 7 can only turn a pass down. Change
 4 makes the comparison closer and change 6 keeps false prices out, whichever way they point.
 Change 8 is the one that can help a contestant: it takes a meaningless bar out of its way.
@@ -2368,13 +2368,28 @@ Change 8 is the one that can help a contestant: it takes a meaningless bar out o
    - A blind name is drawn from the shares its trade is compared with: never the real name,
      and never one with a recent wrong price.
    - A trade still open at the end pays its selling fee as if it had been sold there.
-10. *Two more things it cannot do.*
+10. *Three more things it cannot do.*
    - The bar cannot see a bad month that has not come yet. A rule that earns a little most
      months and loses a lot once in four years looks good in the stretches that miss it. On
      made-up months like that one of the twelve got through 14 times in 100, not 0 to 6.
    - A share's price moves in steps, and nothing here charges for them. One step on a 5 cent
      share is 2%. So whatever buys the cheapest shares looks better against the fund than it
      would be.
+   - A false price less than four times away is not seen: a missed 1-for-2 split looks like a
+     halving. It happens to both sides alike.
+11. *What a wrong price is, and a few last words.* Settled when two separately written copies
+    of the test were laid side by side:
+   - A wrong price is any of a day's four prices (open, high, low, close) more than four times
+     away from the close before. One such day keeps a share off the plain rule's list and out
+     of the similar shares for 250 sessions, and condition 6 leaves out every trade that held
+     one.
+   - The day after a wrong close usually opens more than four times away from it. That is a
+     wrong open too, so nothing fills on that day either.
+   - Only the trade itself waits. A similar share with a wrong price on the day of a sale is
+     sold that day, and its move counts as four times at most (change 1).
+   - Condition 5 scales by the usual move of the share bought over the average of its similar
+     shares' usual moves. Conditions 5 and 6 are held to condition 1's bar.
+   - The 24 months are counted once, on all the trades.
 
 **So, as it stands, a contestant passes in a place only if all six hold there:** (1) it leads
 its similar shares by the bar or more; (2) in the early years and in the late ones; (3) after

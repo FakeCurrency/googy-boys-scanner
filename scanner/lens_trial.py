@@ -929,9 +929,10 @@ def _wrong_prices(rep: dict) -> list[str]:
             for (mk, sym, day), (times, by) in sorted(held.items())]
     n, limit = len(rep["answer"]["wrong_prices"]), config.LENS_TRIAL_DAY_LIMIT
     out = ["## Wrong prices", "",
-           f"How to read it: a price that moved more than {limit:g} times up or down in a day is taken as wrong and "
-           f"counted as {limit:g} times, on both sides. On a day a share opens at one, nothing in it is bought or sold. "
-           f"{n:,} trades held such a day; each day is listed with its size and the trades that held it.", ""]
+           f"How to read it: any of a day's four prices (open, high, low, close) more than {limit:g} times away from the "
+           f"close before is taken as wrong. A move that big counts as {limit:g} times, on both sides, and no order fills "
+           f"at such a price. {n:,} trades held such a day; each day is listed with how many times the close before it was, "
+           "and the trades that held it.", ""]
     out += _table(["market", "share", "day", "moved", "held by"], rows[:_LISTED]) if rows else ["None.", ""]
     if len(rows) > _LISTED:
         out += [f"And {len(rows) - _LISTED:,} more, in the report file.", ""]
