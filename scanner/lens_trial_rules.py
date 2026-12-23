@@ -13,7 +13,8 @@ what the pass mark puts around them, the same for all three:
 * THE SALE: a stop is an order resting in the market, filled at its level, or at
   the open when the price jumped past it, and inside one bar it comes before a
   target. What a rule decides at a close is done at the next open the share
-  trades. A bar with no volume fills nothing.
+  trades. A bar with no volume fills nothing, and neither does a day that opens at
+  a wrong price.
 
 The plain rule that sits the test beside them needs every share at once, so it
 lives with the marking (lens_trial_score.py).
@@ -22,7 +23,7 @@ lives with the marking (lens_trial_score.py).
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -125,6 +126,19 @@ def sessions_of(shares: list[Bars]) -> np.ndarray:
         traded[np.searchsorted(days, b.day[b.v > 0])] += 1
     listed = np.cumsum(change)[:-1]
     return days[traded >= config.LENS_TRIAL_SESSION_SHARE * listed]
+
+
+def wrong_prices(b: Bars) -> tuple[np.ndarray, Bars]:
+    """(per bar: is its open a wrong price, the bars an order in the market sees). A
+    price more than LENS_TRIAL_DAY_LIMIT times away from the close before it is taken
+    as wrong. A wrong high or low gives way to the higher or the lower of that day's
+    open and close. The screens' own code keeps seeing the bars as they are."""
+    limit = float(config.LENS_TRIAL_DAY_LIMIT)
+    before = np.r_[np.nan, b.c[:-1]]                        # the first bar has none: nothing in it is wrong
+    up, down = (lambda x: x / before > limit), (lambda x: x / before < 1 / limit)
+    seen = replace(b, h=np.where(up(b.h), np.maximum(b.o, b.c), b.h),
+                   l=np.where(down(b.l), np.minimum(b.o, b.c), b.l))
+    return up(b.o) | down(b.o), seen
 
 
 def buyable(b: Bars, floors: tuple[float, float] | None = None) -> np.ndarray:
@@ -244,9 +258,10 @@ def _refused(px: float, s: Signal) -> str:
 def _sales(b: Bars, fills: np.ndarray, first: int, last: int, s: Signal) -> tuple[list[list], list[float]]:
     """(the legs, each leg's price with a stop filled at the day's worst) of a trade
     bought at the open of bar ``first``, whose own range counts from there on.
-    ``fills`` = the bars an order can fill on; what the screen decides at a close is
-    read on every bar. The stop goes to the price paid after the first target and to
-    the first target after the second, as in scanner/rmodel.py."""
+    ``b`` = the bars as an order sees them (``wrong_prices``), ``fills`` = the ones it
+    can fill on; what the screen decides at a close is read on every bar. The stop goes
+    to the price paid after the first target and to the first target after the second,
+    as in scanner/rmodel.py."""
     legs, worst = [], []
     stop, held, hit, due = s.stop, 1.0, 0, False
 
@@ -286,11 +301,12 @@ def trades_of(b: Bars, sessions: np.ndarray) -> tuple[list[dict], dict]:
     if not on.any() or len(b.day) < config.LENS_TRIAL_MIN_SESSIONS:
         return trades, counts                               # nothing in it could be bought on any day
     last = int(np.flatnonzero(on)[-1])
-    fills = on & (b.v > 0)
+    traded = on & (b.v > 0)
+    wrong_open, seen = wrong_prices(b)
     after = np.searchsorted(sessions, b.day, side="right")  # the session after each bar: its place ...
     next_day = np.append(sessions, -1)[after]               # ... its day, -1 when there is none yet ...
     buy = np.searchsorted(b.day, next_day).clip(max=last)   # ... and its bar in this share, if the
-    trades_then = (b.day[buy] == next_day) & fills[buy]     # share trades that day
+    trades_then = (b.day[buy] == next_day) & traded[buy]    # share trades that day
     counted = after >= np.searchsorted(sessions, np.datetime64(config.LENS_TRIAL_FROM, "D").astype(np.int64))
     own = (0.0, ignition.Params.from_config(b.market).min_base_turnover)
     can_buy = {row: buyable(b, own if row == "own_floors" else None)
@@ -309,11 +325,12 @@ def trades_of(b: Bars, sessions: np.ndarray) -> tuple[list[dict], dict]:
                    "trade_open" if b.day[i] < free[s.row] else
                    "no_next_session" if next_day[i] < 0 else
                    "no_trade_next_session" if not trades_then[i] else
+                   "wrong_price" if wrong_open[buy[i]] else
                    _refused(b.o[buy[i]], s))
             if why:
                 tally[why] = tally.get(why, 0) + 1
                 continue
-            legs, worst = _sales(b, fills, int(buy[i]), last, s)
+            legs, worst = _sales(seen, traded & ~wrong_open, int(buy[i]), last, s)
             free[s.row] = legs[-1][0]
             tally["trades"] += 1
             trades.append({"who": who, "row": s.row, "mk": b.market, "sym": b.ticker,

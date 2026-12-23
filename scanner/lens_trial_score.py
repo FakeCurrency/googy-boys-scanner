@@ -42,7 +42,7 @@ KINDS = ("open", "in", "close")
 _SAME = 1e-6            # two prices this close (as a share of either) are the same price: float noise, no more
 _ALL_ALIKE = 1e-12      # months that differ by less than this (as a share of their size) do not differ at all
 _DAY_SPAN = 1_000_000   # more than any day number, so share number x this + day is one sorted key
-_LOOK_UPS = 40_000      # lines looked up at once: 50 shares each, about 16 MB
+_LOOK_UPS = 40_000      # lines looked up at once: 20 shares each, about 6 MB
 
 
 # ── days and months ──────────────────────────────────────────────────────────
@@ -73,7 +73,7 @@ def _runs(n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 class Market:
     """One market: a line per session, a column per share (sorted by ticker, so the order they were handed
     in changes nothing). ``K`` and ``Ko`` carry one spare column of ones at the end: a trade with fewer than
-    50 similar shares points its empty places there."""
+    20 similar shares points its empty places there."""
     key: str
     tickers: list
     sessions: np.ndarray
@@ -82,6 +82,7 @@ class Market:
     K: np.ndarray               # worth at the close; between a share's bars the close is carried
     Ko: np.ndarray              # worth at the open
     traded: np.ndarray          # a bar with volume above 0 on that very session
+    wrong_open: np.ndarray      # that session opened at a wrong price: nothing fills
     n_bars: np.ndarray          # how many bars so far
     odd: np.ndarray             # how many wrong prices so far
     wrong: np.ndarray           # one of them in the last 250 sessions
@@ -104,12 +105,13 @@ class Market:
 
     def compared(self, row: str, d: int, by_year: bool = False) -> tuple[np.ndarray, list]:
         """The shares a trade signalled on session ``d`` is compared with, itself among them if it is one:
-        bought by that row's floors, no wrong price lately, trading the next session, everything they are
-        ranked by known. (share numbers, their places in each ranking.) Kept, for the blind runs ask again."""
+        bought by that row's floors, no wrong price lately, trading the next session and not opening it at a
+        wrong price, everything they are ranked by known. (share numbers, their places in each ranking.) Kept,
+        for the blind runs ask again."""
         if (row, d) in self._lists and not by_year:
             return self._lists[row, d]
         tables = self.ranked_by(by_year)
-        ok = self.could_buy[row][d] & ~self.wrong[d] & self.traded[d + 1]
+        ok = self.could_buy[row][d] & ~self.wrong[d] & self.traded[d + 1] & ~self.wrong_open[d + 1]
         for table in tables:
             ok &= np.isfinite(table[d])
         names = np.flatnonzero(ok)
@@ -193,7 +195,7 @@ def build(market: str, shares: list, fund, sessions, buyable_of) -> Market:
     rules = buyable_of if isinstance(buyable_of, dict) else {"judged": buyable_of}
     shape = T, N = len(sessions), len(shares)
     K, Ko = np.ones((T, N + 1)), np.ones((T, N + 1))
-    there, traded = np.zeros(shape, dtype=bool), np.zeros(shape, dtype=bool)
+    there, traded, wrong_open = (np.zeros(shape, dtype=bool) for _ in range(3))
     n_bars, odd = np.zeros(shape, dtype=np.int32), np.zeros(shape, dtype=np.int32)
     dollars = np.full(shape, np.nan)
     could_buy = {row: np.zeros(shape, dtype=bool) for row in rules}
@@ -205,6 +207,7 @@ def build(market: str, shares: list, fund, sessions, buyable_of) -> Market:
         K[:, j] = np.where(at >= 0, k[at], np.nan)
         Ko[:, j] = np.where(on, ko[at], K[:, j])
         there[:, j], traded[:, j], n_bars[:, j] = on, on & (b.v[at] > 0), at + 1
+        wrong_open[:, j] = on & odd_o[at]
         odd[:, j] = np.where(at >= 0, np.cumsum(odd_c | odd_o)[at], 0)
         if len(b.day) >= over:
             average = np.r_[np.full(over - 1, np.nan), np.convolve(b.c * b.v, np.ones(over), "valid") / over]
@@ -231,8 +234,8 @@ def build(market: str, shares: list, fund, sessions, buyable_of) -> Market:
     names = ("bar_key", "bar_o", "bar_low", "bar_high", "bar_c", "bar_k", "bar_ko", "bar_odd_c", "bar_odd_o")
     flat = [np.concatenate(x) for x in zip(*bars)] if bars else [np.zeros(0)] * len(names)
     return Market(key=market, tickers=tickers, sessions=sessions, month=_month(sessions), first=first, K=K, Ko=Ko,
-                  traded=traded, n_bars=n_bars, odd=odd, wrong=odd > before, jumpy=_jumpiness(K[:, :N], there),
-                  dollars=dollars, year=year, could_buy=could_buy, fund=fund_close,
+                  traded=traded, wrong_open=wrong_open, n_bars=n_bars, odd=odd, wrong=odd > before,
+                  jumpy=_jumpiness(K[:, :N], there), dollars=dollars, year=year, could_buy=could_buy, fund=fund_close,
                   fund_open=np.where(on, fko[at], fund_close), **dict(zip(names, flat)))
 
 
@@ -242,14 +245,16 @@ def strongest_trades(m: Market) -> list[dict]:
     """The plain rule's trades. On the last session of each month rank every share that could be bought by its
     change from 252 to 21 sessions ago and hold the top 30: a new name is bought at the next open if it trades
     that day (else not this month), one that dropped off the list is sold at the first open it trades after.
+    An open at a wrong price is neither: no buy this month, and the sale waits for the next one.
 
     The month the prices end in makes no list: it is not over, and nothing could be bought after it."""
     far, near = int(config.LENS_TRIAL_STRONGEST_FROM), int(config.LENS_TRIAL_STRONGEST_TO)
+    fills = m.traded & ~m.wrong_open
     out, held = [], {}                                        # share number -> the session of its signal
 
     def sold(j: int, d: int, after: int | None) -> dict:
         own = np.searchsorted(m.bar_key, j * _DAY_SPAN + m.sessions[d + 1])
-        opens = () if after is None else np.flatnonzero(m.traded[after + 1:, j])
+        opens = () if after is None else np.flatnonzero(fills[after + 1:, j])
         if len(opens):
             i = np.searchsorted(m.bar_key, j * _DAY_SPAN + m.sessions[after + 1 + opens[0]])
             kind, price, why = "open", m.bar_o[i], "rule"
@@ -271,7 +276,7 @@ def strongest_trades(m: Market) -> list[dict]:
         for j in [j for j in held if j not in top]:
             out.append(sold(j, held.pop(j), int(d)))
         for j in top:
-            if j not in held and m.traded[d + 1, j]:
+            if j not in held and fills[d + 1, j]:
                 held[j] = int(d)
     return out + [sold(j, d, None) for j, d in held.items()]
 
@@ -281,7 +286,7 @@ def strongest_trades(m: Market) -> list[dict]:
 @dataclass
 class _Alike:
     """The similar shares of each trade: 1 put in on day e buys an equal part of each at its open."""
-    names: np.ndarray           # trade x 50 share numbers; an empty place points at the spare column
+    names: np.ndarray           # trade x 20 share numbers; an empty place points at the spare column
     n: np.ndarray               # how many there are (0 = the trade has none)
     each: np.ndarray            # 1 / n / Ko[e]: what K is multiplied by to get that part's worth
 
@@ -352,11 +357,12 @@ def _month_ends(s: _Sheet) -> tuple:
 
 
 def _by_month(s: _Sheet, at_ends: np.ndarray, at_sale: np.ndarray, n_months: int, bought: float = 1.0,
-              which: np.ndarray | None = None) -> np.ndarray:
+              weight: np.ndarray | None = None) -> np.ndarray:
     """Gains booked to calendar months, group x month. ``at_ends`` = the worth of 1 put in at each month end,
-    ``at_sale`` = at each sale, ``bought`` = on the way in. ``which`` (0 or 1 a trade) leaves trades out."""
+    ``at_sale`` = at each sale, ``bought`` = on the way in. ``weight`` = how much of each trade counts (all of it
+    without one)."""
     _trade, _session, sale, line, month = s.ends
-    part = s.part if which is None else s.part * which[s.of]
+    part = s.part if weight is None else s.part * weight[s.of]
     size, first = len(GROUPS) * n_months, s.group[s.of] * n_months
     held = at_ends[line] * part[sale]
     out = np.zeros(size)
@@ -370,7 +376,7 @@ def _by_month(s: _Sheet, at_ends: np.ndarray, at_sale: np.ndarray, n_months: int
 # ── who a trade is compared with ─────────────────────────────────────────────
 
 def _how_many(others: int) -> int:
-    """How many similar shares out of ``others``: 50, never more than a third; 0 when that is under 10."""
+    """How many similar shares out of ``others``: 20, never more than a third; 0 when that is under 10."""
     n = min(int(config.LENS_TRIAL_ALIKE_N), int(others * config.LENS_TRIAL_ALIKE_MAX_SHARE + _SAME))
     return n if n >= int(config.LENS_TRIAL_ALIKE_MIN) else 0
 
@@ -458,6 +464,7 @@ def _read(m: Market, trades: list[dict]) -> _Sheet:
     need(there, "have no bar on the day of the buy")
     px = np.array([t["px"] for t in trades], dtype=float)
     need(np.abs(px / m.bar_o[b0] - 1) <= _SAME, "were not bought at that day's open")
+    need(~m.bar_odd_o[b0], "were bought at a wrong price")
     need(np.array([m.could_buy[names_of[r]][i, j] for r, i, j in zip(rows, d, own)], dtype=bool),
          "are in a share that could not be bought at that close")
 
@@ -477,6 +484,7 @@ def _read(m: Market, trades: list[dict]) -> _Sheet:
     need(there & (when >= day[of]), "have no bar on the day of a sale", of)
     need(np.r_[True, (np.diff(when) >= 0) | (np.diff(of) > 0)], "are not in the order sold", of)
     at_open = kind == KINDS.index("open")
+    need((kind == KINDS.index("close")) | ~m.bar_odd_o[b], "were sold on a day that opened at a wrong price", of)
     bar = np.where(at_open, m.bar_o[b], m.bar_c[b])
     need((kind == KINDS.index("in")) | (np.abs(price / bar - 1) <= _SAME), "were not sold at that day's open or close",
          of)
@@ -564,15 +572,16 @@ def _usual_days(m: Market) -> tuple[np.ndarray, np.ndarray]:
 
 def _book(s: _Sheet, n_months: int, everything: bool = True) -> tuple[dict, dict]:
     """(what each side made by calendar month {name: group x month}, and in the end {name: one a trade}).
-    Not ``everything``: only the trades and their similar shares, which is all a blind run is marked on."""
+    Not ``everything``: only the trades and their similar shares, which is all a blind run is marked on.
+    ``held`` = how many trades were held at some time in each month."""
     m, e, one = s.m, s.d + 1, np.ones(len(s.d))
     trade, session = s.ends[:2]
     start, stop, group = m.month[e], m.month[s.x], s.group * n_months
     months, total = {}, {}
 
-    def follow(name: str, at_ends, at_sale, bought: float = 1.0, which=None) -> None:
-        months[name] = _by_month(s, at_ends, at_sale, n_months, bought, which)
-        total[name] = np.bincount(s.of, s.part * at_sale, len(e)) - bought
+    def follow(name: str, at_ends, at_sale, bought: float = 1.0, weight=one) -> None:
+        months[name] = _by_month(s, at_ends, at_sale, n_months, bought, weight)
+        total[name] = (np.bincount(s.of, s.part * at_sale, len(e)) - bought) * weight
 
     def pay(name: str, at_sale) -> None:
         buy, sell = _fees(m.key, one), _fees(m.key, s.part * at_sale)
@@ -582,9 +591,20 @@ def _book(s: _Sheet, n_months: int, everything: bool = True) -> tuple[dict, dict
 
     own = m.K[session, s.own[trade]] / m.Ko[e, s.own][trade]
     follow("own", own, s.worth)
-    follow("alike", s.alike.worth(m, trade, session), s.alike.worth(m, s.of, s.x, s.at_open))
+    alike = s.alike.worth(m, trade, session), s.alike.worth(m, s.of, s.x, s.at_open)
+    follow("alike", *alike)
+    last = np.zeros(len(e), dtype=np.int64)
+    np.maximum.at(last, s.of, s.x)
+    size = len(GROUPS) * n_months + 1                         # one up in its first month, one down after its last
+    change = np.bincount(group + start, minlength=size) - np.bincount(group + m.month[last] + 1, minlength=size)
+    months["held"] = np.cumsum(change)[:-1].reshape(-1, n_months)
     if not everything:
         return months, total
+    for what in ("jumpy", "dollars", "year"):                 # how alike they were on the day of the signal
+        table = np.log(np.maximum(m.dollars, 1.0)) if what == "dollars" else getattr(m, what)
+        total[what] = table[s.d, s.own]
+        total["alike_" + what], total["alike_year_" + what] = s.alike.mean(table, s.d), s.alike_year.mean(table, s.d)
+    follow("alike_scaled", *alike, weight=total["jumpy"] / total["alike_jumpy"])      # check 5: moving as it does
     paid = m.fund_open[e]
     fund_sale = np.where(s.at_open, m.fund_open[s.x], m.fund[s.x]) / paid[s.of]
     follow("fund", m.fund[session] / paid[trade], fund_sale)
@@ -595,7 +615,7 @@ def _book(s: _Sheet, n_months: int, everything: bool = True) -> tuple[dict, dict
     has = (s.alike_year.n > 0).astype(float)                  # check 4: its lead, over the trades that have such shares
     follow("year_lead", own - s.alike_year.worth(m, trade, session),
            s.worth - s.alike_year.worth(m, s.of, s.x, s.at_open), 0.0, has)
-    total["year_lead"] = np.where(has > 0, total["year_lead"], np.nan)
+    total["year_lead"][has == 0] = np.nan
     close, opened = _usual_days(m)
     follow("timing", (close[session] - opened[e][trade]) / paid[trade],
            (np.where(s.at_open, opened[s.x], close[s.x]) - opened[e][s.of]) / paid[s.of], 0.0)
@@ -603,12 +623,6 @@ def _book(s: _Sheet, n_months: int, everything: bool = True) -> tuple[dict, dict
     total["days"] = np.zeros(len(e), dtype=np.int64)
     np.maximum.at(total["days"], s.of, days)
     total["money_days"] = np.bincount(s.of, s.part * days, len(e))
-    for what in ("jumpy", "dollars", "year"):                 # how alike they were on the day of the signal
-        table = np.log(np.maximum(m.dollars, 1.0)) if what == "dollars" else getattr(m, what)
-        total[what] = table[s.d, s.own]
-        total["alike_" + what], total["alike_year_" + what] = s.alike.mean(table, s.d), s.alike_year.mean(table, s.d)
-    last = np.zeros(len(e), dtype=np.int64)
-    np.maximum.at(last, s.of, s.x)
     odd = np.column_stack([m.odd, np.zeros(len(m.odd), dtype=m.odd.dtype)])
     total["alike_wrong"] = (odd[last[:, None], s.alike.names] > odd[s.d[:, None], s.alike.names]).any(axis=1)
     return months, total
@@ -652,26 +666,48 @@ def luck_bar(months: np.ndarray, rng: np.random.Generator) -> dict:
     return {"bar": max(luck, least), "luck": luck}
 
 
+def _bar(lines: list[tuple], rng: np.random.Generator) -> dict:
+    """``luck_bar`` over the lines, each (its lead, its trades held) by month, that held something long enough."""
+    leads, held = (np.array(x) for x in zip(*lines))
+    return luck_bar(leads[_enough(held)], rng)
+
+
 def _late() -> int:
     """The first month of the late years."""
     return int(_month([_day(config.LENS_TRIAL_LATE_FROM)])[0])
 
 
 def beats_luck(lead: np.ndarray, bar: float) -> bool:
-    """Check 1: the lead over the similar shares is at least ``bar`` times its own error."""
+    """Checks 1 and 5: a lead over the similar shares is at least ``bar`` times its own error."""
     return bool(_errors(lead) >= bar)
 
 
-def judge(lead: np.ndarray, fund: np.ndarray, year: np.ndarray | None, bar: float) -> dict:
-    """The four checks on one contestant in one place, from its leads by month: over the similar share, over
-    the fund after its fees, and (the three screens) over similar shares with the same past year."""
+def _enough(held: np.ndarray) -> np.ndarray:
+    """Did each line hold something in 24 months or more? Under that it is too few to judge: it cannot pass and has
+    no say in the bar. ``held`` = trades held, by month."""
+    return (held > 0).sum(axis=-1) >= int(config.LENS_TRIAL_MIN_MONTHS)
+
+
+def _asked(by: dict, plain: bool, bar: float) -> dict:
+    """Checks 1 to 5 on one contestant in one place, from its leads by month. The plain rule sits no check 4."""
     late = _late()
-    checks = {"beats_luck": beats_luck(lead, bar),
-              "both_halves": bool(lead[:late].sum() > 0 and lead[late:].sum() > 0),
-              "beats_the_fund": bool(fund[:late].sum() > 0 and fund[late:].sum() > 0)}
-    if year is not None:
-        checks["same_past_year"] = bool(year.sum() > 0)
-    return {"checks": checks, "verdict": "PASS" if all(checks.values()) else "NOT SHOWN"}
+    both = lambda x: bool(x[:late].sum() > 0 and x[late:].sum() > 0)
+    checks = {"beats_luck": beats_luck(by["lead"], bar), "both_halves": both(by["lead"]),
+              "beats_the_fund": both(by["fund"])}
+    if not plain:
+        checks["same_past_year"] = bool(by["year"].sum() > 0)
+    return {**checks, "same_jumpiness": beats_luck(by["scaled"], bar)}
+
+
+def judge(by: dict, clean: dict, plain: bool, bar: float) -> dict:
+    """The six checks and the verdict. ``by`` = the leads by month: ``lead`` over the similar shares, ``fund`` over
+    the fund after fees, ``year`` over similar shares with the same past year, ``scaled`` at the same jumpiness;
+    and ``held``. ``clean`` = the same without the trades that held a wrong price: check 6 is that checks 1 to 5
+    all hold there too, by the same bar."""
+    checks = _asked(by, plain, bar)
+    checks["no_wrong_prices"] = all(_asked(clean, plain, bar).values())
+    return {"checks": checks, "verdict": "TOO FEW" if not _enough(by["held"]) else
+            "PASS" if all(checks.values()) else "NOT SHOWN"}
 
 
 def _line(months: np.ndarray, n: int) -> dict:
@@ -693,6 +729,7 @@ def _leads(months: dict) -> dict:
     """Every lead that is judged or printed, by month, from what each side made."""
     fund = months["own"] - months["fees"] - months["fund"]
     return {"lead": months["own"] - months["alike"], "fund": fund, "year": months["year_lead"],
+            "scaled": months["own"] - months["alike_scaled"], "held": months["held"],
             "worst": months["worst"] - months["alike"],
             "worst_fund": months["worst"] - months["worst_fees"] - months["fund"],
             "fund_pays": fund + months["fund_fees"], "timing": months["timing"]}
@@ -702,21 +739,31 @@ def _places_of(exam: Exam) -> dict[str, list[str]]:
     return {"both": list(exam.sheets), **{mk: [mk] for mk in exam.sheets}}
 
 
-def _cell(exam: Exam, g: int, place: str, months: dict, bar: float | None) -> dict:
-    """One contestant in one place: the verdict (``bar`` None = only printed) and what is printed beside it."""
+def _by_place(exam: Exam) -> dict[str, dict]:
+    """{place: every lead by month, a line per row of GROUPS}. Both places together are the two added up."""
+    return {place: _leads({k: sum(_booked(exam, mk)[0][k] for mk in mks) for k in _booked(exam, mks[0])[0]})
+            for place, mks in _places_of(exam).items()}
+
+
+def _without(exam: Exam, odd: dict[str, dict]) -> Exam:
+    """The four contestants without the trades that held a wrong price (``odd`` = market -> their numbers)."""
+    return Exam({mk: s.keep((s.group < JUDGED) & ~np.isin(np.arange(len(s.trades)), list(odd[mk])))
+                 for mk, s in exam.sheets.items()}, [], exam.n_months)
+
+
+def _cell(exam: Exam, g: int, place: str, months: dict) -> dict:
+    """One contestant in one place: all that is printed about it but the verdict."""
     who, row = GROUPS[g]
     parts = [(exam.sheets[mk], np.flatnonzero(exam.sheets[mk].group == g), _booked(exam, mk)[1])
              for mk in _places_of(exam)[place]]
     each = {k: np.concatenate([total[k][i] for _s, i, total in parts]) for k in parts[0][2]}
     n = len(each["own"])
     by = {k: x[g] for k, x in months.items()}
-    out = {"who": who, "row": row, "place": place, "trades": n, **{k: _line(x, n) for k, x in by.items()},
-           "months": {k: by[k].tolist() for k in ("lead", "fund", "year")}}
+    out = {"who": who, "row": row, "place": place, "trades": n, "months_held": int((by["held"] > 0).sum()),
+           **{k: _line(x, n) for k, x in by.items() if k != "held"},
+           "months": {k: by[k].tolist() for k in ("lead", "fund", "year", "scaled")}}
     out["year_trades"] = int(np.isfinite(each["year_lead"]).sum())      # the ones that have such shares
     out["year"] = _line(by["year"], out["year_trades"])
-    if bar is not None:
-        out |= {"bar": bar, **judge(by["lead"], by["fund"], None if who == PLAIN else by["year"], bar)}
-        out["smallest_seen"] = (bar + float(config.LENS_TRIAL_CATCH_ERRORS)) * out["lead"]["error"] if n else None
     if not n:
         return out
     lead, fund = each["own"] - each["alike"], each["own"] - each["fees"] - each["fund"]
@@ -724,6 +771,23 @@ def _cell(exam: Exam, g: int, place: str, months: dict, bar: float | None) -> di
     out["without_best"] = _without_best(parts, lead)
     out["money"] = _money(parts, each)
     out["likeness"] = _likeness(each)
+    return out
+
+
+def _judged_cell(exam: Exam, clean: Exam, g: int, place: str, months: dict, without: dict, bar: float) -> dict:
+    """``_cell`` with the verdict. ``clean`` and ``without`` = the exam and its months without the trades that held a
+    wrong price; ``clean`` in the cell has the figures checks 1 to 5 read there."""
+    out = _cell(exam, g, place, months)
+    by, again = ({k: x[g] for k, x in leads.items()} for leads in (months, without))
+    has_year = np.concatenate([np.isfinite(_booked(clean, mk)[1]["year_lead"][clean.sheets[mk].group == g])
+                               for mk in _places_of(exam)[place]])
+    n = len(has_year)
+    out |= {"bar": bar, **judge(by, again, WHO[g] == PLAIN, bar), "smallest_seen": None}
+    if out["trades"]:
+        out["smallest_seen"] = (bar + float(config.LENS_TRIAL_CATCH_ERRORS)) * out["lead"]["error"]
+    out["clean"] = {"left_out": out["trades"] - n, "trades": n,
+                    **{k: _line(again[k], n) for k in ("lead", "fund", "scaled")},
+                    "year": _line(again["year"], int(has_year.sum()))}
     return out
 
 
@@ -790,9 +854,10 @@ def _likeness(each: dict) -> dict:
     return {**out, "similar_wrong": int(each["alike_wrong"].sum())}
 
 
-def _wrong_prices(s: _Sheet) -> list[dict]:
-    """The trades that held a wrong price: each such day, and how big the move was before it was cut to four times."""
-    m, out = s.m, []
+def _wrong_prices(s: _Sheet) -> dict[int, list[dict]]:
+    """The trades that held a wrong price: {its number: each such day, and how big the move was before it was cut to
+    four times}."""
+    m, out = s.m, {}
     last = np.zeros(len(s.d), dtype=np.int64)
     last[s.of] = np.arange(len(s.of))                         # each trade's last sale
     so_far = np.r_[0, np.cumsum(m.bar_odd_c | m.bar_odd_o)]
@@ -807,8 +872,7 @@ def _wrong_prices(s: _Sheet) -> list[dict]:
             if now is not None:
                 moves[int(m.bar_key[b] % _DAY_SPAN)] = now / m.bar_c[b - 1]
         if moves:
-            out.append({**_tag(s.trades[i]),
-                        "moves": [{"day": _iso(day), "times": float(size)} for day, size in sorted(moves.items())]})
+            out[int(i)] = [{"day": _iso(day), "times": float(size)} for day, size in sorted(moves.items())]
     return out
 
 
@@ -822,29 +886,34 @@ def mark(exam: Exam) -> dict:
         lead        over the similar shares, before fees (both sides pay the same)          checks 1 and 2
         fund        after its fees over the index fund, which pays none                     check 3
         year        over similar shares with about the same past year                       check 4
+        scaled      over the similar shares with the money in them scaled to move as much   check 5
         worst       lead, with stops filled at the day's low; ``worst_fund`` = fund, likewise
         fund_pays   fund, with the fund paying fees too
         timing      the fund's gain on the days held less its average day on the same money
 
     Beside them ``trades``, ``year_trades`` (how many had such shares), ``months`` (the judged leads by month),
-    ``by_year``, ``without_best``, ``money`` and ``likeness`` (each explained where it is made); and in the twelve
-    ``bar``, ``checks``, ``verdict`` and ``smallest_seen``, the smallest true lead a trade that would have been
-    caught 8 times in 10."""
-    months = {place: _leads({k: sum(_booked(exam, mk)[0][k] for mk in mks) for k in _booked(exam, mks[0])[0]})
-              for place, mks in _places_of(exam).items()}
+    ``by_year``, ``without_best``, ``money`` and ``likeness`` (each explained where it is made); ``months_held``, the
+    months it held something in; and in the twelve ``bar``, ``checks``, ``verdict``, ``clean`` (check 6: the leads
+    without the trades that held a wrong price) and ``smallest_seen``, the smallest true lead a trade that would have
+    been caught 8 times in 10."""
+    months, odd = _by_place(exam), {mk: _wrong_prices(s) for mk, s in exam.sheets.items()}
+    clean = _without(exam, odd)
+    without = _by_place(clean)
     judged = [(g, place) for g in range(JUDGED) for place in months]
-    bar = luck_bar(np.array([months[place]["lead"][g] for g, place in judged]),
-                   np.random.default_rng(int(config.LENS_TRIAL_SEED)))
+    bar = _bar([(months[place]["lead"][g], months[place]["held"][g]) for g, place in judged],
+               np.random.default_rng(int(config.LENS_TRIAL_SEED)))
     first = np.datetime64(config.LENS_TRIAL_FROM, "M")
     return {**bar, "months": [str(first + i) for i in range(exam.n_months)],
             "late_from": _late(),
             "markets": {mk: {"shares": len(s.m.tickers), "sessions": len(s.m.sessions) - s.m.first,
                              "from": _iso(s.m.sessions[s.m.first]), "to": _iso(s.m.sessions[-1])}
                         for mk, s in exam.sheets.items()},
-            "cells": [_cell(exam, g, place, months[place], bar["bar"]) for g, place in judged],
-            "printed": [_cell(exam, g, place, months[place], None)
+            "cells": [_judged_cell(exam, clean, g, place, months[place], without[place], bar["bar"])
+                      for g, place in judged],
+            "printed": [_cell(exam, g, place, months[place])
                         for g in range(JUDGED, len(GROUPS)) for place in months],
-            "wrong_prices": [x for s in exam.sheets.values() for x in _wrong_prices(s)],
+            "wrong_prices": [{**_tag(s.trades[i]), "moves": moves}
+                             for mk, s in exam.sheets.items() for i, moves in odd[mk].items()],
             "left_out": exam.left_out}
 
 
@@ -867,9 +936,10 @@ def blind_run(exam: Exam, k: int) -> dict:
     at random from the shares its similar shares came from. A part that was sold inside a day is sold at its close.
 
     Marked on check 1 alone, by the bar of its own months: the other checks only make a pass harder, so a wrong
-    marking could hide behind them. The same ``k`` gives the same run, whoever runs it."""
+    marking could hide behind them. Too few to judge is too few here as well. The same ``k`` gives the same run,
+    whoever runs it."""
     rng = np.random.default_rng([int(config.LENS_TRIAL_SEED), int(k)])
-    months = {}
+    months, held = {}, {}
     for mk in exam.sheets:
         s = exam.judged(mk)
         m, own, luck = s.m, np.empty(len(s.d), dtype=np.int64), rng.random(len(s.d))
@@ -882,15 +952,15 @@ def blind_run(exam: Exam, k: int) -> dict:
         worth = np.where(s.at_open, m.Ko[s.x, own[s.of]], m.K[s.x, own[s.of]]) / m.Ko[s.d + 1, own][s.of]
         blind = replace(s, own=own, worth=worth, worst=worth, alike=_similar(m, s.rows, s.d, own))
         made = _book(blind, exam.n_months, everything=False)[0]
-        months[mk] = made["own"] - made["alike"]
-    judged = [(WHO[g], place, sum(months[mk][g] for mk in mks))
+        months[mk], held[mk] = made["own"] - made["alike"], made["held"]
+    judged = [(WHO[g], place, sum(months[mk][g] for mk in mks), sum(held[mk][g] for mk in mks))
               for g in range(JUDGED) for place, mks in _places_of(exam).items()]
-    bar = luck_bar(np.array([lead for _who, _place, lead in judged]), rng)
+    bar = _bar([line[2:] for line in judged], rng)
     cells = []
-    for who, place, lead in judged:
+    for who, place, lead, months_held in judged:
         t = float(_errors(lead))
         cells.append({"who": who, "place": place, "lead": float(lead.sum()), "t": t if t == t else None,
-                      "pass": beats_luck(lead, bar["bar"])})
+                      "pass": bool(_enough(months_held)) and beats_luck(lead, bar["bar"])})
     return {"k": int(k), **bar, "passes": [[c["who"], c["place"]] for c in cells if c["pass"]], "cells": cells}
 
 
