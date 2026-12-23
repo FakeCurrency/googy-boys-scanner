@@ -2422,7 +2422,7 @@ shares, a trade, that gets through 8 times in 10, both markets together:
 | Ignition | 250 | 1.7% ($43) | 1.7% ($43) |
 | The plain rule | 2,000 | 3.0% ($75) | 3.0% ($75) |
 
-- All six ask for more where the fees are the hurdle: they are about 0.4% to 0.5% a trade,
+- All six ask for more where the fees are the hurdle: they are about 0.3% to 0.5% a trade,
   and the lead has to pay them before it can beat the index fund.
 - One market alone needs about half as much again.
 - Read these as the best case. Real prices are rougher: with fat tails and shares that move
@@ -2437,6 +2437,10 @@ and no contestant. Over 40,694 buys sold by Momentum's own box, its levels fetch
 **less** than the same days' closes (error 0.02); a plain stop 3%, 6% or 10% under the price
 paid fetched 0.03% to 0.07% less. Prices bounce a little after a stop is touched. It does not
 flatter anyone, so no correction is made.
+
+The missing companies were tried too, in a made-up market from which the third of the shares
+that ended worst had been taken off the list. Nobody got a lead out of that: PhaseMap -2.9
+errors, Momentum +0.1, Ignition 0.0, the plain rule -0.4.
 
 **So, as it stands, a contestant passes in a place only if all six hold there:** (1) it leads
 its similar shares by the bar or more; (2) in the early years and in the late ones; (3) after
