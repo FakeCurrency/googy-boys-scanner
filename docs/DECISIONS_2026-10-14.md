@@ -2389,6 +2389,8 @@ Change 8 is the one that can help a contestant: it takes a meaningless bar out o
      sold that day, and its move counts as four times at most (change 1).
    - Condition 5 scales by the usual move of the share bought over the average of its similar
      shares' usual moves. Conditions 5 and 6 are held to condition 1's bar.
+   - Condition 4 leaves out a share with fewer than 252 sessions of prices before the signal,
+     as a similar share and as the one bought: it has no past year yet.
    - The 24 months are counted once, on all the trades.
 
 **So, as it stands, a contestant passes in a place only if all six hold there:** (1) it leads
