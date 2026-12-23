@@ -1634,7 +1634,8 @@ or book row moved in these phases. Phase 4's main run, the full replay, ran on
   exchange ticks, Re-entries, Fill and close stamps. The ASSUMED tables
   (`VIVEK_ASSUMED_BROKER_MIN_FEE`, `VIVEK_ASSUMED_TICK_SIZE`,
   `VIVEK_PACK_EQUAL_RISK_PCT`, `VIVEK_PACK_COARSE_TICK_R`) are UNVERIFIED (no
-  broker is chosen) and only the pack may read them (fenced,
+  broker is chosen) and only the pack may read them, but for the broker minimum,
+  which the four-way test charges too (`scanner/lens_trial_score.py`; fenced,
   `tests/test_decision_pack_scoreboard.py`). The checkpoints header says when
   `summary.json`'s cycle is not the live cycle; the evidence brief's
   live-cycle line ends "closes + open: ...".
