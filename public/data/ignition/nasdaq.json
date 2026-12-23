@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-23T02:52:41+00:00",
+  "generated_at": "2026-12-23T20:20:38+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-22",
@@ -10,11 +10,11 @@
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 24745.98,
-    "sma200": 25295.77,
+    "close": 25017.28,
+    "sma200": 25285.52,
     "above_200": false,
-    "vs_200_pct": -2.2,
-    "as_of": "2026-12-22"
+    "vs_200_pct": -1.1,
+    "as_of": "2026-12-21"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -67,18 +67,18 @@
     },
     "bars": {
       "completed_last": "2026-12-22",
-      "raw_last": "2026-12-22",
+      "raw_last": "2026-12-23",
       "expected_completed": "2026-12-22",
-      "lagging": 1285,
+      "lagging": 1388,
       "screened": 1400,
       "completed_dist": {
-        "2026-12-22": 115,
-        "2026-12-21": 1285,
+        "2026-12-22": 12,
+        "2026-12-21": 1388,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-22": 115,
-        "2026-12-21": 1285,
+        "2026-12-23": 1391,
+        "2026-12-21": 9,
         "2026-11-20": 1
       },
       "rows_lagging": 4
@@ -101,8 +101,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1401,
-      "reused": 0,
+      "fresh": 1391,
+      "reused": 10,
       "merged": 1401,
       "universe": 1401,
       "stale_dropped": 0,
@@ -112,7 +112,7 @@
       "rows": 4,
       "have": 4
     },
-    "elapsed_s": 131.0
+    "elapsed_s": 109.4
   },
   "results": [
     {
@@ -154,9 +154,9 @@
       "state": "RUNNING",
       "provisional": false,
       "last_bar": "2026-12-21",
-      "price": 56.18000031,
-      "change_pct": -6.9,
-      "r_now": -0.48,
+      "price": 55.57500076,
+      "change_pct": -7.9,
+      "r_now": -0.55,
       "trail": 55.92111164,
       "mcap": 5284215808.0,
       "mcap_asof": "2026-12-22",
@@ -185,7 +185,7 @@
       "breakout_level": 6.03000021,
       "provisional": false,
       "last_bar": "2026-12-21",
-      "price": 5.92999983,
+      "price": 5.75500011,
       "mcap": 2643892992.0,
       "mcap_asof": "2026-12-21",
       "mcap_src": "cache"
@@ -213,7 +213,7 @@
       "breakout_level": 177.03999329,
       "provisional": false,
       "last_bar": "2026-12-21",
-      "price": 145.55000305,
+      "price": 146.11999512,
       "mcap": 10183969792.0,
       "mcap_asof": "2026-12-20",
       "mcap_src": "previous"
@@ -241,7 +241,7 @@
       "breakout_level": 14.53999996,
       "provisional": false,
       "last_bar": "2026-12-21",
-      "price": 12.14000034,
+      "price": 12.05500031,
       "mcap": 700888064.0,
       "mcap_asof": "2026-12-20",
       "mcap_src": "previous"
