@@ -2295,3 +2295,7 @@ UTC, commit `d723564dc`; no price has been run):
    same marking: the same days and holding times as the four contestants, but every name
    drawn at random from the shares buyable that day. If more than 5 of the 40 pass
    anywhere, the marking is wrong and no answer counts.
+3. *Blind runs are marked on the first condition alone,* the lead over the similar shares.
+   The other conditions only make a pass harder, so counting them in would have let a wrong
+   marking through. The average and the spread of their leads are printed too (about zero,
+   and about one error, if the marking is right), so a lean in it would show.
