@@ -853,7 +853,10 @@ def test_nothing_but_the_pack_reads_the_pack_tables():
             if f.suffix in suffixes and f not in allowed and "__pycache__" not in f.parts:
                 text = f.read_text(encoding="utf-8", errors="replace")
                 readers += [(str(f.relative_to(ROOT)), name) for name in PACK_ONLY if name in text]
-    assert readers == []
+    # 23 Dec 2026: the four-way test is report only too, and its pass mark charges the
+    # assumed broker minimum: the marking reads it, the run names it in its settings digest.
+    trial = {(f"scanner/{f}.py", "VIVEK_ASSUMED_BROKER_MIN_FEE") for f in ("lens_trial", "lens_trial_score")}
+    assert [r for r in readers if r not in trial] == []
 
 
 def test_the_register_and_the_frozen_cycles_are_untouched_by_the_scoreboard():

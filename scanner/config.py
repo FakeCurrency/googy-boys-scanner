@@ -914,9 +914,11 @@ VIVEK_BOT_REENTRY_COOLDOWN_DAYS = 7
 # outside that sweep.
 VIVEK_BOT_RULES_EXITS = ("stop", "time", "trail", "target")
 # DECISION-PACK READOUTS (2026-12-22, REPORT ONLY). scripts/decision_pack.py is
-# the one reader; nothing in scanner/ reads any of these and no trade, grade,
-# gate, exit or size depends on them (tests/test_decision_pack_scoreboard.py
-# fences the names). Money values are in each market's own currency.
+# the one reader, but for ASSUMED_BROKER_MIN_FEE, which the four-way test's
+# pass mark also charges (scanner/lens_trial_score.py, a simulation). No trade,
+# grade, gate, exit or size depends on any of these
+# (tests/test_decision_pack_scoreboard.py fences the names). Money values are in
+# each market's own currency.
 #  * PACK_MIN_N: a cut with fewer rows than this prints "too few to read".
 #  * PACK_EQUAL_RISK_PCT: the "dollars at equal risk" figure prices every trade
 #    as risking this % of VIVEK_BOT_POSITION_NOTIONAL (10% of $2,500 = $250),
@@ -1094,14 +1096,24 @@ LENS_TRIAL_ALIKE_N = 50                 # a similar share = the average of this 
 LENS_TRIAL_ALIKE_MAX_SHARE = 1 / 3      # ... never more than this share of that day's names ...
 LENS_TRIAL_ALIKE_MIN = 10               # ... and with fewer than this the trade is left out
 LENS_TRIAL_JUMPY_SESSIONS = 250         # how much a share moves in a day, over this many sessions
+LENS_TRIAL_JUMPY_MIN = 200              # ... of which at least this many must have a bar; under it nobody can say
 LENS_TRIAL_DOLLAR_SESSIONS = 20         # dollars traded a day, over this many
 LENS_TRIAL_STRONGEST_N = 30             # the plain rule: hold this many a market ...
 LENS_TRIAL_STRONGEST_FROM = 252         # ... ranked by the change from this many sessions ago ...
 LENS_TRIAL_STRONGEST_TO = 21            # ... to this many
+LENS_TRIAL_YEAR_SESSIONS = 252          # check 4: "over the past year" is the change over this many sessions
 LENS_TRIAL_DAY_LIMIT = 4.0              # a one-day move beyond x4 or 1/4 is a wrong price: counted as that
+LENS_TRIAL_WRONG_SESSIONS = 250         # a share with a wrong price this recently is not picked by the plain rule
+                                        # and is nobody's similar share
 LENS_TRIAL_MIN_ERRORS = 2.5             # a pass leads by at least this many of its own errors ...
 LENS_TRIAL_LUCK_SHARE = 0.05            # ... and by more than the luckiest of the twelve gets this often
 LENS_TRIAL_LUCK_DRAWS = 10_000
+# Printed beside the answer, never judged: a lead is shown with this many of its errors either side; the
+# smallest true lead the test would have caught 8 times in 10 is (the bar + CATCH_ERRORS) x its error,
+# 0.84 being where 8 in 10 of a bell curve lies; and it is shown again without its best trades.
+LENS_TRIAL_RANGE_ERRORS = 2.0
+LENS_TRIAL_CATCH_ERRORS = 0.84
+LENS_TRIAL_BEST_TRADES = 5
 LENS_TRIAL_SEED = 20261223
 LENS_TRIAL_BLIND_RUNS = 40              # contestants that pick names blindly, marked before any answer is read
 LENS_TRIAL_BLIND_MAX_PASSES = 5         # more of them passing than this = the marking is wrong
