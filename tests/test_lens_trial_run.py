@@ -695,7 +695,8 @@ def test_the_blind_runs_are_marked_and_told_before_any_answer(world, tmp_path, m
     n, most = config.LENS_TRIAL_BLIND_RUNS, config.LENS_TRIAL_BLIND_MAX_PASSES
     code, rep, md, marking = _report(world, tmp_path, monkeypatch, 2, blind_passes=most)
     assert code == 0 and marking.said == [*(f"blind {k}" for k in range(n)), "mark"]
-    said = f"Blind runs: {most} of {n} passed somewhere; up to {most} of {n} is what luck does. The marking passed its own check."
+    said = f"Blind runs: {most} of {n} passed somewhere; up to {most} of {n} is what luck does. "
+    said += "The marking passed its own check."
     out = capsys.readouterr().out
     assert out.index(said) < out.index("(the stand-in works out the answers)") < out.index("# The four-way test")
     assert "::warning::" not in out
@@ -737,6 +738,7 @@ def test_too_many_blind_passes_and_nobody_gets_an_answer(world, tmp_path, monkey
     table = _read_table(md, "## The answer")
     assert [r["verdict"] for r in table] == ["NO ANSWER"] * 12, "every verdict"
     assert all(r["errors"] != "-" and r["failed"] for r in table), "the figures stay, to find the fault with"
+    assert md.count("what luck does. THE MARKING FAILED ITS OWN CHECK.") == 2 and "passed its own check" not in md
     assert "**NO ANSWER: the blind runs say the marking is wrong.**" in md and "Nobody passed" not in md
     assert "::warning::four-way test: NO ANSWER" in capsys.readouterr().out
 
@@ -874,7 +876,8 @@ def test_the_table_of_signals_adds_up_to_the_answer(ran, monkeypatch, tmp_path):
 
 
 ORDER = ["# The four-way test", "## In short", "## What was run", "## Can the marking be trusted?", "## The answer",
-         "## What could still be hiding", "## What no figure here can tell", "## The money", "## Each year", "## Beside the answer, never judged",
+         "## What could still be hiding", "## What no figure here can tell", "## The money", "## Each year",
+         "## Beside the answer, never judged",
          "## Stops sold at the day's low", "## The fund paying fees too", "## Were the days good ones?",
          "## Without the best trades", "## How alike the similar shares were", "## Signals that made no trade",
          "## Wrong prices", "## Shares the code broke on", "## Every month, to redo the marking"]

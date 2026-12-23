@@ -800,8 +800,9 @@ def _cannot_tell(rep: dict) -> list[str]:
     fee = config.VIVEK_ASSUMED_BROKER_MIN_FEE
     return ["## What no figure here can tell", "",
             "- The list holds only companies that are still listed today. The ones that went under are missing, so "
-            "everything here made more than it would have. That is fair between a contestant and its similar shares, for "
-            "both are flattered. The index fund is not, so being ahead of it here is easier than in life.",
+            "everything here made more than it would have. A contestant and its similar shares are both flattered, though "
+            "not always by the same amount (check 5 is there for that). The index fund is not flattered at all, so "
+            "being ahead of it here is easier than in life.",
             "- A share's price moves in steps, and nothing here charges for them: one step on a 5 cent share is 2%. "
             "Whatever buys the cheapest shares looks better against the fund than it would be.",
             f"- The broker's minimum of A${fee['asx']:g} or US${fee['nasdaq']:g} a fill is assumed: no broker has been "
@@ -893,8 +894,8 @@ def _other_ways(rep: dict) -> list[str]:
             *_table(["who", "where", "better days, % a trade", "error %", "errors"], days),
             "## Without the best trades", "",
             f"How to read it: the lead a trade again with its best {n_best} taken out, and how much of the whole lead "
-            "that leaves. A lead that hangs on a handful of trades is hard to tell from luck. *None* means those few were the "
-            "whole lead; a dash, that there was no lead to begin with.", "",
+            "that leaves. A lead that hangs on a handful of trades is hard to tell from luck. *None* means those few "
+            "were the whole lead; a dash, that there was no lead to begin with.", "",
             *_table(["who", "where", "lead %", "without them %", "share left %", "the best, each one's lead %"], best)]
 
 
@@ -994,8 +995,8 @@ def _broken_shares(rep: dict) -> list[str]:
     out = ["## Shares the code broke on", ""]
     if not rep["failed"]:
         return [*out, "None.", ""]
-    return [*out, "How to read it: none of the three screens has a trade in these shares, with what went wrong. The plain rule and "
-            "the similar shares may still use one whose prices could be read.", "",
+    return [*out, "How to read it: none of the three screens has a trade in these shares, with what went wrong. The "
+            "plain rule and the similar shares may still use one whose prices could be read.", "",
             *_table(["market", "share", "what went wrong"],
                     [[_WHERE[f["market"]], f["ticker"], f["error"]] for f in rep["failed"]])]
 
