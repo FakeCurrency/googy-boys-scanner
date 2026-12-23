@@ -144,8 +144,8 @@
       `${spct(nas && nas.all && nas.all.fwd_20)} vs ${spct(nrb.fwd_20)}. ` +
       (newWay.length ? `${leftOut(...newWay)} ` : "") +
       (oldWay.length ? stillCount(newWay.length ? `The ${oldWay[0]} gains` : "These gains", "too high")
-        : "Where the signal line beats the random line is where this pattern pays; a lead of a few " +
-          "tenths of a percent can be luck."));
+        : "No fees are taken off. What counts is the signal line's lead over the random line, and a " +
+          "lead of a few tenths of a percent can be luck."));
 
     if (asx.stall)
       set("fi-fifty", "The 50% rule, measured",
