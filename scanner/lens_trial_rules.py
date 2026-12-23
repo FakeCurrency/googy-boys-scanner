@@ -1,0 +1,322 @@
+"""The four-way test, the rules: one share's bars in, the trades PhaseMap, Momentum
+and Ignition would have made in it out. SIMULATION ONLY: nothing that trades or
+publishes may import it, and it needs no network, no clock and no file.
+
+The law is the pass mark in docs/DECISIONS_2026-10-14.md, "the other three
+screens take the same exam". The SIGNALS are the screens' own: this file calls
+their code and never writes a rule of theirs out again. What is here is only
+what the pass mark puts around them, the same for all three:
+
+* WHICH shares may be bought: the bot's own price and turnover floors, a year of
+  bars, one open trade a share, and a stop 1% to 25% under the price paid.
+* THE BUY: decided at one close, done at the open of the market's next session.
+* THE SALE: a stop is an order resting in the market, filled at its level, or at
+  the open when the price jumped past it, and inside one bar it comes before a
+  target. What a rule decides at a close is done at the next open the share
+  trades. A bar with no volume fills nothing.
+
+The plain rule that sits the test beside them needs every share at once, so it
+lives with the marking (lens_trial_score.py).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from phasemap.backtest.harness import SignalRecorder
+from phasemap.config import CONFIG as PHASEMAP
+from phasemap.engine.indicators import compute_indicators
+from phasemap.engine.scanner import clean_bars
+from phasemap.engine.setup_engine import SetupEngine
+
+from . import config
+from .ignition import backtest as ignition_replay
+from .ignition import engine as ignition
+from .momentum import backtest as momentum
+from .momentum import config as momentum_config
+from .momentum import gates as momentum_gates
+from .momentum import screen as momentum_screen
+
+COLUMNS = ("Open", "High", "Low", "Close", "Volume")
+
+
+@dataclass
+class Bars:
+    """One share's daily bars, oldest first. The run saves these and marks every
+    trade with them, so a price in a trade is always a price in here, or a stop
+    or a target inside one of these bars."""
+    ticker: str
+    market: str
+    name: str
+    sector: str
+    day: np.ndarray     # int64, whole days since 1 January 1970
+    o: np.ndarray
+    h: np.ndarray
+    l: np.ndarray
+    c: np.ndarray
+    v: np.ndarray
+
+
+@dataclass
+class Signal:
+    """What a screen says at the close of bar ``i``, and how it wants out."""
+    row: str
+    i: int
+    stop: float
+    targets: tuple[float, ...] = ()     # orders resting in the market ...
+    scale: tuple[float, ...] = ()       # ... and the share of the trade sold at each
+    done: float = np.inf                # an open at or past this has nothing left to buy
+    over: np.ndarray | None = None      # per bar: the screen is out at that close
+    hold: int = 0                       # out at the close of this many bars held; 0 = no limit
+    left_out: str = ""                  # why the pass mark does not count it
+
+
+# ── bars ─────────────────────────────────────────────────────────────────────
+
+def clean(frame: pd.DataFrame) -> pd.DataFrame:
+    """One row a day, oldest first, each with a usable close. An open, high or low
+    the vendor left out reads as the close, a volume as 0. A price of zero is left
+    out too: kept, a zero low would fill every stop."""
+    out = frame[list(COLUMNS)].astype(float).sort_index(kind="stable")
+    when = pd.DatetimeIndex(out.index)
+    out.index = (when if when.tz is None else when.tz_localize(None)).normalize()
+    out = out.where(np.isfinite(out) & (out > 0))
+    out = out[out["Close"].notna()]
+    out = out[~out.index.duplicated(keep="last")]
+    for k in ("Open", "High", "Low"):
+        out[k] = out[k].fillna(out["Close"])
+    return out.fillna({"Volume": 0.0})
+
+
+def bars_of(ticker: str, market: str, frame: pd.DataFrame | None, name: str = "",
+            sector: str = "") -> Bars | None:
+    """A share's Bars, or None when the vendor sent nothing that can be used."""
+    if frame is None or not len(frame):
+        return None
+    f = clean(frame)
+    if not len(f):
+        return None
+    day = f.index.to_numpy().astype("datetime64[D]").astype(np.int64)
+    return Bars(ticker, market, name, sector, day, *(np.array(f[k], dtype=float) for k in COLUMNS))
+
+
+def _frame(b: Bars) -> pd.DataFrame:
+    """The bars the way the screens' own code takes them."""
+    return pd.DataFrame(dict(zip(COLUMNS, (b.o, b.h, b.l, b.c, b.v))),
+                        index=pd.DatetimeIndex(b.day.astype("datetime64[D]")))
+
+
+def sessions_of(shares: list[Bars]) -> np.ndarray:
+    """The days the market traded: at least LENS_TRIAL_SESSION_SHARE of the shares
+    listed that day (from a share's first bar to its last) had volume. Vendors
+    send flat bars for holidays and a stray bar for a weekend."""
+    if not shares:
+        return np.empty(0, dtype=np.int64)
+    days = np.unique(np.concatenate([b.day for b in shares]))
+    change = np.zeros(len(days) + 1, dtype=np.int64)
+    traded = np.zeros(len(days), dtype=np.int64)
+    for b in shares:
+        change[np.searchsorted(days, b.day[0])] += 1
+        change[np.searchsorted(days, b.day[-1]) + 1] -= 1
+        traded[np.searchsorted(days, b.day[b.v > 0])] += 1
+    listed = np.cumsum(change)[:-1]
+    return days[traded >= config.LENS_TRIAL_SESSION_SHARE * listed]
+
+
+def buyable(b: Bars, floors: tuple[float, float] | None = None) -> np.ndarray:
+    """Per bar: could the bot have bought this share on what was known at that
+    close? Its price floor on the close; its turnover floor, and its ceiling on a
+    position's part of a day's turnover, on the average of the last 20 bars; a year
+    of bars; and a share that traded that day. ``floors`` = (lowest price, lowest
+    dollars a day) puts another screen's own two numbers in place of the bot's."""
+    if floors is None:
+        most = config.VIVEK_BOT_MAX_NOTIONAL_PCT_ADV / 100.0
+        floors = (config.VIVEK_BOT_MIN_PRICE[b.market],
+                  max(config.VIVEK_BOT_MIN_ADV[b.market], config.VIVEK_BOT_POSITION_NOTIONAL / most))
+    dollars = pd.Series(b.c * b.v).rolling(config.LENS_TRIAL_DOLLAR_SESSIONS).mean().to_numpy()
+    seasoned = np.arange(1, len(b.day) + 1) >= config.LENS_TRIAL_MIN_SESSIONS
+    # an average nobody can work out yet is NaN, and NaN >= x is False: not buyable
+    return (b.c >= floors[0]) & (dollars >= floors[1]) & seasoned & (b.v > 0)
+
+
+# ── the three screens' own signals ───────────────────────────────────────────
+
+class _Recorder(SignalRecorder):
+    """PhaseMap's own recorder, and the one level it does not write down: the far
+    edge of the first target as it stood on the day of the signal."""
+
+    def _capture(self, i, eng):
+        sig = super()._capture(i, eng)
+        sig["t1_far"] = float(eng.targets[0].high) if eng.targets else np.inf
+        return sig
+
+
+def phasemap_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
+    """Every bullish card on the day of its displacement bar. The stop rests at the
+    hard floor. The first target is no resting order: PhaseMap calls it done on a
+    close past its far edge, so the trade goes at the next open, as it does when
+    the engine loses the floor or drops the setup."""
+    # the bar numbers go through PhaseMap's own cleaning with the prices: if it ever
+    # drops a row, every signal still points at the right bar
+    df = clean_bars(frame.assign(Date=frame.index, bar=np.arange(len(frame))))
+    if len(df) < PHASEMAP.min_history_bars:
+        return
+    ind = compute_indicators(df)
+    rec = _Recorder(b.ticker, ind, b.market)
+    SetupEngine(ind=ind, bull=True, market=b.market, recorder=rec).process()
+    bar = df["bar"].to_numpy()
+    for sig in rec.signals:
+        # Each is known at its own bar's close, so the first of them decides. (The
+        # engine clears a dead or finished setup a bar later and writes THAT bar in
+        # end_index; by then one of the other two has spoken.)
+        ends = [sig[k] for k in ("t1_consumed_bar", "dead_bar", "end_index") if sig[k] is not None]
+        yield Signal(row={"A+": "judged", "A": "judged", "Watch": "watch"}[sig["card_tier"]],
+                     i=int(bar[sig["signal_index"]]), stop=sig["inv_low"], done=sig["t1_far"],
+                     over=np.arange(len(b.day)) >= bar[min(ends)] if ends else None)
+
+
+def momentum_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
+    """Every long the page would have listed, rule A and rule B, with the page's own
+    box. Stop and targets hang on the signal's close, as the page draws them."""
+    cfg = momentum_config.DEFAULTS
+    ev = momentum_screen.evaluate(frame, cfg)
+    masks = momentum.signal_masks(ev, cfg)
+    seen = ev[["open", "high", "low", "close", "volume"]]
+    for rule, row in (("A", "judged"), ("B", "rule_b")):
+        for i in np.flatnonzero(masks[rule, "long"]):
+            i = int(i)
+            if momentum_gates.gate_frame(seen.iloc[:i + 1], b.market, cfg=cfg, name=b.name,
+                                         sector=b.sector) is not None:
+                continue
+            box = momentum.box(ev, i, "long")
+            if box is not None:
+                yield Signal(row=row, i=i, stop=box["stop"], targets=tuple(box["targets"]),
+                             scale=tuple(momentum_config.BT_SCALE["long"]), done=box["targets"][0])
+
+
+def ignition_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
+    """Every trigger the page could have shown. Out on a close under its trail, or
+    after the longest hold its own replay allows. Each comes twice: judged under
+    the bot's floors, printed under the screen's own."""
+    feats = ignition.base_features(ignition.clean(frame), b.market)
+    rules = ignition.apply_rules(feats, ignition.Params.from_config(b.market))
+    shown_from = ignition.bars(b.market, "IGNITION_MIN_BARS") - 1
+    over = (feats["close"] < feats["trail"]).to_numpy()
+    symbol = b.ticker.removesuffix(config.MARKETS[b.market].suffix)
+    for i in np.flatnonzero(rules["trigger"]):
+        if i < shown_from:
+            continue
+        drawn_from = ignition_replay.is_design_case(
+            {"symbol": symbol, "_mkt": b.market, "trigger_date": str(b.day[i].astype("datetime64[D]"))})
+        for row in ("judged", "own_floors"):
+            yield Signal(row=row, i=int(i), stop=float(rules["stop"].iat[i]), over=over,
+                         hold=ignition.bars(b.market, "IGNITION_BT_MAX_HOLD"),
+                         left_out="design_case" if drawn_from else "")
+
+
+# who -> (its signals, its rows). Only "judged" is marked; the others are printed.
+SCREENS = {
+    "phasemap": (phasemap_signals, ("judged", "watch")),
+    "momentum": (momentum_signals, ("judged", "rule_b")),
+    "ignition": (ignition_signals, ("judged", "own_floors")),
+}
+
+
+# ── a trade ──────────────────────────────────────────────────────────────────
+
+def _refused(px: float, s: Signal) -> str:
+    """Why nobody buys at this open, or "" when the trade is on."""
+    if px <= s.stop:
+        return "gap_below_stop"
+    if px >= s.done:
+        return "past_target"
+    away = (px - s.stop) / px * 100.0
+    if away < config.VIVEK_BOT_MIN_STOP_PCT:
+        return "stop_too_tight"
+    # written so that a stop that is not a number is refused as well
+    return "" if away <= config.VIVEK_BOT_MAX_STOP_PCT else "wide_stop"
+
+
+def _sales(b: Bars, fills: np.ndarray, first: int, last: int, s: Signal) -> tuple[list[list], list[float]]:
+    """(the legs, each leg's price with a stop filled at the day's worst) of a trade
+    bought at the open of bar ``first``, whose own range counts from there on.
+    ``fills`` = the bars an order can fill on; what the screen decides at a close is
+    read on every bar. The stop goes to the price paid after the first target and to
+    the first target after the second, as in scanner/rmodel.py."""
+    legs, worst = [], []
+    stop, held, hit, due = s.stop, 1.0, 0, False
+
+    def sell(j: int, kind: str, price: float, share: float, why: str) -> None:
+        nonlocal held
+        legs.append([int(b.day[j]), kind, float(price), share, why])
+        worst.append(float(min(price, b.l[j]) if why == "stop" else price))
+        held = round(held - share, 6)       # no dust left over: 1 - 0.1 - 0.3 - 0.6 is not quite 0
+
+    for j in range(first, last + 1):
+        if fills[j]:
+            if due:
+                sell(j, "open", b.o[j], held, "rule")
+            elif b.o[j] <= stop:
+                sell(j, "open", b.o[j], held, "stop")
+            elif b.l[j] <= stop:
+                sell(j, "in", stop, held, "stop")
+            while held and hit < len(s.targets) and max(b.o[j], b.h[j]) >= s.targets[hit]:
+                level = s.targets[hit]
+                hit += 1
+                sell(j, "open" if b.o[j] > level else "in", max(b.o[j], level), s.scale[hit - 1], f"tp{hit}")
+                stop = b.o[first] if hit == 1 else s.targets[0]
+            if not held:
+                return legs, worst
+        due = due or (s.over is not None and bool(s.over[j])) or 0 < s.hold <= j - first + 1
+    sell(last, "close", b.c[last], held, "end")
+    return legs, worst
+
+
+def trades_of(b: Bars, sessions: np.ndarray) -> tuple[list[dict], dict]:
+    """(every trade the three screens made in this share, what became of each row's
+    signals: {who: {row: {"signals": n, "trades": n, and n for each reason why not}}}).
+    ``sessions`` = ``sessions_of`` the market."""
+    trades: list[dict] = []
+    counts = {who: {row: {"signals": 0, "trades": 0} for row in rows} for who, (_, rows) in SCREENS.items()}
+    on = np.isin(b.day, sessions)
+    if not on.any() or len(b.day) < config.LENS_TRIAL_MIN_SESSIONS:
+        return trades, counts                               # nothing in it could be bought on any day
+    last = int(np.flatnonzero(on)[-1])
+    fills = on & (b.v > 0)
+    after = np.searchsorted(sessions, b.day, side="right")  # the session after each bar: its place ...
+    next_day = np.append(sessions, -1)[after]               # ... its day, -1 when there is none yet ...
+    buy = np.searchsorted(b.day, next_day).clip(max=last)   # ... and its bar in this share, if the
+    trades_then = (b.day[buy] == next_day) & fills[buy]     # share trades that day
+    counted = after >= np.searchsorted(sessions, np.datetime64(config.LENS_TRIAL_FROM, "D").astype(np.int64))
+    own = (0.0, ignition.Params.from_config(b.market).min_base_turnover)
+    can_buy = {row: buyable(b, own if row == "own_floors" else None)
+               for _, rows in SCREENS.values() for row in rows}
+    frame = _frame(b)
+    for who, (find, rows) in SCREENS.items():
+        free = dict.fromkeys(rows, 0)                       # the day each row's last trade was closed
+        for s in sorted(find(b, frame), key=lambda s: s.i):
+            i, tally = s.i, counts[who][s.row]
+            if not counted[i]:
+                continue                                    # bought before the first day a buy counts
+            tally["signals"] += 1
+            why = ("not_a_session" if not on[i] else
+                   s.left_out if s.left_out else
+                   "not_buyable" if not can_buy[s.row][i] else
+                   "trade_open" if b.day[i] < free[s.row] else
+                   "no_next_session" if next_day[i] < 0 else
+                   "no_trade_next_session" if not trades_then[i] else
+                   _refused(b.o[buy[i]], s))
+            if why:
+                tally[why] = tally.get(why, 0) + 1
+                continue
+            legs, worst = _sales(b, fills, int(buy[i]), last, s)
+            free[s.row] = legs[-1][0]
+            tally["trades"] += 1
+            trades.append({"who": who, "row": s.row, "mk": b.market, "sym": b.ticker,
+                           "sig": int(b.day[i]), "day": int(b.day[buy[i]]), "px": float(b.o[buy[i]]),
+                           "stop": float(s.stop), "legs": legs, "worst": worst})
+    return trades, counts

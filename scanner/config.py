@@ -1087,6 +1087,8 @@ LENS_TRIAL_PERIOD = "10y"
 LENS_TRIAL_FROM = "2019-01-01"          # the first day a buy counts
 LENS_TRIAL_LATE_FROM = "2023-01-01"     # the late years begin; the early years end the day before
 LENS_TRIAL_MIN_SESSIONS = 250           # a share needs this many bars before it can be bought at all
+LENS_TRIAL_SESSION_SHARE = 0.25         # a day counts as a session when at least this share of the names listed
+                                        # then traded: a stray bar on a holiday must not make one
 LENS_TRIAL_FUND = {"asx": "STW.AX", "nasdaq": "QQQ"}
 LENS_TRIAL_ALIKE_N = 50                 # a similar share = the average of this many nearest ...
 LENS_TRIAL_ALIKE_MAX_SHARE = 1 / 3      # ... never more than this share of that day's names ...
