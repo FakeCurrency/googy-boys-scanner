@@ -789,7 +789,7 @@ def test_a_sale_inside_a_day_is_held_back_and_listed_like_any_other_move(odd):
             [{"day": ls._iso(day[405]), "times": pytest.approx(crash)}]]
 
 
-@pytest.mark.parametrize("side, times", [("h", 10.0), ("l", 0.1)])
+@pytest.mark.parametrize("side, times", [("h", 10.0), ("l", 0.1), ("h", 0.1), ("l", 10.0)])
 def test_a_wrong_high_or_low_alone_is_a_wrong_price_that_moves_nothing(odd, side, times):
     _m, shares, day = odd
     b = shares[11]

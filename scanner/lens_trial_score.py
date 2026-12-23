@@ -210,10 +210,11 @@ def build(market: str, shares: list, fund, sessions, buyable_of) -> Market:
     for j, b in enumerate(shares):
         o = np.where(b.o > 0, b.o, b.c)                       # a missing open is the close, as the bars have it
         k, ko = _walk(o, b.c)
-        low, high = np.fmin(b.l, np.minimum(o, b.c)), np.fmax(b.h, np.maximum(o, b.c))
-        close_x, open_x, low_x, high_x = (_times(x, b.c) for x in (b.c, o, low, high))
+        close_x, open_x, low_x, high_x = (_times(x, b.c) for x in (b.c, o, b.l, b.h))
         times = np.select([close_x > 0, open_x > 0, high_x > 0], [close_x, open_x, high_x], low_x)   # any of the four
-        low, high = np.where(low_x > 0, np.minimum(o, b.c), low), np.where(high_x > 0, np.maximum(o, b.c), high)
+        # the day's range: its open and its close lie in it, and they stand in for a wrong low or high
+        low, high = np.minimum(o, b.c), np.maximum(o, b.c)
+        low, high = np.where(low_x > 0, low, np.fmin(b.l, low)), np.where(high_x > 0, high, np.fmax(b.h, high))
         at, on = _last_bar(b.day, sessions)
         K[:, j] = np.where(at >= 0, k[at], np.nan)
         Ko[:, j] = np.where(on, ko[at], K[:, j])
