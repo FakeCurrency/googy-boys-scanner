@@ -1061,14 +1061,16 @@ REAL = all((ROOT / "scanner" / f"lens_trial_{part}.py").is_file() for part in ("
 @pytest.mark.skipif(not REAL, reason="the rules and the marking are not both in this checkout yet")
 def test_the_real_rules_and_the_real_marking_fit_together(monkeypatch, tmp_path, capsys):
     """plan, pieces and pool with nothing replaced but the two downloads: one piece and two give the same report, the
-    marking can be redone from the page, and every signal is accounted for. Four shares have wrong prices in them."""
+    marking can be redone from the page, and every signal is accounted for. Eight shares have wrong prices in them."""
     asx, stw = market(14, 2520, seed=5, prefix="A", suffix=".AX", young=0.0)
     nas, qqq = market(12, 2520, seed=6, prefix="U", young=0.0)
     frames = {**asx, **nas, "STW.AX": stw, "QQQ": qqq}
     prices = ["Open", "High", "Low", "Close"]
-    for t in ("A0001.AX", "A0004.AX", "U0002", "U0005"):            # a false day every 90 sessions, up or down ten times
-        for i in range(300, 2500, 90):
-            frames[t].loc[frames[t].index[i], prices] *= 10.0 if i % 180 else 0.1
+    # false days, up or down ten times: in A0001 and U0002 every 90 sessions, in the others so far apart that they are
+    # judged again before the next one
+    for n, t in enumerate(("A0001.AX", "U0002", "A0004.AX", "A0007.AX", "A0009.AX", "U0005", "U0008", "U0010")):
+        for k, i in enumerate(range(300 + 40 * n, 2500, 90 if n < 2 else 400)):
+            frames[t].loc[frames[t].index[i], prices] *= 10.0 if k % 2 else 0.1
     monkeypatch.setattr(vb, "fetch_market_frames", lambda mk, uni, period: ({u["yf"]: frames[u["yf"]] for u in uni}, {}))
     monkeypatch.setattr(vp, "market_names", lambda mk, limit: (_names(asx, ".AX") if mk == "asx" else _names(nas), {}))
     monkeypatch.setattr(universe, "_CACHE_MIN", {})
@@ -1100,7 +1102,7 @@ def test_the_real_rules_and_the_real_marking_fit_together(monkeypatch, tmp_path,
     how = next(line for line in md.splitlines() if line.startswith("How to read it: how many signals")).lower()
     unexplained = {w for w in reasons if f"*{w}*" not in how and "(bought, then left out)" not in w}
     assert len(reasons) > 4 and not unexplained, "a reason the page does not explain"
-    assert "wrong price" in reasons
+    assert {"wrong price", "a recent wrong price (bought, then left out)"} <= reasons
     held = Counter((t["who"], t["mk"]) for t in reports[1]["answer"]["wrong_prices"] if t["row"] == "judged")
     for r in _read_table(md, "### Without them (check 6)"):
         assert int(r["left out"]) == sum(n for (who, mk), n in held.items() if lt._WHO[who] == r["who"]

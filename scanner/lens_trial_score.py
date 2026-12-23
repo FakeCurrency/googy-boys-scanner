@@ -544,11 +544,12 @@ def prepare(markets: dict[str, Market], trades: list[dict]) -> Exam:
             raise ValueError(f"{mk}: {twice['who']} {twice['row']} {twice['sym']} signalled {_iso(twice['sig'])} "
                              "is in twice")
         s = _read(m, mine)
-        for i in np.flatnonzero(s.alike.n == 0):
+        doubtful = m.wrong[s.d, s.own]                        # nobody can say how much such a share really moves
+        for i in np.flatnonzero(doubtful | (s.alike.n == 0)):
             ranked = np.isfinite(m.jumpy[s.d[i], s.own[i]]) and np.isfinite(m.dollars[s.d[i], s.own[i]])
-            left_out.append({**_tag(s.trades[i]),
-                             "why": "too few similar shares" if ranked else "too little history to rank it"})
-        sheets[mk] = s.keep(s.alike.n > 0)
+            left_out.append({**_tag(s.trades[i]), "why": "a recent wrong price" if doubtful[i] else
+                             "too few similar shares" if ranked else "too little history to rank it"})
+        sheets[mk] = s.keep(~doubtful & (s.alike.n > 0))
     return Exam(sheets, left_out, 1 + max((int(m.month[-1]) for m in markets.values()), default=0))
 
 
@@ -881,7 +882,7 @@ def _wrong_prices(s: _Sheet) -> dict[int, list[dict]]:
 def mark(exam: Exam) -> dict:
     """The whole answer as plain numbers. ``cells`` = the twelve verdicts (four contestants, three places),
     ``printed`` = PhaseMap's Watch cards, Momentum's rule B and Ignition on its own floors, marked the same way
-    without one. ``wrong_prices`` = the trades that held one, ``left_out`` = those with nobody to compare with.
+    without one. ``wrong_prices`` = the trades that held one, ``left_out`` = those that cannot be compared, and why.
 
     In a cell every lead is a dict from ``_line``:
 

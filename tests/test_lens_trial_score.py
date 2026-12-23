@@ -643,6 +643,19 @@ def test_a_share_with_a_wrong_price_is_nobodys_similar_share_for_250_sessions(od
         assert not ((used >= 400) & (used < back)).any(), name
 
 
+def test_a_trade_in_a_share_with_a_recent_wrong_price_is_left_out_and_counted(odd):
+    """S20 has one on session 400: it would pass for the jumpiest share of all until session 649."""
+    m, shares, day = odd
+    trades = [_trade(shares[20], d, [(d + 4, "close", 1.0)]) for d in (390, 400, 520, 649)]
+    trades += [_trade(shares[21], 520, [(524, "close", 1.0)]),
+               _trade(shares[20], 650, [(654, "close", 1.0)], who="ignition")]
+    exam = ls.prepare({"asx": m}, trades)
+    kept = [(t["sym"], int(np.searchsorted(day, t["sig"]))) for t in exam.sheets["asx"].trades]
+    assert kept == [("S20", 390), ("S21", 520), ("S20", 650)]
+    assert [(x["sym"], x["bought"], x["why"]) for x in exam.left_out] == [
+        ("S20", ls._iso(day[d + 1]), "a recent wrong price") for d in (400, 520, 649)]
+
+
 def test_a_share_that_opens_at_a_wrong_price_on_the_day_of_the_buy_is_nobodys_similar_share(odd):
     m, shares, _day = odd
     # S20 opens 100 times up on session 400; S10 opens right that day and closes wrong
@@ -1323,8 +1336,9 @@ def test_every_number_in_config_is_the_one_the_pass_mark_states():
             f"The range printed beside an answer is {word[c.LENS_TRIAL_RANGE_ERRORS]} errors either way.",
         ("(a wrong price)",):
             f"A wrong price is any of a day's four prices (open, high, low, close) more than {limit} times away from the "
-            f"close before. One such day keeps a share off the plain rule's list and out of the similar shares for "
-            f"{c.LENS_TRIAL_WRONG_SESSIONS} sessions, and condition 6 leaves out every trade that held one.",
+            f"close before. One such day keeps a share out of the test for {c.LENS_TRIAL_WRONG_SESSIONS} sessions: off the "
+            "plain rule's list, out of the similar shares, and a trade that a screen signals in it is left out and counted, "
+            "because nobody can say how much that share really moves. Condition 6 leaves out every trade that held one.",
         ("(who waits)",):
             "Only the trade itself waits. A similar share with a wrong price on the day of a sale is sold that day",
         ("(the scale, and one bar)",):
