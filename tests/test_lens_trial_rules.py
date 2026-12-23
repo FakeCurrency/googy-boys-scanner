@@ -640,6 +640,10 @@ def test_a_signal_on_a_day_the_market_was_shut(run):
     ([QUIET, (10.0, 11.5, 8.7, 11.0)], [[301, "in", 9.0, 1.0, "stop"]], [8.7]),
     # the price jumps through the stop: at the open
     ([QUIET, (8.5, 8.7, 8.2, 8.6)], [[301, "open", 8.5, 1.0, "stop"]], [8.2]),
+    # a low exactly on the stop fills it, and a high exactly on a target fills that
+    ([QUIET, (9.8, 9.9, 9.0, 9.7)], [[301, "in", 9.0, 1.0, "stop"]], [9.0]),
+    ([QUIET, (10.1, 11.0, 10.0, 10.6)], [[301, "in", 11.0, 0.25, "tp1"], [301, "close", 10.6, 0.75, "end"]],
+     [11.0, 10.6]),
     # ... or opens on it
     ([QUIET, (9.0, 9.7, 8.9, 9.6)], [[301, "open", 9.0, 1.0, "stop"]], [8.9]),
     # the whole ladder; the second day opens past the first target: at the open
