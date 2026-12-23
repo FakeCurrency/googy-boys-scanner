@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-22T14:26:42+00:00",
+  "generated_at": "2026-12-23T06:51:41+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-22",
+  "last_closed_bar": "2026-12-23",
   "report_only": true,
   "regime": {
     "index": "^AXJO",
     "label": "ASX 200",
-    "close": 8890.6,
-    "sma200": 8830.05,
+    "close": 8968.5,
+    "sma200": 8830.44,
     "above_200": true,
-    "vs_200_pct": 0.7,
-    "as_of": "2026-12-22"
+    "vs_200_pct": 1.6,
+    "as_of": "2026-12-23"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -52,10 +52,10 @@
   "summary": {
     "universe": 2064,
     "downloaded": 1848,
-    "screened": 1773,
+    "screened": 1774,
     "skipped": {
       "short history": 73,
-      "stale frame": 2
+      "stale frame": 1
     },
     "counts": {
       "IGNITING": 0,
@@ -66,29 +66,29 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-22",
-      "raw_last": "2026-12-22",
-      "expected_completed": "2026-12-22",
-      "lagging": 471,
-      "screened": 1846,
+      "completed_last": "2026-12-23",
+      "raw_last": "2026-12-23",
+      "expected_completed": "2026-12-23",
+      "lagging": 786,
+      "screened": 1847,
       "completed_dist": {
-        "2026-12-22": 1375,
-        "2026-12-21": 471,
-        "2026-12-15": 1,
+        "2026-12-23": 1061,
+        "2026-12-22": 669,
+        "2026-12-21": 117,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-22": 1375,
-        "2026-12-21": 471,
-        "2026-12-15": 1,
+        "2026-12-23": 1061,
+        "2026-12-22": 669,
+        "2026-12-21": 117,
         "2026-11-12": 1
       },
-      "rows_lagging": 0
+      "rows_lagging": 2
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1848
+        "yahoo": 1405
       },
       "dead": {},
       "errors": {},
@@ -103,8 +103,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1848,
-      "reused": 0,
+      "fresh": 1405,
+      "reused": 443,
       "merged": 1848,
       "universe": 2064,
       "stale_dropped": 0,
@@ -114,7 +114,7 @@
       "rows": 10,
       "have": 10
     },
-    "elapsed_s": 174.2
+    "elapsed_s": 330.4
   },
   "results": [
     {
@@ -124,13 +124,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 2.85,
+        "ribbon_pct": 2.7,
         "atr_pctl": 0.2,
-        "vol_pctl": 34.5,
+        "vol_pctl": 34.3,
         "drawdown_pct": 73.4,
         "coiled": true,
-        "coiled_bars": 62,
-        "last_coiled": "2026-12-22"
+        "coiled_bars": 63,
+        "last_coiled": "2026-12-23"
       },
       "base": {
         "high": 0.69499999,
@@ -139,7 +139,7 @@
       },
       "breakout_level": 0.69499999,
       "provisional": false,
-      "last_bar": "2026-12-22",
+      "last_bar": "2026-12-23",
       "price": 0.64999998,
       "mcap": 390770656.0,
       "mcap_asof": "2026-12-20",
@@ -152,23 +152,23 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 9.59,
-        "atr_pctl": 11.7,
-        "vol_pctl": 4.2,
-        "drawdown_pct": 72.0,
+        "ribbon_pct": 10.32,
+        "atr_pctl": 12.1,
+        "vol_pctl": 4.4,
+        "drawdown_pct": 72.8,
         "coiled": true,
-        "coiled_bars": 37,
-        "last_coiled": "2026-12-22"
+        "coiled_bars": 38,
+        "last_coiled": "2026-12-23"
       },
       "base": {
         "high": 4.48999977,
-        "low": 3.8599999,
+        "low": 3.70000005,
         "bars": 60
       },
       "breakout_level": 4.48999977,
       "provisional": false,
-      "last_bar": "2026-12-22",
-      "price": 3.80999994,
+      "last_bar": "2026-12-23",
+      "price": 3.70000005,
       "mcap": 176119600.0,
       "mcap_asof": "2026-12-21",
       "mcap_src": "previous"
@@ -177,7 +177,7 @@
       "symbol": "TLX",
       "name": "Telix Pharmaceuticals Limited",
       "yf": "TLX.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 10.88,
@@ -197,9 +197,9 @@
       "provisional": false,
       "last_bar": "2026-12-22",
       "price": 13.61999989,
-      "mcap": 4590429184.0,
-      "mcap_asof": "2026-12-18",
-      "mcap_src": "previous"
+      "mcap": 4526061568.0,
+      "mcap_asof": "2026-12-23",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "BOE",
@@ -208,23 +208,23 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 11.12,
-        "atr_pctl": 1.8,
-        "vol_pctl": 0.8,
-        "drawdown_pct": 73.4,
+        "ribbon_pct": 11.62,
+        "atr_pctl": 0.6,
+        "vol_pctl": 0.6,
+        "drawdown_pct": 73.5,
         "coiled": true,
-        "coiled_bars": 12,
-        "last_coiled": "2026-12-22"
+        "coiled_bars": 13,
+        "last_coiled": "2026-12-23"
       },
       "base": {
-        "high": 1.66999996,
+        "high": 1.66499996,
         "low": 1.1875,
         "bars": 60
       },
       "breakout_level": 1.66499996,
       "provisional": false,
-      "last_bar": "2026-12-22",
-      "price": 1.625,
+      "last_bar": "2026-12-23",
+      "price": 1.62,
       "mcap": 666398656.0,
       "mcap_asof": "2026-12-20",
       "mcap_src": "previous"
@@ -236,13 +236,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 9.45,
-        "atr_pctl": 14.5,
-        "vol_pctl": 11.3,
+        "ribbon_pct": 9.99,
+        "atr_pctl": 10.7,
+        "vol_pctl": 12.5,
         "drawdown_pct": 60.6,
         "coiled": true,
-        "coiled_bars": 11,
-        "last_coiled": "2026-12-22"
+        "coiled_bars": 12,
+        "last_coiled": "2026-12-23"
       },
       "base": {
         "high": 0.5,
@@ -251,11 +251,11 @@
       },
       "breakout_level": 0.5,
       "provisional": false,
-      "last_bar": "2026-12-22",
+      "last_bar": "2026-12-23",
       "price": 0.43000001,
-      "mcap": 211193632.0,
-      "mcap_asof": "2026-12-18",
-      "mcap_src": "previous"
+      "mcap": 206393776.0,
+      "mcap_asof": "2026-12-23",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "ADH",
@@ -264,13 +264,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 4.87,
+        "ribbon_pct": 4.63,
         "atr_pctl": 0.2,
         "vol_pctl": 0.2,
         "drawdown_pct": 52.6,
         "coiled": true,
-        "coiled_bars": 8,
-        "last_coiled": "2026-12-22"
+        "coiled_bars": 9,
+        "last_coiled": "2026-12-23"
       },
       "base": {
         "high": 1.51999998,
@@ -279,7 +279,7 @@
       },
       "breakout_level": 1.51999998,
       "provisional": false,
-      "last_bar": "2026-12-22",
+      "last_bar": "2026-12-23",
       "price": 1.25999999,
       "mcap": 227159040.0,
       "mcap_asof": "2026-12-22",
@@ -292,13 +292,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 7.8,
-        "atr_pctl": 15.5,
-        "vol_pctl": 11.3,
-        "drawdown_pct": 57.4,
+        "ribbon_pct": 7.49,
+        "atr_pctl": 16.1,
+        "vol_pctl": 27.2,
+        "drawdown_pct": 54.3,
         "coiled": true,
-        "coiled_bars": 6,
-        "last_coiled": "2026-12-22"
+        "coiled_bars": 7,
+        "last_coiled": "2026-12-23"
       },
       "base": {
         "high": 0.11,
@@ -307,39 +307,11 @@
       },
       "breakout_level": 0.11,
       "provisional": false,
-      "last_bar": "2026-12-22",
-      "price": 0.098,
-      "mcap": 171238608.0,
-      "mcap_asof": "2026-12-21",
-      "mcap_src": "previous"
-    },
-    {
-      "symbol": "AD8",
-      "name": "Audinate Group Limited",
-      "yf": "AD8.AX",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 5.17,
-        "atr_pctl": 28.2,
-        "vol_pctl": 14.7,
-        "drawdown_pct": 89.5,
-        "coiled": false,
-        "coiled_bars": 0,
-        "last_coiled": "2026-12-18"
-      },
-      "base": {
-        "high": 2.56999993,
-        "low": 1.89250004,
-        "bars": 60
-      },
-      "breakout_level": 2.56999993,
-      "provisional": false,
-      "last_bar": "2026-12-22",
-      "price": 2.46000004,
-      "mcap": 206347040.0,
-      "mcap_asof": "2026-12-20",
-      "mcap_src": "previous"
+      "last_bar": "2026-12-23",
+      "price": 0.105,
+      "mcap": 187292208.0,
+      "mcap_asof": "2026-12-23",
+      "mcap_src": "cache"
     },
     {
       "symbol": "ASB",
@@ -348,10 +320,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 5.41,
-        "atr_pctl": 11.5,
-        "vol_pctl": 23.4,
-        "drawdown_pct": 47.3,
+        "ribbon_pct": 5.93,
+        "atr_pctl": 11.3,
+        "vol_pctl": 21.6,
+        "drawdown_pct": 47.6,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-17"
@@ -363,9 +335,37 @@
       },
       "breakout_level": 4.80000019,
       "provisional": false,
-      "last_bar": "2026-12-22",
-      "price": 4.6500001,
+      "last_bar": "2026-12-23",
+      "price": 4.61999989,
       "mcap": 1946274560.0,
+      "mcap_asof": "2026-12-20",
+      "mcap_src": "previous"
+    },
+    {
+      "symbol": "AD8",
+      "name": "Audinate Group Limited",
+      "yf": "AD8.AX",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 6.26,
+        "atr_pctl": 34.5,
+        "vol_pctl": 20.2,
+        "drawdown_pct": 89.3,
+        "coiled": false,
+        "coiled_bars": 0,
+        "last_coiled": "2026-12-18"
+      },
+      "base": {
+        "high": 2.56999993,
+        "low": 1.89250004,
+        "bars": 60
+      },
+      "breakout_level": 2.64499998,
+      "provisional": false,
+      "last_bar": "2026-12-23",
+      "price": 2.51999998,
+      "mcap": 206347040.0,
       "mcap_asof": "2026-12-20",
       "mcap_src": "previous"
     },
@@ -373,7 +373,7 @@
       "symbol": "PNV",
       "name": "Polynovo Limited",
       "yf": "PNV.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 12.88,
