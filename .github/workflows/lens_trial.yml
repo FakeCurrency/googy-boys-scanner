@@ -48,7 +48,9 @@
 #
 # Triggers: the button (Actions > Four-way test > Run workflow), or a push
 # touching .github/lens-trial-kick on any branch. The button asks for one thing,
-# how many pieces to cut the work into, and that cannot change an answer.
+# how many pieces to cut the work into, and that cannot change an answer. The
+# kick file fires it again wherever it lands: a branch that carries one and is
+# merged into main makes a second run, so take the file out before merging.
 
 name: Four-way test
 
