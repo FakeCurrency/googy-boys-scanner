@@ -954,7 +954,9 @@ def _no_trade(rep: dict) -> list[str]:
             "them. *No trade next session*: it did not trade then; *no next session*: the prices end there; *wrong "
             f"price*: it opened more than {config.LENS_TRIAL_DAY_LIMIT:g} times above or below its close before, and "
             "nothing is bought at such a price. *Not a session*: a bar on a day the market was shut. *Design case*: the "
-            "chart Ignition's rule was drawn from. A trade *bought, then left out* is in no figure of this report.", "",
+            "chart Ignition's rule was drawn from. A trade *bought, then left out* is in no figure of this report: it has "
+            f"too few shares to compare it with, or *a recent wrong price* in the {config.LENS_TRIAL_WRONG_SESSIONS} "
+            "sessions up to its signal, so nobody can say how much that share really moves.", "",
             *_table(["who", "where", "signals", "trades", "why not, and how often"], rows)]
 
 

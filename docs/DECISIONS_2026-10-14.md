@@ -2380,15 +2380,18 @@ Change 8 is the one that can help a contestant: it takes a meaningless bar out o
 11. *What a wrong price is, and a few last words.* Settled when two separately written copies
     of the test were laid side by side:
    - A wrong price is any of a day's four prices (open, high, low, close) more than four times
-     away from the close before. One such day keeps a share off the plain rule's list and out
-     of the similar shares for 250 sessions, and condition 6 leaves out every trade that held
-     one.
+     away from the close before. One such day keeps a share out of the test for 250 sessions:
+     off the plain rule's list, out of the similar shares, and a trade that a screen signals in
+     it is left out and counted, because nobody can say how much that share really moves.
+     Condition 6 leaves out every trade that held one.
    - The day after a wrong close usually opens more than four times away from it. That is a
      wrong open too, so nothing fills on that day either.
    - Only the trade itself waits. A similar share with a wrong price on the day of a sale is
      sold that day, and its move counts as four times at most (change 1).
    - Condition 5 scales by the usual move of the share bought over the average of its similar
      shares' usual moves. Conditions 5 and 6 are held to condition 1's bar.
+   - No trade if a share opens "at or past the first target": for PhaseMap that is the far edge
+     of its first target zone, the same edge that makes the target done.
    - Condition 4 leaves out a share with fewer than 252 sessions of prices before the signal,
      as a similar share and as the one bought: it has no past year yet.
    - The 24 months are counted once, on all the trades.
