@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23T04:24:40Z",
+  "generated_at": "2026-12-23T05:14:07Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -268,12 +268,16 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-23T04:16:18Z",
+      "at": "2026-12-23T05:14:05Z",
       "reasons": {
-        "360": "dup_symbol",
-        "LF1": "shorts_disabled",
-        "RF1": "shorts_disabled",
-        "SSG": "illiquid"
+        "360": "wide_stop",
+        "AEL": "wide_stop",
+        "GMG": "fund_reit",
+        "MMI": "shorts_disabled",
+        "PIC": "fund_reit",
+        "SUL": "dup_symbol",
+        "VFY": "level_gate",
+        "WMX": "fund_reit"
       }
     },
     "crypto": {
@@ -307,7 +311,7 @@
   },
   "fail_open": {
     "asx": {
-      "at": "2026-12-23T04:16:18Z",
+      "at": "2026-12-23T05:14:05Z",
       "fills": 0,
       "earnings_lookup_failed": null,
       "earnings_no_date": null,
