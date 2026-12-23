@@ -2199,6 +2199,21 @@ and the stalls. A bar that opens beyond the level fills at its open.
   low side of a cheap share's price step, which can be several percent wide, and the next close is
   often a step higher: five sessions on, the signals under $1 show +1.2%, the others +0.3%. The
   random orders gain by it just as much.
+- **What is left of the lead is no sign of good picks.** Measured on the four-way run's own
+  prices (run 51265046176, five years, 21,761 purchases with 20 sessions behind them), beside a
+  second opponent: the same order, the same day, on the 20 shares about as jumpy.
+
+  | | Signals | Random days: lead (error) | Other shares, same day: lead (error) |
+  |---|---|---|---|
+  | ASX | +0.97% | +0.20% (0.37) | -0.02% (0.23) |
+  | NASDAQ | +0.81% | +0.80% (0.48) | -0.01% (0.21) |
+
+  The 0.8% on NASDAQ is under two errors, so it may be luck. And the shares beside PhaseMap's
+  gained about as much, give or take 0.4%: picks worth the whole 0.8% would have stood out by more
+  than three errors. An edge under about 0.4%, before fees, could still hide. Two reviewers tried
+  to break this. One rebuilt the sum with their own code and got the same figures on the stored ASX
+  prices; the other planted a 1% edge, and the measurement found 0.9% of it. The card on the page
+  now says so in words.
 - A second pair of eyes tried to prove the correction wrong on fresh made-up prices: 237,294
   signals gained +0.05% at 20 sessions (error 0.04), and a planted gain of 2.02% was found as
   2.00%.

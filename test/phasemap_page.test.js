@@ -325,7 +325,7 @@ async function deliver(app, market, body) {
     const TOO_HIGH = "gains still count signals whose price never came back to the entry level, " +
       "so they read too high; the next weekly replay corrects them.";
     const LEFT_OUT = "Signals whose price never came back to the entry level were never bought and are left out of the gains: ";
-    const PAYS = "No fees are taken off. What counts is the signal line's lead over the random line, and a lead of a few tenths of a percent can be luck.";
+    const PAYS = "No fees are taken off. What counts is the signal line's lead over the random line, and even that is no sign of good picks: when it was checked it was small enough to be luck, and other shares about as jumpy, given the same orders on the same days, had gained about as much after 20 sessions.";
     const cards = async (asx, nas) => {
       const els = await run(asx, nas);
       const got = ["fi-frontload", "fi-oos", "fi-liquidity"].map((id) => els[id].innerHTML);

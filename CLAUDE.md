@@ -809,7 +809,9 @@ counted). It used to be booked at the signal day's close, which nobody could kno
 day, and made-up prices with nothing in them printed +1.9% at 20 sessions that way. It still
 counts for the T1 hits, the stalls and the counts. The random line beside the gains
 (`random_baseline`, `matched`) is the signals' own orders put down again on random LATER
-days. A stats file says how it counted (`fill_rule: "touch"`); one without the field is an
+days. A lead over it is no sign of good picks: the same orders the same day on 20 shares about
+as jumpy gained about as much at 20 sessions (lead -0.02% on the ASX, -0.01% on NASDAQ, errors
+0.2; run 51265046176, 23 Dec). A stats file says how it counted (`fill_rule: "touch"`); one without the field is an
 old one, and the Insights page says it reads too high. **The T1 hit rate is not an edge:**
 prices with nothing in them hit T1 42% to 44% of the time (published: NASDAQ 41%, ASX 30%),
 and it still counts signals nobody could buy (stored ASX prices: 35.7% of all, 29.8% of those
