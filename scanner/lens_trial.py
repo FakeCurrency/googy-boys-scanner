@@ -774,8 +774,9 @@ def _the_answer(rep: dict) -> list[str]:
             "3. both *fund* figures are above zero: the lead over the index fund, after the contestant's fees",
             "4. *check 4* is above zero: the lead over similar shares that had also risen or fallen about as much over the "
             "past year. The plain rule is not asked, because that rise is how it picks",
-            "5. *check 5* is at or above the bar too: the errors of the lead when the money in the similar shares is "
-            "scaled so that they move as much in a day as the share bought",
+            "5. *check 5* is at or above the bar too: the errors of the lead when the similar shares have the same money at "
+            "work, every morning as much as the trade is worth then, scaled so that they move as much in a day as the share "
+            "bought. Otherwise a rule that keeps its winners, or buys jumpier shares, would lead in any market that rises",
             "6. all of that holds again, by the same bar, without the trades that held a wrong price (those figures are "
             "under *Wrong prices*). A 6 under *failed* means that this alone stopped a pass", "",
             f"**TOO FEW** means that it held something in fewer than {config.LENS_TRIAL_MIN_MONTHS} months (*months held*). "
@@ -786,14 +787,15 @@ def _the_answer(rep: dict) -> list[str]:
 
 
 def _still_hiding(rep: dict) -> list[str]:
-    rows = [[_name(c), _WHERE[c["place"]], _pct(c["lead"]["low"]), _pct(c["lead"]["high"]),
+    rows = [[_name(c), _WHERE[c["place"]], *(_pct(c["scaled"][k]) for k in ("per_trade", "low", "high")),
              _pct(c.get("smallest_seen"), sign=False)] for c in rep["answer"]["cells"]]
     return ["## What could still be hiding", "",
-            "How to read it: the true lead a trade is most likely somewhere between *from* and *to*. *Smallest seen*: if "
+            "How to read it: *lead %* is the one check 5 reads, the cleanest of them, for neither jumpier shares nor more "
+            "money at work can make it. The true one is most likely somewhere between *from* and *to*. *Smallest seen*: if "
             "a contestant's true lead were that big, check 1 would see it 8 times in 10, and the other checks could still "
             "turn it down. A smaller lead can be real and still read NOT SHOWN. Where the verdict is TOO FEW, the months "
-            "are too few to trust these three figures either.", "",
-            *_table(["who", "where", "from %", "to %", "smallest seen %"], rows)]
+            "are too few to trust these figures either.", "",
+            *_table(["who", "where", "lead %", "from %", "to %", "smallest seen %"], rows)]
 
 
 def _cannot_tell(rep: dict) -> list[str]:
@@ -1018,7 +1020,7 @@ def _every_month(rep: dict) -> list[str]:
            "figures are in the answer table and under *Wrong prices*.", ""]
     for key, title in (("lead", "Over the similar shares (checks 1 and 2)"),
                        ("fund", "Over the index fund, after fees (check 3)"),
-                       ("scaled", "Over the similar shares at the same jumpiness (check 5)")):
+                       ("scaled", "Over the similar shares with the same money at work (check 5)")):
         out += [f"### {title}", "", *_table(head, [
             [month, *(f"{c['months'][key][i]:.6f}" for c in cells)] for i, month in enumerate(a["months"])])]
     return out

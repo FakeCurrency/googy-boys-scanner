@@ -2323,8 +2323,8 @@ UTC, commit `d723564dc`; no price has been run):
    marking through. The average and the spread of their leads are printed too (about zero,
    and about one error, if the marking is right), so a lean in it would show.
 
-Changes 4 to 11 were written on 23 Dec after the test had been built and tried on made-up
-prices, and before any real price was run. Changes 5 and 7 can only turn a pass down. Change
+Changes 4 to 12 were written on 23 Dec after the test had been built and tried on made-up
+prices, and before any real price was run. Changes 5, 7 and 12 can only turn a pass down. Change
 4 makes the comparison closer and change 6 keeps false prices out, whichever way they point.
 Change 8 is the one that can help a contestant: it takes a meaningless bar out of its way.
 
@@ -2395,11 +2395,19 @@ Change 8 is the one that can help a contestant: it takes a meaningless bar out o
    - Condition 4 leaves out a share with fewer than 252 sessions of prices before the signal,
      as a similar share and as the one bought: it has no past year yet.
    - The 24 months are counted once, on all the trades.
+12. *Condition 5 keeps the money the same too.* Found by sending the four through made-up
+    markets in which everything rises, as a list of survivors does. A trade that has gone up
+    has more money at work than its similar shares, so it earns more in the same rise, and a
+    rule that keeps its winners leads by that alone. It gave Momentum a false lead of 0.3% a
+    trade (1.3 to 1.9 errors) and the plain rule one of 1.8% (1.7 errors), and condition 5 as
+    it stood let both through. So in condition 5 the money in the similar shares is also kept,
+    every morning, as large as what the trade is worth then. With that, between -0.2 and +0.2
+    errors of those false leads are left.
 
 **So, as it stands, a contestant passes in a place only if all six hold there:** (1) it leads
 its similar shares by the bar or more; (2) in the early years and in the late ones; (3) after
 its fees it leads the index fund in both; (4) it still leads similar shares with the same past
-year (the three screens only); (5) condition 1 holds again at the same jumpiness; (6) all of
-that holds without the trades that held a wrong price. With something held in fewer than 24
-months it is too few to judge, and with more than 5 of the 40 blind runs passing nobody gets an
-answer.
+year (the three screens only); (5) condition 1 holds again at the same jumpiness and with the
+same money at work; (6) all of that holds without the trades that held a wrong price. With
+something held in fewer than 24 months it is too few to judge, and with more than 5 of the 40
+blind runs passing nobody gets an answer.

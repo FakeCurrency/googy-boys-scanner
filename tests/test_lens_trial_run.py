@@ -778,7 +778,7 @@ def _redo_the_marking(md: str, rep: dict) -> set[str]:
     answer, again = _read_table(md, "## The answer"), _read_table(md, "### Without them (check 6)")
     lead = _read_table(md, "### Over the similar shares (checks 1 and 2)")
     fund = _read_table(md, "### Over the index fund, after fees (check 3)")
-    even = _read_table(md, "### Over the similar shares at the same jumpiness (check 5)")
+    even = _read_table(md, "### Over the similar shares with the same money at work (check 5)")
     assert all([r["month"] for r in t] == rep["answer"]["months"] for t in (lead, fund, even)) and len(lead) == 96
     assert len(answer) == len(again) == 12 and len(lead[0]) == 13
     assert "the sum of the months before 2023-01, *late* the rest" in md
@@ -954,7 +954,8 @@ def test_every_column_prints_the_figure_its_title_names(world, tmp_path, monkeyp
         "### Without them (check 6)": {"left out": ("clean.left_out", str), **{
             title: (f"clean.{path}", show) for title, (path, show) in judged.items() if title != "error %"}},
         "## Beside the answer, never judged": {**judged, "check 4 %": ("year.per_trade", pct)},
-        "## What could still be hiding": {"from %": ("lead.low", pct), "to %": ("lead.high", pct),
+        "## What could still be hiding": {"lead %": ("scaled.per_trade", pct), "from %": ("scaled.low", pct),
+                                          "to %": ("scaled.high", pct),
                                           "smallest seen %": ("smallest_seen", bare(pct))},
         "## The money": {"sessions held": ("money.days_held", bare(num, 1)),
                          "open at once": ("money.at_once", bare(num, 1)),

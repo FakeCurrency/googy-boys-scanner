@@ -580,6 +580,27 @@ def _usual_days(m: Market) -> tuple[np.ndarray, np.ndarray]:
     return m.fund - nights - sessions, m.fund_open - nights - np.r_[0.0, sessions[:-1]]
 
 
+def _on_its_money(s: _Sheet, sold: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """What the similar shares made by each month end and by each sale on the trade's own money: every day their move
+    counts on what the trade was worth that morning, not on what they were worth. (``sold`` = their worth at each sale.)
+
+    Where everything rises, a trade that has gone up has more money at work than they have, and leads by that alone:
+    a stop leaves only such trades standing."""
+    m, e = s.m, s.d + 1
+    last = np.zeros(len(e), dtype=np.int64)
+    np.maximum.at(last, s.of, s.x)
+    trade, step = _runs(last - e + 1)                         # a line for every session each trade was held on
+    first = np.flatnonzero(step == 0)
+    own = m.K[e[trade] + step, s.own[trade]] / m.Ko[e, s.own][trade]
+    alike = s.alike.worth(m, trade, e[trade] + step)
+    own_then, alike_then = (np.where(step == 0, 1.0, np.r_[1.0, x[:-1]]) for x in (own, alike))      # that morning
+    day = own_then * (alike / alike_then - 1)
+    before = np.cumsum(day) - day                             # made by that morning ...
+    before -= before[first][trade]                            # ... each trade counted from its own buy
+    held, at = first[s.ends[0]] + s.ends[1] - e[s.ends[0]], first[s.of] + s.x - e[s.of]
+    return before[held] + day[held], before[at] + own_then[at] * (sold / alike_then[at] - 1)
+
+
 def _book(s: _Sheet, n_months: int, everything: bool = True) -> tuple[dict, dict]:
     """(what each side made by calendar month {name: group x month}, and in the end {name: one a trade}).
     Not ``everything``: only the trades and their similar shares, which is all a blind run is marked on.
@@ -614,7 +635,8 @@ def _book(s: _Sheet, n_months: int, everything: bool = True) -> tuple[dict, dict
         table = np.log(np.maximum(m.dollars, 1.0)) if what == "dollars" else getattr(m, what)
         total[what] = table[s.d, s.own]
         total["alike_" + what], total["alike_year_" + what] = s.alike.mean(table, s.d), s.alike_year.mean(table, s.d)
-    follow("alike_scaled", *alike, weight=total["jumpy"] / total["alike_jumpy"])      # check 5: moving as it does
+    # check 5: as much money in them as in the trade, every morning, and scaled so that they move as much as it does
+    follow("alike_scaled", *_on_its_money(s, alike[1]), 0.0, total["jumpy"] / total["alike_jumpy"])
     paid = m.fund_open[e]
     fund_sale = np.where(s.at_open, m.fund_open[s.x], m.fund[s.x]) / paid[s.of]
     follow("fund", m.fund[session] / paid[trade], fund_sale)
@@ -711,7 +733,7 @@ def _asked(by: dict, plain: bool, bar: float) -> dict:
 
 def judge(by: dict, clean: dict, plain: bool, bar: float) -> dict:
     """The six checks and the verdict. ``by`` = the leads by month: ``lead`` over the similar shares, ``fund`` over
-    the fund after fees, ``year`` over similar shares with the same past year, ``scaled`` at the same jumpiness;
+    the fund after fees, ``year`` over similar shares with the same past year, ``scaled`` with the same money at work;
     and ``held``. ``clean`` = the same without the trades that held a wrong price: check 6 is that checks 1 to 5
     all hold there too, by the same bar."""
     checks = _asked(by, plain, bar)
@@ -891,7 +913,7 @@ def mark(exam: Exam) -> dict:
         lead        over the similar shares, before fees (both sides pay the same)          checks 1 and 2
         fund        after its fees over the index fund, which pays none                     check 3
         year        over similar shares with about the same past year                       check 4
-        scaled      over the similar shares with the money in them scaled to move as much   check 5
+        scaled      over the similar shares with the same money at work, moving as much     check 5
         worst       lead, with stops filled at the day's low; ``worst_fund`` = fund, likewise
         fund_pays   fund, with the fund paying fees too
         timing      the fund's gain on the days held less its average day on the same money
