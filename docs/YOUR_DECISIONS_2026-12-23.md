@@ -43,8 +43,8 @@ Every name, ten years of prices, today's rules at the live limits: 2,865 trades.
   minutes instead of from an email hours later.
 - **Yes to 18 and 19: the checkpoints and the bar for real money.** They are what
   stops a rule that only looks good from ever reaching your account.
-- **Yes to 21: put the other screens through the same test.** One more free run settles
-  whether anything here is worth automating.
+- **Nothing to do for 21.** You said yes on 23 Dec ("Test the other screens"). The test is
+  built and runs next; the answer comes to this page.
 
 ## Switch-ons only you can click (about ten minutes each)
 
@@ -116,15 +116,16 @@ is a promise of profit.
 | # | Question | My pick |
 |---|---|---|
 | 20 | Phase 5: a screen for watching a bot (health, today's trades, slots, loss room, money at risk on one phone screen)? | Yes |
-| 21 | Put PhaseMap, Momentum and Ignition through the same test, in one free run with the pass mark written down first? Each must beat a similar share bought the same day AND an index fund held the same days, after fees, in the early years and in the late ones. I would enter one plain rule beside them: hold the past year's strongest shares, swapped once a month. Report only, no trade rule moves | Yes, before 20 |
+| 21 | Put PhaseMap, Momentum and Ignition through the same test, in one free run with the pass mark written down first? Each must beat a similar share bought the same day AND an index fund held the same days, after fees, in the early years and in the late ones. I would enter one plain rule beside them: hold the past year's strongest shares, swapped once a month. Report only, no trade rule moves | **You said yes, 23 Dec** |
 
 What to expect from 21: not much. On their own replays none of the three looks better than
 what just failed. If none passes, the honest thing to automate is a regular index-fund
 purchase, and that needs no bot.
 
-It would also put right a figure on the Insights page. PhaseMap's gain over the next 20
-sessions (+2.0% on NASDAQ) is mostly how it is counted: made-up prices with nothing in
-them print +1.9%. No signal or grade is wrong, only that figure.
+The figure on the Insights page is put right with it. PhaseMap's gain over the next 20
+sessions (+2.0% on NASDAQ) was mostly how it was counted: made-up prices with nothing in
+them printed +1.9%. The corrected figure shows after the next weekly replay (Sunday); until
+then the page says beside the old one that it reads too high. No signal or grade was wrong.
 
 One thing not to buy now: a month of price history with the dead companies in it (question
 7 of the game plan). The kinder list already says no.

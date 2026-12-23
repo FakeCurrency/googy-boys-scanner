@@ -803,12 +803,16 @@ The tree must not mention `IGNITION_`. Inverted-looking grades and crypto on
 Yahoo are OWNER (spec) items. `RULESET_VERSION` is 1.4.0 (owner, 2026-12-22:
 the zero-volume HALT RISK tag, gapped targets consumed, the range cleared on
 reset, bands never at zero or one price, "closed through" on the cards).
-**Its published 20-session gain is mostly how it is counted** (found 23 Dec, OPEN):
-`harness._finalize` books the signal day's close when the price never came back to the
-entry level inside the window, which nobody could know on the day. Made-up prices with
-nothing in them print +1.9% through it (48,000 signals); NASDAQ is shown at +2.0% on
-Insights. No signal or grade is touched; read `r_model`, which buys every signal at its
-close.
+**In the weekly replay a signal whose price never came back to its entry level is no
+purchase** (fixed 23 Dec, with his number 21; `harness._entry` is the one way a purchase is
+counted). It used to be booked at the signal day's close, which nobody could know on the
+day, and made-up prices with nothing in them printed +1.9% at 20 sessions that way. It still
+counts for the T1 hits, the stalls and the counts. The random line beside the gains
+(`random_baseline`, `matched`) is the signals' own orders put down again on random LATER
+days. A stats file says how it counted (`fill_rule: "touch"`); one without the field is an
+old one, and the Insights page says it reads too high. The T1 hit rate still counts signals
+nobody could buy (stored ASX prices: 35.7% of all, 29.8% of those that could be bought):
+changing that is his call. No signal, zone, grade or ruleset moved.
 
 **IGNITION** (REPORT-ONLY). COIL: SMA 9/26/43/200 within 12%, ATR% bottom 25%
 and 20d volume bottom 35% of a 2-year window, ≥50% under the 3-year high; a
@@ -1575,6 +1579,18 @@ or book row moved in these phases. Phase 4's main run, the full replay, ran on
     against zero, about 3 against a similar share bought the same day. A next search is
     judged on those two opponents and the fund, and locks away whole MONTHS, not names: an
     idea about the state of the market reads the same weeks in both halves of the names.
+- **The four-way test (23 Dec, his number 21, "Test the other screens"; simulation only,
+  no trade path reads it):** PhaseMap, Momentum, Ignition and one plain rule (hold the past
+  year's 30 strongest shares a market, swapped monthly), each against the average of the 20
+  shares most like the one bought, bought the same day, and against STW or QQQ held the same
+  days. `scanner/lens_trial_rules.py` (one share's bars in, the screens' trades out),
+  `lens_trial_score.py` (similar shares, the fund, months, the bar, verdicts),
+  `lens_trial.py` (plan / piece / pool, the report), run by `lens_trial.yml`. The pass mark
+  was written and pushed before the code and is the law: the decision doc, "the other three
+  screens take the same exam", with every later change logged there and
+  `tests/test_lens_trial_score.py` holding `config.LENS_TRIAL_*` to its words. 40 blind runs
+  are marked first; more than 5 passing = no answer counts. One run, no second try with a
+  kinder setting. The years before 2019 stay unopened: they are the second exam.
 - **A count of closed trades alone reads 0.1R to 0.2R too low on a young book** (23
   Dec): stops and the 28-day clock close the losers inside a month, the winners stay
   open. hc4-1's lines count that way: on ten years of the same setups, ending at 0R,

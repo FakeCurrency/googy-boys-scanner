@@ -2174,8 +2174,24 @@ PhaseMap's own replay code gave 48,000 signals and +1.9%.
   On five years of real prices it says -0.15R a trade on ASX longs and +0.03R on NASDAQ
   longs.
 - No signal, zone or grade is touched by this, and the bot does not trade PhaseMap. Only
-  the figure on the page is wrong. It is NOT fixed yet: the fix (a signal that never came
-  back is no trade) goes with number 21.
+  the figure on the page is wrong.
+
+**Fixed on 23 Dec, with number 21.** A signal whose price never came back is no purchase
+now: no price, no gain, no drawdown. It still counts as a signal for the first-target hits
+and the stalls. A bar that opens beyond the level fills at its open.
+
+- On made-up prices with nothing in them the 20-session gain is zero now, within its error.
+- The -0.7% above was the script's own doing (it looked at each price six times a day and
+  paid the level, not the price it saw). On better made-up prices 14% to 16% of the signals
+  never come back; on the stored ASX prices 12% do not.
+- The random line beside the gains was too easy as well. It is now the signals' own orders
+  put down again on random later days of the same shares.
+- The page shows the corrected gain once the weekly replay has run (Sundays, 08:00 UTC).
+  Until then it says beside the old figure that it reads too high. That replay is also the
+  first under ruleset 1.4.0, so not every change in it comes from this.
+- **One for him, not changed:** the first-target hit rate counts every signal, also the ones
+  nobody could buy. On the stored ASX prices it is 35.7% of all signals, 29.8% of those that
+  could be bought and 78.4% of those that never came back.
 
 ## 23 Dec 2026: the other three screens take the same exam
 
