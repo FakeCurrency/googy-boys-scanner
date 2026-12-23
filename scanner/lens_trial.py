@@ -609,7 +609,8 @@ NO_ANSWER = "NO ANSWER"
 _WHO = {"phasemap": "PhaseMap", "momentum": "Momentum", "ignition": "Ignition", "strongest": "Plain rule"}
 _ROW = {"watch": "PhaseMap, Watch cards", "rule_b": "Momentum, rule B", "own_floors": "Ignition, its own floors"}
 _WHERE = {"both": "both", "asx": "ASX", "nasdaq": "NASDAQ"}
-_CHECK = {"beats_luck": "1", "both_halves": "2", "beats_the_fund": "3", "same_past_year": "4"}
+_CHECK = {"beats_luck": "1", "both_halves": "2", "beats_the_fund": "3", "same_past_year": "4",
+          "same_jumpiness": "5", "no_wrong_prices": "6"}
 _LISTED = 60            # wrong prices printed before the rest is left to the report file
 
 
@@ -732,23 +733,30 @@ def _the_answer(rep: dict) -> list[str]:
     rows = []
     for c in a["cells"]:
         lead, fund = c["lead"], c["fund"]
-        rows.append([_name(c), _WHERE[c["place"]], f"{c['trades']:,}", _pct(lead["per_trade"]),
+        rows.append([_name(c), _WHERE[c["place"]], f"{c['trades']:,}", c["months_held"], _pct(lead["per_trade"]),
                      _pct(lead["error"], sign=False), _num(lead["t"]), _num(c["bar"], sign=False),
                      _thousands(lead["early"]), _thousands(lead["late"]), _thousands(fund["early"]),
                      _thousands(fund["late"]),
                      _pct(c["year"]["per_trade"]) if "same_past_year" in c["checks"] else "not asked",
-                     c["verdict"], _failed_checks(c)])
+                     _num(c["scaled"]["t"]), c["verdict"], _failed_checks(c)])
     return ["## The answer", "", f"**{said}**", "",
             "How to read it: *lead* is how much more a trade made than its similar shares, in % of the money put in (1% "
             f"of a ${size:,.0f} trade is ${size / 100:,.0f}). *Error* is how far luck moves that figure either way, and "
             "*errors* is the lead divided by it. *Early* and *late* are the whole lead of those years in thousands of "
             "dollars.", "",
-            f"To pass, all four: (1) *errors* at or above *the bar*, which is {config.LENS_TRIAL_MIN_ERRORS:g}, or more "
+            f"To pass, all six: (1) *errors* at or above *the bar*, which is {config.LENS_TRIAL_MIN_ERRORS:g}, or more "
             "when the months show that luck alone gets further; (2) *early* and *late* both above zero; (3) both *fund* "
             "figures above zero, which is the lead on the index fund after fees; (4) *check 4* above zero, the lead over "
-            "similar shares that had also risen or fallen about as much over the past year.", "",
-            *_table(["who", "where", "trades", "lead %", "error %", "errors", "the bar", "early $k", "late $k",
-                     "fund early $k", "fund late $k", "check 4 %", "verdict", "failed"], rows)]
+            "similar shares that had also risen or fallen about as much over the past year; (5) *check 5* at or above "
+            "the bar too: the errors of the lead when the money in the similar shares is scaled so that they move as "
+            "much in a day as the share bought; (6) checks 1 to 5 all hold again, by the same bar, without the trades "
+            "that held a wrong price. Those figures are under *Wrong prices*. So a contestant that fails one of the "
+            "first five mostly shows a 6 as well, even when it held no wrong price.", "",
+            f"**TOO FEW** means that it held something in fewer than {config.LENS_TRIAL_MIN_MONTHS} months (*months held*). "
+            "That is too few to judge: it cannot pass, whatever its figures say, and it has no say in the bar.", "",
+            *_table(["who", "where", "trades", "months held", "lead %", "error %", "errors", "the bar", "early $k",
+                     "late $k", "fund early $k", "fund late $k", "check 4 %", "check 5 errors", "verdict", "failed"],
+                    rows)]
 
 
 def _still_hiding(rep: dict) -> list[str]:
@@ -798,12 +806,12 @@ def _printed_only(rep: dict) -> list[str]:
     rows = [[_name(c), _WHERE[c["place"]], f"{c['trades']:,}", _pct(c["lead"]["per_trade"]),
              _pct(c["lead"]["error"], sign=False), _num(c["lead"]["t"]), _thousands(c["lead"]["early"]),
              _thousands(c["lead"]["late"]), _thousands(c["fund"]["early"]), _thousands(c["fund"]["late"]),
-             _pct(c["year"]["per_trade"])] for c in rep["answer"]["printed"]]
+             _pct(c["year"]["per_trade"]), _num(c["scaled"]["t"])] for c in rep["answer"]["printed"]]
     return ["## Beside the answer, never judged", "",
             "How to read it: as the answer table, for three rows that sit no exam: PhaseMap's Watch cards, Momentum's "
             "second rule, and Ignition on its own lower turnover floors.", "",
             *_table(["who", "where", "trades", "lead %", "error %", "errors", "early $k", "late $k", "fund early $k",
-                     "fund late $k", "check 4 %"], rows)]
+                     "fund late $k", "check 4 %", "check 5 errors"], rows)]
 
 
 def _other_ways(rep: dict) -> list[str]:
@@ -895,10 +903,20 @@ def _no_trade(rep: dict) -> list[str]:
             f"*Not buyable*: under the price or turnover floor, or fewer than {config.LENS_TRIAL_MIN_SESSIONS} sessions "
             "of prices. *Trade open*: the share was already held. *Wide stop* and *stop too tight*: the stop was not "
             f"{least:g}% to {most:g}% below the price paid. *Gap below stop* and *past target*: the share opened beyond "
-            "them. *No trade next session*: it did not trade then; *no next session*: the prices end there; *not a "
-            "session*: a bar on a day the market was shut. *Design case*: the chart Ignition's rule was drawn from. A "
-            "trade *bought, then left out* is in no figure of this report.", "",
+            "them. *No trade next session*: it did not trade then; *no next session*: the prices end there; *wrong "
+            f"price*: it opened more than {config.LENS_TRIAL_DAY_LIMIT:g} times above or below its close before, and "
+            "nothing is bought at such a price. *Not a session*: a bar on a day the market was shut. *Design case*: the "
+            "chart Ignition's rule was drawn from. A trade *bought, then left out* is in no figure of this report.", "",
             *_table(["who", "where", "signals", "trades", "why not, and how often"], rows)]
+
+
+def _without_them(c: dict) -> list:
+    """One contestant in one place without the trades that held a wrong price."""
+    x = c["clean"]
+    return [_name(c), _WHERE[c["place"]], f"{x['left_out']:,}", _pct(x["lead"]["per_trade"]), _num(x["lead"]["t"]),
+            _thousands(x["lead"]["early"]), _thousands(x["lead"]["late"]), _thousands(x["fund"]["early"]),
+            _thousands(x["fund"]["late"]),
+            _pct(x["year"]["per_trade"]) if "same_past_year" in c["checks"] else "not asked", _num(x["scaled"]["t"])]
 
 
 def _wrong_prices(rep: dict) -> list[str]:
@@ -912,12 +930,16 @@ def _wrong_prices(rep: dict) -> list[str]:
     n, limit = len(rep["answer"]["wrong_prices"]), config.LENS_TRIAL_DAY_LIMIT
     out = ["## Wrong prices", "",
            f"How to read it: a price that moved more than {limit:g} times up or down in a day is taken as wrong and "
-           f"counted as {limit:g} times, on both sides. {n:,} trades held such a day; each day is listed with its size "
-           "and the trades that held it.", ""]
+           f"counted as {limit:g} times, on both sides. On a day a share opens at one, nothing in it is bought or sold. "
+           f"{n:,} trades held such a day; each day is listed with its size and the trades that held it.", ""]
     out += _table(["market", "share", "day", "moved", "held by"], rows[:_LISTED]) if rows else ["None.", ""]
     if len(rows) > _LISTED:
         out += [f"And {len(rows) - _LISTED:,} more, in the report file.", ""]
-    return out
+    return [*out, "### Without them (check 6)", "",
+            "How to read it: the answer table's figures again, without the trades that held a wrong price. *Left out* is "
+            "how many those were. A pass has to hold on these figures too, by the same bar.", "",
+            *_table(["who", "where", "left out", "lead %", "errors", "early $k", "late $k", "fund early $k",
+                     "fund late $k", "check 4 %", "check 5 errors"], [_without_them(c) for c in rep["answer"]["cells"]])]
 
 
 def _broken_shares(rep: dict) -> list[str]:
@@ -939,9 +961,12 @@ def _every_month(rep: dict) -> list[str]:
            "less than their number, over the root of their number); *early* is the sum of the months before "
            f"{a['months'][a['late_from']] if a['late_from'] < len(a['months']) else config.LENS_TRIAL_LATE_FROM[:7]}, "
            "*late* the rest; the lead a trade is the whole sum over the number of trades. *The bar* comes from the first "
-           f"table too: luck_bar in scanner/lens_trial_score.py, seed {config.LENS_TRIAL_SEED}.", ""]
+           "table too, without the columns that held something in too few months: luck_bar in "
+           f"scanner/lens_trial_score.py, seed {config.LENS_TRIAL_SEED}. Check 4 and check 6 have no months here: their "
+           "figures are in the answer table and under *Wrong prices*.", ""]
     for key, title in (("lead", "Over the similar shares (checks 1 and 2)"),
-                       ("fund", "Over the index fund, after fees (check 3)")):
+                       ("fund", "Over the index fund, after fees (check 3)"),
+                       ("scaled", "Over the similar shares at the same jumpiness (check 5)")):
         out += [f"### {title}", "", *_table(head, [
             [month, *(f"{c['months'][key][i]:.6f}" for c in cells)] for i, month in enumerate(a["months"])])]
     return out

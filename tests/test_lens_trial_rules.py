@@ -329,13 +329,30 @@ def _until(b, day: int, at_the_open: bool = False):
     return cut
 
 
+def _still_there(b, trades: list, sessions, day: int, at_the_open: bool, checked: Counter) -> None:
+    """Cut the prices off on that day: every trade bought by then is still there with its
+    price, its stop and every sale made by then; nothing else is."""
+    cut, _ = R.trades_of(_until(b, day, at_the_open), sessions[sessions <= day])
+    known = [t for t in trades if t["day"] <= day]
+    assert [{**t, "legs": 0, "worst": 0} for t in cut] == [{**t, "legs": 0, "worst": 0} for t in known]
+    for now, whole in zip(cut, known):
+        done = [leg for leg in whole["legs"] if leg[4] != "end" and
+                (leg[0] < day or leg[0] == day and (leg[1] == "open" or not at_the_open))]
+        assert now["legs"][:len(done)] == done
+        over = sum(leg[0] < day + (not at_the_open) for leg in done)    # the day's worst is known at its close
+        assert now["worst"][:over] == whole["worst"][:over]
+        rest = now["legs"][len(done):]          # what was still held is marked at the last price
+        assert [leg[4] for leg in rest] == ["end"] * (len(done) < len(whole["legs"]))
+        checked["held" if rest else "sold"] += 1
+        checked["sold that very day"] += any(leg[0] == day for leg in done)
+
+
 @pytest.mark.parametrize("at_the_open", [False, True])
 @pytest.mark.parametrize("who", list(R.SCREENS))
 def test_cutting_the_prices_off_changes_nothing_that_was_already_done(made, easy, alone, who, at_the_open):
     """Stop the prices on the days a trade is signalled, bought and sold: after the close,
     and at the open, where a buy or a sale made at that open may not know the rest of the
-    day. Every trade bought by then is still there with its price, its stop and every sale
-    made by then; nothing else is."""
+    day."""
     alone(who)
     checked = Counter()
     for b, trades, _ in made.by[:8]:
@@ -343,20 +360,23 @@ def test_cutting_the_prices_off_changes_nothing_that_was_already_done(made, easy
         mine = [(t, sold) for t in trades
                 if (sold := [leg[0] for leg in t["legs"] if leg[1] == "open" or not at_the_open])]
         for day in sorted({d for t, sold in mine[::len(mine) // 2 + 1] for d in (t["sig"], t["day"], sold[0], sold[-1])}):
-            cut, _ = R.trades_of(_until(b, day, at_the_open), made.sessions[made.sessions <= day])
-            known = [t for t in trades if t["day"] <= day]
-            assert [{**t, "legs": 0, "worst": 0} for t in cut] == [{**t, "legs": 0, "worst": 0} for t in known]
-            for now, whole in zip(cut, known):
-                done = [leg for leg in whole["legs"] if leg[4] != "end" and
-                        (leg[0] < day or leg[0] == day and (leg[1] == "open" or not at_the_open))]
-                assert now["legs"][:len(done)] == done
-                over = sum(leg[0] < day + (not at_the_open) for leg in done)    # the day's worst is known at its close
-                assert now["worst"][:over] == whole["worst"][:over]
-                rest = now["legs"][len(done):]          # what was still held is marked at the last price
-                assert [leg[4] for leg in rest] == ["end"] * (len(done) < len(whole["legs"]))
-                checked["held" if rest else "sold"] += 1
-                checked["sold that very day"] += any(leg[0] == day for leg in done)
+            _still_there(b, trades, made.sessions, day, at_the_open, checked)
     assert min(checked[how] for how in ("held", "sold", "sold that very day")) > 7, checked
+
+
+@pytest.mark.parametrize("at_the_open", [False, True])
+def test_a_wrong_price_does_not_look_ahead_either(run, at_the_open):
+    """The same for a signal on each day of a stretch full of them, cut off on each day: what
+    an order does hangs on that day and the close before it, never on whether the price
+    comes back."""
+    b, checked, refused = _share(*WRONG_STRETCH), Counter(), 0
+    for i in range(299, len(b.day) - 1):
+        trades, counts = run(b, _signal(i=i, stop=8.0, targets=(12.0, 13.0), scale=(0.5, 0.5), over=_over(b, 303, 310)))
+        refused += counts.get("wrong_price", 0)
+        for day in b.day[i:]:
+            _still_there(b, trades, b.day, int(day), at_the_open, checked)
+    # days 301, 304, 305 (back from the day before), 315 (back from its close) and 319 open at a wrong price
+    assert refused == 5 and min(checked[how] for how in ("held", "sold", "sold that very day")) > 7, (refused, checked)
 
 
 def test_the_calendar_does_not_look_ahead_either():
@@ -393,7 +413,9 @@ def _why_not(b, s, sessions, free: int) -> str:
     there = np.flatnonzero((b.day == later[0]) & (b.v > 0))
     if not len(there):
         return "no_trade_next_session"
-    px = b.o[there[0]]
+    px, before = b.o[there[0]], b.c[there[0] - 1]
+    if px > 4 * before or 4 * px < before:
+        return "wrong_price"
     below = 100 * (px - s.stop) / px
     return ("gap_below_stop" if px <= s.stop else "past_target" if px >= s.done else
             "stop_too_tight" if below < 1 else "wide_stop" if below > 25 else "")
@@ -430,13 +452,17 @@ def _keeps_the_rules(b, trades, sessions) -> None:
         assert days == sorted(days) and days[0] >= t["day"] and set(days) <= set(sessions.tolist())
         for (day, kind, price, _, why), worst in zip(t["legs"], t["worst"], strict=True):
             k = at[day]
+            o, c, before = b.o[k], b.c[k], b.c[k - 1]
+            low = b.l[k] if 4 * b.l[k] >= before else min(o, c)         # a wrong one: the open or the close
+            high = b.h[k] if b.h[k] <= 4 * before else max(o, c)
             if kind == "open":
-                assert price == b.o[k] and b.v[k] > 0
+                assert price == o and b.v[k] > 0
             elif kind == "in":                      # a vendor's open or close may lie outside its own range
-                assert min(b.l[k], b.o[k], b.c[k]) <= price <= max(b.h[k], b.o[k], b.c[k]) and b.v[k] > 0
+                assert min(low, o, c) <= price <= max(high, o, c) and b.v[k] > 0
             else:
-                assert (kind, why, price) == ("close", "end", b.c[k]) and not np.isin(b.day[k + 1:], sessions).any()
-            assert worst == (min(price, b.l[k]) if why == "stop" else price)
+                assert (kind, why, price) == ("close", "end", c) and not np.isin(b.day[k + 1:], sessions).any()
+            assert worst == (min(price, low) if why == "stop" else price)
+            assert kind == "close" or before / 4 <= o <= 4 * before     # nothing fills on a day that opens wrong
         # one open trade a share: the next signal comes on or after the day the last one was closed
         assert t["sig"] >= closed.get((t["who"], t["row"]), 0)
         closed[t["who"], t["row"]] = days[-1]
@@ -494,7 +520,7 @@ def test_odd_prices_break_nothing(easy):
     """No kind of bad price stops the code or bends a rule."""
     frames, _ = market(20, 900, seed=61, suffix=".AX", dollars=8e6)
     odd = [(kind, _bars({k: f})[0]) for k, (kind, f) in _odd(frames, 61).items()]
-    sessions, traded = R.sessions_of([b for _, b in odd]), Counter()
+    sessions, traded, refused = R.sessions_of([b for _, b in odd]), Counter(), Counter()
     for kind, b in odd:
         assert (np.diff(b.day) > 0).all() and min(b.o.min(), b.h.min(), b.l.min(), b.c.min()) > 0
         assert np.isfinite([b.o, b.h, b.l, b.c, b.v]).all()
@@ -502,7 +528,9 @@ def test_odd_prices_break_nothing(easy):
         _keeps_the_rules(b, trades, sessions)
         _left_for_a_reason(b, trades, counts, sessions)
         traded[kind] += len(trades)
+        refused[kind] += sum(tally.get("wrong_price", 0) for rows in counts.values() for tally in rows.values())
     assert {kind for kind, n in traded.items() if not n} == {"never moves", "under a cent", "no volume"}, traded
+    assert {kind for kind, n in refused.items() if n} == {"wrong prices"}, refused
 
 
 # ── one case at a time ───────────────────────────────────────────────────────
@@ -539,6 +567,12 @@ def _over(b, *bars):
 
 
 QUIET = (10.0, 10.2, 9.9, 10.1)
+# One wrong open; a day that is wrong from its open on, and back; a wrong high; a wrong low; a
+# wrong close, so that the next open looks wrong; a level that jumps ten times and stays
+WRONG_STRETCH = (QUIET, (50.0, 50.1, 9.9, 10.1), QUIET, QUIET, (0.1, 0.1, 0.1, 0.1), QUIET, QUIET,
+                 (10.0, 90.0, 9.9, 12.5), QUIET, (10.0, 10.1, 0.1, 9.9), QUIET, QUIET, (10.0, 10.1, 7.9, 8.1), QUIET,
+                 (10.1, 10.2, 1.0, 1.1), QUIET, QUIET, (10.1, 13.1, 10.0, 13.0), QUIET,
+                 (101.0, 102.0, 100.0, 101.0), (101.0, 102.0, 100.0, 101.0), (101.0, 102.0, 100.0, 101.0))
 
 
 @pytest.mark.parametrize("bar, stop, done, why", [
@@ -550,6 +584,10 @@ QUIET = (10.0, 10.2, 9.9, 10.1)
     ((16.0, 16.1, 15.9, 16.0), 11.9, np.inf, "wide_stop"),          # 25.6% away
     ((10.0, 10.1, 9.9, 10.0), np.nan, np.inf, "wide_stop"),         # no stop at all is no trade
     ((10.0, 10.0, 10.0, 10.0, 0), 9.0, np.inf, "no_trade_next_session"),
+    ((40.1, 41.0, 40.0, 40.5), 35.0, np.inf, "wrong_price"),        # over four times the close before
+    ((2.49, 2.6, 2.4, 2.5), 2.2, np.inf, "wrong_price"),            # ... and under a quarter of it
+    ((2.49, 2.6, 2.4, 2.5), 9.0, np.inf, "wrong_price"),            # said before the stop is looked at
+    ((40.1, 41.0, 40.0, 40.5, 0), 35.0, np.inf, "no_trade_next_session"),
 ])
 def test_a_buy_that_is_refused(run, bar, stop, done, why):
     assert run(_share(bar, QUIET), _signal(stop=stop, done=done)) == ([], {"signals": 1, "trades": 0, why: 1})
@@ -560,6 +598,12 @@ def test_a_stop_exactly_1_or_25_percent_away_is_allowed(run, price, stop):
     assert (price - stop) / price in (0.01, 0.25)
     trades, _ = run(_share((price, price, price, price)), _signal(stop=stop))
     assert len(trades) == 1
+
+
+@pytest.mark.parametrize("price, stop", [(40.0, 35.0), (2.5, 2.2)])
+def test_an_open_exactly_four_times_away_is_a_price(run, price, stop):
+    trades, _ = run(_share((price,) * 4), _signal(stop=stop))
+    assert [t["px"] for t in trades] == [price]
 
 
 def test_the_distance_to_the_stop_is_measured_from_the_price_paid(run):
@@ -622,6 +666,64 @@ def test_how_a_trade_is_sold(run, after, legs, worst):
     assert [(t["sig"], t["day"], t["px"], t["stop"]) for t in trades] == [(DAY + 299, DAY + 300, 10.0, 9.0)]
     assert trades[0]["legs"] == [[DAY + day, *rest] for day, *rest in legs]
     assert trades[0]["worst"] == worst
+
+
+@pytest.mark.parametrize("after, legs, worst", [
+    # a stop: one day opens at a fifth of the price and comes back, so the next open is five
+    # times the wrong close: neither fills. The day after that does
+    ([QUIET, (2.0, 2.1, 1.9, 2.0), QUIET, (9.8, 9.9, 8.8, 9.2)], [[303, "in", 9.0, 1.0, "stop"]], [8.8]),
+    # only the open is wrong: the low of that day touches the stop and fills nothing either
+    ([QUIET, (2.0, 10.2, 8.5, 10.0), (9.8, 9.9, 8.9, 9.5)], [[302, "in", 9.0, 1.0, "stop"]], [8.9]),
+    # a target: not on the day that opens at 45, but on the next
+    ([QUIET, (45.0, 46.0, 10.0, 10.2), (10.3, 11.5, 10.2, 11.2)],
+     [[302, "in", 11.0, 0.25, "tp1"], [302, "close", 11.2, 0.75, "end"]], [11.0, 11.2]),
+    # a wrong high alone: the close stands in for it, under the first target and over it; then the open
+    ([QUIET, (10.0, 45.0, 9.9, 10.3)], [[301, "close", 10.3, 1.0, "end"]], [10.3]),
+    ([QUIET, (10.0, 45.0, 9.9, 11.2)], [[301, "in", 11.0, 0.25, "tp1"], [301, "close", 11.2, 0.75, "end"]], [11.0, 11.2]),
+    ([QUIET, (11.4, 45.0, 9.9, 10.3)], [[301, "open", 11.4, 0.25, "tp1"], [301, "close", 10.3, 0.75, "end"]],
+     [11.4, 10.3]),
+    # a wrong low alone: the close stands in for it, over the stop and under it, where it is the worst price too
+    ([QUIET, (10.0, 10.2, 2.0, 9.8)], [[301, "close", 9.8, 1.0, "end"]], [9.8]),
+    ([QUIET, (10.0, 10.2, 2.0, 8.9)], [[301, "in", 9.0, 1.0, "stop"]], [8.9]),
+    ([QUIET, (8.6, 9.2, 2.0, 9.1)], [[301, "open", 8.6, 1.0, "stop"]], [8.6]),
+    # the buy day's own high and low, against the close of the day before it (10)
+    ([(10.0, 40.1, 2.4, 10.3)], [[300, "close", 10.3, 1.0, "end"]], [10.3]),
+    # exactly four times is a price: the low fills the stop, the high all three targets
+    ([(10.0, 10.2, 2.5, 10.3)], [[300, "in", 9.0, 1.0, "stop"]], [2.5]),
+    ([(10.0, 40.0, 9.9, 10.3)], [[300, "in", 11.0, 0.25, "tp1"], [300, "in", 12.0, 0.5, "tp2"],
+                                 [300, "in", 13.0, 0.15, "tp3"], [300, "close", 10.3, 0.1, "end"]],
+     [11.0, 12.0, 13.0, 10.3]),
+    # a level that jumps ten times and stays: nothing on the day of the jump, then it is the price
+    ([QUIET, (101.0, 102.0, 100.0, 101.0), (101.5, 103.0, 100.0, 102.0)],
+     [[302, "open", 101.5, 0.25, "tp1"], [302, "open", 101.5, 0.5, "tp2"], [302, "open", 101.5, 0.15, "tp3"],
+      [302, "close", 102.0, 0.1, "end"]], [101.5, 101.5, 101.5, 102.0]),
+    # a real crash that opens normal: the stop is filled at its level, and the close is the worst of the day
+    ([QUIET, (10.0, 10.1, 1.9, 2.0), (2.1, 2.2, 2.0, 2.1)], [[301, "in", 9.0, 1.0, "stop"]], [2.0]),
+    # a real crash overnight, three times down: that is a price, and the stop goes at it
+    ([QUIET, (3.4, 3.5, 3.0, 3.1)], [[301, "open", 3.4, 1.0, "stop"]], [3.0]),
+])
+def test_a_wrong_price_fills_nothing(run, after, legs, worst):
+    trades, _ = run(_share(*after), _signal(**LADDER))
+    assert [(t["px"], t["worst"]) for t in trades] == [(10.0, worst)]
+    assert trades[0]["legs"] == [[DAY + day, *rest] for day, *rest in legs]
+
+
+def test_a_rule_waits_for_the_first_open_that_is_a_price(run):
+    """Out at the close of day 301. Day 302 opens at a tenth, day 303 back at ten times
+    that: neither is a price anybody sells at."""
+    b = _share(QUIET, QUIET, (1.0, 1.1, 0.9, 1.0), QUIET, (9.7, 9.8, 9.6, 9.7))
+    assert run(b, _signal(over=_over(b, 301)))[0][0]["legs"] == [[DAY + 304, "open", 9.7, 1.0, "rule"]]
+
+
+def test_the_screens_see_the_bars_as_they_are(monkeypatch):
+    """The stand-ins are for orders alone."""
+    seen, b = [], _share((10.0, 45.0, 2.0, 10.3), (10.4, 45.0, 2.0, 10.1))
+    monkeypatch.setattr(R, "SCREENS", {"screen": (lambda b, frame: seen.append((b, frame)) or [], ("judged",))})
+    R.trades_of(b, b.day)
+    assert seen[0][0] is b and seen[0][1].iloc[300, :4].tolist() == [10.0, 45.0, 2.0, 10.3]
+    wrong_open, orders = R.wrong_prices(b)
+    assert not wrong_open.any() and (b.h[300], b.l[300]) == (45.0, 2.0)
+    assert orders.h[300:].tolist() == [10.3, 10.4] and orders.l[300:].tolist() == [10.0, 10.1]
 
 
 def test_no_dust_is_left_of_a_trade_that_sold_everything(run):

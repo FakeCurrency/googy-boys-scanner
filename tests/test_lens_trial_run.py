@@ -18,6 +18,7 @@ import json
 import pathlib
 import re
 import types
+from collections import Counter
 
 import numpy as np
 import pytest
@@ -30,6 +31,7 @@ from tests.made_up_market import market
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DAYS = 2200                                     # mid 2018 to 18 Dec 2026: every month of the test has bars
 JUDGED = ("phasemap", "momentum", "ignition")
+ODD_ONES = ("A0003.AX", "U0002")
 
 
 # -- stand-ins for the two other parts, in the shapes the contract gives -------
@@ -152,27 +154,43 @@ class Marking:
         return {"per_trade": total / n, "error": spread / n, "t": total / spread, "low": (total - 2 * spread) / n,
                 "high": (total + 2 * spread) / n, "early": float(x[:48].sum()), "late": float(x[48:].sum())}
 
-    def _cell(self, exam, who, row, place, bar):
-        mine = [t for t in exam.trades if (t["who"], t["row"]) == (who, row) and place in ("both", t["mk"])]
-        x = {k: np.zeros(96) for k in ("lead", "fund", "year")}
-        for t in mine:
+    @staticmethod
+    def _months(exam, trades):
+        x = {k: np.zeros(96) for k in ("lead", "fund", "year", "scaled")}
+        for t in trades:
             day, _, price, _, _ = t["legs"][-1]
-            i = (dt_month(day) - dt_month(lt._day("2019-01-01")))
             own, fund = price / t["px"] - 1, exam.markets[t["mk"]].fund(t["day"], day)
-            for k, v in (("lead", own - fund / 3), ("fund", own - fund - 0.002), ("year", own - fund / 4)):
-                x[k][i] += v
-        n = len(mine)
-        c = {"who": who, "row": row, "place": place, "trades": n, "year_trades": n,
+            for k, v in (("lead", own - fund / 3), ("fund", own - fund - 0.002), ("year", own - fund / 4),
+                         ("scaled", own - fund / 5)):
+                x[k][dt_month(day) - dt_month(lt._day("2019-01-01"))] += v
+        return x
+
+    @staticmethod
+    def _checks(who, x, bar):
+        half = lambda v: bool(v[:48].sum() > 0 and v[48:].sum() > 0)
+        sure = lambda v: bool(v.any() and v.sum() / (v.std(ddof=1) * np.sqrt(96)) >= bar)
+        return {"beats_luck": sure(x["lead"]), "both_halves": half(x["lead"]), "beats_the_fund": half(x["fund"]),
+                **({} if who == "strongest" else {"same_past_year": bool(x["year"].sum() > 0)}),
+                "same_jumpiness": sure(x["scaled"])}
+
+    def _cell(self, exam, who, row, place, bar):
+        """Two shares of the made-up markets are taken to have held a wrong price: check 6 leaves them out."""
+        mine = [t for t in exam.trades if (t["who"], t["row"]) == (who, row) and place in ("both", t["mk"])]
+        kept = [t for t in mine if t["sym"] not in ODD_ONES]
+        x, clean, n = self._months(exam, mine), self._months(exam, kept), len(mine)
+        held = {m for t in mine for m in range(dt_month(t["day"]), dt_month(t["legs"][-1][0]) + 1)}
+        c = {"who": who, "row": row, "place": place, "trades": n, "year_trades": n, "months_held": len(held),
              **{k: self._line(v, n) for k, v in (*x.items(), ("worst", x["lead"] - 0.01), ("timing", x["fund"] * 3),
                                                  ("worst_fund", x["fund"] - 0.01), ("fund_pays", x["fund"] + 0.01))},
              "months": {k: v.tolist() for k, v in x.items()}}
         if bar:
-            half = lambda v: bool(v[:48].sum() > 0 and v[48:].sum() > 0)
-            checks = {"beats_luck": bool(n and c["lead"]["t"] >= bar), "both_halves": half(x["lead"]),
-                      "beats_the_fund": half(x["fund"]),
-                      **({} if who == "strongest" else {"same_past_year": bool(x["year"].sum() > 0)})}
-            c |= {"bar": bar, "checks": checks, "verdict": "PASS" if all(checks.values()) else "NOT SHOWN",
-                  "smallest_seen": (bar + 0.84) * c["lead"]["error"] if n else None}
+            checks = self._checks(who, x, bar)
+            checks["no_wrong_prices"] = all(self._checks(who, clean, bar).values())
+            c |= {"bar": bar, "checks": checks, "verdict": "TOO FEW" if len(held) < config.LENS_TRIAL_MIN_MONTHS else
+                  "PASS" if all(checks.values()) else "NOT SHOWN",
+                  "smallest_seen": (bar + 0.84) * c["lead"]["error"] if n else None,
+                  "clean": {"left_out": n - len(kept), "trades": len(kept),
+                            **{k: self._line(v, len(kept)) for k, v in clean.items()}}}
         if n:
             c |= {"by_year": [{"year": 2019 + y, "trades": n if y else 0, "lead": 0.01 * y if y else None,
                                "fund": -0.01 * y if y else None} for y in range(8)],
@@ -740,45 +758,73 @@ def _figure(text: str) -> float:
     return float(text.replace(",", ""))
 
 
+def _at_least(text: str, line: float, exact: float) -> bool:
+    """Is a printed figure at or above ``line``? One printed too close to it to tell by is read in the report file."""
+    assert abs(_figure(text) - exact) < 0.051, (text, exact)
+    return exact >= line if abs(_figure(text) - line) < 0.051 else _figure(text) > line
+
+
+def _above_zero(row: dict, columns: dict) -> bool:
+    return all(_at_least(row[title], 1e-12, exact) for title, exact in columns.items())
+
+
 def _redo_the_marking(md: str, rep: dict) -> set[str]:
-    """Every cell of the answer worked out again from the two printed monthly tables, by the recipe printed above
+    """Every cell of the answer worked out again from the three printed monthly tables, by the recipe printed above
     them, and held to the printed answer: the errors, the lead a trade, the four halves and which checks failed.
-    Returns the checks that failed somewhere. Check 4 has no printed months: its sum comes from the report file."""
-    answer = _read_table(md, "## The answer")
+    Check 4 comes from its own column, check 6 from the table without the wrong prices, which is held to the report
+    file. Returns the checks that failed somewhere."""
+    answer, again = _read_table(md, "## The answer"), _read_table(md, "### Without them (check 6)")
     lead = _read_table(md, "### Over the similar shares (checks 1 and 2)")
     fund = _read_table(md, "### Over the index fund, after fees (check 3)")
-    assert [r["month"] for r in lead] == [r["month"] for r in fund] == rep["answer"]["months"] and len(lead) == 96
-    assert len(answer) == 12 and len(lead[0]) == 13
+    even = _read_table(md, "### Over the similar shares at the same jumpiness (check 5)")
+    assert all([r["month"] for r in t] == rep["answer"]["months"] for t in (lead, fund, even)) and len(lead) == 96
+    assert len(answer) == len(again) == 12 and len(lead[0]) == 13
     assert "the sum of the months before 2023-01, *late* the rest" in md
+    size = config.VIVEK_BOT_POSITION_NOTIONAL / 1000
     late, seen = np.array([r["month"] >= "2023-01" for r in lead]), set()
-    for row, cell in zip(answer, rep["answer"]["cells"], strict=True):
+    errors_of = lambda x: x.mean() / (x.std(ddof=1) / np.sqrt(len(x)))
+    for row, less, cell in zip(answer, again, rep["answer"]["cells"], strict=True):
         column = f"{row['who']} {row['where']}"
-        x, f = (np.array([float(r[column]) for r in t]) for t in (lead, fund))
+        assert (less["who"], less["where"]) == (row["who"], row["where"])
+        x, f, e = (np.array([float(r[column]) for r in t]) for t in (lead, fund, even))
         assert abs(x - cell["months"]["lead"]).max() <= 5.1e-7, "six decimals"
         n = int(row["trades"].replace(",", ""))
+        too_few = int(row["months held"]) < config.LENS_TRIAL_MIN_MONTHS
         if not n:
-            assert not x.any() and not f.any() and row["errors"] == "-"
+            assert not x.any() and not f.any() and not e.any() and row["errors"] == "-"
+            assert row["verdict"] == "TOO FEW"
             continue
-        errors = x.mean() / (x.std(ddof=1) / np.sqrt(len(x)))
+        assert np.count_nonzero(x) <= int(row["months held"]), "no lead in a month nothing was held in"
+        errors, errors_5 = errors_of(x), errors_of(e)
         assert abs(errors - cell["lead"]["t"]) < 1e-3 and abs(errors - _figure(row["errors"])) < 0.006, column
+        assert abs(errors_5 - _figure(row["check 5 errors"])) < 0.006, column
         assert abs(_figure(row["lead %"]) - 100 * x.sum() / n) < 0.006, column
         halves = {"early $k": x[~late].sum(), "late $k": x[late].sum(),
                   "fund early $k": f[~late].sum(), "fund late $k": f[late].sum()}
         for k, v in halves.items():
-            assert abs(_figure(row[k]) - v * config.VIVEK_BOT_POSITION_NOTIONAL / 1000) < 0.051, (column, k)
-        passed = (errors >= _figure(row["the bar"]), min(halves["early $k"], halves["late $k"]) > 0,
-                  min(halves["fund early $k"], halves["fund late $k"]) > 0,
-                  row["check 4 %"] == "not asked" or sum(cell["months"]["year"]) > 0)
+            assert abs(_figure(row[k]) - v * size) < 0.051, (column, k)
+        bar, clean = _figure(row["the bar"]), cell["clean"]
+        year = lambda line, c: line["check 4 %"] == "not asked" or _above_zero(line, {
+            "check 4 %": 100 * c["year"]["per_trade"]})
+        assert int(less["left out"].replace(",", "")) == n - clean["trades"]
+        first_five = clean["trades"] and [
+            _at_least(less["errors"], bar, clean["lead"]["t"]),
+            _above_zero(less, {f"{k} $k": clean["lead"][k] * size for k in ("early", "late")}),
+            _above_zero(less, {f"fund {k} $k": clean["fund"][k] * size for k in ("early", "late")}),
+            year(less, clean), _at_least(less["check 5 errors"], bar, clean["scaled"]["t"])]
+        passed = (errors >= bar, min(halves["early $k"], halves["late $k"]) > 0,
+                  min(halves["fund early $k"], halves["fund late $k"]) > 0, year(row, cell), errors_5 >= bar,
+                  bool(first_five) and all(first_five))
         failed = [str(i) for i, ok in enumerate(passed, 1) if not ok]
         assert row["failed"] == (", ".join(failed) or "none"), column
-        assert row["verdict"] == ("NOT SHOWN" if failed else "PASS"), column
+        assert row["verdict"] == ("TOO FEW" if too_few else "NOT SHOWN" if failed else "PASS"), column
         seen |= set(failed)
     return seen
 
 
 def test_the_marking_can_be_redone_from_the_printed_months(world, tmp_path, monkeypatch):
     _, rep, md, _ = _report(world, tmp_path, monkeypatch, 2)
-    assert {"1", "2", "3"} <= _redo_the_marking(md, rep), "the made-up answers must fail each way, or this compares nothing"
+    assert {"1", "2", "3", "5", "6"} <= _redo_the_marking(md, rep), "the made-up answers must fail each way"
 
 
 def _signals_add_up(md: str) -> list[dict]:
@@ -861,10 +907,14 @@ def test_every_column_prints_the_figure_its_title_names(world, tmp_path, monkeyp
     bare = lambda show, *places: lambda x: show(x, *places, sign=False)
     share = lambda x: pct(x, 1)
     judged = {"lead %": ("lead.per_trade", pct), "error %": ("lead.error", bare(pct)), "errors": ("lead.t", num),
+              "check 5 errors": ("scaled.t", num),
               "early $k": ("lead.early", k), "late $k": ("lead.late", k), "fund early $k": ("fund.early", k),
               "fund late $k": ("fund.late", k)}
     titles = {
-        "## The answer": {**judged, "the bar": ("bar", bare(num)), "verdict": ("verdict", str)},
+        "## The answer": {**judged, "months held": ("months_held", str), "the bar": ("bar", bare(num)),
+                          "verdict": ("verdict", str)},
+        "### Without them (check 6)": {"left out": ("clean.left_out", str), **{
+            title: (f"clean.{path}", show) for title, (path, show) in judged.items() if title != "error %"}},
         "## Beside the answer, never judged": {**judged, "check 4 %": ("year.per_trade", pct)},
         "## What could still be hiding": {"from %": ("lead.low", pct), "to %": ("lead.high", pct),
                                           "smallest seen %": ("smallest_seen", bare(pct))},
@@ -932,8 +982,9 @@ def test_a_contestant_with_no_trades_reads_as_a_dash_never_as_zero(world, tmp_pa
     at = _run(tmp_path, 2)
     rep = lt.pooled_report(lt.read_list(at / "universe.json"), at / "pieces")
     row = _read_table("\n".join(lt.report_lines(rep)), "## The answer")[8]
-    assert (row["who"], row["where"], row["trades"], row["verdict"]) == ("Ignition", "NASDAQ", "0", "NOT SHOWN")
-    assert {row[k] for k in ("lead %", "error %", "errors", "early $k", "fund late $k", "check 4 %")} == {"-"}
+    assert (row["who"], row["where"], row["trades"], row["months held"], row["verdict"]) == (
+        "Ignition", "NASDAQ", "0", "0", "TOO FEW")
+    assert {row[k] for k in ("lead %", "error %", "errors", "early $k", "fund late $k", "check 4 %", "check 5 errors")} == {"-"}
 
 
 def test_a_trade_that_does_not_fit_its_bars_stops_the_run_with_a_plain_line(world, tmp_path, monkeypatch, capsys):
@@ -972,10 +1023,14 @@ REAL = all((ROOT / "scanner" / f"lens_trial_{part}.py").is_file() for part in ("
 @pytest.mark.skipif(not REAL, reason="the rules and the marking are not both in this checkout yet")
 def test_the_real_rules_and_the_real_marking_fit_together(monkeypatch, tmp_path, capsys):
     """plan, pieces and pool with nothing replaced but the two downloads: one piece and two give the same report, the
-    marking can be redone from the page, and every signal is accounted for."""
+    marking can be redone from the page, and every signal is accounted for. Four shares have wrong prices in them."""
     asx, stw = market(14, 2520, seed=5, prefix="A", suffix=".AX", young=0.0)
     nas, qqq = market(12, 2520, seed=6, prefix="U", young=0.0)
     frames = {**asx, **nas, "STW.AX": stw, "QQQ": qqq}
+    prices = ["Open", "High", "Low", "Close"]
+    for t in ("A0001.AX", "A0004.AX", "U0002", "U0005"):            # a false day every 90 sessions, up or down ten times
+        for i in range(300, 2500, 90):
+            frames[t].loc[frames[t].index[i], prices] *= 10.0 if i % 180 else 0.1
     monkeypatch.setattr(vb, "fetch_market_frames", lambda mk, uni, period: ({u["yf"]: frames[u["yf"]] for u in uni}, {}))
     monkeypatch.setattr(vp, "market_names", lambda mk, limit: (_names(asx, ".AX") if mk == "asx" else _names(nas), {}))
     monkeypatch.setattr(universe, "_CACHE_MIN", {})
@@ -997,8 +1052,9 @@ def test_the_real_rules_and_the_real_marking_fit_together(monkeypatch, tmp_path,
     from scanner.lens_trial_score import luck_bar
     lead = _read_table(md, "### Over the similar shares (checks 1 and 2)")
     months = np.array([[float(line[k]) for line in lead] for k in list(lead[0])[1:]])
+    long_enough = [int(r["months held"]) >= config.LENS_TRIAL_MIN_MONTHS for r in _read_table(md, "## The answer")]
     assert f"luck_bar in scanner/lens_trial_score.py, seed {config.LENS_TRIAL_SEED}" in md
-    again = luck_bar(months, np.random.default_rng(config.LENS_TRIAL_SEED))
+    again = luck_bar(months[long_enough], np.random.default_rng(config.LENS_TRIAL_SEED))
     assert abs(again["luck"] / reports[1]["answer"]["luck"] - 1) < 1e-3, "the bar comes back from the page as well"
     signals = _signals_add_up(md)
     assert sum(_figure(r["trades"]) for r in signals if r["trades"] != "-") > 200
@@ -1006,6 +1062,12 @@ def test_the_real_rules_and_the_real_marking_fit_together(monkeypatch, tmp_path,
     how = next(line for line in md.splitlines() if line.startswith("How to read it: how many signals")).lower()
     unexplained = {w for w in reasons if f"*{w}*" not in how and "(bought, then left out)" not in w}
     assert len(reasons) > 4 and not unexplained, "a reason the page does not explain"
+    assert "wrong price" in reasons
+    held = Counter((t["who"], t["mk"]) for t in reports[1]["answer"]["wrong_prices"] if t["row"] == "judged")
+    for r in _read_table(md, "### Without them (check 6)"):
+        assert int(r["left out"]) == sum(n for (who, mk), n in held.items() if lt._WHO[who] == r["who"]
+                                         and r["where"] in ("both", lt._WHERE[mk]))
+    assert len(held) > 1, held
     # the report file's one line a trade gives the page's answer: a recount needs nothing else
     columns = reports[1]["trades"]
     trades = [dict(zip(columns, line)) for line in zip(*columns.values(), strict=True)]

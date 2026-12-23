@@ -155,7 +155,7 @@ FUND = [(396, 396)] * 9 + [(400, 402), (402, 404), (408, 400), (400, 396), (396,
 def _hand(monkeypatch) -> tuple[list, Bars, np.ndarray]:
     _dates(monkeypatch, "2021-01-28", "2021-02-01")                       # early years = January, late = February
     for name, value in {"ALIKE_MIN": 3, "JUMPY_SESSIONS": 4, "JUMPY_MIN": 4, "DOLLAR_SESSIONS": 2,
-                        "YEAR_SESSIONS": 8, "BEST_TRADES": 1}.items():
+                        "YEAR_SESSIONS": 8, "BEST_TRADES": 1, "MIN_MONTHS": 2}.items():
         monkeypatch.setattr(config, f"LENS_TRIAL_{name}", value)
     day, shares = _days("2021-01-15", 14), []
     for name, (jumpy, dollars, year) in PLACES.items():
@@ -207,7 +207,17 @@ def test_twelve_shares_by_hand_every_figure(monkeypatch):
     assert (lead["t"], lead["low"], lead["high"]) == pytest.approx((0.1272727273, -0.3433333333, 0.39))
     assert cell["smallest_seen"] == pytest.approx((cell["bar"] + 0.84) * 0.1833333333)
     assert cell["verdict"] == "NOT SHOWN" and cell["checks"] == {
-        "beats_luck": False, "both_halves": False, "beats_the_fund": False, "same_past_year": True}
+        "beats_luck": False, "both_halves": False, "beats_the_fund": False, "same_past_year": True,
+        "same_jumpiness": False, "no_wrong_prices": False}
+    assert cell["months_held"] == 2, "bought in January and sold in February"
+
+    # check 5: a share in place p swings by 1 + (p + 1) / 200 and back, so its usual move is in proportion to that less
+    # one over it: A 1.03 - 1 / 1.03 = 0.0591262; B, C and D 0.0493902, 0.0688164 and 0.0784615, 0.0655560 on average.
+    # A moves 0.901919 times as much, so that much of each dollar is set against it: 3.5% - 0.901919 x 1.1667%
+    assert cell["scaled"]["per_trade"] == pytest.approx(0.0244776, abs=1e-7)
+    assert cell["months"]["scaled"] == pytest.approx([0.1030064, -0.0785288], abs=1e-7)
+    # check 6: no wrong price was held, so the figures it reads are the same ones
+    assert cell["clean"] == {"left_out": 0, "trades": 1, **{k: cell[k] for k in ("lead", "fund", "year", "scaled")}}
 
     # check 4: D, E and G, of which E and G stood still
     d_e_g = {"jan": (0.95 + 2) / 3, "open": (0.98 + 2) / 3, "close": (0.85 + 2) / 3}
@@ -262,7 +272,36 @@ def test_twelve_shares_by_hand_every_figure(monkeypatch):
     assert cell["without_best"]["per_trade"] is None and [t["sym"] for t in cell["without_best"]["best"]] == ["A"]
     # both places are the same place when only one market came; nobody else traded
     assert _cell(answer, "momentum", "both")["lead"] == lead
-    assert _cell(answer, "ignition")["trades"] == 0 and _cell(answer, "ignition")["verdict"] == "NOT SHOWN"
+    assert _cell(answer, "ignition")["trades"] == 0 and _cell(answer, "ignition")["verdict"] == "TOO FEW"
+
+
+def test_a_share_that_moves_more_than_its_similar_shares_has_more_money_set_against_it(monkeypatch):
+    """D is nearest to A and I (8 away each), then to B and C (10 each; B is the first ticker). It fell 15%, they
+    fell 9%, stood still and rose 6%: 1% down on average. Check 5's jumpiness is the one of the day of the signal:
+    these four go their own ways from the next day on."""
+    shares, fund, day = _hand(monkeypatch)
+    m = ls.build("asx", shares, fund, day, _any_time)
+    exam = ls.prepare({"asx": m}, [_trade(shares[3], 8, [(12, "close", 1.0)])])
+    assert _names(exam) == ["A", "B", "I"]
+    cell = _cell(ls.mark(exam), "momentum")
+    # D's usual move is in proportion to 1.04 - 1 / 1.04 = 0.0784615, theirs to 0.0591262, 0.0493902 and 1.05 - 1 / 1.05
+    # = 0.0976190, on average 0.0687118: 1.141893 times. By the end of January D was down 5% and they were up 4%
+    assert cell["lead"]["per_trade"] == pytest.approx(-0.14)
+    assert cell["scaled"]["per_trade"] == pytest.approx(-0.15 + 1.141893 * 0.01, abs=1e-8)
+    assert cell["months"]["scaled"] == pytest.approx([-0.05 - 1.141893 * 0.04, -0.10 + 1.141893 * 0.05], abs=1e-7)
+
+
+def test_the_months_a_contestant_held_something_in(monkeypatch):
+    """From the month of the buy to the month of the last sale, each month once, also when nothing moved in it."""
+    shares, fund, day = _hand(monkeypatch)
+    m = ls.build("asx", shares, fund, day, _any_time)
+    january, both = _trade(shares[0], 8, [(10, "close", 1.0)]), _trade(shares[1], 8, [(9, "open", 0.5), (11, "open", 0.5)])
+    february = _trade(shares[2], 10, [(12, "close", 1.0)])
+    still = _trade(shares[4], 8, [(11, "open", 1.0)])                     # E never moved
+    for trades, held in (([january], 1), ([february], 1), ([january, february], 2), ([both], 2), ([still], 2),
+                         ([january, both, february, still], 2), ([], 0)):
+        cell = _cell(ls.mark(ls.prepare({"asx": m}, trades)), "momentum")
+        assert (cell["months_held"], cell["verdict"] == "TOO FEW") == (held, held < 2)
 
 
 def test_a_trade_sold_at_a_close_or_still_open_and_the_commission_when_it_is_the_larger(monkeypatch):
@@ -304,7 +343,7 @@ def _slow_choice(m: ls.Market, shares: list, t: dict, year: bool = False) -> lis
     f = f[f["ok"] & f[by].notna().all(axis=1)]
     place = (f[by].rank() - 1) / (len(f) - 1)
     far = (((place - place.loc[t["sym"]]) ** 2).sum(axis=1) ** 0.5).drop(t["sym"]).round(12)
-    return sorted(far.sort_values(kind="stable").index[: min(50, len(far) // 3)])
+    return sorted(far.sort_values(kind="stable").index[: min(20, len(far) // 3)])
 
 
 @pytest.fixture(scope="module")
@@ -329,16 +368,19 @@ def dates(monkeypatch):
 
 
 def test_the_similar_shares_are_the_nearest_ones_and_the_choice_can_be_made_another_way(three_years, dates):
-    shares, _fund, _days_, m, trades = three_years
-    exam = ls.prepare({"asx": m}, trades)
-    s, seen = exam.sheets["asx"], set()
-    for i in range(0, len(s.trades), 4):
-        t = s.trades[i]
-        assert sorted(_names(exam, i)) == _slow_choice(m, shares, t), t
-        assert sorted(_names(exam, i, year=True)) == _slow_choice(m, shares, t, year=True), t
-        assert t["sym"] not in _names(exam, i) and t["sym"] not in _names(exam, i, year=True)
-        seen.add(int(s.alike.n[i]))
-    assert min(seen) >= 10 and max(seen) < 30, "a third of the names, never more"
+    shares, fund, days, m, trades = three_years
+    few, seen = shares[:50], set()                                        # a third of these is under twenty
+    for shares, m in ((shares, m), (few, ls.build("asx", few, fund, days, _old_enough))):
+        names = {b.ticker for b in shares}
+        exam = ls.prepare({"asx": m}, [t for t in trades if t["sym"] in names])
+        s = exam.sheets["asx"]
+        for i in range(0, len(s.trades), 4):
+            t = s.trades[i]
+            assert sorted(_names(exam, i)) == _slow_choice(m, shares, t), t
+            assert sorted(_names(exam, i, year=True)) == _slow_choice(m, shares, t, year=True), t
+            assert t["sym"] not in _names(exam, i) and t["sym"] not in _names(exam, i, year=True)
+            seen.add(int(s.alike.n[i]))
+    assert 10 <= min(seen) < 17 and max(seen) == 20, "a third of the names, never more than twenty"
 
 
 def test_nothing_after_the_buy_is_known_when_the_similar_shares_are_picked(three_years, dates):
@@ -386,6 +428,7 @@ def test_equal_shares_share_their_place_and_ties_go_to_the_first_ticker():
     m.key, m.tickers, m._lists = "asx", list("abcdefg"), {}
     m.jumpy, m.dollars, m.year = table, np.array([[1.0, 2, 3, 4, 5, 6, 7]] * 2), table
     m.could_buy, m.wrong, m.traded = {"judged": table > 0}, table < 0, table > 0
+    m.wrong_open = table < 0
     m.Ko = np.ones((3, 8))
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(config, "LENS_TRIAL_ALIKE_MIN", 1)
@@ -399,8 +442,8 @@ def test_equal_shares_share_their_place_and_ties_go_to_the_first_ticker():
         assert got.names[0][:3].tolist() == [1, 2, 4] and got.n.tolist() == [3]
 
 
-def test_fifty_never_more_than_a_third_and_under_ten_is_none():
-    assert [ls._how_many(n) for n in (0, 29, 30, 32, 33, 149, 150, 151, 1700)] == [0, 0, 10, 10, 11, 49, 50, 50, 50]
+def test_twenty_never_more_than_a_third_and_under_ten_is_none():
+    assert [ls._how_many(n) for n in (0, 29, 30, 32, 33, 59, 60, 61, 1700)] == [0, 0, 10, 10, 11, 19, 20, 20, 20]
 
 
 def test_a_trade_with_too_few_to_compare_is_left_out_of_everything_and_counted(monkeypatch):
@@ -435,6 +478,7 @@ def test_a_trade_with_no_past_year_yet_is_marked_but_has_no_say_in_check_4(monke
     alone = _cell(ls.mark(ls.prepare({"asx": m}, [older])), "momentum")
     both = _cell(ls.mark(ls.prepare({"asx": m}, [young, older])), "momentum")
     assert (both["trades"], both["year_trades"], both["year"]) == (2, 1, alone["year"])
+    assert (both["clean"]["trades"], both["clean"]["year"]) == (2, alone["year"]), "check 6 divides by the same one"
 
 
 def test_the_shares_offered_are_the_ones_that_row_could_buy_and_that_trade_the_next_day(monkeypatch):
@@ -506,17 +550,19 @@ def test_the_days_of_a_trade_add_up_to_its_result_and_to_the_months(three_years,
     m = ls.build("asx", shares, fund, days, _old_enough)
     trades = _random_trades(m, shares, 220, np.random.default_rng(8), hold=(0, 130))
     trades = [t for t in trades if t["sym"] not in (odd[0].ticker, odd[1].ticker)]
-    trades += [_trade(odd[0], 690, [(695, "open", 0.4), (701, "open", 0.3), (720, "close", 0.3)]),
+    trades += [_trade(odd[0], 690, [(695, "open", 0.4), (702, "open", 0.3), (720, "close", 0.3)]),
                _trade(odd[0], 698, [(700, "close", 1.0)], who="phasemap"),
-               _trade(odd[1], 600, [(639, "close", 0.25), (640, "open", 0.25), (641, "in", 0.5, odd[1].c[641])])]
+               _trade(odd[1], 600, [(639, "close", 0.25), (641, "open", 0.25), (642, "in", 0.5, odd[1].c[642])])]
     exam = ls.prepare({"asx": m}, trades)
     s, (months, total) = exam.sheets["asx"], ls._booked(exam, "asx")
     W = {b.ticker: _worths(b, days) for b in (*shares, fund)}
-    booked = {side: np.zeros((len(ls.GROUPS), exam.n_months)) for side in ("own", "alike", "fund")}
+    booked = {side: np.zeros((len(ls.GROUPS), exam.n_months)) for side in ("own", "alike", "fund", "alike_scaled")}
     straight = 0
     for i, t in enumerate(s.trades):
         walked = dict(zip(("own", "alike"), _walk(t, _names(exam, i), W)))
         walked["fund"] = _walk(t, [fund.ticker], W)[1]                    # the fund is bought and sold as they are
+        move = total["jumpy"][i] / total["alike_jumpy"][i]                # check 5: the same days, as much money
+        walked["alike_scaled"] = {day: move * x for day, x in walked["alike"].items()}
         for side, gains in walked.items():
             assert sum(gains.values()) == pytest.approx(total[side][i], abs=1e-12), (side, t)
             for day, x in gains.items():
@@ -582,6 +628,66 @@ def test_a_share_with_a_wrong_price_is_nobodys_similar_share_for_250_sessions(od
         used = signalled[[name in _names(exam, i) for i in range(len(signalled))]]
         assert (used < 400).any() and (used >= back).any(), name
         assert not ((used >= 400) & (used < back)).any(), name
+
+
+def test_a_share_that_opens_at_a_wrong_price_on_the_day_of_the_buy_is_nobodys_similar_share(odd):
+    m, shares, _day = odd
+    # S20 opens 100 times up on session 400; S10 opens right that day and closes wrong
+    trades = [_trade(shares[j], d, [(d + 4, "close", 1.0)], who=who) for d, who in ((398, "momentum"), (399, "phasemap"))
+              for j in (9, 11, 19, 21)]
+    exam = ls.prepare({"asx": m}, trades)
+    used = {(t["who"], t["sym"]): _names(exam, i) for i, t in enumerate(exam.sheets["asx"].trades)}
+    for sym, name in (("S19", "S20"), ("S21", "S20"), ("S09", "S10"), ("S11", "S10")):
+        assert name in used["momentum", sym], "the day before it still is"
+        assert (name in used["phasemap", sym]) == (name == "S10"), (sym, name)
+
+
+def test_a_trade_on_a_day_that_opens_at_a_wrong_price_stops_the_marking(odd):
+    """The rules never make one, so one that turns up was made by other rules."""
+    m, shares, _day = odd
+    split, spike = shares[20], shares[10]                                 # wrong opens: S20 on 400, S10 on 401
+    fine = [_trade(split, 398, [(401, "open", 0.5), (402, "close", 0.5)]),
+            _trade(split, 398, [(400, "close", 1.0)]),                    # the bars could end there: marked at the last price
+            _trade(spike, 398, [(400, "open", 1.0)], who="phasemap"),
+            _trade(spike, 401, [(405, "close", 1.0)], who="ignition")]
+    for t in fine:
+        ls.prepare({"asx": m}, [t])
+    for t, words in ((_trade(split, 399, [(405, "close", 1.0)]), "were bought at a wrong price"),
+                     (_trade(spike, 400, [(405, "close", 1.0)]), "were bought at a wrong price"),
+                     (_trade(split, 398, [(400, "open", 1.0)]), "were sold on a day that opened at a wrong price"),
+                     (_trade(split, 398, [(400, "in", 1.0, split.c[400])]), "were sold on a day that opened at a wrong price"),
+                     (_trade(spike, 398, [(401, "open", 1.0)]), "were sold on a day that opened at a wrong price")):
+        with pytest.raises(ValueError, match=words):
+            ls.prepare({"asx": m}, [t])
+
+
+def test_the_plain_rule_neither_buys_nor_sells_at_a_wrong_open(monkeypatch):
+    """One share held, ranked by the change from 6 to 2 sessions ago. A heads November's list, B December's and
+    January's, C February's."""
+    for name, value in {"STRONGEST_N": 1, "STRONGEST_FROM": 6, "STRONGEST_TO": 2, "WRONG_SESSIONS": 5}.items():
+        monkeypatch.setattr(config, f"LENS_TRIAL_{name}", value)
+    _dates(monkeypatch, "2020-12-01", "2021-03-01")
+    day = _days("2020-11-02", 95)
+    nov, dec, jan, feb = (int(np.searchsorted(day, _on(k))) for k in ("2020-11-30", "2020-12-31", "2021-01-29",
+                                                                       "2021-02-26"))
+    shares = {}
+    for name, ats in {"A": [nov], "B": [dec, jan], "C": [feb]}.items():
+        c = 10 * np.cumprod([1.2 if i + 4 in ats else 1.0 for i in range(95)])
+        shares[name] = Bars(name, "asx", day, c.copy(), c.copy(), c.copy(), c, np.full(95, 1e6))
+    f, B = np.full(95, 100.0), shares["B"]
+    marked = lambda: {t["sym"]: (t["sig"], t["legs"][0][:2]) for t in ls.strongest_trades(
+        ls.build("asx", list(shares.values()), Bars("FUND", "asx", day, f, f, f, f, f), day, _any_time))}
+    line = lambda sig, sold: (int(day[sig]), [int(day[sold]), "open"])
+    assert marked() == {"A": line(nov, dec + 1), "B": line(dec, feb + 1), "C": (int(day[feb]), [int(day[94]), "close"])}
+    # A opens at a fifth on the day it goes, and closes right: the next open will do
+    shares["A"].o[dec + 1] /= 5
+    # B opens at five times its price on the day after December's list: not bought that month, but after January's
+    B.o[dec + 1] *= 5
+    # and on the day it goes it is wrong all day, so the next open, back again, is no price either
+    for x in (B.o, B.h, B.l, B.c):
+        x[feb + 1] *= 5
+    got = marked()
+    assert (got["A"], got["B"]) == (line(nov, dec + 2), line(jan, feb + 3))
 
 
 def test_the_plain_rule_leaves_a_share_with_a_wrong_price_alone_for_250_sessions(odd, monkeypatch):
@@ -718,7 +824,7 @@ def test_the_plain_rule_never_looks_ahead(three_years, dates):
         assert len(known) > 30
 
 
-# ── the bar and the four checks ──────────────────────────────────────────────
+# ── the bar and the six checks ──────────────────────────────────────────────
 
 def _empty_months(rng, kind: str, uneven: float) -> np.ndarray:
     """Twelve cells x 96 months with nothing in them: four contestants on two markets, and the two together."""
@@ -733,19 +839,24 @@ def _empty_months(rng, kind: str, uneven: float) -> np.ndarray:
     return np.stack([x.sum(axis=1), x[:, 0], x[:, 1]], axis=1).reshape(12, 96)
 
 
+def _verdict(lead: np.ndarray, bar: float) -> str:
+    by = {"lead": lead, "fund": np.ones(96), "year": np.ones(96), "scaled": lead, "held": np.ones(96)}
+    return ls.judge(by, by, False, bar)["verdict"]
+
+
 @pytest.mark.parametrize("kind, uneven, flat", [("alike", 0.0, None), ("alike", 0.8, None), ("fat tails", 0.5, None),
                                                 ("a few bad months", 0.0, 0.2), ("a few bad months", 0.8, 0.2)])
 def test_with_nothing_in_the_months_about_one_test_in_twenty_lets_anyone_through(kind, uneven, flat, monkeypatch):
     """300 whole tests of each shape, each passed or not by the module's own bar and checks (3 and 4 handed over as
-    met, which only makes it easier). 5% of 300 is 15, give or take 4."""
+    met, 5 and 6 as no harder than 1 and 2, which only makes it easier). 5% of 300 is 15, give or take 4."""
     monkeypatch.setattr(config, "LENS_TRIAL_LUCK_DRAWS", 600)
-    rng, met = np.random.default_rng([7, len(kind), int(10 * uneven)]), np.ones(96)
+    rng = np.random.default_rng([7, len(kind), int(10 * uneven)])
     passed = by_a_flat_bar = 0
     for _ in range(300):
         cells = _empty_months(rng, kind, uneven)
         bar = ls.luck_bar(cells, rng)["bar"]
-        passed += any(ls.judge(c, met, met, bar)["verdict"] == "PASS" for c in cells)
-        by_a_flat_bar += any(ls.judge(c, met, met, 2.5)["verdict"] == "PASS" for c in cells)
+        passed += any(_verdict(c, bar) == "PASS" for c in cells)
+        by_a_flat_bar += any(_verdict(c, 2.5) == "PASS" for c in cells)
     assert passed / 300 < 0.09
     if flat:                                                              # why 2.5 alone was not enough
         assert by_a_flat_bar / 300 > flat
@@ -777,42 +888,101 @@ def test_the_bar_is_the_luckiest_of_the_twelve_in_one_history_of_twenty(monkeypa
     assert again(x)["luck"] == pytest.approx(slowly(x), abs=1e-9) and again(x)["bar"] < 5
 
 
-def test_a_pass_needs_all_four_and_the_plain_rule_three():
+def test_a_contestant_too_few_to_judge_has_no_say_in_the_bar(monkeypatch):
+    """One bad month and three that are next to nothing. Redraw the months without the bad one and those three look
+    like the surest thing there ever was: that contestant alone had pushed everybody's bar past 40."""
+    monkeypatch.setattr(config, "LENS_TRIAL_LUCK_DRAWS", 500)
+    lines, held = _empty_months(np.random.default_rng(3), "alike", 0.0), np.ones((12, 96), dtype=int)
+    lines[5], held[5] = 0, 0
+    lines[5, [10, 20, 30, 40]], held[5, [10, 20, 30, 40]] = [-1, 0.001, 0.001, 0.001], 1
+    bar = lambda lines, held: ls._bar(list(zip(lines, held)), np.random.default_rng(9))["bar"]
+    others = np.arange(12) != 5
+    assert ls.luck_bar(lines, np.random.default_rng(9))["bar"] > 40
+    assert bar(lines, held) == bar(lines[others], held[others]) < 3.5
+    held[5, :23] = 1                                                      # 10 and 20 are two of these: 25 months in all
+    assert bar(lines, held) > 40, "24 months or more have their say"
+    held[5, [30, 40]] = 0
+    assert (held[5] > 0).sum() == 23 and bar(lines, held) < 3.5
+    assert ls._bar([(lines[5], 0 * held[5])] * 12, np.random.default_rng(9)) == {"bar": 2.5, "luck": None}
+
+
+def test_a_pass_needs_all_six_and_the_plain_rule_five():
     good = np.tile([1.0, 3.0], 48)                                        # an average of 2, an error of about 0.1
     t = float(ls._errors(good))
     assert t == pytest.approx(2 / (good.std(ddof=1) / 96 ** 0.5)) and t > 19
-    assert ls.judge(good, good, good, 2.5) == {"verdict": "PASS", "checks": {
-        "beats_luck": True, "both_halves": True, "beats_the_fund": True, "same_past_year": True}}
+    fine = {**dict.fromkeys(("lead", "fund", "year", "scaled"), good), "held": np.ones(96)}
+    six = ["beats_luck", "both_halves", "beats_the_fund", "same_past_year", "same_jumpiness", "no_wrong_prices"]
+    assert ls.judge(fine, fine, False, 2.5) == {"verdict": "PASS", "checks": dict.fromkeys(six, True)}
     early_only, late_only = good.copy(), good.copy()
     early_only[48:] = np.tile([-0.1, 0.05], 24)                           # January 2023 is month 48
     late_only[:48] = np.tile([-0.1, 0.05], 24)
-    for lead, fund, year, bar, failed in (
-            (good, good, good, t + 0.01, "beats_luck"), (early_only, good, good, 2.5, "both_halves"),
-            (late_only, good, good, 2.5, "both_halves"), (good, early_only, good, 2.5, "beats_the_fund"),
-            (good, late_only, good, 2.5, "beats_the_fund"), (good, good, -good, 2.5, "same_past_year"),
-            (good, good, 0 * good, 2.5, "same_past_year")):
-        got = ls.judge(lead, fund, year, bar)
-        assert got["verdict"] == "NOT SHOWN" and [k for k, ok in got["checks"].items() if not ok] == [failed]
-    assert ls.judge(good, good, good, t)["verdict"] == "PASS", "at the bar is enough"
-    assert "same_past_year" not in ls.judge(good, good, None, 2.5)["checks"]
-    assert ls.judge(0 * good, good, good, 2.5)["checks"]["beats_luck"] is False, "no trades, no pass"
+    weak = good - 1.9                                                     # above zero, and one error clear of it
+    assert 0.9 < ls._errors(weak) < 1.1
+    for change, bar, failed in (
+            ({"lead": weak}, 2.5, ["beats_luck"]), ({"lead": early_only}, 2.5, ["both_halves"]),
+            ({"lead": late_only}, 2.5, ["both_halves"]), ({"fund": early_only}, 2.5, ["beats_the_fund"]),
+            ({"fund": late_only}, 2.5, ["beats_the_fund"]), ({"year": -good}, 2.5, ["same_past_year"]),
+            ({"year": 0 * good}, 2.5, ["same_past_year"]), ({"scaled": weak}, 2.5, ["same_jumpiness"]),
+            ({"scaled": 0 * good}, 2.5, ["same_jumpiness"]), ({}, t + 0.01, ["beats_luck", "same_jumpiness"])):
+        by = {**fine, **change}
+        got = ls.judge(by, by, False, bar)
+        assert got["verdict"] == "NOT SHOWN"
+        assert [k for k, ok in got["checks"].items() if not ok] == [*failed, "no_wrong_prices"], change
+        # a pass that hangs on the trades with a wrong price: check 6 alone turns it down
+        got = ls.judge(fine, by, False, bar)
+        assert got["verdict"] == "NOT SHOWN"
+        assert [k for k, ok in got["checks"].items() if not ok] == [*(failed if not change else []), "no_wrong_prices"]
+    assert ls.judge(fine, fine, False, t)["verdict"] == "PASS", "at the bar is enough"
+    falls = {**fine, "year": -good}
+    assert ls.judge(falls, falls, True, 2.5) == {"verdict": "PASS", "checks": {
+        k: True for k in six if k != "same_past_year"}}
+    assert ls.judge({**fine, "scaled": weak}, fine, True, 2.5)["verdict"] == "NOT SHOWN", "check 5 is for all four"
+    # too few months: no pass, whatever the figures say
+    for months, verdict in ((23, "TOO FEW"), (24, "PASS")):
+        held = np.where(np.arange(96) < months, 7, 0)
+        got = ls.judge({**fine, "held": held}, fine, False, 2.5)
+        assert (got["verdict"], all(got["checks"].values())) == (verdict, True)
+
+
+def test_check_6_leaves_out_the_trades_with_a_wrong_price_and_keeps_the_bar(odd, monkeypatch):
+    """A lead that is one share's hundredfold day: +300% on paper. Without it nothing is left."""
+    m, shares, _day = odd
+    monkeypatch.setattr(config, "LENS_TRIAL_MIN_MONTHS", 5)
+    monkeypatch.setattr(ls, "luck_bar", lambda months, rng: {"bar": 0.5, "luck": 0.5})     # few trades, a low bar
+    plenty = [_trade(shares[j], d, [(d + 20, "close", 1.0)]) for d in (330, 420, 560, 620) for j in range(25, 40)]
+    table = ls.per_trade(ls.prepare({"asx": m}, plenty))
+    lead = {(sym, day): a - b for sym, day, a, b in zip(table["sym"], table["bought"], table["own"], table["alike"])}
+    lead = [lead[t["sym"], ls._iso(t["day"])] for t in plenty]
+    losers = [t for t, x in zip(plenty, lead) if x < 0 and t["sig"] < m.sessions[518]]      # 2022
+    winners = [t for t, x in zip(plenty, lead) if x > 0.02 and t["sig"] > m.sessions[518]]  # 2023
+    honest = [*losers[:3], *winners[:6]]
+    marked = lambda trades: _cell(ls.mark(ls.prepare({"asx": m}, trades)), "momentum")
+    whole, without = marked([*honest, _trade(shares[20], 390, [(410, "close", 1.0)])]), marked(honest)
+    assert whole["clean"] == {"left_out": 1, "trades": 9, **{k: without[k] for k in ("lead", "fund", "year", "scaled")}}
+    assert whole["trades"] == 10 and whole["lead"]["early"] > 2.5 > 0 > without["lead"]["early"]
+    assert whole["checks"] == {"beats_luck": True, "both_halves": True, "beats_the_fund": True, "same_past_year": True,
+                               "same_jumpiness": True, "no_wrong_prices": False} and whole["verdict"] == "NOT SHOWN"
+    assert without["checks"]["both_halves"] is False and without["clean"]["left_out"] == 0
+    both = _cell(ls.mark(ls.prepare({"asx": m}, [*honest, _trade(shares[20], 390, [(410, "close", 1.0)])])),
+                 "momentum", "both")
+    assert both["clean"] == whole["clean"], "in every place it traded in"
 
 
 # ── contestants that know nothing, and one that knows something ──────────────
 
 def test_names_and_days_drawn_at_random_lead_by_nothing_and_their_error_is_the_right_size(dates):
-    """About 100 contestants of 350 trades each that know nothing. How many of its own errors each one leads by should
+    """About 130 contestants of 350 trades each that know nothing, in six markets. How many of its own errors each one leads by should
     be spread like a bell curve of width 1 around 0; much wider and the marking would hand out passes."""
     t = []
-    for seed in (21, 22, 23):
+    for seed in range(21, 27):                                            # one market's contestants share its luck
         shares, fund, days = _made_up(150, 900, seed)
         m, rng = ls.build("asx", shares, fund, days, _old_enough), np.random.default_rng(seed)
-        for _ in range(5):
+        for _ in range(3):
             trades = [x for who, row in ls.GROUPS for x in _random_trades(m, shares, 380, rng, who, row, hold=(0, 50))]
             exam = ls.prepare({"asx": m}, trades)
             months = ls._booked(exam, "asx")[0]
             t += ls._errors(months["own"] - months["alike"]).tolist()
-    assert len(t) == 105 and np.isfinite(t).all()
+    assert len(t) == 126 and np.isfinite(t).all()
     assert abs(np.mean(t)) < 0.33 and 0.8 < np.std(t) < 1.2, (np.mean(t), np.std(t))
 
 
@@ -875,12 +1045,26 @@ def test_a_blind_run_keeps_the_days_and_draws_the_names(three_years, dates, monk
     # its own months make its own bar, and the first check alone decides
     assert len(one["cells"]) == 8 and one["bar"] >= 2.5
     months = book(s, exam.n_months)[0]
+    assert (months["held"][:3] == book(exam.judged("asx"), exam.n_months)[0]["held"][:3]).all(), "held as long"
     for c in (c for c in one["cells"] if c["place"] == "asx"):
         lead = (months["own"] - months["alike"])[ls.WHO.index(c["who"])]
         assert (c["t"], c["lead"]) == pytest.approx((ls._errors(lead), lead.sum()))
     monkeypatch.setattr(ls, "luck_bar", lambda months, rng: {"bar": 0.0, "luck": 0.0})
     low = ls.blind_run(exam, 1)
     assert low["passes"] == [[c["who"], c["place"]] for c in one["cells"] if c["t"] >= 0] != []
+
+
+def test_a_blind_run_of_too_few_months_cannot_pass_and_has_no_say_in_the_bar(three_years, dates, monkeypatch):
+    _shares, _fund, _days_, m, trades = three_years
+    thin = sorted(trades, key=lambda t: t["legs"][-1][0] - t["day"])[-3:]                  # three trades of a few months
+    exam = ls.prepare({"asx": m}, [{**t, "who": "ignition"} for t in thin] + [t for t in trades if t not in thin])
+    held = {c["who"]: c["months_held"] for c in ls.mark(exam)["cells"]}
+    assert 0 < held["ignition"] < 24 <= held["momentum"]
+    asked = []
+    monkeypatch.setattr(ls, "luck_bar", lambda months, rng: asked.append(len(months)) or {"bar": -99.0, "luck": None})
+    assert {tuple(p) for p in ls.blind_run(exam, 1)["passes"]} == {("momentum", "both"), ("momentum", "asx")}
+    assert _cell(ls.mark(exam), "ignition")["verdict"] == "TOO FEW"
+    assert asked == [2, 2], "momentum in both places, and nobody else"
 
 
 def test_an_exam_can_be_handed_to_another_process(three_years, dates, monkeypatch):
@@ -934,11 +1118,22 @@ def test_the_twelve_cells_share_one_bar_and_the_printed_rows_have_no_say_in_it(t
     twelve = [(who, place) for who in ls.WHO for place in ("both", "asx", "nasdaq")]
     assert [(c["who"], c["place"]) for c in answer["cells"]] == twelve
     assert {c["bar"] for c in answer["cells"]} == {answer["bar"]} and answer["bar"] == max(answer["luck"], 2.5)
+    held = {}                                                             # each month between a buy and its last sale
+    for mk, s in _exam.sheets.items():
+        for t in s.trades:
+            first, last = (np.datetime64(day, "D").astype("datetime64[M]") for day in (t["day"], t["legs"][-1][0]))
+            for place in ("both", mk):
+                held.setdefault((t["who"], t["row"], place), set()).update(
+                    range(int(first.astype(int)), int(last.astype(int)) + 1))
+    for c in answer["cells"] + answer["printed"]:
+        assert c["months_held"] == len(held[c["who"], c["row"], c["place"]])
+    assert min(c["months_held"] for c in answer["cells"]) >= 24, "nobody is left out of this bar"
     months = np.array([c["months"]["lead"] for c in answer["cells"]])
     assert ls.luck_bar(months, np.random.default_rng(config.LENS_TRIAL_SEED))["luck"] == answer["luck"]
     for c in answer["cells"]:
-        got = ls.judge(*(np.array(c["months"][k]) for k in ("lead", "fund")),
-                       None if c["who"] == ls.PLAIN else np.array(c["months"]["year"]), answer["bar"])
+        by = {**{k: np.array(x) for k, x in c["months"].items()}, "held": np.ones(30)}
+        assert c["clean"]["left_out"] == 0, "made-up prices hold no wrong one"
+        got = ls.judge(by, by, c["who"] == ls.PLAIN, answer["bar"])
         assert got == {k: c[k] for k in ("checks", "verdict")}
         assert c["smallest_seen"] == pytest.approx((answer["bar"] + 0.84) * c["lead"]["error"])
     assert ["same_past_year" in c["checks"] for c in answer["cells"]] == [True] * 9 + [False] * 3
@@ -949,8 +1144,8 @@ def test_the_cells_can_be_recounted_from_the_table_of_trades(two_markets, dates)
     exam, answer, table = two_markets
     f = pd.DataFrame(table)
     f["lead"], f["after"] = f["own"] - f["alike"], f["own"] - f["fees"] - f["fund"]
-    f["low"] = f["worst"] - f["alike"]
-    column = {"lead": "lead", "fund": "after", "worst": "low", "year": "year_lead", "timing": "timing"}
+    f["low"], f["even"] = f["worst"] - f["alike"], f["own"] - f["jumpy"] / f["alike_jumpy"] * f["alike"]
+    column = {"lead": "lead", "fund": "after", "worst": "low", "year": "year_lead", "scaled": "even", "timing": "timing"}
     for c in answer["cells"] + answer["printed"]:
         mine = f[(f["who"] == c["who"]) & (f["row"] == c["row"]) & ((f["mk"] == c["place"]) | (c["place"] == "both"))]
         assert len(mine) == c["trades"] > 100
@@ -1040,10 +1235,7 @@ def test_one_open_trade_a_share_and_only_what_could_be_bought(monkeypatch):
 #: Constants the pass mark gives no number for: what they were before any price was run, and why.
 NOT_IN_IT = {
     "SEED": (20261223, "any number would do, as long as it is always the same one"),
-    "SESSION_SHARE": (0.25, "which days count as a session at all (the rules half's)"),
     "JUMPY_MIN": (200, "how many of the 250 sessions a share must have a bar on"),
-    "YEAR_SESSIONS": (252, "'the past year', in sessions"),
-    "RANGE_ERRORS": (2.0, "'the range the true figure could still be in'"),
     "CATCH_ERRORS": (0.84, "printed only: where 8 in 10 of a bell curve lies"),
 }
 
@@ -1054,7 +1246,8 @@ def test_every_number_in_config_is_the_one_the_pass_mark_states():
     text = (ROOT / "docs" / "DECISIONS_2026-10-14.md").read_text(encoding="utf-8")
     law = text.split("\n## 23 Dec 2026: the other three screens take the same exam\n", 1)[1].split("\n## ", 1)[0]
     law = " ".join(law.replace("*", "").split())
-    c, word = config, {4.0: "four", 5: "five", 0.05: "1 history out of 20", 1 / 3: "a third", "10y": "Ten years"}
+    c, word = config, {4.0: "four", 5: "five", 0.05: "1 history out of 20", 1 / 3: "a third", "10y": "Ten years",
+               0.25: "a quarter", 2.0: "two"}
     first, late = dt.date.fromisoformat(c.LENS_TRIAL_FROM), dt.date.fromisoformat(c.LENS_TRIAL_LATE_FROM)
     assert (late.month, late.day) == (1, 1)
     fund, fee, limit = c.LENS_TRIAL_FUND, c.VIVEK_ASSUMED_BROKER_MIN_FEE, word[c.LENS_TRIAL_DAY_LIMIT]
@@ -1072,7 +1265,33 @@ def test_every_number_in_config_is_the_one_the_pass_mark_states():
         ("FUND",):
             f"{fund['asx'].removesuffix('.AX')} (ASX) or {fund['nasdaq']} (NASDAQ), dividends in",
         ("ALIKE_N",):
-            f"The average of the {c.LENS_TRIAL_ALIKE_N} shares nearest to it that day",
+            f"the average of the {c.LENS_TRIAL_ALIKE_N} nearest shares, not 50.",
+        ("MIN_MONTHS",):
+            f"held something in fewer than {c.LENS_TRIAL_MIN_MONTHS} of the 96 months in a place cannot pass there, and "
+            "has no say in the bar.",
+        ("SESSION_SHARE",):
+            f"A session is a day on which at least {word[c.LENS_TRIAL_SESSION_SHARE]} of the market's listed shares trade.",
+        ("YEAR_SESSIONS",):
+            f"Condition 4's past year is {c.LENS_TRIAL_YEAR_SESSIONS} sessions.",
+        ("RANGE_ERRORS",):
+            f"The range printed beside an answer is {word[c.LENS_TRIAL_RANGE_ERRORS]} errors either way.",
+        ("(a wrong open)", "DAY_LIMIT"):
+            f"When a share opens more than {limit} times away from its close before, up or down, nothing is bought or sold "
+            "in it that day.",
+        ("(a wrong high or low)",):
+            "the higher or the lower of its open and close stands in for it.",
+        ("(the similar shares of that day)",):
+            "A share that opens at a wrong price on the day of the buy is not a similar share for that trade.",
+        ("(condition 5)",):
+            "once with the money in the similar shares scaled so that they move as much as the share bought (its usual move "
+            "in a day over theirs, both known on the day of the signal).",
+        ("(condition 6)",):
+            "A pass has to stand, by all the other conditions, with every trade that held a wrong price left out.",
+        ("(the six)",):
+            "only if all six hold there: (1) it leads its similar shares by the bar or more; (2) in the early years and in "
+            "the late ones; (3) after its fees it leads the index fund in both; (4) it still leads similar shares with the "
+            "same past year (the three screens only); (5) condition 1 holds again at the same jumpiness; (6) all of that "
+            "holds without the trades that held a wrong price.",
         ("ALIKE_MAX_SHARE", "ALIKE_MIN"):
             f"Never more than {word[c.LENS_TRIAL_ALIKE_MAX_SHARE]} of that day's names; a trade with fewer than "
             f"{c.LENS_TRIAL_ALIKE_MIN} to compare with is left out and counted.",
@@ -1119,6 +1338,8 @@ def test_every_number_in_config_is_the_one_the_pass_mark_states():
         assert getattr(c, f"LENS_TRIAL_{name}", chosen) == chosen, f"{name} has moved since before the first price"
     assert "Four contestants in three places is twelve chances to be lucky" in law
     assert (len(ls.WHO), len(c.LENS_TRIAL_MARKETS) + 1) == (4, 3)
+    months = np.datetime64("2026-12", "M") - np.datetime64(c.LENS_TRIAL_FROM, "M") + 1
+    assert int(months.astype(int)) == 96, "the months the 24 are counted out of"
 
 
 def test_the_marking_reads_config_and_nothing_else_and_no_trade_path_reads_the_marking():
