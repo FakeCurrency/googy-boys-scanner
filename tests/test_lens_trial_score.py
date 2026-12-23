@@ -1304,6 +1304,9 @@ def test_every_number_in_config_is_the_one_the_pass_mark_states():
             f"A session is a day on which at least {word[c.LENS_TRIAL_SESSION_SHARE]} of the market's listed shares trade.",
         ("YEAR_SESSIONS",):
             f"Condition 4's past year is {c.LENS_TRIAL_YEAR_SESSIONS} sessions.",
+        ("(no past year yet)", "YEAR_SESSIONS"):
+            f"Condition 4 leaves out a share with fewer than {c.LENS_TRIAL_YEAR_SESSIONS} sessions of prices before the "
+            "signal, as a similar share and as the one bought: it has no past year yet.",
         ("RANGE_ERRORS",):
             f"The range printed beside an answer is {word[c.LENS_TRIAL_RANGE_ERRORS]} errors either way.",
         ("(a wrong price)",):
