@@ -21,8 +21,9 @@ compared and never silently pooled.
 
 import math
 import random
+from types import SimpleNamespace
 
-from phasemap.config import CONFIG
+from phasemap.config import CONFIG, RANDOM_DAYS_PER_SIGNAL, RANDOM_DAYS_WITHIN
 from phasemap.engine.indicators import compute_indicators
 from phasemap.engine.scanner import _tier as card_tier_of
 from phasemap.engine.scanner import clean_bars, drop_forming_bar
@@ -99,47 +100,56 @@ class SignalRecorder:
         }
 
 
-def _finalize(sig: dict, ind) -> None:
-    """Post-hoc measurement from strictly-future bars."""
-    i = sig["signal_index"]
-    n = len(ind.close)
-    bull = sig["direction"] == "bullish"
-    sign = 1.0 if bull else -1.0
-    end = min(n, i + CONFIG.stats_window_bars + 1)
-    # FILL REALISM (2026-07-20, review H4 / ruleset 1.3.1): entry_mid is a
-    # RETRACE limit in the 0.236-0.382 band — it only fills if price actually
-    # trades back through the mid after the signal bar. The old code credited
-    # the mid fill unconditionally, so exactly the winners that gapped away
-    # (never retraced) were measured from a price nobody could have got —
-    # overstating the published edge. A signal whose mid never trades fills
-    # at the signal-bar close instead (what a taker would have paid).
-    em0 = sig["entry_mid"]
-    fill_at = i                 # the bar the position exists from
-    if em0 > 0:
-        for k in range(i + 1, end):
-            if (float(ind.low[k]) <= em0) if bull else (float(ind.high[k]) >= em0):
-                fill_at = k
-                break
-    filled_mid = fill_at > i
-    em = em0 if filled_mid else float(ind.close[i])
-    sig["fill"] = "entry_mid" if filled_mid else "close"
-    sig["fill_price"] = round(em, 12)
-    sig["fill_bar"] = fill_at
-    # Horizons count from the FILL (REFINE200 #200). Measured from the signal
-    # bar, a mid that first traded at bar k > i+h was credited a return over
-    # sessions the position did not exist — and for a bull late fill every
-    # bar before k had low > mid, so that return was guaranteed positive.
-    for h in CONFIG.fwd_return_bars:
-        j = fill_at + h
-        sig[f"fwd_{h}"] = round(sign * (float(ind.close[j]) / em - 1), 4) \
-            if (j < n and em > 0) else None
-    if end > i + 1 and em > 0:
-        if bull:
-            sig["mae"] = round(float(min(ind.low[i + 1:end])) / em - 1, 4)
-        else:
-            sig["mae"] = round(-(float(max(ind.high[i + 1:end])) / em - 1), 4)
+def _entry(ind, i: int, level: float, bull: bool) -> dict:
+    """What an order resting at `level` got after the close of bar i. The ONE
+    way a purchase is counted, for the signals and for the random days beside
+    them (a short is the mirror: sold at the level).
+
+    `fill` "entry_mid": price came back and traded at the level inside
+           stats_window_bars sessions: that level is the price paid;
+           "open": the bar opened through the level: that open is the price;
+           "none": it never came back. No purchase, so no price, no fwd_*, no
+           mae: nobody can know on the day that it never will, and the ones
+           that never do are the ones that ran away;
+           "waiting": not back yet, and the data end before the sessions do.
+    fwd_* count from the bar it filled on (REFINE200 #200): a position earns
+    nothing in sessions before it existed. mae is the worst print against the
+    price paid, from that bar to the end of the signal's own window."""
+    n, w = len(ind.close), CONFIG.stats_window_bars
+    end = min(n, i + w + 1)
+    out = {"fill": "none" if i + w < n else "waiting", "fill_price": None, "fill_bar": None,
+           "mae": None, **{f"fwd_{h}": None for h in CONFIG.fwd_return_bars}}
+    if not level > 0:
+        return out
+    for k in range(i + 1, end):
+        if (float(ind.low[k]) <= level) if bull else (float(ind.high[k]) >= level):
+            break
     else:
-        sig["mae"] = None
+        return out
+    opened = float(ind.open[k])
+    through = opened <= level if bull else opened >= level
+    paid = opened if through else level
+    sign = 1.0 if bull else -1.0
+    out.update(fill="open" if through else "entry_mid", fill_price=round(paid, 12), fill_bar=k)
+    for h in CONFIG.fwd_return_bars:
+        if k + h < n:
+            out[f"fwd_{h}"] = round(sign * (float(ind.close[k + h]) / paid - 1), 4)
+    worst = min(ind.low[k:end]) if bull else max(ind.high[k:end])
+    out["mae"] = round(sign * (float(worst) / paid - 1), 4)
+    return out
+
+
+def _finalize(sig: dict, ind) -> None:
+    """Post-hoc measurement from strictly-future bars.
+
+    THE PURCHASE (corrected 2026-12-23): a signal whose entry level never
+    traded used to be booked at the signal bar's close. Those are the signals
+    that ran away (one in eight on ASX prices), and made-up prices with nothing
+    in them printed about +2% at 20 sessions that way (test_fill_realism.py).
+    It is still a signal: its T1, its stall and its count are the setup's own
+    and do not ask whether anyone got in."""
+    i = sig["signal_index"]
+    sig.update(_entry(ind, i, sig["entry_mid"], sig["direction"] == "bullish"))
     w = CONFIG.stats_window_bars
     t1b, db = sig["t1_consumed_bar"], sig["dead_bar"]
     sig["time_to_t1"] = (t1b - i) if t1b is not None else None
@@ -181,50 +191,74 @@ def run_ticker(ticker: str, df, market: str, volume_is_usd: bool = False) -> lis
     return out
 
 
-def random_baseline(frames: dict, n_signals: int, n_short: int = 0) -> dict:
-    """Deterministic random-entry baseline on the same tickers/window: sample
-    the same NUMBER of entries across the same universe, enter at the close,
-    measure the same forward horizons.
+def _mean_fwd(rets: dict) -> dict:
+    return {f"fwd_{h}": round(sum(v) / len(v), 4) if v else None for h, v in rets.items()}
 
-    The top-level fwd_* are the LONG side — the unconditioned drift, the
-    like-for-like comparison for the LONG cohort only. `matched` (REFINE200
-    #200) signs the same draws to the signals' own long/short mix (n_short
-    of them shorted), which is what ALL SIGNALS — a pool of longs and
-    direction-signed shorts — must be compared with: on the 2026-10-11 ASX
-    replay (51% short) the pooled +0.86% at 20 sessions sat against a
-    long-only +1.89% and read as a loss to random, when the matched baseline
-    is ~0%."""
+
+def random_baseline(frames: dict, signals: list) -> dict:
+    """The two lines the signals are read against. Seeded: the same data prints
+    the same.
+
+    Top-level fwd_*: LONG at the close of a random day, one draw a signal, any
+    share. What these shares did by themselves.
+
+    `matched` is the one to hold the signals against: every signal's OWN order
+    put down again on RANDOM_DAYS_PER_SIGNAL random days out of the
+    RANDOM_DAYS_WITHIN after it. Same share, side, distance from the close, wait
+    and _entry: only the day differs. `long` and `short` are its two sides, for
+    those two cohorts.
+
+    - Later days only. The days before a signal are the ones price spent on its
+      way to it, and nobody knew that until it came. With them in, the line read
+      0.05% too low at 20 sessions on made-up prices: an easy opponent.
+    - Its own order, not a purchase at the close, which is what `matched` was
+      until 2026-12-23. The print that touches a resting order is often on the
+      kind side of the spread: on 166,880 random days of 838 ASX shares
+      (data/history/asx, no signal among them) an order 0.6 ATR away came out
+      0.2% ahead of that day's close at 5, 10 and 20 sessions alike (error 0.04
+      to 0.07). Against close entries, that 0.2% would pass for the pattern's."""
+    horizons = CONFIG.fwd_return_bars
     rng = random.Random(CONFIG.backtest_seed)
     tickers = sorted(frames)
-    rets = {h: [] for h in CONFIG.fwd_return_bars}
-    if not tickers or n_signals <= 0:
-        empty = {f"fwd_{h}": None for h in CONFIG.fwd_return_bars}
-        return empty | {"n": 0, "matched": empty | {"n_long": 0, "n_short": 0}}
-    for _ in range(n_signals):
-        t = tickers[rng.randrange(len(tickers))]
-        df = frames[t]
-        closes = df["Close"].to_numpy()
-        hi = len(closes) - max(CONFIG.fwd_return_bars) - 1
+    rets = {h: [] for h in horizons}
+    for _ in signals:
+        closes = frames[tickers[rng.randrange(len(tickers))]]["Close"].to_numpy()
+        hi = len(closes) - max(horizons) - 1
         lo = CONFIG.min_history_bars
         if hi <= lo:
             continue
         i = rng.randrange(lo, hi)
-        for h in CONFIG.fwd_return_bars:
+        for h in horizons:
             if closes[i] > 0:
                 rets[h].append(float(closes[i + h]) / float(closes[i]) - 1)
-    out = {"n": len(rets[CONFIG.fwd_return_bars[0]])}
-    for h in CONFIG.fwd_return_bars:
-        vals = rets[h]
-        out[f"fwd_{h}"] = round(sum(vals) / len(vals), 4) if vals else None
-    # Draws are iid, so shorting the FIRST n_short of them is a random
-    # assignment of the mix — and keeps the long numbers above byte-identical.
-    k = min(max(0, n_short), out["n"])
-    matched = {"n_long": out["n"] - k, "n_short": k}
-    for h in CONFIG.fwd_return_bars:
-        vals = [(-v if idx < k else v) for idx, v in enumerate(rets[h])]
-        matched[f"fwd_{h}"] = round(sum(vals) / len(vals), 4) if vals else None
-    out["matched"] = matched
-    return out
+
+    bars = {}
+    sides = {bull: {"filled": 0, "never_filled": 0, "rets": {h: [] for h in horizons}}
+             for bull in (True, False)}
+    for s in signals:
+        t, bull = s["ticker"], s["direction"] == "bullish"
+        if t not in bars:
+            df = clean_bars(drop_forming_bar(frames[t], s["market"]))     # the bars run_ticker read
+            bars[t] = SimpleNamespace(**{c.lower(): df[c].to_numpy(dtype=float)
+                                         for c in ("Open", "High", "Low", "Close")})
+        side, closes = sides[bull], bars[t].close
+        away = s["entry_mid"] / s["close"] if s["close"] > 0 else 0.0    # 0 = a coin 12 dp cannot price
+        first = s["signal_index"] + 1
+        later = range(first, min(first + RANDOM_DAYS_WITHIN, len(closes)))
+        for _ in range(RANDOM_DAYS_PER_SIGNAL if later else 0):          # none after the last bar
+            i = rng.choice(later)
+            got = _entry(bars[t], i, float(closes[i]) * away, bull)
+            side["filled"] += got["fill_price"] is not None
+            side["never_filled"] += got["fill"] == "none"
+            for h in horizons:
+                if got[f"fwd_{h}"] is not None:
+                    side["rets"][h].append(got[f"fwd_{h}"])
+
+    def line(*which):
+        return {**{k: sum(w[k] for w in which) for k in ("filled", "never_filled")},
+                **_mean_fwd({h: [v for w in which for v in w["rets"][h]] for h in horizons})}
+    return {"n": len(rets[horizons[0]]), **_mean_fwd(rets),
+            "matched": {**line(*sides.values()), "long": line(sides[True]), "short": line(sides[False])}}
 
 
 def buy_hold_baseline(frames: dict) -> dict:

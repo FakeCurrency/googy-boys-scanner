@@ -313,6 +313,61 @@ async function deliver(app, market, body) {
     eq(page["fi-generated"].textContent, "2026-10-11, ruleset v1.3.1, 1,850 of 2,066 ASX names",
       "the page says how many names the replay had");
 
+    // Until 23 Dec 2026 the replay booked a signal whose price never came back
+    // to the entry level at the signal's close: the ones that ran away, about
+    // +2% at 20 sessions out of nothing. The files change on the next weekly
+    // run, never by hand, so the page says which way the file it read counts.
+    const half = (fwd_20, filled, never_filled) => ({ ...cohort(30, -0.08), fwd_20, filled, never_filled });
+    const counted20 = (d, way) => ({ ...d, ...way, cohorts: { liquid: cohort(37.3, -0.08), illiquid: cohort(25.3, -0.15),
+      "in-sample": half(0.009, 84, 16), "out-of-sample": half(0.003, 43, 7) } });
+    const before = counted20(stats(0.0086, 0.0189, 0.0003), {});
+    const after = (filled, never_filled) => counted20(stats(0.0012, 0.0189, 0.0021), { fill_rule: "touch", filled, never_filled, waiting: 9 });
+    const TOO_HIGH = "gains still count signals whose price never came back to the entry level, " +
+      "so they read too high; the next weekly replay corrects them.";
+    const LEFT_OUT = "Signals whose price never came back to the entry level were never bought and are left out of the gains: ";
+    const PAYS = "Where the signal line beats the random line is where this pattern pays; a lead of a few tenths of a percent can be luck.";
+    const cards = async (asx, nas) => {
+      const els = await run(asx, nas);
+      const got = ["fi-frontload", "fi-oos", "fi-liquidity"].map((id) => els[id].innerHTML);
+      for (const html of got) {
+        ok(!/NaN|undefined|null|\[object|today|advice/i.test(html), `no hole and no loose word: ${html}`);
+        ok(!/\b20\d\d\b/.test(html), `no date typed in: ${html}`);
+      }
+      return got;
+    };
+    {
+      const [edge, oos, liquid] = await cards(before, before);
+      ok(edge.includes("20: +0.9% vs +0.0%. NASDAQ at 20: +0.9% vs +0.0%. These " + TOO_HIGH), `an old file is flagged: ${edge}`);
+      ok(!edge.includes(PAYS), "and nothing is said to pay on figures that read too high");
+      ok(oos.includes("+0.9% in-sample vs +0.3% out-of-sample (hit rates 30% vs 30%). These " + TOO_HIGH), `in the split too: ${oos}`);
+      ok(liquid.includes("The drawdowns still count signals whose price never came back to the entry level, so they read " +
+        "too mild; the next weekly replay corrects them."), `a drawdown errs the other way: ${liquid}`);
+      ok(![edge, oos, liquid].some((html) => html.includes("left out") || html.includes("leave out")), "an old file leaves nobody out");
+      ok((await cards(before, null))[0].includes("These " + TOO_HIGH), "with the NASDAQ file missing as well");
+    }
+    {
+      const [edge, oos, liquid] = await cards(after(850, 150), after(415, 85));
+      ok(edge.includes("ASX signals vs the same orders on random later days — 5 sessions: +0.1% vs"), `the new line's opponent: ${edge}`);
+      ok(edge.includes("20: +0.1% vs +0.2%. NASDAQ at 20: +0.1% vs +0.2%. " + LEFT_OUT +
+        "15% of the ASX ones, 17% of the NASDAQ ones. " + PAYS), `a new file says who is counted: ${edge}`);
+      ok(oos.includes(LEFT_OUT + "16% in-sample, 14% out-of-sample. Expect live results"), `each half its own share: ${oos}`);
+      ok(liquid.includes("The drawdowns leave out signals whose price never came back to the entry level; the hit rates count them."),
+        `and what the drawdowns are of: ${liquid}`);
+      ok(![edge, oos, liquid].some((html) => html.includes("still count")), "the old warning is gone");
+      ok((await cards(after(850, 150), null))[0].includes(LEFT_OUT + "15% of the ASX ones. " + PAYS), "one market alone");
+    }
+    // a market Yahoo cut short on the Sunday keeps its old file for a week
+    const behind = (await cards(after(850, 150), before))[0];
+    ok(behind.includes(LEFT_OUT + "15% of the ASX ones. The NASDAQ " + TOO_HIGH) && !behind.includes(PAYS), `NASDAQ behind: ${behind}`);
+    const ahead = (await cards(before, after(415, 85)))[0];
+    ok(ahead.includes("random entry with the same long/short mix") &&
+      ahead.includes(LEFT_OUT + "17% of the NASDAQ ones. The ASX " + TOO_HIGH) && !ahead.includes(PAYS), `ASX behind: ${ahead}`);
+    // the page's own words, shown when no file can be read: the gains typed there were the old way's
+    const HTML = fs.readFileSync(path.join(__dirname, "..", "public", "phasemap-insights.html"), "utf8");
+    const typed = (id) => new RegExp(`id="${id}">.*?</div>`).exec(HTML)[0];
+    ok(!/\d%/.test(typed("fi-frontload") + typed("fi-oos")), "no gain is typed into the page");
+    ok(!/drawdown/.test(typed("fi-liquidity")), "nor a drawdown");
+
     // The VIVEK card called the long-only replay "the trades the bot takes":
     // 1,841 of them, of which the bot's entry rule takes 252 (22 Dec 2026).
     const RUN = "2026-12-02T05:34:22Z";

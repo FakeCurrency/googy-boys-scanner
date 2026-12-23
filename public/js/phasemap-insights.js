@@ -14,6 +14,18 @@
     .then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const spct = (x) => (x == null ? "—" : (x >= 0 ? "+" : "") + (x * 100).toFixed(1) + "%");
   const hit = (c) => (c && c.t1_hit_pct != null ? c.t1_hit_pct + "%" : "—");
+
+  // How a stats file counted a purchase (phasemap/backtest/report.py FILL_RULE).
+  // "touch": bought only when price came back to the entry level. A file with no
+  // such field also booked the signals that never came back, at the signal's
+  // close: the ones that ran away, so its gains read too high. The two markets
+  // can differ: one Yahoo cut short keeps its old file another week.
+  const touched = (d) => !!d && d.fill_rule === "touch";
+  const stillCount = (what, reads) => `${what} still count signals whose price never came back to ` +
+    `the entry level, so they read ${reads}; the next weekly replay corrects them.`;
+  const leftOut = (...shares) => "Signals whose price never came back to the entry level were never " +
+    `bought and are left out of the gains: ${shares.join(", ")}.`;
+  const away = (s) => Math.round((100 * s.never_filled) / (s.filled + s.never_filled || 1)) + "%";
   const set = (id, term, html) => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = `<span class="pm-lg-term">${term}</span>${html}`;
@@ -101,6 +113,8 @@
         `${spct(c["liquid"].mae)} average worst drawdown. Illiquid names: ` +
         `${hit(c["illiquid"])} and ${spct(c["illiquid"].mae)}. Stocks ≥$1: ` +
         `${hit(c["price >= $1"])} hit. Cents stocks: ${hit(c["cents (<$1)"])}. ` +
+        (touched(asx) ? "The drawdowns leave out signals whose price never came back to the entry " +
+          "level; the hit rates count them. " : `${stillCount("The drawdowns", "too mild")} `) +
         `The methodology scans everything; the measured edge lives at the liquid ` +
         `end. That's what the HIDE ILLIQUID toggle is for.`);
 
@@ -111,19 +125,27 @@
         `${hit(c["tier A"])}. Same rules — watch whether each market's badge ` +
         `earns its keep in the latest replay.`);
 
-    // ALL SIGNALS pools longs with direction-signed shorts, so its
-    // comparator is the random draws signed to the SAME mix (`matched`); the
-    // long-only drift is the long cohort's. Pooled-vs-long read a +0.9%
-    // edge as a loss to random (REFINE200 #200). Older stats lack `matched`.
+    // ALL SIGNALS pools longs with direction-signed shorts, so its comparator
+    // is `matched`, the same mix: the signals' own orders on random later days
+    // (harness.random_baseline), or close entries signed to it in a file from
+    // before `fill_rule`. The long-only drift is not: against it a +0.9% edge
+    // read as a loss (REFINE200 #200). Older stats still lack `matched`.
     const mix = (b) => (b && b.random && (b.random.matched || b.random)) || {};
     const rb = mix(asx.baselines);
     const nrb = mix(nas && nas.baselines);
+    const files = [["ASX", asx], ["NASDAQ", nas]].filter(([, d]) => d && d.all);
+    const oldWay = files.filter(([, d]) => !touched(d)).map(([m]) => m);
+    const newWay = files.filter(([, d]) => touched(d)).map(([m, d]) => `${away(d)} of the ${m} ones`);
     set("fi-frontload", "The edge vs random, horizon by horizon",
-      `ASX signals vs random entry with the same long/short mix — 5 sessions: ${spct(asx.all.fwd_5)} vs ` +
+      `ASX signals vs ${touched(asx) ? "the same orders on random later days" : "random entry with the same long/short mix"}` +
+      ` — 5 sessions: ${spct(asx.all.fwd_5)} vs ` +
       `${spct(rb.fwd_5)} · 10: ${spct(asx.all.fwd_10)} vs ${spct(rb.fwd_10)} · ` +
       `20: ${spct(asx.all.fwd_20)} vs ${spct(rb.fwd_20)}. NASDAQ at 20: ` +
       `${spct(nas && nas.all && nas.all.fwd_20)} vs ${spct(nrb.fwd_20)}. ` +
-      `Where the signal line beats the random line is where this pattern pays.`);
+      (newWay.length ? `${leftOut(...newWay)} ` : "") +
+      (oldWay.length ? stillCount(newWay.length ? `The ${oldWay[0]} gains` : "These gains", "too high")
+        : "Where the signal line beats the random line is where this pattern pays; a lead of a few " +
+          "tenths of a percent can be luck."));
 
     if (asx.stall)
       set("fi-fifty", "The 50% rule, measured",
@@ -137,8 +159,10 @@
       set("fi-oos", "In-sample vs out-of-sample",
         `ASX fwd-20: ${spct(c["in-sample"].fwd_20)} in-sample vs ` +
         `${spct(c["out-of-sample"].fwd_20)} out-of-sample (hit rates ` +
-        `${hit(c["in-sample"])} vs ${hit(c["out-of-sample"])}). Expect live ` +
-        `results closer to the out-of-sample column than the headline.`);
+        `${hit(c["in-sample"])} vs ${hit(c["out-of-sample"])}). ` +
+        (touched(asx) ? leftOut(`${away(c["in-sample"])} in-sample`, `${away(c["out-of-sample"])} out-of-sample`)
+          : stillCount("These gains", "too high")) +
+        ` Expect live results closer to the out-of-sample column than the headline.`);
 
     if (sp && sp.all)
       set("fi-specs", "Specs is a discovery lens, not an entry system",

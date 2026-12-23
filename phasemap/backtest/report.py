@@ -12,7 +12,7 @@ import json
 import os
 import zoneinfo
 
-from phasemap.config import CONFIG, RULESET_VERSION
+from phasemap.config import CONFIG, RANDOM_DAYS_PER_SIGNAL, RANDOM_DAYS_WITHIN, RULESET_VERSION
 from phasemap.output.writer import atomic_write
 
 SURVIVORSHIP_BANNER = (
@@ -20,6 +20,13 @@ SURVIVORSHIP_BANNER = (
     "prototype feed, which has NO delisted-stock history. Every statistic "
     "below is computed on survivors only and is therefore optimistic. "
     "Only a provider with delisted data (Norgate/EODHD) would fix that.")
+
+
+# How the replay counts a purchase, written into the public file so the Insights
+# page can say it. "touch" = harness._entry: a signal is entered only if price
+# trades back to its entry level. A file with no such field is from before
+# 2026-12-23 and booked the signals that never came back at the signal's close.
+FILL_RULE = "touch"
 
 
 def _today() -> str:
@@ -37,9 +44,18 @@ def _pct(part, whole):
     return round(100 * part / whole, 1) if whole else None
 
 
+def fills(signals: list) -> dict:
+    """filled + never_filled + waiting = every signal (harness._entry)."""
+    return {"filled": sum(1 for s in signals if s.get("fill_price") is not None),
+            "never_filled": sum(1 for s in signals if s.get("fill") == "none"),
+            "waiting": sum(1 for s in signals if s.get("fill") == "waiting")}
+
+
 def summarise(signals: list) -> dict:
+    """fwd_* and mae are the filled signals' (the others have none); the T1
+    hits and the stalls are every signal's."""
     n = len(signals)
-    out = {"n": n}
+    out = {"n": n, **fills(signals)}
     for h in CONFIG.fwd_return_bars:
         out[f"fwd_{h}"] = _mean([s.get(f"fwd_{h}") for s in signals])
     out["mae"] = _mean([s.get("mae") for s in signals])
@@ -105,7 +121,8 @@ def tier_note(signals: list) -> str:
 def _fmt_row(name, s):
     f = lambda v, suf="": ("—" if v is None else f"{v * 100:+.1f}%" if suf == "r"
                            else f"{v}{suf}")
-    return (f"| {name} | {s['n']} | {f(s.get('fwd_5'), 'r')} | {f(s.get('fwd_10'), 'r')} "
+    return (f"| {name} | {s['n']} | {s['filled']} | {s['never_filled']} "
+            f"| {f(s.get('fwd_5'), 'r')} | {f(s.get('fwd_10'), 'r')} "
             f"| {f(s.get('fwd_20'), 'r')} | {f(s.get('t1_hit_pct'), '%')} "
             f"| {f(s.get('avg_bars_to_t1'))} | {f(s.get('mae'), 'r')} |")
 
@@ -162,6 +179,8 @@ def write_report(market: str, signals: list, rnd: dict, bh: dict, universe_size:
     top = summarise(signals)
     grades = cohorts(signals)
     stall = stall_summary(signals)
+    m = rnd.get("matched") or {}
+    placed = m.get("filled", 0) + m.get("never_filled", 0)
 
     lines = [
         f"# PhaseMap backtest — {market.upper()}",
@@ -174,16 +193,22 @@ def write_report(market: str, signals: list, rnd: dict, bh: dict, universe_size:
         "",
         "A **signal** is a displacement confirmation (state DISPLACED). Forward "
         "returns are measured from the FILL, counted from the session it filled: "
-        "the entry-zone midpoint when price traded back through it within "
-        f"{CONFIG.stats_window_bars} sessions, otherwise the signal-bar close "
-        "(a gapper nobody could buy at the mid). \"T1 hit\" means the first "
+        "price has to trade back to the entry-zone midpoint within "
+        f"{CONFIG.stats_window_bars} sessions, and the price paid is that level, or "
+        "the session's open when it opened through it. **Never filled** = it did not "
+        "come back, so there was no purchase and there is no return: those are the "
+        "signals that ran away, and nobody knows on the day which ones they will be. "
+        "MAE is the worst print against the price paid, to the end of the same "
+        f"{CONFIG.stats_window_bars} sessions. n, the T1 hits and the stalls count every "
+        f"signal, filled or not ({top['waiting']} of them still waiting when the data "
+        "ends). \"T1 hit\" means the first "
         f"target zone was CONSUMED within {CONFIG.stats_window_bars} sessions "
         "before any hard invalidation.",
         "",
         tier_note(signals),
         "",
-        "| cohort | n | fwd 5 | fwd 10 | fwd 20 | T1 hit | bars→T1 | MAE |",
-        "|---|---|---|---|---|---|---|---|",
+        "| cohort | n | filled | never filled | fwd 5 | fwd 10 | fwd 20 | T1 hit | bars→T1 | MAE |",
+        "|---|---|---|---|---|---|---|---|---|---|",
         _fmt_row("ALL SIGNALS", top),
     ]
     for name, s in grades.items():
@@ -194,14 +219,18 @@ def write_report(market: str, signals: list, rnd: dict, bh: dict, universe_size:
     lines += r_section(signals)
     lines += [
         "## Baselines (same tickers, same window)",
-        f"- Random entry, LONG only ({rnd['n']} samples, seeded) — compare with "
-        "the **long** cohort: "
+        f"- The signals' own orders put down again on random later days ({RANDOM_DAYS_PER_SIGNAL} a "
+        f"signal, within {RANDOM_DAYS_WITHIN} sessions of it, seeded: same share, side and distance "
+        f"from the close, filled by the same rule; {m.get('never_filled', 0)} of {placed} never "
+        "filled), to compare with **ALL SIGNALS**, which pools longs with direction-signed shorts: "
+        + _fwd_line(m),
+        "- The long ones of those, to compare with the **long** cohort: "
+        + _fwd_line(m.get("long") or {}),
+        "- The short ones, to compare with the **short** cohort: "
+        + _fwd_line(m.get("short") or {}),
+        f"- Bought at the close of a random day, LONG only ({rnd['n']} samples, seeded), "
+        "what these shares did by themselves: "
         + _fwd_line(rnd),
-        f"- Random entry, signed to the signals' own mix "
-        f"({(rnd.get('matched') or {}).get('n_long', 0)} long / "
-        f"{(rnd.get('matched') or {}).get('n_short', 0)} short) — compare with "
-        "**ALL SIGNALS**, which pools longs with direction-signed shorts: "
-        + _fwd_line(rnd.get("matched") or {}),
         f"- Buy & hold ({bh['n']} tickers): "
         + ("—" if bh.get("total_return") is None else f"{bh['total_return'] * 100:+.1f}%")
         + " mean total return over the replay window",
@@ -238,6 +267,8 @@ def write_public_stats(market: str, signals: list, rnd: dict, bh: dict, universe
         "priced": priced,
         "period": period,
         "survivorship_bias": True,
+        "fill_rule": FILL_RULE,
+        **fills(signals),
         "all": summarise(signals),
         "cohorts": cohorts(signals),
         "stall": stall_summary(signals),
