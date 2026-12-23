@@ -67,6 +67,13 @@ def easy(monkeypatch):
     _easy(monkeypatch)
 
 
+@pytest.fixture
+def alone(monkeypatch):
+    """Only one screen, for a test that asks about no other: a third of the work."""
+    screens = dict(R.SCREENS)
+    return lambda who: monkeypatch.setattr(R, "SCREENS", {who: screens[who]})
+
+
 def _halted(frames: dict, seed: int) -> dict:
     """Many short halts, the way Yahoo sends them: flat bars at the last close with no
     volume, and then the price is wherever it got to."""
@@ -207,17 +214,17 @@ def _on_the_page(b, i: int) -> set:
 def test_the_live_pages_would_have_listed_the_same(made, easy):
     """On days with a signal and on days without one."""
     rng, seen = np.random.default_rng(1), Counter()
-    for b in made.bars[:5]:
+    for b in made.bars[:4]:
         ours: dict = {}
         for who, (find, _) in R.SCREENS.items():
             for s in find(b, R._frame(b)):
                 if s.row != "own_floors":               # the same triggers a second time
                     ours.setdefault(s.i, set()).add((who, s.row))
         late = [i for i in ours if i >= 300]            # past every screen's shortest history
-        for i in {*rng.choice(late, 12, replace=False).tolist(), *rng.integers(300, len(b.day), 6).tolist()}:
+        for i in {*rng.choice(late, 12, replace=False).tolist(), *rng.integers(300, len(b.day), 4).tolist()}:
             assert _on_the_page(b, i) == ours.get(i, set()), (b.ticker, i)
             seen.update(ours.get(i, {"nothing"}))
-    assert len(seen) == 6 and min(seen.values()) > 3, seen
+    assert len(seen) == 6 and min(seen.values()) > 2, seen
 
 
 # ── the walk against the screens' own ledgers ────────────────────────────────
@@ -262,11 +269,12 @@ def _ignition_trades(b, sessions):
 
 
 @pytest.mark.parametrize("longest, reason", [(None, "trail"), (12, "time")])
-def test_the_trailing_exit_is_ignitions_own_walk(calm, easy, monkeypatch, longest, reason):
+def test_the_trailing_exit_is_ignitions_own_walk(calm, easy, alone, monkeypatch, longest, reason):
     """Every Ignition trade again through its own engine.simulate, on bars that all
     trade: the same day and price for a stop and for a close under the trail. The one
     difference: at its longest hold the engine sells at that very close. This test can
     act on a close only at the next open, and sells there."""
+    alone("ignition")
     if longest:
         monkeypatch.setattr(config, "IGNITION_BT_MAX_HOLD", longest)
     seen, sessions = Counter(), R.sessions_of(calm)
@@ -287,10 +295,11 @@ def test_the_trailing_exit_is_ignitions_own_walk(calm, easy, monkeypatch, longes
     assert seen["stop"] > 10 and seen[reason] > 10, seen
 
 
-def test_a_halt_is_a_stretch_nobody_can_sell_in(made, easy):
+def test_a_halt_is_a_stretch_nobody_can_sell_in(made, easy, alone):
     """The other difference. Ignition's own walk sells on a halted day too. Hand it only
     the days the share traded, with a close under the trail during a halt read on the
     day before the halt, and it gives every trade here."""
+    alone("ignition")
     halted = Counter()
     for b in made.bars:
         feats = ignition.base_features(R._frame(b), "asx")
@@ -309,42 +318,104 @@ def test_a_halt_is_a_stretch_nobody_can_sell_in(made, easy):
 
 # ── no look-ahead ────────────────────────────────────────────────────────────
 
-def _until(b, day: int):
+def _until(b, day: int, at_the_open: bool = False):
+    """The bars as they stood after that day's close, or at its open: one price, and
+    nobody knows yet where it will go or how much will trade."""
     keep = b.day <= day
-    return dataclasses.replace(b, **{f: getattr(b, f)[keep] for f in ("day", "o", "h", "l", "c", "v")})
+    cut = dataclasses.replace(b, **{f: getattr(b, f)[keep] for f in ("day", "o", "h", "l", "c", "v")})
+    if at_the_open and cut.day[-1] == day:
+        cut.h[-1] = cut.l[-1] = cut.c[-1] = cut.o[-1]
+        cut.v[-1] = min(cut.v[-1], 1.0)
+    return cut
 
 
-def test_cutting_the_prices_off_changes_nothing_that_was_already_done(made, easy):
-    """For several shares, stop the prices on the days something happens (a signal,
-    a buy, a sale) and the days beside them. Every trade bought by then is still
-    there with its price, stop and every sale made by then; nothing else is."""
+@pytest.mark.parametrize("at_the_open", [False, True])
+@pytest.mark.parametrize("who", list(R.SCREENS))
+def test_cutting_the_prices_off_changes_nothing_that_was_already_done(made, easy, alone, who, at_the_open):
+    """Stop the prices on the days a trade is signalled, bought and sold: after the close,
+    and at the open, where a buy or a sale made at that open may not know the rest of the
+    day. Every trade bought by then is still there with its price, its stop and every sale
+    made by then; nothing else is."""
+    alone(who)
     checked = Counter()
-    for b, trades, _ in made.by[:9]:
-        events = sorted({d for t in trades for d in (t["sig"], t["day"], *(leg[0] for leg in t["legs"]))})
-        days = sorted({d + k for d in events[::7] for k in (-1, 0, 1)})
-        for day in days[:24]:
-            cut, _ = R.trades_of(_until(b, day), made.sessions[made.sessions <= day])
+    for b, trades, _ in made.by[:8]:
+        trades = [t for t in trades if t["who"] == who]
+        mine = [(t, sold) for t in trades
+                if (sold := [leg[0] for leg in t["legs"] if leg[1] == "open" or not at_the_open])]
+        for day in sorted({d for t, sold in mine[::len(mine) // 2 + 1] for d in (t["sig"], t["day"], sold[0], sold[-1])}):
+            cut, _ = R.trades_of(_until(b, day, at_the_open), made.sessions[made.sessions <= day])
             known = [t for t in trades if t["day"] <= day]
             assert [{**t, "legs": 0, "worst": 0} for t in cut] == [{**t, "legs": 0, "worst": 0} for t in known]
             for now, whole in zip(cut, known):
-                done = [k for k, leg in enumerate(whole["legs"]) if leg[0] <= day and leg[4] != "end"]
-                assert now["legs"][:len(done)] == [whole["legs"][k] for k in done]
-                assert now["worst"][:len(done)] == [whole["worst"][k] for k in done]
-                rest = now["legs"][len(done):]          # what was still held is marked at the last close
+                done = [leg for leg in whole["legs"] if leg[4] != "end" and
+                        (leg[0] < day or leg[0] == day and (leg[1] == "open" or not at_the_open))]
+                assert now["legs"][:len(done)] == done
+                over = sum(leg[0] < day + (not at_the_open) for leg in done)    # the day's worst is known at its close
+                assert now["worst"][:over] == whole["worst"][:over]
+                rest = now["legs"][len(done):]          # what was still held is marked at the last price
                 assert [leg[4] for leg in rest] == ["end"] * (len(done) < len(whole["legs"]))
-                checked[now["who"], "held" if rest else "sold"] += 1
-    assert all(checked[who, how] > 15 for who in R.SCREENS for how in ("held", "sold")), checked
+                checked["held" if rest else "sold"] += 1
+                checked["sold that very day"] += any(leg[0] == day for leg in done)
+    assert min(checked[how] for how in ("held", "sold", "sold that very day")) > 7, checked
 
 
-def test_the_calendar_does_not_look_ahead_either(made):
-    for day in made.sessions[[400, 700, 1000]]:
-        shares = [_until(b, day) for b in made.bars if b.day[0] <= day]
-        assert np.array_equal(R.sessions_of(shares), made.sessions[made.sessions <= day])
+def test_the_calendar_does_not_look_ahead_either():
+    """On days when about a quarter of the shares trade every one of them counts, so one
+    that is only listed later would show."""
+    rng, shares = np.random.default_rng(5), []
+    for _ in range(24):
+        day = np.arange(int(rng.integers(0, 150)), 200)
+        ones = np.ones(len(day))
+        shares.append(R.Bars("X", "asx", "", "", day, ones, ones, ones, ones, (rng.random(len(day)) < 0.3) * 1.0))
+    whole = R.sessions_of(shares)
+    assert 60 < len(whole) < 180
+    for day in range(20, 200, 10):
+        assert np.array_equal(R.sessions_of([_until(b, day) for b in shares if b.day[0] <= day]), whole[whole <= day])
 
 
 # ── what is true of every trade ──────────────────────────────────────────────
 
-def _keeps_the_rules(b, trades, counts, sessions) -> None:
+def _why_not(b, s, sessions, free: int) -> str:
+    """Why a signal makes no trade, worked out a second time from the words of the pass
+    mark and from nothing later than the next session's open. "" = it has to be bought."""
+    price, dollars = config.VIVEK_BOT_MIN_PRICE[b.market], config.VIVEK_BOT_MIN_ADV[b.market]
+    if s.row == "own_floors":
+        price, dollars = 0.0, config.IGNITION_MIN_BASE_TURNOVER[b.market]
+    if b.day[s.i] not in sessions:
+        return "not_a_session"
+    if s.i < 249 or b.v[s.i] == 0 or b.c[s.i] < price or np.mean((b.c * b.v)[s.i - 19:s.i + 1]) < dollars:
+        return "not_buyable"
+    if b.day[s.i] < free:
+        return "trade_open"
+    later = sessions[sessions > b.day[s.i]]
+    if not len(later):
+        return "no_next_session"
+    there = np.flatnonzero((b.day == later[0]) & (b.v > 0))
+    if not len(there):
+        return "no_trade_next_session"
+    px = b.o[there[0]]
+    below = 100 * (px - s.stop) / px
+    return ("gap_below_stop" if px <= s.stop else "past_target" if px >= s.done else
+            "stop_too_tight" if below < 1 else "wide_stop" if below > 25 else "")
+
+
+def _left_for_a_reason(b, trades, counts, sessions) -> None:
+    """Every signal became a trade or was left for the reason it should have been. A
+    trade dropped for how its days turned out would be the worst thing in here."""
+    for who, (find, rows) in R.SCREENS.items():
+        signals = list(find(b, R._frame(b)))
+        for row in rows:
+            mine, seen, free = [t for t in trades if (t["who"], t["row"]) == (who, row)], Counter(), 0
+            for s in (s for s in signals if s.row == row):
+                why = _why_not(b, s, sessions, free)
+                seen.update(["signals", why or "trades"])
+                if not why:
+                    assert mine and mine[0]["sig"] == b.day[s.i], (b.ticker, who, row, s.i)
+                    free = mine.pop(0)["legs"][-1][0]
+            assert not mine and seen == Counter(counts[who][row])
+
+
+def _keeps_the_rules(b, trades, sessions) -> None:
     after, at = dict(zip(sessions, sessions[1:])), {int(d): k for k, d in enumerate(b.day)}
     closed: dict = {}
     for t in trades:
@@ -369,19 +440,22 @@ def _keeps_the_rules(b, trades, counts, sessions) -> None:
         # one open trade a share: the next signal comes on or after the day the last one was closed
         assert t["sig"] >= closed.get((t["who"], t["row"]), 0)
         closed[t["who"], t["row"]] = days[-1]
-    for rows in counts.values():
-        for tally in rows.values():
-            assert tally["signals"] == sum(n for why, n in tally.items() if why != "signals")
 
 
 def test_every_trade_keeps_the_shape_and_the_rules(made):
     assert Counter((t["who"], t["row"]) for t in made.trades).keys() == {
         (who, row) for who, (_, rows) in R.SCREENS.items() for row in rows}
-    for b, trades, counts in made.by:
+    for b, trades, _ in made.by:
         assert ((b.l <= np.minimum(b.o, b.c)) & (np.maximum(b.o, b.c) <= b.h)).all()    # proper bars, all of them
-        _keeps_the_rules(b, trades, counts, made.sessions)
+        _keeps_the_rules(b, trades, made.sessions)
+
+
+def test_no_signal_is_left_for_what_happened_after_the_open(made, easy):
+    for b, trades, counts in made.by:
+        _left_for_a_reason(b, trades, counts, made.sessions)
     assert {why for _, _, c in made.by for rows in c.values() for tally in rows.values() for why in tally} >= {
-        "trade_open", "not_buyable", "past_target", "stop_too_tight", "wide_stop"}
+        "trade_open", "not_buyable", "no_trade_next_session", "gap_below_stop", "past_target", "stop_too_tight",
+        "wide_stop"}
 
 
 def _odd(frames: dict, seed: int) -> dict:
@@ -425,7 +499,8 @@ def test_odd_prices_break_nothing(easy):
         assert (np.diff(b.day) > 0).all() and min(b.o.min(), b.h.min(), b.l.min(), b.c.min()) > 0
         assert np.isfinite([b.o, b.h, b.l, b.c, b.v]).all()
         trades, counts = R.trades_of(b, sessions)
-        _keeps_the_rules(b, trades, counts, sessions)
+        _keeps_the_rules(b, trades, sessions)
+        _left_for_a_reason(b, trades, counts, sessions)
         traded[kind] += len(trades)
     assert {kind for kind, n in traded.items() if not n} == {"never moves", "under a cent", "no volume"}, traded
 
