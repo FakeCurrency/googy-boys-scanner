@@ -9,27 +9,23 @@ Nothing here happens until you do. The full reasoning is in `docs/DECISIONS_2026
 
 ## If you only do three things
 
-- **Number 23, just below: what next.**
+- **Read the index-fund page,** `docs/INDEX_FUND_2026-12-23.md` (number 23, answered).
 - **Step 1 below: the phone alert.** Ten minutes, and you hear about trouble in minutes instead
   of from an email hours later.
 - **Yes to 18 and 19: the dates we check the bot, and the bar for real money.** They stop a rule
   that only looks good from ever reaching your account. For 19 I need your account size, the size
   of a trade, the loss that pauses it, and an end date.
 
-## Number 23: what next?
+## Number 23: what next? Answered: both
 
-No choice costs you money.
+You said "do both" (23 Dec).
 
-- **(a) I look for a rule built on company news** and give it this same exam. US shares only:
-  bosses buying their own company's shares, and profits up or down on a year ago (the US
-  government gives both away free). I found no free file of ASX directors' trades. I would check
-  the data first and stop there if it is poor. Older studies found a small gain for the bosses
-  themselves, before costs. Most ideas like this fail, so expect a no.
-- **(b) I stop looking** and write you one page on buying an index fund regularly: which one, how
-  often, the fees, the worst falls so far. It commits you to nothing.
-- **(c) Both.** My pick, the page first.
-
-Answer "23 (a)", "23 (b)" or "23 (c)".
+- **(b) The page is written:** `docs/INDEX_FUND_2026-12-23.md`. Which fund, how often, the fees
+  and the worst falls so far. It commits you to nothing.
+- **(a) A rule built on company news is next.** US shares only: bosses buying their own
+  company's shares, and profits up or down on a year ago. I check the data first and stop there
+  if it is poor. The pass mark is written and pushed before any price is run. Most ideas like
+  this fail, so expect a no.
 
 ## What the four-way test said (number 21 is done)
 
