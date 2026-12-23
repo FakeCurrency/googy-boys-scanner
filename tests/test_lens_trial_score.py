@@ -1353,7 +1353,6 @@ def test_one_open_trade_a_share_and_only_what_could_be_bought(monkeypatch):
 #: Constants the pass mark gives no number for: what they were before any price was run, and why.
 NOT_IN_IT = {
     "SEED": (20261223, "any number would do, as long as it is always the same one"),
-    "JUMPY_MIN": (200, "how many of the 250 sessions a share must have a bar on"),
     "CATCH_ERRORS": (0.84, "printed only: where 8 in 10 of a bell curve lies"),
 }
 
@@ -1401,6 +1400,9 @@ def test_every_number_in_config_is_the_one_the_pass_mark_states():
             f"close before. One such day keeps a share out of the test for {c.LENS_TRIAL_WRONG_SESSIONS} sessions: off the "
             "plain rule's list, out of the similar shares, and a trade that a screen signals in it is left out and counted, "
             "because nobody can say how much that share really moves. Condition 6 leaves out every trade that held one.",
+        ("JUMPY_MIN",):
+            f"How much a share moves in a day takes at least {c.LENS_TRIAL_JUMPY_MIN} daily moves in its last "
+            f"{c.LENS_TRIAL_JUMPY_SESSIONS} sessions.",
         ("(who waits)",):
             "Only the trade itself waits. A similar share with a wrong price on the day of a sale is sold that day",
         ("(the scale, and one bar)",):

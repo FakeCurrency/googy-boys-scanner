@@ -2394,6 +2394,9 @@ Change 8 is the one that can help a contestant: it takes a meaningless bar out o
      of its first target zone, the same edge that makes the target done.
    - Condition 4 leaves out a share with fewer than 252 sessions of prices before the signal,
      as a similar share and as the one bought: it has no past year yet.
+   - How much a share moves in a day takes at least 200 daily moves in its last 250 sessions.
+     With fewer nobody can say, so it is no similar share, and a trade in it is left out and
+     counted.
    - The 24 months are counted once, on all the trades.
 12. *Condition 5 keeps the money the same too.* Found by sending the four through made-up
     markets in which everything rises, as a list of survivors does. A trade that has gone up
