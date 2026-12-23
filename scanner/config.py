@@ -1119,6 +1119,9 @@ LENS_TRIAL_BLIND_RUNS = 40              # contestants that pick names blindly, m
 LENS_TRIAL_BLIND_MAX_PASSES = 5         # more of them passing than this = the marking is wrong
 LENS_TRIAL_PIECES = 16
 LENS_TRIAL_PIECE_MIN_PRICED = 0.90      # a piece priced under this share of its names opens the report
+LENS_TRIAL_PIECE_CHOICES = (8, 16)      # what the button may ask for instead of LENS_TRIAL_PIECES
+LENS_TRIAL_PIECE_MAX_FAILED = 0.02      # the screens' own code breaking on more of a piece's shares than
+                                        # this is a fault in the code, not in a share: the piece fails
 #  • STALE PROBE (owner ask, 2026-07-29: "no rotation rule. maybe a PROBE that
 #    position has been open for 2 weeks with minimal movement for me then to
 #    manually make a decision"). REPORT-ONLY — it closes nothing, changes

@@ -1,0 +1,241 @@
+# The four-way test -- PhaseMap, Momentum, Ignition and one plain rule, each
+# against a similar share bought the same day and an index fund held the same
+# days, over every ASX and NASDAQ name and ten years (23 Dec 2026, his yes to
+# "test the other screens"). The pass mark was written, pushed and dated before
+# a price was run: docs/DECISIONS_2026-10-14.md, "the other three screens take
+# the same exam". One run, no second try with a kinder setting.
+#
+# It changes nothing: no trade rule, grade, gate, screen, page or book row reads
+# any of it.
+#
+#   plan    loads both markets' lists ONCE (funds and listed products are out)
+#           and hands every piece the same file, so no name is lost between two
+#           pieces or counted twice.
+#   pieces  one job a piece: downloads its names' bars, finds the three screens'
+#           trades in them and saves both (scanner/lens_trial.py). Piece 1 also
+#           fetches the two index funds, STW and QQQ.
+#   pool    checks that every piece is there and belongs to this run, puts them
+#           back together, and marks 40 BLIND runs first (names drawn at random
+#           on the same days). If too many of those pass, the marking is wrong
+#           and every answer reads NO ANSWER. Then the twelve answers.
+#
+# A LOST PIECE: the pool only runs when every piece succeeded, so press
+# "Re-run failed jobs": the pieces that worked are kept, the lost one runs
+# again, then the pool. It never reports with a piece missing. The files the
+# jobs hand each other are kept 7 days, so do it within the week. A piece that
+# got prices for too few of its names is let through, but the report opens with
+# it: re-run that one job (the arrow beside it on the run's page) and the pool
+# follows. A piece re-run on a later day carries later bars than the rest, and
+# the report says that too.
+#
+# RUNTIME, the sum. The list is about 2,950 names (1,702 ASX and 1,244 NASDAQ on
+#   23 Dec 2026). Finding the trades, measured on made-up prices of that size and
+#   ten years: 2,950 x 0.13 s / 16 pieces / 4 cores = 6 s a piece. So a piece is
+#   its downloads, 1 to 3 min for twice the names by full_replay.yml's count,
+#   plus a minute to set up: 4 min. Two waves of 8, so 8 min. The pool, measured
+#   at that size (76,000 trades): 1 min on one core and under 2 GB of memory.
+# About a quarter of an hour in all. The timeouts leave room for a day on which
+# Yahoo keeps the downloads waiting.
+#
+# READ-ONLY, like full_replay.yml: contents: read, commits nothing (so no
+# assert_staged and no WATCHDOG_RUNS entry), its own concurrency group (the
+# `scan` group serialises book writers and this writes no book), everything
+# under $RUNNER_TEMP, and each job fails if public/data moved. The report goes
+# to the step summary AND the log (a cloud session reads logs, never artifacts);
+# it ends in the monthly figures, so the marking can be redone from the log
+# alone. The report file is a 90-day artifact. max-parallel 8 of the 20 free
+# runners, so the scans always find one.
+#
+# Triggers: the button (Actions > Four-way test > Run workflow), or a push
+# touching .github/lens-trial-kick on any branch. The button asks for one thing,
+# how many pieces to cut the work into, and that cannot change an answer.
+
+name: Four-way test
+
+on:
+  push:
+    paths:
+      - ".github/lens-trial-kick"
+  workflow_dispatch:
+    inputs:
+      pieces:
+        description: "How many pieces (auto is 16; it changes only how the work is shared out)"
+        type: choice
+        options: ["auto", "8", "16"]
+        default: "auto"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lens-trial-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      pieces: ${{ steps.list.outputs.pieces }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Write the one list every piece reads
+        id: list
+        env:
+          IN_PIECES: ${{ github.event.inputs.pieces }}
+        run: |
+          set -o pipefail
+          CUT="${IN_PIECES:-auto}"
+          OUT="$RUNNER_TEMP/lens-trial"
+          mkdir -p "$OUT"
+          echo "pieces=$CUT"
+          python -m scanner.lens_trial plan --out "$OUT/universe.json" --pieces "$CUT" \
+            --github-output "$GITHUB_OUTPUT" 2>&1 | tee "$OUT/plan.log"
+
+      - name: Upload the list
+        uses: actions/upload-artifact@v6
+        with:
+          name: lens-trial-list-${{ github.run_id }}
+          path: ${{ runner.temp }}/lens-trial/universe.json
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the four-way test wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"
+
+  pieces:
+    needs: plan
+    name: piece ${{ matrix.piece }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      # One lost piece must not throw the others' work away.
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        piece: ${{ fromJSON(needs.plan.outputs.pieces) }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: lens-trial-list-${{ github.run_id }}
+          path: ${{ runner.temp }}/lens-trial
+
+      - name: Download the bars and find the trades
+        env:
+          PIECE: ${{ matrix.piece }}
+        run: |
+          set -o pipefail
+          OUT="$RUNNER_TEMP/lens-trial"
+          python -m scanner.lens_trial piece --universe "$OUT/universe.json" --piece "$PIECE" \
+            --workers 0 --out "$OUT/piece" 2>&1 | tee "$OUT/piece.log"
+
+      # overwrite: a re-run of this piece replaces what its first try left.
+      - name: Upload the piece
+        uses: actions/upload-artifact@v6
+        with:
+          name: lens-trial-piece-${{ github.run_id }}-${{ matrix.piece }}
+          path: ${{ runner.temp }}/lens-trial/piece/
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the four-way test wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"
+
+  # needs both, and no `if:` on purpose: a job whose needs did not ALL succeed
+  # is skipped, so there is never a report on part of the list.
+  pool:
+    needs: [plan, pieces]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: lens-trial-list-${{ github.run_id }}
+          path: ${{ runner.temp }}/lens-trial
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: lens-trial-piece-${{ github.run_id }}-*
+          path: ${{ runner.temp }}/lens-trial/pieces
+          merge-multiple: true
+
+      # One process: on the whole list a blind run takes under a second, and every
+      # extra process would be handed its own copy of all the shares (3 GB each
+      # while it starts, on a runner that has 16).
+      - name: Mark the blind runs, then the four contestants
+        run: |
+          set -o pipefail
+          IN="$RUNNER_TEMP/lens-trial"
+          OUT="$IN/report"
+          mkdir -p "$OUT"
+          python -m scanner.lens_trial pool --universe "$IN/universe.json" --pieces "$IN/pieces" \
+            --out "$OUT/lens_trial.json" --summary-md "$GITHUB_STEP_SUMMARY" --workers 1 \
+            2>&1 | tee "$OUT/lens_trial.log"
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: lens-trial-report-${{ github.run_id }}
+          path: ${{ runner.temp }}/lens-trial/report/
+          retention-days: 90
+          if-no-files-found: warn
+          overwrite: true
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the four-way test wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"

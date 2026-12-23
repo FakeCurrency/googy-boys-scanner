@@ -198,7 +198,7 @@ them.
 
 ---
 
-## Workflows (29)
+## Workflows (30)
 
 | Workflow | Trigger | Does |
 |---|---|---|
@@ -220,6 +220,7 @@ them.
 | `vivek_backtest.yml` | 1st `0 8` | `vivek_backtest_longonly.json`, under the same 75% floor |
 | `decision_replay.yml` | push `.github/replay-kick`; manual | READ-ONLY parity replay + V1–V17 + live-vs-replay → summary, the LOG + 90-day artifact; red if `public/data` moved. Its second job `commit-summary` (the only one with `contents: write`, own concurrency group, no WATCHDOG entry: it only follows a replay) commits `data/research/decision_replay/summary.json` + `inputs.json` (NEXT100 #14) |
 | `full_replay.yml` | manual; push `.github/full-replay-kick` | READ-ONLY: the decision replay over EVERY name (about 3,150), in pieces. `plan` writes one list, `pieces` (matrix, at most 8 at once) find the signals, `pool` runs one book over all of them at the live caps plus the two-halves check → summary, the LOG + 90-day artifact. Commits nothing, no WATCHDOG entry. A lost piece: "Re-run failed jobs" within 7 days. First run 23 Dec 2026 on his yes (ten years, 16 pieces, about 40 minutes; what it said is under GAME PLAN); another run is his call |
+| `lens_trial.yml` | manual; push `.github/lens-trial-kick` | READ-ONLY: the four-way test. PhaseMap, Momentum, Ignition and a plain strongest-shares rule, each against a similar share bought the same day and an index fund held the same days, over every ASX and NASDAQ name and ten years, in pieces like the full replay (`plan` → `pieces` → `pool`, `scanner/lens_trial.py`). The pass mark was written before a price was run (the decision doc, "the other three screens take the same exam"). `pool` marks 40 blind runs first; if more than 5 pass, every answer reads NO ANSWER → summary, the LOG (it ends in the monthly figures, so the marking can be redone from it) + 90-day artifact. Commits nothing, no WATCHDOG entry. A lost piece: "Re-run failed jobs" within 7 days. One run, no second try with a kinder setting |
 | `dispatch_scan.yml` | push `.github/scan-kick` | a real `scan.yml` dispatch — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org + Cloudflare actions |
 | `clock_check.yml` | `33 1` daily; manual | are the cron-job.org jobs still on? ONE read of the job list (`scripts/cronjob_check.py` over `config.CLOCK_JOBS`): red, one run a day until fixed, for a job that is missing, off, has no next run, calls something else or has gone quiet. A failed last call is a WARNING line; no key, no answer or a 429 is `COULD NOT CHECK` and green. Read-only: own group, no WATCHDOG entry |

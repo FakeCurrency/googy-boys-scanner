@@ -85,7 +85,7 @@ with a 25-minute heal window per market. `scan.yml`'s gate
 its closing scan). Each completed morning_plays run also wakes `momentum.yml` and
 `phasemap_due.yml`.
 
-### Workflows (all 29)
+### Workflows (all 30)
 
 | Workflow | Trigger | What it does |
 |---|---|---|
@@ -109,6 +109,7 @@ its closing scan). Each completed morning_plays run also wakes `momentum.yml` an
 | `vivek_backtest.yml` | 1st of the month `0 8` UTC | long-only evidence `vivek_backtest_longonly.json` |
 | `decision_replay.yml` | push touching `.github/replay-kick`; manual | READ-ONLY replay of the live rules + decision variants; artifact + step summary |
 | `full_replay.yml` | manual; push touching `.github/full-replay-kick` | READ-ONLY replay of the live rules over every name, in pieces; about 40 minutes over ten years (23 Dec 2026); tables in the step summary and the log, report artifact 90 days. If a piece fails, press "Re-run failed jobs" within 7 days. If the report opens with LOW PRICES, re-run that one piece's job (the arrow beside it) and the pool follows |
+| `lens_trial.yml` | manual; push touching `.github/lens-trial-kick` | READ-ONLY four-way test: PhaseMap, Momentum, Ignition and a plain strongest-shares rule against a similar share and an index fund, over every ASX and NASDAQ name, in pieces; about a quarter of an hour by the sum in its header (not yet timed on GitHub); the report in the step summary and the log, report artifact 90 days. If a piece fails, press "Re-run failed jobs" within 7 days. If the report opens with LOW PRICES, re-run that one piece's job (the arrow beside it) and the pool follows. If it opens with NO ANSWER, the test itself is wrong somewhere and no verdict in it counts |
 | `dispatch_scan.yml` | push touching `.github/scan-kick` | dispatches `scan.yml` (market=all) — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org / Cloudflare actions for a Claude session (a failed action is a green run; read the `OPS RESULT` line) |
 | `clock_check.yml` | `33 1` UTC daily; manual | reads cron-job.org's job list once; red when one of the eight jobs above is missing, switched off, has no next run, calls something else or has gone quiet. No key or no usable answer = a green run whose last line says `COULD NOT CHECK` |
