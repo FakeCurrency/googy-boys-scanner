@@ -646,7 +646,9 @@ def _counted(by: dict) -> str:
 
 
 def _failed_checks(c: dict) -> str:
-    return ", ".join(_CHECK[k] for k, ok in c["checks"].items() if not ok) or "none"
+    """The checks it failed, by number. The 6th asks the other five again, so it is named only where they all held."""
+    failed = [_CHECK[k] for k, ok in c["checks"].items() if not ok]
+    return ", ".join(failed if failed == ["6"] else [k for k in failed if k != "6"]) or "none"
 
 
 def blind_line(blind: dict) -> str:
@@ -750,8 +752,8 @@ def _the_answer(rep: dict) -> list[str]:
             "similar shares that had also risen or fallen about as much over the past year; (5) *check 5* at or above "
             "the bar too: the errors of the lead when the money in the similar shares is scaled so that they move as "
             "much in a day as the share bought; (6) checks 1 to 5 all hold again, by the same bar, without the trades "
-            "that held a wrong price. Those figures are under *Wrong prices*. So a contestant that fails one of the "
-            "first five mostly shows a 6 as well, even when it held no wrong price.", "",
+            "that held a wrong price (those figures are under *Wrong prices*). A 6 under *failed* means that this alone "
+            "stopped a pass.", "",
             f"**TOO FEW** means that it held something in fewer than {config.LENS_TRIAL_MIN_MONTHS} months (*months held*). "
             "That is too few to judge: it cannot pass, whatever its figures say, and it has no say in the bar.", "",
             *_table(["who", "where", "trades", "months held", "lead %", "error %", "errors", "the bar", "early $k",

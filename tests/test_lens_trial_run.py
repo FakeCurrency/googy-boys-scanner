@@ -816,10 +816,18 @@ def _redo_the_marking(md: str, rep: dict) -> set[str]:
                   min(halves["fund early $k"], halves["fund late $k"]) > 0, year(row, cell), errors_5 >= bar,
                   bool(first_five) and all(first_five))
         failed = [str(i) for i, ok in enumerate(passed, 1) if not ok]
-        assert row["failed"] == (", ".join(failed) or "none"), column
+        shown = failed if failed == ["6"] else [k for k in failed if k != "6"]     # it only asks the others again
+        assert row["failed"] == (", ".join(shown) or "none"), column
         assert row["verdict"] == ("TOO FEW" if too_few else "NOT SHOWN" if failed else "PASS"), column
         seen |= set(failed)
     return seen
+
+
+def test_check_6_is_named_only_where_it_alone_stopped_a_pass():
+    said = lambda **checks: lt._failed_checks({"checks": {**dict.fromkeys(lt._CHECK, True), **checks}})
+    assert said() == "none" and said(no_wrong_prices=False) == "6"
+    assert said(beats_luck=False, no_wrong_prices=False) == "1"
+    assert said(both_halves=False, same_jumpiness=False, no_wrong_prices=False) == "2, 5"
 
 
 def test_the_marking_can_be_redone_from_the_printed_months(world, tmp_path, monkeypatch):
