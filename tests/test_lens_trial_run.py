@@ -979,6 +979,7 @@ def test_the_real_rules_and_the_real_marking_fit_together(monkeypatch, tmp_path,
     monkeypatch.setattr(vb, "fetch_market_frames", lambda mk, uni, period: ({u["yf"]: frames[u["yf"]] for u in uni}, {}))
     monkeypatch.setattr(vp, "market_names", lambda mk, limit: (_names(asx, ".AX") if mk == "asx" else _names(nas), {}))
     monkeypatch.setattr(universe, "_CACHE_MIN", {})
+    monkeypatch.setattr(lt.rp, "code_commit", lambda: "abc1234")
     monkeypatch.setattr(lt, "utc_now_iso", lambda: "2026-12-23T02:00:00Z")
     monkeypatch.setattr(config, "LENS_TRIAL_ALIKE_MIN", 2)          # a market this small has few of a kind
     monkeypatch.setattr(config, "LENS_TRIAL_LUCK_DRAWS", 300)
@@ -998,6 +999,17 @@ def test_the_real_rules_and_the_real_marking_fit_together(monkeypatch, tmp_path,
     months = np.array([[float(line[k]) for line in lead] for k in list(lead[0])[1:]])
     assert f"luck_bar in scanner/lens_trial_score.py, seed {config.LENS_TRIAL_SEED}" in md
     again = luck_bar(months, np.random.default_rng(config.LENS_TRIAL_SEED))
-    assert abs(again["luck"] - reports[1]["answer"]["luck"]) < 1e-3, "the bar comes back from the page as well"
+    assert abs(again["luck"] / reports[1]["answer"]["luck"] - 1) < 1e-3, "the bar comes back from the page as well"
     assert sum(_figure(r["trades"]) for r in _signals_add_up(md) if r["trades"] != "-") > 200
+    # the report file's one line a trade gives the page's answer: a recount needs nothing else
+    columns = reports[1]["trades"]
+    trades = [dict(zip(columns, line)) for line in zip(*columns.values(), strict=True)]
+    for r in _read_table(md, "## The answer"):
+        mine = [t for t in trades if (lt._WHO[t["who"]], t["row"]) == (r["who"], "judged")
+                and r["where"] in ("both", lt._WHERE[t["mk"]])]
+        assert len(mine) == _figure(r["trades"]), r
+        for title, made in (("lead %", [t["own"] - t["alike"] for t in mine]),
+                            ("check 4 %", [t["year_lead"] for t in mine if t["year_lead"] is not None])):
+            if made and r[title] != "not asked":
+                assert abs(_figure(r[title]) - 100 * np.mean(made)) < 0.0051, (r["who"], r["where"], title)
     assert "Blind runs: " in capsys.readouterr().out
