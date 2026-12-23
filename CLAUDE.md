@@ -810,9 +810,11 @@ day, and made-up prices with nothing in them printed +1.9% at 20 sessions that w
 counts for the T1 hits, the stalls and the counts. The random line beside the gains
 (`random_baseline`, `matched`) is the signals' own orders put down again on random LATER
 days. A stats file says how it counted (`fill_rule: "touch"`); one without the field is an
-old one, and the Insights page says it reads too high. The T1 hit rate still counts signals
-nobody could buy (stored ASX prices: 35.7% of all, 29.8% of those that could be bought):
-changing that is his call. No signal, zone, grade or ruleset moved.
+old one, and the Insights page says it reads too high. **The T1 hit rate is not an edge:**
+prices with nothing in them hit T1 42% to 44% of the time (published: NASDAQ 41%, ASX 30%),
+and it still counts signals nobody could buy (stored ASX prices: 35.7% of all, 29.8% of those
+that could be bought). Changing or relabelling it is his call (number 22). No signal, zone,
+grade or ruleset moved.
 
 **IGNITION** (REPORT-ONLY). COIL: SMA 9/26/43/200 within 12%, ATR% bottom 25%
 and 20d volume bottom 35% of a 2-year window, ≥50% under the 3-year high; a
