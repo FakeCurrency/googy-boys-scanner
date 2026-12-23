@@ -20,7 +20,7 @@ import tempfile
 
 from phasemap.backtest.harness import (buy_hold_baseline, random_baseline,
                                        run_ticker)
-from phasemap.backtest.report import (r_summary, write_public_stats,
+from phasemap.backtest.report import (fills, r_summary, write_public_stats,
                                       write_report, write_stats)
 from phasemap.config import PRODUCT_NAME, PUBLISH_MIN_COVERAGE, RULESET_VERSION
 from phasemap.data.provider import YFinanceProvider
@@ -67,8 +67,7 @@ def main(argv=None) -> int:
                                   volume_is_usd=(args.market == "crypto")))
     signals.sort(key=lambda s: (s["signal_date"], s["ticker"], s["direction"]))
 
-    rnd = random_baseline(frames, len(signals),
-                          n_short=sum(1 for s in signals if s["direction"] == "bearish"))
+    rnd = random_baseline(frames, signals)
     bh = buy_hold_baseline(frames)
     # A quick pass is a test: it never replaces the published evidence.
     scratch = tempfile.mkdtemp(prefix="phasemap-backtest-") if args.limit else None
@@ -79,7 +78,9 @@ def main(argv=None) -> int:
                           priced=fetched, period=args.period, out_dir=out("reports"))
     public = write_public_stats(args.market, signals, rnd, bh, universe_size=len(symbols),
                                 priced=fetched, period=args.period, out_dir=out("public"))
-    print(f"signals: {len(signals)}  report: {report}  public: {public}")
+    f = fills(signals)
+    print(f"signals: {len(signals)} ({f['filled']} filled, {f['never_filled']} never came back, "
+          f"{f['waiting']} waiting)  report: {report}  public: {public}")
     if args.write_stats:
         print("stats:", write_stats(args.market, signals, out_dir=out("stats")))
 

@@ -11,6 +11,7 @@ from phasemap.backtest.harness import (_finalize, buy_hold_baseline,
                                        random_baseline, run_ticker)
 from phasemap.backtest.report import cohorts, stall_summary, summarise
 from phasemap.tests import synth
+from tests.made_up_market import market
 
 
 def bullish(signals):
@@ -27,8 +28,9 @@ def test_fixture1_signal_hits_t1():
     assert s["t1_hit"] is True
     assert s["time_to_t1"] is not None and s["time_to_t1"] <= 10
     assert s["stalled_bar"] is None and s["dead_bar"] is None
-    # bullish run: the 5-bar forward return from the entry mid is positive
-    assert s["fwd_5"] is not None and s["fwd_5"] > 0
+    # a clean winner nobody has got into: price ran from the signal's close and
+    # has not been back to the entry level, so there is no gain to print
+    assert (s["fill"], s["fill_price"], s["fwd_5"]) == ("waiting", None, None)
 
 
 def test_fixture5_stall_recorded():
@@ -54,7 +56,7 @@ def test_a_stall_only_cuts_a_winner_that_came_after_it(t1, dead, want):
     flat = np.ones(60)
     sig = {"signal_index": 5, "direction": "bullish", "entry_mid": 1.0,
            "t1_consumed_bar": t1, "stalled_bar": 20, "dead_bar": dead}
-    _finalize(sig, SimpleNamespace(high=flat, low=flat, close=flat))
+    _finalize(sig, SimpleNamespace(open=flat, high=flat, low=flat, close=flat))
     assert sig["stall_class"] == want
 
 
@@ -81,10 +83,11 @@ def test_summaries_and_cohorts():
 
 
 def test_baselines_deterministic():
-    frames = {"AAA": synth.fixture1(), "BBB": synth.fixture_complete()}
-    a = random_baseline(frames, 10)
-    b = random_baseline(frames, 10)
-    assert a == b                      # seeded — byte-identical reruns
+    frames = {t: f.reset_index(names="Date") for t, f in market(2, 500, seed=1, young=0)[0].items()}
+    signals = [s for t, df in frames.items() for s in run_ticker(t, df, "asx")]
+    a = random_baseline(frames, signals)
+    b = random_baseline(frames, signals)
+    assert a == b and a["n"] and a["matched"]["filled"]     # seeded: byte-identical reruns
     bh = buy_hold_baseline(frames)
     assert bh["n"] == 2
 

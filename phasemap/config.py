@@ -31,6 +31,8 @@ RULESET_VERSION = "1.4.0"          # 1.4.0 (owner, 2026-12-22, "Do it all"): fou
 #                                    gappers fill at the signal close (review H4).
 #                                    Detection maths unchanged; stats artefacts
 #                                    regenerate at this version before {stats} speaks.
+#                                    (2026-12-23, no bump, measurement only: a gapper
+#                                    is no purchase at all, harness._entry.)
 #                                    1.3.0: 24/7 markets scan CLOSED bars only — the
 #                                    still-forming UTC daily candle is dropped before
 #                                    detection (review H3; owner-approved 2026-07-20)
@@ -181,6 +183,11 @@ CHART_SIG_FIGS = 8
 # still under CARRY_MIN_COVERAGE waits longer and asks again. A healthy night,
 # or a sweep that finds nothing (coins Yahoo does not carry), stops at the first.
 FETCH_RECOVERY_COOLDOWNS_S = (20.0, 180.0, 420.0)
+# The weekly replay holds the signals against their own orders put down again on
+# this many random days each (backtest/harness.py random_baseline), drawn from the
+# year of sessions after the signal: the days before it are hindsight.
+RANDOM_DAYS_PER_SIGNAL = 20
+RANDOM_DAYS_WITHIN = 250
 # Per-ticker faults (a renderer KeyError, a malformed frame) are logged and
 # skipped; more than this share of the fetched universe failing means the
 # code, not the data, is broken — the market fails instead of publishing.
