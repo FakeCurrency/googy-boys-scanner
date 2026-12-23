@@ -1000,7 +1000,12 @@ def test_the_real_rules_and_the_real_marking_fit_together(monkeypatch, tmp_path,
     assert f"luck_bar in scanner/lens_trial_score.py, seed {config.LENS_TRIAL_SEED}" in md
     again = luck_bar(months, np.random.default_rng(config.LENS_TRIAL_SEED))
     assert abs(again["luck"] / reports[1]["answer"]["luck"] - 1) < 1e-3, "the bar comes back from the page as well"
-    assert sum(_figure(r["trades"]) for r in _signals_add_up(md) if r["trades"] != "-") > 200
+    signals = _signals_add_up(md)
+    assert sum(_figure(r["trades"]) for r in signals if r["trades"] != "-") > 200
+    reasons = {w.rsplit(" ", 1)[0] for r in signals for w in r["why not, and how often"].split("; ") if w != "-"}
+    how = next(line for line in md.splitlines() if line.startswith("How to read it: how many signals")).lower()
+    unexplained = {w for w in reasons if f"*{w}*" not in how and "(bought, then left out)" not in w}
+    assert len(reasons) > 4 and not unexplained, "a reason the page does not explain"
     # the report file's one line a trade gives the page's answer: a recount needs nothing else
     columns = reports[1]["trades"]
     trades = [dict(zip(columns, line)) for line in zip(*columns.values(), strict=True)]

@@ -895,8 +895,9 @@ def _no_trade(rep: dict) -> list[str]:
             f"*Not buyable*: under the price or turnover floor, or fewer than {config.LENS_TRIAL_MIN_SESSIONS} sessions "
             "of prices. *Trade open*: the share was already held. *Wide stop* and *stop too tight*: the stop was not "
             f"{least:g}% to {most:g}% below the price paid. *Gap below stop* and *past target*: the share opened beyond "
-            "them. *No trade next session*: it did not trade then. *Design case*: the chart Ignition's rule was drawn "
-            "from. A trade *bought, then left out* is in no figure of this report.", "",
+            "them. *No trade next session*: it did not trade then; *no next session*: the prices end there; *not a "
+            "session*: a bar on a day the market was shut. *Design case*: the chart Ignition's rule was drawn from. A "
+            "trade *bought, then left out* is in no figure of this report.", "",
             *_table(["who", "where", "signals", "trades", "why not, and how often"], rows)]
 
 
