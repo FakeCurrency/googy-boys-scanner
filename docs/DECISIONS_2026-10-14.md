@@ -2409,26 +2409,30 @@ Change 8 is the one that can help a contestant: it takes a meaningless bar out o
     trade (1.3 to 1.9 errors) and the plain rule one of 1.8% (1.7 errors), and condition 5 as
     it stood let both through. So in condition 5 the money in the similar shares is also kept,
     every morning, as large as what the trade is worth then. With that, between -0.2 and +0.2
-    errors of those false leads are left.
+    errors of those false leads are left. How much it matters: in such markets a contestant
+    with no skill met all six somewhere in 13 to 26 of 100 redrawn histories, against 3 in a
+    flat market. A lead counted on the same money reaches the bar in 3 to 7 of 100.
 
 **How small an edge it can see,** worked out before the run on made-up prices of the real
-run's size (three histories, 300 exams with the names redrawn). The true lead over similar
-shares, a trade, that gets through 8 times in 10, both markets together:
+run's size (four histories, 400 exams with the names redrawn). The true lead over similar
+shares, a trade, that is caught 8 times in 10; half as large, it is caught about 2 times in 10:
 
-| | trades | condition 1 alone | all six |
-|---|---|---|---|
-| PhaseMap | 7,300 | 0.5% ($13) | 0.6% ($15) |
-| Momentum | 15,600 | 0.3% ($8) | 0.7% ($18) |
-| Ignition | 250 | 1.7% ($43) | 1.7% ($43) |
-| The plain rule | 2,000 | 3.0% ($75) | 3.0% ($75) |
+| | condition 1 sees, both markets | all six need, both | ASX alone | NASDAQ alone |
+|---|---|---|---|---|
+| PhaseMap | 0.35% ($9) | 0.6% ($15) | 0.9% ($23) | 0.7% ($18) |
+| Momentum | 0.27% ($7) | 0.6% ($15) | 1.0% ($25) | 0.5% ($13) |
+| Ignition | 1.6% ($40) | 1.7% ($43) | 3.1% ($78) | 2.1% ($53) |
+| The plain rule | 3.1% ($78) | 3.0% ($75) | 3.8% ($95) | 4.4% ($110) |
 
-- All six ask for more where the fees are the hurdle: they are about 0.3% to 0.5% a trade,
-  and the lead has to pay them before it can beat the index fund.
-- One market alone needs about half as much again.
-- Read these as the best case. Real prices are rougher: with fat tails and shares that move
-  together the errors came out 1.1 to 1.7 times as large.
-- With nothing planted, one of the twelve met condition 1 in 10 of the 300 exams and all six
-  in 5 of them.
+- For PhaseMap and Momentum the fees decide. A buy and its sale cost 0.6% on the ASX (0.8% for
+  Momentum, which sells in parts) and 0.2% on NASDAQ, and the lead has to pay that before it
+  can beat the index fund.
+- Ignition trades too rarely and the plain rule swings too much. NOT SHOWN will say little
+  about either.
+- Real prices are rougher: expect all of these to be about 1.3 times as large (1.2 to 1.5),
+  going by how far the repo's stored ASX closes scatter.
+- With nothing planted, one of the twelve met condition 1 in 18 of the 400 exams and all six
+  in 11 of them.
 
 **Tried before the run, and nothing changed by it.** The blind runs sell at the close, so they
 cannot see whether selling at a stop or a target inside the day flatters a contestant. So that
@@ -2438,9 +2442,11 @@ and no contestant. Over 40,694 buys sold by Momentum's own box, its levels fetch
 paid fetched 0.03% to 0.07% less. Prices bounce a little after a stop is touched. It does not
 flatter anyone, so no correction is made.
 
-The missing companies were tried too, in a made-up market from which the third of the shares
-that ended worst had been taken off the list. Nobody got a lead out of that: PhaseMap -2.9
-errors, Momentum +0.1, Ignition 0.0, the plain rule -0.4.
+The missing companies were tried too, in two made-up markets from which the third of the shares
+that ended worst had been taken off the list. Nobody got a false lead out of that. **PhaseMap
+came out too LOW,** by 2.4 and 2.9 errors. Such a list is unkind to a rule that sells after a
+fall: a share that fell and is still listed has mostly come back. So if PhaseMap reads clearly
+below zero in the real run, that is not proof that it does harm.
 
 **So, as it stands, a contestant passes in a place only if all six hold there:** (1) it leads
 its similar shares by the bar or more; (2) in the early years and in the late ones; (3) after
