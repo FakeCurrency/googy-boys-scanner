@@ -2397,6 +2397,7 @@ Change 8 is the one that can help a contestant: it takes a meaningless bar out o
    - How much a share moves in a day takes at least 200 daily moves in its last 250 sessions.
      With fewer nobody can say, so it is no similar share, and a trade in it is left out and
      counted.
+   - A price on a day the market was shut fills nothing, but it stays one of the share's prices.
    - The 24 months are counted once, on all the trades.
 12. *Condition 5 keeps the money the same too.* Found by sending the four through made-up
     markets in which everything rises, as a list of survivors does. A trade that has gone up
