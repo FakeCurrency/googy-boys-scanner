@@ -2284,4 +2284,14 @@ from the five best trades; money in the market and the yearly gain on it.
 - **If nothing passes,** I stop looking for a share-picking rule in these screens, and the
   honest thing to automate is a regular index-fund purchase.
 
-**Changes to the pass mark after it was first written:** none.
+**Changes to the pass mark after it was first written** (it was pushed on 23 Dec at 01:22
+UTC, commit `d723564dc`; no price has been run):
+
+1. *Wrong prices.* A one-day move bigger than four times up or down is taken as a wrong
+   price and counted as four times, on both sides. A share with one in its last 250
+   sessions is neither picked by the plain rule nor used as a similar share. Trades that
+   hold such a day are counted and listed.
+2. *The marking is marked first.* Before any answer is read, 40 blind runs go through the
+   same marking: the same days and holding times as the four contestants, but every name
+   drawn at random from the shares buyable that day. If more than 5 of the 40 pass
+   anywhere, the marking is wrong and no answer counts.
