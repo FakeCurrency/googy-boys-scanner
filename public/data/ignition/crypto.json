@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-23T12:42:22+00:00",
+  "generated_at": "2026-12-23T22:11:46+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-22",
@@ -49,8 +49,8 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 176,
-    "screened": 145,
+    "downloaded": 177,
+    "screened": 146,
     "skipped": {
       "short history": 25,
       "stale frame": 6
@@ -68,13 +68,13 @@
       "raw_last": "2026-12-23",
       "expected_completed": "2026-12-22",
       "lagging": 0,
-      "screened": 170,
+      "screened": 171,
       "completed_dist": {
-        "2026-12-22": 170,
+        "2026-12-22": 171,
         "2026-12-13": 6
       },
       "raw_dist": {
-        "2026-12-23": 170,
+        "2026-12-23": 171,
         "2026-12-13": 6
       },
       "rows_lagging": 0
@@ -82,9 +82,9 @@
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 112,
-        "yahoo": 37,
-        "coinbase": 21
+        "binance_vision": 113,
+        "yahoo": 38,
+        "coinbase": 20
       },
       "dead": {
         "binance": "HTTP 451",
@@ -96,6 +96,7 @@
         "ALFW",
         "APEPE",
         "AXYC",
+        "B",
         "BC",
         "BDX",
         "BGB",
@@ -111,7 +112,6 @@
         "COCO",
         "CRCLX",
         "DGAI",
-        "EDGE",
         "FLASH",
         "GOMINING",
         "GT",
@@ -153,13 +153,9 @@
         "SPCXX",
         "SPYX"
       ],
-      "yahoo_fallback": 37,
+      "yahoo_fallback": 38,
       "identity_rejected": {
         "BR": [
-          "yahoo"
-        ],
-        "EDGE": [
-          "coinbase",
           "yahoo"
         ],
         "M": [
@@ -194,7 +190,6 @@
       "refused": [
         "BR-USD",
         "BTT-USD",
-        "EDGE-USD",
         "HTX-USD",
         "LIT-USD",
         "M-USD",
@@ -205,18 +200,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 170,
+      "fresh": 171,
       "reused": 6,
-      "merged": 176,
+      "merged": 177,
       "universe": 201,
       "stale_dropped": 0,
-      "refused": 3
+      "refused": 2
     },
     "mcap": {
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 132.1
+    "elapsed_s": 124.8
   },
   "results": [],
   "errors": []
