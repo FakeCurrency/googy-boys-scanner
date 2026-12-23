@@ -695,7 +695,7 @@ def test_the_blind_runs_are_marked_and_told_before_any_answer(world, tmp_path, m
     n, most = config.LENS_TRIAL_BLIND_RUNS, config.LENS_TRIAL_BLIND_MAX_PASSES
     code, rep, md, marking = _report(world, tmp_path, monkeypatch, 2, blind_passes=most)
     assert code == 0 and marking.said == [*(f"blind {k}" for k in range(n)), "mark"]
-    said = f"Blind runs: {most} of {n} passed somewhere; up to {most} of {n} is what luck does. The marking can be trusted."
+    said = f"Blind runs: {most} of {n} passed somewhere; up to {most} of {n} is what luck does. The marking passed its own check."
     out = capsys.readouterr().out
     assert out.index(said) < out.index("(the stand-in works out the answers)") < out.index("# The four-way test")
     assert "::warning::" not in out
@@ -873,8 +873,8 @@ def test_the_table_of_signals_adds_up_to_the_answer(ran, monkeypatch, tmp_path):
     assert "- NASDAQ: 3 trades left out, not bought on the session right after their signal" in md
 
 
-ORDER = ["# The four-way test", "## What was run", "## Can the marking be trusted?", "## The answer",
-         "## What could still be hiding", "## The money", "## Each year", "## Beside the answer, never judged",
+ORDER = ["# The four-way test", "## In short", "## What was run", "## Can the marking be trusted?", "## The answer",
+         "## What could still be hiding", "## What no figure here can tell", "## The money", "## Each year", "## Beside the answer, never judged",
          "## Stops sold at the day's low", "## The fund paying fees too", "## Were the days good ones?",
          "## Without the best trades", "## How alike the similar shares were", "## Signals that made no trade",
          "## Wrong prices", "## Shares the code broke on", "## Every month, to redo the marking"]
@@ -906,6 +906,33 @@ def test_the_report_reads_top_to_bottom_and_every_table_says_how_to_read_it(worl
     left = {r["share left %"] for r in _read_table(md, "## Without the best trades")}
     assert left == {"none", "62", "-"}, "a lead that is gone, two thirds of it, and none to begin with"
     assert "nan" not in md.lower().replace("finance", "") and "None |" not in md and "np." not in md
+
+
+def test_the_first_screen_gives_the_answer(world, tmp_path, monkeypatch):
+    """Whoever opens the page reads the verdicts before anything else, the same ones as in the answer below, and what
+    a pass is not."""
+    _, rep, md, _ = _report(world, tmp_path, monkeypatch, 2)
+    top = md[: md.index("## What was run")]
+    assert top.startswith("# The four-way test\n\n## In short\n\n**") and len(top.splitlines()) <= 20
+    assert lt.blind_line(rep["blind"]) in top and "not a go for real money" in top
+    answer = {(r["who"], r["where"]): f"{r['verdict']} ({r['lead %']}%)" for r in _read_table(md, "## The answer")}
+    short = _read_table(md, "## In short")
+    assert {(r["who"], where): r[where] for r in short for where in ("both", "ASX", "NASDAQ")} == answer
+    for won, says in ((("PASS", "NOT SHOWN"), "Passed: PhaseMap (both markets together)."),
+                      (("NOT SHOWN", "NOT SHOWN"), "Nobody passed anywhere."),
+                      (("NOT SHOWN", "PASS"), "Passed: PhaseMap (ASX).")):
+        for c in rep["answer"]["cells"]:
+            c["verdict"] = "TOO FEW"
+        rep["answer"]["cells"][0]["verdict"], rep["answer"]["cells"][1]["verdict"] = won
+        assert "\n".join(lt.report_lines(rep)).count(f"**{says}**") == 2, "at the top and over the table"
+
+
+def test_the_report_promises_no_more_than_the_test_can_tell(world, tmp_path, monkeypatch):
+    _, _, md, _ = _report(world, tmp_path, monkeypatch, 2)
+    for want in ("companies that are still listed today", "one step on a 5 cent share is 2%",
+                 "A$6 or US$1 a fill is assumed", "check 1 would see it 8 times in 10, and the other checks could still",
+                 "They cannot pass, however good a figure looks", "That does not prove that it is worth nothing"):
+        assert want in md, want
 
 
 def test_every_column_prints_the_figure_its_title_names(world, tmp_path, monkeypatch):
