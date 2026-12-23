@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T23:24:22Z",
+  "generated_at": "2026-12-23T00:15:49Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -268,31 +268,12 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-22T05:13:48Z",
+      "at": "2026-12-23T00:15:46Z",
       "reasons": {
         "360": "dup_symbol",
-        "AAC": "illiquid",
-        "AGE": "wide_stop",
-        "EXR": "shorts_disabled",
-        "FBU": "dup_symbol",
-        "GOZ": "fund_reit",
-        "HM1": "fund_reit",
-        "IPH": "dup_symbol",
-        "MMI": "shorts_disabled",
-        "MVB": "fund_reit",
-        "NST": "shorts_disabled",
-        "NWS": "global_cap",
-        "OZF": "fund_reit",
-        "PAC": "shorts_disabled",
-        "PCI": "fund_reit",
-        "PPM": "global_cap",
-        "QRI": "fund_reit",
-        "SNL": "global_cap",
-        "SX2": "shorts_disabled",
-        "SYL": "global_cap",
-        "VEA": "global_cap",
-        "WAA": "fund_reit",
-        "WMX": "fund_reit"
+        "LF1": "shorts_disabled",
+        "RF1": "shorts_disabled",
+        "SSG": "illiquid"
       }
     },
     "crypto": {
@@ -325,6 +306,15 @@
     }
   },
   "fail_open": {
+    "asx": {
+      "at": "2026-12-23T00:15:46Z",
+      "fills": 0,
+      "earnings_lookup_failed": null,
+      "earnings_no_date": null,
+      "blank_sector": 0,
+      "adv_unknown": 0,
+      "sector_merge_failed": false
+    },
     "crypto": {
       "at": "2026-12-22T23:24:20Z",
       "fills": 0,
