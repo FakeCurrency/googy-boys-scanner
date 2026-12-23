@@ -1074,6 +1074,37 @@ VIVEK_PARITY_PIECE_DEAD_FROM = 5
 # or under this: the share of the random books doing as well (2 of the 20), and
 # the same question with each entry month's trades kept together.
 VIVEK_PARITY_HALVES_MAX_P = 0.10
+# THE FOUR-WAY TEST (23 Dec 2026, the owner's number 21: "Test the other screens").
+# PhaseMap, Momentum and Ignition, and one plain rule, against a similar share
+# bought the same day and an index fund held the same days (scanner/lens_trial.py
+# and its two halves, .github/workflows/lens_trial.yml). SIMULATION ONLY: nothing
+# else reads these. Every number here was written down and pushed before a price
+# was run: docs/DECISIONS_2026-10-14.md, "the other three screens take the same
+# exam", and tests/test_lens_trial_score.py holds the two together. Which shares
+# may be bought, the size and the stop limits are the bot's own (VIVEK_BOT_*).
+LENS_TRIAL_MARKETS = ("asx", "nasdaq")
+LENS_TRIAL_PERIOD = "10y"
+LENS_TRIAL_FROM = "2019-01-01"          # the first day a buy counts
+LENS_TRIAL_LATE_FROM = "2023-01-01"     # the late years begin; the early years end the day before
+LENS_TRIAL_MIN_SESSIONS = 250           # a share needs this many bars before it can be bought at all
+LENS_TRIAL_FUND = {"asx": "STW.AX", "nasdaq": "QQQ"}
+LENS_TRIAL_ALIKE_N = 50                 # a similar share = the average of this many nearest ...
+LENS_TRIAL_ALIKE_MAX_SHARE = 1 / 3      # ... never more than this share of that day's names ...
+LENS_TRIAL_ALIKE_MIN = 10               # ... and with fewer than this the trade is left out
+LENS_TRIAL_JUMPY_SESSIONS = 250         # how much a share moves in a day, over this many sessions
+LENS_TRIAL_DOLLAR_SESSIONS = 20         # dollars traded a day, over this many
+LENS_TRIAL_STRONGEST_N = 30             # the plain rule: hold this many a market ...
+LENS_TRIAL_STRONGEST_FROM = 252         # ... ranked by the change from this many sessions ago ...
+LENS_TRIAL_STRONGEST_TO = 21            # ... to this many
+LENS_TRIAL_DAY_LIMIT = 4.0              # a one-day move beyond x4 or 1/4 is a wrong price: counted as that
+LENS_TRIAL_MIN_ERRORS = 2.5             # a pass leads by at least this many of its own errors ...
+LENS_TRIAL_LUCK_SHARE = 0.05            # ... and by more than the luckiest of the twelve gets this often
+LENS_TRIAL_LUCK_DRAWS = 10_000
+LENS_TRIAL_SEED = 20261223
+LENS_TRIAL_BLIND_RUNS = 40              # contestants that pick names blindly, marked before any answer is read
+LENS_TRIAL_BLIND_MAX_PASSES = 5         # more of them passing than this = the marking is wrong
+LENS_TRIAL_PIECES = 16
+LENS_TRIAL_PIECE_MIN_PRICED = 0.90      # a piece priced under this share of its names opens the report
 #  • STALE PROBE (owner ask, 2026-07-29: "no rotation rule. maybe a PROBE that
 #    position has been open for 2 weeks with minimal movement for me then to
 #    manually make a decision"). REPORT-ONLY — it closes nothing, changes
