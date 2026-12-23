@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T00:24:53+11:00",
+  "generated_at": "2026-12-24T01:24:37+11:00",
   "tz_label": "AEDT",
   "markets": {
     "asx": {
@@ -547,9 +547,9 @@
         {
           "symbol": "VIX",
           "name": "VIX",
-          "last": 17.11,
-          "chg": -0.24,
-          "chg_pct": -1.38,
+          "last": 17.2,
+          "chg": -0.15,
+          "chg_pct": -0.86,
           "closes": [
             [
               "2026-12-22",
@@ -557,24 +557,24 @@
             ],
             [
               "2026-12-23",
-              17.11
+              17.2
             ]
           ]
         },
         {
           "symbol": "US10Y",
           "name": "10Y Yield",
-          "last": 5.01,
-          "chg": 0.0,
-          "chg_pct": 0.02,
+          "last": 5.03,
+          "chg": 0.02,
+          "chg_pct": 0.38,
           "closes": [
-            [
-              "2026-12-21",
-              5.01
-            ],
             [
               "2026-12-22",
               5.011
+            ],
+            [
+              "2026-12-23",
+              5.03
             ]
           ]
         }
@@ -768,37 +768,9 @@
           ]
         }
       ],
-      "summary": "S&P 500 -0.4%; Nasdaq -1.1%; Dow Jones -0.0%; Russell 2000 -0.7%. VIX 17.11 (-1.4%) \u00b7 10Y 5.01% (+0.0%). Breadth 9 up / 2 down across sectors \u2014 Energy led (+1.5%), Technology lagged (-2.3%). Tone reads risk-off / defensive \u2014 cyclicals +0.1% vs defensives +0.6%. See the calendar below for the events behind it.",
+      "summary": "S&P 500 -0.4%; Nasdaq -1.1%; Dow Jones -0.0%; Russell 2000 -0.7%. VIX 17.2 (-0.9%) \u00b7 10Y 5.03% (+0.4%). Breadth 9 up / 2 down across sectors \u2014 Energy led (+1.5%), Technology lagged (-2.3%). Tone reads risk-off / defensive \u2014 cyclicals +0.1% vs defensives +0.6%. See the calendar below for the events behind it.",
       "rotation": "Money rotated INTO XLE (+1.5%), XLC (+0.9%), XLP (+0.8%) and OUT OF XLK (-2.3%), XLI (-0.2%). Defensives leading (Cons. Staples +0.8%) \u2014 a cautious, risk-off lean.",
-      "upcoming": [
-        {
-          "date": "Thu 24 Dec",
-          "time": "12:30am",
-          "title": "Core PCE Price Index m/m",
-          "impact": "High",
-          "forecast": "0.2%",
-          "previous": "0.3%",
-          "when": "2026-12-23T13:30:00+00:00"
-        },
-        {
-          "date": "Thu 24 Dec",
-          "time": "12:30am",
-          "title": "Final GDP q/q",
-          "impact": "High",
-          "forecast": "4.3%",
-          "previous": "4.3%",
-          "when": "2026-12-23T13:30:00+00:00"
-        },
-        {
-          "date": "Thu 24 Dec",
-          "time": "12:30am",
-          "title": "Final GDP Price Index q/q",
-          "impact": "Medium",
-          "forecast": "1.9%",
-          "previous": "1.9%",
-          "when": "2026-12-23T13:30:00+00:00"
-        }
-      ],
+      "upcoming": [],
       "shut": false,
       "top_movers": {
         "winners": [
