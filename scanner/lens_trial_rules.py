@@ -135,10 +135,10 @@ def wrong_prices(b: Bars) -> tuple[np.ndarray, Bars]:
     open and close. The screens' own code keeps seeing the bars as they are."""
     limit = float(config.LENS_TRIAL_DAY_LIMIT)
     before = np.r_[np.nan, b.c[:-1]]                        # the first bar has none: nothing in it is wrong
-    up, down = (lambda x: x / before > limit), (lambda x: x / before < 1 / limit)
-    seen = replace(b, h=np.where(up(b.h), np.maximum(b.o, b.c), b.h),
-                   l=np.where(down(b.l), np.minimum(b.o, b.c), b.l))
-    return up(b.o) | down(b.o), seen
+    wrong = lambda x: (x / before > limit) | (x / before < 1 / limit)
+    seen = replace(b, h=np.where(wrong(b.h), np.maximum(b.o, b.c), b.h),
+                   l=np.where(wrong(b.l), np.minimum(b.o, b.c), b.l))
+    return wrong(b.o), seen
 
 
 def buyable(b: Bars, floors: tuple[float, float] | None = None) -> np.ndarray:

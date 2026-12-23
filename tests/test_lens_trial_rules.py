@@ -690,6 +690,9 @@ def test_how_a_trade_is_sold(run, after, legs, worst):
     ([QUIET, (10.0, 10.2, 2.0, 9.8)], [[301, "close", 9.8, 1.0, "end"]], [9.8]),
     ([QUIET, (10.0, 10.2, 2.0, 8.9)], [[301, "in", 9.0, 1.0, "stop"]], [8.9]),
     ([QUIET, (8.6, 9.2, 2.0, 9.1)], [[301, "open", 8.6, 1.0, "stop"]], [8.6]),
+    # wrong the other way round, a high that is far too low and a low that is far too high: the close stands in too
+    ([QUIET, (10.0, 1.0, 9.9, 11.2)], [[301, "in", 11.0, 0.25, "tp1"], [301, "close", 11.2, 0.75, "end"]], [11.0, 11.2]),
+    ([QUIET, (10.0, 10.2, 45.0, 8.9)], [[301, "in", 9.0, 1.0, "stop"]], [8.9]),
     # the buy day's own high and low, against the close of the day before it (10)
     ([(10.0, 40.1, 2.4, 10.3)], [[300, "close", 10.3, 1.0, "end"]], [10.3]),
     # exactly four times is a price: the low fills the stop, the high all three targets
