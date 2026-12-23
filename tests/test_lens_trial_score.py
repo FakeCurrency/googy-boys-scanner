@@ -322,6 +322,18 @@ def test_a_trade_sold_at_a_close_or_still_open_and_the_commission_when_it_is_the
     assert cell["months"]["fund"] == pytest.approx([0.10 - 0.0055 * (1 + 1.10) - 0.01, 0])
 
 
+def test_a_sale_inside_the_day_of_the_buy_is_measured_from_the_price_paid(monkeypatch):
+    """Stopped out the same day: the share had opened away from its close before, and that gap is nobody's."""
+    shares, fund, day = _hand(monkeypatch)
+    a = shares[0]
+    assert a.o[11] != a.c[10]
+    a.l[11] = 100.0
+    m = ls.build("asx", shares, fund, day, _any_time)
+    sheet = ls.prepare({"asx": m}, [_trade(a, 10, [(11, "in", 1.0, 104.0)], worst={0: 100.0})]).sheets["asx"]
+    assert sheet.worth.tolist() == pytest.approx([104.0 / a.o[11]])
+    assert sheet.worst.tolist() == pytest.approx([100.0 / a.o[11]])
+
+
 # ── who a trade is compared with ─────────────────────────────────────────────
 
 def _slow_choice(m: ls.Market, shares: list, t: dict, year: bool = False) -> list[str]:
