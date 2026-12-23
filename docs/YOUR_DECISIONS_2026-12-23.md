@@ -121,9 +121,11 @@ is a promise of profit.
 | 20 | Phase 5: a screen for watching a bot (health, today's trades, slots, loss room, money at risk on one phone screen)? | Not now (I had said yes). The bot trades on paper only, and the journal page already shows its trades |
 | 22 | Two figures on the site read like an edge and are not one. PhaseMap's first-target hit rate: prices made up by coin flips reach the first target 42% to 44% of the time; the page shows 41% for NASDAQ and 30% for the ASX. And Ignition's ASX replay beat random days, which is easy; the four-way test did not confirm it. Say so beside both, and reword the "Liquidity is the edge" card? | Yes, a small job |
 
-The gain PhaseMap showed on the Insights page was too high (part of 21): it counted signals
-nobody could have bought. The sum is fixed, and the replay was run again on 23 Dec to show the new
-figure. No signal or grade was wrong.
+PhaseMap's gain on the Insights page is put right (part of 21): it had counted signals nobody
+could have bought. What counts there is the lead over the same orders placed on random days. After
+20 sessions it is now 0.7% on NASDAQ (it said 2.3%) and 0.2% on the ASX (it said 0.75%), before
+fees. The harder test above, against similar shares bought the same day, found no lead at all. No
+signal or grade was wrong.
 
 One thing not to buy now: price history that includes the companies that have gone under. The
 tests use only companies still listed today. That flatters most rules, and still nothing passed.

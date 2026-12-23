@@ -2186,9 +2186,19 @@ and the stalls. A bar that opens beyond the level fills at its open.
   never come back; on the stored ASX prices 12% do not.
 - The random line beside the gains was too easy as well. It is now the signals' own orders
   put down again on random later days of the same shares.
-- The page shows the corrected gain once the weekly replay has run (Sundays, 08:00 UTC).
-  Until then it says beside the old figure that it reads too high. That replay is also the
-  first under ruleset 1.4.0, so not every change in it comes from this.
+- **The new figures** (the weekly replay, started by hand on 23 Dec; also the first under
+  ruleset 1.4.0, so not every change in it comes from this). At 20 sessions:
+
+  | | Signals, before | now | The same orders on random days, before | now | Lead, before | now |
+  |---|---|---|---|---|---|---|
+  | ASX | +0.79% | +0.96% | +0.04% | +0.79% | +0.75% | +0.17% |
+  | NASDAQ | +2.01% | +0.78% | -0.29% | +0.08% | +2.30% | +0.70% |
+
+  What counts is the lead, and most of it is gone: 77% on the ASX, 70% on NASDAQ. The ASX gain
+  itself came out a little higher, which I had not expected. An order waiting at a price gets the
+  low side of a cheap share's price step, which can be several percent wide, and the next close is
+  often a step higher: five sessions on, the signals under $1 show +1.2%, the others +0.3%. The
+  random orders gain by it just as much.
 - A second pair of eyes tried to prove the correction wrong on fresh made-up prices: 237,294
   signals gained +0.05% at 20 sessions (error 0.04), and a planted gain of 2.02% was found as
   2.00%.
