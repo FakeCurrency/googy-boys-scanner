@@ -1124,6 +1124,68 @@ LENS_TRIAL_PIECE_MIN_PRICED = 0.90      # a piece priced under this share of its
 LENS_TRIAL_PIECE_CHOICES = (8, 16)      # what the button may ask for instead of LENS_TRIAL_PIECES
 LENS_TRIAL_PIECE_MAX_FAILED = 0.02      # the screens' own code breaking on more of a piece's shares than
                                         # this is a fault in the code, not in a share: the piece fails
+# THE SEC DATA CHECK (23 Dec 2026, the owner's number 23 (a): "do both"). Before a
+# rule built on US company news sits the four-way exam, one read-only run counts
+# whether the SEC's free files are good enough (scripts/sec_data_check.py,
+# .github/workflows/sec_data_check.yml). It reads NO price and NO return, and
+# nothing that trades, grades or publishes reads any of these. The go / no-go
+# lines at the end were written in docs/DECISIONS_2026-10-14.md ("Number 23 (a):
+# the data check, and the lines written before it") before the check was run, and
+# tests/test_sec_data_check.py holds the two together.
+#
+# Fair access: one request at a time, never closer together than the gap, a long
+# wait after a refusal, and after a few refused files nothing more is asked.
+SEC_CHECK_HOSTS = ("www.sec.gov",)      # the only host the declared User-Agent is ever sent to
+SEC_CHECK_MIN_GAP_S = 1.0               # seconds between two requests (the SEC allows ten a second)
+SEC_CHECK_BACKOFF_S = (20, 90, 300)     # waits before the 2nd, 3rd and 4th try of one file
+SEC_CHECK_MAX_REFUSALS = 2              # files refused after every try; then the run asks for nothing more
+SEC_CHECK_TIMEOUT_S = 120               # one socket read
+SEC_CHECK_ERROR_PAGE_BYTES = 65536      # how much of a refusal page is read, to see whether it is the SEC's
+                                        # "undeclared automated tool" page (unpacked first if it came zipped)
+SEC_CHECK_UA_MIN_LENGTH = 8             # a User-Agent shorter than this says nothing about who is asking
+SEC_CHECK_BIG_DOWNLOAD_MAX_S = 1500     # the filing-history file (well over 1 GB) may take this long, no
+                                        # longer, and is asked for ONCE: never a second try, whatever went wrong
+SEC_CHECK_BIG_FREE_GB = 4               # ... and is not asked for with less free disk than this
+SEC_CHECK_INSIDER_URL = ("https://www.sec.gov/files/structureddata/data/"
+                         "insider-transactions-data-sets/{quarter}_form345.zip")
+SEC_CHECK_FSDS_URL = "https://www.sec.gov/files/dera/data/financial-statement-data-sets/{quarter}.zip"
+SEC_CHECK_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json"
+SEC_CHECK_SUBMISSIONS_URL = "https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip"
+SEC_CHECK_FROM = "2019-01-01"           # signals and 10-Qs count from here: the exam's first buy day
+SEC_CHECK_LATE_FROM = "2023-01-01"      # the late years begin, as in the exam
+# A. Insiders' purchases, the cluster rule IN DRAFT. The quarter before the first
+# counted day is read too, so a signal late in 2018 keeps its quiet period.
+SEC_CHECK_INSIDER_FIRST = "2018q4"
+SEC_CHECK_RECENT_QUARTERS = 3           # a file this close to today that answers HTTP 404 is "not published
+                                        # yet", not a fault. Only a 404 says so: a refusal is still a refusal
+SEC_CHECK_MAX_MISSING_IN_A_ROW = 3      # this many 404s before any file was read: the address has changed
+SEC_CHECK_MAX_FILING_LAG_DAYS = 5       # bought 0 to this many calendar days before the form was filed
+SEC_CHECK_YEAR_TYPO_BEFORE = 1990       # a trade dated before this year is a typing slip (counted, not used)
+SEC_CHECK_CLUSTER_PEOPLE = 2            # different officers or directors ...
+SEC_CHECK_CLUSTER_WINDOW_DAYS = 7       # ... filing on the day or this many calendar days before (5 sessions)
+SEC_CHECK_CLUSTER_MIN_USD = 100_000     # ... who together paid at least this
+SEC_CHECK_CLUSTER_QUIET_DAYS = 87       # no second signal for a company this many calendar days (60 sessions)
+SEC_CHECK_COMMON_WORDS = ("common", "ordinary")
+SEC_CHECK_NOT_COMMON_WORDS = ("preferred", "preference", "warrant", "warrants", "option", "options", "unit",
+                              "units", "note", "notes", "debenture", "debentures", "convertible", "right",
+                              "rights")
+# B. Quarterly results, the 10-Q profit jump rule IN DRAFT.
+SEC_CHECK_FSDS_EARLY = "2019q3"         # one early quarter ...
+SEC_CHECK_FSDS_NEWEST_FLOOR = "2025q2"  # ... and the newest that exists, never older than this. A first
+                                        # quarter is passed over: it holds annual reports, few 10-Qs
+SEC_CHECK_PERCENTILE = 80               # the cutoff: this percentile of the profit jump over every filer
+SEC_CHECK_MAX_JUMP = 1.0                # a jump bigger than the company's assets is taken as an error
+SEC_CHECK_10Q_SHARE = 0.75              # three of a company's four reports a year are 10-Qs
+# C. Was the news already out? A results press release (form 8-K, item 2.02).
+SEC_CHECK_RELEASE_ITEM = "2.02"
+SEC_CHECK_RELEASE_WINDOW_DAYS = 45      # looked for this many calendar days before the 10-Q
+SEC_CHECK_FRESH_MAX_GAP_DAYS = 1        # filed the same day or the day before: the 10-Q still counts as fresh
+# D. The go / no-go lines.
+SEC_CHECK_MIN_SIGNALS = 300             # cluster signals on the scanner's NASDAQ names, 2019 to now
+SEC_CHECK_MIN_SIGNAL_MONTHS = 24        # calendar months with at least one (the exam's "too few" line)
+SEC_CHECK_MIN_RESULT_EVENTS = 3000      # fresh 10-Qs at or above the cutoff, 2019 to now, estimated
+SEC_CHECK_MIN_MATCHED = 0.70            # of the list's names, with a 10-Q in the newest quarter read
+SEC_CHECK_MIN_CLEAN_PAIR = 0.85         # of all 10-Qs, with this year's and last year's profit in one filing
 #  • STALE PROBE (owner ask, 2026-07-29: "no rotation rule. maybe a PROBE that
 #    position has been open for 2 weeks with minimal movement for me then to
 #    manually make a decision"). REPORT-ONLY — it closes nothing, changes
