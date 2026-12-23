@@ -26,6 +26,11 @@ You said "do both" (23 Dec).
   company's shares, and profits up or down on a year ago. I check the data first and stop there
   if it is poor. The pass mark is written and pushed before any price is run. Most ideas like
   this fail, so expect a no.
+- **One thing only you can do for (a): tell the SEC who is asking.** The data check is built
+  and reads no prices. It cannot start until you save one line as a GitHub secret named
+  `SEC_USER_AGENT`: a short name for the project, a space, and an email address you are happy
+  for the SEC to see. Never paste that line into a chat. The steps are in `OPERATIONS.md`,
+  "Owner steps", step 5. The run is free and takes about ten minutes.
 
 ## What the four-way test said (number 21 is done)
 

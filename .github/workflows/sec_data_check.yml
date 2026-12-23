@@ -1,0 +1,136 @@
+# SEC data check -- are the SEC's free files good enough to build a rule on?
+# (23 Dec 2026, his "do both" to number 23; this is the first step of part (a))
+#
+# Two rules built on US company news are in draft: several officers or directors
+# buying their own company's shares in the same week, and a quarterly profit well
+# up on a year before. Before either gets a pass mark, this run downloads the
+# SEC's files and COUNTS: what the files hold, how many of the scanner's NASDAQ
+# names they cover, how many signals each rule would have. The go / no-go lines
+# it is read against were written first: docs/DECISIONS_2026-10-14.md, "Number 23
+# (a): the data check, and the lines written before it".
+#
+# IT READS NO PRICE AND NO RETURN, and it changes nothing: no trade rule, grade,
+# gate, screen, page or book row reads any of it.
+#
+# THE SECRET. The SEC asks automated tools to say who they are in the User-Agent
+# header. The owner keeps that line in the secret SEC_USER_AGENT (OPERATIONS.md,
+# "Owner steps", says how to set it). The script sends it to www.sec.gov only and
+# never prints it: the log file, the report and the counts all pass through its
+# scrubber. With the secret unset the run is green and its last line says so.
+#
+# READ THE LAST LINE, not the colour. The run is green on all four:
+#   SEC DATA CHECK: OK                    every part was read; the GO and STOP
+#                                         lines in part D are the answer
+#   SEC DATA CHECK: PARTIAL (...)         some part is missing; the report says which
+#                                         (a file that came but could not be counted
+#                                         is this one, never the next)
+#   SEC DATA CHECK: COULD NOT FETCH (...) the SEC gave no file to count
+#   SEC DATA CHECK: COULD NOT CHECK (...) nothing was asked for (no secret set)
+# Only a crash of the script is a red run.
+#
+# FAIR ACCESS. One request at a time, a second after the last answer ended, about
+# 40 files in all; long waits after a refusal and no more requests after two
+# refused files. One of the files (the filing histories, part C) is well over
+# 1 GB: it is asked for ONCE (never a second try, whatever went wrong),
+# downloaded to RUNNER_TEMP, read and deleted. If that part fails, parts A and B
+# stand. Only an HTTP 404 is read as "this quarter is not published yet": a
+# refusal of a recent quarter makes the run PARTIAL.
+#
+# RUNTIME, a guess until the first run: about ten minutes. The timeout leaves
+# room for a slow day at the SEC and for the waits after a refusal.
+#
+# READ-ONLY, like the four-way test: contents: read, commits nothing (so no
+# assert_staged and no WATCHDOG_RUNS entry), its own concurrency group (the
+# `scan` group serialises book writers and this writes no book), everything
+# under RUNNER_TEMP, and the job fails if public/data moved. The script is
+# standard-library Python: nothing is installed. The report goes to the step
+# summary AND the log (a cloud session reads logs, never artifacts); the report,
+# the counts and the log are a 90-day artifact.
+#
+# Triggers: the button (Actions > SEC data check > Run workflow), or a push
+# touching .github/sec-data-check-kick on any branch. The button asks one thing,
+# whether to read the big filing-history file too. The kick file fires it again
+# wherever it lands: a branch that carries one and is merged into main makes a
+# second run, so take the file out before merging.
+
+name: SEC data check
+
+on:
+  push:
+    paths:
+      - ".github/sec-data-check-kick"
+  workflow_dispatch:
+    inputs:
+      freshness:
+        description: "Read the filing-history file too (part C, well over 1 GB)"
+        type: choice
+        options: ["yes", "no"]
+        default: "yes"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sec-data-check-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Count what the SEC's free files hold (no prices, no returns)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # Standard library only: nothing is installed. pipefail, or tee's exit
+      # code would hide a crash. The secret reaches the script through env and
+      # is never written into the shell.
+      - name: Download, count, report
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          IN_FRESHNESS: ${{ github.event.inputs.freshness }}
+        run: |
+          set -o pipefail
+          OUT="$RUNNER_TEMP/sec-data-check"
+          FRESH="${IN_FRESHNESS:-yes}"
+          mkdir -p "$OUT/work" "$OUT/report"
+          echo "freshness=$FRESH"
+          python3 scripts/sec_data_check.py --work "$OUT/work" --freshness "$FRESH" \
+            --report "$OUT/report/sec_data_check.md" --json "$OUT/report/sec_data_check.json" \
+            2>&1 | tee "$OUT/report/sec_data_check.log"
+
+      # The report as the script wrote it (markdown, already scrubbed).
+      - name: Step summary
+        if: always()
+        run: |
+          REPORT="$RUNNER_TEMP/sec-data-check/report/sec_data_check.md"
+          if [ -s "$REPORT" ]; then
+            cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "SEC data check: no report was written (the log says why)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sec-data-check-${{ github.run_id }}
+          path: ${{ runner.temp }}/sec-data-check/report/
+          retention-days: 90
+          if-no-files-found: warn
+          overwrite: true
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the SEC data check wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"

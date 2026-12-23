@@ -2555,3 +2555,72 @@ and were rewritten.
   when part of that is gone. It is also well known, so the pass mark must be written first, and a
   no is the likely answer.
 - **Still missing either way:** prices of the companies that have gone under.
+
+### Number 23 (a): the data check, and the lines written before it (23 Dec)
+
+His answer to number 23 was "do both". Part (a) starts with one free run on GitHub that only
+counts (`sec_data_check.yml`, `scripts/sec_data_check.py`). **It reads no price and no return.**
+So it cannot say whether either rule below makes money. It says whether there is enough clean
+data to ask. No trade rule, grade, gate or book row moves.
+
+**What it reads,** all from the SEC and all free:
+
+- The insiders' files, one a quarter, from the last quarter of 2018 to the newest that is out.
+- The results files for two quarters: July to September 2019, and the newest one from 2025 or
+  2026.
+- The SEC's own list of tickers and company numbers, to match its companies to the scanner's
+  NASDAQ list.
+- One large file of every company's filing history, to see whether a results press release was
+  out before the quarterly report. If this part fails, the other parts stand.
+
+The SEC asks a program to say who is asking. That line is his to set, as the GitHub secret
+`SEC_USER_AGENT`. It is in no file of the repository, it is sent to the SEC and to nobody else,
+and the run never prints it. Until it is set the run asks the SEC for nothing and says so.
+
+**Rule 1 in draft: the cluster buy.** A draft: nothing is final until its pass mark is written.
+
+- A company signals on the day a Form 4 is filed, when at least 2 different officers or
+  directors have reported buying its shares on that day or in the 5 sessions before, and
+  together they paid US$100,000 or more.
+- A purchase counts when the form is a Form 4 and not a correction of one, the line is a
+  purchase of common or ordinary shares with a number of shares and a price, the trade was
+  0 to 5 days before the filing, and the form is not marked as a planned purchase (a 10b5-1
+  plan). That mark is on the forms from 2023 only.
+- No second signal for the same company for 60 sessions.
+- The real rule will also drop a line whose price is more than 20% away from that day's close.
+  The check has no prices, so it cannot.
+- For the same reason it has no list of sessions. It counts 7 calendar days for the 5 sessions
+  and 87 calendar days for the 60.
+
+**Rule 2 in draft: the 10-Q profit jump.**
+
+- Every quarterly report: form 10-Q exactly, no annual reports and no corrections.
+- The jump is this quarter's profit less the same quarter's a year before, over total assets.
+  All three figures come from the one filing, so nothing restated later can get in. A report
+  without exactly one of each is left out and counted.
+- The share is bought when the jump is at or above the 80th percentile of every filer's jump
+  over the four quarters before. The check has only two quarters, so it takes each filing's
+  own quarter in place of the four before.
+- Only when the report is fresh: no results press release from that company in the 45 days
+  before, or one filed the same day or the day before.
+
+**The go / no-go lines,** written here before the check was run. The numbers are in
+`scanner/config.py` (`SEC_CHECK_*`) and `tests/test_sec_data_check.py` holds the two together.
+
+1. The cluster buy goes on with at least 300 signals on the scanner's NASDAQ names from
+   1 January 2019. With fewer, the fallback named now is the same rule with no dollar floor,
+   if that gives at least 300. With fewer again, the insider rule stops here.
+2. It also needs a signal in at least 24 calendar months. That is the exam's own line for
+   "too few to judge".
+3. The profit jump goes on with an estimated 3,000 or more fresh reports at or above the cutoff
+   from the list's companies, 2019 to now. The estimate is the average of the two quarters
+   read, times the number of quarters since 2019, times three quarters (one report in four is
+   an annual report), times the fresh share.
+4. It also needs at least 70% of the list's names to have filed a 10-Q in the newest quarter
+   read.
+5. And at least 85% of all 10-Qs must carry the three figures cleanly, in each quarter read.
+
+A rule that misses a line is not loosened to get its numbers up. A go says only that the
+question can be asked. **The pass mark for the exam itself is written and pushed after the
+check and before any price is run.** Each rule that goes on is one more chance to be lucky, and
+its bar will allow for that.

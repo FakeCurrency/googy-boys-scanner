@@ -198,7 +198,7 @@ them.
 
 ---
 
-## Workflows (30)
+## Workflows (31)
 
 | Workflow | Trigger | Does |
 |---|---|---|
@@ -221,6 +221,7 @@ them.
 | `decision_replay.yml` | push `.github/replay-kick`; manual | READ-ONLY parity replay + V1–V17 + live-vs-replay → summary, the LOG + 90-day artifact; red if `public/data` moved. Its second job `commit-summary` (the only one with `contents: write`, own concurrency group, no WATCHDOG entry: it only follows a replay) commits `data/research/decision_replay/summary.json` + `inputs.json` (NEXT100 #14) |
 | `full_replay.yml` | manual; push `.github/full-replay-kick` | READ-ONLY: the decision replay over EVERY name (about 3,150), in pieces. `plan` writes one list, `pieces` (matrix, at most 8 at once) find the signals, `pool` runs one book over all of them at the live caps plus the two-halves check → summary, the LOG + 90-day artifact. Commits nothing, no WATCHDOG entry. A lost piece: "Re-run failed jobs" within 7 days. First run 23 Dec 2026 on his yes (ten years, 16 pieces, about 40 minutes; what it said is under GAME PLAN); another run is his call |
 | `lens_trial.yml` | manual; push `.github/lens-trial-kick` | READ-ONLY: the four-way test. PhaseMap, Momentum, Ignition and a plain strongest-shares rule, each against a similar share bought the same day and an index fund held the same days, over every ASX and NASDAQ name and ten years, in pieces like the full replay (`plan` → `pieces` → `pool`, `scanner/lens_trial.py`). The pass mark was written before a price was run (the decision doc, "the other three screens take the same exam"). `pool` marks 40 blind runs first; if more than 5 pass, every answer reads NO ANSWER → summary, the LOG (it ends in the monthly figures, so the marking can be redone from it) + 90-day artifact. Commits nothing, no WATCHDOG entry. A lost piece: "Re-run failed jobs" within 7 days. One run, no second try with a kinder setting |
+| `sec_data_check.yml` | manual; push `.github/sec-data-check-kick` | READ-ONLY, no prices and no returns: the first step of number 23 (a). Downloads the SEC's free files (insiders' purchases by quarter from 2018 Q4, two quarters of results, the ticker file, the filing histories) and counts what two rules in draft would get on the scanner's NASDAQ names (`scripts/sec_data_check.py`, stdlib only, numbers in `config.SEC_CHECK_*`), against go / no-go lines written first (the decision doc, "Number 23 (a): the data check, and the lines written before it"). Needs the secret `SEC_USER_AGENT`, sent to www.sec.gov only and never printed; unset = a green run that asks for nothing. Green on every answer: read the `SEC DATA CHECK: OK|PARTIAL|COULD NOT FETCH|COULD NOT CHECK` line → summary, the LOG + 90-day artifact. Commits nothing, no WATCHDOG entry. A GO there is not a pass: the exam's pass mark is written after it and before any price is run (`tests/test_sec_data_check.py`) |
 | `dispatch_scan.yml` | push `.github/scan-kick` | a real `scan.yml` dispatch — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org + Cloudflare actions |
 | `clock_check.yml` | `33 1` daily; manual | are the cron-job.org jobs still on? ONE read of the job list (`scripts/cronjob_check.py` over `config.CLOCK_JOBS`): red, one run a day until fixed, for a job that is missing, off, has no next run, calls something else or has gone quiet. A failed last call is a WARNING line; no key, no answer or a 429 is `COULD NOT CHECK` and green. Read-only: own group, no WATCHDOG entry |
@@ -296,7 +297,7 @@ every word comes from config or the script.
   failure (missing secret, 401/403) to the owner yourself.
 - **Bare-Python jobs stay stdlib-only, imports inside functions too**: the
   digest, the scan gate, backup, the sentinel, the evidence brief, the
-  clock check and ops run with no `pip install`; `tests/test_bare_python_jobs.py` finds them from the
+  clock check, the SEC data check and ops run with no `pip install`; `tests/test_bare_python_jobs.py` finds them from the
   workflows and walks each script's imports at every depth (3 Nov: a lazy
   import through `vivek_journal` reached numpy and crashed the ASX digest).
 - **Every job carries `timeout-minutes`** (TOP100 #44): one stuck run in the
@@ -1283,13 +1284,18 @@ clock_check.yml), `CLOUDFLARE_API_TOKEN` (Pages: Edit) and
 (muted). Off-site backup, unset until owner step 4 in OPERATIONS.md:
 `OFFSITE_BACKUP_PASSPHRASE`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
 `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Phone alert, unset until owner step 1:
-`NTFY_TOPIC` (`NTFY_SERVER` optional). Cloudflare: `GH_DISPATCH_TOKEN` (repo-scoped PAT; stored as Text —
+`NTFY_TOPIC` (`NTFY_SERVER` optional). `SEC_USER_AGENT`, unset until owner step 5
+(sec_data_check.yml only): the line that tells the SEC who is asking, a short
+project name and a contact address of his choosing. Its value is his alone: it
+is never typed into a file, a log, a commit or a chat, and the script never
+prints it. Cloudflare: `GH_DISPATCH_TOKEN` (repo-scoped PAT; stored as Text —
 never print values; its expiry shows on /api/health and the lamp, and a renewed
 token updates the date on the next dispatch), `MORNING_PLAYS_TRIGGER_SECRET` (SET; the ladders use it
 daily). **Orphaned, safe to delete:** the old Discord alert webhook secret,
 `TICK_SECRET`, `GBS_SYNC_CODE`. **Pending owner:** a data-provider key,
 the four switch-on steps in OPERATIONS.md "Owner steps" (phone alert,
-Cloudflare Access, uptime monitor, off-site backup).
+Cloudflare Access, uptime monitor, off-site backup) and its step 5 (the
+SEC line, for the data check).
 
 ## Running locally
 

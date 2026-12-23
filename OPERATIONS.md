@@ -85,7 +85,7 @@ with a 25-minute heal window per market. `scan.yml`'s gate
 its closing scan). Each completed morning_plays run also wakes `momentum.yml` and
 `phasemap_due.yml`.
 
-### Workflows (all 30)
+### Workflows (all 31)
 
 | Workflow | Trigger | What it does |
 |---|---|---|
@@ -110,6 +110,7 @@ its closing scan). Each completed morning_plays run also wakes `momentum.yml` an
 | `decision_replay.yml` | push touching `.github/replay-kick`; manual | READ-ONLY replay of the live rules + decision variants; artifact + step summary |
 | `full_replay.yml` | manual; push touching `.github/full-replay-kick` | READ-ONLY replay of the live rules over every name, in pieces; about 40 minutes over ten years (23 Dec 2026); tables in the step summary and the log, report artifact 90 days. If a piece fails, press "Re-run failed jobs" within 7 days. If the report opens with LOW PRICES, re-run that one piece's job (the arrow beside it) and the pool follows |
 | `lens_trial.yml` | manual; push touching `.github/lens-trial-kick` | READ-ONLY four-way test: PhaseMap, Momentum, Ignition and a plain strongest-shares rule against a similar share and an index fund, over every ASX and NASDAQ name, in pieces; five minutes on its first real run (23 Dec 2026); best started between 8:45 and 10 am Melbourne, Tuesday to Saturday, when the US close is final and the ASX is not open yet; the report in the step summary and the log, report artifact 90 days. If a piece fails, press "Re-run failed jobs" within 7 days. If the report opens with LOW PRICES, re-run that one piece's job (the arrow beside it) and the pool follows. If it opens with NO ANSWER, the test itself is wrong somewhere and no verdict in it counts |
+| `sec_data_check.yml` | manual; push touching `.github/sec-data-check-kick` | READ-ONLY count of the SEC's free files (insiders' purchases, quarterly results, filing histories) for the two news rules in draft: no prices, no returns; about ten minutes (a guess until its first run); the report in the step summary and the log, report artifact 90 days. Needs the `SEC_USER_AGENT` secret (owner step 5); without it the run is green and asks the SEC for nothing. Green on every answer: read the last line, `SEC DATA CHECK: OK`, `PARTIAL (...)`, `COULD NOT FETCH (...)` or `COULD NOT CHECK (...)`. Its GO and STOP lines are read against numbers written first (the decision record, "Number 23 (a): the data check") |
 | `dispatch_scan.yml` | push touching `.github/scan-kick` | dispatches `scan.yml` (market=all) — how a cloud session triggers a scan |
 | `ops.yml` | manual | cron-job.org / Cloudflare actions for a Claude session (a failed action is a green run; read the `OPS RESULT` line) |
 | `clock_check.yml` | `33 1` UTC daily; manual | reads cron-job.org's job list once; red when one of the eight jobs above is missing, switched off, has no next run, calls something else or has gone quiet. No key or no usable answer = a green run whose last line says `COULD NOT CHECK` |
@@ -478,6 +479,7 @@ The kill switch drops such quotes the same way. Nothing to do if you see one.
 | `GBS_SMTP_HOST/PORT/USER/PASS`, `GBS_ALERT_TO`, `GBS_ALERT_FROM` | GitHub secrets | email alert channel — unset (an owner action, REFINE200 #78) |
 | `BYBIT_API_KEY`/`SECRET`, `BYBIT_TESTNET`, `ALPACA_*` | GitHub secrets | only the kill switch's flatten path. Set: Alpaca's PAPER pair, the Bybit testnet key and its flag. Not set: the Bybit secret and any live key. The owner keeps the Bybit ones (22 Dec 2026) |
 | `OFFSITE_BACKUP_PASSPHRASE`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | GitHub secrets | read only by `backup_book.yml`'s off-site step — unset until owner step 4; with none set the step does nothing |
+| `SEC_USER_AGENT` | GitHub secret | read only by `sec_data_check.yml`: the line that tells the SEC who is asking. Unset until owner step 5; with it unset that run asks the SEC for nothing |
 | `NTFY_TOPIC` (and `NTFY_SERVER`, optional: blank means ntfy.sh) | GitHub secret | the phone alert's topic — unset until owner step 1, and with it unset nothing is ever sent (the channel was being built on 2026-12-22; that step's check says whether it is live) |
 
 Orphaned (nothing reads them; safe to delete): the old Discord alert webhook,
@@ -488,7 +490,8 @@ Orphaned (nothing reads them; safe to delete): the old Discord alert webhook,
 ## Owner steps: switching the safety pieces on
 
 Four things only the owner can switch on, each about ten minutes. They are
-independent: do them in any order. Each ends with a check that proves it
+independent: do them in any order. (Step 5 at the end is not a safety piece:
+it is one secret for a research run.) Each ends with a check that proves it
 worked. Cloudflare, GitHub and the phone apps move their menus; the names
 below were written on 2026-12-22 from memory, not read off the live screens
 (a cloud session cannot open them). If a name is not where a step says, send
@@ -760,6 +763,45 @@ the first year. R2's free allowance is, as recalled, 10 GB.
 10. From then on every night's snapshot is copied by itself. A failed copy is
     a yellow warning on that night's "Backup bot book" run, not an email, so
     the weekly review looks for it.
+
+### Step 5: the line that tells the SEC who is asking (for the data check)
+
+This one is not a safety piece. It lets one research run download the SEC's
+free files: the data check for number 23 (a), `sec_data_check.yml`. The SEC
+asks every program to say who is asking, and turns away one that does not.
+The run reads no price and changes nothing.
+
+1. Decide the line. It is a short name for the project, a space, and an email
+   address you are happy for the SEC to see. Nothing else. The SEC's server
+   sees it with each download and nobody else does. Any address that reaches
+   you will do; it need not be your main one.
+2. GitHub → the repository → **Settings** → **Secrets and variables** →
+   **Actions** → **New repository secret**. Name: `SEC_USER_AGENT`. Secret:
+   the line from step 1. **Add secret**.
+3. **Never paste the line into a chat, and never put it in a file.** It lives
+   in that secret and nowhere else. The run sends it to www.sec.gov only and
+   never prints it, not in the log, the report or an error.
+4. **Check:** GitHub → **Actions** → **SEC data check** → **Run workflow** →
+   **Run workflow**. It is free and takes about ten minutes (a guess until
+   the first run). Open the run. The report is on its Summary page, and the
+   step "Download, count, report" ends in one of four lines:
+   - `SEC DATA CHECK: OK` or `SEC DATA CHECK: PARTIAL (...)`: the SEC took
+     the line. Tell Claude the run is done; a cloud session can read the
+     run's log, never your secret.
+   - `SEC DATA CHECK: COULD NOT CHECK (no SEC_USER_AGENT set)`: the secret is
+     missing or blank. Repeat step 2.
+   - `SEC DATA CHECK: COULD NOT CHECK (the SEC_USER_AGENT secret ...)`: the
+     line is too short, or holds a line break or a character a web request
+     cannot carry (a phone keyboard's curly quote, an accented letter). Make
+     the secret again, typed plainly on one line.
+   - `SEC DATA CHECK: COULD NOT FETCH (...)` with the words "undeclared
+     automated tool": the SEC did not accept the line as written. Make the
+     secret again as name, space, address.
+   - `SEC DATA CHECK: COULD NOT FETCH (...)` with anything else: the SEC gave
+     no file at all. It was not answering GitHub that day. Run it again later.
+   A file that came but could not be counted (a renamed column, say) is a
+   `PARTIAL`, never a `COULD NOT FETCH`: running it again will not change it.
+   The run is green on all four. Only a red run is a fault in the script.
 
 ---
 
