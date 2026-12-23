@@ -1,50 +1,60 @@
-# Waiting for you (updated Wed 23 Dec 2026, after the full replay)
+# Waiting for you (updated Wed 23 Dec 2026, after the four-way test)
 
-Answer with numbers: "yes to 4, 8, 18". Nothing here happens until you do.
-"My pick" is what I would do. The full reasoning is in
-`docs/DECISIONS_2026-10-14.md` and `docs/GAMEPLAN_2026-12-22.md`.
+**In short.** Your bot, the three screens and one plain rule have now been tested. None has shown
+an edge. So no real money on any of them; the bot carries on with paper.
 
-## What the full replay said (numbers 1 and 2 are done)
-
-Every name, ten years of prices, today's rules at the live limits: 2,865 trades.
-
-- **No edge is shown.** The bot made $42,000 to $69,000 on its $150,000 in almost nine
-  years, about 2% to 4% a year once broker minimums are paid. Another share that moves
-  about as much, bought the same day, did just as well. With luck in it the true figure
-  could be anything from a loss of $53,000 to a gain of $133,000.
-- **An index fund did better.** The same dollars on the same days in STW and QQQ made
-  $113,000, and its worst fall was smaller (15% against 17% to 21%).
-- **Most of the gain came from six market rebounds** (the biggest: December 2018 and
-  March 2020). 141 trades made about $34,500 of the $43,000 left after fees; the other
-  2,724 made the rest.
-- **By the letter of the test I wrote beforehand, the rules pass, and I am overruling
-  that.** The yardstick I had picked, the same shares bought on random days, was too
-  easy: half of those days fall while the price is still dropping towards the level.
-  Against fair opponents nothing is shown. You should know that this is my judgement,
-  made after seeing the figures.
-- **A small edge could still be hiding,** worth a few thousand dollars a year at most.
-  The nearest thing to one: on the trades most like the live ones, the days the bot
-  bought beat later days by about $2,900 a year; luck alone would do that somewhere between
-  2 and 8 times in 100. But one half of the list made four fifths of it, the last three
-  years show very little, and an index fund bought on those same days did better.
-- **None of the 23 rule changes earned its place,** and none of nine new ideas either.
-- **The live losing run looks like a weak market, not a fault in the bot.** The same
-  setups on the same days lost as much in the replay (0.09R to 0.13R a trade; live lost
-  0.085R over all 302). The -0.281R you see quoted counts closed trades only, and that
-  always reads low while the winners are still open.
-- **My first two checkpoints were drawn too tight.** Harmless trades would trip them about
-  half the time, so the trips in October and November told us very little.
-- **So: no real money on these rules.** On paper they cost nothing and will show up
-  faults, but not a small edge: that would take about 13 years of waiting.
+**How to answer:** "your pick on 4, 8, 18", or "your pick on all", or say what you want instead.
+Nothing here happens until you do. The full reasoning is in `docs/DECISIONS_2026-10-14.md` and
+`docs/GAMEPLAN_2026-12-22.md`.
 
 ## If you only do three things
 
-- **Step 1 below: the phone alert.** Ten minutes, and you hear about trouble in
-  minutes instead of from an email hours later.
-- **Yes to 18 and 19: the checkpoints and the bar for real money.** They are what
-  stops a rule that only looks good from ever reaching your account.
-- **Nothing to do for 21.** You said yes on 23 Dec ("Test the other screens"). The test is
-  built and runs next; the answer comes to this page.
+- **Number 23, just below: what next.**
+- **Step 1 below: the phone alert.** Ten minutes, and you hear about trouble in minutes instead
+  of from an email hours later.
+- **Yes to 18 and 19: the dates we check the bot, and the bar for real money.** They stop a rule
+  that only looks good from ever reaching your account. For 19 I need your account size, the size
+  of a trade, the loss that pauses it, and an end date.
+
+## Number 23: what next?
+
+No choice costs you money.
+
+- **(a) I look for a rule built on company news** and give it this same exam. US shares only:
+  bosses buying their own company's shares, and profits up or down on a year ago (the US
+  government gives both away free). I found no free file of ASX directors' trades. I would check
+  the data first and stop there if it is poor. Older studies found a small gain for the bosses
+  themselves, before costs. Most ideas like this fail, so expect a no.
+- **(b) I stop looking** and write you one page on buying an index fund regularly: which one, how
+  often, the fees, the worst falls so far. It commits you to nothing.
+- **(c) Both.** My pick, the page first.
+
+Answer "23 (a)", "23 (b)" or "23 (c)".
+
+## What the four-way test said (number 21 is done)
+
+PhaseMap, Momentum, Ignition and one plain rule (hold the past year's strongest shares), each
+against a similar share bought the same day and against an index fund held the same days. Every
+ASX and NASDAQ name on your lists (no crypto), eight years, the pass mark written down first. Two
+separate programs counted it and agree on every trade.
+
+- **Nobody passed, and nobody came close.**
+- **Momentum picks no better than a similar share bought the same day.** Any lead it has is most
+  likely less than its fees.
+- **PhaseMap did not beat a similar share either.** It could still have a small lead, but most
+  likely one too small to pay its fees.
+- **After fees both fell behind an index fund,** by about $15 to $17 on every $2,500 trade. About
+  half of that is the fees; the rest can be luck.
+- **Ignition trades too rarely to judge** (213 trades in eight years). The test says nothing for
+  it and little against it.
+- **The plain rule ended level with the index fund:** $34,000 ahead up to 2022, $35,000 behind
+  since. That is 1,951 trades for nothing extra.
+- **What I take from it:** none of these screens showed a rule for picking shares, so I stop
+  looking in them. They still show you what is moving; they do not tell you what to buy.
+- **If you want money on autopilot,** a regular index-fund purchase is the honest choice: that is
+  23 (b). These were very good years for the US fund, so do not expect the same again.
+- **The test is now a tool.** Once a new price rule is written and its pass mark is set, running
+  it takes five minutes and is free.
 
 ## Switch-ons only you can click (about ten minutes each)
 
@@ -60,13 +70,6 @@ Steps are in `OPERATIONS.md`, "Owner steps".
   only needs a second address.
 - **Step 4.** An encrypted copy of the book in your own Cloudflare storage. Keep
   its password in your password manager and never paste it into a chat.
-
-## Done
-
-| # | What | |
-|---|---|---|
-| 1 | The replay over every name, on ten years of prices | Run on your yes, 23 Dec; the answer is above |
-| 2 | The share-split fix: a stock that really halves late in the day stays a loss in your record | Merged and live, 23 Dec |
 
 ## Which names may the bot trade?
 
@@ -97,7 +100,7 @@ is a promise of profit.
 
 | # | Question | My pick |
 |---|---|---|
-| 12 | A trade booked in the 15 minutes after the bell pays a closing price nobody could still get (24 of 182 stock trades). Price those at the next day's open? The same early reading undid 30 of the 119 ASX alerts logged just after 4 pm in December; on a yes they wait for the 4:40 pm scan too | Yes |
+| 12 | A trade booked in the 15 minutes after the bell pays a closing price nobody could still get (24 of 182 stock trades). Price those at the next day's open, and hold ASX alerts for the 4:40 pm scan? (That early reading undid 30 of the 119 ASX alerts logged just after 4 pm in December) | Yes to both |
 | 13 | A buy needs that stock's own price for the day? One ASX trade (LFG, 26 Nov) was booked at the day before's close, about 0.28R kinder than real | Yes |
 | 14 | And a sale? Peet (PPC, open) has not traded since 16 Dec, yet the bot will book it as sold at its last price, 1.85, on 11 January. NATH went the same way in October | Wait up to two sessions for a real price, then close at the last one and mark it |
 | 15 | Check reward against risk again at the fill for reclaims, as breaks already are? Six open trades sit under the 1.5 minimum (MMSI is at 0.81). The full replay: no harm, and no gain that held in both halves of the list | Yes, as a stricter rule |
@@ -108,25 +111,55 @@ is a promise of profit.
 
 | # | Question | My pick |
 |---|---|---|
-| 18 | Freeze the five drafted checkpoints for hc4-3? A bad result then stops a setup without an argument. The replay showed the go line was drafted too loose: a worthless system would pass about one time in six. It needs 2.5 standard errors, not 1.645 | Yes, with the go line at 2.5 |
+| 18 | Freeze the five drafted checkpoints for hc4-3? A bad result then stops a setup without an argument. I drafted the line for "go" too loose: a worthless system would pass about one time in six. I would tighten it to one time in twenty | Yes, with the tighter go line |
 | 19 | Set the bar for real money? The evidence half is drafted. You add the account size, the size of a trade, the loss that pauses it, and the date we stop trying. The replay's part should be harder than I drafted it: beat a similar share bought the same day AND an index fund, not random days. No market does that today | Yes: it is what keeps real money out until something earns it |
 
 ## Next piece of work
 
 | # | Question | My pick |
 |---|---|---|
-| 20 | Phase 5: a screen for watching a bot (health, today's trades, slots, loss room, money at risk on one phone screen)? | Yes |
-| 21 | Put PhaseMap, Momentum and Ignition through the same test, in one free run with the pass mark written down first? Each must beat a similar share bought the same day AND an index fund held the same days, after fees, in the early years and in the late ones. I would enter one plain rule beside them: hold the past year's strongest shares, swapped once a month. Report only, no trade rule moves | **You said yes, 23 Dec** |
-| 22 | PhaseMap's first-target hit rate is not an edge, but the site reads as if it were. Made-up prices with nothing in them reach the first target 42% to 44% of the time; the page shows 41% for NASDAQ and 30% for the ASX. Print the hit rate of random days beside it, and reword the "liquidity is the edge" card? | Yes, small |
+| 20 | Phase 5: a screen for watching a bot (health, today's trades, slots, loss room, money at risk on one phone screen)? | Not now (I had said yes). The bot trades on paper only, and the journal page already shows its trades |
+| 22 | Two figures on the site read like an edge and are not one. PhaseMap's first-target hit rate: prices made up by coin flips reach the first target 42% to 44% of the time; the page shows 41% for NASDAQ and 30% for the ASX. And Ignition's ASX replay beat random days, which is easy; the four-way test did not confirm it. Say so beside both, and reword the "Liquidity is the edge" card? | Yes, a small job |
 
-What to expect from 21: not much. On their own replays none of the three looks better than
-what just failed. If none passes, the honest thing to automate is a regular index-fund
-purchase, and that needs no bot.
+The gain PhaseMap showed on the Insights page was too high (part of 21): it counted signals
+nobody could have bought. The sum is fixed, and the replay was run again on 23 Dec to show the new
+figure. No signal or grade was wrong.
 
-The figure on the Insights page is put right with it. PhaseMap's gain over the next 20
-sessions (+2.0% on NASDAQ) was mostly how it was counted: made-up prices with nothing in
-them printed +1.9%. The corrected figure shows after the next weekly replay (Sunday); until
-then the page says beside the old one that it reads too high. No signal or grade was wrong.
+One thing not to buy now: price history that includes the companies that have gone under. The
+tests use only companies still listed today. That flatters most rules, and still nothing passed.
+(PhaseMap is the exception. Even with that put right its lead would not pay its fees.)
 
-One thing not to buy now: a month of price history with the dead companies in it (question
-7 of the game plan). The kinder list already says no.
+## Already done: what the full replay said (number 1)
+
+Every name, ten years of prices, today's rules at the live limits: 2,865 trades.
+
+- **No edge is shown.** The bot made about $27,000 to $54,000 after fees on its $150,000 in
+  almost nine years, about 2% to 4% a year. Another share that moves about as much, bought
+  the same day, did just as well. With luck in it the true figure could be anything from a
+  loss of $53,000 to a gain of $133,000.
+- **An index fund did better.** The same dollars on the same days in the ASX fund STW and the
+  US fund QQQ made $113,000, and the worst fall was smaller (15% against 17% to 21%).
+- **Most of the gain came from six market rebounds** (the biggest: December 2018 and
+  March 2020). 141 trades made about $34,500 of the $43,000 left after fees; the other
+  2,724 made the rest.
+- **By the letter of the test I wrote beforehand, the rules pass, and I am overruling
+  that.** The yardstick I had picked, the same shares bought on random days, was too
+  easy: half of those days come while the price is still dropping towards the level.
+  Against fair opponents nothing is shown. You should know that this is my judgement,
+  made after seeing the figures.
+- **A small edge could still be hiding,** worth a few thousand dollars a year at most. The
+  nearest thing to one is the days the bot buys on: about $2,900 a year, on the trades most
+  like the live ones. But most of it came from one half of the names, very little from the last
+  three years, and an index fund bought on those days did better.
+- **None of the 23 rule changes earned its place,** and none of nine new ideas either.
+- **The live losing run looks like a weak market, not a fault in the bot.** The same
+  setups on the same days lost as much in the replay (0.09R to 0.13R a trade; live lost
+  0.085R over all 302). The -0.281R you see quoted counts closed trades only, and that
+  always reads low while the winners are still open.
+- **My first two checkpoints were drawn too tight.** Harmless trades would trip them about
+  half the time, so the trips in October and November told us very little.
+- **So: no real money on these rules.** On paper they cost nothing and will show up
+  faults, but not a small edge: that would take about 13 years of waiting.
+
+Number 2, the share-split fix, went live on 23 Dec: a stock that really halves late in the day
+stays a loss in your record.

@@ -843,7 +843,9 @@ within ±182 bars, draws filed by their parent trade's date; the statistic is
 `versus.random_timing`; the grid is robustness, never a menu; trail-26 is the
 pre-registered forward comparison; a Sunday cron per market replays so the
 forward bucket fills. Trading it needs the forward bucket to beat random timing
-AND the owner's ruling. Fences (`tests/test_ignition_fences.py`, both ways):
+AND the owner's ruling; random timing has since proved too easy an opponent, and
+the four-way test (23 Dec) did not show a lead over similar shares (213 trades,
+too few to judge). Fences (`tests/test_ignition_fences.py`, both ways):
 nothing in `broker/`, vivek, scan, conviction, confluence, morning_plays or
 run.py reaches the lens. NASDAQ bars count as forming until 16:30 New York. A
 stale stock tape (> `IGNITION_LAG_RERUN_SHARE` lagging) reruns a backstop and
@@ -1593,6 +1595,25 @@ or book row moved in these phases. Phase 4's main run, the full replay, ran on
   `tests/test_lens_trial_score.py` holding `config.LENS_TRIAL_*` to its words. 40 blind runs
   are marked first; more than 5 passing = no answer counts. One run, no second try with a
   kinder setting. The years before 2019 stay unopened: they are the second exam.
+  - **What it said (run 51259261754, 23 Dec; "What it said" in the decision doc): nobody passed
+    anywhere, nobody came close.** Bar 2.53 errors, best of the twelve 0.51. Lead a trade over
+    a similar share, both markets: PhaseMap -0.13% (error 0.17, 4,503 trades), Momentum -0.06%
+    (0.13, 12,301), Ignition -0.65% (0.72, only 213: too few to judge), the plain rule +0.49%
+    (1.49, 1,951). After fees against the index fund: -0.61%, -0.67%, -1.46%, -0.01%. A second
+    copy of the test found the same 19,021 trades and verdicts. For Momentum that is an answer:
+    even the top of its range would not pay the fees. For PhaseMap nearly: a small lead could
+    still hide (one market alone, or the companies missing from the list, about 0.25% a trade).
+  - Settled by it: no more looking for a share-picking rule in these screens, no re-tuning and
+    trying again. They stay report-only. Never show or word one of them as an edge.
+  - Any new rule can sit the same exam: add it in `lens_trial_rules.py`, write its pass mark
+    down and push it first, and count it as one more chance to be lucky. The marking and the
+    lessons are in the pass mark's twelve changes; the two that matter most: a survivors' list
+    rises, so the similar shares need the same money at work every morning (condition 5), and a
+    false price fills nothing.
+  - When to run it: Tuesday to Saturday, 8:45 to 10 am Melbourne: the US close is final and the
+    ASX is not open yet. Yahoo takes back the last US close from about 20:15 New York for one to
+    twelve hours, so a run in the Melbourne afternoon can end NASDAQ a day early for most names and
+    open with PRICED ON DIFFERENT DAYS, as this one did (4:46 pm). It touches the last day only.
 - **A count of closed trades alone reads 0.1R to 0.2R too low on a young book** (23
   Dec): stops and the 28-day clock close the losers inside a month, the winners stay
   open. hc4-1's lines count that way: on ten years of the same setups, ending at 0R,
