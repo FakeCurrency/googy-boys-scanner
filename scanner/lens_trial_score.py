@@ -84,7 +84,7 @@ class Market:
     traded: np.ndarray          # a bar with volume above 0 on that very session
     wrong_open: np.ndarray      # that session opened at a wrong price: nothing fills
     n_bars: np.ndarray          # how many bars so far
-    odd: np.ndarray             # how many wrong prices so far
+    odd: np.ndarray             # how many days with a wrong price so far
     wrong: np.ndarray           # one of them in the last 250 sessions
     jumpy: np.ndarray           # how much it moves in a day
     dollars: np.ndarray         # dollars traded a day
@@ -99,8 +99,8 @@ class Market:
     bar_c: np.ndarray
     bar_k: np.ndarray           # its worth at the close ...
     bar_ko: np.ndarray          # ... and at the open
-    bar_odd_c: np.ndarray       # this close was a wrong price
-    bar_odd_o: np.ndarray       # this open was
+    bar_odd_o: np.ndarray       # this open was a wrong price
+    bar_times: np.ndarray       # how many times the close before that day's wrong price was; 0 = it had none
     _lists: dict = field(default_factory=dict)
 
     def compared(self, row: str, d: int, by_year: bool = False) -> tuple[np.ndarray, list]:
@@ -137,8 +137,15 @@ def _held_back(x: np.ndarray) -> np.ndarray:
     return np.clip(x, 1 / limit, limit)
 
 
+def _times(x: np.ndarray, c: np.ndarray) -> np.ndarray:
+    """How many times the close before it each bar's price is, where that is more than four times away (up or
+    down): a wrong price. 0 everywhere else, and on the first bar, which has no close before it."""
+    move = np.r_[1.0, x[1:] / c[:-1]]
+    return np.where(_held_back(move) != move, move, 0.0)
+
+
 def _walk(o: np.ndarray, c: np.ndarray) -> tuple:
-    """One share's bars as worths: (K at each close, K at each open, wrong closes, wrong opens).
+    """One share's bars as worths: (K at each close, K at each open).
 
     K is the close times a correction that changes only on a wrong price. So between two days with none the
     ratio of two Ks is the ratio of the two prices to the last digit."""
@@ -147,7 +154,7 @@ def _walk(o: np.ndarray, c: np.ndarray) -> tuple:
     fix = np.cumprod(_held_back(move) / move)
     k = c * fix
     ko = o * np.r_[1.0, fix[:-1]] * (_held_back(gap) / gap)
-    return k, ko, _held_back(move) != move, _held_back(gap) != gap
+    return k, ko
 
 
 def _last_bar(day: np.ndarray, sessions: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -202,13 +209,17 @@ def build(market: str, shares: list, fund, sessions, buyable_of) -> Market:
     over, bars = int(config.LENS_TRIAL_DOLLAR_SESSIONS), []
     for j, b in enumerate(shares):
         o = np.where(b.o > 0, b.o, b.c)                       # a missing open is the close, as the bars have it
-        k, ko, odd_c, odd_o = _walk(o, b.c)
+        k, ko = _walk(o, b.c)
+        low, high = np.fmin(b.l, np.minimum(o, b.c)), np.fmax(b.h, np.maximum(o, b.c))
+        close_x, open_x, low_x, high_x = (_times(x, b.c) for x in (b.c, o, low, high))
+        times = np.select([close_x > 0, open_x > 0, high_x > 0], [close_x, open_x, high_x], low_x)   # any of the four
+        low, high = np.where(low_x > 0, np.minimum(o, b.c), low), np.where(high_x > 0, np.maximum(o, b.c), high)
         at, on = _last_bar(b.day, sessions)
         K[:, j] = np.where(at >= 0, k[at], np.nan)
         Ko[:, j] = np.where(on, ko[at], K[:, j])
         there[:, j], traded[:, j], n_bars[:, j] = on, on & (b.v[at] > 0), at + 1
-        wrong_open[:, j] = on & odd_o[at]
-        odd[:, j] = np.where(at >= 0, np.cumsum(odd_c | odd_o)[at], 0)
+        wrong_open[:, j] = on & (open_x[at] > 0)
+        odd[:, j] = np.where(at >= 0, np.cumsum(times > 0)[at], 0)
         if len(b.day) >= over:
             average = np.r_[np.full(over - 1, np.nan), np.convolve(b.c * b.v, np.ones(over), "valid") / over]
             dollars[on, j] = average[at[on]]
@@ -218,20 +229,19 @@ def build(market: str, shares: list, fund, sessions, buyable_of) -> Market:
                 raise ValueError(f"{market}: {b.ticker} has {len(b.day)} bars and {ok.size} answers to "
                                  "'could it be bought'")
             could_buy[row][:, j] = on & ok[at]
-        low, high = np.fmin(b.l, np.minimum(o, b.c)), np.fmax(b.h, np.maximum(o, b.c))
-        bars.append((j * _DAY_SPAN + b.day, o, low, high, b.c, k, ko, odd_c, odd_o))
+        bars.append((j * _DAY_SPAN + b.day, o, low, high, b.c, k, ko, open_x > 0, times))
     before = np.zeros_like(odd)
     lately, past = int(config.LENS_TRIAL_WRONG_SESSIONS), int(config.LENS_TRIAL_YEAR_SESSIONS)
     before[lately:] = odd[:-lately]
     year = np.full(shape, np.nan)
     year[past:] = K[past:, :N] / K[:-past, :N] - 1
-    fk, fko, _, _ = _walk(np.where(fund.o > 0, fund.o, fund.c), fund.c)
+    fk, fko = _walk(np.where(fund.o > 0, fund.o, fund.c), fund.c)
     at, on = _last_bar(fund.day, sessions)
     fund_close = np.where(at >= 0, fk[at], np.nan)
     first = int(np.searchsorted(sessions, _day(config.LENS_TRIAL_FROM)))
     if first < T and not np.isfinite(fund_close[max(first - 1, 0)]):
         raise ValueError(f"{market}: the index fund has no price before {_iso(sessions[first])}")
-    names = ("bar_key", "bar_o", "bar_low", "bar_high", "bar_c", "bar_k", "bar_ko", "bar_odd_c", "bar_odd_o")
+    names = ("bar_key", "bar_o", "bar_low", "bar_high", "bar_c", "bar_k", "bar_ko", "bar_odd_o", "bar_times")
     flat = [np.concatenate(x) for x in zip(*bars)] if bars else [np.zeros(0)] * len(names)
     return Market(key=market, tickers=tickers, sessions=sessions, month=_month(sessions), first=first, K=K, Ko=Ko,
                   traded=traded, wrong_open=wrong_open, n_bars=n_bars, odd=odd, wrong=odd > before,
@@ -324,7 +334,6 @@ class _Sheet:
     at_open: np.ndarray         # per sale: at that day's open (else inside the day or at its close)
     worth: np.ndarray           # per sale: what 1 put in was sold for
     worst: np.ndarray           # per sale: the same with a stop filled at the day's low
-    cut: np.ndarray             # per sale inside a day: its move, when that had to be cut to four times (else NaN)
     alike: _Alike
     alike_year: _Alike | None = None
     ends: tuple | None = None   # the month ends it is held over (_month_ends)
@@ -336,7 +345,7 @@ class _Sheet:
         out = replace(self, trades=[t for t, k in zip(self.trades, which) if k], group=self.group[which],
                       rows=self.rows[which], own=self.own[which], d=self.d[which], of=new[self.of[sale]],
                       x=self.x[sale], part=self.part[sale], at_open=self.at_open[sale], worth=self.worth[sale],
-                      worst=self.worst[sale], cut=self.cut[sale], alike=only(self.alike),
+                      worst=self.worst[sale], alike=only(self.alike),
                       alike_year=only(self.alike_year))
         out.ends = _month_ends(out)
         return out
@@ -501,8 +510,6 @@ def _read(m: Market, trades: list[dict]) -> _Sheet:
     return _Sheet(m=m, trades=trades, group=group, rows=rows, own=own, d=d, of=of,
                   x=np.minimum(np.searchsorted(m.sessions, when), len(m.sessions) - 1),    # not a session: the next
                   part=part, at_open=at_open, worth=worth, worst=np.where(worst == price, worth, inside(worst)),
-                  cut=np.where((kind == KINDS.index("in")) & (_held_back(price / before) != price / before),
-                               price / before, np.nan),
                   alike=_similar(m, rows, d, own), alike_year=_similar(m, rows, d, own, by_year=True))
 
 
@@ -855,24 +862,19 @@ def _likeness(each: dict) -> dict:
 
 
 def _wrong_prices(s: _Sheet) -> dict[int, list[dict]]:
-    """The trades that held a wrong price: {its number: each such day, and how big the move was before it was cut to
-    four times}."""
+    """The trades that held a wrong price: {its number: each such day, and how many times the close before it that
+    price was}. Any of a day's four prices counts, from the day of the buy to that of the last sale; but not that last
+    day when it was sold at the open, for the share was gone by then."""
     m, out = s.m, {}
     last = np.zeros(len(s.d), dtype=np.int64)
     last[s.of] = np.arange(len(s.of))                         # each trade's last sale
-    so_far = np.r_[0, np.cumsum(m.bar_odd_c | m.bar_odd_o)]
+    so_far = np.r_[0, np.cumsum(m.bar_times > 0)]
     b0, _ = _bars_at(m, s.own, m.sessions[s.d + 1])
     b1, _ = _bars_at(m, s.own, np.array([t["legs"][-1][0] for t in s.trades], dtype=np.int64))
-    cut = np.bincount(s.of, np.isfinite(s.cut), len(s.d)) > 0
-    for i in np.flatnonzero((so_far[b1 + 1] > so_far[b0]) | cut):
-        moves = {leg[0]: size for leg, size in zip(s.trades[i]["legs"], s.cut[s.of == i]) if np.isfinite(size)}
-        for b in range(int(b0[i]), int(b1[i]) + 1):
-            sold = b == b1[i] and s.at_open[last[i]]          # gone at the open: that day's close is not its own
-            now = m.bar_c[b] if m.bar_odd_c[b] and not sold else m.bar_o[b] if m.bar_odd_o[b] else None
-            if now is not None:
-                moves[int(m.bar_key[b] % _DAY_SPAN)] = now / m.bar_c[b - 1]
-        if moves:
-            out[int(i)] = [{"day": _iso(day), "times": float(size)} for day, size in sorted(moves.items())]
+    end = b1 + ~s.at_open[last]                               # one past the last bar it held
+    for i in np.flatnonzero(so_far[end] > so_far[b0]):
+        out[int(i)] = [{"day": _iso(m.bar_key[b] % _DAY_SPAN), "times": float(m.bar_times[b])}
+                       for b in range(int(b0[i]), int(end[i])) if m.bar_times[b] > 0]
     return out
 
 

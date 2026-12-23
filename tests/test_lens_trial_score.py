@@ -610,8 +610,9 @@ def test_a_wrong_price_is_counted_as_four_times(odd):
     assert m.K[400:, 20] / m.K[400, 20] == pytest.approx(split[400:] / split[400], abs=1e-12)
     # nobody else is touched, and a move of just under four times is a move
     assert m.K[:, 11] == pytest.approx(shares[11].c, abs=1e-12) and not m.wrong[:, 11].any()
-    k, _ko, odd_c, _odd_o = ls._walk(np.array([1.0, 3.99, 1.0]), np.array([1.0, 3.99, 1.0]))
-    assert k.tolist() == pytest.approx([1, 3.99, 1]) and not odd_c.any()
+    just_under = np.array([1.0, 3.99, 1.0])
+    assert ls._walk(just_under, just_under)[0].tolist() == pytest.approx([1, 3.99, 1])
+    assert not ls._times(just_under, just_under).any()
 
 
 def test_a_share_with_a_wrong_price_is_nobodys_similar_share_for_250_sessions(odd):
@@ -741,20 +742,50 @@ def test_both_sides_count_a_wrong_price_as_four_times_and_the_trade_is_listed(od
     assert _cell(answer, "momentum")["likeness"]["similar_wrong"] == 1, "S20 on the other side of the trade in S21"
 
 
+def _rebuilt(shares, day):
+    return ls.build("asx", shares, Bars("FUND", "asx", day, *[np.full(820, 100.0)] * 5), day, _any_time)
+
+
 def test_a_sale_inside_a_day_is_held_back_and_listed_like_any_other_move(odd):
-    """A bad low that touches a stop, on a day whose open and close are both right."""
+    """A crash to a tenth inside one day, for good: the stop on the way down is a price like any other."""
+    _m, shares, day = odd
+    b, before = shares[11], shares[11].c[404]
+    for x in (b.o, b.h, b.l, b.c):
+        x[406:] /= 10
+    b.l[405], b.c[405] = b.l[405] / 10, b.c[405] / 10
+    m, crash = _rebuilt(shares, day), b.c[405] / before
+    assert m.wrong[405, 11] and not m.wrong_open[405, 11]
+    for level, counted in ((0.2, 0.25), (0.3, 0.3)):                      # five times down is cut to four, 3.3 is not
+        trade = _trade(b, 390, [(400, "open", 0.5), (405, "in", 0.5, level * before)])
+        exam = ls.prepare({"asx": m}, [trade])
+        made = 0.5 * b.o[400] / b.o[391] + 0.5 * counted * before / b.o[391] - 1
+        assert ls.per_trade(exam)["own"] == [pytest.approx(made, abs=1e-12)]
+        assert [x["moves"] for x in ls.mark(exam)["wrong_prices"]] == [
+            [{"day": ls._iso(day[405]), "times": pytest.approx(crash)}]]
+
+
+@pytest.mark.parametrize("side, times", [("h", 10.0), ("l", 0.1)])
+def test_a_wrong_high_or_low_alone_is_a_wrong_price_that_moves_nothing(odd, side, times):
     _m, shares, day = odd
     b = shares[11]
-    b.l[405] = b.c[404] / 10
-    m = ls.build("asx", shares, Bars("FUND", "asx", day, *[np.full(820, 100.0)] * 5), day, _any_time)
-    assert not m.wrong[:, 11].any()
-    for level, counted in ((0.2, 0.25), (0.3, 0.3)):                      # five times down is cut to four, 3.3 is not
-        trade = _trade(b, 390, [(400, "open", 0.5), (405, "in", 0.5, level * b.c[404])])
+    fair = _rebuilt(shares, day)
+    getattr(b, side)[405] = times * b.c[404]
+    m = _rebuilt(shares, day)
+    assert np.flatnonzero(m.wrong[:, 11]).tolist() == list(range(405, 655)), "nobody's similar share for 250 sessions"
+    assert not m.wrong_open[:, 11].any() and np.array_equal(m.K, fair.K) and np.array_equal(m.Ko, fair.Ko)
+    moves = [{"day": ls._iso(day[405]), "times": pytest.approx(times)}]
+    for legs, listed in (([(420, "close", 1.0)], [moves]), ([(405, "close", 1.0)], [moves]),
+                         ([(405, "open", 1.0)], []),                      # gone at that day's open
+                         ([(404, "close", 1.0)], [])):
+        trade = _trade(b, 390, legs)
         exam = ls.prepare({"asx": m}, [trade])
-        made = 0.5 * b.o[400] / b.o[391] + 0.5 * counted * b.c[404] / b.o[391] - 1
-        assert ls.per_trade(exam)["own"] == [pytest.approx(made, abs=1e-12)]
-        listed = [x["moves"] for x in ls.mark(exam)["wrong_prices"]]
-        assert listed == ([[{"day": ls._iso(day[405]), "times": pytest.approx(0.2)}]] if level < 0.25 else [])
+        assert ls.per_trade(exam)["own"] == ls.per_trade(ls.prepare({"asx": fair}, [trade]))["own"]
+        assert [x["moves"] for x in ls.mark(exam)["wrong_prices"]] == listed, legs
+    assert [x["moves"] for x in ls.mark(ls.prepare({"asx": m}, [
+        _trade(b, 404, [(410, "close", 1.0)])]))["wrong_prices"]] == [moves], "bought at that day's open"
+    # no order fills at such a price, so a sale at one was made by other rules
+    with pytest.raises(ValueError, match="at a price that day never saw"):
+        ls.prepare({"asx": m}, [_trade(b, 390, [(405, "in", 1.0, (1 + times) / 2 * b.c[404])])])
 
 
 # ── the plain rule ───────────────────────────────────────────────────────────
@@ -1275,6 +1306,17 @@ def test_every_number_in_config_is_the_one_the_pass_mark_states():
             f"Condition 4's past year is {c.LENS_TRIAL_YEAR_SESSIONS} sessions.",
         ("RANGE_ERRORS",):
             f"The range printed beside an answer is {word[c.LENS_TRIAL_RANGE_ERRORS]} errors either way.",
+        ("(a wrong price)",):
+            f"A wrong price is any of a day's four prices (open, high, low, close) more than {limit} times away from the "
+            f"close before. One such day keeps a share off the plain rule's list and out of the similar shares for "
+            f"{c.LENS_TRIAL_WRONG_SESSIONS} sessions, and condition 6 leaves out every trade that held one.",
+        ("(who waits)",):
+            "Only the trade itself waits. A similar share with a wrong price on the day of a sale is sold that day",
+        ("(the scale, and one bar)",):
+            "Condition 5 scales by the usual move of the share bought over the average of its similar shares' usual moves. "
+            "Conditions 5 and 6 are held to condition 1's bar.",
+        ("(too few, counted once)",):
+            f"The {c.LENS_TRIAL_MIN_MONTHS} months are counted once, on all the trades.",
         ("(a wrong open)", "DAY_LIMIT"):
             f"When a share opens more than {limit} times away from its close before, up or down, nothing is bought or sold "
             "in it that day.",
