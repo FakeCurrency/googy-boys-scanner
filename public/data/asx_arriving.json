@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "market": "asx",
-  "generated_at": "2026-12-23T16:13:38+11:00",
+  "generated_at": "2026-12-23T16:43:34+11:00",
   "rule": {
     "floor": 100000,
     "min_rvol": 3.0,
@@ -27,23 +27,10 @@
       "sector": "Materials",
       "dir": "SHORT",
       "price": 0.027,
-      "turnover_avg20": 52808,
-      "turnover_today": 161433,
-      "rvol": 3.0,
-      "adv_usd": 52808.18,
-      "fund": false,
-      "is_product": false
-    },
-    {
-      "symbol": "KZR",
-      "name": "Kalamazoo Resources Limited",
-      "sector": "Materials",
-      "dir": "SHORT",
-      "price": 0.12,
-      "turnover_avg20": 40016,
-      "turnover_today": 125874,
+      "turnover_avg20": 53480,
+      "turnover_today": 174880,
       "rvol": 3.2,
-      "adv_usd": 40016.65,
+      "adv_usd": 53480.51,
       "fund": false,
       "is_product": false
     },
@@ -53,10 +40,23 @@
       "sector": "Software & Services",
       "dir": "SHORT",
       "price": 0.027,
-      "turnover_avg20": 25920,
-      "turnover_today": 101613,
-      "rvol": 3.5,
-      "adv_usd": 25920.48,
+      "turnover_avg20": 26426,
+      "turnover_today": 111728,
+      "rvol": 3.8,
+      "adv_usd": 26426.27,
+      "fund": false,
+      "is_product": false
+    },
+    {
+      "symbol": "GNE",
+      "name": "Genesis Energy Limited",
+      "sector": "Utilities",
+      "dir": "LONG",
+      "price": 2.05999994,
+      "turnover_avg20": 32286,
+      "turnover_today": 100756,
+      "rvol": 3.0,
+      "adv_usd": 32286.5,
       "fund": false,
       "is_product": false
     }
