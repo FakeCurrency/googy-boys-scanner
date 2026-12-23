@@ -144,8 +144,12 @@
       `${spct(nas && nas.all && nas.all.fwd_20)} vs ${spct(nrb.fwd_20)}. ` +
       (newWay.length ? `${leftOut(...newWay)} ` : "") +
       (oldWay.length ? stillCount(newWay.length ? `The ${oldWay[0]} gains` : "These gains", "too high")
-        : "No fees are taken off. What counts is the signal line's lead over the random line, and a " +
-          "lead of a few tenths of a percent can be luck."));
+        // The check: 23 Dec 2026, on the four-way run's own prices; its figures are in
+        // docs/DECISIONS_2026-10-14.md, "Found on the way: PhaseMap's published gain".
+        : "No fees are taken off. What counts is the signal line's lead over the random line, and even " +
+          "that is no sign of good picks: when it was checked it was small enough to be luck, and other " +
+          "shares about as jumpy, given the same orders on the same days, had gained about as much " +
+          "after 20 sessions."));
 
     if (asx.stall)
       set("fi-fifty", "The 50% rule, measured",

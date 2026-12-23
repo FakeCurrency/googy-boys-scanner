@@ -123,9 +123,9 @@ is a promise of profit.
 
 PhaseMap's gain on the Insights page is put right (part of 21): it had counted signals nobody
 could have bought. What counts there is the lead over the same orders placed on random days. After
-20 sessions it is now 0.7% on NASDAQ (it said 2.3%) and 0.2% on the ASX (it said 0.75%), before
-fees. The harder test above, against similar shares bought the same day, found no lead at all. No
-signal or grade was wrong.
+20 sessions it is now 0.7% on NASDAQ (it said 2.3%) and 0.2% on the ASX (it said 0.75%). Even that
+is no sign of good picks: it is small enough to be luck, and other shares bought the same day the
+same way gained about as much. No signal or grade was wrong.
 
 One thing not to buy now: price history that includes the companies that have gone under. The
 tests use only companies still listed today. That flatters most rules, and still nothing passed.
