@@ -2455,3 +2455,78 @@ year (the three screens only); (5) condition 1 holds again at the same jumpiness
 same money at work; (6) all of that holds without the trades that held a wrong price. With
 something held in fewer than 24 months it is too few to judge, and with more than 5 of the 40
 blind runs passing nobody gets an answer.
+
+### What it said (23 Dec, started 4:46 pm Melbourne)
+
+One run, five minutes on GitHub (Actions run 51259261754, commit dd36659): 2,944 names, prices
+for 2,928 of them, no crypto, buys from January 2019 to December 2026. A second copy of the test, written
+apart from the first, then went through the same prices (run 51260069578). All 19,021 trades and
+all twelve verdicts came out the same.
+
+**Nobody passed anywhere, and nobody came close.** The marking passed its own check first: 4 of
+the 40 blind runs got through somewhere, and up to 5 is luck. An error is how far luck alone
+usually moves a figure. To pass, a lead had to be 2.53 errors or more. The best of the twelve,
+the plain rule on NASDAQ, reached 0.51.
+
+| Both markets, $2,500 a trade | Trades | Lead over a similar share, a trade | After fees, against the index fund | In dollars, eight years |
+|---|---|---|---|---|
+| PhaseMap | 4,503 | -0.13% (error 0.17) | -0.61% (error 0.28) | -$69,000 |
+| Momentum | 12,301 | -0.06% (error 0.13) | -0.67% (error 0.27) | -$207,000 |
+| Ignition | 213 | -0.65% (error 0.72) | -1.46% (error 0.72) | -$7,800 |
+| The plain rule | 1,951 | +0.49% (error 1.49) | -0.01% (error 2.38) | -$500 |
+
+(The dollars are what each made after its fees, less what the same dollars made in STW or QQQ on
+the same days, with A$ and US$ added one for one. One market at a time says the same: none of the
+eight lines comes near the bar.)
+
+- **Momentum picks no better than a similar share bought the same day,** and it trades often
+  enough for that to be an answer. With the same money at work on both sides (check 5, the
+  cleanest reading) its true lead is most likely between -0.39% and +0.08% a trade. A buy and its
+  sale cost about 0.4%. Even the top of that range would not pay the fees, on either market.
+- **For PhaseMap it is nearly an answer.** Its true lead is most likely between -0.45% and +0.22%,
+  and its fees are about 0.3%. Two things leave the door open a crack. On each market alone the
+  top of the range just clears the fees (0.68% against 0.58% on the ASX, 0.22% against 0.17% on
+  NASDAQ). And the list has no companies that went under. In the trials on made-up prices, leaving
+  them out made PhaseMap look about 0.25% a trade worse. Add that and it leads by about 0.1%, or
+  0.4% on the ASX: still well under the bar, and less than the fees.
+- **What was judged of PhaseMap:** its A+ and A cards, bought at the next open and not at the
+  entry band drawn on the card, and only shares the bot could buy. That is about 1 card in 5 on
+  the ASX and 7 in 10 on NASDAQ. Waiting for the band was not tested.
+- **Both were behind the index fund, by 2.2 and 2.5 errors.** About half of the gap is their own
+  fees; before fees they were about 1.2 errors behind, which luck can do. The money they had in
+  the market made 13% and 8% a year. In the fund, on the same days, it would have made 26% and
+  18%. Those were very good years for QQQ, not a promise.
+- **Ignition trades too rarely to be judged:** 213 trades in eight years. Its true lead could be
+  anything from -2.1% to +0.7%. Both markets read below zero. With thinly traded shares let in, as
+  its own page does, it reads +0.8% (error 1.4), and its older ASX replay beat random days, which
+  is an easy opponent. None of that is enough either way.
+- **The plain rule ended level with the index fund** and swung wildly on the way: $34,000 ahead of
+  it in the early years, $35,000 behind in the late ones. With swings like that eight years cannot
+  tell: the true figure could be 4.8% a trade behind or 4.7% ahead. The list holds only companies
+  that are still listed, which helps it against the fund, so in life it would probably have done
+  worse.
+- **One note on the prices:** for 15 of the 16 pieces NASDAQ ended on 21 December, for one on the
+  22nd. That touches the last day only.
+- **What happens now:** as written beforehand, I stop looking for a share-picking rule in these
+  screens, and nothing is tuned and tried again. What comes next is his number 23.
+
+Five reviewers read this part before it was merged. The figures were right. Several sentences
+claimed more than the figures did, among them that PhaseMap's result was as firm as Momentum's,
+and were rewritten.
+
+### Number 23 (a): what is known before he picks (looked up 23 Dec, nothing downloaded)
+
+- **US insiders' purchases:** free, from the SEC, one file a quarter since 2006, as filed
+  ([Insider Transactions Data Sets](https://www.sec.gov/data-research/sec-markets-data/insider-transactions-data-sets)).
+- **US company results:** free, from the SEC, one file a quarter since 2009, as filed
+  ([Financial Statement Data Sets](https://www.sec.gov/data/financial-statement-data-sets)).
+  That gives a result against the same quarter a year before. It does not give what was forecast:
+  I know of no free record of past forecasts that can be trusted.
+- **ASX directors' purchases:** each notice is a separate PDF. I found no free file of them all.
+- **What others found:** insiders' own purchases gained about 0.4% a month more than they should
+  have in 1975 to 1996, before costs
+  ([Jeng, Metrick and Zeckhauser, 1999](https://www.nber.org/papers/w6913); the version printed in
+  2003 says more than 6% a year). Someone copying them buys days later, once the notice is out,
+  when part of that is gone. It is also well known, so the pass mark must be written first, and a
+  no is the likely answer.
+- **Still missing either way:** prices of the companies that have gone under.

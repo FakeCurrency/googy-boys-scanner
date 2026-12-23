@@ -34,8 +34,9 @@
 #   its downloads, 1 to 3 min for twice the names by full_replay.yml's count,
 #   plus a minute to set up: 4 min. Two waves of 8, so 8 min. The pool, measured
 #   at that size (76,000 trades): 1 min on one core and under 2 GB of memory.
-# About a quarter of an hour in all. The timeouts leave room for a day on which
-# Yahoo keeps the downloads waiting.
+# About a quarter of an hour in all by that sum; the first real run (23 Dec 2026)
+# took five minutes. The timeouts leave room for a day on which Yahoo keeps the
+# downloads waiting.
 #
 # READ-ONLY, like full_replay.yml: contents: read, commits nothing (so no
 # assert_staged and no WATCHDOG_RUNS entry), its own concurrency group (the
