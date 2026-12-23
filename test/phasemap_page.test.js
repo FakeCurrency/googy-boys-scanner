@@ -325,7 +325,7 @@ async function deliver(app, market, body) {
     const TOO_HIGH = "gains still count signals whose price never came back to the entry level, " +
       "so they read too high; the next weekly replay corrects them.";
     const LEFT_OUT = "Signals whose price never came back to the entry level were never bought and are left out of the gains: ";
-    const PAYS = "Where the signal line beats the random line is where this pattern pays; a lead of a few tenths of a percent can be luck.";
+    const PAYS = "No fees are taken off. What counts is the signal line's lead over the random line, and a lead of a few tenths of a percent can be luck.";
     const cards = async (asx, nas) => {
       const els = await run(asx, nas);
       const got = ["fi-frontload", "fi-oos", "fi-liquidity"].map((id) => els[id].innerHTML);
@@ -338,7 +338,7 @@ async function deliver(app, market, body) {
     {
       const [edge, oos, liquid] = await cards(before, before);
       ok(edge.includes("20: +0.9% vs +0.0%. NASDAQ at 20: +0.9% vs +0.0%. These " + TOO_HIGH), `an old file is flagged: ${edge}`);
-      ok(!edge.includes(PAYS), "and nothing is said to pay on figures that read too high");
+      ok(!edge.includes(PAYS), "and no lead is read off figures that read too high");
       ok(oos.includes("+0.9% in-sample vs +0.3% out-of-sample (hit rates 30% vs 30%). These " + TOO_HIGH), `in the split too: ${oos}`);
       ok(liquid.includes("The drawdowns still count signals whose price never came back to the entry level, so they read " +
         "too mild; the next weekly replay corrects them."), `a drawdown errs the other way: ${liquid}`);
@@ -354,6 +354,7 @@ async function deliver(app, market, body) {
       ok(liquid.includes("The drawdowns leave out signals whose price never came back to the entry level; the hit rates count them."),
         `and what the drawdowns are of: ${liquid}`);
       ok(![edge, oos, liquid].some((html) => html.includes("still count")), "the old warning is gone");
+      ok(!/\bpays\b/.test(edge), "ahead of random days before fees is not money made");
       ok((await cards(after(850, 150), null))[0].includes(LEFT_OUT + "15% of the ASX ones. " + PAYS), "one market alone");
     }
     // a market Yahoo cut short on the Sunday keeps its old file for a week
