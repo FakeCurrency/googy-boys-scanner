@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-22T22:28:07+00:00",
+  "generated_at": "2026-12-23T05:53:44+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-21",
+  "last_closed_bar": "2026-12-22",
   "report_only": true,
   "regime": {
-    "btc_close": 45047.52,
-    "btc_sma200": 68773.51,
+    "btc_close": 48033.77,
+    "btc_sma200": 68708.39,
     "btc_above_200": false,
-    "btc_vs_200_pct": -34.5,
-    "as_of": "2026-12-21"
+    "btc_vs_200_pct": -30.1,
+    "as_of": "2026-12-22"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -49,10 +49,10 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 177,
+    "downloaded": 176,
     "screened": 145,
     "skipped": {
-      "short history": 26,
+      "short history": 25,
       "stale frame": 6
     },
     "counts": {
@@ -64,17 +64,18 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-21",
-      "raw_last": "2026-12-22",
-      "expected_completed": "2026-12-21",
-      "lagging": 0,
-      "screened": 171,
+      "completed_last": "2026-12-22",
+      "raw_last": "2026-12-23",
+      "expected_completed": "2026-12-22",
+      "lagging": 38,
+      "screened": 170,
       "completed_dist": {
-        "2026-12-21": 171,
+        "2026-12-22": 132,
+        "2026-12-21": 38,
         "2026-12-13": 6
       },
       "raw_dist": {
-        "2026-12-22": 171,
+        "2026-12-23": 170,
         "2026-12-13": 6
       },
       "rows_lagging": 0
@@ -83,8 +84,8 @@
       "mode": "exchange",
       "by_source": {
         "binance_vision": 112,
-        "yahoo": 37,
-        "coinbase": 22
+        "yahoo": 38,
+        "coinbase": 20
       },
       "dead": {
         "binance": "HTTP 451",
@@ -111,6 +112,7 @@
         "COCO",
         "CRCLX",
         "DGAI",
+        "EDGE",
         "FLASH",
         "GOMINING",
         "GT",
@@ -140,6 +142,7 @@
         "PI",
         "PIEVERSE",
         "Q",
+        "QQQX",
         "QRL",
         "RAIN",
         "RLB",
@@ -149,13 +152,15 @@
         "SOON",
         "SOSO",
         "SPCXX",
-        "SPYX",
-        "UB",
-        "ULTIMA"
+        "SPYX"
       ],
-      "yahoo_fallback": 37,
+      "yahoo_fallback": 38,
       "identity_rejected": {
         "BR": [
+          "yahoo"
+        ],
+        "EDGE": [
+          "coinbase",
           "yahoo"
         ],
         "M": [
@@ -175,9 +180,6 @@
         "LIT": [
           "binance_vision"
         ],
-        "PROS": [
-          "binance_vision"
-        ],
         "XMR": [
           "binance_vision"
         ]
@@ -193,6 +195,7 @@
       "refused": [
         "BR-USD",
         "BTT-USD",
+        "EDGE-USD",
         "HTX-USD",
         "LIT-USD",
         "M-USD",
@@ -203,18 +206,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 171,
+      "fresh": 170,
       "reused": 6,
-      "merged": 177,
+      "merged": 176,
       "universe": 201,
       "stale_dropped": 0,
-      "refused": 2
+      "refused": 3
     },
     "mcap": {
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 129.5
+    "elapsed_s": 125.1
   },
   "results": [],
   "errors": []
