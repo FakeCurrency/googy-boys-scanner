@@ -2316,11 +2316,13 @@ Change 8 is the one that can help a contestant: it takes a meaningless bar out o
    twice: once as written, and once with the money in the similar shares scaled so that
    they move as much as the share bought (its usual move in a day over theirs, both known
    on the day of the signal). With it the same blind contestant led by 0.3.
-6. *A wrong price fills nothing.* Nothing is bought or sold on a day that opens at a wrong
-   price: every order waits for the next day. If only the day's high or low is wrong, the
-   higher and the lower of its open and close stand in for them. (One false day had turned
-   a lead of -$14 into +$6,901.) A share that opens at a wrong price on the day of the buy
-   is not a similar share for that trade.
+6. *A wrong price fills nothing.* When a share opens more than four times away from its
+   close before, up or down, nothing is bought or sold in it that day. A buy planned for
+   that open is no trade (the plain rule: not this month), and every sale waits for the
+   next day it trades. If only the day's high or low is that far away, the higher or the
+   lower of its open and close stands in for it. (One false day had turned a lead of -$14
+   into +$6,901.) A share that opens at a wrong price on the day of the buy is not a
+   similar share for that trade.
 7. *Condition 6, without the wrong prices.* A pass has to stand, by all the other
    conditions, with every trade that held a wrong price left out.
 8. *Too few to judge.* A contestant that held something in fewer than **24 of the 96
