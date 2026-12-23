@@ -493,6 +493,15 @@ def test_a_trade_with_no_past_year_yet_is_marked_but_has_no_say_in_check_4(monke
     assert (both["clean"]["trades"], both["clean"]["year"]) == (2, alone["year"]), "check 6 divides by the same one"
 
 
+def test_a_share_with_days_missing_has_a_past_year_once_it_has_252_prices_before_the_signal(monkeypatch):
+    """A year is 8 sessions here. A was listed 8 sessions before session 8 but has no price on session 3, so there
+    it has 7 prices before the signal: no past year yet. A session later it has 8."""
+    shares, fund, day = _hand(monkeypatch)
+    shares[0] = _only(shares[0], day != day[3])
+    year = ls.build("asx", shares, fund, day, _any_time).year
+    assert np.isnan(year[8, 0]) and np.isfinite(year[9, 0]) and np.isfinite(year[8, 1])
+
+
 def test_the_shares_offered_are_the_ones_that_row_could_buy_and_that_trade_the_next_day(monkeypatch):
     shares, fund, day = _hand(monkeypatch)
     not_b = lambda b: np.full(len(b.day), b.ticker != "B")
