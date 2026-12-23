@@ -2189,9 +2189,15 @@ and the stalls. A bar that opens beyond the level fills at its open.
 - The page shows the corrected gain once the weekly replay has run (Sundays, 08:00 UTC).
   Until then it says beside the old figure that it reads too high. That replay is also the
   first under ruleset 1.4.0, so not every change in it comes from this.
-- **One for him, not changed:** the first-target hit rate counts every signal, also the ones
-  nobody could buy. On the stored ASX prices it is 35.7% of all signals, 29.8% of those that
-  could be bought and 78.4% of those that never came back.
+- A second pair of eyes tried to prove the correction wrong on fresh made-up prices: 237,294
+  signals gained +0.05% at 20 sessions (error 0.04), and a planted gain of 2.02% was found as
+  2.00%.
+- **One for him, not changed (number 22 on his list):** the first-target hit rate looks like
+  an edge and is not one. Prices with nothing in them reach the first target 42% to 44% of
+  the time; the page shows 41% for NASDAQ and 30% for the ASX. It also counts signals nobody
+  could buy: on the stored ASX prices it is 35.7% of all signals, 29.8% of those that could be
+  bought and 78.4% of those that never came back. The card on the page that calls liquidity
+  the edge, and the sentence on PhaseMap's cards, both rest on it.
 
 ## 23 Dec 2026: the other three screens take the same exam
 

@@ -117,6 +117,7 @@ is a promise of profit.
 |---|---|---|
 | 20 | Phase 5: a screen for watching a bot (health, today's trades, slots, loss room, money at risk on one phone screen)? | Yes |
 | 21 | Put PhaseMap, Momentum and Ignition through the same test, in one free run with the pass mark written down first? Each must beat a similar share bought the same day AND an index fund held the same days, after fees, in the early years and in the late ones. I would enter one plain rule beside them: hold the past year's strongest shares, swapped once a month. Report only, no trade rule moves | **You said yes, 23 Dec** |
+| 22 | PhaseMap's first-target hit rate is not an edge, but the site reads as if it were. Made-up prices with nothing in them reach the first target 42% to 44% of the time; the page shows 41% for NASDAQ and 30% for the ASX. Print the hit rate of random days beside it, and reword the "liquidity is the edge" card? | Yes, small |
 
 What to expect from 21: not much. On their own replays none of the three looks better than
 what just failed. If none passes, the honest thing to automate is a regular index-fund
