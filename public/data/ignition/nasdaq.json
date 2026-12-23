@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-22T02:49:47+00:00",
+  "generated_at": "2026-12-23T01:35:19+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-21",
+  "last_closed_bar": "2026-12-22",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 25017.28,
-    "sma200": 25285.52,
+    "close": 24745.98,
+    "sma200": 25295.77,
     "above_200": false,
-    "vs_200_pct": -1.1,
-    "as_of": "2026-12-21"
+    "vs_200_pct": -2.2,
+    "as_of": "2026-12-22"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -66,20 +66,22 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-21",
-      "raw_last": "2026-12-21",
-      "expected_completed": "2026-12-21",
-      "lagging": 0,
+      "completed_last": "2026-12-22",
+      "raw_last": "2026-12-22",
+      "expected_completed": "2026-12-22",
+      "lagging": 1287,
       "screened": 1402,
       "completed_dist": {
-        "2026-12-21": 1402,
+        "2026-12-22": 115,
+        "2026-12-21": 1287,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-21": 1402,
+        "2026-12-22": 115,
+        "2026-12-21": 1287,
         "2026-11-20": 1
       },
-      "rows_lagging": 0
+      "rows_lagging": 4
     },
     "sources": {
       "mode": "yahoo",
@@ -110,7 +112,7 @@
       "rows": 4,
       "have": 4
     },
-    "elapsed_s": 96.5
+    "elapsed_s": 111.6
   },
   "results": [
     {
@@ -158,7 +160,7 @@
       "trail": 55.92111164,
       "mcap": 5284215808.0,
       "mcap_asof": "2026-12-22",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "PTON",
