@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-23T20:20:38+00:00",
+  "generated_at": "2026-12-24T01:41:53+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-22",
+  "last_closed_bar": "2026-12-23",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 25017.28,
-    "sma200": 25285.52,
+    "close": 25028.96,
+    "sma200": 25307.43,
     "above_200": false,
     "vs_200_pct": -1.1,
-    "as_of": "2026-12-21"
+    "as_of": "2026-12-23"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -50,43 +50,43 @@
     }
   },
   "summary": {
-    "universe": 1401,
-    "downloaded": 1401,
-    "screened": 1307,
+    "universe": 1402,
+    "downloaded": 1402,
+    "screened": 1308,
     "skipped": {
       "short history": 93,
       "stale frame": 1
     },
     "counts": {
       "IGNITING": 0,
-      "RUNNING": 1,
-      "CLOSED": 0,
-      "COILED": 3,
+      "RUNNING": 0,
+      "CLOSED": 1,
+      "COILED": 2,
       "provisional": 0,
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-22",
+      "completed_last": "2026-12-23",
       "raw_last": "2026-12-23",
-      "expected_completed": "2026-12-22",
-      "lagging": 1388,
-      "screened": 1400,
+      "expected_completed": "2026-12-23",
+      "lagging": 1288,
+      "screened": 1401,
       "completed_dist": {
-        "2026-12-22": 12,
-        "2026-12-21": 1388,
+        "2026-12-23": 113,
+        "2026-12-22": 1288,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-23": 1391,
-        "2026-12-21": 9,
+        "2026-12-23": 113,
+        "2026-12-22": 1288,
         "2026-11-20": 1
       },
-      "rows_lagging": 4
+      "rows_lagging": 3
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1401
+        "yahoo": 1402
       },
       "dead": {},
       "errors": {},
@@ -101,18 +101,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1391,
-      "reused": 10,
-      "merged": 1401,
-      "universe": 1401,
+      "fresh": 1402,
+      "reused": 0,
+      "merged": 1402,
+      "universe": 1402,
       "stale_dropped": 0,
       "refused": 0
     },
     "mcap": {
-      "rows": 4,
-      "have": 4
+      "rows": 3,
+      "have": 3
     },
-    "elapsed_s": 109.4
+    "elapsed_s": 107.1
   },
   "results": [
     {
@@ -125,7 +125,7 @@
       "entry": 60.34999847,
       "entry_basis": "next_open",
       "entry_date": "2026-12-14",
-      "bars_since": 6,
+      "bars_since": 7,
       "rvol": 3.05,
       "ext_pct": 12.7,
       "turnover_trigger": 108275721.0,
@@ -151,13 +151,18 @@
         "coiled_bars": 1
       },
       "mfe_r": 0.04,
-      "state": "RUNNING",
+      "exit_reason": "trail",
+      "exit_date": "2026-12-22",
+      "exit_price": 56.13000107,
+      "exit_r": -0.48,
+      "exit_pending": true,
+      "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-12-21",
-      "price": 55.57500076,
-      "change_pct": -7.9,
-      "r_now": -0.55,
-      "trail": 55.92111164,
+      "last_bar": "2026-12-22",
+      "price": 56.13000107,
+      "change_pct": -7.0,
+      "r_now": -0.48,
+      "trail": 56.26666726,
       "mcap": 5284215808.0,
       "mcap_asof": "2026-12-22",
       "mcap_src": "previous"
@@ -169,10 +174,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 3.36,
-        "atr_pctl": 18.3,
-        "vol_pctl": 29.0,
-        "drawdown_pct": 45.6,
+        "ribbon_pct": 3.19,
+        "atr_pctl": 19.6,
+        "vol_pctl": 24.6,
+        "drawdown_pct": 47.6,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-16"
@@ -184,39 +189,11 @@
       },
       "breakout_level": 6.03000021,
       "provisional": false,
-      "last_bar": "2026-12-21",
-      "price": 5.75500011,
+      "last_bar": "2026-12-22",
+      "price": 5.71000004,
       "mcap": 2643892992.0,
       "mcap_asof": "2026-12-21",
       "mcap_src": "cache"
-    },
-    {
-      "symbol": "ALGN",
-      "name": "Align Technology, Inc. - Common Stock",
-      "yf": "ALGN",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 13.98,
-        "atr_pctl": 31.7,
-        "vol_pctl": 9.9,
-        "drawdown_pct": 56.6,
-        "coiled": false,
-        "coiled_bars": 0,
-        "last_coiled": "2026-12-08"
-      },
-      "base": {
-        "high": 177.03999329,
-        "low": 138.05000305,
-        "bars": 60
-      },
-      "breakout_level": 177.03999329,
-      "provisional": false,
-      "last_bar": "2026-12-21",
-      "price": 146.11999512,
-      "mcap": 10183969792.0,
-      "mcap_asof": "2026-12-20",
-      "mcap_src": "previous"
     },
     {
       "symbol": "INMD",
@@ -225,10 +202,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 14.86,
-        "atr_pctl": 11.3,
-        "vol_pctl": 6.2,
-        "drawdown_pct": 54.7,
+        "ribbon_pct": 15.15,
+        "atr_pctl": 10.7,
+        "vol_pctl": 15.5,
+        "drawdown_pct": 54.8,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-10"
@@ -240,8 +217,8 @@
       },
       "breakout_level": 14.53999996,
       "provisional": false,
-      "last_bar": "2026-12-21",
-      "price": 12.05500031,
+      "last_bar": "2026-12-22",
+      "price": 12.10999966,
       "mcap": 700888064.0,
       "mcap_asof": "2026-12-20",
       "mcap_src": "previous"
