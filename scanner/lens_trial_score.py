@@ -409,7 +409,8 @@ def _same_day(rows: np.ndarray, d: np.ndarray) -> list[np.ndarray]:
     return np.split(order, np.flatnonzero(np.diff(rows[order]) | np.diff(d[order])) + 1)
 
 
-def _similar(m: Market, rows: np.ndarray, d: np.ndarray, own: np.ndarray, by_year: bool = False) -> _Alike:
+def _similar(m: Market, rows: np.ndarray, d: np.ndarray, own: np.ndarray, by_year: bool = False,
+             never: np.ndarray | None = None) -> _Alike:
     """The nearest shares to each trade's own on its signal day. Everything known at that close and nothing
     later, but for one thing: they trade the next session, as the trade itself must.
 
@@ -433,8 +434,12 @@ def _similar(m: Market, rows: np.ndarray, d: np.ndarray, own: np.ndarray, by_yea
         at = np.minimum(np.searchsorted(names, own[lines]), len(names) - 1)
         listed = names[at] == own[lines]
         far = sum((p[None, :] - p[at[listed], None]) ** 2 for p in places)
-        far[np.arange(len(far)), at[listed]] = np.iinfo(np.int64).max // (len(names) + 1)     # never itself
-        nearest(lines[listed], far, names, _how_many(len(names) - 1))
+        out = np.iinfo(np.int64).max // (len(names) + 1)
+        far[np.arange(len(far)), at[listed]] = out                                            # never itself
+        if never is not None:                                                                 # nor the share it stands in for
+            j = np.minimum(np.searchsorted(names, never[lines[listed]]), len(names) - 1)
+            far[np.arange(len(far)), j] = np.where(names[j] == never[lines[listed]], out, far[np.arange(len(far)), j])
+        nearest(lines[listed], far, names, _how_many(len(names) - 1 - (never is not None)))
         for i in lines[~listed]:                  # not on the list (a wrong price lately): put in where it belongs
             mine = [table[day, own[i]] for table in m.ranked_by(by_year)]
             if np.isfinite(mine).all():
@@ -991,7 +996,7 @@ def blind_leads(exam: Exam, rng: np.random.Generator, near: bool = False) -> tup
             pick = (luck[lines] * (len(names) - listed)).astype(np.int64)
             own[lines] = names[pick + (listed & (pick >= at))]                                # anyone but itself
         worth = np.where(s.at_open, m.Ko[s.x, own[s.of]], m.K[s.x, own[s.of]]) / m.Ko[s.d + 1, own][s.of]
-        blind = replace(s, own=own, worth=worth, worst=worth, alike=_similar(m, s.rows, s.d, own))
+        blind = replace(s, own=own, worth=worth, worst=worth, alike=_similar(m, s.rows, s.d, own, never=s.own if near else None))
         made = _book(blind, exam.n_months, everything=False)[0]
         months[mk], held[mk] = made["own"] - made["alike"], made["held"]
     return months, held

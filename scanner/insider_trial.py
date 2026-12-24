@@ -248,7 +248,7 @@ def run_piece(doc: dict, piece: int) -> dict:
     cut = [(b, seen) for b, seen in cut if len(b.day)]
     bars, seen = [b for b, _ in cut], [s for _, s in cut]
     n = len(bars) - len(funds)
-    gone = sorted(b.ticker for b, s in cut[:n] if b.ticker in filed and not np.isfinite(s).any())
+    gone = sorted(b.ticker for b, s in cut[:n] if b.ticker in filed and np.isfinite(s).mean() < config.LENS_TRIAL_PIECE_MIN_PRICED)
     head = {"kind": PIECE_KIND, "schema": SCHEMA, "piece": piece, "of": int(doc["pieces"]), "list": doc["digest"],
             "listed_at": doc["made_at"], "period": doc["period"], "commit": rp.code_commit(), "settings": settings(),
             "made_at": utc_now_iso(), "minutes": round((time.time() - t0) / 60, 2), "failed": broke,
@@ -459,15 +459,29 @@ _TRADE = ("signal", "buy", "paid", "sale", "price", "how", "own", "alike", "scal
 
 
 def packed_marks(m: dict) -> list[str]:
-    """Every signal and every trade of both lists, packed."""
-    lists = m["lists"].items()
+    """Every signal, every trade and every month of both lists, packed: ``clean`` = without the trades that held a wrong
+    price, which condition 6 is asked of and no table shows by month."""
+    lists, five = m["lists"].items(), ("lead", "fund", "year", "scaled", "held")
     return [*packed("trades", ["list", "cik", "sym", *_TRADE],
                     [[key, t["cik"], t["sym"], *(t[k] for k in _TRADE)] for key, x in lists for t in x["trades"]]),
             *packed("signals", ["list", "cik", "signal", "buyers", "dollars", "sym", "why"],
-                    [[key, *s] for key, x in lists for s in x["signals"]])]
+                    [[key, *s] for key, x in lists for s in x["signals"]]),
+            *packed("months", ["list", "which", "month", *five],
+                    [[key, which, month, *(x[which][k][i] for k in five)] for key, x in lists for which in ("months", "clean")
+                     for i, month in enumerate(old_lines()[0])])]
 
 
 # ── the whole exam ───────────────────────────────────────────────────────────
+
+def thin_closes(head: dict) -> list[dict]:
+    """A piece that got the closes people saw for too few of its shares: their companies' purchases count for nothing."""
+    s = head["seen"]
+    return [{"piece": head["piece"], "got": s["got"], "asked": s["asked"]}] if s["got"] < config.LENS_TRIAL_PIECE_MIN_PRICED * s["asked"] else []
+
+
+def closes_line(t: dict) -> str:
+    return f"piece {t['piece']} got the closes people saw on the day for only {t['got']:,} of the {t['asked']:,} shares it asked for"
+
 
 def run_block(doc: dict, lines: dict, got: dict, sides: dict[str, Side]) -> dict:
     """The report's own record of what was run."""
@@ -490,6 +504,7 @@ def run_block(doc: dict, lines: dict, got: dict, sides: dict[str, Side]) -> dict
                      "missing": sorted(t for x in seen for t in x["missing"])},
             "failed": [f for h in heads.values() for f in h["failed"]],
             "thin": [{**t, "market": "US"} for p in sorted(heads) for t in lt.thin_markets(heads[p])],
+            "thin_closes": [t for p in sorted(heads) for t in thin_closes(heads[p])],
             "bars_end": lt.bars_end({MK: [s.bars for s in shares]}, heads).get(MK, {})}
 
 
@@ -500,6 +515,8 @@ def pooled(doc: dict, lines: dict, folder, workers: int = 1) -> tuple[dict, dict
     run = run_block(doc, lines, got, sides)
     for t in run["thin"]:
         print(f"::warning::insider exam: {rp.thin_line(t)}", flush=True)
+    for t in run["thin_closes"]:
+        print(f"::warning::insider exam: {closes_line(t)}", flush=True)
     # Said before any answer is worked out, so that nobody can read an answer first and then decide what to think of
     # the marking.
     blind = blind_runs(sides, workers)
@@ -545,55 +562,70 @@ def _cells(rep: dict) -> list[tuple[str, dict]]:
 
 
 def blind_line(blind: dict) -> str:
-    """How the blind runs did, in one or two sentences."""
-    passed = " and ".join(f"{n} on {_LIST[key][0].lower() + _LIST[key][1:]}" for key, n in blind["passed"].items())
-    leans = ", ".join(_num(x["mean"]) for x in blind["leans"])
-    return (f"Blind runs: of {blind['runs']}, {passed} passed; up to {blind['most']} of {blind['asked']} is allowed on each. "
-            f"Their leads averaged {leans} errors; up to {blind['max_lean']:g} either way is allowed. "
+    """How the blind runs did, in three short sentences."""
+    passed = " and ".join(f"{n}{'' if i else ' passed'} on {_LIST[key][0].lower() + _LIST[key][1:]}"
+                          for i, (key, n) in enumerate(blind["passed"].items()))
+    means = [x["mean"] for x in blind["leans"] if x["mean"] is not None]
+    lay = f"between {_num(min(means))} and {_num(max(means))}" if means else "nowhere (they held nothing), counted in"
+    return (f"Blind runs, {blind['runs']} with names picked blindly: {passed}, where up to {blind['most']} of {blind['asked']} is allowed "
+            f"on each. Their average leads, by list and kind, lay {lay} errors, where up to {blind['max_lean']:g} either way is allowed. "
             + ("The marking passed its own check." if blind["ok"] else "THE MARKING FAILED ITS OWN CHECK."))
 
 
 def _opening(rep: dict) -> list[str]:
     """What a reader has to know before any figure."""
-    run, out = rep["run"], []
+    run, left, out = rep["run"], rep["forms"], []
+    again = "re-run that piece's job on the run's page (the pool follows by itself) before reading a verdict"
     if not rep["blind"]["ok"]:
-        out.append(f"**{NO_ANSWER}.** Names picked blindly have no edge, so the marking itself is wrong somewhere. No "
-                   "verdict below counts; the figures are printed only to help find the fault.")
-    out += [f"- **LOW PRICES**: {rp.thin_line(t)}. The names it missed are in no figure below: re-run that piece's job on "
-            "the run's page (the pool follows by itself) before reading a verdict." for t in run["thin"]]
-    seen = run["seen"]
-    if seen["got"] < config.LENS_TRIAL_PIECE_MIN_PRICED * seen["asked"]:
-        out.append(f"- **CLOSES MISSING**: the closes people saw on the day came for only {seen['got']:,} of "
-                   f"{seen['asked']:,} shares. The purchases in the others cannot be checked and give no signal.")
+        out.append(f"**{NO_ANSWER}.** Names picked blindly have no edge, and here too many of them passed or their leads lay too "
+                   "far from zero. So the marking cannot be trusted, and no verdict counts. That stands: the exam is run again "
+                   "only if a plain mistake is found, and then both answers are printed. The figures below are there only to help "
+                   "find one.")
+    out += [f"- **LOW PRICES**: {rp.thin_line(t)}. The names it missed are in no figure below: {again}." for t in run["thin"]]
+    out += [f"- **CLOSES MISSING**: {closes_line(t)}. The prices on their insiders' forms cannot be checked, so those companies "
+            f"give no signal unless another share of theirs fits: {again}." for t in run["thin_closes"]]
+    asked = left["lines"] - left["lines_no_company"]
+    if left["lines_no_close"] > (1 - config.LENS_TRIAL_PIECE_MIN_PRICED) * asked:
+        out.append(f"- **PURCHASES NOT CHECKED**: {left['lines_no_close']:,} of the {asked:,} purchases in companies with a priced "
+                   f"share ({left['lines_no_close'] / asked:.0%}) had no close to hold their price against, so they count for nothing.")
     if len(run["bars_end"]) > 1:
-        out.append("- **PRICED ON DIFFERENT DAYS**: the bars end on " + ", ".join(
+        out.append("- **PRICED ON DIFFERENT DAYS**: the bars end on " + "; on ".join(
             f"{day} in piece{'s' if len(ps) > 1 else ''} {', '.join(map(str, ps))}" for day, ps in run["bars_end"].items())
-            + ". The later ones carry extra days, so the last trades of the run are not all marked on the same day.")
+            + f". The last signal that counts is of {config.INSIDER_TRIAL_TO} and its share is sold a month later, so this can move "
+            "only the rows sold later and a share that stopped trading.")
     return [*out, ""] if out else []
 
 
 def _said(rep: dict) -> str:
     """The whole answer in one sentence."""
     if not rep["blind"]["ok"]:
-        return f"{NO_ANSWER}: the blind runs say the marking is wrong."
+        return f"{NO_ANSWER}: the marking failed its own check, so no verdict counts."
     return " ".join(f"{name}: {c['verdict']}." for name, c in _cells(rep))
 
 
 def _in_short(rep: dict) -> list[str]:
-    rows = [[name, c["verdict"], f"{c['trades']:,}", _pct(c["lead"]["per_trade"]), _pct(c["fund"]["per_trade"])]
+    rows = [[name, c["verdict"], f"{c['trades']:,}", _pct(c["lead"]["per_trade"]),
+             "-" if c["lead"]["low"] is None else f"{_pct(c['lead']['low'])} to {_pct(c['lead']['high'])}", _pct(c["fund"]["per_trade"])]
             for name, c in _cells(rep)]
-    return ["## In short", "", f"**{_said(rep)}**", "", f"- {blind_line(rep['blind'])}",
-            "- PASS: it met all six conditions that were written down before the run. That is not a go for real money, and not "
-            "yet a place on paper: two more checks were promised first (the years before 2019, and similar shares in the same "
-            "kind of business).",
-            "- NOT SHOWN: it failed at least one of them. That does not prove that it is worth nothing: it can also mean that "
-            "the gain is too small to see here.",
-            "- TOO FEW: it held shares in too few months to be judged.",
-            "- The long list contains the short one, so a pass on both is not two proofs, and a pass on the long list alone is "
-            "nothing the bot can trade: it does not scan NYSE.", "",
+    return ["## In short", "", f"**{_said(rep)}**", "",
+            *_table(["list", "verdict", "trades", "lead %", "most likely between %", "against the fund %"], rows),
             "How to read it: *lead* is how much more a trade made than similar shares bought the same day, in % of the money "
-            "put in and before fees; *against the fund* is the same against the list's index fund, after the trade's fees.", "",
-            *_table(["list", "verdict", "trades", "lead %", "against the fund %"], rows)]
+            f"put in and before fees; the true lead is *most likely between* the next two figures, {config.LENS_TRIAL_RANGE_ERRORS:g} "
+            "errors either side (an error is no mistake here: it is how far luck alone usually moves a figure); *against the fund* is "
+            "the lead over the list's index fund, after the trade's fees.", "",
+            "This is the first of two copies of the exam. No answer counts until the second, on the same prices, finds the same "
+            "trades and the same verdicts and says the same of the blind runs. The exam is run once: nothing in the rule or the "
+            "lists is changed and tried again.", "",
+            f"- {blind_line(rep['blind'])}",
+            "- PASS: it met all six conditions that were written down before the run. That is not a go for real money, and not yet a "
+            "place on paper. Two more checks come first, each with a pass mark written before it is run: the years before 2019, and "
+            "similar shares in the same kind of business. Missing one turns it down. After both, a place on paper is the owner's ruling.",
+            "- NOT SHOWN: it failed at least one of the six. That does not prove that it is worth nothing: the gain can also be too "
+            "small to see here.",
+            f"- TOO FEW: it held shares in fewer than {config.LENS_TRIAL_MIN_MONTHS} of the {len(rep['answer']['months'])} months, too "
+            "few to be judged.",
+            "- The long list contains the short one, so a pass on both is not two proofs, and a pass on the long list alone is "
+            "nothing the bot can trade: it does not scan NYSE.", ""]
 
 
 def _what_was_run(rep: dict) -> list[str]:
@@ -616,15 +648,15 @@ def _what_was_run(rep: dict) -> list[str]:
     out += [f"- bars from {run['first']} to {run['last']}, {run['sessions']:,} sessions; signals from {config.LENS_TRIAL_FROM} "
             f"to {config.INSIDER_TRIAL_TO}; early years up to the end of {int(late) - 1}, late years from {late}",
             f"- the long list: {n['nasdaq']:,} shares in Nasdaq Trader's NASDAQ file and {n['other']:,} on NYSE and NYSE American, "
-            f"less {n['refused']:,} the bot's two name tests refuse (funds, listed products); {n['with_company']:,} of the "
+            f"less {n['refused']:,} names that the bot's two name tests refuse (funds, listed products); {n['with_company']:,} of the "
             f"{n['us']:,} left have a company number in the SEC's ticker file",
             f"- the insiders' forms: the SEC's files of {run['quarters'][0]} to {run['quarters'][-1]} ({len(run['quarters'])} "
             f"quarters, none missing), read {run['lines']['made_at']}, last filing day {run['lines']['last_filing']}, file "
             f"{run['lines']['sha256'][:16]}. In it are Form 4s that are no correction and not marked as a planned purchase, with an "
             f"officer or a director among the filers, and their purchases of common shares filed within "
             f"{config.SEC_CHECK_MAX_FILING_LAG_DAYS} days",
-            f"- the closes people saw on the day came for {run['seen']['got']:,} of the {run['seen']['asked']:,} shares whose "
-            "company has such a form",
+            "- to check the prices typed on the forms: the closes people saw on the day (dividends and later splits put back) came "
+            f"for {run['seen']['got']:,} of the {run['seen']['asked']:,} priced shares whose company has such a form",
             f"- {run['pieces']} pieces from one list made {run['listed_at']} (the longest took {run['longest']} minutes, all of them "
             f"together {run['minutes']}); commit {run['commit']}, settings {run['settings']['digest']}, list {run['list']}", "",
             "How to read it: from the forms in that file to the signals. A line is one purchase on a form, and it is counted under "
@@ -639,8 +671,17 @@ def _what_was_run(rep: dict) -> list[str]:
     out += _table(["step", "forms", "lines"], [[a, *(f"{x:,}" if x != "" else "" for x in b)] for a, *b in lines])
     out += [f"They gave **{sig['count']:,} signals** in {sig['companies']:,} companies"
             + (f", the first on {sig['first']} and the last on {sig['last']}" if sig["count"] else "")
-            + f". In {sig['small_second']:,} of them fewer than two buyers paid US${config.INSIDER_TRIAL_SMALL_SECOND_USD:,} or more.", ""]
-    return out
+            + f". In {sig['small_second']:,} of them the second-biggest buyer paid less than US${config.INSIDER_TRIAL_SMALL_SECOND_USD:,}.", "",
+            "### The check against the close, by the year of the purchase", "",
+            "How to read it: the purchases of companies with a priced share. *Too far* are those over "
+            f"{config.INSIDER_TRIAL_PRICE_AWAY:.0%} away from the close people saw, in % of the ones that have such a close. If that falls "
+            "steadily from the early years to the late ones, later splits are still in some of the closes: honest purchases are then "
+            "missing, most of them in shares that later fell so low that they were consolidated.", ""]
+    rows = []
+    for year, by in left["by_year"].items():
+        lines, none, far = sum(by.values()), by.get("lines_no_close", 0), by.get("lines_price_away", 0)
+        rows.append([year, f"{lines:,}", f"{none:,}", f"{far:,}", _pct(far / (lines - none) if lines > none else None, 1, sign=False)])
+    return [*out, *_table(["bought in", "lines", "no close", "too far", "too far %"], rows)]
 
 
 def _the_blind_runs(rep: dict) -> list[str]:
@@ -655,8 +696,9 @@ def _the_blind_runs(rep: dict) -> list[str]:
             "themselves, which is the harder check. They have no edge, so if many pass, or if their leads lean one way, the marking "
             "is wrong. They are marked on condition 1 alone, each by a bar of its own.", "", f"- {blind_line(b)}", "",
             "How to read it: the average lead of the runs of one kind on one list, each counted in its own errors. Fair marking "
-            f"gives about 0 with a spread of about 1; more than {b['max_lean']:g} from 0 fails it.", "",
-            *_table(["list", "names drawn from", "runs", "passed", "average, in errors", "spread", "fair"], rows)]
+            f"gives about 0 with a spread of about 1. An average more than {b['max_lean']:g} from 0 fails it, and so do more than "
+            f"{b['most']} passes on one list, both kinds together.", "",
+            *_table(["list", "names drawn from", "runs", "passed", "average, in errors", "spread", f"within {b['max_lean']:g} of 0"], rows)]
 
 
 def _the_answer(rep: dict) -> list[str]:
@@ -668,15 +710,16 @@ def _the_answer(rep: dict) -> list[str]:
             "How to read it: *lead* is how much more a trade made than its similar shares, in % of the money put in (1% of a "
             f"${size:,.0f} trade is ${size / 100:,.0f}). *Error* is how far luck alone usually moves that figure either way, and "
             "*errors* is the lead divided by it. *Early* and *late* are the whole lead of those years in thousands of dollars.", "",
-            "To PASS on a list, all six there; anything else reads NOT SHOWN, and *failed* says which ones it missed:", "",
-            f"1. *errors* is at or above *the bar*: what the luckiest of fourteen lines (the twelve of 23 December and these two) "
-            f"reaches in 1 redrawn history out of 20, never under {config.LENS_TRIAL_MIN_ERRORS:g}. Here that luck reached "
-            f"{_num(a['luck'], sign=False)}",
+            "To PASS on a list, all six have to hold there. If one does not, it reads NOT SHOWN, and *failed* says which:", "",
+            "1. *errors* is at or above *the bar*. Fourteen lines have sat this exam (twelve on 23 December and these two), and one of "
+            "fourteen can look good by luck alone. So the bar is what the luckiest of them reaches in 1 history out of 20 when the "
+            f"real leads are taken out and the months drawn again, and never under {config.LENS_TRIAL_MIN_ERRORS:g}. Here that luck "
+            f"reached {_num(a['luck'], sign=False)}",
             "2. *early* and *late* are both above zero",
             "3. both *fund* figures are above zero: the lead over that list's index fund, after the trades' fees",
             "4. *check 4* is above zero: the lead over similar shares that had also risen or fallen about as much over the past year",
-            "5. *check 5* is at or above the bar too: the errors of the lead when the similar shares have as much money in them every "
-            "morning as the trade, scaled so that they swing as much as the share bought",
+            "5. *check 5* is at or above the bar too: the errors of the lead when the similar shares are scaled to swing as much as "
+            "the share bought, with as much money in them each day",
             "6. all of that holds again, by the same bar, without the trades that held a wrong price (those figures are under *Wrong "
             "prices*). A 6 under *failed* means that this alone stopped a pass", "",
             f"**TOO FEW** means that it held something in fewer than {config.LENS_TRIAL_MIN_MONTHS} of the {len(a['months'])} months "
@@ -692,7 +735,8 @@ def _still_hiding(rep: dict) -> list[str]:
             "How to read it: the true lead a trade is most likely somewhere between *from* and *to* "
             f"({config.LENS_TRIAL_RANGE_ERRORS:g} errors either side), and the next two are the same range for the lead check 5 "
             "reads. *Smallest seen*: if the true lead were that big, condition 1 would see it 8 times in 10, and the other "
-            "conditions could still turn it down. A smaller lead can be real and still read NOT SHOWN.", "",
+            "conditions could still turn it down. A smaller lead can be real and still read NOT SHOWN. Where the verdict is TOO FEW or "
+            f"{NO_ANSWER}, these figures cannot be trusted either.", "",
             *_table(["list", "lead %", "from %", "to %", "check 5 from %", "check 5 to %", "smallest seen %"], rows)]
 
 
@@ -705,7 +749,8 @@ def _the_money(rep: dict) -> list[str]:
     return ["## The money", "",
             "How to read it: *sessions held* is an average trade's. *Open at once* and *money in the market* are averages over every "
             "session since the first day that counts. The last three columns are the gain a year on that money, not compounded: the "
-            "rule's after its fees, its similar shares' after the same fees, and the index fund's with no fees.", "",
+            "rule's after its fees, its similar shares' after the same fees, and the index fund's with no fees. It is the gain on the "
+            "money at work, not what an account would have made.", "",
             *_table(["list", "sessions held", "open at once", "money in the market $", "rule % a year", "similar shares % a year",
                      "fund % a year"], rows)]
 
@@ -731,7 +776,8 @@ def _printed_only(rep: dict) -> list[str]:
             "How to read it: as the answer table, for the same signals sold later (a share still held is not bought again), and for "
             "the same trades with the widest stop the bot allows, filled at its level or at the open when the price opened below it. "
             "They cannot pass, however good a figure looks: more rows are more chances to be lucky, and the bar does not allow for "
-            "these. *At the low* is the lead with every stop filled at the day's lowest price; the truth is between the two.", "",
+            "these. *At the low* is the lead with every stop filled at the day's lowest price; the truth is between the two. A share still "
+            "held when the prices end counts at its last price, so the newest of the rows sold later were held for less.", "",
             *_table(["list", "what", "trades", "lead %", "error %", "errors", "early $k", "late $k", "fund early $k", "fund late $k",
                      "check 4 %", "check 5 errors", "at the low %"], rows)]
 
@@ -779,7 +825,8 @@ def _no_trade(rep: dict) -> list[str]:
     return ["## Signals that made no trade", "",
             "How to read it: every signal, why some became no trade on a list, and the trades that are left. They are the trades of the "
             "answer table.", "", *_table(["", *_LIST.values(), "what it means"], rows),
-            "How to read it: the same signals in the rows sold later, where a share is held longer and so blocks more of them.", "",
+            "How to read it: the same signals in the rows sold later, where a share is held longer and so blocks more of them. "
+            "*Bought* counts the trades later left out too, so it can be more than the trades under *Beside the answer*.", "",
             *_table(["list", "what", "bought", "share still held"], later)]
 
 
@@ -816,8 +863,12 @@ def _wrong_prices(rep: dict) -> list[str]:
 def _broken_shares(rep: dict) -> list[str]:
     run, out = rep["run"], ["## Shares with something missing", ""]
     gone, broke = run["seen"]["missing"], run["failed"]
-    out.append("- no closes as people saw them, so their company's purchases could be checked only against its other shares: "
+    out.append(f"- no closes as people saw them, or for under {config.LENS_TRIAL_PIECE_MIN_PRICED:.0%} of their days, so purchases of their "
+               "company could not be checked against them: "
                + (", ".join(gone[:lt._LISTED]) + (f" and {len(gone) - lt._LISTED} more" if len(gone) > lt._LISTED else "") if gone else "none"))
+    odd = rep["forms"]["misfits"]
+    out.append(f"- closes that may be wrong: {len(odd)} companies, none of whose bosses' purchases on the first 3 days they bought fits the close "
+               "people saw" + (": " + ", ".join(odd[:lt._LISTED]) + (" ..." if len(odd) > lt._LISTED else "") if odd else ""))
     out.append("- the code broke on: " + ("; ".join(f"{f['ticker']} ({f['error']})" for f in broke) if broke else "none"))
     return [*out, ""]
 
@@ -826,12 +877,13 @@ def _cannot_tell(rep: dict) -> list[str]:
     return ["## What no figure here can tell", "",
             "- Both lists hold only companies that are listed today. That may be kinder to the rule than to its similar shares: bosses "
             "often buy after a fall, and the fallen that went under are gone. The missing takeovers pull the other way. Nobody has "
-            "measured which is bigger here; check 4 should take out part of it. The index fund is not flattered at all.",
+            "measured which is bigger here; check 4 should take out part of it. The index fund is not flattered at all, so being ahead "
+            "of it here is easier than in life.",
             "- A pass can still be false: luck does that up to 1 time in 20.",
             "- Some purchases are no opinion: a director's fund taking part in a share sale, a board's regular buying plan, a second "
             "boss who bought for a few dollars. The forms do not mark them.",
-            "- Thin shares cost more to trade than the slippage charged here, and the broker's minimum a fill is assumed: no broker "
-            "has been chosen.",
+            f"- Thin shares cost more to trade than the {config.VIVEK_SLIPPAGE_BPS[MK] / 100:g}% slippage charged here on each fill, "
+            f"and the broker's minimum of US${config.VIVEK_ASSUMED_BROKER_MIN_FEE[MK]:g} a fill is assumed: no broker has been chosen.",
             "- Most foreign companies did not have to file these forms before March 2026. They are on the lists as similar shares and "
             "hardly ever give a signal.",
             "- The SEC's files come out weeks after a quarter ends. Trading this would need the daily forms, and that is not tested here.",
@@ -852,7 +904,8 @@ def _every_month(rep: dict) -> list[str]:
            "over the root of their number); the late years begin with "
            f"{a['months'][a['late_from']]}. *The bar* is luck_bar in scanner/lens_trial_score.py, seed {config.LENS_TRIAL_SEED}, over "
            f"the twelve lines in data/research/lens_trial/{OLD_LINES.name} and then the first column of each table here, without a list "
-           "that is too few to judge.", ""]
+           "that is too few to judge. The same columns without the trades that held a wrong price (6), and all of these to more "
+           "digits, are packed at the end of the log, in the table *months*.", ""]
     for name, c in cells:
         m = c["months"]
         out += [f"### {name}", "", *_table(["month", *(title for _, title in kinds), "held"], [
@@ -896,11 +949,13 @@ def _cmd_piece(a) -> None:
     if gone:
         print(f"  no price for {', '.join(gone)}")
     if seen["missing"]:
-        print(f"  no closes as people saw them for {', '.join(seen['missing'])}")
+        print(f"  no closes as people saw them, or not for enough days, for {', '.join(seen['missing'])}")
     for f in head["failed"]:
         print(f"::warning::insider exam: {f['ticker']} left out, the code broke on it: {f['error']}", flush=True)
     for t in lt.thin_markets(head):
         print(f"::warning::insider exam: {rp.thin_line({**t, 'market': 'US'})}", flush=True)
+    for t in thin_closes(head):
+        print(f"::warning::insider exam: {closes_line(t)}", flush=True)
     paths = save_piece(a.out, got)
     print(f"saved {', '.join(f'{p.name} ({p.stat().st_size / 1e6:.1f} MB)' for p in paths)} after {head['minutes']} min")
 
@@ -923,6 +978,7 @@ def _cmd_pool(a) -> None:
             fh.write(text)
     print("\n".join(packed_marks(m)), flush=True)
     print(f"\nwrote {', '.join(sorted(p.name for p in out.glob('*.*')))} to {out}")
+    print(f"INSIDER EXAM, first copy: {_said(report)}", flush=True)     # the last line, for whoever reads only the end
 
 
 def parser() -> argparse.ArgumentParser:

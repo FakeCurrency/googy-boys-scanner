@@ -105,8 +105,12 @@ def _which(tmp_path, asked: str, kick: str | None = None) -> tuple[int, str, str
 
 def test_the_run_number_comes_off_the_button_or_out_of_the_kick_file(tmp_path):
     assert _which(tmp_path, "51486281882")[::2] == (0, "run=51486281882\n")
+    assert "digits at the end" in _which(tmp_path, "2")[1], "GitHub shows a run as #2 first"
     assert _which(tmp_path, "", "51486281883\n")[::2] == (0, "run=51486281883\n")
     assert _which(tmp_path, " 51486281882 ", "1")[::2] == (0, "run=51486281882\n"), "the button wins"
+    (tmp_path / "gone").mkdir()
+    code, said, handed = _which(tmp_path / "gone", "", None)                # the push that takes the kick file out
+    assert (code, handed) == (1, "") and "takes the kick file out" in said
     for bad in ("", "go", "123", "51486281882; echo x", "$(id)", "51486281882/../x"):
         code, said, handed = _which(tmp_path, "", bad)
         assert (code, handed) == (1, "") and "::error::" in said, bad

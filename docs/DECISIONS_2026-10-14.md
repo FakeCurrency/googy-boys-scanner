@@ -2817,7 +2817,8 @@ and never under 2.5 errors. The old twelve are as run 51259261754 printed them: 
     days and holding times on both lists, but other names. In 100 of them each name is drawn from
     all the shares the 20 similar ones were picked from; in the other 100 from the 20 most like the
     real one, which is the harder check. Each blind name is then compared with its own 20 similar
-    shares, picked afresh. They are marked on condition 1. Each run gets its own bar, made the same
+    shares, picked afresh; for a name drawn from the 20, the real share is never among them
+    (change 1). They are marked on condition 1. Each run gets its own bar, made the same
     way from the twelve lines of 23 December and that run's own two. No answer counts if more than
     8 of the 200 pass on either list (luck gives 1 or 2), or if the 100 leads of either kind on
     either list, each counted in its own errors, average more than 0.5 above or below zero. The
@@ -2837,4 +2838,30 @@ dividends would have thrown honest bank purchases out of the early years, that t
 have built the same thing from it, and that with the 60 sessions it had then the exam could hardly
 have seen an edge of the size others measured. The month came in then.
 
-**Changes to the pass mark after it was first pushed:** none so far.
+**Changes to the pass mark after it was first pushed.** One, made on 24 December before any real
+price was run, on made-up prices only:
+
+1. *A blind name out of the 20 is never compared with the real share* (point 12). As first written,
+   a name drawn from the real share's 20 similar ones was compared with its own 20, and in about
+   nine cases in ten the real share was one of those. If the rule works, the blind names then trail
+   the real shares, the average falls below zero, and the check reads NO ANSWER although nothing is
+   wrong with the marking: the better the rule, the surer it was thrown out. Counted on 14 made-up
+   markets with a gain of 3% a trade put into the prices: all 14 passed the six conditions, and 7
+   of them read NO ANSWER. With the real share kept out, none did. Where the rule earns nothing the
+   check reads as before (a needless NO ANSWER about once in 100 runs, either way). This makes it
+   easier for a rule that works to get an answer, and no easier to pass: the six conditions and the
+   bar did not move.
+
+*Read the same way by both copies.* The exam was built twice, apart, and the two were laid side by
+side on 32 made-up markets before a real price was run. They differed in five places. Each was
+settled by a sentence that was already there, and none was a choice between a kind and a strict
+reading:
+
+- A company whose share is on the list but has no price at all counts as "fewer than 20 prices" (8).
+- Dollars are added up exactly: US$99,999.99999 is not US$100,000 (5).
+- A trade still open when its share's prices stop counts at the last of them, also when that price
+  is from a day the market was shut (change 11 of 23 December).
+- What a share moved on such a day is part of its next daily move, so it still counts when the
+  similar shares are picked (change 11).
+- A wrong price beside a price from such a day is still found, and the shut-day price still counts
+  when the money is followed (change 11).

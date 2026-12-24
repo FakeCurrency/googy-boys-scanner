@@ -209,3 +209,17 @@ def test_a_second_directory_that_does_not_answer_gives_nothing_and_says_why(monk
         raise OSError("no route")
     monkeypatch.setattr(universe, "_http_get", down)
     assert universe.fetch_other_listed() == [] and "www.nasdaqtrader.com - OSError: no route" in capsys.readouterr().out
+
+
+def test_a_name_that_opens_with_a_quote_does_not_swallow_the_rows_after_it(monkeypatch):
+    nasdaq = """Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares
+AAA|"Triple A" Holdings Inc. - Common Stock|Q|N|N|100|N|N
+BBB|"Unclosed Inc. - Common Stock|Q|N|N|100|N|N
+CCC|Five 5" Pipes Inc. - Common Stock|Q|N|N|100|N|N
+DDD|Last Inc. - Common Stock|Q|N|N|100|N|N
+File Creation Time: 1223202621:31|||||||
+"""
+    monkeypatch.setattr(universe, "_http_get", lambda *a, **k: nasdaq)
+    assert [u["symbol"] for u in universe._fetch_nasdaq_listed("")] == ["AAA", "BBB", "CCC", "DDD"]
+    monkeypatch.setattr(universe, "_http_get", lambda *a, **k: OTHER.replace("Agilent Technologies", '"Agilent Technologies'))
+    assert [u["symbol"] for u in universe.fetch_other_listed()] == ["A", "IMO"]
