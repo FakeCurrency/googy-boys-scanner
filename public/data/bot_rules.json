@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T04:24:23Z",
+  "generated_at": "2026-12-24T05:14:04Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -159,7 +159,7 @@
       0.15
     ]
   },
-  "open_total": 59,
+  "open_total": 60,
   "closed_total": 245,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
@@ -246,6 +246,7 @@
         "energy": 1,
         "health care": 1,
         "information technology": 1,
+        "materials": 1,
         "real estate": 1,
         "utilities": 1
       },
@@ -265,15 +266,15 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-24T04:15:01Z",
+      "at": "2026-12-24T05:14:01Z",
       "reasons": {
         "360": "wide_stop",
         "AEL": "wide_stop",
+        "APA": "level_gate",
         "GMG": "fund_reit",
         "NL8": "wide_stop",
         "PIC": "fund_reit",
         "SSG": "illiquid",
-        "VFY": "level_gate",
         "WMX": "fund_reit"
       }
     },
@@ -308,8 +309,8 @@
   },
   "fail_open": {
     "asx": {
-      "at": "2026-12-24T04:15:01Z",
-      "fills": 0,
+      "at": "2026-12-24T05:14:01Z",
+      "fills": 1,
       "earnings_lookup_failed": null,
       "earnings_no_date": null,
       "blank_sector": 0,
