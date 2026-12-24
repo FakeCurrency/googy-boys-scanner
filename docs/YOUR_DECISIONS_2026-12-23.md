@@ -1,4 +1,4 @@
-# Waiting for you (updated Wed 23 Dec 2026, after the four-way test)
+# Waiting for you (updated Thu 24 Dec 2026, after the company-news data check)
 
 **In short.** Your bot, the three screens and one plain rule have now been tested. None has shown
 an edge. So no real money on any of them; the bot carries on with paper.
@@ -23,15 +23,15 @@ You said "do both" (23 Dec).
 
 - **(b) The page is written.** The current one is private to you: "Buying an index fund
   regularly", 24 Dec. `docs/INDEX_FUND_2026-12-23.md` is the first version, kept for the record.
-- **(a) A rule built on company news is next.** US shares only: bosses buying their own
-  company's shares, and profits up or down on a year ago. I check the data first and stop there
-  if it is poor. The pass mark is written and pushed before any price is run. Most ideas like
-  this fail, so expect a no.
-- **One thing only you can do for (a): tell the SEC who is asking.** The data check is built
-  and reads no prices. It cannot start until you save one line as a GitHub secret named
-  `SEC_USER_AGENT`: a short name for the project, a space, and an email address you are happy
-  for the SEC to see. Never paste that line into a chat. The steps are in `OPERATIONS.md`,
-  "Owner steps", step 5. The run is free and takes about ten minutes.
+- **(a) The data check is done (24 Dec), and half of it goes on.** You saved the SEC line, so there
+  is nothing more for you to do here.
+  - **Bosses buying their own company's shares: goes on.** 1,287 signals on the NASDAQ list since
+    2019, where I had asked for 300. The rule and its pass mark are written down and pushed before
+    any price is run: buy after two or more bosses bought, hold a month.
+  - **Profits up or down on a year ago: stops here.** About 2,100 usable reports, where I had
+    asked for 3,000. I do not loosen a line after the fact.
+  - Expect a no. What is left to earn once such a form is public is probably about 1% or less, and
+    the exam would miss most leads under 1% to 2%.
 
 ## What the four-way test said (number 21 is done)
 
