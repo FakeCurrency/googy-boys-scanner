@@ -64,8 +64,8 @@ LIQUIDITY_LOOKBACK = 20        # bars used for the average-turnover liquidity te
 
 
 # ---------------------------------------------------------------------------
-# Entry / stop / target levels (Specs' compute_levels / detail; ATR_PERIOD and
-# SUPERTREND_MULT also drive the legacy swing journal's trailing stop)
+# Entry / stop / target levels (Specs' compute_levels). ATR_PERIOD and
+# SUPERTREND_MULT serve only the legacy swing journal's trailing stop.
 # ---------------------------------------------------------------------------
 STOP_BUFFER = 0.01            # place stop 1% below the swing low
 RESIST_LOOKBACK = 120         # bars to search for the nearest resistance above
@@ -96,7 +96,7 @@ MAX_POSITIONS_LONG = 10      # maximum concurrent open long positions across all
 MAX_POSITIONS_SHORT = 10     # maximum concurrent open short positions across all markets
 
 # PULSE constant removed 2026-07-20 — the module was deleted (feature retired
-# 2026-07-03/09); payloads keep an empty "pulse" key for cached-JS back-compat.
+# 2026-07-03/09).
 
 # The REVERSALS and Fib-pullback scanners were retired long ago; their engine
 # code and the constants only it read (GRADE_CUTOFFS, REV_POINTS,
@@ -121,8 +121,8 @@ SPEC_OFF_HIGH = 0.40          # mandatory base: >=40% below the 1-year high (roo
 SPEC_BASE_HIGH_LOOKBACK = 252 # window for the "1-year high"
 SPEC_BELOW200_LOOKBACK = 60   # recently traded below the 200 SMA => beaten down
 SPEC_BREAKOUT_BASE = (40, 3)  # base = highs from bar -40 to -3; breakout = close above it
-SPEC_NEWHIGH_LONG = 63        # bonus if it's also a fresh ~3-month high
-SPEC_CROSS_LOOKBACK = 12      # fresh 9-over-26 cross within this many bars (bonus)
+SPEC_NEWHIGH_LONG = 63        # bonus if it's also at or above its previous ~3-month high
+SPEC_CROSS_LOOKBACK = 12      # the 9-over-26 bonus needs the cross inside this many bars (owner, 2026-12-22)
 SPEC_SLOPE_BARS = 5           # bars used to judge the 9-SMA is curling up
 SPEC_RSI_PERIOD = 14
 SPEC_RSI_MA = 14              # SMA of RSI (the yellow RSI line on the charts)
@@ -148,8 +148,14 @@ SPEC_MAX_DATA_AGE_DAYS = 5
 # its LAST GOOD file (exit 3) instead of publishing a partial list over it:
 # on a Yahoo blackout the nightly wrote `"results": []` and deleted every spec
 # chart, so the page said "the gates are strict" when the truth was "we could
-# not look". A normal night covers 90-100%.
+# not look". The ASX download ran from 10% to 90% over 66 nights to 22 Dec 2026
+# and was under this floor on 31 of them. Over it, the names a night lacks are
+# filled from the last-good frame cache, which does not count toward the floor.
 SPEC_MIN_COVERAGE = 0.5
+# PhaseMap's nightly and weekly jobs download the stock lists once and leave the
+# bars for Specs in the job's temp folder. Bars older than this many hours are
+# not used, and Specs downloads its own, as when PhaseMap left none.
+SPEC_FRAMES_MAX_AGE_H = 2.0
 
 # ---------------------------------------------------------------------------
 # EXCHANGE KLINES -- scanner/exchange_data.py (2026-09-28)
@@ -436,8 +442,9 @@ IGNITION_BT_GRID_MIN_N = 10      # a grid cell with fewer trades is reported, no
 # VIVEK_SUMMARY_PLAN_FIELDS, and the four heavy row groups
 # (VIVEK_DETAIL_ROW_FIELDS) move to `<market>_vivek_detail.json`, keyed by
 # symbol, fetched by the deck on first row-expand. The scheduled bot path is
-# untouched by construction (run_market receives the in-memory FULL rows
-# before publish); the standalone vivek_run CLI re-joins the sidecar.
+# untouched by construction (run_market receives the in-memory FULL rows,
+# which the split never touches); the standalone vivek_run CLI re-joins the
+# sidecar.
 VIVEK_SCHEMA_VERSION   = 5
 
 # THE LITE-PLAN DRIFT-PIN (owner clarification, 2026-07-31 ruling): the exact
@@ -609,6 +616,11 @@ VIVEK_DECK_SESSION_GRACE_H = 2
 # dollars a flat position of this size would have made -- the owner's reading
 # ("assume every position was 1k"). Dollars only: R never depends on it.
 LENS_BACKTEST_NOTIONAL = 1000.0
+# A lens replay whose prices came back for a smaller share of a market's names
+# than this keeps that market's last good result. Yahoo throttles a CI runner:
+# on 8 of the 10 Sundays to 20 Dec 2026 the Specs replay got 11-50% of the ASX,
+# and that slice became the page's figures.
+LENS_BACKTEST_MIN_COVERAGE = 0.75
 
 # Autonomous bot — strict VIVEK 5.0 rules (see scanner/broker/vivek_bot.py).
 # GRADES (owner ruling 2026-09-21: "the paper bot should only take the highest
@@ -624,6 +636,87 @@ VIVEK_BOT_MIN_RR       = 1.5       # skip setups whose R:R (to TP2) is below thi
 # their 200 SMA so they over-produce reactions, but aren't what we want the bot
 # trading. Affects the bot's selection only; the scanner still displays them.
 VIVEK_BOT_EXCLUDE_FUNDS = True
+# hc4-3 (owner, 2026-12-22): also skip a row whose NAME matches
+# PRODUCT_NAME_PATTERNS (preferred lines, notes, warrants, LICs). The book held
+# HBANP, STRF twice, HM1 and NGI; rows already taken stay as taken.
+VIVEK_BOT_EXCLUDE_PRODUCTS = True
+# A stock market's run with frames but not one bar dated today is treated as a
+# shut market (owner, 2026-12-22, after the count). Catches a one-off closure
+# no calendar lists. The count, over the bot's own in-session window: in 1,066
+# scans across 178 ordinary sessions (18 Aug to 22 Dec 2026) the rule would
+# have fired once, on the ASX at 10:18 on Fri 25 Sep before any name had
+# traded, and nothing was booked on that scan; every weekend and listed-closure
+# scan in the window had no bar. A skip is counted on the market's book
+# (`no_bar`) and watched: WATCHDOG_NO_BAR_WARN_SESSION_H, further down.
+VIVEK_BOT_SKIP_NO_BAR_TODAY = True
+
+# ── hc4-4 (owner, 2026-12-24: "Yes on all", then "Start hc4-4 when built") ───
+# The numbers are the owner's list of 24 Dec; the measured "smallest change"
+# for each naming item is docs/archive/PRODUCT_RULE_NAMES_2026-12-22.md.
+#
+# 3. The two "investment company" name patterns refuse a row only when its
+#    sector is one of VIVEK_BOT_LIC_SECTORS (lower case; "" = blank). Measured
+#    on the directories of 24 Dec: frees Premier Investments (PMV, a retailer)
+#    and NZ King Salmon (NZK) and nothing else; every LIC stays out. Both
+#    patterns must be members of PRODUCT_NAME_PATTERNS (test-pinned).
+VIVEK_BOT_LIC_NEEDS_SECTOR = True
+VIVEK_BOT_LIC_PATTERNS = (r"\bINVESTMENTS (LIMITED|LTD)\b", r"\bINVESTMENT (COMPANY|CO)\b")
+VIVEK_BOT_LIC_SECTORS = ("", "financial services", "not applic", "class pend")
+# 4. The fund words (vivek_bot._FUND_NAME_KEYWORDS) are matched as WHOLE
+#    WORDS: "ETF" no longer sits inside NETFLIX, "TRUST" inside Wintrust.
+#    Measured: frees NFLX, WTFC, TRMK, TRST, ARC, ITS and refuses nothing new
+#    (WTFCN, a Wintrust preferred line, is still refused, by the product
+#    rule). Northern Trust and the like stay refused: "Trust" is a word there.
+VIVEK_BOT_FUND_WHOLE_WORDS = True
+# 5. Listing classes that are products, matched on the NAME as the exchange
+#    lists it (upper case): a business development company (hits GAIN only)
+#    and a class that is exactly "Depositary Shares" (hits WAFDP only; an
+#    "American Depositary Shares" line is a company and does not match).
+#    Bot only: the deck's display tag (PRODUCT_NAME_PATTERNS) is untouched.
+VIVEK_BOT_EXCLUDE_LISTING_CLASSES = True
+VIVEK_BOT_PRODUCT_CLASS_PATTERNS = (r" - BUSINESS DEVELOPMENT COMPANY\s*$",
+                                    r" - DEPOSITARY SHARES\s*$")
+# 5 and 6. Names the two rules above cannot see, refused BY SYMBOL, per market
+# (a symbol is not an identity across markets: REG is Regis Healthcare on the
+# ASX). {market: {symbol: skip code}}. Business development companies listed as
+# common stock (listed_product) and the eight NASDAQ property trusts listed as
+# common stock with no REIT or Trust in the name (fund_reit). A row already in
+# the book stays as taken (GAIN; never closed to fix a gate). The replay and
+# both backtests leave the same names out (vivek_backtest.refused_as_product).
+VIVEK_BOT_REFUSE_LISTED = True
+VIVEK_BOT_REFUSE_SYMBOLS = {
+    "nasdaq": {
+        "CSWC": "listed_product", "NMFC": "listed_product",
+        "HRZN": "listed_product", "RWAY": "listed_product",
+        "AGNC": "fund_reit", "EQIX": "fund_reit", "GLPI": "fund_reit",
+        "LAMR": "fund_reit", "LINE": "fund_reit", "PECO": "fund_reit",
+        "REG": "fund_reit", "SBAC": "fund_reit",
+    },
+}
+# 12a. A STOCK fill is never booked at a close nobody could still get. When the
+#    regular session is already shut at the fill (vivek_run._post_bell: in
+#    practice the 16:00-16:15 runs, 24 of the 182 hc4-1/hc4-2 stock fills), the
+#    bot records the INTENT on the market's canonical book (top-level
+#    `pending`, never a row, never in the combined book or its public twin)
+#    and fills it on that market's NEXT session at that day's OPEN, read from
+#    the name's own daily bar, on the first in-session run that has it. Every
+#    fill-time gate is read again from that open and every book rule (caps,
+#    sector, company, cooldown, loss guard, earnings) at that run: an intent
+#    reserves no slot. One not filled in that session lapses, with its reason.
+VIVEK_BOT_POST_BELL_NEXT_OPEN = True
+# 13. A buy needs the share's OWN price bar for the day: no fill for a name
+#    whose frame has no bar dated today, even when other names have one
+#    (VIVEK_BOT_SKIP_NO_BAR_TODAY above is all-or-nothing). Stock markets only.
+#    Skip `no_own_bar`; the next run tries again.
+VIVEK_BOT_FILL_NEEDS_OWN_BAR = True
+# 14. A sale (stop, target, trail, time stop) needs the share's own bar for
+#    the day too. The escape: once the share has gone
+#    VIVEK_BOT_STALE_SALE_SESSIONS full sessions without a trade, a sale that
+#    is due (the stop is hit at the last traded price, or the time stop is
+#    due) is booked at that price and the row says so (`stale_close`). Applies
+#    to EVERY open row, whatever its cycle; a hand close is never held back.
+VIVEK_BOT_SALE_NEEDS_OWN_BAR = True
+VIVEK_BOT_STALE_SALE_SESSIONS = 2
 
 # ── PRODUCT flag — DISPLAY-ONLY, published as `is_product` (2026-08-19) ──────
 # Name patterns for the non-operating instrument classes the fund keyword list
@@ -640,9 +733,13 @@ VIVEK_BOT_EXCLUDE_FUNDS = True
 # red on the first reference.
 #
 # Pattern notes, each learned from a live near-miss:
-#   * preferreds match on the WORDS "preferred stock/shares", which also nets
-#     depositary-preferred lines (HBANP-class); bare "Depositary Shares" is
-#     deliberately NOT a pattern — Sanofi/JD/Ryanair ADS are real companies.
+#   * preferreds match on "preferred" plus the word for the line itself
+#     (stock, share, unit, class), which also nets depositary-preferred lines
+#     (HBANP-class); "Preferred Bank" (PFBC) is a real company, and bare
+#     "Depositary Shares" is deliberately NOT a pattern — Sanofi/JD/Ryanair ADS
+#     are real companies.
+#   * equity units (VSECU, NOVTU, BTSGU) are a stock-purchase contract sold
+#     with a note, listed beside the company's ordinary shares.
 #   * the LIC form is "InvestmentS Limited/Ltd" (PLURAL only) plus
 #     "Investment Company/Co": the plural rule is what keeps Australian
 #     Ethical Investment Ltd — an operating fund MANAGER — off the list.
@@ -652,7 +749,9 @@ VIVEK_BOT_EXCLUDE_FUNDS = True
 #     kept because these listing classes appear on NASDAQ routinely and each
 #     would otherwise dress as a stock the moment one grades.
 PRODUCT_NAME_PATTERNS = (
-    r"\bPREFERRED (STOCK|STOCKS|SHARES)\b",
+    r"\bPREFERRED (STOCK|STOCKS|SHARES?|UNITS?|CLASS)\b",
+    r"\bPREFERENCE SHARES?\b",
+    r"\bEQUITY UNITS?\b",
     r"\bINVESTMENTS (LIMITED|LTD)\b",
     r"\bINVESTMENT (COMPANY|CO)\b",
     r"\bNOTES DUE\b",
@@ -672,7 +771,10 @@ PRODUCT_NAME_PATTERNS = (
 # what is worth taking; the bot deliberately does NOT import that module
 # (its ruleset stays its own, and the fence in test_conviction.py stays).
 # The level gate below (VIVEK_BOT_LEVEL_TF_ALLOW) still applies on top.
-VIVEK_BOT_ENTRY_CELLS = {"1W": ("reclaim", "break"), "3D": ("reclaim",), "1D": ("break",)}
+# 2026-12-22 (hc4-3, owner: "Do it all"): the 3D reclaim is OUT. Its checkpoint
+# PR-1 was read for the last time on 16 Nov and TRIPPED (-0.264R a trade over
+# 42 rules closes, line -0.15R); the agreed response was to stop opening it.
+VIVEK_BOT_ENTRY_CELLS = {"1W": ("reclaim", "break"), "1D": ("break",)}
 # W3-ONLY LEVEL GATE (owner-signed 2026-08-02, pre-registered cycle "w3-1").
 # The bot considers only candidate rows whose headline plan level_tf is in this
 # tuple. Evidence: three disjoint pre-registered samples (IS / OOS / C3) each
@@ -700,7 +802,19 @@ VIVEK_BOT_LEVEL_TF_ALLOW = ("weekly", "3d")
 # grades, cells and level gate, plus the fill re-check (#152), one position
 # per company (#12), GICS sector buckets (#13/#143), grading on the bot's own
 # plan (#7) and the W+H4 point fix (#148).
-VIVEK_BOT_CYCLE_TAG = "hc4-2"
+# 2026-12-22: cycle "hc4-2" ENDED by the owner's ruling ("Do it all", then "New
+# cycle now"). Its open rows keep their tag and run to their exits. New rows
+# carry "hc4-3": no 3D reclaim, no fund/LIC/preferred product row
+# (VIVEK_BOT_EXCLUDE_PRODUCTS), the loss guard reads the last accepted mark
+# for a price the run refused, and the crypto feed drops unfinished candles.
+# 2026-12-24: cycle "hc4-3" ENDED by the owner's ruling ("Yes on all", then
+# "Start hc4-4 when built"); it ran 22 to 24 Dec. Its open rows keep their tag
+# and run to their exits under the rules they were opened with, but for the
+# sale rule (VIVEK_BOT_SALE_NEEDS_OWN_BAR), which prices every open row's sale.
+# New rows carry "hc4-4": the hc4-3 rules plus the block headed "hc4-4" above
+# (name rules, the next-open fill, the own-bar rules) and the fill re-check on
+# reclaims too.
+VIVEK_BOT_CYCLE_TAG = "hc4-4"
 # THE FILL RE-CHECK (#152, hc4-2). A break plan's entry is the level that was
 # broken, but the trigger bar has already closed above it, so the book fills
 # higher (median 3.96% above the plan entry live; WBC filled 0.03R below its
@@ -710,7 +824,10 @@ VIVEK_BOT_CYCLE_TAG = "hc4-2"
 # refused for every trigger by the journal's don't-chase guard. It only ever
 # refuses entries; the refused slot goes to the next-ranked row (the refill).
 # Empty = off.
-VIVEK_BOT_FILL_RECHECK_TRIGGERS = ("break",)
+# hc4-4 (owner, 2026-12-24, item 15): reclaims too. A weekly reclaim fills
+# away from its plan entry as a break does, and its reward is owed the same
+# second look.
+VIVEK_BOT_FILL_RECHECK_TRIGGERS = ("break", "reclaim")
 # ONE POSITION PER COMPANY (#12, hc4-2). Two listed lines of one issuer
 # (FWONA + FWONK, GOOG + GOOGL, FOX + FOXA) are one bet. The company is the
 # issuer part of the listing name -- NASDAQ names read "Issuer - Class X
@@ -844,6 +961,15 @@ VIVEK_BOT_MAX_HOLD_DAYS  = 28
 #    decision pack's fixed-horizon what-if. Nothing reads it to decide; it
 #    moves with the time stop (0 = off with it).
 VIVEK_BOT_HORIZON_STAMP_DAYS = (VIVEK_BOT_MAX_HOLD_DAYS + 1) if VIVEK_BOT_MAX_HOLD_DAYS else 0
+#  • RESTING_STOP_BASIS_TOL (2026-12-22, REPORT ONLY): the `resting_stop`
+#    close stamp reads daily lows off the frame the run holds, and a stock
+#    frame is dividend-adjusted (data.py auto_adjust): every bar before an
+#    ex-date reads lower than it traded. The row's `fill_bar` open is the
+#    check -- the frame's open for that bar within this fraction of the open
+#    stamped at the fill = the same prices the row was booked in. 1 bp: far
+#    over float noise, under any dividend worth a touch (a smaller one moves a
+#    low by less than this). Nothing reads it to decide anything.
+VIVEK_BOT_RESTING_STOP_BASIS_TOL = 0.0001
 #  • REENTRY_COOLDOWN_DAYS: after a full stop-out, don't re-enter the same
 #    symbol for this many days — stops the bot churning the same level and
 #    re-donating 1R per scan cycle while a setup keeps re-arming. 0 = off.
@@ -865,6 +991,35 @@ VIVEK_BOT_REENTRY_COOLDOWN_DAYS = 7
 # assignment in vivek_journal.py / vivek_run.py; a writer elsewhere is
 # outside that sweep.
 VIVEK_BOT_RULES_EXITS = ("stop", "time", "trail", "target")
+# DECISION-PACK READOUTS (2026-12-22, REPORT ONLY). scripts/decision_pack.py is
+# the one reader, but for ASSUMED_BROKER_MIN_FEE, which the four-way test's
+# pass mark also charges (scanner/lens_trial_score.py, a simulation). No trade,
+# grade, gate, exit or size depends on any of these
+# (tests/test_decision_pack_scoreboard.py fences the names). Money values are in
+# each market's own currency.
+#  * PACK_MIN_N: a cut with fewer rows than this prints "too few to read".
+#  * PACK_EQUAL_RISK_PCT: the "dollars at equal risk" figure prices every trade
+#    as risking this % of VIVEK_BOT_POSITION_NOTIONAL (10% of $2,500 = $250),
+#    beside the dollars as sized (R x the row's own risk_usd).
+#  * ASSUMED_BROKER_MIN_FEE: an ASSUMED minimum commission per fill. NO BROKER
+#    IS CHOSEN and the figures are UNVERIFIED (a reviewer's recollection of a
+#    retail schedule: A$6 on the ASX, US$1 on NASDAQ); crypto venues charge a
+#    percentage with no minimum. 0 = none assumed. The pack prints R net of it
+#    beside the booked R, whose own cost model is VIVEK_COMMISSION_BPS.
+#  * ASSUMED_TICK_SIZE: an ASSUMED price-step schedule per market, as ascending
+#    (price below, tick) steps with None for "and above". ASX: 0.1c under 10c,
+#    0.5c under $2, 1c above; US: 1c. UNVERIFIED. A market left out (crypto) is
+#    not modelled.
+#  * PACK_COARSE_TICK_R: a row whose one tick is worth at least this many R is
+#    counted as one whose stop and targets cannot be placed as written.
+VIVEK_PACK_MIN_N = 20
+VIVEK_PACK_EQUAL_RISK_PCT = 10.0
+VIVEK_ASSUMED_BROKER_MIN_FEE = {"asx": 6.0, "nasdaq": 1.0, "crypto": 0.0}
+VIVEK_ASSUMED_TICK_SIZE = {
+    "asx": ((0.10, 0.001), (2.00, 0.005), (None, 0.01)),
+    "nasdaq": ((None, 0.01),),
+}
+VIVEK_PACK_COARSE_TICK_R = 0.10
 
 # ── Parity backtest + n≥30 decision pack (simulation-only; live bot UNTOUCHED)
 # These knobs exist so the parity replay and its variant grid read ONE place
@@ -894,6 +1049,20 @@ VIVEK_PARITY_V2_CUTS = (
 # first bar its adverse move reaches this many R. Live, 54 closes went -0.5R
 # or worse and 3 of them won; this is the replay's read of cutting there.
 VIVEK_PARITY_MAE_CUTS = (0.5,)
+# V13 (22 Dec 2026): sell the WHOLE position, before or after its first target,
+# at the first close on or after this many calendar days (entry day = 0, the
+# count the 28-day stop uses). Live sells on the clock only before TP1, once
+# MORE than VIVEK_BOT_MAX_HOLD_DAYS have gone by, and lets a runner run.
+VIVEK_PARITY_EXIT_ALL_DAYS = (14,)
+# V16 (22 Dec 2026): the shares banked at TP1 / TP2 / TP3. Live is
+# VIVEK_TP_SCALE_LONG (25% / 50% / 15%, 10% left to run). This moves 25 points
+# from the second target to the first; TP3 and the 10% runner stay as live.
+VIVEK_PARITY_HALF_AT_TP1_SCALE = (0.50, 0.25, 0.15)
+# The report's full-200-bars / short-history table (22 Dec 2026): a name whose
+# bars begin no later than this many days after the download does is taken to
+# have been listed before it, so a short average there is the download's doing
+# and not the company's age.
+VIVEK_PARITY_DOWNLOAD_START_DAYS = 30
 # A variant only PASSES if its R/slot-month improvement holds in BOTH ASX and
 # NASDAQ and in BOTH time halves of the sample (crypto is reported but not a
 # pass gate — thin N).
@@ -911,7 +1080,7 @@ VIVEK_PARITY_SLOT_SCALE_MIN = 3
 # live book's market mix at entry, read from these cycles' rows in
 # journal/vivek_bot_book.json at run time (equal weights, with a note, when
 # the book is unreadable).
-VIVEK_PARITY_LIVE_CYCLES = ("hc4-1", "hc4-2")
+VIVEK_PARITY_LIVE_CYCLES = ("hc4-1", "hc4-2", "hc4-3", "hc4-4")
 # NEXT100 #18: every variant that passes the grid is re-run (baseline + that
 # variant only) on a second sample that shares no name with the first -- the
 # even stride over the names the first draw left -- before its verdict reads
@@ -932,20 +1101,202 @@ VIVEK_PARITY_RANDOM_DRAWS = 20          # random entries per taken trade
 VIVEK_PARITY_RANDOM_SEED = 20261103     # one seed: the same data gives the same draws
 VIVEK_PARITY_BOOTSTRAP_N = 1000         # entry-month block-bootstrap resamples
 VIVEK_PARITY_PLACEBO_N = 200            # dropout placebos scored with the real pass gate
+# The two fairer opponents (scanner/replay_fair.py, 23 Dec 2026): another share of
+# the same market bought the SAME day, and the same share bought LATER.
+VIVEK_PARITY_FAIR_ALIKE_SHARE = 1 / 3   # "about as jumpy" = this share of that day's names, the nearest
+VIVEK_PARITY_FAIR_MIN_NAMES = 5         # fewer other names than this that day: the trade is left out
+VIVEK_PARITY_FAIR_LATER_FROM = 3        # "later" starts this many bars after the signal ...
+VIVEK_PARITY_FAIR_LATER_STEP = 3        # ... and goes on in steps of this many, to the window above (60 books)
+VIVEK_PARITY_MIN_MONTHS = 12            # no band and no P on trades from fewer entry months than this
 # NEXT100 #14 (3 Nov 2026): every decision replay also writes a SLIM summary
 # (schema 1, documented in scripts/decision_pack.py: the live-rules arm's
 # taken trades, each variant's verdict and R/slot-month, the run's commit SHA
 # and params) plus its pinned INPUTS (per sampled name: first/last bar, bar
-# count and a digest of the close series), and decision_replay.yml's
-# commit-summary job commits both here. Written only when the replay is run
-# with --summary-dir (scanner/replay_summary.py); simulation-only, no trade
-# path reads it. The digest is sha1 over the closes rounded to _DP decimals,
-# its first _HEX hex chars: enough to tell a yfinance re-base from the same
-# tape, small enough to commit for 900 names.
+# count, a digest of the close series and one per full calendar year), and
+# decision_replay.yml's commit-summary job commits both here. Written only
+# when the replay is run with --summary-dir (scanner/replay_summary.py);
+# simulation-only, no trade path reads it. A digest is sha1 over the closes
+# rounded to _DP decimals, its first _HEX hex chars; the closed years are what
+# tell a yfinance re-base from the same tape a week longer.
 VIVEK_PARITY_SUMMARY_DIR = "data/research/decision_replay"
 VIVEK_PARITY_SUMMARY_SCHEMA = 1
 VIVEK_PARITY_INPUT_DIGEST_DP = 6
 VIVEK_PARITY_INPUT_DIGEST_HEX = 12
+# The FULL-SIZE replay (22 Dec 2026): every name instead of 300 a market, cut
+# into pieces that run at the same time on free runners
+# (scanner/replay_pieces.py, .github/workflows/full_replay.yml). Read by
+# nothing else. {period: {markets asked for: pieces}}. The sum: names x engine
+# calls a name x time a call / 4 cores a runner. At the figures the replay's
+# header has carried (400 calls a name over 5 years, 55 ms each) the 3,256
+# names the 22 Dec run counted are 298 minutes of one runner, so 8 pieces are
+# 37 minutes each; 10 years doubles the calls and so the pieces. That run's own
+# log measured it five times faster (159 calls a name, 27 ms each): see the
+# workflow's header.
+VIVEK_PARITY_PIECES = {
+    "5y": {"all": 8, "asx": 4, "nasdaq": 4, "crypto": 1},
+    "10y": {"all": 16, "asx": 8, "nasdaq": 8, "crypto": 1},
+}
+VIVEK_PARITY_PIECE_CHOICES = (4, 8, 16)   # what a manual run may ask for instead of the table
+# A piece that got prices for a smaller share of the names it asked for is
+# called out at the top of the report. Normal is 99-100% on the ASX and NASDAQ
+# and 84% in crypto, where some coins trade on no venue a runner can reach
+# (22 Dec 2026: 297 of 300, 300 of 300, 168 of 200). The coin line sits well
+# under its normal because a piece of 16 holds only 12 or 13 coins: at 0.60 an
+# ordinary list would trip it in 15 to 40% of runs, at 0.40 in under 0.5%.
+VIVEK_PARITY_PIECE_MIN_PRICED = {"asx": 0.90, "nasdaq": 0.90, "crypto": 0.40}
+# No price at all, out of at least this many names of one market, is an outage:
+# the piece fails, so that re-running it asks again. Under it the piece may
+# simply hold a coin nobody lists, which no re-run can price; it is called out
+# as LOW PRICES and the run goes on.
+VIVEK_PARITY_PIECE_DEAD_FROM = 5
+# The halves table's plain words (scanner/replay_halves.py): the live rules
+# "beat random days by more than luck" only with a better average AND both Ps at
+# or under this: the share of the random books doing as well (2 of the 20), and
+# the same question with each entry month's trades kept together.
+VIVEK_PARITY_HALVES_MAX_P = 0.10
+# THE FOUR-WAY TEST (23 Dec 2026, the owner's number 21: "Test the other screens").
+# PhaseMap, Momentum and Ignition, and one plain rule, against a similar share
+# bought the same day and an index fund held the same days (scanner/lens_trial.py
+# and its two halves, .github/workflows/lens_trial.yml). SIMULATION ONLY: nothing
+# else reads these. Every number here was written down and pushed before a price
+# was run: docs/DECISIONS_2026-10-14.md, "the other three screens take the same
+# exam", and tests/test_lens_trial_score.py holds the two together. Which shares
+# may be bought, the size and the stop limits are the bot's own (VIVEK_BOT_*).
+LENS_TRIAL_MARKETS = ("asx", "nasdaq")
+LENS_TRIAL_PERIOD = "10y"
+LENS_TRIAL_FROM = "2019-01-01"          # the first day a buy counts
+LENS_TRIAL_LATE_FROM = "2023-01-01"     # the late years begin; the early years end the day before
+LENS_TRIAL_MIN_SESSIONS = 250           # a share needs this many bars before it can be bought at all
+LENS_TRIAL_SESSION_SHARE = 0.25         # a day counts as a session when at least this share of the names listed
+                                        # then traded: a stray bar on a holiday must not make one
+LENS_TRIAL_FUND = {"asx": "STW.AX", "nasdaq": "QQQ"}
+LENS_TRIAL_ALIKE_N = 20                 # a similar share = the average of this many nearest ...
+LENS_TRIAL_ALIKE_MAX_SHARE = 1 / 3      # ... never more than this share of that day's names ...
+LENS_TRIAL_ALIKE_MIN = 10               # ... and with fewer than this the trade is left out
+LENS_TRIAL_JUMPY_SESSIONS = 250         # how much a share moves in a day, over this many sessions
+LENS_TRIAL_JUMPY_MIN = 200              # ... of which at least this many must have a bar; under it nobody can say
+LENS_TRIAL_DOLLAR_SESSIONS = 20         # dollars traded a day, over this many
+LENS_TRIAL_STRONGEST_N = 30             # the plain rule: hold this many a market ...
+LENS_TRIAL_STRONGEST_FROM = 252         # ... ranked by the change from this many sessions ago ...
+LENS_TRIAL_STRONGEST_TO = 21            # ... to this many
+LENS_TRIAL_YEAR_SESSIONS = 252          # check 4: "over the past year" is the change over this many sessions
+LENS_TRIAL_DAY_LIMIT = 4.0              # a one-day move beyond x4 or 1/4 is a wrong price: counted as that
+LENS_TRIAL_WRONG_SESSIONS = 250         # a share with a wrong price this recently is not picked by the plain rule
+                                        # and is nobody's similar share
+LENS_TRIAL_MIN_MONTHS = 24              # a contestant that held something in fewer months than this in a place is
+                                        # too few to judge there: it cannot pass and has no say in the bar
+LENS_TRIAL_MIN_ERRORS = 2.5             # a pass leads by at least this many of its own errors ...
+LENS_TRIAL_LUCK_SHARE = 0.05            # ... and by more than the luckiest of the twelve gets this often
+LENS_TRIAL_LUCK_DRAWS = 10_000
+# Printed beside the answer, never judged: a lead is shown with this many of its errors either side; the
+# smallest true lead the test would have caught 8 times in 10 is (the bar + CATCH_ERRORS) x its error,
+# 0.84 being where 8 in 10 of a bell curve lies; and it is shown again without its best trades.
+LENS_TRIAL_RANGE_ERRORS = 2.0
+LENS_TRIAL_CATCH_ERRORS = 0.84
+LENS_TRIAL_BEST_TRADES = 5
+LENS_TRIAL_SEED = 20261223
+LENS_TRIAL_BLIND_RUNS = 40              # contestants that pick names blindly, marked before any answer is read
+LENS_TRIAL_BLIND_MAX_PASSES = 5         # more of them passing than this = the marking is wrong
+LENS_TRIAL_PIECES = 16
+LENS_TRIAL_PIECE_MIN_PRICED = 0.90      # a piece priced under this share of its names opens the report
+LENS_TRIAL_PIECE_CHOICES = (8, 16)      # what the button may ask for instead of LENS_TRIAL_PIECES
+LENS_TRIAL_PIECE_MAX_FAILED = 0.02      # the screens' own code breaking on more of a piece's shares than
+                                        # this is a fault in the code, not in a share: the piece fails
+# THE SEC DATA CHECK (23 Dec 2026, the owner's number 23 (a): "do both"). Before a
+# rule built on US company news sits the four-way exam, one read-only run counts
+# whether the SEC's free files are good enough (scripts/sec_data_check.py,
+# .github/workflows/sec_data_check.yml). It reads NO price and NO return, and
+# nothing that trades, grades or publishes reads any of these. The go / no-go
+# lines at the end were written in docs/DECISIONS_2026-10-14.md ("Number 23 (a):
+# the data check, and the lines written before it") before the check was run, and
+# tests/test_sec_data_check.py holds the two together.
+#
+# Fair access: one request at a time, never closer together than the gap, a long
+# wait after a refusal, and after a few refused files nothing more is asked.
+SEC_CHECK_HOSTS = ("www.sec.gov",)      # the only host the declared User-Agent is ever sent to
+SEC_CHECK_MIN_GAP_S = 1.0               # seconds between two requests (the SEC allows ten a second)
+SEC_CHECK_BACKOFF_S = (20, 90, 300)     # waits before the 2nd, 3rd and 4th try of one file
+SEC_CHECK_MAX_REFUSALS = 2              # files refused after every try; then the run asks for nothing more
+SEC_CHECK_TIMEOUT_S = 120               # one socket read
+SEC_CHECK_ERROR_PAGE_BYTES = 65536      # how much of a refusal page is read, to see whether it is the SEC's
+                                        # "undeclared automated tool" page (unpacked first if it came zipped)
+SEC_CHECK_UA_MIN_LENGTH = 8             # a User-Agent shorter than this says nothing about who is asking
+SEC_CHECK_BIG_DOWNLOAD_MAX_S = 1500     # the filing-history file (well over 1 GB) may take this long, no
+                                        # longer, and is asked for ONCE: never a second try, whatever went wrong
+SEC_CHECK_BIG_FREE_GB = 4               # ... and is not asked for with less free disk than this
+SEC_CHECK_INSIDER_URL = ("https://www.sec.gov/files/structureddata/data/"
+                         "insider-transactions-data-sets/{quarter}_form345.zip")
+SEC_CHECK_INSIDER_PAGE = ("https://www.sec.gov/data-research/sec-markets-data/"
+                          "insider-transactions-data-sets")      # the SEC's own list of those files: read once a
+                                        # run, and only when a quarter that is over is not at the address above
+SEC_CHECK_FSDS_URL = "https://www.sec.gov/files/dera/data/financial-statement-data-sets/{quarter}.zip"
+SEC_CHECK_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json"
+SEC_CHECK_SUBMISSIONS_URL = "https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip"
+SEC_CHECK_FROM = "2019-01-01"           # signals and 10-Qs count from here: the exam's first buy day
+SEC_CHECK_LATE_FROM = "2023-01-01"      # the late years begin, as in the exam
+# A. Insiders' purchases, the cluster rule IN DRAFT. The quarter before the first
+# counted day is read too, so a signal late in 2018 keeps its quiet period.
+SEC_CHECK_INSIDER_FIRST = "2018q4"
+SEC_CHECK_RECENT_QUARTERS = 3           # a file this close to today that answers HTTP 404 is "not published
+                                        # yet", not a fault. Only a 404 says so: a refusal is still a refusal
+SEC_CHECK_OUT_BY_DAYS = 100             # a quarter that ended longer ago than this is never "not published yet":
+                                        # its file is missing, and its address may have changed
+SEC_CHECK_MAX_MISSING_IN_A_ROW = 3      # this many 404s before any file was read: the address has changed
+SEC_CHECK_MAX_FILING_LAG_DAYS = 5       # bought 0 to this many calendar days before the form was filed
+SEC_CHECK_YEAR_TYPO_BEFORE = 1990       # a trade dated before this year is a typing slip (counted, not used)
+SEC_CHECK_CLUSTER_PEOPLE = 2            # different officers or directors ...
+SEC_CHECK_CLUSTER_WINDOW_DAYS = 7       # ... filing on the day or this many calendar days before (5 sessions)
+SEC_CHECK_CLUSTER_MIN_USD = 100_000     # ... who together paid at least this
+SEC_CHECK_CLUSTER_QUIET_DAYS = 87       # no second signal for a company this many calendar days (60 sessions)
+SEC_CHECK_COMMON_WORDS = ("common", "ordinary")
+SEC_CHECK_NOT_COMMON_WORDS = ("preferred", "preference", "warrant", "warrants", "option", "options", "unit",
+                              "units", "note", "notes", "debenture", "debentures", "convertible", "right",
+                              "rights")
+# B. Quarterly results, the 10-Q profit jump rule IN DRAFT.
+SEC_CHECK_FSDS_EARLY = "2019q3"         # one early quarter ...
+SEC_CHECK_FSDS_NEWEST_FLOOR = "2025q2"  # ... and the newest that exists, never older than this. A first
+                                        # quarter is passed over: it holds annual reports, few 10-Qs
+SEC_CHECK_PERCENTILE = 80               # the cutoff: this percentile of the profit jump over every filer
+SEC_CHECK_MAX_JUMP = 1.0                # a jump bigger than the company's assets is taken as an error
+SEC_CHECK_10Q_SHARE = 0.75              # three of a company's four reports a year are 10-Qs
+# C. Was the news already out? A results press release (form 8-K, item 2.02).
+SEC_CHECK_RELEASE_ITEM = "2.02"
+SEC_CHECK_RELEASE_WINDOW_DAYS = 45      # looked for this many calendar days before the 10-Q
+SEC_CHECK_FRESH_MAX_GAP_DAYS = 1        # filed the same day or the day before: the 10-Q still counts as fresh
+# D. The go / no-go lines.
+SEC_CHECK_MIN_SIGNALS = 300             # cluster signals on the scanner's NASDAQ names, 2019 to now
+SEC_CHECK_MIN_SIGNAL_MONTHS = 24        # calendar months with at least one (the exam's "too few" line)
+SEC_CHECK_MIN_RESULT_EVENTS = 3000      # fresh 10-Qs at or above the cutoff, 2019 to now, estimated
+SEC_CHECK_MIN_MATCHED = 0.70            # of the list's names, with a 10-Q in the newest quarter read
+SEC_CHECK_MIN_CLEAN_PAIR = 0.85         # of all 10-Qs, with this year's and last year's profit in one filing
+# THE INSIDER RULE'S EXAM (24 Dec 2026, number 23 (a)). Buy a US share after two
+# or more of its company's bosses reported buying it, and hold it for a month:
+# does that beat a similar share bought the same day, and an index fund?
+# SIMULATION ONLY: nothing that trades, grades or publishes reads these. Every
+# number was written down and pushed before the rule met a price:
+# docs/DECISIONS_2026-10-14.md, "the insider rule takes the same exam";
+# tests/test_insider_trial.py holds the two together. Everything the rule shares
+# with the exam of 23 December is LENS_TRIAL_* above; which lines of a form are
+# a purchase at all is SEC_CHECK_* (the words of a title, the days to the filing).
+INSIDER_TRIAL_BUYERS = 2                # different buyers (forms that share a filer are one) ...
+INSIDER_TRIAL_USD = 100_000             # ... who together paid at least this ...
+INSIDER_TRIAL_BEFORE_SESSIONS = 5       # ... on forms of one session and of this many before it
+INSIDER_TRIAL_QUIET_SESSIONS = 60       # no second signal for a company in this many sessions after one
+INSIDER_TRIAL_HOLD = 21                 # sold at the first open after this many daily prices
+INSIDER_TRIAL_PRICE_AWAY = 0.20         # a purchase this far from the close people saw that day is no purchase
+INSIDER_TRIAL_PRICE_DAYS = 5            # no price that day: the last close in this many calendar days before
+INSIDER_TRIAL_TO = "2026-09-30"         # the last filing day that counts: where the SEC's newest file ends
+INSIDER_TRIAL_FUND = {"scanner": "QQQ", "us": "SPY"}    # the two lists, each with its index fund
+INSIDER_TRIAL_OLD_LINES = 12            # the lines of 23 December that share the bar with these two
+INSIDER_TRIAL_BLIND_RUNS = 200          # half with names from all the shares, half from the 20 most like the real one
+INSIDER_TRIAL_BLIND_MAX_PASSES = 8      # more of them passing than this on either list = the marking is wrong
+INSIDER_TRIAL_BLIND_MAX_LEAN = 0.5      # ... and so it is when their average lead is this many errors from zero
+# Printed beside the answer, never judged.
+INSIDER_TRIAL_OTHER_HOLDS = (60, 120)
+INSIDER_TRIAL_SMALL_SECOND_USD = 10_000 # signals with fewer than two buyers who paid this much are counted
+# Not in the pass mark: they can only stop a run whose lists came back cut short, never change an answer.
+INSIDER_TRIAL_LISTED_MIN = {"nasdaq": 2_000, "other": 1_200}    # shares in each of Nasdaq Trader's two files
+INSIDER_TRIAL_MATCHED_MIN = 0.50        # of the long list's names, with a company number in the SEC's ticker file
 #  • STALE PROBE (owner ask, 2026-07-29: "no rotation rule. maybe a PROBE that
 #    position has been open for 2 weeks with minimal movement for me then to
 #    manually make a decision"). REPORT-ONLY — it closes nothing, changes
@@ -977,7 +1328,8 @@ VIVEK_BOT_MAX_DATA_AGE_DAYS = 3
 #    stamps every fresh frame with its fetch time and tags a reused one, and a
 #    held position whose frame was fetched more than this many hours ago is
 #    UNPRICED for the run: not marked, no stop/target/time-stop test, counted
-#    by `unpriced_runs` (alerts at 3/10/30), and the loss guard values it at
+#    by `unpriced_runs` (a log line at 3/10/30, and the watchdog's
+#    `unpriced_<market>` from 3), and the loss guard values it at
 #    its own stop (fail closed, TOP100 #15). 2h tolerates ONE missed fetch
 #    after an on-time run (crypto runs hourly, stock scans ~every 45-60 min),
 #    and no more: a coin missing after a dropped-schedule gap, or a stock
@@ -1183,6 +1535,10 @@ MOVER_MEGA_CAP_USD = 10e9     # market cap >= 10B counts as a "mega" company. Co
 # Fallback when a name's market cap isn't cached: tier by 20-day average dollar
 # volume (mega names trade vastly more $ than small caps). Per-market floors.
 MOVER_MEGA_DVOL = {"asx": 30_000_000, "us": 300_000_000}
+# The session the movers are ranked on: the newest bar date that at least this
+# share of the liquid names have. Low, because an hour into the ASX day most
+# names have no bar yet; not zero, so one name with a stray date cannot be it.
+MOVER_SESSION_MIN_SHARE = 0.05
 
 # ---------------------------------------------------------------------------
 # SCALP — intraday scanner (1h bars, cross-asset)
@@ -1297,15 +1653,16 @@ ALERT_SEVERITY = {
 # Telegram did not deliver (watchdog.channel_problem), so it is no longer hidden.
 TELEGRAM_ENABLED = False
 
-# Map severity → alert channels (telegram / email; discord REMOVED 2026-08-27
-# by owner ruling — "get rid of the discord aspect, I will work on
+# Map severity → alert channels (telegram / email / ntfy; discord REMOVED
+# 2026-08-27 by owner ruling — "get rid of the discord aspect, I will work on
 # implementing something new in the future". The router, tiers and rate
-# limits all stay: the next channel plugs in here by adding its name to the
-# tiers below and a sender to alert_dispatch. Until then CRITICAL/WARNING
-# route to telegram+email, both currently unconfigured, so delivery is the
-# router's "NOBODY WAS TOLD" log line plus GitHub's own red-run emails.)
+# limits all stay: a channel plugs in here by adding its name to the tiers
+# below and a sender to alert_dispatch. telegram is muted and email has no
+# SMTP secrets, and "ntfy" (the phone push, 2026-12-22, below) is INERT until
+# the owner sets the NTFY_TOPIC secret, so until then delivery is the router's
+# "NOBODY WAS TOLD" log line plus GitHub's own red-run emails.)
 ALERT_CHANNELS = {
-    "CRITICAL": ["telegram", "email"],
+    "CRITICAL": ["telegram", "email", "ntfy"],
     "WARNING":  ["telegram"],
     "INFO":     [],  # log only — no push notification for routine events
     # NOTICE was Discord-only by the 2026-07-28 ruling (market observations,
@@ -1313,7 +1670,41 @@ ALERT_CHANNELS = {
     # events are still computed, logged and deduped by their owners, so the
     # future channel inherits them by adding itself to this list.
     "NOTICE":   [],
+    # NOT a severity: the watchdog's all-clear for a CRITICAL finding
+    # ("... recovered"). The recovery notice has always gone down the WARNING
+    # tier, whose channels hear every finding. A channel that hears CRITICAL
+    # ONLY is listed here instead and is sent the all-clear for exactly the
+    # findings it was told about, never for a WARNING it never carried. A
+    # channel belongs to this list or to the WARNING tier, never both (it
+    # would get two notices) -- tests/test_ntfy_channel.py holds that.
+    "CRITICAL_RECOVERY": ["ntfy"],
 }
+
+# ── Phone push: ntfy (2026-12-22, game plan phase 2: "a failure reaches your
+# phone in minutes") ──────────────────────────────────────────────────────────
+# OFF UNTIL THE OWNER SETS A SECRET. alert_dispatch._ntfy publishes to the
+# topic named by the NTFY_TOPIC secret on the server named by NTFY_SERVER
+# (optional; the default below). No NTFY_TOPIC = no request is ever made and
+# everything behaves as it did before the channel existed. The topic name is
+# the only thing protecting the feed (anyone who knows it can read and post),
+# so it is a secret: it is never logged, and it travels in the request body,
+# never in a URL.
+NTFY_DEFAULT_SERVER = "https://ntfy.sh"
+NTFY_TIMEOUT_S = 10
+# ntfy's own scale, 1 (min) .. 5 (max: long vibration, pops over the screen);
+# its default, an ordinary notification, is 3, and that is what a tier not
+# listed here gets. A CRITICAL is 5 the first time it reaches the phone. Its
+# 6-hourly reminders, its weekly repeats and the all-clear are ordinary: the
+# phone should shout once per problem, not every six hours through a weekend.
+# (A loss-guard halt rings twice: the scan that halted says so itself through
+# the router, once a day per kind, and the watchdog's alert follows minutes
+# later. The second is the one the reminders and the all-clear belong to.)
+NTFY_PRIORITY = {"CRITICAL": 5, "CRITICAL_REMINDER": 3, "CRITICAL_RECOVERY": 3}
+# ntfy turns a message over 4,096 bytes into a file attachment and refuses a
+# JSON body over twice that, so a long batch is cut here with a note saying
+# so. The title is one line of the notification.
+NTFY_MAX_MESSAGE_BYTES = 3000
+NTFY_MAX_TITLE_CHARS = 120
 
 # Per-event-type rate limit in seconds (0 = no limit; prevents alert storms)
 ALERT_RATE_LIMITS = {
@@ -1379,23 +1770,57 @@ VIVEK_SPLIT_RATIOS = (2, 3, 4, 5, 8, 10, 15, 20, 25, 50, 100, 3 / 2,
 # rounding of the ratio; 3% leaves room for a mark taken shortly before that
 # close, and stays far from a crash's ~1.0.
 VIVEK_SPLIT_RATIO_TOL = 0.03
+# A REAL MOVE IS NOT A SPLIT (2026-12-22). The comparison above holds only when
+# the mark WAS that session's close. A mark taken in session, then a real
+# halving before the close, left the close a clean 2.0 from the mark with no
+# history rewritten; accepted on a later day, the row was restated as a
+# 2-for-1 and the loss left the book and the loss guard. So a ratio is a split
+# only when the vendor's bar for the mark's own session NO LONGER CONTAINS the
+# mark (mark_sanity._own_bar_still_holds), i.e. the mark is outside
+#   Low x (1 - VIVEK_SPLIT_RATIO_TOL) .. High x (1 + VIVEK_SPLIT_REBASE_TOL).
+# A real move leaves that bar alone; a split moves it a whole ratio away.
+# The High side is wider because a DIVIDEND going ex after the mark re-bases
+# history DOWN (auto_adjust), never up. Measured, ASX: of the 4,969 marks the
+# book took from 15 Oct to 21 Dec 2026 that have a stored bar, 4,134 sit on a
+# bar not re-based since (its close is still the book's own closing mark): 0
+# above its High, 2 below its Low (by 0.1%). The 30 that sit more than 3%
+# outside are all ABOVE the High and all PPM, re-based x0.9591 by its dividend
+# (furthest: 4.3%). Of 29 re-bases seen on ASX names (7 Aug - 21 Dec 2026) the
+# median is 1.5%, five are 3.1% to 4.6% (past what 3% holds with the mark at
+# the day's High; 6% holds all five) and one is 49% (EZL), ratio-sized and
+# restated exactly as before.
+# How often the old reading could bite: on 21 of the 630,792 ASX bars the bot
+# could hold, some price of the day sat past the 35% band and a listed ratio
+# from that day's own close.
+# What the band costs: a TRUE split is taken for a move only if the eve's own
+# bar spans the ratio. Of the same 630,792 bars, with the close as the last
+# mark: 2-for-1 needs a High 1.89x the close (1 bar), 3-for-2 a High 1.42x
+# (32), 2-for-3 a close 1.46x the Low (11); no bar is wide enough for any
+# other listed ratio.
+VIVEK_SPLIT_REBASE_TOL = 0.06
 
 # ── Freshness watchdog (2026-07-20, Phase 5 — scanner/watchdog.py) ────────────
-# Runs inside kill_switch.yml (:15/:45) + crypto_bot.yml (hourly). The
-# thresholds were set at >= 2x a 48-minute cron drift, the worst seen when they
-# were written (2026-07). GitHub has since run crons 2-5 HOURS late and dropped
-# most scheduled scans outright (week to 2026-10-05: 5/35 ASX, 8/35 NASDAQ,
+# Runs inside kill_switch.yml (after every finished scan; its :15/:45 cron is
+# the fallback) and crypto_bot.yml (when that one scans). The thresholds were
+# set at >= 2x a 48-minute cron drift, the worst seen when they were written
+# (2026-07). GitHub has since run crons 2-5 HOURS late and dropped most
+# scheduled scans outright (week to 2026-10-05: 5/35 ASX, 8/35 NASDAQ,
 # 41/~168 crypto), which is why cron-job.org's heartbeat pings are the primary
-# scan clock since 2026-10-06. So the WATCHDOG_RUNS entries below that measure
-# a GitHub-cron workflow's own runs (crypto_bot.yml) can fire on a scheduler
-# drop rather than an outage; the content probes (book, crypto
-# scan, backups) measure the outcome. Harmless only while no alert channel is
-# live. CRITICAL routes per ALERT_CHANNELS
-# (incl. email); WARNING skips email. One alert on first detection, one
-# reminder every WATCHDOG_RENOTIFY_HOURS, one recovery notice — never more.
+# scan clock since 2026-10-06. So a WATCHDOG_RUNS entry below that measures a
+# GitHub-cron workflow's own runs can fire on a late cron rather than an
+# outage; the content probes (book, crypto scan, backups) measure the outcome.
+# Harmless only while no alert channel is live. CRITICAL routes per
+# ALERT_CHANNELS (incl. email); WARNING skips email. One alert on first
+# detection, one reminder every WATCHDOG_RENOTIFY_HOURS, one recovery notice —
+# never more. (One exception, only where a channel is switched on: a CRITICAL
+# no channel has accepted is tried again on every check until one takes it --
+# watchdog._critical_push.)
 WATCHDOG_RENOTIFY_HOURS = 6.0
 WATCHDOG_BOOK_MAX_AGE_H = 4.0          # combined book updated_at (money path)
 WATCHDOG_CRYPTO_SCAN_MAX_AGE_H = 4.0   # crypto_vivek.json generated_at
+# The oldest market counts. This is the probe that sees a starved one: since
+# 2026-12-22 an after-close run is green even then, so phasemap.yml's 34 h entry
+# in WATCHDOG_RUNS only says the workflow is alive.
 WATCHDOG_PHASEMAP_MAX_LAG_DAYS = 2     # latest.json run_date lag
 WATCHDOG_BACKUP_MAX_AGE_H = 26.0       # newest backups/ snapshot dir
 # Ticker-roster freshness (data/universe_cache/<market>.json saved_at). The ASX
@@ -1420,6 +1845,148 @@ WATCHDOG_UNIVERSE_CRYPTO_MAX_AGE_H = 12.0
 # three missed (or late) scans in a row to pass 3. functions/api/health.js mirrors it as
 # STOCK_STALE_SESSION_H (pinned, tests/test_js_config_mirrors.py).
 WATCHDOG_STOCK_SCAN_MAX_SESSION_H = 3.0
+# NO PRICE BAR FOR THE DAY, said out loud (2026-12-22). The bot treats an
+# in-session run with no bar dated today as a shut market
+# (VIVEK_BOT_SKIP_NO_BAR_TODAY) and counts each one on the market's book
+# (`no_bar`: runs in a row, first and latest, UTC). A closure nobody listed and
+# a price feed that has stopped returning the day's bar look the same from
+# there, and under the second every stop sits untested behind green runs. The
+# watchdog reads the record: `no_bar_<market>` is silent while the skipping has
+# lasted under this many SESSION hours since its first run (one early scan
+# before any name has traded passes in silence, as on 25 Sep), a WARNING from
+# there, and CRITICAL -- a red run -- once it has lasted more than
+# WATCHDOG_STOCK_SCAN_MAX_SESSION_H and a second run has found the same: one
+# skipped run with no run after it is a scan clock that stopped, which is
+# scan_stale_<market>'s to say. Hours are the market's own scan window, so a
+# second day counts and a night, a weekend or a listed closure does not.
+WATCHDOG_NO_BAR_WARN_SESSION_H = 1.0
+# HELD SHARES WHOSE PRICE HAS QUIETLY STOPPED COMING (2026-12-22, REPORT ONLY,
+# watchdog.probe_held_prices). Both are read off the market's canonical book and
+# counted to its latest run, never to now, so a dead scan clock, a night, a
+# weekend or a listed closure adds nothing.
+#   no_trade_<market>: a held share has gone this many of the market's own full
+#     sessions without a trade (`last_trade_day` on its row, vivek_run
+#     _stamp_last_trade), or without any price bar at all (`last_mark_day`). A
+#     WARNING and never more: it needs a look, not an alarm at night. An ordinary
+#     ASX trading halt lasts two at most, and the run that sees the share trade
+#     again clears it. PPC last traded on 16 Dec 2026 and every run since marked
+#     it at that day's price. Rare before it: one session without a trade in the
+#     1,935 the stored bars hold of the bot's own ASX names (PMT, 1 Oct).
+WATCHDOG_NO_TRADE_SESSIONS = 2
+#   behind_<market>: at least this share of a market's held names, and at least
+#     this many of them, had no price from the day of the latest run: marked on
+#     an earlier day's bar, or not at all. One fresh name anywhere is enough to
+#     keep no_bar_<market> quiet, so nothing else says it. A WARNING, CRITICAL
+#     once the watchdog has been seeing it for more than
+#     WATCHDOG_STOCK_SCAN_MAX_SESSION_H, so never off one odd run. Measured
+#     22 Dec 2026 on every in-session run since 14 Oct (655): never more than two
+#     names behind at once, 8.7% of the book at worst. At their worst runs the
+#     throttled 5 and 6 Oct had 10 and 9 of 24 ASX names with no price.
+WATCHDOG_BEHIND_MIN_SHARE = 0.25
+WATCHDOG_BEHIND_MIN_NAMES = 3
+# A CHECK THAT GOT NO ANSWER, said out loud (2026-12-22). Some of the bot's
+# checks carry on when their answer cannot be had, behind a green run. The
+# watchdog reads what the runs already record about three of them
+# (watchdog.probe_unanswered). It counts RUNS and TRADES, never hours: a night,
+# a weekend or a late clock adds nothing, and no new run at all is
+# scan_stale_<market>'s to say. None of these moves a trade.
+#   sector_cap_<market> (stock markets): the last in-session run could not give
+#     its rows a sector -- the step raised, or most of the list came out blank
+#     -- and a row with no sector is outside VIVEK_BOT_MAX_PER_SECTOR. A
+#     WARNING on one run, CRITICAL (a red run) from this many in a row. The
+#     cause is code, a committed file or an exchange list that lost its sector
+#     column, never one dropped request (a failed list fetch falls back to a
+#     copy that has them), so a second run that fails the same way is a
+#     standing fault, not a hiccup.
+WATCHDOG_SECTOR_CAP_MAX_RUNS = 2
+#     "Most of the list": under this share of the rows carrying a sector, on a
+#     list of at least this many rows. The share is the line vivek_bot logs its
+#     own "the cap cannot bind" at. Measured 22 Dec 2026 on the rows the bot
+#     was given: NASDAQ 100% of 219, ASX 79% of 111; NASDAQ is 0% without
+#     data/sector_map.json, its only source.
+WATCHDOG_SECTOR_MIN_SHARE = 0.5
+WATCHDOG_SECTOR_MIN_ROWS = 20
+#   unpriced_<market>: a held position has had no price for this many runs in a
+#     row (`unpriced_runs` on its book row), so neither its stop nor its time
+#     stop is tested. A WARNING from the first line, CRITICAL from the second:
+#     the 3 and 10 the run's own log line has always used. Ten runs is a little
+#     over a day of stock scans (7 to 9 a weekday) and ten hours of crypto's.
+WATCHDOG_UNPRICED_WARN_RUNS = 3
+WATCHDOG_UNPRICED_MAX_RUNS = 10
+#   earnings_blind_<market>: the newest trades, this many or more in a row, were
+#     taken with the earnings lookup failed (the `earnings` stamp on each row),
+#     so VIVEK_BOT_EARNINGS_BUFFER_DAYS was not applied to any of them. One bad
+#     run can take several trades, so it is a WARNING until the row of failures
+#     covers this many days, then CRITICAL.
+WATCHDOG_EARNINGS_BLIND_FILLS = 3
+WATCHDOG_EARNINGS_BLIND_DAYS = 2
+# The exchange-closure table must not lapse quietly (2026-12-22). The bot books
+# nothing on a closure listed in MARKET_HOLIDAYS (further down); past a
+# market's last listed day every weekday reads as a session, so a table nobody
+# extended brings back trading on shut days with no failure anywhere. CRITICAL
+# `holiday_table` -- ONE red run for the whole table -- once any stock market's
+# LAST listed closure is this many days ahead or fewer: the cue to add the next
+# year's dates for every market. 45 days before the late-December closures is
+# early November (Tue 9 Nov 2027 for the table as it stands), weeks ahead of
+# the first January closure that would be missed.
+# Left alone, a second key, `holiday_table_lapsed`, raises a second red run the
+# day after a market's last listed closure (or at once for an unreadable table).
+WATCHDOG_HOLIDAY_TABLE_MIN_DAYS = 45
+# A FIRED KILL SWITCH OR A LOSS-GUARD HALT IS A RED RUN (2026-12-22, game plan
+# phase 2: "Turn a kill-switch fire or loss-guard halt into a red run now, so
+# GitHub's email carries it"). Both were green runs that reached nobody, since
+# every channel in ALERT_CHANNELS is unconfigured. The watchdog reports each as
+# a finding, per market, at the severity the router gives the event itself
+# (ALERT_SEVERITY "kill_switch" / "vivek_guard", both CRITICAL), so
+# kill_switch.yml's watchdog-alarm job goes red once per episode:
+#   loss_guard_<market>   the market's canonical book carries a guard stamp
+#                         that reads breached (the stamp the status lamp shows
+#                         AMBER; the lamp is unchanged)
+#   kill_switch_<market>  the kill-switch step of the SAME job fired for it
+# Neither changes what the guard or the switch does. The kill switch commits
+# nothing, so it leaves its verdict for the watchdog step as a small JSON file
+# named by the KILL_SWITCH_RESULT env var (set once, on kill_switch.yml's
+# `check` job). The watchdog believes a verdict only while it is younger than
+# this many minutes -- twice that job's 15-minute timeout -- so a file left by
+# an earlier run can never be read as this run's answer. No verdict
+# (crypto_bot.yml's copy of the watchdog, a stale or unreadable file) means
+# "not judged": an open finding rides through unchanged and is never announced
+# as recovered.
+WATCHDOG_KILL_SWITCH_RESULT_MAX_AGE_MIN = 30
+# GH_DISPATCH_TOKEN'S EXPIRY AS AN ALARM, NOT ONLY A LAMP (2026-12-22, phase 2).
+# One token starts almost every scan (cron-job.org -> /api/heartbeat), the SCAN
+# button, both digest ladders and the emergency close, and its expiry showed
+# only on the site lamp, inside health.js's own 14-day TOKEN_WARN_DAYS. On the
+# host that sets WATCHDOG_SITE_HEALTH=1 (kill_switch.yml) the watchdog reads
+# token_days_left off SITE_URL + WATCHDOG_HEALTH_PATH (one GET a run; a network
+# or parse failure is "not judged", never a finding) and raises CRITICAL
+# `dispatch_token` once this many whole days or fewer are left, then
+# `dispatch_token_expired` (its own episode, so its own red run) once the date
+# has passed. Both repeat weekly (WATCHDOG_ALARM_REPEAT_DAYS below).
+# NOT a mirror of health.js TOKEN_WARN_DAYS: that is the lamp's line, this is
+# the email's, and it is earlier on purpose.
+WATCHDOG_DISPATCH_TOKEN_MIN_DAYS = 30
+WATCHDOG_HEALTH_PATH = "/api/health"       # on SITE_URL; a GET, read-only
+WATCHDOG_HEALTH_TIMEOUT_S = 15
+# HOW LONG A SCAN RUN WAITED FOR GITHUB TO START IT (2026-12-22, phase 2). Run
+# 50688006593 was created 20 Dec 22:22:17Z and its first job started
+# 23:00:28Z: 38 minutes against the usual 6-8 seconds, with every component
+# green. WARNING `queue_wait_<workflow>` when a run the run-history probe has
+# already read the jobs of (no extra API call) started its WATCHDOG_RUNS
+# `queue_job` more than this many minutes after the run was created. The
+# newest measured wait is noted on every watchdog run, so the frequency can be
+# counted from the logs.
+WATCHDOG_QUEUE_WAIT_MAX_MIN = 10.0
+# CRITICAL findings whose red run REPEATS while they stay open, every this many
+# days (owner, 2026-12-22: "Do it all" to a weekly reminder for the closure
+# table; the GitHub key's expiry joined it the same day, phase 2). Every other
+# CRITICAL keeps one red run per episode (unpriced_<market>: one for each
+# position that reaches its line). Once a channel has accepted one of
+# these (the phone push), the channel re-sends it on this cadence too, in
+# place of the 6-hourly reminder every other CRITICAL gets: they stay open
+# for weeks by design (watchdog._critical_push).
+WATCHDOG_ALARM_REPEAT_DAYS = {"holiday_table": 7, "holiday_table_lapsed": 7,
+                              "dispatch_token": 7, "dispatch_token_expired": 7}
 
 # ── Confluence forward-return ledger (scripts/alert_returns.py, 2026-08-20) ──
 # Research artefact only: measures whether multi-lens alignment predicts
@@ -1465,13 +2032,50 @@ BAR_FINAL = {"asx": ("Australia/Sydney", 16, 40),
 # calendar and the NYSE Group 2026/2027 holiday calendar, which the US equity
 # markets (Nasdaq included) share; Nasdaq's own 2027 page could not be fetched.
 # Early closes (ASX 24 and 31 Dec, US 27 Nov 2026 / 24 Dec 2026 / 26 Nov 2027)
-# are NOT closures and are not listed; nor is Mon 26 Apr 2027 (the ASX
-# calendar lists the Anzac Day substitute as a trading day). Crypto never
-# closes. REPORT ONLY today: scripts/decision_pack.py flags a projected time
-# stop landing on one (it would book at a stale close on a shut market) and
-# audits day_marks dated on one; no engine path reads it yet, and
-# scanner/time_stop.py still does not model holidays.
-# tests/test_market_holidays.py pins the shape and the certain dates.
+# are NOT closures and are not listed; nor is Mon 26 Apr 2027 (the Anzac Day
+# substitute is a NSW holiday the ASX trades through, as it did on Mon 27 Apr
+# 2026). Crypto never closes. Re-checked 22 Dec 2026, no date wrong or missing:
+# the ASX's closure rules run against the ASX price archive (16 Aug 2021 on:
+# every rule day was a no-trade day, it traded Mon 27 Apr 2026 and shut 27 and
+# 28 Dec 2021; the only other no-trade weekday was the one-off 22 Sep 2022),
+# a calendar library for both exchanges (exchange_calendars 4.13.4: the same 9
+# and 13 days, and Mon 26 Apr 2021 and 2027 as ASX sessions), and the
+# exchanges' notices as relayed by search. A ONE-OFF closure (a day
+# of mourning: the ASX shut 22 Sep 2022, the US markets 9 Jan 2025) is in no
+# calendar until days before: add it here by hand when it is announced, and
+# the same date to EXTRA in tests/test_market_holidays.py with its reason
+# (that test holds this table to the exchanges' standing rules, so CI is red
+# on the first edit alone).
+# A TRADE GATE since 2026-12-22 (owner: "stop the bot trading on days the
+# market's shut"): scanner/time_stop.py no_session reads it, and through that
+# vivek_journal.market_open -- so on a listed day the bot opens nothing and
+# books no stop, target, trail or time stop -- and time_stop_due, which rolls
+# a time stop past it. Until then a scan on a holiday traded at the last
+# session's close: on Thanksgiving 2026 it opened four NASDAQ rows and
+# time-stopped four more. So an edit here is a TRADE change: a day wrongly
+# listed costs that market one session of management (stops untested for a
+# day); a closure left out brings the stale-price trades back for that day.
+# Adding a year is ONE edit, here: the whole year, both markets together
+# (tests/test_market_holidays.py holds that shape; the shared case table's
+# `holidays` block is a checked subset and needs no new line). The watchdog's
+# holiday_table alarm (WATCHDOG_HOLIDAY_TABLE_MIN_DAYS) says when.
+# bot_rules.json publishes the table as `market_holidays` for the journal's
+# countdown. Three lenses ask the same no_session which finished session is the
+# newest: PhaseMap's nightly carries its last scan over a closure instead of
+# scanning the same bars again (phasemap/data/session.py
+# latest_trading_session), Momentum never calls a bar from that day too old
+# (scanner/momentum/run.py newest_session), and Specs' nightly keeps a list that
+# already reads to it (scanner/spec_run.py newest_session).
+# Nothing else DECIDES on it: the VIVEK scans, Ignition,
+# the digest's send gate and the freshness probes treat a holiday weekday as a
+# session; the DISPLAYED time-stop days (the digest's capacity line, bot_rules
+# `capacity`, the journal and its stalled strip) follow time_stop_due, and the
+# watchdog reads only the table's last dates. The Discord digest reads it as
+# well, only to SAY a market was shut and which session its prices are from
+# (morning_plays.shut_note, through the same no_session), and sectors.json
+# carries it as each market's `shut`, for the NEWS page's headings (sectors.py).
+# tests/test_market_holidays.py pins the shape and the certain dates;
+# tests/test_shut_days.py pins the gate.
 MARKET_HOLIDAYS = {
     "asx": {
         "2026-12-25": "Christmas Day",
@@ -1608,18 +2212,23 @@ MARKET_SCAN_WINDOWS = {
 # GitHub already emails failures; the watchdog only covers SILENT problems.
 # `job` (REFINE200 #80, 2026-10-14): judge a run by THAT job's conclusion, not
 # the run's. scan.yml's gate skips most superset crons (the `scan` job is
-# skipped, the run still concludes success), and crypto_bot.yml's :52 backstop
-# skips when fresh, so "last successful run" was satisfied by runs that scanned
-# nothing. A run whose job was skipped is passed over; a jobs-API error falls
-# back to the run's own conclusion (fail-quiet, as for the runs API).
+# skipped, the run still concludes success), so "last successful run" was
+# satisfied by runs that scanned nothing. A run whose job was skipped is passed
+# over; a jobs-API error falls back to the run's own conclusion (fail-quiet, as
+# for the runs API).
 # kill_switch.yml is NOT watched (owner, 2026-10-14: "drop it"). GitHub runs
 # its :15/:45 cron every 4-7 hours, so a 2h limit raised a CRITICAL -- and a
 # red "Kill-switch check" email -- on nearly every run, from the kill switch's
-# own run, about a scheduler drop and not an outage. Paper only, no broker
-# keys: a late kill switch flattens nothing either way. The content probes
-# (book, crypto scan, backups) still catch a real stall.
+# own run, about a scheduler drop and not an outage. Paper only: the broker
+# keys it holds are Alpaca's paper pair and a Bybit testnet key with no secret,
+# so a late kill switch can cost no real money. The content probes (book,
+# crypto scan, backups) still catch a real stall.
+# crypto_bot.yml is NOT watched either (2026-12-21), for the same reason. The
+# hourly crypto scan is cron-job.org's ping running scan.yml; crypto_bot.yml is
+# GitHub's late backup and mostly skips, so a 3h limit on its own runs warned
+# on most days about a market scanned every hour. Crypto itself is measured by
+# WATCHDOG_CRYPTO_SCAN_MAX_AGE_H and WATCHDOG_BOOK_MAX_AGE_H.
 WATCHDOG_RUNS = {
-    "crypto_bot.yml":  {"max_age_h": 3.0,  "severity": "WARNING", "job": "crypto"},
     # SESSION-AWARE (2026-09-21). scan.yml stopped running outside market
     # hours, so wall-clock age alarms every weekend: Friday's last scan to
     # Monday's first is ~52h, and a long weekend is ~75h. Raising the limit
@@ -1627,12 +2236,30 @@ WATCHDOG_RUNS = {
     # `session_aware` measures only the hours a market was actually OPEN, which
     # accrue at ~11h/day on weekdays and not at all at the weekend — so 12h is
     # about one missed session, and a quiet Sunday is correctly silent.
+    # `queue_job` (2026-12-22): the run's FIRST job, whose start says how long
+    # the run waited for GitHub to start it (WATCHDOG_QUEUE_WAIT_MAX_MIN). It
+    # must need no other job and sit outside every concurrency group, or a wait
+    # for the `scan` mutex would read as a wait for a runner (pinned,
+    # tests/test_watchdog.py).
     "scan.yml":        {"max_age_h": 12.0, "severity": "WARNING", "session_aware": True,
-                        "job": "scan"},
-    "phasemap.yml":    {"max_age_h": 26.0, "severity": "WARNING"},
+                        "job": "scan", "queue_job": "gate"},
+    # THE THREE NIGHTLY JOBS GET 34 h (2026-12-22; they had 26). GitHub starts
+    # their crons hours late, so at 26 h a night that had only started late was
+    # called "skipped". Over each one's last 100 good runs, to 22 Dec 2026, the
+    # gap between two starts passed 26 h 19 times for PhaseMap, 13 for confluence
+    # and 7 for the edge pipeline. The age read here runs on until the next run
+    # has FINISHED: at most 32.5, 32.4 and 30.5 h. A missed night still shows the
+    # next day: any one night taken out of that record leaves 35.4 h or more for
+    # PhaseMap and confluence. For the edge pipeline two nights of the 50 would
+    # have slipped under 34 (29.3 and 33.4 h).
+    "phasemap.yml":    {"max_age_h": 34.0, "severity": "WARNING"},
+    # Since 2026-12-08 every finished scan wakes backup_book.yml and most of
+    # those runs skip (tonight's snapshot already taken), so this probe only
+    # says the workflow is alive. The snapshot itself is measured by the
+    # content probe, backup_stale (WATCHDOG_BACKUP_MAX_AGE_H).
     "backup_book.yml": {"max_age_h": 26.0, "severity": "CRITICAL"},
-    "confluence.yml":  {"max_age_h": 26.0, "severity": "WARNING"},
-    "alert_returns.yml": {"max_age_h": 26.0, "severity": "WARNING"},  # confluence forward returns (2026-08-20)
+    "confluence.yml":  {"max_age_h": 34.0, "severity": "WARNING"},
+    "alert_returns.yml": {"max_age_h": 34.0, "severity": "WARNING"},  # confluence forward returns (2026-08-20)
     # The evidence files (REFINE200 #79): a weekly cron (Sunday 08:00 UTC, up to
     # ~6h) gets a week plus a day; a monthly one (the 1st, 08:00 UTC; months
     # run 28-31 days) gets 32 days. Either alarms about a day after a dropped run.
@@ -1651,7 +2278,8 @@ WATCHDOG_JOB_LOOKUPS = 12
 # and stop_watcher.yml existed solely to close MANUAL paper positions inside
 # Cloudflare KV; the manual journal was removed with the rest of the "Me" side,
 # so there was nothing left for them to watch. The bot book has never used them
-# — it is marked and stop-checked by the scan and by kill_switch.yml.
+# — it is marked and stop-checked by the scans, and only by them: the kill
+# switch adds up each market's loss and never looks at a stop.
 
 
 # Confluence push policy (scanner/confluence_alert.py) and the site URL alerts
@@ -1664,11 +2292,69 @@ CONF_ALERT_MIN_LENSES  = 3           # only PUSH alignments with at least this m
                                      # removal: confluence_alert still computes what deserves a
                                      # push and records it as undelivered, so the next channel
                                      # pings everything current on its first run.)
+# hc4-4 (owner, 2026-12-24, item 12b): a market named here logs no alignment
+# off a VIVEK scan stamped after its bell (VIVEK_JOURNAL_SESSION's close) and
+# before its daily bar is final (BAR_FINAL: ASX 16:40 Sydney). At the 16:00 to
+# 16:15 scan 72.7% of ASX rows read a different last close a session later, so
+# an alert logged there is an alert on a price that did not stand. The pass
+# inside the 16:40 closing scan logs what still aligns. Report path only: no
+# trade reads the ALERTS log. Empty = off.
+CONF_ALERT_WAIT_BAR_FINAL = ("asx",)
 # THE site's address (REFINE200 #129): chart links in alerts, the digest's app
 # link and ops.py's site-probe all read this one constant. Two copies cannot
 # import it: crypto_bot.yml's freshness curl (commented to point here) and the
 # example URLs in functions/api/morning_plays.js's header comment.
 SITE_URL               = "https://googy-boys-scanner.pages.dev"
+
+# THE EIGHT CRON-JOB.ORG JOBS -- the real clock (game plan phase 2, 2026-12-23).
+# Each one starts scans or the digest. cron-job.org switches a job off by itself
+# after a run of failed calls; GitHub's own crons then fill in late and thin, and
+# nothing says why. scripts/cronjob_check.py (clock_check.yml, once a day) reads
+# the account's job list and goes red when a job below is missing, off, has no
+# next run, calls something else or has been quiet for too long.
+#   title  what cron-job.org lists the job as, so a person can find it there
+#   calls  (path on SITE_URL, parameter, its value). The digest jobs' address also
+#          carries a secret key=: never written here, compared or printed.
+#   tz     the job's own time zone, as set on cron-job.org
+#   days   "weekdays" (Monday to Friday in that zone) or "daily"
+#   quiet_max_h  hours without a call before that is wrong. For a weekday job
+#          these are WEEKDAY hours: it is rightly silent for up to 73 hours over
+#          a weekend, and a limit that allowed for that would need three days to
+#          notice a job that stopped on a Tuesday (as WATCHDOG_UNIVERSE_MAX_AGE_H).
+#             6  hourly round the clock: the normal gap is 1 hour
+#            25  several calls a weekday: the normal gap is a night, at most
+#                20.5 hours, so it takes a whole day without a call
+#            50  one call a weekday: the normal gap is 24 hours, so one missed
+#                call is let go and two in a row are not
+# CLAUDE.md's "Scheduling" table names the same eight, both ways, as do
+# OPERATIONS.md and the check-in skill (tests/test_cronjob_check.py). A job that is
+# created again gets a NEW id: change it in all four.
+CLOCK_JOBS = {
+    8587588: {"name": "ASX hourly scans", "title": "scan ASX hourly (Sydney)",
+              "calls": ("/api/heartbeat", "market", "asx"),
+              "tz": "Australia/Sydney", "days": "weekdays", "quiet_max_h": 25},
+    8587590: {"name": "ASX closing scan", "title": "scan ASX close (Sydney)",
+              "calls": ("/api/heartbeat", "market", "asx"),
+              "tz": "Australia/Sydney", "days": "weekdays", "quiet_max_h": 50},
+    8587683: {"name": "ASX closing scan double-check", "title": "scan ASX close probe (Sydney)",
+              "calls": ("/api/heartbeat", "market", "asx"),
+              "tz": "Australia/Sydney", "days": "weekdays", "quiet_max_h": 50},
+    8587599: {"name": "crypto hourly scans", "title": "scan crypto hourly (UTC)",
+              "calls": ("/api/heartbeat", "market", "crypto"),
+              "tz": "UTC", "days": "daily", "quiet_max_h": 6},
+    8587591: {"name": "NASDAQ first scan of the day", "title": "scan NASDAQ open (New York)",
+              "calls": ("/api/heartbeat", "market", "nasdaq"),
+              "tz": "America/New_York", "days": "weekdays", "quiet_max_h": 50},
+    8587598: {"name": "NASDAQ hourly scans", "title": "scan NASDAQ hourly (New York)",
+              "calls": ("/api/heartbeat", "market", "nasdaq"),
+              "tz": "America/New_York", "days": "weekdays", "quiet_max_h": 25},
+    8424425: {"name": "ASX digest", "title": "slot=asx (post-close ladder, UTC)",
+              "calls": ("/api/morning_plays", "slot", "asx"),
+              "tz": "UTC", "days": "weekdays", "quiet_max_h": 25},
+    8424432: {"name": "US digest", "title": "slot=us (post-close ladder, UTC)",
+              "calls": ("/api/morning_plays", "slot", "us"),
+              "tz": "UTC", "days": "weekdays", "quiet_max_h": 25},
+}
 
 # ---------------------------------------------------------------------------
 # Data quality
@@ -1702,7 +2388,7 @@ FRAME_CACHE_MAX_AGE_DAYS = 10
 # cooldown). This keeps coverage high without the old fixed 5→75s crawl.
 DATA_CHUNK         = 120      # tickers per yfinance request (smaller = lighter, less likely to be throttled)
 DATA_BATCH_PAUSE   = 0.4      # base seconds to pause between successive batches (+ jitter)
-DATA_RETRIES       = 3        # attempts per batch before giving up on it
+DATA_RETRIES       = 3        # retries after the first attempt before giving up on a batch
 DATA_BACKOFF       = [2, 5, 12]        # short, escalating waits within a single batch's retries
 DATA_HEAVY_AFTER   = 3        # consecutive failed batches => treat as heavy throttling
 DATA_HEAVY_COOLDOWN = 25      # seconds to let Yahoo recover once heavy throttling is detected
@@ -1747,7 +2433,8 @@ SCAN_ERROR_LOUD_PCT      = 5.0  # >= this % of names failing prints the '!!' mar
 # downgrades exactly those markets' asserts to a loud warning, leaving the gate
 # hard for every market that claimed to scan. Untracked and per-workspace: CI
 # checks out fresh each run, and the three sequential market processes share one
-# checkout, hence append rather than overwrite.
+# checkout, hence append rather than overwrite. crypto_bot.yml reads it the
+# same way since 2026-12-22.
 SCAN_SKIP_MARKER = ".scan-skipped"
 
 # Consecutive-dry-run alarm (2026-07-29, owner-approved threshold 3). A "dry"
@@ -1810,7 +2497,8 @@ SCAN_FUNNEL_HISTORY_MAX  = 2000   # rows kept PER MARKET (measured 2026-10:
 # floor into VIVEK eligibility and set up there. Written by scanner/specgrad.py
 # from spec_run's nightly publish path alone; REPORT-ONLY, same fence as the
 # arriving list and the funnel history — nothing in scanner/broker/ reads
-# spec_graduation.json back (test-pinned); the display is public/js/specs.js.
+# spec_graduation.json back (test-pinned). public/js/specs.js displays it and
+# scripts/evidence_brief.py prints it.
 SPEC_GRAD_FILE     = "spec_graduation.json"   # under the publish root
 SPEC_GRAD_SEEN_MAX = 2000   # per-market watch cap (oldest first_seen trimmed;
                             # Specs publishes ~0-10 names a night, so this is
@@ -1884,6 +2572,14 @@ FX_AUDUSD_FALLBACK = 0.66
 FX_AUDUSD_SANITY_MIN = 0.4
 FX_AUDUSD_SANITY_MAX = 1.2
 
+# DISPLAY ONLY (audit S5, owner ruling 2026-12-02): the site's FX reader
+# (public/js/fx.js) captions a published AUD/USD rate older than this many days
+# as "stale" -- and still uses it (last-known-good). fx.json is rewritten by
+# the scan runs (several an hour on market days), so 3 days clears a weekend
+# and means the writes have stopped. Nothing ever blocks on FX; no trade, size
+# or gate reads it.
+FX_AUDUSD_STALE_DAYS = 3
+
 # ---------------------------------------------------------------------------
 # Scan pipeline thresholds (run.py) — moved from inline literals 2026-07-29
 # ---------------------------------------------------------------------------
@@ -1893,6 +2589,16 @@ SCAN_COVERAGE_LOW_PCT = 80
 # ...unless the universe is tiny (curated lists, --limit runs), where a couple
 # of misses swing the percentage and the marker would be noise.
 SCAN_COVERAGE_MIN_UNIVERSE = 50
+# The DECK's coverage reading (owner, 2026-12-24, his number 10). For a market
+# named here the deck shows `coverage_priceable_pct` (coverage over the lines a
+# feed can price: the ASX directory lists about 208 debt lines nothing prices,
+# so `coverage_pct` reads 90 on a perfect download) and turns its coverage pill
+# amber under this figure. A market NOT named keeps the old reading,
+# `coverage_pct` under SCAN_COVERAGE_LOW_PCT: crypto sits near 88 every day and
+# would be amber for good. Display only. run.py's "!! LOW" and `coverage_pct`
+# itself are unchanged, and nothing in the trade path reads this. app.js
+# carries all three numbers as literals (tests/test_js_config_mirrors.py).
+SCAN_COVERAGE_PRICEABLE_AMBER_PCT = {"asx": 95}
 
 # Minimum average daily dollar-volume for a name to qualify as a sector-page
 # "mover" (sectors.enrich) — per PAGE market key. Movers are trade candidates
@@ -1906,8 +2612,8 @@ SECTOR_MOVER_MIN_DVOL_DEFAULT = 1_000_000
 # reads the COMMITTED scan JSON (no scan, no Yahoo, no scan mutex) and posts to
 # Discord. The name is historical -- ASX now goes out in the AFTERNOON.
 #
-# TWO MARKET-SPECIFIC SLOTS, each ~30 min after its market's close (owner,
-# 2026-09-09): ASX at 16:30 Melbourne, NASDAQ + Crypto at 06:30 Melbourne.
+# TWO MARKET-SPECIFIC SLOTS (owner, 2026-09-09), each sent once its market's
+# closing scan is in: ASX from 16:30 Melbourne, NASDAQ + Crypto from 06:30.
 # Crypto trades 24/7 but rides the US slot so both sides land in one message.
 #
 # DELAY-PROOF SCHEDULING (rebuilt 2026-09-10 after the first design missed a
@@ -2013,10 +2719,10 @@ MORNING_PLAYS_SLOT_GATE = {
 # (ASX 16:40 Sydney, NASDAQ 16:30 New York). Crypto has no entry: its bar is
 # final at 00:00 UTC and ignition.yml gates on the UTC date instead.
 IGNITION_BAR_FINAL = dict(BAR_FINAL)
-# The same table under a lens-neutral name, for readers that are fenced off
-# the Ignition lens's own tokens (tests/test_ignition_fences.py): the MOMENTUM
-# due gate and forming-bar drop and the Specs nightly's forming-bar drop
-# (REFINE200 #133/#173/#180). It is BAR_FINAL -- one table, never retyped.
+# The same table under a lens-neutral name, for a reader that is fenced off the
+# Ignition lens's own tokens (tests/test_ignition_fences.py): the MOMENTUM due
+# gate and forming-bar drop (REFINE200 #133/#173). It is BAR_FINAL -- one table,
+# never retyped.
 DAILY_BAR_FINAL = BAR_FINAL
 # The IGNITION markets whose screen calls today's stock bar FORMING until its
 # IGNITION_BAR_FINAL above, not until the VIVEK_JOURNAL_SESSION close: the
@@ -2064,7 +2770,6 @@ MORNING_PLAYS_MARKETS = tuple(dict.fromkeys(
 # failed post never silently buries a name. 0 = no dedup (repeat freely).
 MORNING_PLAYS_DEDUP_DAYS = 7
 MORNING_PLAYS_SEEN_FILE = ".cache/morning_plays_sent.json"
-MORNING_PLAYS_MAX_ROWS = 20        # per market, to stay inside Discord's limits
 # False = LONG high-conviction plays only (a tight, focused list, ~7/day).
 # True = ALSO every plain LONG A+ play (~100/day across ASX+NASDAQ) -- a much
 # longer watchlist, chunked across several Discord posts. Shorts and
