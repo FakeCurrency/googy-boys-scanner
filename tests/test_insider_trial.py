@@ -428,7 +428,29 @@ def test_what_was_left_out_adds_up():
     _, left = rule.counted_forms(forms, [share()])
     assert left == {"forms": 5, "lines": 5, "lines_no_company": 1, "lines_no_close": 0, "lines_price_away": 1, "lines_copies": 1,
                     "lines_used": 2, "forms_no_company": 1, "forms_no_line_left": 2, "forms_used": 2, "companies": 2,
-                    "companies_no_share": 1}
+                    "companies_no_share": 1, "by_year": {"2019": {"lines_used": 2, "lines_price_away": 1, "lines_copies": 1}},
+                    "misfits": []}
+
+
+def test_a_split_still_in_the_closes_would_show_in_the_early_years(ran):
+    s = share(price=10)
+    s.seen[: AT + 100] = 20.0                               # a 1-for-2 consolidation that nobody undid, up to May 2019
+    forms = [form(AT, [1], price=10), form(AT + 1, [2], price=20), form(AT + 300, [3], price=10), form(AT + 300, [4], traded="2017-12-29")]
+    assert rule.counted_forms(forms, [s])[1]["by_year"] == {
+        "2017": {"lines_no_close": 1}, "2019": {"lines_price_away": 1, "lines_used": 1}, "2020": {"lines_used": 1}}
+    # and a company is named when nothing fits on the first three days its bosses bought
+    named = lambda *at: rule.counted_forms([form(n, [i], price=10) for i, n in enumerate(at)], [s])[1]["misfits"]
+    assert named(AT, AT + 1, AT + 2) == named(*range(AT + 300, AT + 310), AT, AT + 1, AT + 2) == ["AAA"]
+    assert named(AT, AT, AT, AT + 1) == named(AT, AT + 1, AT + 300) == []
+    # on the page the years add up to the steps above them
+    left = ran["report"]["forms"]
+    rows = _table(ran["md"], "### The check against the close, by the year of the purchase")
+    total = lambda column: sum(int(r[column].replace(",", "")) for r in rows)
+    assert [r["bought in"] for r in rows] == [str(y) for y in range(2018, 2027)]
+    assert total("lines") == left["lines"] - left["lines_no_company"]
+    assert (total("no close"), total("too far")) == (left["lines_no_close"], left["lines_price_away"]) and left["lines_price_away"] > 100
+    assert all(float(r["too far %"]) == pytest.approx(100 * int(r["too far"]) / (int(r["lines"].replace(",", "")) - int(r["no close"])), abs=0.051)
+               for r in rows)
 
 
 # ── running it in pieces ─────────────────────────────────────────────────────
@@ -660,12 +682,23 @@ def test_the_bar_hears_all_fourteen_lines_but_not_one_that_is_too_few_to_judge(m
 def test_blind_names_are_never_the_real_one_and_half_the_runs_draw_from_the_20(world, monkeypatch):
     exam = _exams(world)["us"]
     s, picked = exam.judged("nasdaq"), {}
-    real, names = score._similar, []
-    monkeypatch.setattr(score, "_similar", lambda m, rows, d, own, by_year=False: names.append(own) or real(m, rows, d, own))
+    real, names, beside = score._similar, [], []
+
+    def similar(m, rows, d, own, by_year=False, never=None):
+        names.append(own)
+        beside.append(real(m, rows, d, own, never=never))
+        return beside[-1]
+    monkeypatch.setattr(score, "_similar", similar)
     for near in (False, True):
         lead, held = score.blind_leads(exam, np.random.default_rng(1), near)
         assert (held["nasdaq"][0] == score._by_place(exam)["nasdaq"]["held"][0]).all(), "the same days, so the same months held"
         picked[near] = names[-1]
+        # a name out of the 20 is compared with shares picked afresh, the real one never among them: it would
+        # trail a rule that works, and the check would throw a true edge out as a fault in the marking
+        got = [set(beside[-1].names[i][: beside[-1].n[i]].tolist()) for i in range(len(s.d))]
+        assert any(int(s.own[i]) in got[i] for i in range(len(s.d))) == (not near), near
+        assert all(int(names[-1][i]) not in got[i] for i in range(len(s.d)))
+        assert sum(map(len, got)) >= 19 * len(s.d) if near else True
     near, far = picked[True], picked[False]
     twenty = [set(s.alike.names[i][: s.alike.n[i]].tolist()) for i in range(len(s.d))]
     pool = [set(s.m.compared("judged", int(d))[0].tolist()) for d in s.d]
@@ -739,11 +772,36 @@ def test_the_report_reads_top_to_bottom_in_plain_ascii(ran):
     assert [r["what"] for r in printed] == 2 * list(it._ROWS.values()) and len(it._ROWS) == 3
 
 
+def test_the_first_screen_gives_the_answer_its_range_and_says_when_it_counts(ran):
+    first = ran["md"].split("\n## What was run\n")[0]
+    for want in ("first of two copies of the exam. No answer counts until the second", "The exam is run once",
+                 "Missing one turns it down", f"fewer than {config.LENS_TRIAL_MIN_MONTHS} of the 96 months"):
+        assert want in first, want
+    rows = {r["list"]: r for r in _table(ran["md"], "## In short")}
+    for key, name in it._LIST.items():
+        lead = ran["report"]["answer"]["lists"][key]["cell"]["lead"]
+        assert rows[name]["most likely between %"] == f"{it._pct(lead['low'])} to {it._pct(lead['high'])}"
+
+
+def test_a_piece_that_lost_most_of_the_closes_people_saw_is_named_before_the_answer(world, monkeypatch, capsys):
+    """One piece of sixteen is 6% of the shares: counted over all of them it would never be seen."""
+    real, lost = made_up.data.download_seen, {u["yf"] for u in _doc(world)["names"][2::8][5:]}
+    monkeypatch.setattr(made_up.data, "download_seen", lambda tickers, period: {
+        t: x for t, x in real(tickers, period).items() if t not in lost})
+    got, said = run(world), capsys.readouterr().out
+    line = "piece 3 got the closes people saw on the day for only 5 of the 19 shares it asked for"
+    assert said.count(f"::warning::insider exam: {line}") == 2, "in the piece's own job and in the pool's"
+    assert got["md"].splitlines()[2].startswith(f"- **CLOSES MISSING**: {line}.") and got["md"].count("**CLOSES MISSING**") == 1
+    seen = got["report"]["run"]["seen"]
+    assert seen["got"] > config.LENS_TRIAL_PIECE_MIN_PRICED * seen["asked"]
+    assert said.strip().splitlines()[-1] == f"INSIDER EXAM, first copy: {it._said(got['report'])}", "the log ends in the answer"
+
+
 def test_every_trade_is_in_the_log_and_comes_back_out(ran):
     lines = it.packed_marks(ran["marks"])
     assert all(line.isascii() and len(line) < 2100 for line in lines)
     back = {}
-    for name in ("trades", "signals"):
+    for name in ("trades", "signals", "months"):
         head = next(line for line in lines if line.startswith(f"@@BEGIN {name} "))
         rows, _sha, parts = (part.split("=")[1] for part in head.split()[2:])
         cut = [line.split(" ", 2) for line in lines if line.startswith(f"@@{name} ")]
@@ -756,6 +814,12 @@ def test_every_trade_is_in_the_log_and_comes_back_out(ran):
     for row, (key, t) in zip(back["trades"], every):
         assert (row["list"], row["sym"], row["sale"], row["similar"].split()) == (key, t["sym"], t["sale"], t["similar"])
         assert float(row["own"]) == pytest.approx(t["own"], rel=1e-6)
+    # condition 6 is asked of months that no table shows: they are here
+    places = [(key, which, i) for key in it._LIST for which in ("months", "clean") for i in range(96)]
+    for row, (key, which, i) in zip(back["months"], places, strict=True):
+        x = ran["marks"]["lists"][key][which]
+        assert (row["list"], row["which"], int(row["held"])) == (key, which, x["held"][i])
+        assert all(float(row[k]) == pytest.approx(x[k][i], rel=1e-6, abs=1e-12) for k in ("lead", "fund", "year", "scaled"))
 
 
 # ── what stops a run ─────────────────────────────────────────────────────────
@@ -870,6 +934,9 @@ def test_the_closes_people_saw_are_asked_only_for_companies_with_a_form_and_sit_
     before = b.day < rule.day_of(made_up.SPLIT_DAY)
     assert np.isnan(seen[:10]).all() and np.allclose(seen[10:] / b.c[10:], np.where(before, 2.6, 1.3)[10:])
     assert all(np.isnan(s).all() for j, s in enumerate(got["seen"]) if j != i)
+    # a reply cut short is not the same as one that came: with closes for only the last years the share is named
+    monkeypatch.setattr("scanner.data.download_seen", lambda tickers, period: {t: made_up.seen_of(t, frames[t]).iloc[-500:] for t in tickers})
+    assert it.run_piece(doc, 4)["head"]["seen"] == {"asked": 1, "got": 0, "missing": [made_up.SPLIT]}
 
 
 def test_a_piece_without_prices_or_without_what_people_saw_is_refused(world, monkeypatch):

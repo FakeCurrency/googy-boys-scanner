@@ -122,6 +122,8 @@ def counted_forms(forms: list, shares: list[Share]) -> tuple[list[Form], dict]:
         "forms", "lines", "lines_no_company", "lines_no_close", "lines_price_away", "lines_copies", "lines_used",
         "forms_no_company", "forms_no_line_left", "forms_used", "companies", "companies_no_share")})
     before: dict[int, set] = defaultdict(set)
+    years: dict[str, Counter] = defaultdict(Counter)          # the lines by the year of the trade, and the trade days of a
+    near, far = defaultdict(set), defaultdict(set)            # company whose prices fit or do not: only printed
     companies, strangers = set(), set()
     for cik, filed, accession, filers, lines in sorted(forms, key=lambda f: (f[0], f[1], f[2])):
         left["forms"] += 1
@@ -136,14 +138,13 @@ def counted_forms(forms: list, shares: list[Share]) -> tuple[list[Form], dict]:
         for traded, number, price in lines:
             closes = [c for c in (close_seen(s, day_of(traded)) for s in of[cik]) if c == c]
             line = (traded, float(number), float(price))
-            if not closes:
-                left["lines_no_close"] += 1
-            elif not _fits(price, closes):
-                left["lines_price_away"] += 1
-            elif line in before[cik]:
-                left["lines_copies"] += 1
-            else:
-                left["lines_used"] += 1
+            fate = ("lines_no_close" if not closes else "lines_price_away" if not _fits(price, closes) else
+                    "lines_copies" if line in before[cik] else "lines_used")
+            left[fate] += 1
+            years[traded[:4]][fate] += 1
+            if closes:
+                (far if fate == "lines_price_away" else near)[cik].add(traded)
+            if fate == "lines_used":
                 paid.append(_paid(number, price))
                 here.add(line)
         before[cik] |= here
@@ -152,7 +153,9 @@ def counted_forms(forms: list, shares: list[Share]) -> tuple[list[Form], dict]:
         else:
             left["forms_no_line_left"] += 1
     left["forms_used"], left["companies"], left["companies_no_share"] = len(out), len(companies), len(strangers)
-    return out, dict(left)
+    misfits = sorted(of[cik][0].bars.ticker for cik in far
+                     if len(first := set(sorted(far[cik] | near[cik])[:3])) == 3 and not first & near[cik])
+    return out, {**left, "by_year": {year: dict(n) for year, n in sorted(years.items())}, "misfits": misfits}
 
 
 # ── who signals, and when (4 to 7) ───────────────────────────────────────────

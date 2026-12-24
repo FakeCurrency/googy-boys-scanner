@@ -269,8 +269,9 @@ def _fetch_batch(batch: list[str], period: str, interval: str,
 
 def _download_pass(tickers: list[str], period: str, interval: str, chunk: int,
                    retries: int, backoff: list[float], pause: float,
-                   label: str, **ask) -> tuple[dict[str, pd.DataFrame], list[str]]:
+                   label: str, take=pd.DataFrame.dropna, **ask) -> tuple[dict[str, pd.DataFrame], list[str]]:
     """One pass over `tickers` in batches. Returns (frames, failed_tickers).
+    `take` = what is kept of a ticker's frame: its rows without a gap, or the closes people saw.
 
     Fast by default — healthy batches incur only a tiny jittered pause. A longer
     cooldown is used ONLY after several consecutive batches fail (clear heavy
@@ -315,7 +316,7 @@ def _download_pass(tickers: list[str], period: str, interval: str, chunk: int,
                     partial = int((df.isna().any(axis=1) & df.notna().any(axis=1)).sum())
                 except Exception:
                     partial = 0
-                df = df.dropna()
+                df = take(df)
                 if partial:
                     dropped_rows += partial
                     dropped_tickers += 1
@@ -384,10 +385,12 @@ def seen_closes(df: pd.DataFrame) -> pd.Series:
     Yahoo's plain Close has no dividends taken off, but it is already divided by
     every later split. Multiplying by the ratio of every split dated AFTER a day
     gives that day's own price back (a 2-for-1 split has the ratio 2, a 1-for-10
-    consolidation 0.1; the day of the split already trades at the new price)."""
+    consolidation 0.1; the day of the split already trades at the new price). Read
+    off the frame as it came: a split can stand on a row without a price (a halt, an
+    empty row, a day after the last bar), and dropping that row first would lose it."""
     ratio = df["Stock Splits"].where(df["Stock Splits"] > 0, 1.0)
     after = ratio[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
-    return df["Close"] * after
+    return (df["Close"] * after).dropna()
 
 
 def download_seen(tickers: list[str], period: str) -> dict[str, pd.Series]:
@@ -398,14 +401,14 @@ def download_seen(tickers: list[str], period: str) -> dict[str, pd.Series]:
     hold a price typed on a form years ago against that day's own price."""
     ask = {"auto_adjust": False, "actions": True}
     how = (period, "1d", config.DATA_CHUNK, config.DATA_RETRIES, config.DATA_BACKOFF, config.DATA_BATCH_PAUSE)
-    frames, failed = _download_pass(tickers, *how, "seen", **ask)
-    if failed and frames:
+    closes, failed = _download_pass(tickers, *how, "seen", seen_closes, **ask)
+    if failed and closes:
         cooldown = config.DATA_RECOVERY_COOLDOWN * (0.8 + 0.4 * random.random())
         log.info("seen closes: %d/%d failed - cooling %.0fs then retrying", len(failed), len(tickers), cooldown)
         time.sleep(cooldown)
-        frames.update(_download_pass(failed, *how, "seen, recovery", **ask)[0])
-    log.info("seen closes: %d/%d tickers", len(frames), len(tickers))
-    return {t: seen_closes(df) for t, df in frames.items()}
+        closes.update(_download_pass(failed, *how, "seen, recovery", seen_closes, **ask)[0])
+    log.info("seen closes: %d/%d tickers", len(closes), len(tickers))
+    return closes
 
 
 # ── market-aware bars: the ONE entry point for anything that prices crypto ───

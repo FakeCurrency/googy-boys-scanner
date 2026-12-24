@@ -321,7 +321,8 @@ def _fetch_nasdaq_listed(suffix: str, tiers: str = "Q") -> list[dict]:
         return _fetch_failed("nasdaq", NASDAQ_LISTED_URL, exc)
 
     items: list[dict] = []
-    reader = csv.DictReader(io.StringIO(text), delimiter="|")
+    # QUOTE_NONE: the file quotes nothing, and to csv's own rules a name that opens with a " runs on over the next rows
+    reader = csv.DictReader(io.StringIO(text), delimiter="|", quoting=csv.QUOTE_NONE)
     for row in reader:
         symbol = (row.get("Symbol") or "").strip().upper()
         name = (row.get("Security Name") or symbol).strip()
@@ -354,7 +355,7 @@ def fetch_other_listed(suffix: str = "", exchanges: str = "NA") -> list[dict]:
         return _fetch_failed("us", OTHER_LISTED_URL, exc)
 
     items: list[dict] = []
-    for row in csv.DictReader(io.StringIO(text), delimiter="|"):
+    for row in csv.DictReader(io.StringIO(text), delimiter="|", quoting=csv.QUOTE_NONE):
         cell = lambda k: (row.get(k) or "").strip()  # noqa: B023 - used in this row only
         symbol = cell("ACT Symbol").upper()
         if (not symbol or not symbol.isalnum() or cell("ETF").upper() == "Y" or cell("Test Issue").upper() == "Y"

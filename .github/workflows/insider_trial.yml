@@ -21,17 +21,18 @@
 #   pool    checks that every piece is there and belongs to this run, puts them
 #           back together, finds the signals and the trades, and marks 200 BLIND
 #           runs first (other names on the same days). If too many of those pass,
-#           or if they lean one way, the marking is wrong and both answers read NO
-#           ANSWER. Then the two answers.
+#           or if they lean one way, the marking cannot be trusted and both
+#           answers read NO ANSWER. Then the two answers. They count only once the
+#           second copy of the exam has found the same on the same prices.
 #
 # A LOST PIECE: the pool only runs when every piece succeeded, so press
 # "Re-run failed jobs": the pieces that worked are kept, the lost one runs
 # again, then the pool. It never reports with a piece missing. The files the
 # jobs hand each other are kept 7 days, so do it within the week. A piece that
-# got prices for too few of its names is let through, but the report opens with
-# it: re-run that one job (the arrow beside it on the run's page) and the pool
-# follows. A piece re-run on a later day carries later bars than the rest, and
-# the report says that too.
+# got prices, or the closes people saw, for too few of its names is let through,
+# but the report opens with it: re-run that one job (the arrow beside it on the
+# run's page) and the pool follows. A piece re-run on a later day carries later
+# bars than the rest, and the report says that too.
 #
 # RUNTIME, the sum. Say the long list is 4,200 names. A piece then asks for
 #   4,200 names / 16 pieces = 263 bars, and once more for the closes people saw:
@@ -48,12 +49,13 @@
 # no book), keeps everything under $RUNNER_TEMP, and each job fails if
 # public/data moved. It asks the SEC for nothing and is never handed the line that
 # says who is asking there. The report goes to the step summary AND the log (a
-# cloud session reads logs, never artifacts); it ends in the monthly figures, so
-# the marking can be redone from the log alone, and after it every trade is
-# packed between @@BEGIN and @@END (gzip, base64, numbered lines). The report,
-# its figures and marks.json, which a second copy of the exam is laid beside, are
-# a 90-day artifact. max-parallel 8 of the 20 free runners, so the scans always
-# find one.
+# cloud session reads logs, never artifacts); it ends in the monthly figures, and
+# after it every trade, every signal and every month (also without the trades
+# that held a wrong price) are packed between @@BEGIN and @@END (gzip, base64,
+# numbered lines), so all six conditions can be redone from the log alone. The
+# log's last line is the answer. The report, its figures and marks.json, which a
+# second copy of the exam is laid beside, are a 90-day artifact. max-parallel 8
+# of the 20 free runners, so the scans always find one.
 #
 # Triggers: the button (Actions > Insider exam > Run workflow), or a push
 # touching .github/insider-trial-kick on any branch. Either gives one thing, the
@@ -61,7 +63,8 @@
 # the end of that run's address); the kick file holds that number and nothing
 # else. The kick file fires the exam again wherever it lands: a branch that
 # carries one and is merged into main makes a second run, so take the file out
-# before merging.
+# before merging. The push that takes it out starts a run too; that one stops red
+# in its first step, because there is no number to read, and does nothing.
 
 name: Insider exam
 
@@ -100,11 +103,11 @@ jobs:
         run: |
           RUN="${IN_RUN:-}"
           if [ -z "$RUN" ]; then
-            RUN="$(cat .github/insider-trial-kick)"
+            RUN="$(cat .github/insider-trial-kick 2>/dev/null || true)"
           fi
           RUN="$(printf '%s' "$RUN" | tr -d '[:space:]')"
           if ! [[ "$RUN" =~ ^[0-9]{6,20}$ ]]; then
-            echo "::error::insider exam: the run number of the SEC data check has to be digits only"
+            echo "::error::insider exam: no run to read from. Give the digits at the end of the SEC data check's address, not its #2. (A push that only takes the kick file out ends here too: nothing is wrong.)"
             exit 1
           fi
           echo "the list of purchases of run $RUN"

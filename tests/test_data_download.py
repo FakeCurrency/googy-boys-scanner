@@ -407,6 +407,18 @@ def test_the_closes_people_saw_have_every_later_split_undone(monkeypatch):
     assert data.seen_closes(flat).tolist() == [30.0] * 6, "the close as it was, not the one less dividends"
 
 
+def test_a_split_on_a_row_without_a_price_is_undone_all_the_same(monkeypatch):
+    """yfinance books a split on the day Yahoo gives it, also when that day's row is empty or lies after the last bar. Left out
+    with its row, it would leave every close before it wrong by the whole split, and nothing would say so."""
+    f = _unadjusted(["AAA"])
+    f.loc[f.index[[2, 5]], [("AAA", k) for k in ("Open", "High", "Low", "Close", "Adj Close")]] = np.nan
+    f.loc[f.index[5], ("AAA", "Stock Splits")] = 4.0
+    monkeypatch.setattr(data.yf, "download", lambda batch, **kw: f)
+    got = data.download_seen(["AAA"], "10y")["AAA"]
+    # days 0 and 1: 30 x 2 x 0.1 x 4; day 3: 30 x 0.1 x 4; day 4: 30 x 4
+    assert dict(zip(got.index, got.round(9))) == dict(zip(f.index[[0, 1, 3, 4]], [24.0, 24.0, 12.0, 120.0]))
+
+
 def test_they_are_asked_for_apart_with_the_same_batches_retries_and_sweep(monkeypatch):
     from scanner import config
     waits, calls = [], []
