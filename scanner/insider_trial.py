@@ -883,7 +883,7 @@ def _cannot_tell(rep: dict) -> list[str]:
             "- Some purchases are no opinion: a director's fund taking part in a share sale, a board's regular buying plan, a second "
             "boss who bought for a few dollars. The forms do not mark them.",
             f"- Thin shares cost more to trade than the {config.VIVEK_SLIPPAGE_BPS[MK] / 100:g}% slippage charged here on each fill, "
-            f"and the broker's minimum of US${config.VIVEK_ASSUMED_BROKER_MIN_FEE[MK]:g} a fill is assumed: no broker has been chosen.",
+            f"and the broker's minimum of US${score.least_fee(MK):g} a fill is assumed: no broker has been chosen.",
             "- Most foreign companies did not have to file these forms before March 2026. They are on the lists as similar shares and "
             "hardly ever give a signal.",
             "- The SEC's files come out weeks after a quarter ends. Trading this would need the daily forms, and that is not tested here.",
