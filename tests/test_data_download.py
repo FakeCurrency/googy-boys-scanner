@@ -386,3 +386,55 @@ def test_the_scan_publishes_how_old_each_mark_is(monkeypatch):
 
     from scanner import run as run_mod
     assert '"price_age": vk.get("price_age")' in inspect.getsource(run_mod.main)
+
+
+# ── the closes people saw (the insider rule's exam, 24 Dec 2026) ─────────────
+
+def _unadjusted(tickers, n=6):
+    """yfinance's answer with auto_adjust=False, actions=True: a 2-for-1 split on day 2 and a 1-for-10 on day 4."""
+    idx, parts = pd.date_range("2024-01-01", periods=n, freq="D"), {}
+    for t in tickers:
+        f = pd.DataFrame({k: np.full(n, 30.0) for k in ("Open", "High", "Low", "Close", "Adj Close")}, index=idx)
+        parts[t] = f.assign(Volume=1e6, Dividends=0.0, **{"Stock Splits": [0.0, 0.0, 2.0, 0.0, 0.1, 0.0][:n]})
+    return pd.concat(parts, axis=1)
+
+
+def test_the_closes_people_saw_have_every_later_split_undone(monkeypatch):
+    seen = data.seen_closes(_unadjusted(["AAA"])["AAA"])
+    # before both 30 x 2 x 0.1; from the 2-for-1 on 30 x 0.1; from the day of the 1-for-10 on, the price as it is
+    assert seen.round(9).tolist() == [6.0, 6.0, 3.0, 3.0, 30.0, 30.0]
+    flat = _unadjusted(["AAA"])["AAA"].assign(**{"Stock Splits": 0.0, "Adj Close": 1.0})
+    assert data.seen_closes(flat).tolist() == [30.0] * 6, "the close as it was, not the one less dividends"
+
+
+def test_they_are_asked_for_apart_with_the_same_batches_retries_and_sweep(monkeypatch):
+    from scanner import config
+    waits, calls = [], []
+    monkeypatch.setattr(data.time, "sleep", waits.append)
+
+    def fake(batch, **kw):
+        calls.append((list(batch), kw))
+        if "T0" in batch and len(calls) <= config.DATA_RETRIES + 1:    # the first batch is throttled for the whole pass
+            return pd.DataFrame()
+        return _unadjusted(batch)
+
+    monkeypatch.setattr(data.yf, "download", fake)
+    tickers = [f"T{i}" for i in range(config.DATA_CHUNK + 5)]
+    got = data.download_seen(tickers, "10y")
+    assert set(got) == set(tickers) and got["T7"].round(9).iloc[0] == 6.0
+    first = tickers[: config.DATA_CHUNK]
+    assert [b for b, _ in calls] == [first] * (config.DATA_RETRIES + 1) + [tickers[config.DATA_CHUNK:], first]
+    assert all(kw == {"period": "10y", "interval": "1d", "group_by": "ticker", "threads": True, "progress": False,
+                      "auto_adjust": False, "actions": True} for _, kw in calls)
+    # a wait before each retry, one between the batches, and the pause before the sweep
+    assert len(waits) == config.DATA_RETRIES + 2 and max(waits) >= 0.8 * config.DATA_RECOVERY_COOLDOWN
+
+
+def test_download_asks_yahoo_for_exactly_what_it_did_before(monkeypatch):
+    """The scan, the bot and every replay price through download(): the new request may not move a word of theirs."""
+    asked = []
+    monkeypatch.setattr(data.time, "sleep", lambda *a: None)
+    monkeypatch.setattr(data.yf, "download", lambda batch, **kw: asked.append((batch, kw)) or _multi_frame(batch))
+    data.download(["AAA", "BBB"], period="2y")
+    assert asked == [(["AAA", "BBB"], {"period": "2y", "interval": "1d", "group_by": "ticker", "auto_adjust": True,
+                                       "threads": True, "progress": False})]

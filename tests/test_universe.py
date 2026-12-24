@@ -6,6 +6,7 @@ import pathlib
 
 import pytest
 
+from scanner import universe
 from scanner.universe import _is_stable
 
 
@@ -176,3 +177,35 @@ def test_no_rule_reads_an_asx_name_differently_for_its_spelling():
     for i in items:
         listed = i["name"].upper()
         assert verdicts(i, _pretty(listed, i["symbol"])) == verdicts(i, listed.title()), i["symbol"]
+
+
+# ── NYSE and NYSE American, for the insider rule's exam only (24 Dec 2026) ───
+
+OTHER = """ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol
+A|Agilent Technologies, Inc. Common Stock|N|A|N|100|N|A
+AAA|Alternative Access First Priority CLO Bond ETF|P|AAA|Y|100|N|AAA
+AAM$|AAM Holdings Preferred Stock|N|AAMp|N|100|N|AAM-
+BRK.B|Berkshire Hathaway Inc. New Common Stock|N|BRK.B|N|100|N|BRK.B
+imo|Imperial Oil Limited Common Stock|A|IMO|N|100|N|IMO
+NTEST|NYSE Tick Pilot Test|N|NTEST|N|100|Y|NTEST
+ODD|An ETF on NYSE|N|ODD|Y|100|N|ODD
+IEXX|Somewhere Else Inc. Common Stock|V|IEXX|N|100|N|IEXX
+File Creation Time: 1223202621:31|||||||
+"""
+
+
+def test_the_second_directory_gives_ordinary_symbols_of_the_two_exchanges_only(monkeypatch):
+    asked = []
+    monkeypatch.setattr(universe, "_http_get", lambda url, timeout, **k: asked.append(url) or OTHER)
+    assert universe.fetch_other_listed() == [
+        {"symbol": "A", "name": "Agilent Technologies, Inc. Common Stock", "sector": "", "yf": "A"},
+        {"symbol": "IMO", "name": "Imperial Oil Limited Common Stock", "sector": "", "yf": "IMO"}]
+    assert asked == ["https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"]
+    assert [u["symbol"] for u in universe.fetch_other_listed(exchanges="N")] == ["A"]
+
+
+def test_a_second_directory_that_does_not_answer_gives_nothing_and_says_why(monkeypatch, capsys):
+    def down(*a, **k):
+        raise OSError("no route")
+    monkeypatch.setattr(universe, "_http_get", down)
+    assert universe.fetch_other_listed() == [] and "www.nasdaqtrader.com - OSError: no route" in capsys.readouterr().out

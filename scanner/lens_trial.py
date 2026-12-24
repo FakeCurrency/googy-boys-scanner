@@ -253,13 +253,17 @@ def _bars(mk: str, names: list[dict], frames: dict) -> tuple[list, list[dict]]:
     return bars, broke
 
 
-def fund_bars(period: str) -> list:
+def _funds() -> list[tuple[str, str]]:
+    """(market, ticker) of this test's two index funds."""
+    return [(mk, config.LENS_TRIAL_FUND[mk]) for mk in config.LENS_TRIAL_MARKETS]
+
+
+def fund_bars(period: str, funds: list[tuple[str, str]] | None = None) -> list:
     """The two index funds' bars, or Refused: without them nothing can be marked.
     A fund whose bars start after the first buy day is a download that was cut
     short, not a fund (both are far older)."""
     out, problems = [], []
-    for mk in config.LENS_TRIAL_MARKETS:
-        ticker = config.LENS_TRIAL_FUND[mk]
+    for mk, ticker in funds or _funds():
         name = {"symbol": ticker, "yf": ticker, "name": "index fund", "sector": ""}
         frames, _ = vb.fetch_market_frames(mk, [name], period)
         bars, broke = _bars(mk, [name], frames)
@@ -351,54 +355,68 @@ def unpack(arrays: dict, records: list[dict]) -> list:
             for i, rec in enumerate(records)]
 
 
-def save_piece(folder, got: dict) -> tuple[pathlib.Path, pathlib.Path]:
+def write_pair(folder, piece: int, arrays: dict, words: dict) -> tuple[pathlib.Path, pathlib.Path]:
     """Write a piece's two files, each swapped in whole: the bars as numbers in the
     .npz, everything else in the .json, which names its .npz by digest so that a
     torn or swapped pair is seen."""
-    arrays, records = pack(got["shares"] + got["funds"])
     buf = io.BytesIO()
     np.savez_compressed(buf, **arrays)
-    json_path, npz_path = rp.piece_paths(folder, got["head"]["piece"])
+    json_path, npz_path = rp.piece_paths(folder, piece)
     npz_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = npz_path.with_suffix(".npz.tmp")
     tmp.write_bytes(buf.getvalue())
     os.replace(tmp, npz_path)
     # Not output.write_json: that rounds nothing but turns a NaN into null, and a
     # piece must come back exactly as it went in. No page ever reads this file.
-    text = json.dumps({**got["head"], "numbers": hashlib.sha256(buf.getvalue()).hexdigest(),
-                       "shares": records[:len(got["shares"])], "funds": records[len(got["shares"]):],
-                       "trades": got["trades"]}, default=rp._scalar)
+    text = json.dumps({"numbers": hashlib.sha256(buf.getvalue()).hexdigest(), **words}, default=rp._scalar)
     atomic_write(json_path, text)
     return json_path, npz_path
 
 
-def load_piece(folder, piece: int) -> dict:
-    """A saved piece as ``run_piece`` made it; an error with a plain reason if not."""
+def save_piece(folder, got: dict) -> tuple[pathlib.Path, pathlib.Path]:
+    arrays, records = pack(got["shares"] + got["funds"])
+    n = len(got["shares"])
+    return write_pair(folder, got["head"]["piece"], arrays, {
+        **got["head"], "shares": records[:n], "funds": records[n:], "trades": got["trades"]})
+
+
+def read_pair(folder, piece: int, kind: str, schema: int, what: str, rebuild) -> dict:
+    """A saved piece as ``rebuild(its words, its arrays)`` gives it back; an error
+    with a plain reason if the two files are not whole, or not ``what`` it is."""
     json_path, npz_path = rp.piece_paths(folder, piece)
     for p in (json_path, npz_path):
         if not p.is_file():
             raise FileNotFoundError(f"is missing ({p.name})")
     try:
         head = json.loads(json_path.read_text(encoding="utf-8"))
-        if head.get("kind") != PIECE_KIND or head.get("schema") != SCHEMA:
-            raise ValueError("not a four-way test piece of this version")
+        if head.get("kind") != kind or head.get("schema") != schema:
+            raise ValueError(f"not {what} of this version")
         gone = [k for k in _HEAD if k not in head]
         if gone:
             raise ValueError(f"it does not say its {', '.join(gone)}")
         raw = npz_path.read_bytes()
         if hashlib.sha256(raw).hexdigest() != head["numbers"]:
             raise ValueError(f"{npz_path.name} is not the file it was saved with")
-        shares, funds, trades = head.pop("shares"), head.pop("funds"), head.pop("trades")
         with np.load(io.BytesIO(raw), allow_pickle=False) as z:
-            bars = unpack({k: z[k] for k in z.files}, shares + funds)
+            return rebuild(head, {k: z[k] for k in z.files})
     except Exception as e:  # noqa: BLE001 - whatever is wrong with it, it is unreadable
         raise ValueError(f"cannot be read ({_what_broke(e)})") from e
+
+
+def _rebuilt(head: dict, arrays: dict) -> dict:
+    shares, funds, trades = head.pop("shares"), head.pop("funds"), head.pop("trades")
+    bars = unpack(arrays, shares + funds)
     return {"head": head, "shares": bars[:len(shares)], "funds": bars[len(shares):], "trades": trades}
+
+
+def load_piece(folder, piece: int) -> dict:
+    """A saved piece as ``run_piece`` made it; an error with a plain reason if not."""
+    return read_pair(folder, piece, PIECE_KIND, SCHEMA, "a four-way test piece", _rebuilt)
 
 
 # ── putting the pieces together ──────────────────────────────────────────────
 
-def _faults(doc: dict, piece: int, got: dict) -> list[str]:
+def _faults(doc: dict, piece: int, got: dict, funds: list[tuple[str, str]] | None = None) -> list[str]:
     """What stops one readable piece from being pooled with the others."""
     head, out = got["head"], []
     if head["piece"] != piece:
@@ -423,7 +441,7 @@ def _faults(doc: dict, piece: int, got: dict) -> list[str]:
     loose = sorted({(t["mk"], t["sym"]) for t in got["trades"]} - held)
     if loose:
         out.append("holds trades in " + ", ".join(t for _, t in loose[:10]) + " but no bars for them")
-    want = [config.LENS_TRIAL_FUND[mk] for mk in config.LENS_TRIAL_MARKETS] if piece == 1 else []
+    want = [ticker for _mk, ticker in funds or _funds()] if piece == 1 else []
     if [b.ticker for b in got["funds"]] != want:
         out.append("does not hold the two index funds" if want else "holds an index fund, piece 1's job")
     return out
@@ -440,20 +458,23 @@ def on_calendar(trades: list[dict], sessions: np.ndarray) -> tuple[list[dict], l
     return kept, left
 
 
-def pool(doc: dict, folder) -> dict:
-    """Every piece of the list, checked and put back in the list's own order, or
-    Refused with every fault found, not only the first."""
+def gather(doc: dict, folder, load=None, ours: dict | None = None,
+           funds: list[tuple[str, str]] | None = None) -> dict:
+    """{piece: what it holds} for every piece of the list, or Refused with every
+    fault found, not only the first. Another test that runs in pieces hands in how
+    its own are read (``load``), its ``ours`` = settings() and its two funds."""
+    load, ours = load or load_piece, ours or settings()
     n, problems, got = int(doc["pieces"]), [], {}
-    for key, value in {"commit": rp.code_commit(), "settings": settings()}.items():
+    for key, value in {"commit": rp.code_commit(), "settings": ours}.items():
         if value != doc.get(key):
             problems.append(f"this code's {key} is {value!r}, the list's is {doc.get(key)!r}")
     for piece in range(1, n + 1):
         try:
-            got[piece] = load_piece(folder, piece)
+            got[piece] = load(folder, piece)
         except (OSError, ValueError) as e:
             problems.append(f"piece {piece} of {n} {e}")
             continue
-        problems += [f"piece {piece} of {n} {why}" for why in _faults(doc, piece, got[piece])]
+        problems += [f"piece {piece} of {n} {why}" for why in _faults(doc, piece, got[piece], funds)]
     ours = {rp.piece_paths(folder, k)[0].name for k in range(1, n + 1)}
     extra = sorted(p.name for p in pathlib.Path(folder).glob("piece-*.json") if p.name not in ours)
     if extra:
@@ -469,7 +490,12 @@ def pool(doc: dict, folder) -> dict:
         problems.append(f"{len(twice) - 10} more names turn up more than once")
     if problems:
         raise Refused(problems)
+    return got
 
+
+def pool(doc: dict, folder) -> dict:
+    """Every piece of the list, checked and put back in the list's own order."""
+    got = gather(doc, folder)
     out = {"heads": {p: g["head"] for p, g in got.items()}, "shares": {}, "sessions": {}, "trades": {},
            "off_calendar": {}, "calendar_days_apart": {}, "counts": {},
            "funds": {b.market: b for b in got[1]["funds"]},

@@ -1031,9 +1031,10 @@ def test_nothing_that_trades_or_publishes_can_reach_the_test():
 
 
 def test_no_other_file_of_the_repo_starts_or_imports_it():
-    """The list above names what trades. This is everybody else: the other publishers, every script, every workflow."""
+    """The list above names what trades. This is everybody else: the other publishers, every script, every workflow. The
+    insider rule's exam borrows this one's code and has the same fence (tests/test_insider_trial.py)."""
     ours = [p for folder in ("scanner", "phasemap", "scripts") for p in sorted((ROOT / folder).rglob("*.py"))
-            if not (p.parent == SCANNER and p.name.startswith("lens_trial"))]
+            if not (p.parent == SCANNER and p.name.startswith(("lens_trial", "insider_")))]
     assert len(ours) > 100 and set(FENCED) <= set(ours)
     assert [p.name for p in ours if _ours(_imports(p))] == []
     workflows = sorted((ROOT / ".github" / "workflows").glob("*.yml"))

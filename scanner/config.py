@@ -1216,6 +1216,9 @@ INSIDER_TRIAL_BLIND_MAX_LEAN = 0.5      # ... and so it is when their average le
 # Printed beside the answer, never judged.
 INSIDER_TRIAL_OTHER_HOLDS = (60, 120)
 INSIDER_TRIAL_SMALL_SECOND_USD = 10_000 # signals with fewer than two buyers who paid this much are counted
+# Not in the pass mark: they can only stop a run whose lists came back cut short, never change an answer.
+INSIDER_TRIAL_LISTED_MIN = {"nasdaq": 2_000, "other": 1_200}    # shares in each of Nasdaq Trader's two files
+INSIDER_TRIAL_MATCHED_MIN = 0.50        # of the long list's names, with a company number in the SEC's ticker file
 #  • STALE PROBE (owner ask, 2026-07-29: "no rotation rule. maybe a PROBE that
 #    position has been open for 2 weeks with minimal movement for me then to
 #    manually make a decision"). REPORT-ONLY — it closes nothing, changes
