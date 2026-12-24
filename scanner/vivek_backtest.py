@@ -1208,7 +1208,7 @@ def portfolio_sim(trades: list[dict]) -> dict:
                                        "max_positions", "one_per_symbol",
                                        "max_per_sector (NASDAQ rows carry no sector)",
                                        "reentry_cooldown"],
-                   "not_simulated": ["one_per_company", "fill_rr (a break's R:R at the fill)",
+                   "not_simulated": ["one_per_company", "fill_rr (a break's or a reclaim's R:R at the fill)",
                                      "time_stop", "daily_guard", "weekly_guard",
                                      "earnings_buffer (no historical calendar)",
                                      "adv_gates (no historical ADV)",

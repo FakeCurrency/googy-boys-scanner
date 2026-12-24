@@ -369,17 +369,24 @@ every word comes from config or the script.
     shut (`_post_bell`), a plan that passed every fill check is not filled. The
     intent goes on that market's canonical book, top-level `pending` (written
     through `scanner.output`, never in the combined book or its twin, checked
-    by `--verify`: `_pending_problems`). It holds no slot. On its `due` day
-    (the next session), in session with the guard clear, `run_market` puts it
-    to `vivek_bot.decide()` again BEFORE that scan's rows, then the earnings
-    check, then fills at the day's OPEN off the share's own daily bar through
-    `_ticket_to_position` (stop cap, don't-chase, fill R:R) plus the stop
-    floor. An open outside those is `open_refused` and the intent ends; no
-    room, a halt, a cached frame or no own bar yet = it waits for the next run
-    of that session; after it, `intent_lapsed`. Finished intents are filed on
-    `pending_done` (200 kept, report only). The filled row carries `intent`
-    {day, close, recorded_at}, never `post_bell`. A symbol with a live intent
-    is not decided afresh. The scan's bot line says it (`pending_note`).
+    by `--verify`: `_pending_problems`; `day` and `due` must be ISO date
+    strings and `due` the first session after `day`, else the run drops it as
+    `bad_intent`). It holds no slot. On its `due` day (the next session) it
+    is DECIDED ONCE, BEFORE that scan's rows, by the first in-session run
+    with the regular session open that has the share's own bar for the day,
+    fetched that run. That run fills it or ends it: a halted book
+    (`loss_guard`), `vivek_bot.decide()` again (caps, sector, company,
+    cooldown: it does not wait for room), the earnings check, then the fill
+    at the day's OPEN through `_ticket_to_position` (stop cap, don't-chase,
+    fill R:R) plus the stop floor (`open_refused`). Before that run (a cached
+    frame, no own bar yet) it waits; with the regular session shut it never
+    fills; after its session, `intent_lapsed`. Finished intents are filed on
+    `pending_done` (200 kept). The filled row carries `intent` {day, close,
+    recorded_at}, never `post_bell`. A symbol with a live intent, or one
+    whose intent ended that day without a fill (`pending_done` with that
+    `due`, the one thing read off it), never reaches `decide()` for the rest
+    of that market day: no fresh buy at the current price. The scan's bot
+    line says it (`pending_note`).
   - **The share's own bar** (stocks): a buy needs a bar dated today in the
     name's own frame (`VIVEK_BOT_FILL_NEEDS_OWN_BAR`, skip `no_own_bar`,
     retried next run). So does a sale, on EVERY open row
@@ -387,12 +394,26 @@ every word comes from config or the script.
     stop, target, trail or time stop is booked. The way out: after
     `VIVEK_BOT_STALE_SALE_SESSIONS` (2) full sessions since the last bar with
     volume, a DUE sale (stop hit at that price, or the time stop) is booked at
-    the last traded price; the row keeps its real `exit_reason` and carries
-    `stale_close` {price_date, sessions}. Hand closes are never gated.
+    the CLOSE OF THAT LAST TRADED BAR, never a later padding bar's; the row
+    keeps its real `exit_reason` and carries `stale_close` {price_date,
+    sessions}. The hold is bounded: the first market day a due sale is held
+    is stamped on the row (`sale_hold` {since, runs}; removed when the
+    share's own bar is seen or the sale books), and the same 2 full sessions
+    after `since` the way out fires whatever the volume column says (a feed
+    one session behind, a volume that does not read, no volume column);
+    `stale_close` then carries `since` too. Hand closes are never gated.
   - A RECLAIM's R:R is re-measured at the fill too
     (`VIVEK_BOT_FILL_RECHECK_TRIGGERS` = break, reclaim).
   - ASX confluence alerts are not logged off a scan stamped from the bell to
-    bar-final (`CONF_ALERT_WAIT_BAR_FINAL`, `confluence_alert.waits_for_final_bar`).
+    bar-final (`CONF_ALERT_WAIT_BAR_FINAL`, `confluence_alert.waits_for_final_bar`),
+    and only while that stamp is from the current Sydney day and the clock is
+    before 16:40 Sydney: a stamp from an earlier day never waits.
+  - Known limits (the decision doc lists them): an intent's min-price and ADV
+    gates are not read again at the open; a closure nobody listed on the due
+    day lapses the intent; a bar that turns up late in the session still
+    fills at the morning's open; whole-word matching leaves the plurals
+    ("Funds", "REITs") to the sector label (RFF, C2F unchanged today); the
+    LIC sector test is an exact match on four labels.
   - The replay mirrors the names and the reclaim check; it cannot model the
     bar rules (it already fills at the next open, on the name's own bars).
     Tests whose frames end on one fixed day switch the two own-bar rules off

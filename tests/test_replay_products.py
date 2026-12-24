@@ -567,3 +567,69 @@ def test_bot_vs_cells_names_a_listed_product_out_of_the_sleeve(monkeypatch):
     monkeypatch.setattr(config, "VIVEK_BOT_EXCLUDE_PRODUCTS", False)
     monkeypatch.setattr(config, "VIVEK_BOT_REFUSE_LISTED", False)      # hc4-4's ticker list rides with it
     assert bvc.classify(dict(pos, name=PREFERRED))["cls"] == "in", "the switch is the only gate"
+
+
+# -- hc4-4: the per-market refuse list (names the name rules cannot see) ---------
+
+# Ordinary-looking names: only the bot's ticker list (VIVEK_BOT_REFUSE_SYMBOLS,
+# nasdaq) knows CSWC is a business development company and EQIX a property trust.
+TICKER_NAMES = [_u("AAA"), _u("CSWC", "Capital Southwest Corporation - Common Stock"),
+                _u("CCC"), _u("EQIX", "Equinix, Inc. - Common Stock")]
+
+
+def test_the_ticker_list_under_test_is_the_live_one():
+    assert config.VIVEK_BOT_REFUSE_LISTED is True
+    listed = config.VIVEK_BOT_REFUSE_SYMBOLS["nasdaq"]
+    assert listed["CSWC"] == "listed_product" and listed["EQIX"] == "fund_reit"
+    assert "asx" not in config.VIVEK_BOT_REFUSE_SYMBOLS or not (
+        {"CSWC", "EQIX"} & set(config.VIVEK_BOT_REFUSE_SYMBOLS["asx"]))
+    for u in TICKER_NAMES:                       # the name rules alone see none of them
+        assert not bt.refused_as_product(u) and not vb._is_fund_or_reit(u)
+
+
+@pytest.mark.parametrize("market,kept", [("nasdaq", ["AAA", "CCC"]),
+                                         ("asx", ["AAA", "CCC", "CSWC", "EQIX"])])
+def test_the_replay_leaves_out_the_ticker_list_of_its_own_market(monkeypatch, market, kept):
+    """A caller that stops handing the market to the helper replays CSWC and
+    EQIX on NASDAQ again: this turns red (mutation-checked, 24 Dec)."""
+    _stub_market(monkeypatch, TICKER_NAMES)
+    series, cov = vp.load_market_series(market, None, "5y")
+    assert sorted(t["symbol"] for t in vp.run_book(series)["taken"]) == kept
+    assert cov["universe"] == len(kept)
+    names, facts = vp.market_names(market, None)
+    assert sorted(u["symbol"] for u in names) == kept
+    assert facts["universe_before_exclude"] == len(kept)
+
+
+@pytest.mark.parametrize("market,kept", [("nasdaq", ["AAA", "CCC"]),
+                                         ("asx", ["AAA", "CSWC", "CCC", "EQIX"])])
+def test_the_backtest_leaves_out_the_ticker_list_of_its_own_market(monkeypatch, market, kept):
+    replayed = _stub_backtest(monkeypatch, TICKER_NAMES)
+    _, cov = bt.run_market_trades(market, None, "10y")
+    assert replayed == kept and cov["universe"] == len(kept)
+
+
+@pytest.mark.parametrize("market,kept", [("nasdaq", {"AAA", "CCC"}),
+                                         ("asx", {"AAA", "CCC", "CSWC", "EQIX"})])
+def test_r_parity_leaves_out_the_ticker_list_of_its_own_market(monkeypatch, market, kept):
+    rp = _load("r_parity")
+    seen: set[str] = set()
+    for lens in ("vivek", "phasemap", "momentum", "specs"):
+        monkeypatch.setattr(rp, f"replay_{lens}",
+                            lambda df, market, u, *a, **k: seen.add(u["symbol"]) or [])
+    df = _ohlc(n=30, seed=1, start="2025-01-01")
+    doc = rp.replay_frames(market, {u["yf"]: df for u in TICKER_NAMES},
+                           {u["yf"]: u for u in TICKER_NAMES})
+    assert seen == kept and doc["replayed"] == len(kept)
+
+
+def test_bot_vs_cells_reads_the_ticker_list_under_its_own_market_key():
+    """The script's rows carry `_market` (its loader's key), not `market`."""
+    bvc = _load("bot_vs_cells")
+    tf, trigger = next((tf, ets[0]) for tf, ets in config.VIVEK_BOT_ENTRY_CELLS.items())
+    pos = {"id": "EQIX:long:1W:2026-12-01", "symbol": "EQIX", "name": "Equinix, Inc. - Common Stock",
+           "sector": "Industrials", "direction": "long", "grade": "A+", "timeframe": tf,
+           "entry_type": trigger, "level_tf": "weekly", "entry": 100.0, "risk": 20.0,
+           "signal_entry": 100.0, "entry_date": "2026-12-01", "_market": "nasdaq", "_side": "open"}
+    assert bvc.classify(pos)["why"] == ["refused by ticker"]
+    assert bvc.classify(dict(pos, _market="asx"))["cls"] == "in"

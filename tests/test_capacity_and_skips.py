@@ -124,6 +124,12 @@ def test_every_code_the_record_can_hold_has_words_on_the_deck():
     codes = {c for groups in codes for c in groups if c}
     codes |= set(re.findall(r'fill_codes\[[^\n]+\] = "(\w+)"', runner))
     codes |= set(re.findall(r'"(loss_guard|level_gate)"', runner))
+    # hc4-4: a next-open intent that ends is recorded through _end_intent, which
+    # hands its code to fill_codes (bad_intent is shown as open_refused there)
+    ended = set(re.findall(r'_end_intent\(it, "\w+", "(\w+)"', runner))
+    assert {"open_refused", "intent_lapsed", "loss_guard", "earnings", "bad_intent"} == ended
+    assert 'shown = "open_refused" if code == "bad_intent" else code' in runner
+    codes |= ended - {"bad_intent"}
     assert {"wide_stop", "sector_cap", "size_vs_adv", "earnings", "loss_guard", "level_gate"} <= codes
     # never on a tagged row: a take, a review flag, and the two refusals that
     # mean the row has no plan armed on a trigger an entry cell lists

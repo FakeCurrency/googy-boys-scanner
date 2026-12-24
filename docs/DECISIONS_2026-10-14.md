@@ -3099,25 +3099,39 @@ Twenty-two names changed in the test's list of 145, and no other.
     plan the bot had walked to.
   - A noted buy holds no slot and is not a position. It is not in the
     combined book or on the site.
-  - On the due day, in session, the bot reads everything again as it stands
-    then: the name rules, the caps (60 open, the dollar cap, six a sector),
-    one per company, the cooldown, earnings and the loss guard. Then it
-    fills at that day's OPEN, read from the share's own daily bar, through
-    the same code every fill uses. So the stop must be 1% to 25% from the
-    open, and the reward from the open must still be 1.5 or more.
+  - On the due day the buy is decided ONCE: by the first scan in the
+    regular session that has the share's own price bar for that day, freshly
+    downloaded. Until that scan (no bar of its own yet, or only a saved
+    copy of its prices) it waits.
+  - That scan reads everything again as it stands then: the name rules, the
+    loss guard, the caps (60 open, the dollar cap, six a sector), one per
+    company, the cooldown and earnings. Then it fills at that day's OPEN,
+    read from the share's own daily bar, through the same code every fill
+    uses. So the stop must be 1% to 25% from the open, and the reward from
+    the open must still be 1.5 or more.
+  - If any of those says no, the noted buy ends there, with the reason. A
+    full book or a halted book ends it too: it does not wait for room,
+    because a later scan could not get the open.
   - An open at or under the stop, or at or past the first target, is
-    refused, and the noted buy is dropped.
-  - No room, a halted book, or no bar of its own yet: it waits for the next
-    scan of that same session.
-  - Not filled by the end of that session: it is dropped ("lapsed").
-  - While a buy is noted the bot does not buy that name any other way.
+    refused, and the noted buy ends.
+  - Once the regular session has shut it is never filled. Not filled by the
+    end of that session: it is dropped ("lapsed").
+  - While a buy is noted the bot does not buy that name any other way. And
+    when a noted buy ends on its due day without a fill, the bot does not
+    buy that name at all for the rest of that market day, on that scan or a
+    later one. The next day is a new day.
+  - The two dates on a noted buy must be plain dates, and the due day must
+    be the market's first session after the day it was noted. One that is
+    not is dropped by the next scan, and `--verify` fails on it.
   - What became of each noted buy is kept on the book (`pending_done`, the
     newest 200). `--verify` checks the `pending` list on every scan.
   - The filled row carries `intent` (the day it was noted and the close
     that was not taken) and never the after-the-bell flag.
 - **12b. ASX alerts wait for the final bar.** The alert pass skips the ASX
-  when its scan is stamped from 16:00 and before 16:40 Sydney. The closing
-  scan's pass logs what still lines up.
+  when its scan is stamped from 16:00 and before 16:40 Sydney, that stamp
+  is from today (Sydney), and it is not yet 16:40 Sydney. A stamp from an
+  earlier day never waits. The closing scan's pass logs what still lines
+  up.
 - **13. A buy needs the share's own bar for the day.** If the share has no
   price bar dated today, the price on hand is an earlier day's close, and
   nothing is bought. The next scan tries again. Stocks only.
@@ -3126,10 +3140,18 @@ Twenty-two names changed in the test's list of 145, and no other.
   One way out, so a halted share is not held for good: once the share has
   gone two full sessions without a trade, a sale that is DUE is booked at
   the last traded price. Due means the stop is hit at that price, or the
-  28-day time stop has come. The row keeps its real reason (stop or time)
-  and carries a mark, `stale_close`, with the date of that last trade and
-  the sessions counted. No target is banked that way. Hand closes are never
-  held back.
+  28-day time stop has come. That price is the close of the last bar the
+  share traded in, never a later filler bar's (a halted share's empty days
+  can sit under a stop no trade ever reached). The row keeps its real
+  reason (stop or time) and carries a mark, `stale_close`, with the date of
+  that last trade and the sessions counted. No target is banked that way.
+  Hand closes are never held back.
+  - The wait has an end. The first market day a due sale is held is
+    written on the row (`sale_hold`). Two full sessions after that day the
+    way out opens whatever the volume figures say. That covers a feed that
+    runs one session behind, a volume that cannot be read, and prices with
+    no volume at all. The mark is taken off when the share's own bar turns
+    up or the sale is booked.
 - **15. A reclaim's reward is measured again at the fill,** as a break's
   has been since hc4-2. Under 1.5 from the real fill, no buy.
 - **16 and 17 were turned down** (a 7-day wait after a time stop; the 3D
@@ -3144,10 +3166,23 @@ the 23 Dec one.
 
 **Limits, said plainly**
 
-- A noted buy is priced at the open even when the first scan of the day
-  runs an hour later. The replay prices its buys the same way.
+- A noted buy is priced at the open even when the first scan with the
+  share's bar runs an hour later, or late in the session. The replay prices
+  its buys the same way.
+- The lowest price and the two turnover checks are not read again at the
+  open. They were read when the buy was noted, the evening before.
 - If the due day turns out to have no price bars at all (a closure nobody
   listed, or a dead feed), the noted buy lapses.
+- If a closure is added to the table between the day a buy is noted and its
+  due day, the next scan drops the noted buy (its due day is no longer the
+  next session).
+- The fund words match whole words, so the plurals ("Funds", "REITs") are
+  caught only by the sector label. RFF and C2F are refused today, as
+  before.
+- The test for a listed investment company's sector is an exact match on
+  four labels (blank, "Financial Services", "Not Applic", "Class Pend").
+- A share whose feed stays a session behind can have a due stop held for up
+  to two full sessions before the way out opens.
 - "Own bar" means any bar dated today, even one with no volume.
 - hc4-4's checkpoint lines are PR-17 to PR-21 ("hc4-4 register (frozen 24
   Dec 2026)" above). They were frozen before these rules were built.

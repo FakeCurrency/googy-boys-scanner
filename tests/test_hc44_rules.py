@@ -195,9 +195,18 @@ def test_12a_the_due_day_skips_a_weekend(tmp_path, monkeypatch):
     assert [p["entry"] for p in bk["open"]] == [100.6]
 
 
-def test_12a_an_intent_holds_no_slot_and_the_caps_are_read_again_at_the_open(tmp_path, monkeypatch):
-    """A full book at the open: the intent waits for room all session (a
-    capacity refusal is not final), and lapses when none came."""
+def _halt(monkeypatch):
+    real = vr.vivek_guard.check
+    monkeypatch.setattr(vr.vivek_guard, "check", lambda *a, **k: {
+        **real(*a, **k), "breached": True, "breach_kind": "daily"})
+    monkeypatch.setattr(vr, "_notify_guard", lambda *a, **k: None, raising=False)
+    return real
+
+
+def test_12a_an_intent_holds_no_slot_and_a_full_book_at_the_open_ends_it(tmp_path, monkeypatch):
+    """The caps are read again at the open, ONCE: an intent reserved nothing,
+    and with no room on the run that has its bar it ends. It does not wait
+    for room: a later run could not get the open."""
     _record(tmp_path, monkeypatch)
     monkeypatch.setattr(config, "VIVEK_BOT_MAX_OPEN_TOTAL", 1)
     book = _saved(tmp_path)
@@ -206,13 +215,17 @@ def test_12a_an_intent_holds_no_slot_and_the_caps_are_read_again_at_the_open(tmp
     frames = {"BHP.AX": _day2(100.5), "RIO.AX": _day2(50.0)}
     bk = vr.run_market("asx", [], frames, UNI, now=NEXT)
     assert [p["symbol"] for p in bk["open"]] == ["RIO"]
-    assert len(_saved(tmp_path)["pending"]) == 1
-    assert vr.LAST_SKIPS["asx"]["reasons"].get("BHP") in ("global_cap", "book_full")
-    bk = vr.run_market("asx", [], frames, UNI, now=_aest(2024, 1, 3, 16, 30))
-    assert _done(tmp_path) == [("BHP", "lapsed", "intent_lapsed")]
+    assert "pending" not in _saved(tmp_path)
+    ((sym, outcome, code),) = _done(tmp_path)
+    assert (sym, outcome) == ("BHP", "refused") and code in ("global_cap", "book_full")
+    assert vr.LAST_SKIPS["asx"]["reasons"].get("BHP") == code
+    # room comes an hour later (the cap is lifted): the open is gone, nothing is bought
+    monkeypatch.setattr(config, "VIVEK_BOT_MAX_OPEN_TOTAL", 60)
+    bk = vr.run_market("asx", [_scan_row()], frames, UNI, now=_aest(2024, 1, 3, 12, 0))
+    assert [p["symbol"] for p in bk["open"]] == ["RIO"]
 
 
-def test_12a_a_refusal_that_cannot_clear_ends_the_intent_at_the_open(tmp_path, monkeypatch):
+def test_12a_a_refusal_at_the_open_ends_the_intent(tmp_path, monkeypatch):
     """One position per company, read again at the open."""
     _record(tmp_path, monkeypatch, name="BHP Group")
     book = _saved(tmp_path)
@@ -223,17 +236,71 @@ def test_12a_a_refusal_that_cannot_clear_ends_the_intent_at_the_open(tmp_path, m
     assert _done(tmp_path) == [("BHP", "refused", "dup_company")]
 
 
-def test_12a_a_halted_book_fills_no_intent(tmp_path, monkeypatch):
+def test_12a_a_halted_book_ends_the_intent_at_its_open(tmp_path, monkeypatch):
     _record(tmp_path, monkeypatch)
-    real = vr.vivek_guard.check
-    monkeypatch.setattr(vr.vivek_guard, "check", lambda *a, **k: {
-        **real(*a, **k), "breached": True, "breach_kind": "daily"})
-    monkeypatch.setattr(vr, "_notify_guard", lambda *a, **k: None, raising=False)
+    real = _halt(monkeypatch)
     bk = vr.run_market("asx", [], {"BHP.AX": _day2(100.5)}, UNI, now=NEXT)
-    assert bk["open"] == [] and len(_saved(tmp_path)["pending"]) == 1
-    monkeypatch.setattr(vr.vivek_guard, "check", real)              # the halt lifts: it fills
+    assert bk["open"] == [] and "pending" not in _saved(tmp_path)
+    assert _done(tmp_path) == [("BHP", "refused", "loss_guard")]
+    monkeypatch.setattr(vr.vivek_guard, "check", real)        # the halt lifts: still nothing
+    bk = vr.run_market("asx", [_scan_row()], {"BHP.AX": _day2(100.5)}, UNI,
+                       now=_aest(2024, 1, 3, 12, 0))
+    assert bk["open"] == []
+
+
+def test_12a_a_halted_book_with_no_bar_yet_leaves_the_intent_waiting(tmp_path, monkeypatch):
+    """Before the run that has the share's own bar nothing is decided."""
+    _record(tmp_path, monkeypatch)
+    real = _halt(monkeypatch)
+    frames = {"BHP.AX": _bars(DAY1), "RIO.AX": _day2(50.0)}
+    vr.run_market("asx", [], frames, UNI, now=NEXT)
+    assert len(_saved(tmp_path)["pending"]) == 1 and _done(tmp_path) == []
+    monkeypatch.setattr(vr.vivek_guard, "check", real)
     bk = vr.run_market("asx", [], {"BHP.AX": _day2(100.5)}, UNI, now=_aest(2024, 1, 3, 12, 0))
     assert [p["entry"] for p in bk["open"]] == [100.5]
+
+
+def test_12a_an_intent_never_fills_once_the_regular_session_is_shut(tmp_path, monkeypatch):
+    """Its bar turns up only after the bell (the bot's window is open to
+    16:15): the morning's open is not a price an order sent now could get."""
+    _record(tmp_path, monkeypatch)
+    frames = {"BHP.AX": _bars(DAY1), "RIO.AX": _day2(50.0)}
+    vr.run_market("asx", [], frames, UNI, now=NEXT)                      # no bar all session
+    late = {"BHP.AX": _day2(100.5, 101.0), "RIO.AX": _day2(50.0)}
+    bk = vr.run_market("asx", [], late, UNI, now=_aest(2024, 1, 3, 16, 10))
+    assert bk["open"] == [], "no fill at 16:10 at the 10:00 open"
+    assert len(_saved(tmp_path)["pending"]) == 1
+    bk = vr.run_market("asx", [], late, UNI, now=_aest(2024, 1, 3, 16, 30))
+    assert bk["open"] == [] and _done(tmp_path) == [("BHP", "lapsed", "intent_lapsed")]
+
+
+@pytest.mark.parametrize("open_", [95.0, 107.0])
+def test_12a_a_name_refused_at_its_open_is_not_bought_fresh_that_day(tmp_path, monkeypatch, open_):
+    """The scan lists the name again on the due day. Its buy was the intent's,
+    at the open, or nothing: not a fresh fill at the current price, on the
+    run that refused it or on a later one. The next day is a new day."""
+    _record(tmp_path, monkeypatch)
+    frame = {"BHP.AX": _day2(open_, 101.0)}                  # the open is refused; 101 would fill
+    bk = vr.run_market("asx", [_scan_row()], frame, UNI, now=NEXT)
+    assert bk["open"] == [], "refused at its open, then bought fresh at 101 in the same run"
+    assert _done(tmp_path) == [("BHP", "refused", "open_refused")]
+    assert vr.LAST_SKIPS["asx"]["reasons"] == {"BHP": "open_refused"}
+    bk = vr.run_market("asx", [_scan_row()], frame, UNI, now=_aest(2024, 1, 3, 13, 0))
+    assert bk["open"] == [], "bought fresh on a later run of the same day"
+    assert vr.LAST_SKIPS["asx"]["reasons"] == {"BHP": "open_refused"}
+    nxt = _bars({**DAY1, "2024-01-03": (open_, 101.0), "2024-01-04": (100.8, 101.0)})
+    bk = vr.run_market("asx", [_scan_row()], {"BHP.AX": nxt}, UNI, now=_aest(2024, 1, 4, 11, 0))
+    assert [p["entry"] for p in bk["open"]] == [101.0]
+
+
+def test_12a_a_blocked_name_takes_no_slot_from_another_row(tmp_path, monkeypatch):
+    """The name whose intent ended never reaches decide(): the one slot goes
+    to the next row."""
+    _record(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "VIVEK_BOT_MAX_OPEN_TOTAL", 1)
+    frames = {"BHP.AX": _day2(95.0, 101.0), "RIO.AX": _day2(100.4, 101.0)}
+    bk = vr.run_market("asx", [_scan_row(), _scan_row("RIO")], frames, UNI, now=NEXT)
+    assert [p["symbol"] for p in bk["open"]] == ["RIO"]
 
 
 def test_12a_the_name_is_not_bought_twice_while_its_intent_is_live(tmp_path, monkeypatch):
@@ -274,6 +341,33 @@ def test_12a_verify_fails_on_an_intent_for_a_held_symbol_and_the_run_drops_a_bad
     assert any("finite" in p for p in vr.verify_books(head=False))
     bk = vr.run_market("asx", [], {"BHP.AX": _day2(100.5)}, UNI, now=NEXT)
     assert bk["open"] == [] and _done(tmp_path) == [("BHP", "refused", "bad_intent")]
+    assert vr.verify_books(head=False) == []
+
+
+@pytest.mark.parametrize("field,value", [
+    ("due", 20240103),                 # an int
+    ("due", "20240103"),               # reads as a date, is not its own ISO form
+    ("due", "2024-01-03T00:00:00"),
+    ("due", "2024-02-01"),             # not the first session after the day
+    ("due", "2024-01-02"),
+    ("day", 20240102),
+    ("day", "2024-01-01"),             # its next session is 2 Jan, not the 3rd
+    ("due", None),
+])
+def test_12a_a_pending_date_that_is_not_canonical_fails_verify_and_is_dropped(
+        tmp_path, monkeypatch, field, value):
+    _record(tmp_path, monkeypatch)
+    book = _saved(tmp_path)
+    book["pending"][0][field] = value
+    _mfile(tmp_path, "asx").write_text(json.dumps(book), encoding="utf-8")
+    problems = vr.verify_books(head=False)
+    assert len(problems) == 1 and "pending intent BHP" in problems[0], problems
+    # the run neither raises nor fills it: dropped as bad_intent, and the book
+    # saves; the name is not bought fresh on that run either
+    bk = vr.run_market("asx", [_scan_row()], {"BHP.AX": _day2(100.5)}, UNI, now=NEXT)
+    assert bk["open"] == [] and "pending" not in _saved(tmp_path)
+    assert [(d["outcome"], d["code"]) for d in _saved(tmp_path)["pending_done"]] == [
+        ("refused", "bad_intent")]
     assert vr.verify_books(head=False) == []
 
 
@@ -396,6 +490,108 @@ def test_14_with_nothing_due_a_halted_row_just_stays(tmp_path, monkeypatch):
     assert row["exits"] == [] and row["tp1_hit"] is False and "stale_close" not in row
 
 
+def _lagging(upto: str, close=95.0, volume=1e6):
+    """A feed one session behind: real bars to `upto`, never today's."""
+    days = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2023-12-27", upto)]
+    return _bars({d: (100.0, 100.0 if d < "2024-01-02" else close) for d in days}, volume=volume)
+
+
+def _rio(day: str):
+    return {"RIO.AX": _bars({d.strftime("%Y-%m-%d"): (50.0, 50.0)
+                             for d in pd.bdate_range("2023-12-27", day)})}
+
+
+def test_14_the_hold_is_bounded_when_the_feed_stays_a_session_behind(tmp_path, monkeypatch):
+    """The newest bar keeps advancing (each with volume) and never reaches
+    today, so "sessions since the last trade" stays 0. The first day the due
+    stop is held is stamped; two full sessions after it the way out fires."""
+    _hold(tmp_path, monkeypatch)
+    bk = _manage(_lagging("2024-01-02"), _aest(2024, 1, 3, 11, 0), _rio("2024-01-03"))
+    assert bk["open"][0]["sale_hold"] == {"since": "2024-01-03", "runs": 1}
+    bk = _manage(_lagging("2024-01-02"), _aest(2024, 1, 3, 13, 0), _rio("2024-01-03"))
+    assert bk["open"][0]["sale_hold"] == {"since": "2024-01-03", "runs": 2}
+    bk = _manage(_lagging("2024-01-03"), _aest(2024, 1, 4, 11, 0), _rio("2024-01-04"))
+    bk = _manage(_lagging("2024-01-04"), _aest(2024, 1, 5, 11, 0), _rio("2024-01-05"))
+    assert [p["symbol"] for p in bk["open"]] == ["OLD"], "one full session since: still held"
+    assert bk["open"][0]["sale_hold"] == {"since": "2024-01-03", "runs": 4}
+    bk = _manage(_lagging("2024-01-05"), _aest(2024, 1, 8, 11, 0), _rio("2024-01-08"))
+    assert bk["open"] == [], "held for good: the hold had no upper bound"
+    (closed,) = bk["closed"]
+    assert closed["exit_reason"] == "stop" and "sale_hold" not in closed
+    assert closed["stale_close"] == {"price_date": "2024-01-05", "sessions": 0,
+                                     "since": "2024-01-03"}
+    assert vr.verify_books(head=False) == []
+
+
+def test_14_the_hold_clock_ends_when_the_shares_own_bar_is_seen(tmp_path, monkeypatch):
+    _hold(tmp_path, monkeypatch, entry_date="2023-11-20")           # the time stop is due
+    bk = _manage(_lagging("2024-01-02", close=100.0), _aest(2024, 1, 3, 11, 0), _rio("2024-01-03"))
+    assert bk["open"][0]["sale_hold"]["since"] == "2024-01-03"
+    monkeypatch.setattr(config, "VIVEK_BOT_MAX_HOLD_DAYS", 0)       # nothing due any more
+    bk = _manage(_lagging("2024-01-04", close=100.0), _aest(2024, 1, 4, 11, 0), _rio("2024-01-04"))
+    (row,) = bk["open"]
+    assert "sale_hold" not in row and row["exits"] == []
+
+
+def test_14_a_row_with_nothing_due_carries_no_hold_clock(tmp_path, monkeypatch):
+    _hold(tmp_path, monkeypatch, entry_date="2023-12-28")
+    bk = _manage(_lagging("2024-01-02", close=100.0), _aest(2024, 1, 3, 11, 0), _rio("2024-01-03"))
+    assert "sale_hold" not in bk["open"][0]
+
+
+@pytest.mark.parametrize("kind", ["nan_volume", "no_volume"])
+def test_14_a_volume_that_does_not_read_never_extends_the_hold(tmp_path, monkeypatch, kind):
+    """Halted since 28 Dec and padded with flat bars to yesterday; the volume
+    is NaN, or the frame has no volume column. The due time stop is held two
+    full sessions from the first day it was held, then booked."""
+    _hold(tmp_path, monkeypatch, entry_date="2023-11-20")
+    days = pd.bdate_range("2023-12-20", "2024-01-10")
+
+    def run(i):
+        f = _bars({d.strftime("%Y-%m-%d"): (100.0, 100.0) for d in days[:i]})
+        if kind == "nan_volume":
+            f.loc[f.index[5:], "Volume"] = float("nan")
+        else:
+            f = f.drop(columns=["Volume"])
+        t = days[i]
+        return _manage(f, _aest(t.year, t.month, t.day, 15, 0), _rio(t.strftime("%Y-%m-%d")))
+
+    first = list(days).index(pd.Timestamp("2024-01-02"))
+    for i in (first, first + 1, first + 2):
+        bk = run(i)
+        assert [p["symbol"] for p in bk["open"]] == ["OLD"]
+    bk = run(first + 3)                                             # Fri 5 Jan
+    assert bk["open"] == [], "held every run for good"
+    (closed,) = bk["closed"]
+    assert closed["exit_reason"] == "time"
+    assert closed["stale_close"]["since"] == "2024-01-02"
+    assert closed["stale_close"]["price_date"] == "2024-01-04"      # the last finite close's bar
+    assert closed["exits"][-1]["price"] == pytest.approx(100.0, rel=0.01)
+
+
+# Last traded Thu 28 Dec at 97, over the 96 stop; then flat padding bars of no
+# volume at 90, under it.
+PADDED = {"2023-12-27": (100.0, 100.0), "2023-12-28": (100.0, 97.0),
+          "2023-12-29": (90.0, 90.0), "2024-01-01": (90.0, 90.0)}
+NO_VOL = {"2023-12-29": 0, "2024-01-01": 0}
+
+
+def test_14_a_stale_stop_is_tested_at_the_last_traded_close_not_a_padding_bars(tmp_path, monkeypatch):
+    _hold(tmp_path, monkeypatch)
+    bk = _manage(_bars(PADDED, volume=NO_VOL), RUN, RIO_TODAY)
+    assert bk["closed"] == [], "a stop the last traded price (97) never hit was booked off a pad bar (90)"
+    assert [p["symbol"] for p in bk["open"]] == ["OLD"]
+
+
+def test_14_a_stale_time_stop_is_booked_at_the_last_traded_close(tmp_path, monkeypatch):
+    _hold(tmp_path, monkeypatch, entry_date="2023-11-20")
+    bk = _manage(_bars(PADDED, volume=NO_VOL), RUN, RIO_TODAY)
+    (closed,) = bk["closed"]
+    assert closed["exit_reason"] == "time"
+    assert closed["stale_close"] == {"price_date": "2023-12-28", "sessions": 2}
+    assert closed["exits"][-1]["price"] == pytest.approx(97.0, rel=0.01), "not the pad bar's 90"
+
+
 def test_14_a_hand_close_is_never_held_back(tmp_path, monkeypatch):
     _hold(tmp_path, monkeypatch)
     _manage(_bars(THROUGH))                               # the rules hold the sale...
@@ -439,22 +635,43 @@ def test_15_a_reclaim_filled_too_far_up_is_refused(tmp_path, monkeypatch, trigge
 
 # ── 12b: ASX alerts wait for the final bar ───────────────────────────────────
 
-@pytest.mark.parametrize("market,stamp,waits", [
-    ("asx", "2024-01-02T16:10:00+11:00", True),       # after the bell, before 16:40
-    ("asx", "2024-01-02T05:10:00+00:00", True),       # the same minute, said in UTC
-    ("asx", "2024-01-02T16:00:00+11:00", True),
-    ("asx", "2024-01-02T16:40:00+11:00", False),      # the bar is final
-    ("asx", "2024-01-02T15:59:00+11:00", False),      # in session
-    ("nasdaq", "2024-01-02T16:10:00-05:00", False),   # ASX only
-    ("asx", None, False), ("asx", "not a time", False), ("asx", "2024-01-02T16:10:00", False),
+SYD_1620 = dt.datetime(2024, 1, 2, 5, 20, tzinfo=dt.timezone.utc)      # 16:20 Sydney, Tue 2 Jan
+
+
+@pytest.mark.parametrize("market,stamp,now,waits", [
+    ("asx", "2024-01-02T16:10:00+11:00", SYD_1620, True),      # after the bell, before 16:40
+    ("asx", "2024-01-02T05:10:00+00:00", SYD_1620, True),      # the same minute, said in UTC
+    ("asx", "2024-01-02T16:00:00+11:00", SYD_1620, True),
+    ("asx", "2024-01-02T16:40:00+11:00", SYD_1620, False),     # the bar is final
+    ("asx", "2024-01-02T15:59:00+11:00", SYD_1620, False),     # in session
+    ("nasdaq", "2024-01-02T16:10:00-05:00", SYD_1620, False),  # ASX only
+    ("asx", None, SYD_1620, False), ("asx", "not a time", SYD_1620, False),
+    ("asx", "2024-01-02T16:10:00", SYD_1620, False),
+    # the clock NOW decides too, not the stamp's time of day alone:
+    ("asx", "2024-01-02T16:10:00+11:00", dt.datetime(2024, 1, 2, 5, 39, tzinfo=dt.timezone.utc), True),
+    ("asx", "2024-01-02T16:10:00+11:00", dt.datetime(2024, 1, 2, 5, 40, tzinfo=dt.timezone.utc), False),
+    ("asx", "2024-01-02T16:10:00+11:00", dt.datetime(2024, 1, 2, 9, 0, tzinfo=dt.timezone.utc), False),
+    # a stamp from an earlier day never waits (the overnight pass must log it)
+    ("asx", "2024-01-01T16:10:00+11:00", SYD_1620, False),
+    ("asx", "2024-01-02T16:10:00+11:00", dt.datetime(2024, 1, 2, 23, 0, tzinfo=dt.timezone.utc), False),
+    ("asx", "2024-01-02T16:10:00+11:00", dt.datetime(2024, 1, 3, 5, 20, tzinfo=dt.timezone.utc), False),
+    ("asx", "2024-01-02T16:10:00+11:00", dt.datetime(2024, 1, 2, 5, 20), False),   # a clock with no zone
 ])
-def test_12b_which_scans_the_alert_pass_sits_out(market, stamp, waits):
+def test_12b_which_scans_the_alert_pass_sits_out(market, stamp, now, waits):
     assert config.CONF_ALERT_WAIT_BAR_FINAL == ("asx",)
-    assert ca.waits_for_final_bar(market, stamp) is waits
+    assert ca.waits_for_final_bar(market, stamp, now=now) is waits
+
+
+def test_12b_with_no_clock_handed_in_the_real_one_is_read(monkeypatch):
+    monkeypatch.setattr(ca, "_utcnow", lambda: SYD_1620)
+    assert ca.waits_for_final_bar("asx", "2024-01-02T16:10:00+11:00") is True
+    monkeypatch.setattr(ca, "_utcnow", lambda: SYD_1620 + dt.timedelta(days=1))
+    assert ca.waits_for_final_bar("asx", "2024-01-02T16:10:00+11:00") is False
 
 
 def test_12b_the_pass_computes_nothing_for_a_waiting_market(tmp_path, monkeypatch):
     seen = []
+    monkeypatch.setattr(ca, "_utcnow", lambda: SYD_1620)
     monkeypatch.setattr(ca, "DATA", tmp_path)
     monkeypatch.setattr(ca, "compute_alignments", lambda m: seen.append(m) or [])
     (tmp_path / "asx_vivek.json").write_text(json.dumps({"generated_at": "2024-01-02T05:10:00+00:00"}))
