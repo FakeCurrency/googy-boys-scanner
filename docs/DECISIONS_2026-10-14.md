@@ -2943,3 +2943,8 @@ a trade, the loss that pauses it, the date we stop trying). The evidence half is
 on 23 Dec: positive after real broker fees, ahead of a share about as jumpy bought the same day,
 and ahead of an index fund held on the same days, in both halves, with line E passed for that
 market's own entries.
+
+**His figures for 19 (24 Dec, later the same day):** the account is A$100,000 and one trade is
+A$2,000. Still to come from him: the loss that pauses a live bot until he restarts it by hand, and
+the date an unproven system is put away. The bar is not set until all four are in.
+
