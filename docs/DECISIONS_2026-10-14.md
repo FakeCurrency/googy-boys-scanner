@@ -2651,3 +2651,190 @@ dividends in, no tax, no inflation.
   time.
 - **Not fit for this:** Yahoo's STW.AX starts in January 2008, after the fall had begun, and lacks
   early dividends; its IVV.AX has a broken split.
+
+## 24 Dec 2026: the insider rule takes the same exam
+
+### What the data check said (24 Dec)
+
+He saved the SEC line and the check ran in under two minutes (Actions run 51486281882). It read
+the insiders' forms of 30 quarters, the results of two quarters and the filing history of every
+company on the list. No price and no return.
+
+| Line written on 23 Dec | Asked for | Found | |
+|---|---|---|---|
+| 1. Cluster buys on the scanner's NASDAQ names since 2019 | 300 | 1,287 | GO |
+| 2. Calendar months with a signal | 24 | 87 of 87 | GO |
+| 3. Fresh quarterly reports at or above the cutoff | 3,000 | about 2,117 | **STOP** |
+| 4. Names with a quarterly report in the newest quarter | 70% | 80.9% | GO |
+| 5. Reports that carry the three figures cleanly | 85% | 89.2% and 90.6% | GO |
+
+- **The insider rule goes on.**
+- **The profit rule stops here.** It missed a line written before the check, so I do not loosen
+  it. That says nothing about whether it makes money: nobody has tested that. The two lines were
+  uneven, ten times apart, and no reason was written down. 300 was too low for a firm answer,
+  which is why the exam below also gets a longer list.
+- The insiders' forms from April to September 2026 are out in a new folder on the SEC's site, and
+  the check missed them. They are read before the exam.
+
+### The pass mark, written before the rule has met a price
+
+Written, committed and pushed before the exam was built. It may be changed only before the first
+real price goes through it, and any change is logged at the end of this part. **Report only: no
+trade rule, grade, gate or book row moves.**
+
+**The rule.** When at least two bosses of a US company (officers or board members) have reported
+buying its shares within about a week, and together they paid US$100,000 or more, buy at the next
+open and sell a month later (21 daily prices). No stop, no target.
+
+**Two lists, judged apart**
+
+- **The scanner's list:** the NASDAQ names the bot scans, about 1,240 without funds and listed
+  products. Its index fund is QQQ.
+- **All US shares:** NASDAQ, NYSE and NYSE American, a few thousand names, with the same kinds of
+  names left out. Its index fund is SPY, the 500 biggest US companies.
+
+The long list contains the short one, so a pass on both is not two proofs.
+
+*Why a month.* That is the stretch in which others measured the gain: about 2% after groups of
+buying bosses ([Alldredge and Blank, 2019](https://ideas.repec.org/a/bla/jfnres/v42y2019i2p331-360.html),
+the summary only). A shorter hold also swings less, so a gain of the same size is easier to see. And
+a month is about when the bot's own clock closes a trade that has not reached its first target.
+
+*Why the second list.* The scanner's list should give roughly 1,000 trades (the 1,287, plus two more
+quarters, less the shares the bot could not buy). Going by the errors of 23 December, condition 1
+would catch a true lead of about 2% a trade there 8 times in 10, and one half as large about 2
+times in 10. The long list may give two or three times as many trades; there it is about 1% to
+1.5%. Passing all six takes more. What is left to earn once a form is public is my guess, not a
+measurement: about 1% or less. So I expect **NOT SHOWN,** and it can mean "too small to see". I
+added the long list on 24 December, after seeing the counts and before any price. The insider rule
+did not need it to get in; the profit rule would have, so it does not get it.
+
+**It PASSES on a list only if all six hold there.** They are the six of 23 December. An error,
+below, is not a mistake: it is how far luck alone usually moves a figure.
+
+1. It leads its similar shares (the average of the 20 most like it, bought and sold on the same
+   days) by the bar or more, counted in errors.
+2. That lead is above zero in the early years (2019 to 2022) AND in the late years (2023 on).
+3. After its fees it is ahead of that list's index fund in the early years AND in the late years.
+4. It still leads similar shares that had also risen or fallen about as much over the past year.
+5. It still leads by the bar when the similar shares are scaled to swing as much as the share
+   bought, with as much money in them each day.
+6. All of that holds without the trades that held a wrong price.
+
+Anything else is **NOT SHOWN,** with the range the true figure could still be in.
+
+**The bar.** These are the 13th and 14th lines to sit this exam. So the bar is what the luckiest
+of all fourteen, the twelve of 23 December and these two, reaches in 1 redrawn history out of 20,
+and never under 2.5 errors. The old twelve are as run 51259261754 printed them: 96 months, January
+2019 to December 2026.
+
+**What happens afterwards**
+
+- **One run.** Nothing in the rule or the lists is changed and tried again. Only a plain mistake,
+  where the test does not do what is written here, is fixed and run again, and both answers are
+  printed.
+- **If it passes on a list,** it must also pass two more checks: the years before 2019, which this
+  exam does not touch, and similar shares in the same kind of business. Their pass marks are
+  written and pushed before either is run. They will be written knowing this answer, so they may
+  not be kinder than the six above. Missing one turns it down. (Others have studied those older
+  years and found a gain, so a yes there proves less than it sounds.) Only then does it earn a
+  place on paper, and that is his ruling. A pass is not real money.
+- **A pass on the long list alone** is nothing the bot can trade today: it does not scan NYSE.
+- **If it passes on neither,** I stop looking for a rule in US company news. The profit rule will
+  then have been dropped untested, not shown to fail. The honest thing to automate stays a regular
+  index-fund purchase.
+
+**What it cannot do**
+
+- **Both lists hold only companies that are listed today.** That may be kinder to the rule than to
+  its similar shares: bosses often buy after a fall, and the fallen that went under are gone. The
+  missing takeovers pull the other way. Nobody has measured which is bigger here. Condition 4
+  should take out part of it.
+- **A pass can still be false.** Luck does that up to 1 time in 20, and trading costs higher than
+  charged here would make a gain that nobody could have had.
+- Some purchases are no opinion: a director's fund taking part in a share sale, a board's regular
+  buying plan, a second boss who bought for a few dollars. The forms do not mark them, so they
+  stay in.
+- Thin shares cost more to trade than the slippage charged here.
+- Most foreign companies did not have to file these forms before March 2026, and many still do
+  not. They are on the lists as similar shares and hardly ever give a signal.
+- The SEC's files come out weeks after a quarter ends. Trading this would need the daily forms.
+  They are free too, but that is not tested here.
+- I am not blind. Studies have found for decades that insiders' purchases gain a little, and I took
+  the month from what they measured. The other numbers are round ones of the usual size, chosen by
+  judgement. I have run no price or return through any of them.
+
+**Small print, so that two people building this get the same trades**
+
+1. *Forms.* A form counts when it is a Form 4 and not a correction of one, at least one of its
+   filers is ticked as an officer or a director, and it is not marked as a planned purchase (a
+   10b5-1 plan; that box is on the forms from 2023 only). It belongs to the company whose SEC
+   number it carries, and the SEC's ticker file, read the day the forms are read, says which shares
+   are that company's. The ticker typed on the form is not used.
+2. *Lines.* A line on it counts when it is in the form's first table (shares, not options), is
+   marked as bought (code P) and as acquired, has a number of shares and a price above zero, has a
+   title with the word common or ordinary and none of the data check's shut-out words (preferred,
+   warrant, option, unit and so on), was traded 0 to 5 calendar days before the filing day, and
+   has a price no more than 20% away from the close of that day of any share of the company on the
+   long list. That close is the one people saw then: without dividends taken off, and with every
+   later split undone. With no price for that day it is the last close in the 5 calendar days
+   before; with none there either it does not fit.
+3. *Copies.* A line with the same trade day, number of shares and price as a line that counts, on
+   an earlier form that counts, for the same company, is left out. Earlier is the earlier filing
+   day, then the lower form number. Mostly that is one purchase reported twice; two bosses who
+   bought the same number at the same price are lost too. A form with no line left is no form: no
+   dollars, no buyer.
+4. *Buyers.* Among the forms being counted, forms that share any filer (a person, a trust, a fund)
+   are one buyer, also through a third form. So is one form that several file together.
+5. *The signal.* A form belongs to the session of its filing day, or to the last one before it. A
+   session to which a form belongs gives a signal when the forms of that session and of the 5
+   before it show 2 buyers or more and US$100,000 or more in all.
+6. *Quiet time.* After a signal the company gives none in the next 60 sessions, whether or not the
+   share could be bought. The first session after that to which a form belongs can signal again,
+   and forms filed in the quiet time still count in its 6 sessions.
+7. *Dates.* Signals, not buys, count from 1 January 2019 to 30 September 2026, where the SEC's
+   newest file ends. The forms from October 2018 are read too, so that a signal late in 2018 keeps
+   its quiet time.
+8. *Which share.* On each list, the company's share with the most dollars traded a day over its
+   own last 20 prices, up to the close of the signal's session. One with fewer than 20 prices is
+   passed over; a tie goes to the first ticker. If that share cannot be bought there is no trade.
+9. *Buying and selling.* Bought at the open of the next session. A form sent by 10 pm in New York
+   carries that day's date, so that is the first open everybody could use. Sold at the first open
+   after 21 daily prices, volume or none, the day of the buy counted as the first.
+10. *The lists.* The scanner's list is the one the bot loads on the day of the run. The long one is
+    Nasdaq Trader's two files on NASDAQ (all tiers), NYSE and NYSE American, read the same day,
+    without ETFs, test names, companies marked as in trouble, tickers that are not only letters and
+    digits, and names the bot's two name tests refuse (funds, listed products; no sector is used).
+    The long list is one market: similar shares come from all of it, and floors and fees are the
+    bot's NASDAQ ones. Both lists use one calendar of sessions, made from every share on the long
+    one.
+11. *Everything else* is the exam of 23 December with its twelve changes: which shares can be
+    bought on a day, $2,500 a trade, one open trade a share, fees, similar shares, the score by
+    month, wrong prices, too few to judge under 24 months. What it says about targets does not
+    apply here, and what it says about stops only to the order in 14. Condition 4 does apply. All
+    fourteen lines cover the same 96 months.
+12. *The marking is marked first.* 200 blind runs go through it before any answer is read: the same
+    days and holding times on both lists, but other names. In 100 of them each name is drawn from
+    all the shares the 20 similar ones were picked from; in the other 100 from the 20 most like the
+    real one, which is the harder check. Each blind name is then compared with its own 20 similar
+    shares, picked afresh. They are marked on condition 1. Each run gets its own bar, made the same
+    way from the twelve lines of 23 December and that run's own two. No answer counts if more than
+    8 of the 200 pass on either list (luck gives 1 or 2), or if the 100 leads of either kind on
+    either list, each counted in its own errors, average more than 0.5 above or below zero. The
+    result is then NO ANSWER, and it stands. It is run again only if a plain mistake is found, as
+    above, and both answers are printed.
+13. *Two copies.* The exam is written twice, the second time from this text alone. On the same
+    prices every trade, both verdicts and what the blind runs say of the marking must agree, or no
+    answer counts.
+14. *Printed beside it, never judged:* each year; the same signals sold after 60 and after 120 daily
+    prices (a share still held is not bought again); the same trades with an order resting 25%
+    under the price paid, the widest stop the bot allows; how many signals had fewer than two
+    buyers who paid US$10,000; how much came from the five best trades; money in the market and the
+    yearly gain on it.
+
+Six reviewers went through the drafts before this was pushed. Among other things they found that
+dividends would have thrown honest bank purchases out of the early years, that two people could not
+have built the same thing from it, and that with the 60 sessions it had then the exam could hardly
+have seen an edge of the size others measured. The month came in then.
+
+**Changes to the pass mark after it was first pushed:** none so far.

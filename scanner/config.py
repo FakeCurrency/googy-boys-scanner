@@ -1148,6 +1148,9 @@ SEC_CHECK_BIG_DOWNLOAD_MAX_S = 1500     # the filing-history file (well over 1 G
 SEC_CHECK_BIG_FREE_GB = 4               # ... and is not asked for with less free disk than this
 SEC_CHECK_INSIDER_URL = ("https://www.sec.gov/files/structureddata/data/"
                          "insider-transactions-data-sets/{quarter}_form345.zip")
+SEC_CHECK_INSIDER_PAGE = ("https://www.sec.gov/data-research/sec-markets-data/"
+                          "insider-transactions-data-sets")      # the SEC's own list of those files: read once a
+                                        # run, and only when a quarter that is over is not at the address above
 SEC_CHECK_FSDS_URL = "https://www.sec.gov/files/dera/data/financial-statement-data-sets/{quarter}.zip"
 SEC_CHECK_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json"
 SEC_CHECK_SUBMISSIONS_URL = "https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip"
@@ -1158,6 +1161,8 @@ SEC_CHECK_LATE_FROM = "2023-01-01"      # the late years begin, as in the exam
 SEC_CHECK_INSIDER_FIRST = "2018q4"
 SEC_CHECK_RECENT_QUARTERS = 3           # a file this close to today that answers HTTP 404 is "not published
                                         # yet", not a fault. Only a 404 says so: a refusal is still a refusal
+SEC_CHECK_OUT_BY_DAYS = 100             # a quarter that ended longer ago than this is never "not published yet":
+                                        # its file is missing, and its address may have changed
 SEC_CHECK_MAX_MISSING_IN_A_ROW = 3      # this many 404s before any file was read: the address has changed
 SEC_CHECK_MAX_FILING_LAG_DAYS = 5       # bought 0 to this many calendar days before the form was filed
 SEC_CHECK_YEAR_TYPO_BEFORE = 1990       # a trade dated before this year is a typing slip (counted, not used)
@@ -1186,6 +1191,31 @@ SEC_CHECK_MIN_SIGNAL_MONTHS = 24        # calendar months with at least one (the
 SEC_CHECK_MIN_RESULT_EVENTS = 3000      # fresh 10-Qs at or above the cutoff, 2019 to now, estimated
 SEC_CHECK_MIN_MATCHED = 0.70            # of the list's names, with a 10-Q in the newest quarter read
 SEC_CHECK_MIN_CLEAN_PAIR = 0.85         # of all 10-Qs, with this year's and last year's profit in one filing
+# THE INSIDER RULE'S EXAM (24 Dec 2026, number 23 (a)). Buy a US share after two
+# or more of its company's bosses reported buying it, and hold it for a month:
+# does that beat a similar share bought the same day, and an index fund?
+# SIMULATION ONLY: nothing that trades, grades or publishes reads these. Every
+# number was written down and pushed before the rule met a price:
+# docs/DECISIONS_2026-10-14.md, "the insider rule takes the same exam";
+# tests/test_insider_trial.py holds the two together. Everything the rule shares
+# with the exam of 23 December is LENS_TRIAL_* above; which lines of a form are
+# a purchase at all is SEC_CHECK_* (the words of a title, the days to the filing).
+INSIDER_TRIAL_BUYERS = 2                # different buyers (forms that share a filer are one) ...
+INSIDER_TRIAL_USD = 100_000             # ... who together paid at least this ...
+INSIDER_TRIAL_BEFORE_SESSIONS = 5       # ... on forms of one session and of this many before it
+INSIDER_TRIAL_QUIET_SESSIONS = 60       # no second signal for a company in this many sessions after one
+INSIDER_TRIAL_HOLD = 21                 # sold at the first open after this many daily prices
+INSIDER_TRIAL_PRICE_AWAY = 0.20         # a purchase this far from the close people saw that day is no purchase
+INSIDER_TRIAL_PRICE_DAYS = 5            # no price that day: the last close in this many calendar days before
+INSIDER_TRIAL_TO = "2026-09-30"         # the last filing day that counts: where the SEC's newest file ends
+INSIDER_TRIAL_FUND = {"scanner": "QQQ", "us": "SPY"}    # the two lists, each with its index fund
+INSIDER_TRIAL_OLD_LINES = 12            # the lines of 23 December that share the bar with these two
+INSIDER_TRIAL_BLIND_RUNS = 200          # half with names from all the shares, half from the 20 most like the real one
+INSIDER_TRIAL_BLIND_MAX_PASSES = 8      # more of them passing than this on either list = the marking is wrong
+INSIDER_TRIAL_BLIND_MAX_LEAN = 0.5      # ... and so it is when their average lead is this many errors from zero
+# Printed beside the answer, never judged.
+INSIDER_TRIAL_OTHER_HOLDS = (60, 120)
+INSIDER_TRIAL_SMALL_SECOND_USD = 10_000 # signals with fewer than two buyers who paid this much are counted
 #  • STALE PROBE (owner ask, 2026-07-29: "no rotation rule. maybe a PROBE that
 #    position has been open for 2 weeks with minimal movement for me then to
 #    manually make a decision"). REPORT-ONLY — it closes nothing, changes
