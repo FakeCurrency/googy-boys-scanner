@@ -128,6 +128,28 @@ def test_rules_exit_fallbacks_match_config(name, copies):
 DEFAULT_SCALE = re.compile(r"\.scale\s*\|\|\s*(\[[0-9.,\s]+\])\)")
 
 
+# -- app.js: which coverage figure the deck shows and when it goes amber ----------
+
+@pytest.mark.parametrize("name, value", [
+    # owner, 2026-12-24 (his number 10): the ASX reads coverage over the lines
+    # a feed can price and goes amber under 95
+    ("COVERAGE_PRICEABLE_AMBER_PCT", lambda: config.SCAN_COVERAGE_PRICEABLE_AMBER_PCT),
+    # every other market, and a file from before the priceable keys
+    ("COVERAGE_LOW_PCT", lambda: config.SCAN_COVERAGE_LOW_PCT),
+    ("COVERAGE_MIN_UNIVERSE", lambda: config.SCAN_COVERAGE_MIN_UNIVERSE),
+])
+def test_deck_coverage_numbers_match_config(name, value):
+    src = _src("app.js")
+    js, py = _decl(src, name, "app.js"), value()
+    assert _num_eq(js, py), (
+        f"app.js {name} = {js} but scanner/config.py says {py}: the deck's coverage "
+        f"pill would judge a scan by another number than the one the owner set")
+    # ...and the function that judges carries no number of its own
+    body = src[src.index("function scanCoverage("):src.index("function renderFreshness(")]
+    # (a comparison with 0 is a "has any" test, not a threshold)
+    assert not re.search(r"[<>]=?\s*(?!0\b)\d", body), "scanCoverage compares against a typed number"
+
+
 @pytest.mark.parametrize("name", ["app.js", "chart.js"])
 def test_the_default_exit_ladder_is_the_long_scale(name):
     found = DEFAULT_SCALE.findall(_src(name))

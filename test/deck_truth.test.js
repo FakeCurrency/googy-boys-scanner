@@ -1157,11 +1157,14 @@ function payloadKit(stateOver, noLoader) {
   const apply = new Function("state", "$", "window", "PM", "document", "updateVisitDiff", "ensureSidecars", "applySectorMap",
     "updateScanTitle", "scanStaleness", "renderFreshness", "renderFunnel", "renderEntryFilters", "renderDeckPills",
     "renderRows", "notifyTriples", "checkPriceAlerts",
-    constSrc(APP, "viewKey") + fnSrc(APP, "applyPayload") + "return applyPayload;")(
+    constSrc(APP, "viewKey") + COVERAGE_SRC + fnSrc(APP, "applyPayload") + "return applyPayload;")(
     state, $, noLoader ? {} : { PM }, PM, { querySelector: () => null, getElementById: () => null }, noop, noop, noop, noop,
     () => ({ weekendNote: "" }), noop, noop, seen("filters"), seen("pills"), seen("rows"), noop, noop);
   return { state, apply, $, paints, lens };
 }
+// The deck's coverage reader and its three config mirrors, taken from the shipped file.
+const COVERAGE_SRC = constSrc(APP, "COVERAGE_PRICEABLE_AMBER_PCT") + constSrc(APP, "COVERAGE_LOW_PCT") +
+  constSrc(APP, "COVERAGE_MIN_UNIVERSE") + fnSrc(APP, "scanCoverage");
 const HEADER = (over) => Object.assign({ scanned: 1848, universe_size: 2064, coverage_pct: 90, from_cache: 0, fresh: 1848,
   schema_version: 5, code_sha: "efe06d1", results: Array.from({ length: 207 }, () => ({})) }, over || {});
 
@@ -1178,6 +1181,101 @@ test("scanned: the line under the title counts the names with prices, and its to
   assert.equal(k.$("#scan-sub").textContent, "207 setups · 2,064 scanned");
   k.apply(HEADER({ scanned: 0, results: [] }));
   assert.equal(k.$("#scan-sub").textContent, "0 setups · 0 scanned");
+});
+
+// ---------------------------------------------------------------------------
+// Coverage over the lines a feed can price (owner, 24 Dec 2026, his number 10)
+// ---------------------------------------------------------------------------
+const scanCoverage = new Function(COVERAGE_SRC + "return scanCoverage;")();
+const ASX_FLOOR = pull("COVERAGE_PRICEABLE_AMBER_PCT").asx, LOW = pull("COVERAGE_LOW_PCT");
+// the live ASX header of 24 Dec 2026
+const PRICEABLE = (over) => HEADER(Object.assign({ priceable: 1856, not_priceable: 208, coverage_priceable_pct: 99.6 }, over || {}));
+
+test("coverage: the ASX reads the lines that can be priced, and says how many were left out", () => {
+  const c = scanCoverage(PRICEABLE(), "asx");
+  assert.deepEqual([c.priceable, c.pct, c.low, c.floor], [true, 99.6, false, ASX_FLOOR]);
+  assert.equal(c.long, "99.6% coverage of the 1,856 lines that can be priced");
+  assert.equal(c.note, "208 lines have no price feed and are left out");
+  assert.equal(c.short, "99.6% coverage of what can be priced");
+  // the wording never leans on a dash
+  assert.ok(!/[-\u2013\u2014]/.test(c.long + c.note + c.short));
+  assert.equal(scanCoverage(PRICEABLE({ not_priceable: 1, priceable: 2063 }), "asx").note, "1 line has no price feed and is left out");
+  assert.equal(scanCoverage(PRICEABLE({ not_priceable: 0, priceable: 2064 }), "asx").note, "");
+  assert.equal(scanCoverage(PRICEABLE({ from_cache: 7, fresh: 1841 }), "asx").long,
+    "99.6% coverage of the 1,856 lines that can be priced (1841 fresh · 7 cached)");
+});
+
+test("coverage: the ASX goes amber under its floor on the priceable figure, not on the every-line one", () => {
+  assert.equal(ASX_FLOOR, 95);
+  // 90% of every line was the healthy reading: no amber. 94.9% of what can be priced: amber.
+  assert.equal(scanCoverage(PRICEABLE({ coverage_pct: 90, coverage_priceable_pct: ASX_FLOOR }), "asx").low, false);
+  assert.equal(scanCoverage(PRICEABLE({ coverage_pct: 85, coverage_priceable_pct: ASX_FLOOR - 0.1 }), "asx").low, true,
+    "a scan missing some 90 real names read 85 and lit nothing under the old rule");
+  // a tiny list (a --limit run) never lights it, as before
+  assert.equal(scanCoverage(PRICEABLE({ universe_size: 40, coverage_priceable_pct: 50 }), "asx").low, false);
+});
+
+test("coverage: a file without the new keys, and a market with no floor, read as they did", () => {
+  const old = scanCoverage(HEADER(), "asx");
+  assert.deepEqual([old.priceable, old.pct, old.low, old.floor, old.note], [false, 90, false, LOW, ""]);
+  assert.equal(old.long, "90% coverage of the 2,064 listed");
+  assert.equal(old.short, "90% coverage");
+  assert.equal(scanCoverage(HEADER({ coverage_pct: LOW - 1 }), "asx").low, true);
+  assert.equal(scanCoverage(HEADER({ coverage_pct: LOW }), "asx").low, false);
+  // one key missing or not a number is "without the new keys", never NaN on screen
+  for (const bad of [{ priceable: undefined }, { not_priceable: null }, { coverage_priceable_pct: "99.6" }, { priceable: 0 }]) {
+    const c = scanCoverage(PRICEABLE(bad), "asx");
+    assert.equal(c.priceable, false, JSON.stringify(bad));
+    assert.ok(!/NaN|undefined|null/.test(c.long + c.short + c.note));
+  }
+  // crypto carries the keys too (88.6 most days) and keeps the old rule: no amber at 89
+  const crypto = scanCoverage(HEADER({ scanned: 178, universe_size: 201, coverage_pct: 89, priceable: 201, not_priceable: 0,
+    coverage_priceable_pct: 88.6 }), "crypto");
+  assert.deepEqual([crypto.priceable, crypto.pct, crypto.low], [false, 89, false]);
+  assert.equal(crypto.long, "89% coverage of the 201 listed");
+  assert.deepEqual(Object.keys(pull("COVERAGE_PRICEABLE_AMBER_PCT")), ["asx"], "a market added here changes what its pill says: the owner's call");
+  assert.equal(scanCoverage({ results: [] }, "asx"), null);
+  assert.equal(scanCoverage(null, "asx"), null);
+});
+
+function freshKit(market) {
+  const box = { hidden: false, className: "", textContent: "", title: "", innerHTML: "" };
+  const render = new Function("state", "$", "window", "timeAgo", "EXPECTED_SCHEMA", "scanStaleness", "sessionStaleness", "fmtTime",
+    COVERAGE_SRC + fnSrc(APP, "renderFreshness") + "return renderFreshness;")(
+    { market }, () => box, {}, () => "5m ago", 5, () => ({ weekdays: 0, weekendNote: "" }), () => ({ stale: false }),
+    () => "24 Dec, 6:24 pm");
+  return { box, render };
+}
+
+test("coverage: the pill stays away on a healthy ASX scan and turns amber under 95% of what can be priced", () => {
+  const k = freshKit("asx");
+  k.render(Object.assign(PRICEABLE(), { setup_type: "vivek", generated_at: "2026-12-24T18:24:00+11:00" }));
+  assert.equal(k.box.hidden, true, "99.6% is healthy: the old 90% reading was never amber either");
+  assert.equal(k.box.title, "Generated 24 Dec, 6:24 pm · 99.6% coverage of the 1,856 lines that can be priced · " +
+    "208 lines have no price feed and are left out · built from efe06d1");
+  k.render(Object.assign(PRICEABLE({ coverage_pct: 85, coverage_priceable_pct: 94.2 }), { setup_type: "vivek" }));
+  assert.equal(k.box.hidden, false);
+  assert.equal(k.box.className, "scan-fresh warn");
+  assert.equal(k.box.textContent, "⟳ 5m ago  ·  94.2% coverage of what can be priced  ·  schema v5");
+  // a file from before the keys: 85% of every line is not amber, 79% is, and the title says nothing new
+  k.render(Object.assign(HEADER({ coverage_pct: 85 }), { setup_type: "vivek" }));
+  assert.equal(k.box.hidden, true);
+  assert.equal(k.box.title, "Generated 24 Dec, 6:24 pm · built from efe06d1");
+  k.render(Object.assign(HEADER({ coverage_pct: 79 }), { setup_type: "vivek" }));
+  assert.equal(k.box.textContent, "⟳ 5m ago  ·  79% coverage  ·  schema v5");
+  // crypto at its everyday 88.6 stays quiet
+  const c = freshKit("crypto");
+  c.render(Object.assign(HEADER({ universe_size: 201, coverage_pct: 89, priceable: 201, not_priceable: 0, coverage_priceable_pct: 88.6 }),
+    { setup_type: "vivek" }));
+  assert.equal(c.box.hidden, true);
+});
+
+test("coverage: the line under the title carries the same words in its tooltip", () => {
+  const k = payloadKit();
+  k.apply(PRICEABLE());
+  assert.equal(k.$("#scan-sub").textContent, "207 setups · 1,848 scanned");
+  assert.equal(k.$("#scan-sub").title, "99.6% coverage of the 1,856 lines that can be priced · " +
+    "208 lines have no price feed and are left out · schema v5 · built from efe06d1");
 });
 
 test("scanned: the shrunken-list warning still reads the list, not the names with prices", () => {
