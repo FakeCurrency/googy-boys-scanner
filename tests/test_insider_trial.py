@@ -229,6 +229,7 @@ def test_point_4_forms_that_share_any_filer_are_one_buyer_also_through_a_third()
     assert paid([1], [2]) == [20, 10]
     assert paid([1, 7], [2, 7]) == [30], "both file with the same fund"
     assert paid([1], [2], [1, 2]) == [60], "the third form links the two"
+    assert paid([1, 7], [1], [2, 7]) == [60], "and so does the first, with one in between that names neither fund nor 2"
     assert paid([1, 5], [2, 6], [3], [5, 6]) == [70, 30]
     assert paid([1, 2, 3]) == [10], "several people on one form are one buyer"
     # a link on a form outside the 6 sessions does not count
@@ -642,6 +643,18 @@ def test_the_bar_hears_all_fourteen_lines_but_not_one_that_is_too_few_to_judge(m
     old = it.old_lines()[2]
     assert [x.shape for x in seen] == [(14, 96), (13, 96)]
     assert (seen[0][:12] == old).all() and (seen[0][12] == lead).all() and (seen[1][12] == -lead).all()
+    # the answer itself hands over both of its lists: the old lines alone nearly always make the bar, so no figure would tell
+
+    class Asked(Exception):
+        pass
+
+    def stop(*_a):
+        raise Asked
+    monkeypatch.setattr(score, "_by_place", lambda exam: {it.MK: {"lead": [exam], "held": [enough]}})
+    monkeypatch.setattr(score, "mark", stop)
+    with pytest.raises(Asked):
+        it.answer({"scanner": it.Side(lead, [], {}, 0), "us": it.Side(-lead, [], {}, 0)}, True)
+    assert seen[2].shape == (14, 96) and (seen[2][12] == lead).all() and (seen[2][13] == -lead).all()
 
 
 def test_blind_names_are_never_the_real_one_and_half_the_runs_draw_from_the_20(world, monkeypatch):
@@ -659,8 +672,10 @@ def test_blind_names_are_never_the_real_one_and_half_the_runs_draw_from_the_20(w
     assert all(near[i] in twenty[i] and near[i] != s.own[i] for i in range(len(s.d)))
     assert all(far[i] in pool[i] and far[i] != s.own[i] for i in range(len(s.d)))
     assert any(far[i] not in twenty[i] for i in range(len(s.d))) and len(set(near.tolist())) > 10
-    kinds = [it.blind_run({"us": exam}, k)["kind"] for k in (0, BLIND // 2 - 1, BLIND // 2, BLIND - 1)]
-    assert kinds == ["all", "all", "near", "near"]
+    for k, kind in ((0, "all"), (BLIND // 2 - 1, "all"), (BLIND // 2, "near"), (BLIND - 1, "near")):
+        assert it.blind_run({"us": exam}, k)["kind"] == kind
+        # and it does as it says: a name out of the 20 every time, or now and then one from outside them
+        assert all(n in twenty[i] for i, n in enumerate(names[-1].tolist())) == (kind == "near")
 
 
 def _told(t: dict, passes=(), runs=200) -> dict:
