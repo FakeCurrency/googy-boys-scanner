@@ -32,6 +32,7 @@ UNIVERSE_CACHE_DIR = ROOT / "data" / "universe_cache"
 _CACHE_MIN = {"asx": 400, "nasdaq": 400, "crypto": 40}
 
 NASDAQ_LISTED_URL = "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt"
+OTHER_LISTED_URL = "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"
 ASX_LISTED_URL = "https://www.asx.com.au/asx/research/ASXListedCompanies.csv"
 # CoinGecko's /coins/markets serves at most 250 rows per page. Asking for more
 # is NOT an error: it silently answers with its DEFAULT page of 100. That is
@@ -334,6 +335,32 @@ def _fetch_nasdaq_listed(suffix: str, tiers: str = "Q") -> list[dict]:
                 or (tiers and tier not in tiers) or fin not in ("N", "")):
             continue
         items.append({"symbol": symbol, "name": name, "sector": "", "yf": symbol + suffix})
+    return items
+
+
+def fetch_other_listed(suffix: str = "", exchanges: str = "NA") -> list[dict]:
+    """Nasdaq Trader's second file: the US shares listed anywhere but on NASDAQ.
+
+    ``exchanges`` picks them by the file's own letters: N = NYSE, A = NYSE
+    American (P is Arca, Z Cboe, V IEX). ETFs, test issues and symbols that are
+    not only letters and digits (BRK.A, BAC$B; the footer row too) are left out,
+    as in the NASDAQ file; this one does not say which companies are in trouble.
+    Read by the insider rule's exam only (scanner/insider_trial.py): the live scan
+    does not cover NYSE, so there is no cached copy, and a file that does not
+    answer gives an empty list."""
+    try:
+        text = _http_get(OTHER_LISTED_URL, timeout=30)
+    except Exception as exc:  # noqa: BLE001 - logged; the caller refuses an empty list
+        return _fetch_failed("us", OTHER_LISTED_URL, exc)
+
+    items: list[dict] = []
+    for row in csv.DictReader(io.StringIO(text), delimiter="|"):
+        cell = lambda k: (row.get(k) or "").strip()  # noqa: B023 - used in this row only
+        symbol = cell("ACT Symbol").upper()
+        if (not symbol or not symbol.isalnum() or cell("ETF").upper() == "Y" or cell("Test Issue").upper() == "Y"
+                or cell("Exchange").upper() not in set(exchanges)):
+            continue
+        items.append({"symbol": symbol, "name": cell("Security Name") or symbol, "sector": "", "yf": symbol + suffix})
     return items
 
 

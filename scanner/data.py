@@ -236,20 +236,23 @@ logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
 
 def _fetch_batch(batch: list[str], period: str, interval: str,
-                 retries: int, backoff: list[float]) -> pd.DataFrame | None:
+                 retries: int, backoff: list[float], **ask) -> pd.DataFrame | None:
     """Download one batch, retrying with an escalating back-off on failure.
 
     Yahoo throttles bursty requests (429). A short 2–4s wait isn't enough to
     recover, so each retry waits progressively longer (config.DATA_BACKOFF, with
     jitter) before re-requesting the SAME batch — patience keeps coverage high
     rather than discarding 100+ tickers at the first sign of throttling.
+
+    `ask` = what else yfinance is asked for (download_seen); nothing, as
+    download() calls it, is the prices adjusted for splits and dividends.
     """
+    ask = dict(auto_adjust=True) | ask
     for attempt in range(retries + 1):
         try:
             data = yf.download(
                 batch, period=period, interval=interval,
-                group_by="ticker", auto_adjust=True,
-                threads=True, progress=False,
+                group_by="ticker", threads=True, progress=False, **ask,
             )
             if data is not None and len(data):
                 return data
@@ -266,7 +269,7 @@ def _fetch_batch(batch: list[str], period: str, interval: str,
 
 def _download_pass(tickers: list[str], period: str, interval: str, chunk: int,
                    retries: int, backoff: list[float], pause: float,
-                   label: str) -> tuple[dict[str, pd.DataFrame], list[str]]:
+                   label: str, **ask) -> tuple[dict[str, pd.DataFrame], list[str]]:
     """One pass over `tickers` in batches. Returns (frames, failed_tickers).
 
     Fast by default — healthy batches incur only a tiny jittered pause. A longer
@@ -282,7 +285,7 @@ def _download_pass(tickers: list[str], period: str, interval: str, chunk: int,
         if start:
             time.sleep(pause * (0.6 + 0.8 * random.random()))
         batch = tickers[start:start + chunk]
-        data = _fetch_batch(batch, period, interval, retries, backoff)
+        data = _fetch_batch(batch, period, interval, retries, backoff, **ask)
 
         if data is None or len(data) == 0:          # whole batch unavailable this pass
             failed.extend(batch)
@@ -373,6 +376,36 @@ def download(tickers: list[str], period: str | None = None,
         log.error("download: ZERO tickers returned for %d requested - upstream data source likely down", total)
 
     return frames
+
+
+def seen_closes(df: pd.DataFrame) -> pd.Series:
+    """The close people saw on each day, from an unadjusted Yahoo frame.
+
+    Yahoo's plain Close has no dividends taken off, but it is already divided by
+    every later split. Multiplying by the ratio of every split dated AFTER a day
+    gives that day's own price back (a 2-for-1 split has the ratio 2, a 1-for-10
+    consolidation 0.1; the day of the split already trades at the new price)."""
+    ratio = df["Stock Splits"].where(df["Stock Splits"] > 0, 1.0)
+    after = ratio[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
+    return df["Close"] * after
+
+
+def download_seen(tickers: list[str], period: str) -> dict[str, pd.Series]:
+    """{ticker: the close people saw on each day} (seen_closes), with download()'s
+    batches, retries, pauses and recovery sweep. A SEPARATE request with the
+    adjustment off and the splits asked for: nothing that scans, grades or trades
+    calls it, only the insider rule's exam (scanner/insider_trial.py), which has to
+    hold a price typed on a form years ago against that day's own price."""
+    ask = {"auto_adjust": False, "actions": True}
+    how = (period, "1d", config.DATA_CHUNK, config.DATA_RETRIES, config.DATA_BACKOFF, config.DATA_BATCH_PAUSE)
+    frames, failed = _download_pass(tickers, *how, "seen", **ask)
+    if failed and frames:
+        cooldown = config.DATA_RECOVERY_COOLDOWN * (0.8 + 0.4 * random.random())
+        log.info("seen closes: %d/%d failed - cooling %.0fs then retrying", len(failed), len(tickers), cooldown)
+        time.sleep(cooldown)
+        frames.update(_download_pass(failed, *how, "seen, recovery", **ask)[0])
+    log.info("seen closes: %d/%d tickers", len(frames), len(tickers))
+    return {t: seen_closes(df) for t, df in frames.items()}
 
 
 # ── market-aware bars: the ONE entry point for anything that prices crypto ───

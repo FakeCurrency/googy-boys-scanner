@@ -1,0 +1,275 @@
+# The insider rule's exam -- buy a US share when two or more of its company's
+# officers or directors have reported buying it, hold it for a month, and set
+# that against similar shares bought the same day and an index fund (24 Dec
+# 2026). On two lists, judged apart: the NASDAQ names the bot scans, and all US
+# shares. The pass mark was written, pushed and dated before a price was run:
+# docs/DECISIONS_2026-10-14.md, "24 Dec 2026: the insider rule takes the same
+# exam". One run, no second try with a kinder setting.
+#
+# It changes nothing: no trade rule, grade, gate, screen, page or book row reads
+# any of it.
+#
+#   plan    fetches the list of insiders' purchases that one run of the SEC data
+#           check left behind (its artifact insider-lines-<run number>), checks
+#           that it is whole and reaches the exam's last month, reads Nasdaq
+#           Trader's two files ONCE and hands every piece the same list of names
+#           (scanner/insider_trial.py). It has no fallback list: a file that does
+#           not answer stops the run here.
+#   pieces  one job a piece: downloads its names' bars, and for companies with an
+#           insider's purchase the closes people saw on the day. Piece 1 also
+#           fetches the two index funds, QQQ and SPY.
+#   pool    checks that every piece is there and belongs to this run, puts them
+#           back together, finds the signals and the trades, and marks 200 BLIND
+#           runs first (other names on the same days). If too many of those pass,
+#           or if they lean one way, the marking is wrong and both answers read NO
+#           ANSWER. Then the two answers.
+#
+# A LOST PIECE: the pool only runs when every piece succeeded, so press
+# "Re-run failed jobs": the pieces that worked are kept, the lost one runs
+# again, then the pool. It never reports with a piece missing. The files the
+# jobs hand each other are kept 7 days, so do it within the week. A piece that
+# got prices for too few of its names is let through, but the report opens with
+# it: re-run that one job (the arrow beside it on the run's page) and the pool
+# follows. A piece re-run on a later day carries later bars than the rest, and
+# the report says that too.
+#
+# RUNTIME, the sum. Say the long list is 4,200 names. A piece then asks for
+#   4,200 names / 16 pieces = 263 bars, and once more for the closes people saw:
+#   by the four-way test's own count 2 to 3 min of downloads, and a minute to set
+#   up. Two waves of 8, so 8 min. The pool, measured on made-up prices of that
+#   size (3,700 trades and the 200 blind runs): 66 s on one core, 4 GB of memory.
+# About ten minutes in all. The timeouts leave room for a day on which Yahoo
+# keeps the downloads waiting. Best started Tuesday to Saturday between 8:45 and
+# 10 am Melbourne, when the US close is final and Yahoo has not taken it back.
+#
+# READ-ONLY: contents: read, and actions: read to fetch the other run's artifact.
+# It commits nothing (so no assert_staged and no WATCHDOG_RUNS entry), has its
+# own concurrency group (the `scan` group serialises book writers and this writes
+# no book), keeps everything under $RUNNER_TEMP, and each job fails if
+# public/data moved. It asks the SEC for nothing and is never handed the line that
+# says who is asking there. The report goes to the step summary AND the log (a
+# cloud session reads logs, never artifacts); it ends in the monthly figures, so
+# the marking can be redone from the log alone, and after it every trade is
+# packed between @@BEGIN and @@END (gzip, base64, numbered lines). The report,
+# its figures and marks.json, which a second copy of the exam is laid beside, are
+# a 90-day artifact. max-parallel 8 of the 20 free runners, so the scans always
+# find one.
+#
+# Triggers: the button (Actions > Insider exam > Run workflow), or a push
+# touching .github/insider-trial-kick on any branch. Either gives one thing, the
+# run number of the SEC data check whose list of purchases is read (the digits at
+# the end of that run's address); the kick file holds that number and nothing
+# else. The kick file fires the exam again wherever it lands: a branch that
+# carries one and is merged into main makes a second run, so take the file out
+# before merging.
+
+name: Insider exam
+
+on:
+  push:
+    paths:
+      - ".github/insider-trial-kick"
+  workflow_dispatch:
+    inputs:
+      lines_run:
+        description: "Run number of the SEC data check whose list of purchases to read (the digits at the end of its address)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: insider-trial-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      pieces: ${{ steps.list.outputs.pieces }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Which run's list of purchases
+        id: lines
+        env:
+          IN_RUN: ${{ github.event.inputs.lines_run }}
+        run: |
+          RUN="${IN_RUN:-}"
+          if [ -z "$RUN" ]; then
+            RUN="$(cat .github/insider-trial-kick)"
+          fi
+          RUN="$(printf '%s' "$RUN" | tr -d '[:space:]')"
+          if ! [[ "$RUN" =~ ^[0-9]{6,20}$ ]]; then
+            echo "::error::insider exam: the run number of the SEC data check has to be digits only"
+            exit 1
+          fi
+          echo "the list of purchases of run $RUN"
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # The pool gets this same file from the plan's own artifact, never from the
+      # other run a second time.
+      - name: Fetch the list of purchases
+        uses: actions/download-artifact@v7
+        with:
+          name: insider-lines-${{ steps.lines.outputs.run }}
+          run-id: ${{ steps.lines.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/insider-trial/list
+
+      - name: Write the one list every piece reads
+        id: list
+        run: |
+          set -o pipefail
+          OUT="$RUNNER_TEMP/insider-trial"
+          python -m scanner.insider_trial plan --lines "$OUT/list/insider_lines.json.gz" \
+            --out "$OUT/list/universe.json" --pieces 16 --github-output "$GITHUB_OUTPUT" 2>&1 | tee "$OUT/plan.log"
+
+      - name: Upload the list
+        uses: actions/upload-artifact@v6
+        with:
+          name: insider-trial-list-${{ github.run_id }}
+          path: ${{ runner.temp }}/insider-trial/list/
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the insider exam wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"
+
+  pieces:
+    needs: plan
+    name: piece ${{ matrix.piece }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      # One lost piece must not throw the others' work away.
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        piece: ${{ fromJSON(needs.plan.outputs.pieces) }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: insider-trial-list-${{ github.run_id }}
+          path: ${{ runner.temp }}/insider-trial/list
+
+      - name: Download the bars
+        env:
+          PIECE: ${{ matrix.piece }}
+        run: |
+          set -o pipefail
+          OUT="$RUNNER_TEMP/insider-trial"
+          python -m scanner.insider_trial piece --universe "$OUT/list/universe.json" --piece "$PIECE" \
+            --out "$OUT/piece" --workers 0 2>&1 | tee "$OUT/piece.log"
+
+      # overwrite: a re-run of this piece replaces what its first try left.
+      - name: Upload the piece
+        uses: actions/upload-artifact@v6
+        with:
+          name: insider-trial-piece-${{ github.run_id }}-${{ matrix.piece }}
+          path: ${{ runner.temp }}/insider-trial/piece/
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the insider exam wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"
+
+  # needs both, and no `if:` on purpose: a job whose needs did not ALL succeed
+  # is skipped, so there is never a report on part of the list.
+  pool:
+    needs: [plan, pieces]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: insider-trial-list-${{ github.run_id }}
+          path: ${{ runner.temp }}/insider-trial/list
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: insider-trial-piece-${{ github.run_id }}-*
+          path: ${{ runner.temp }}/insider-trial/pieces
+          merge-multiple: true
+
+      # One process: every extra one would be handed its own copy of all the
+      # shares, on a runner that has 16 GB, to save a minute or two.
+      - name: Mark the blind runs, then the two lists
+        run: |
+          set -o pipefail
+          IN="$RUNNER_TEMP/insider-trial"
+          OUT="$IN/report"
+          mkdir -p "$OUT"
+          python -m scanner.insider_trial pool --universe "$IN/list/universe.json" \
+            --lines "$IN/list/insider_lines.json.gz" --pieces "$IN/pieces" --out "$OUT" \
+            --summary-md "$GITHUB_STEP_SUMMARY" --workers 1 2>&1 | tee "$OUT/insider_trial.log"
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: insider-trial-report-${{ github.run_id }}
+          path: ${{ runner.temp }}/insider-trial/report/
+          retention-days: 90
+          if-no-files-found: warn
+          overwrite: true
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the insider exam wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"

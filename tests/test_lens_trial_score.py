@@ -1488,4 +1488,5 @@ def test_the_marking_reads_config_and_nothing_else_and_no_trade_path_reads_the_m
     assert seen == {"numpy", ".config", "dataclasses", "__future__"}
     files = [f for base in ("scanner", "phasemap", "scripts") for f in (ROOT / base).rglob("*.py")]
     readers = {f.name for f in files if "lens_trial_score" in f.read_text(encoding="utf-8")}
-    assert {name for name in readers if not name.startswith("lens_trial")} <= {"config.py"}, "a comment there, no more"
+    assert {name for name in readers if not name.startswith("lens_trial")} <= {
+        "config.py", "insider_trial.py"}, "a comment there, and the other exam (tests/test_insider_trial.py fences it)"
