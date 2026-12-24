@@ -102,6 +102,11 @@ breakout on crypto, ASX and NASDAQ.
   approved 2 Nov) the deck and chart show them as a plain **"Bot cell"** tag
   (`×n` for several cells), not a gold 🎯 badge; the Discord digest's wording
   is unchanged.
+- **The bar for real money is set** (2026-12-24, his number 19; the decision doc, "The bar for
+  real money"): per market, the register's GO line passed on its own entries AND the full replay
+  ahead of a similar share bought the same day and of an index fund after fees, in both halves;
+  A$100,000, A$2,000 a trade (50 open at most); a pause at A$10,000 down that only he lifts; put
+  away on 31 Dec 2027 if nothing has passed. No market passes today. Paper settings are unchanged.
 - **Review flags inform, never gate.**
 - **No trades on a shut market** (2026-12-22, "stop the bot trading on days the
   market's shut"): on a full-day exchange closure in `config.MARKET_HOLIDAYS`

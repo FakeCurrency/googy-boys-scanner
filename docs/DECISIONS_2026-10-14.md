@@ -2948,3 +2948,26 @@ market's own entries.
 A$2,000. Still to come from him: the loss that pauses a live bot until he restarts it by hand, and
 the date an unproven system is put away. The bar is not set until all four are in.
 
+## The bar for real money (set by him, 24 Dec 2026; his number 19)
+
+All four of his figures are in ("Acc size 100k, 1 trade is 2k", then "Yes, set both as proposed").
+Nothing below switches anything on: no live key is set and the bot stays on paper. It says what
+has to be true first, and what stops it afterwards.
+
+1. **The evidence, market by market.** Both halves must hold for a market before a dollar goes in:
+   - *Live:* the GO line (line E of the checkpoint register) is passed on that market's own
+     entries: the average R, less 2.5 standard errors, is above zero.
+   - *Replay:* over every name and ten years the rules are positive after real broker fees, ahead
+     of a share about as jumpy bought the same day, and ahead of an index fund held on the same
+     days, in both halves of the history. Beating random days does not count.
+   - Today no market passes either half.
+2. **The account.** A$100,000, and A$2,000 a trade. That is at most 50 trades open at once (the
+   paper book runs 60 at $2,500); the paper settings do not change.
+3. **The pause.** When the account is A$10,000 below its starting balance (10%), a live bot opens
+   nothing new until he restarts it by hand. The daily and weekly loss guards stay underneath it.
+   Open trades run to their own exits; the pause never sells.
+4. **The stop date: 31 December 2027.** If no market has passed item 1 by then, the bot is put
+   away. It is not tuned and tried again.
+
+Changing any of the four is his ruling, written here with its date.
+
