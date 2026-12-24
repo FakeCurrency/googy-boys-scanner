@@ -12,6 +12,14 @@
 # IT READS NO PRICE AND NO RETURN, and it changes nothing: no trade rule, grade,
 # gate, screen, page or book row reads any of it.
 #
+# THE LIST FOR THE EXAM (24 Dec 2026). The insiders' rule goes on to the exam (the
+# decision record, "24 Dec 2026: the insider rule takes the same exam"), and this
+# is the only job that may ask the SEC for anything. So the same run also writes
+# down every purchase it counted, on every US company: companies, days, shares and
+# the prices typed on the forms, the people only as numbers, no name. It is its own
+# artifact, insider-lines-<run id>; the exam reads it, nothing else does. It moves
+# none of the counts. The log says what is in it.
+#
 # THE SECRET. The SEC asks automated tools to say who they are in the User-Agent
 # header. The owner keeps that line in the secret SEC_USER_AGENT (OPERATIONS.md,
 # "Owner steps", says how to set it). The script sends it to www.sec.gov only and
@@ -34,7 +42,9 @@
 # 1 GB: it is asked for ONCE (never a second try, whatever went wrong),
 # downloaded to RUNNER_TEMP, read and deleted. If that part fails, parts A and B
 # stand. Only an HTTP 404 is read as "this quarter is not published yet": a
-# refusal of a recent quarter makes the run PARTIAL.
+# refusal of a recent quarter makes the run PARTIAL, and so does a 404 for a
+# quarter that ended more than 100 days ago. An insider file that is not at its
+# usual address is looked for once on the SEC's own page of those files.
 #
 # RUNTIME, a guess until the first run: about ten minutes. The timeout leaves
 # room for a slow day at the SEC and for the waits after a refusal.
@@ -45,7 +55,7 @@
 # under RUNNER_TEMP, and the job fails if public/data moved. The script is
 # standard-library Python: nothing is installed. The report goes to the step
 # summary AND the log (a cloud session reads logs, never artifacts); the report,
-# the counts and the log are a 90-day artifact.
+# the counts and the log are a 90-day artifact, the list for the exam another.
 #
 # Triggers: the button (Actions > SEC data check > Run workflow), or a push
 # touching .github/sec-data-check-kick on any branch. The button asks one thing,
@@ -97,10 +107,11 @@ jobs:
           set -o pipefail
           OUT="$RUNNER_TEMP/sec-data-check"
           FRESH="${IN_FRESHNESS:-yes}"
-          mkdir -p "$OUT/work" "$OUT/report"
+          mkdir -p "$OUT/work" "$OUT/report" "$OUT/lines"
           echo "freshness=$FRESH"
           python3 scripts/sec_data_check.py --work "$OUT/work" --freshness "$FRESH" \
             --report "$OUT/report/sec_data_check.md" --json "$OUT/report/sec_data_check.json" \
+            --lines-out "$OUT/lines/insider_lines.json.gz" \
             2>&1 | tee "$OUT/report/sec_data_check.log"
 
       # The report as the script wrote it (markdown, already scrubbed).
@@ -120,6 +131,17 @@ jobs:
         with:
           name: sec-data-check-${{ github.run_id }}
           path: ${{ runner.temp }}/sec-data-check/report/
+          retention-days: 90
+          if-no-files-found: warn
+          overwrite: true
+
+      # What the exam reads. No list is written when no insider file could be read.
+      - name: Upload the list of purchases
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: insider-lines-${{ github.run_id }}
+          path: ${{ runner.temp }}/sec-data-check/lines/
           retention-days: 90
           if-no-files-found: warn
           overwrite: true
