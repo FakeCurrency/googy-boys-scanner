@@ -2627,8 +2627,8 @@ its bar will allow for that.
 
 ### Number 23 (b): two pages, and which one is current (24 Dec)
 
-Two chats answered him a day apart. The first wrote `docs/INDEX_FUND_2026-12-23.md` from search
-results. The second wrote a shorter page, private to him ("Buying an index fund regularly"), with
+Two chats answered him a day apart. The first wrote a page in this repository from search
+results (taken out on 24 Dec on his word: it named where he holds his accounts). The second wrote a shorter page, private to him ("Buying an index fund regularly"), with
 the past worked out from prices. **The private one is current.** They pick differently for one
 reason: the first keeps him buying by hand at a broker he has, with two funds and no fee; the
 second lets a broker do it by itself, with one fund. Both are sound.
