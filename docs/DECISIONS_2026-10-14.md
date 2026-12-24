@@ -1696,10 +1696,15 @@ on its date whether or not the cycle has ended:
 - PR-11 (1W break) and PR-13 (1D break) got 0 of their 20 entries and cannot
   be read. PR-16 (the day-14 shadow) stands at 29 of 40 rules closes.
 
-### Proposed for hc4-3: checkpoint lines (NOT frozen, his ruling)
+### Proposed for hc4-3: checkpoint lines (FROZEN 24 Dec 2026, for hc4-4)
 
-Drafted 22 Dec from the research review; nothing below is in the register,
-the pack or the journal until he says yes. Every line reads hc4-3 ENTRIES at
+**He said yes on 24 Dec (his number 18), with the tighter go line: line E
+clears 2.5 standard errors, not 1.645.** The five lines are now PR-17 to
+PR-21 in "hc4-4 register (frozen 24 Dec 2026)" below, and they read hc4-4,
+not hc4-3. The draft and its reasoning are kept here as they were written.
+
+Drafted 22 Dec from the research review; nothing below was in the register,
+the pack or the journal until he said yes. Every line reads hc4-3 ENTRIES at
 their day-29 horizon, as PR-9 does, with the error taken from entry weeks.
 
 | Draft line | Reads | First read | Trips at | Second read |
@@ -1734,6 +1739,61 @@ in stretches of 120:
   about three years.
 
 If he freezes the lines (his number 18), line E should read 2.5 errors.
+
+### hc4-4 register (frozen 24 Dec 2026)
+
+He approved the five lines above on 24 Dec ("Yes on all"), with line E at 2.5
+standard errors. They were drafted for hc4-3 and moved to hc4-4 because hc4-3
+ended on his order before it had entries to read. Frozen before hc4-4's first
+entry. Nothing here changes a trade: the lines only read the book.
+
+Every line reads hc4-4 ENTRIES at their day-29 horizon, as PR-9 does: the
+line's first n entries by entry date, a rules close at its realised R, a
+runner still open on its time-stop day at the R the book stamps that day, a
+hand close before the horizon out of the count. Each is read once, on the day
+the last of its entries gets there, never as a rolling number. The error
+printed beside every read is the one taken from entry weeks (the trades of
+one week win and lose together, so the weeks are the draws). hc4-4's lines
+are never pooled with hc4-2's or hc4-3's.
+
+| ID | Item | Measure | Read when | Read | Line | If it trips |
+|---|---|---|---|---|---|---|
+| PR-17 | hc4-4, line A | avg R of all hc4-4 entries at their horizon | n >= 40 | entry cohort at the time-stop horizon | trips at -0.25R or worse; if it does not trip, read again at n >= 80 with the line at -0.15R | owner review of the whole rule set before anything else changes |
+| PR-18 | hc4-4, line B | avg R of hc4-4 1W-reclaim entries at their horizon | n >= 30 | entry cohort at the time-stop horizon | -0.30R or worse; if it does not trip, second read at n >= 60 with the line at -0.15R | drop 1W reclaim from the entry cells (new entries only) |
+| PR-19 | hc4-4, line C | avg R of hc4-4 1W-break and 1D-break entries, pooled, at their horizon | n >= 15 entries, or the entries taken by 31 Mar 2027 if that comes sooner; no second read | entry cohort at the time-stop horizon | -0.30R or worse; under 10 entries by 31 Mar 2027 reads "cannot be read live, decide from the replay" | drop 1W break and 1D break from the entry cells (new entries only) |
+| PR-20 | hc4-4, line D | avg R of hc4-4 ASX entries at their horizon vs the NASDAQ entries of the same entry weeks | n >= 15 ASX entries; no second read | entry cohort at the time-stop horizon, paired by entry week | ASX 0.30R or more behind NASDAQ (the gap alone; no line on the ASX average itself) | stop new ASX entries; open ASX positions run to their exits |
+| PR-21 | hc4-4, line E, the GO line | avg R of all hc4-4 entries at their horizon, at the book's own fills | n >= 150 entries over 20 or more entry weeks; if it does not pass, once more at n >= 300 | entry cohort at the time-stop horizon | PASS when the average R, less 2.5 standard errors (taken from entry weeks), is above 0 and no market with 40 or more entries is under -0.10R | not passed by 300 entries: the rule set is replaced, not tuned |
+
+How the two new shapes are read, so nobody has to decide it later:
+
+- **PR-19 (line C).** If 15 break entries are in the book dated on or before
+  31 Mar 2027, the read is those 15, on the day the last reaches its horizon
+  (that day can fall after 31 Mar). If fewer than 15 are in by then, the read
+  is the entries dated up to 31 Mar, once the last of them is at its horizon,
+  provided there are 10 or more. Under 10 gives no verdict: the line reads
+  "cannot be read live, decide from the replay" from 1 Apr 2027 (UTC date).
+- **PR-20 (line D).** NASDAQ's side is every NASDAQ entry taken in the ISO
+  weeks the 15 ASX entries were taken in, so both sides saw the same market.
+  The read waits for those too. With no NASDAQ entry in those weeks it cannot
+  trip.
+- **PR-21 (line E).** Two reads at most. The first is the smallest count from
+  150 up at which the entries span 20 entry weeks (so 150 entries taken in 18
+  weeks wait for the 20th week). A pass needs all three: the average less 2.5
+  errors above 0 (rounded to three places), 20 entry weeks, and no market with
+  40 or more of those entries under -0.10R. Not passed, it holds for one final
+  read at 300 entries. Not passed there: the rule set is replaced, not tuned.
+  A pass is line E only; the go-live bar below still needs his other numbers.
+- **PR-17 and PR-18** have no pass line: a first read that does not trip,
+  however good, is read once more at the second count. That is the draft as
+  written.
+- The "If it trips" column for PR-17 to PR-20 was not in the draft table. It
+  carries the responses the same lines had in hc4-2 (PR-9, PR-10, PR-11 and
+  PR-13, PR-14).
+
+`scripts/decision_pack.py` (`PREREG`) and the journal's strip carry the same
+lines, `tests/test_decision_pack.py` / `tests/test_checkpoint_mirror.py` pin
+all three together, and `tests/fixtures/checkpoint_cases.json` holds both
+evaluators to the same answers on every shape above.
 
 ### Proposed: a go-live bar (NOT set, his ruling)
 
@@ -2915,7 +2975,8 @@ number and answered "Yes on all": every pick stands as written there.
 - **10.** ASX coverage is shown over the lines a feed can price, amber under 95%.
 - **11.** PhaseMap 1.4.1: the leftover quiet range, one-price bands, no halt tag without a volume
   feed.
-- **18.** hc4-3's five checkpoint lines are frozen, with line E at 2.5 standard errors.
+- **18.** The five checkpoint lines are frozen, with line E at 2.5 standard errors. They were
+  drafted for hc4-3 and read hc4-4's entries, because hc4-3 ended within days on his order.
 - **22.** The first-target hit rate and Ignition's ASX replay are said not to be an edge, and the
   "Liquidity is the edge" card is reworded.
 

@@ -224,13 +224,13 @@ def test_a_tripped_line_prints_the_response_that_was_agreed(tmp_path):
     got = _lines(text, "PR-2")
     assert got[0].endswith("-> TRIPPED") and got[1] == f"the response written down: {_pr('PR-2')['action']}"
     # nothing else tripped, so nothing else prints a response -- bar the five read off the book
-    off = [p["id"] for p in dp.PREREG if p["kind"] not in ("live", "shadow")]
+    off = [p["id"] for p in dp.PREREG if p["kind"] not in ("live", "shadow", "go")]
     assert text.count("the response written down:") == 1 + len(off)
 
 
 def test_a_checkpoint_read_off_the_book_prints_what_came_of_it(tmp_path):
     text = _printed(_book(tmp_path, [_row("A", -1.0, "stop")]))
-    off = [p for p in dp.PREREG if p["kind"] not in ("live", "shadow")]
+    off = [p for p in dp.PREREG if p["kind"] not in ("live", "shadow", "go")]
     assert [p["id"] for p in off] == sorted(dp.OFF_BOOK_READS)
     for p in off:
         got = _lines(text, p["id"])

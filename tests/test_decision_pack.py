@@ -10,6 +10,7 @@ small fixture book so a wrong verdict fails here, not in front of the owner.
 from __future__ import annotations
 
 import ast
+import datetime as dt
 import importlib.util
 import io
 import json
@@ -220,8 +221,21 @@ def test_the_doc_register_carries_exactly_the_frozen_numbers():
             v = pr["veto"]
             assert (f"{v['replay_avg']:+.3f}R" in row and f"over {v['replay_n']}" in row
                     and "final re-read" in row), (pr["id"], row)
-        if pr["kind"] == "live":
+        if pr["kind"] in ("live", "go"):
             assert ("entry cohort" in row) == (dp.read_mode(pr) == "entry"), (pr["id"], row)
+        if "deadline" in pr:       # PR-19: the date and the floor under it
+            day = dt.date.fromisoformat(pr["deadline"])
+            assert f"{day.day} {day:%b %Y}" in row, (pr["id"], row)
+            assert f"under {pr['deadline_min_n']} entries" in row and dp.NO_READ_REASON in row, (pr["id"], row)
+        if pr.get("pair") == "week":
+            assert "paired by entry week" in row and "same entry weeks" in row, (pr["id"], row)
+        if pr["kind"] == "go":     # PR-21: every number of the GO line
+            assert f"less {pr['se_mult']:g} standard errors" in row, (pr["id"], row)
+            assert f"over {pr['min_weeks']} or more entry weeks" in row, (pr["id"], row)
+            assert f"no market with {pr['market_min_n']} or more entries is under {pr['market_floor']:+.2f}R" in row
+            assert f"n >= {pr['max_n']}" in row and pr["action"] in row, (pr["id"], row)
+        if pr.get("se") == "week":
+            assert pr["cycle"] == "hc4-4"
 
 
 # -- the evidence helpers ----------------------------------------------------
@@ -822,3 +836,216 @@ def test_the_pack_prints_the_spread_and_says_when_there_is_no_replay_summary(tmp
     buf = io.StringIO()
     dp.main([], root=str(root), out=buf)
     assert "replay same weeks: unreadable (" in buf.getvalue()
+
+
+# -- hc4-4's lines, frozen 24 Dec 2026 (PR-17 .. PR-21) -----------------------
+
+D0 = dt.date(2026, 12, 28)          # a Monday, ISO week 2026-W53
+
+
+def _h4(sym, r, day, *, reason="time", hold=29, **kw):
+    """An hc4-4 rules close entered `day` days after D0, out `hold` days later."""
+    entry = D0 + dt.timedelta(days=day)
+    return _row(sym, r, reason, cycle="hc4-4", tf=kw.pop("tf", "1W"), entry_date=entry.isoformat(),
+                exit_date=(entry + dt.timedelta(days=hold)).isoformat(), **kw)
+
+
+def _brk(i, r, day, **kw):
+    return _h4(f"C{i:02d}", r, day, tf="1W" if i % 2 else "1D", et="break", **kw)
+
+
+def test_the_hc44_lines_are_the_five_frozen_on_24_dec_and_judge_only_hc44():
+    mine = [p for p in dp.PREREG if p.get("cycle") == "hc4-4"]
+    assert [(p["id"], p["kind"], p["cohort"], p["min_n"]) for p in mine] == [
+        ("PR-17", "live", "all", 40), ("PR-18", "live", "cell:1W reclaim", 30),
+        ("PR-19", "live", "cells:1W break|1D break", 15), ("PR-20", "live", "market:asx", 15),
+        ("PR-21", "go", "all", 150)]
+    assert all(dp.read_mode(p) == "entry" and p["se"] == "week" for p in mine)
+    assert (_pr("PR-17")["line"], _pr("PR-17")["then"]) == (-0.25, {"min_n": 80, "line": -0.15})
+    assert (_pr("PR-18")["line"], _pr("PR-18")["then"]) == (-0.30, {"min_n": 60, "line": -0.15})
+    assert (_pr("PR-19")["line"], _pr("PR-19")["deadline"], _pr("PR-19")["deadline_min_n"]) == (-0.30, "2027-03-31", 10)
+    assert "line" not in _pr("PR-20") and "then" not in _pr("PR-20") and _pr("PR-20")["gap"] == 0.30
+    go = _pr("PR-21")
+    assert go["se_mult"] == 2.5, "the tighter go line: 2.5 standard errors, not 1.645"
+    assert (go["min_weeks"], go["market_min_n"], go["market_floor"], go["max_n"]) == (20, 40, -0.10, 300)
+    assert not [p["id"] for p in dp.PREREG if p.get("cycle") == "hc4-3"], "nothing reads hc4-3"
+    # another cycle's rows never reach them, and theirs never reach hc4-2's
+    for tag in ("hc4-2", "hc4-3"):
+        other = [dict(_h4(f"S{i:03d}", -1.0, i // 5), cycle=tag) for i in range(160)]
+        assert all(dp.judge(p, other, (), "2027-06-01")["entries"] == 0 for p in mine), tag
+    assert dp.evaluate(_pr("PR-9"), [_h4(f"S{i:02d}", -1.0, 0) for i in range(45)])["entries"] == 0
+
+
+def test_the_hc44_lines_are_not_started_whatever_the_live_tag_says(monkeypatch):
+    """Frozen while the tag was still hc4-3: with no hc4-4 row the lines read
+    NOT DUE and are never called ended, under either tag."""
+    for tag in ("hc4-3", "hc4-4"):
+        monkeypatch.setattr(dp.config, "VIVEK_BOT_CYCLE_TAG", tag)
+        for p in dp.PREREG:
+            if p.get("cycle") == "hc4-4":
+                v = dp.judge(p, [], (), "2026-12-24")
+                assert v["verdict"] == "NOT DUE" and dp.out_of_reach(p, v["verdict"], [], ()) is None, (tag, p["id"])
+
+
+def test_the_cycle_line_has_no_pass_and_a_second_read_at_a_tighter_line():
+    good = [_h4(f"A{i:02d}", 0.4, i // 8) for i in range(40)]
+    assert dp.evaluate(_pr("PR-17"), good)["verdict"] == "HOLD"          # no pass line, as drafted
+    more = [_h4(f"B{i:02d}", -0.7, 7 + i // 8) for i in range(40)]      # 80 entries average -0.15
+    v = dp.evaluate(_pr("PR-17"), good + more)
+    assert (v["verdict"], v["read_n"], v["read_avg"]) == ("TRIPPED", 80, -0.15)
+    bad = [_h4(f"A{i:02d}", -0.25, i // 8) for i in range(40)]
+    assert dp.evaluate(_pr("PR-17"), bad)["verdict"] == "TRIPPED"
+
+
+def test_the_break_line_pools_both_break_setups_and_nothing_else():
+    rows = [_brk(i, -0.3, i) for i in range(15)] + [_h4(f"R{i}", 5.0, i) for i in range(9)]
+    v = dp.evaluate(_pr("PR-19"), rows, (), "2027-02-20")
+    assert (v["verdict"], v["read_n"], v["read_avg"], v["entries"]) == ("TRIPPED", 15, -0.3, 15)
+    assert {dp.cell(r) for r in dp.select(rows, "cells:1W break|1D break")} == {"1W break", "1D break"}
+
+
+@pytest.mark.parametrize("today, n_by, want", [
+    ("2027-03-30", 9, "NOT DUE"),      # before the deadline nothing is decided
+    ("2027-03-31", 9, "NOT DUE"),      # the deadline day itself has not passed
+    ("2027-04-01", 9, "NO READ"),      # under 10 by then: decide from the replay
+    ("2027-04-01", 10, "TRIPPED"),     # 10 is enough for the read
+    ("2027-04-01", 14, "TRIPPED"),
+    ("2028-01-01", 9, "NO READ"),      # and it stays that way
+])
+def test_the_break_lines_deadline_is_judged_on_the_date_it_is_handed(today, n_by, want):
+    """The 31 Mar 2027 deadline with INJECTED dates only: 'n_by' break entries
+    are in the book by the deadline, all long past their horizon."""
+    rows = [_brk(i, -1.0, 20 + i, reason="stop", hold=3) for i in range(n_by)]
+    assert all(r["entry_date"] <= "2027-03-31" for r in rows)
+    v = dp.evaluate(_pr("PR-19"), rows, (), today)
+    assert v["verdict"] == want
+    if want == "NO READ":
+        assert (v["by_deadline"], v["reason"]) == (n_by, "cannot be read live, decide from the replay")
+    if want == "TRIPPED":
+        assert v["read_n"] == n_by
+
+
+def test_entries_after_the_deadline_never_join_a_deadline_read():
+    by = [_brk(i, -1.0, 60 + i) for i in range(12)]                    # 26 Feb .. 9 Mar
+    after = [_brk(20 + i, 9.0, 100 + i) for i in range(6)]             # from 7 Apr
+    v = dp.evaluate(_pr("PR-19"), by + after, (), "2027-06-01")
+    assert (v["verdict"], v["read_n"], v["read_avg"], v["entries"]) == ("TRIPPED", 12, -1.0, 18)
+    # one of the 12 still open and short of its horizon: the read waits for it
+    waiting = dict(by[0], status="open", exit_date=None, exit_reason=None)
+    assert dp.evaluate(_pr("PR-19"), by[1:] + after, [waiting], "2027-04-02")["verdict"] == "NOT DUE"
+
+
+def test_no_line_reads_the_clock_but_the_one_with_a_deadline(monkeypatch):
+    def boom():
+        raise AssertionError("the clock was read")
+    monkeypatch.setattr(dp, "utc_today", boom)
+    rows = [_h4(f"S{i:03d}", 0.1, i // 6) for i in range(60)]
+    for p in dp.PREREG:
+        if p["kind"] in ("live", "go", "shadow") and "deadline" not in p:
+            dp.judge(p, rows)                                           # no date handed, none asked for
+    dp.judge(_pr("PR-19"), rows, (), "2027-01-15")                      # a date handed is the date used
+    with pytest.raises(AssertionError, match="the clock was read"):
+        dp.judge(_pr("PR-19"), rows)
+
+
+def test_the_asx_line_trips_on_the_gap_alone_against_nasdaq_of_the_same_entry_weeks():
+    asx = [_h4(f"X{i:02d}", 0.1, i // 5) for i in range(15)]           # ASX is UP, and still 0.30R behind
+    same = [_h4(f"Y{i}", 0.4, 2, market="nasdaq") for i in range(5)]
+    v = dp.evaluate(_pr("PR-20"), asx + same)
+    assert (v["verdict"], v["read_avg"], v["versus_avg"]) == ("TRIPPED", 0.1, 0.4)
+    # NASDAQ entries of a later week are not the opponent, however they did
+    later = [_h4(f"Z{i}", -5.0, 14, market="nasdaq") for i in range(5)]
+    assert dp.evaluate(_pr("PR-20"), asx + same + later)["versus_avg"] == 0.4
+    early = [_h4(f"W{i}", -5.0, 1, market="nasdaq") for i in range(5)]   # same week as the first ASX rows
+    assert dp.evaluate(_pr("PR-20"), asx + same + early)["verdict"] == "CLEAR"
+    # no second read: a first read that does not trip is the answer
+    assert dp.evaluate(_pr("PR-20"), asx + [_h4("Y", 0.39, 2, market="nasdaq")])["verdict"] == "CLEAR"
+
+
+def _go_book(n, rf, per_week=7):
+    return [_h4(f"G{i:03d}", rf(i), 7 * (i // per_week) + i % 5, market=("asx", "nasdaq", "crypto")[i % 3])
+            for i in range(n)]
+
+
+def test_the_go_line_takes_its_error_from_entry_weeks_and_clears_2_5_of_them():
+    """The SE is alert_edge_report.clustered_se over ISO entry weeks (its one
+    home), not the row-count one: weeks that win and lose together widen it."""
+    swing = _go_book(150, lambda i: 1.4 if (i // 7) % 2 == 0 else -1.1)
+    v, reads = dp._evaluate_go(_pr("PR-21"), swing)
+    vals = [r["realized_r"] for r in swing]
+    by_rows = dp.statistics.stdev(vals) / len(vals) ** 0.5
+    weeks = {}
+    for r in swing:
+        weeks.setdefault(dp.iso_week(r["entry_date"]), []).append(float(r["realized_r"]))
+    by_week = dp.aer.clustered_se(weeks.values())
+    assert v["read_se"] == round(by_week, 3) and by_week > 2 * by_rows
+    assert v["lower"] == round(sum(vals) / len(vals) - 2.5 * by_week, 3)
+    assert v["read_avg"] > 0 and v["verdict"] == "HOLD"                 # positive, and not shown
+    # the drafted 1.645 would have passed a book that 2.5 holds
+    steady = _go_book(150, lambda i: 0.105 + (0.25 if (i // 7) % 2 == 0 else -0.25))
+    got = dp.evaluate_go(_pr("PR-21"), steady)
+    assert got["verdict"] == "HOLD" and got["read_avg"] - 1.645 * got["read_se"] > 0 > got["lower"]
+    assert dp.evaluate_go(dict(_pr("PR-21"), se_mult=1.645), steady)["verdict"] == "PASS"
+
+
+def test_the_go_line_reads_twice_at_most_150_over_20_weeks_then_300():
+    good = lambda i: 0.5 + 0.1 * (i % 3)                                # noqa: E731
+    assert dp.evaluate_go(_pr("PR-21"), _go_book(149, good))["verdict"] == "NOT DUE"
+    assert dp.evaluate_go(_pr("PR-21"), _go_book(150, good))["verdict"] == "PASS"
+    crowded = _go_book(170, good, per_week=9)                           # 170 entries in 19 weeks
+    assert dp.evaluate_go(_pr("PR-21"), crowded)["verdict"] == "NOT DUE"
+    v = dp.evaluate_go(_pr("PR-21"), _go_book(180, good, per_week=9))
+    assert (v["verdict"], v["read_n"], v["read_weeks"]) == ("PASS", 172, 20)   # the first entry of week 20
+    swing = lambda i: 1.4 if (i // 7) % 2 == 0 else -1.1                # noqa: E731
+    assert dp.evaluate_go(_pr("PR-21"), _go_book(299, swing))["verdict"] == "HOLD"
+    v, reads = dp._evaluate_go(_pr("PR-21"), _go_book(300, swing))
+    assert (v["verdict"], [r["at"] for r in reads]) == ("NOT PASSED", [150, 300])
+    assert dp.evaluate_go(_pr("PR-21"), _go_book(400, swing))["read_n"] == 300    # never a third read
+    # a pass at the first read is final: what comes after cannot take it back
+    then_bad = _go_book(150, good) + [_h4(f"L{i:03d}", -3.0, 200 + i // 7) for i in range(150)]
+    assert dp.evaluate_go(_pr("PR-21"), then_bad)["verdict"] == "PASS"
+    # an open entry among the first 150 short of its horizon: not due
+    rows = _go_book(150, good)
+    waiting = dict(rows[3], status="open", exit_date=None, exit_reason=None)
+    assert dp.evaluate_go(_pr("PR-21"), rows[:3] + rows[4:], [waiting])["verdict"] == "NOT DUE"
+
+
+def test_the_go_line_needs_every_market_with_40_entries_at_minus_0_10_or_better():
+    def book(n_asx):
+        return [_h4(f"G{i:03d}", -0.2 if i < n_asx else 0.9, 7 * (i // 7) + i % 5,
+                    market="asx" if i < n_asx else "nasdaq") for i in range(150)]
+    assert dp.evaluate_go(_pr("PR-21"), book(39))["under"] == []
+    v = dp.evaluate_go(_pr("PR-21"), book(40))
+    assert (v["under"], v["by_market"]["asx"]) == (["asx"], {"n": 40, "avg": -0.2})
+    assert v["verdict"] != "PASS"
+    edge = [dict(r, realized_r=-0.1) if r["market"] == "asx" else r for r in book(40)]
+    assert dp.evaluate_go(_pr("PR-21"), edge)["under"] == [], "-0.10R itself is not under -0.10R"
+
+
+def test_the_pack_prints_the_five_hc44_lines_before_the_cycle_has_a_row(tmp_path):
+    buf = io.StringIO()
+    assert dp.main([], root=str(_book(tmp_path, [_row("A", -1.0, "stop")])), out=buf, today="2026-12-24") == 0
+    out = buf.getvalue()
+    lines = {pid: next(ln for ln in out.splitlines() if ln.startswith(f"  {pid} ")) for pid in
+             ("PR-17", "PR-18", "PR-19", "PR-20", "PR-21")}
+    assert all(ln.endswith("-> NOT DUE") and " hc4-4 " in ln for ln in lines.values()), lines
+    assert "0 of the first 40 entries in" in lines["PR-17"] and "line -0.25R" in lines["PR-17"]
+    assert "or the entries by 2027-03-31 if that comes sooner; under 10 by then" in lines["PR-19"]
+    assert "gap only, no line" in lines["PR-20"]
+    assert "entries 0/150" in lines["PR-21"] and "less 2.5 entry-week SE above 0" in lines["PR-21"]
+    assert "hc4-4 frozen 2026-12-24" in out and out.isascii()
+
+
+def test_the_pack_prints_a_read_of_each_new_shape_with_the_entry_week_error(tmp_path):
+    good = lambda i: 0.5 + 0.1 * (i % 3)                                # noqa: E731
+    rows = _go_book(150, good) + [_brk(i, -1.0, 3 + i, market="nasdaq") for i in range(9)]
+    buf = io.StringIO()
+    assert dp.main([], root=str(_book(tmp_path, rows)), out=buf, today="2027-04-02") == 0
+    out = buf.getvalue()
+    assert "by entry week " in out, "hc4-4's reads print the error taken from entry weeks"
+    pr19 = next(ln for ln in out.splitlines() if ln.startswith("  PR-19 "))
+    assert "9 entries by 2027-03-31, under the 10 a read needs" in pr19 and pr19.endswith("-> NO READ")
+    assert "cannot be read live, decide from the replay" in out
+    pr21 = out[out.index("  PR-21 "):]
+    assert "-> PASS" in pr21.splitlines()[0] and "first read" in pr21.splitlines()[1]
+    assert "entry-week se" in pr21.splitlines()[1] and "avg less 2.5 se +" in pr21.splitlines()[1]

@@ -2039,6 +2039,11 @@
   // read (`veto`: its trip holds for one final re-read at 40 closes), and
   // hc4-2's live lines carry `read: "entry"` -- read over the cycle's first n
   // entries at their time-stop horizon, so prEvaluate also takes the open rows.
+  // Frozen 24 Dec 2026 (his number 18): PR-17..PR-21 read hc4-4's entries the
+  // same way. Their new shapes are decision_pack's: a pooled cohort
+  // ("cells:a|b"), a first read with a deadline (PR-19, the one line that asks
+  // what day it is; the day is handed in), a gap-only line paired by entry
+  // week (PR-20) and the GO line (kind "go", prEvaluateGo).
   /* PREREG-BEGIN */
   const PREREG = [
     {"id": "PR-0", "item": "cycle", "kind": "live", "cohort": "all", "min_n": 40, "line": -0.25, "pass": 0.0, "then": {"min_n": 80, "line": -0.25}, "action": "owner review of the whole rule set before any further change", "label": "whole cycle"},
@@ -2057,7 +2062,12 @@
     {"id": "PR-13", "item": "hc4-2", "cycle": "hc4-2", "kind": "live", "read": "entry", "cohort": "cell:1D break", "min_n": 20, "line": -0.3, "pass": 0.0, "then": {"min_n": 40, "line": -0.15}, "action": "drop 1D break from the entry cells for new entries", "label": "1D break"},
     {"id": "PR-14", "item": "hc4-2", "cycle": "hc4-2", "kind": "live", "read": "entry", "cohort": "market:asx", "versus": "market:nasdaq", "gap": 0.3, "min_n": 15, "line": -0.3, "then": {"min_n": 30, "line": -0.3}, "action": "stop NEW ASX entries; open ASX positions run to their exits", "label": "ASX vs NASDAQ"},
     {"id": "PR-15", "item": "hc4-2", "cycle": "hc4-2", "kind": "live", "read": "entry", "cohort": "grade:A", "versus": "grade:A+", "gap": 0.3, "min_n": 15, "line": -0.3, "then": {"min_n": 30, "line": -0.3}, "action": "bot back to A+ only", "label": "A vs A+"},
-    {"id": "PR-16", "item": "#4", "cycle": "hc4-2", "kind": "shadow", "min_n": 40, "min_gain": 0.05, "day": 14, "floor": 0.5, "action": "propose a day-14 cut for the next cycle (exit a pre-TP1 trade whose best R by day 14 is under +0.5R), if it beats the rules by >= +0.05R/trade in ASX and NASDAQ separately", "label": "day-14 cut"}
+    {"id": "PR-16", "item": "#4", "cycle": "hc4-2", "kind": "shadow", "min_n": 40, "min_gain": 0.05, "day": 14, "floor": 0.5, "action": "propose a day-14 cut for the next cycle (exit a pre-TP1 trade whose best R by day 14 is under +0.5R), if it beats the rules by >= +0.05R/trade in ASX and NASDAQ separately", "label": "day-14 cut"},
+    {"id": "PR-17", "item": "hc4-4", "cycle": "hc4-4", "kind": "live", "read": "entry", "se": "week", "cohort": "all", "min_n": 40, "line": -0.25, "then": {"min_n": 80, "line": -0.15}, "action": "owner review of the whole rule set before any further change", "label": "whole cycle"},
+    {"id": "PR-18", "item": "hc4-4", "cycle": "hc4-4", "kind": "live", "read": "entry", "se": "week", "cohort": "cell:1W reclaim", "min_n": 30, "line": -0.3, "then": {"min_n": 60, "line": -0.15}, "action": "drop 1W reclaim from the entry cells for new entries", "label": "1W reclaim"},
+    {"id": "PR-19", "item": "hc4-4", "cycle": "hc4-4", "kind": "live", "read": "entry", "se": "week", "cohort": "cells:1W break|1D break", "min_n": 15, "line": -0.3, "deadline": "2027-03-31", "deadline_min_n": 10, "action": "drop 1W break and 1D break from the entry cells for new entries", "label": "1W break + 1D break"},
+    {"id": "PR-20", "item": "hc4-4", "cycle": "hc4-4", "kind": "live", "read": "entry", "se": "week", "cohort": "market:asx", "versus": "market:nasdaq", "pair": "week", "gap": 0.3, "min_n": 15, "action": "stop NEW ASX entries; open ASX positions run to their exits", "label": "ASX vs NASDAQ"},
+    {"id": "PR-21", "item": "hc4-4", "cycle": "hc4-4", "kind": "go", "read": "entry", "se": "week", "cohort": "all", "min_n": 150, "min_weeks": 20, "se_mult": 2.5, "market_min_n": 40, "market_floor": -0.1, "max_n": 300, "action": "not passed by 300 entries: the rule set is replaced, not tuned", "label": "GO line"}
   ];
   /* PREREG-END */
   // decision_pack.HC41's tag and grade-label date (pinned with PREREG). The
@@ -2102,6 +2112,10 @@
     const i = spec.indexOf(":");
     const kind = i < 0 ? spec : spec.slice(0, i), val = i < 0 ? "" : spec.slice(i + 1);
     if (kind === "cell") return rows.filter((r) => `${prStr(r.timeframe)} ${prStr(r.entry_type)}` === val);
+    if (kind === "cells") {
+      const vals = val.split("|");
+      return rows.filter((r) => vals.includes(`${prStr(r.timeframe)} ${prStr(r.entry_type)}`));
+    }
     if (kind === "market") return rows.filter((r) => r.market === val);
     if (kind === "grade") return rows.filter((r) => r.grade === val
       && String(r.entry_date || "") >= PREREG_COHORT.grade_label_fixed);
@@ -2159,6 +2173,18 @@
       return 0;
     });
   }
+  // decision_pack.iso_week: "2026-W40" for an ISO date, null for anything else.
+  function prIsoWeek(day) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || "").slice(0, 10));
+    if (!m) return null;
+    const y = Number(m[1]), mo = Number(m[2]), dd = Number(m[3]);
+    const d = new Date(Date.UTC(y, mo - 1, dd));
+    if (d.getUTCFullYear() !== y || d.getUTCMonth() !== mo - 1 || d.getUTCDate() !== dd) return null;
+    d.setUTCDate(dd + 4 - (d.getUTCDay() || 7));            // the Thursday of the ISO week
+    const wy = d.getUTCFullYear();
+    const wk = Math.ceil(((d - Date.UTC(wy, 0, 1)) / 86400000 + 1) / 7);
+    return `${wy}-W${String(wk).padStart(2, "0")}`;
+  }
   // decision_pack._close_reader / _entry_reader: { now, read(n, line) }.
   function prCloseReader(pr, closed) {
     const pool = (closed || []).filter((r) => r && r.cycle === prCycle(pr) && prIsRules(r));
@@ -2183,18 +2209,22 @@
       const cohort = rows.slice(0, n);
       if (cohort.length < n) return null;
       const last = prEntryDay(cohort[cohort.length - 1]);
-      const both = cohort.concat(vrows.filter((r) => prEntryDay(r) <= last));
+      // paired by entry week (PR-20): the versus entries of the cohort's own ISO weeks
+      const weeks = new Set(cohort.map((r) => prIsoWeek(prEntryDay(r))));
+      const both = cohort.concat(vrows.filter((r) => (pr.pair === "week"
+        ? weeks.has(prIsoWeek(prEntryDay(r))) : prEntryDay(r) <= last)));
       if (both.some((r) => !val.has(r))) return null;
       const day = both.reduce((m, r) => (val.get(r)[1] > m ? val.get(r)[1] : m), "");
       const s = statsOf(cohort);
-      if (s.avg == null || s.avg > line) return { tripped: false, s, vs: null, day };
+      // no line (PR-20): the gap to the versus cohort alone decides
+      if (s.avg == null || (line != null && s.avg > line)) return { tripped: false, s, vs: null, day };
       if (!pr.versus) return { tripped: true, s, vs: null, day };
       const vs = statsOf(both.slice(cohort.length));
       return { tripped: vs.avg != null && s.avg <= vs.avg - pr.gap, s, vs, day };
     };
     const valued = rows.filter((r) => val.has(r));
     const now = statsOf(valued);
-    return { now: { n: now.n, avg: now.avg, entries: rows.length }, read };
+    return { now: { n: now.n, avg: now.avg, entries: rows.length, rows }, read };
   }
   // decision_pack.vetoes / veto_reason (PR-1, set 3 Nov): a first-read trip
   // holds for ONE final re-read at then.min_n with then.line. The words are
@@ -2207,13 +2237,31 @@
     return `replay veto: ${v.source} (read ${v.read_on}) has the cohort at ${prSigned(v.replay_avg, 3)}R a trade over ${v.replay_n}, `
       + `at or over ${prSigned(v.min_avg, 2)}R, so the trip holds for one final re-read at ${then.min_n} ${unit} with the line at ${prSigned(then.line, 2)}R`;
   }
-  // decision_pack.evaluate: NOT DUE, TRIPPED, CLEAR or HOLD.
-  function prEvaluate(pr, closed, open) {
+  // decision_pack.utc_today / deadline_n (PR-19): the UTC date, asked only
+  // whether a line's deadline has passed; and how many entries its first read
+  // takes -- min_n, or the entries dated up to the deadline once that has
+  // passed (null when they are under deadline_min_n: NO READ).
+  const prUtcDay = () => new Date().toISOString().slice(0, 10);
+  const PR_NO_READ = "cannot be read live, decide from the replay";
+  function prDeadlineN(pr, rows, day) {
+    const by = rows.filter((r) => prEntryDay(r) <= pr.deadline).length;
+    if (by >= pr.min_n || day <= pr.deadline) return [pr.min_n, by];
+    return [by >= pr.deadline_min_n ? by : null, by];
+  }
+  // decision_pack.evaluate: NOT DUE, TRIPPED, CLEAR or HOLD (a deadline line
+  // can also read NO READ). `day` is read only by a deadline line.
+  function prEvaluate(pr, closed, open, day) {
     const entry = prMode(pr) === "entry";
     const rd = entry ? prEntryReader(pr, closed, open) : prCloseReader(pr, closed);
     const out = { id: pr.id, n: rd.now.n, avg: rd.now.avg, min_n: pr.min_n };
     if (entry) out.entries = rd.now.entries;
-    const first = rd.read(pr.min_n, pr.line);
+    let n1 = pr.min_n;
+    if ("deadline" in pr) {
+      const [n, by] = prDeadlineN(pr, rd.now.rows, day || prUtcDay());
+      if (n == null) return Object.assign(out, { verdict: "NO READ", by_deadline: by, reason: PR_NO_READ });
+      n1 = n;
+    }
+    const first = rd.read(n1, pr.line);
     if (!first) { out.verdict = "NOT DUE"; return out; }
     const put = (x) => Object.assign(out, { read_on: x.day, read_n: x.s.n, read_avg: x.s.avg,
                                             versus_avg: x.vs ? x.vs.avg : null });
@@ -2237,6 +2285,76 @@
       Object.assign(out, { second: true, verdict: second.tripped ? "TRIPPED" : "CLEAR" });
     }
     return out;
+  }
+
+  // decision_pack.week_groups / week_se / evaluate_go (PR-21, the GO line).
+  // prFsum is CPython's sum() over floats (3.12 on: Neumaier's compensated
+  // sum), because alert_edge_report.clustered_se, the one home of the
+  // week-clustered SE, adds with it; prClusteredSe is that function.
+  function prFsum(xs) {
+    let s = 0, c = 0;
+    for (const x of xs) {
+      const t = s + x;
+      c += Math.abs(s) >= Math.abs(x) ? (s - t) + x : (x - t) + s;
+      s = t;
+    }
+    return c && isFinite(c) ? s + c : s;
+  }
+  function prClusteredSe(groups) {
+    const gs = groups.filter((g) => g.length);
+    const n = gs.reduce((a, g) => a + g.length, 0), k = gs.length;
+    if (k < 2) return NaN;
+    const mean = prFsum(gs.map((g) => prFsum(g))) / n;
+    return Math.sqrt(k / (k - 1) * prFsum(gs.map((g) => prFsum(g.map((v) => v - mean)) ** 2))) / n;
+  }
+  const PR_MARKETS = ["asx", "nasdaq", "crypto"];
+  function prEvaluateGo(pr, closed, open) {
+    const ents = prEntries(prCycle(pr), closed, open);
+    const val = new Map(ents.filter((e) => e.v != null).map((e) => [e.r, e.v]));
+    const rows = prSelect(ents.map((e) => e.r), pr.cohort);
+    const weeksOf = (rs) => new Set(rs.map((r) => prIsoWeek(prEntryDay(r)))).size;
+    const statsOf = (rs) => prStats(rs.map((r) => ({ realized_r: val.get(r)[0] })));
+    const out = { id: pr.id, n: rows.filter((r) => val.has(r)).length, entries: rows.length,
+                  weeks: weeksOf(rows), min_n: pr.min_n };
+    const read = (n) => {
+      const cohort = rows.slice(0, n);
+      if (cohort.length < n || cohort.some((r) => !val.has(r))) return null;
+      const s = statsOf(cohort);
+      const by = new Map();
+      for (const r of cohort) {
+        const w = prIsoWeek(prEntryDay(r));
+        if (!by.has(w)) by.set(w, []);
+        by.get(w).push(val.get(r)[0]);
+      }
+      const raw = prClusteredSe([...by.values()]);
+      const se = isFinite(raw) ? raw : null;
+      let tot = 0;
+      for (const r of cohort) tot += val.get(r)[0];
+      const lower = se != null ? pyRound(tot / n - pr.se_mult * se, 3) : null;
+      const by_market = {};
+      for (const m of PR_MARKETS) by_market[m] = statsOf(cohort.filter((r) => r.market === m));
+      const under = PR_MARKETS.filter((m) => by_market[m].n >= pr.market_min_n && by_market[m].avg < pr.market_floor);
+      const weeks = weeksOf(cohort);
+      return { passed: weeks >= pr.min_weeks && lower != null && lower > 0 && !under.length,
+               day: cohort.reduce((m, r) => (val.get(r)[1] > m ? val.get(r)[1] : m), ""),
+               s, se: se != null ? pyRound(se, 3) : null, lower, weeks, by_market, under };
+    };
+    const put = (x) => Object.assign(out, { read_on: x.day, read_n: x.s.n, read_avg: x.s.avg, read_se: x.se,
+      read_weeks: x.weeks, lower: x.lower, by_market: x.by_market, under: x.under });
+    let n1 = null;
+    for (let n = pr.min_n; n <= Math.min(rows.length, pr.max_n); n++) {
+      if (weeksOf(rows.slice(0, n)) >= pr.min_weeks) { n1 = n; break; }
+    }
+    if (n1 == null && rows.length >= pr.max_n) n1 = pr.max_n;
+    const first = n1 != null ? read(n1) : null;
+    if (!first) { out.verdict = "NOT DUE"; return out; }
+    put(first);
+    if (first.passed) { out.verdict = "PASS"; return out; }
+    if (n1 === pr.max_n) { out.verdict = "NOT PASSED"; return out; }
+    const last = read(pr.max_n);
+    if (!last) { out.verdict = "HOLD"; return out; }
+    put(last);
+    return Object.assign(out, { second: true, verdict: last.passed ? "PASS" : "NOT PASSED" });
   }
 
   // decision_pack.whatif_d14 / evaluate_shadow (PR-16, hc4-2): the day-14
@@ -2290,7 +2408,7 @@
     { day: "numeric", month: "short", timeZone: "UTC" }) : "");
   // When each cycle's register was frozen (display only; decision_pack's own
   // comments carry the dates).
-  const PREREG_FROZEN = { "hc4-1": "14 Oct", "hc4-2": "2 Nov" };
+  const PREREG_FROZEN = { "hc4-1": "14 Oct", "hc4-2": "2 Nov", "hc4-4": "24 Dec" };
   // One fold per cycle, newest first; a cycle's fold appears once a row
   // carries its tag (hc4-1's keeps reading as its open rows close).
   function checkpointLine(d) {
@@ -2299,15 +2417,20 @@
     const folds = cycles.slice().reverse().map((tag) => checkpointFold(d, tag)).join("");
     return folds ? `<div class="jr-pr" id="bot-pr">${folds}</div>` : "";
   }
-  function checkpointFold(d, tag) {
+  // `day` (ISO) is handed to the one line that has a deadline (PR-19); left
+  // out, that line asks the clock for the UTC date.
+  function checkpointFold(d, tag, day) {
     const tagged = (r) => r && r.cycle === tag;
     if (!((d && d.open) || []).some(tagged) && !((d && d.closed) || []).some(tagged)) return "";
     const fmt = (x) => (x == null ? "—" : `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`);
-    const vCls = { "TRIPPED": "pr-trip", "HOLD": "pr-hold", "CLEAR": "pr-clear", "NOT DUE": "pr-wait" };
+    const vCls = { "TRIPPED": "pr-trip", "HOLD": "pr-hold", "CLEAR": "pr-clear", "NOT DUE": "pr-wait",
+                   "NO READ": "pr-wait", "PASS": "pr-clear", "NOT PASSED": "pr-trip" };
     const mine = PREREG.filter((p) => prCycle(p) === tag);
-    const judged = mine.filter((p) => p.kind === "live" || p.kind === "shadow")
-      .map((p) => [p, p.kind === "shadow" ? prEvaluateShadow(p, d.closed) : prEvaluate(p, d.closed, d.open)]);
-    const off = mine.filter((p) => p.kind !== "live" && p.kind !== "shadow");
+    const onBook = (p) => p.kind === "live" || p.kind === "shadow" || p.kind === "go";
+    const judged = mine.filter(onBook)
+      .map((p) => [p, p.kind === "shadow" ? prEvaluateShadow(p, d.closed)
+        : p.kind === "go" ? prEvaluateGo(p, d.closed, d.open) : prEvaluate(p, d.closed, d.open, day)]);
+    const off = mine.filter((p) => !onBook(p));
     const vsName = (p) => String(p.versus || "").split(":").pop().toUpperCase();
     // An entry-cohort line (hc4-2, NEXT100 #5) counts entries, a close-order
     // line closes; a trip the replay veto holds waits for its final re-read.
@@ -2326,12 +2449,16 @@
       // a two-sided line waits for the other side's entries up to the same day
       // too (prEntryReader): an ASX row gets there a session before NASDAQ's
       const last = first.length === n ? prEntryDay(first[n - 1]) : "";
-      const vs = last && p.versus ? prSelect(all, p.versus).filter((r) => prEntryDay(r) <= last) : [];
+      const wks = new Set(first.map((r) => prIsoWeek(prEntryDay(r))));
+      const vs = last && p.versus ? prSelect(all, p.versus).filter((r) => (p.pair === "week"
+        ? wks.has(prIsoWeek(prEntryDay(r))) : prEntryDay(r) <= last)) : [];
       return { entered: first.length, there: at(first),
-        vs: vs.length ? `and ${at(vs)} of the ${vs.length} ${vsName(p)} entries over the same days` : "" };
+        vs: vs.length ? `and ${at(vs)} of the ${vs.length} ${vsName(p)} entries over the same ${p.pair === "week" ? "weeks" : "days"}` : "" };
     };
     const over = (p, v) => prOutOfReach(p, v.verdict, d.closed, d.open);
     const status = (p, v) => (over(p, v) ? "cycle ended"
+      : p.kind === "go" ? (v.verdict === "NOT DUE" ? `${Math.min(v.entries, p.min_n)}/${p.min_n} in`
+        : v.verdict === "HOLD" ? `final read ${Math.min(v.n, p.max_n)}/${p.max_n} at day ${horizonDay}` : "")
       : v.verdict === "NOT DUE" ? `${Math.min(got(p, v), p.min_n)}/${p.min_n}${byEntry(p) ? " in" : ""}`
       : v.verdict === "HOLD" && p.then ? `${v.reason ? "re-read" : "2nd read"} `
         + (byEntry(p) ? `${cohortAt(p, p.then.min_n).there}/${p.then.min_n} at day ${horizonDay}` : `${got(p, v)}/${p.then.min_n}`) : "");
@@ -2339,13 +2466,35 @@
       `<span class="pr-cell">${esc(p.id)} <b class="${vCls[v.verdict]}">${esc(v.verdict)}</b>` +
       `${status(p, v) ? ` <span class="pr-n">${esc(status(p, v))}</span>` : ""}</span>`).join("") +
       (off.length ? `<span class="pr-cell pr-offbook">${esc(off.map((p) => p.id).join(" · "))} off the book</span>` : "");
+    const goBar = (p) => `PASS needs the average R, less ${p.se_mult} standard errors taken from entry weeks, above 0, `
+      + `over ${p.min_weeks} or more entry weeks, and no market with ${p.market_min_n} or more entries under ${fmt(p.market_floor)}`;
     const readText = (p, v) => {
       const ended = over(p, v);
+      if (p.kind === "go") {
+        if (v.verdict === "NOT DUE") {
+          return `${v.entries} of the first ${p.min_n} entries in, ${v.n} at their day-${horizonDay} horizon, `
+            + `over ${v.weeks} entry week${v.weeks === 1 ? "" : "s"} · ${goBar(p)} · `
+            + (ended || `read once at ${p.min_n} entries over ${p.min_weeks} or more entry weeks, and once more at ${p.max_n}`);
+        }
+        const low = v.lower == null ? "—" : fmt(v.lower);
+        let s = `read ${prDate(v.read_on)}: ${fmt(v.read_avg)} over ${v.read_n} entries at their horizon, `
+          + `${v.read_weeks} entry weeks, standard error ${v.read_se == null ? "—" : v.read_se.toFixed(2) + "R"}, `
+          + `average less ${p.se_mult} errors ${low}`;
+        if (v.under.length) s += ` · under ${fmt(p.market_floor)}: ${v.under.map((m) => m.toUpperCase()).join(", ")}`;
+        s += ` · ${goBar(p)}`;
+        if (ended) s += ` · ${ended}`;
+        else if (v.verdict === "HOLD") s += ` · final read once the first ${p.max_n} entries are at day ${horizonDay} (${v.n} now)`;
+        return s;
+      }
+      if (v.verdict === "NO READ") {
+        return `${v.by_deadline} entries by ${prDate(p.deadline)}, under the ${p.deadline_min_n} a read needs · ${v.reason}`;
+      }
       if (v.verdict === "NOT DUE" && byEntry(p)) {
         const c = cohortAt(p, p.min_n);
         return `${c.entered} of the first ${p.min_n} entries in, ${c.there}`
           + ` at their day-${horizonDay} horizon${c.vs ? ` (${c.vs})` : ""} · `
-          + (ended || `read once ${c.vs ? "all" : `the first ${p.min_n} all`} are`);
+          + (ended || `read once ${c.vs ? "all" : `the first ${p.min_n} all`} are`)
+          + (p.deadline && !ended ? `, or on the entries taken by ${prDate(p.deadline)} if that comes first (under ${p.deadline_min_n} by then: ${PR_NO_READ})` : "");
       }
       if (v.verdict === "NOT DUE") return `${v.n} of ${p.min_n} rules closes so far${ended ? ` · ${ended}` : ""}`;
       if (p.kind === "shadow") {
@@ -2357,7 +2506,8 @@
       let s = `read ${prDate(v.read_on)}: ${fmt(v.read_avg)} over ${v.read_n} ${byEntry(p) ? "entries at their horizon" : "closes"}`;
       if (v.versus_avg != null) s += ` vs ${vsName(p)} ${fmt(v.versus_avg)}`;
       const line = v.second ? p.then.line : p.line;
-      s += ` · line ${fmt(line)}${p.versus ? ` and ${p.gap.toFixed(2)}R below ${vsName(p)}` : ""}`;
+      s += line == null ? ` · trips ${p.gap.toFixed(2)}R or more below ${vsName(p)}`
+        : ` · line ${fmt(line)}${p.versus ? ` and ${p.gap.toFixed(2)}R below ${vsName(p)}` : ""}`;
       if (v.reason) s += ` · ${v.reason}`;
       if (ended) s += ` · ${ended}`;
       else if (v.verdict === "HOLD" && p.then) {
@@ -2380,7 +2530,7 @@
       `<li><span class="pr-id">${esc(p.id)}</span><span class="pr-what">${esc(p.label)}</span>` +
       `<b class="pr-v ${vCls[v.verdict]}">${esc(v.verdict)}</b>` +
       `<span class="pr-read">${esc(readText(p, v))}</span>` +
-      `<span class="pr-act">Pre-registered response: ${esc(p.action)}` +
+      `<span class="pr-act">${p.kind === "go" ? "Written down" : "Pre-registered response"}: ${esc(p.action)}` +
       `${alreadyDone(p) ? " · already done: the live cycle no longer trades this setup" : ""}</span></li>`).join("");
     const offItems = off.map((p) =>
       `<li><span class="pr-id">${esc(p.id)}</span><span class="pr-what">${esc(p.label)}</span>` +
@@ -2570,7 +2720,7 @@
   // register first reads a cell, and the "~20 per cell" the System page says this
   // card needs -- anything short of that is named as too few to read, and
   // "working" is only ever said of an average above zero.
-  const CELL_MIN_N = Math.max(...PREREG.filter((p) => String(p.cohort || "").startsWith("cell:")).map((p) => p.min_n));
+  const CELL_MIN_N = Math.min(...PREREG.filter((p) => String(p.cohort || "").startsWith("cell:")).map((p) => p.min_n));
   function edgeHTML(closed, cells) {
     const all = cells.map(([tf, et]) => ({ tf, et, key: `${TF_NAME[tf] || tf} ${et}`, n: 0, wins: 0, sumR: 0 }));
     for (const t of closed || []) {

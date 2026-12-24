@@ -74,12 +74,20 @@ vm.runInContext(
   + slice("const PR_HAND = ", ";\n") + "\n"
   + slice("function prHorizon(r, isOpen) {", "\n  }") + "\n"
   + slice("function prEntries(tag, closed, open) {", "\n  }") + "\n"
+  + slice("function prIsoWeek(day) {", "\n  }") + "\n"
   + slice("function prCloseReader(pr, closed) {", "\n  }") + "\n"
   + slice("function prEntryReader(pr, closed, open) {", "\n  }") + "\n"
   + slice("const prVetoes = ", ";\n") + "\n"
   + slice("const prSigned = ", ";\n") + "\n"
   + slice("function prVetoReason(pr, unit, final) {", "\n  }") + "\n"
-  + slice("function prEvaluate(pr, closed, open) {", "\n  }") + "\n"
+  + slice("const prUtcDay = ", ";\n") + "\n"
+  + slice("const PR_NO_READ = ", ";\n") + "\n"
+  + slice("function prDeadlineN(pr, rows, day) {", "\n  }") + "\n"
+  + slice("function prEvaluate(pr, closed, open, day) {", "\n  }") + "\n"
+  + slice("function prFsum(xs) {", "\n  }") + "\n"
+  + slice("function prClusteredSe(groups) {", "\n  }") + "\n"
+  + slice("const PR_MARKETS = ", ";\n") + "\n"
+  + slice("function prEvaluateGo(pr, closed, open) {", "\n  }") + "\n"
   + slice("const SHADOW_MARKETS = ", ";\n") + "\n"
   + slice("function prWhatifD14(r, floor) {", "\n  }") + "\n"
   + slice("function prEvaluateShadow(pr, closed) {", "\n  }") + "\n"
@@ -92,7 +100,7 @@ vm.runInContext(
   + slice("const OFF_BOOK = ", ";\n") + "\n"
   + slice("const prDate = ", ";\n") + "\n"
   + slice("const PREREG_FROZEN = ", ";\n") + "\n"
-  + slice("function checkpointFold(d, tag) {", "\n  }") + "\n"
+  + slice("function checkpointFold(d, tag, day) {", "\n  }") + "\n"
   // items 8/9 + the chart's series
   + "let MAX_HOLD_DAYS = 28;\n"
   + slice("let HOLIDAYS =", ";\n") + "\n"
@@ -118,8 +126,8 @@ vm.runInContext(
   + slice("function rulesHandSeries(closed) {", "\n  }") + "\n"
   + slice("function cycleStarts(d) {", "\n  }") + "\n"
   + slice("function rulesHandByCycle(closed) {", "\n  }") + "\n"
-  + "this.api = { PREREG, PREREG_COHORT, pyRound, prEvaluate, prEvaluateShadow, checkpointFold, markOf, roomOf, timeStopOf, marketDay, ageText,"
-  + " rulesHandSeries, cycleStarts, rulesHandByCycle, setHold: (n) => { MAX_HOLD_DAYS = n; },"
+  + "this.api = { PREREG, PREREG_COHORT, pyRound, prEvaluate, prEvaluateShadow, prEvaluateGo, prIsoWeek, prClusteredSe, checkpointFold, markOf, roomOf, timeStopOf, marketDay, ageText,"
+  + " rulesHandSeries, cycleStarts, rulesHandByCycle, setHold: (n) => { MAX_HOLD_DAYS = n; }, setLive: (t) => { LIVE_CYCLE = t; },"
   // the published cells, taken in the way loadBotRules takes them
   + " adopt: (j) => { ENTRY_CELLS = cellsOf(j.entry_cells); } };",
   ctx);
@@ -131,8 +139,11 @@ const same = (a, b) => (a === b) || (a == null && b == null);   // 0 === -0 on p
 const deepSame = (a, b) => (a && typeof a === "object" && b && typeof b === "object")
   ? Object.keys(b).every((k) => deepSame(a[k], b[k])) && Object.keys(a).every((k) => k in b)
   : same(a, b);
-const judgedEntries = () => J.PREREG.filter((p) => p.kind === "live" || p.kind === "shadow");
-const runJs = (pr, closed, open) => (pr.kind === "shadow" ? J.prEvaluateShadow(pr, closed) : J.prEvaluate(pr, closed, open));
+const judgedEntries = () => J.PREREG.filter((p) => p.kind === "live" || p.kind === "shadow" || p.kind === "go");
+// `day` is the date a case is judged on (the file's own, or the case's): the
+// one line with a deadline (PR-19) is never handed the real clock here.
+const runJs = (pr, closed, open, day) => (pr.kind === "shadow" ? J.prEvaluateShadow(pr, closed)
+  : pr.kind === "go" ? J.prEvaluateGo(pr, closed, open) : J.prEvaluate(pr, closed, open, day));
 
 // ── 6. the checkpoints ───────────────────────────────────────────────────────
 suite("6 · prEvaluate == decision_pack.evaluate on every shared case");
@@ -146,7 +157,8 @@ test("pyRound is Python's round() on every rounding case", () => {
 test("the shared cases are all present and every judged checkpoint is covered", () => {
   assert.ok(CASES.cases.length >= 20, "the shared case file shrank");
   const ids = judgedEntries().map((p) => p.id);
-  assert.equal(ids.join(","), "PR-0,PR-1,PR-2,PR-3,PR-9,PR-10,PR-11,PR-12,PR-13,PR-14,PR-15,PR-16");
+  assert.equal(ids.join(","), "PR-0,PR-1,PR-2,PR-3,PR-9,PR-10,PR-11,PR-12,PR-13,PR-14,PR-15,PR-16,PR-17,PR-18,PR-19,PR-20,PR-21");
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(CASES.today), "the case file lost the date its cases are judged on");
   for (const c of CASES.cases) for (const id of ids) assert.ok(c.expect[id], `${c.name}: no ${id}`);
   assert.ok(CASES.cases.some((c) => c.expect["PR-16"].verdict === "TRIPPED"), "no case trips the day-14 shadow");
 });
@@ -154,7 +166,7 @@ test("the shared cases are all present and every judged checkpoint is covered", 
 for (const c of CASES.cases) {
   test(`case: ${c.name}`, () => {
     for (const pr of judgedEntries()) {
-      const got = runJs(pr, c.closed, c.open || []);
+      const got = runJs(pr, c.closed, c.open || [], c.today || CASES.today);
       const want = c.expect[pr.id];
       for (const k of Object.keys(want)) {
         assert.ok(deepSame(got[k], want[k]), `${pr.id}.${k}: JS ${JSON.stringify(got[k])} vs decision_pack ${JSON.stringify(want[k])}`);
@@ -174,7 +186,7 @@ test("the checkpoints judge hc4-1 whatever cycle is current", () => {
 });
 
 test("the strip is inert: no button, link or handler in checkpointLine", () => {
-  const body = slice("function checkpointLine(d) {", "\n  }") + slice("function checkpointFold(d, tag) {", "\n  }");
+  const body = slice("function checkpointLine(d) {", "\n  }") + slice("function checkpointFold(d, tag, day) {", "\n  }");
   assert.ok(!/<button|<a\s|onclick|data-osort|data-closeall|addEventListener/.test(body),
     "a control appeared in the checkpoint strip — it must stay a record, never a prompt");
   assert.ok(/<details class="jr-pr-fold" data-cycle=/.test(body) && !/<details[^>]*\bopen\b/.test(body), "the fold must ship shut");
@@ -184,12 +196,13 @@ test("the strip hands the open rows to prEvaluate: an entry-cohort line counts a
   // NEXT100 #5 (3 Nov): hc4-2's lines read the first n entries at their
   // horizon, and a runner still open there is valued from its stamp -- a
   // strip that passed only the closed rows would wait on it forever.
-  const body = slice("function checkpointFold(d, tag) {", "\n  }");
-  assert.ok(/prEvaluate\(p, d\.closed, d\.open\)/.test(body), "checkpointFold no longer passes the open rows");
+  const body = slice("function checkpointFold(d, tag, day) {", "\n  }");
+  assert.ok(/prEvaluate\(p, d\.closed, d\.open, day\)/.test(body) && /prEvaluateGo\(p, d\.closed, d\.open\)/.test(body),
+    "checkpointFold no longer passes the open rows");
   const live = J.PREREG.filter((p) => p.kind === "live");
   // compared as JSON: arrays built inside the vm carry its realm's prototype
   assert.equal(JSON.stringify(live.filter((p) => p.read === "entry").map((p) => p.id)),
-    JSON.stringify(["PR-9", "PR-10", "PR-11", "PR-12", "PR-13", "PR-14", "PR-15"]));
+    JSON.stringify(["PR-9", "PR-10", "PR-11", "PR-12", "PR-13", "PR-14", "PR-15", "PR-17", "PR-18", "PR-19", "PR-20"]));
   const runner = { symbol: "R", cycle: "hc4-2", timeframe: "1W", entry_type: "reclaim", market: "asx",
     entry_date: "2026-11-02", horizon: { day: "2026-12-02", held: 30, r: 2, booked: 0.4, tp1_hit: true } };
   assert.equal(J.prEvaluate(J.PREREG[10], [], [runner]).n, 1, "an open runner's stamp did not count");
@@ -294,13 +307,13 @@ test("a line whose response the published rules already carry says so, and no ot
   // 22 Dec 2026: hc4-3 dropped the 3D reclaim, and the strip went on telling
   // him to drop it: PR-1 TRIPPED, PR-12 waiting for its second read. The note
   // comes off bot_rules.json entry_cells, so it follows the next cell change.
-  const book = { closed: [], open: [h2(0), h2(1, { cycle: "hc4-1" })] };
+  const book = { closed: [], open: [h2(0), h2(1, { cycle: "hc4-1" }), h2(2, { cycle: "hc4-4" })] };
   const NOTE = " \u00b7 already done: the live cycle no longer trades this setup";
   const asks = (entry_cells) => {
     J.adopt({ entry_cells });
     const out = {};
-    for (const tag of ["hc4-1", "hc4-2"]) {
-      for (const m of J.checkpointFold(book, tag).matchAll(/<span class="pr-id">([^<]+)<\/span>.*?<span class="pr-act">(.*?)<\/span>/g)) out[m[1]] = m[2];
+    for (const tag of ["hc4-1", "hc4-2", "hc4-4"]) {
+      for (const m of J.checkpointFold(book, tag, CASES.today).matchAll(/<span class="pr-id">([^<]+)<\/span>.*?<span class="pr-act">(.*?)<\/span>/g)) out[m[1]] = m[2];
     }
     return out;
   };
@@ -319,12 +332,101 @@ test("a line whose response the published rules already carry says so, and no ot
     // the next change: another cell goes, and its own line says so
     assert.equal(noted({ "1W": ["reclaim", "break"], "3D": ["reclaim"] }), "PR-13");
     // a line about anything else (the ASX, the A grade, the whole cycle) never carries it
-    assert.equal(noted({ "4H": ["retest"] }), "PR-1,PR-10,PR-11,PR-12,PR-13");
+    // (PR-19 pools two setups and is never marked: dropping one of them does not answer it)
+    assert.equal(noted({ "4H": ["retest"] }), "PR-1,PR-10,PR-11,PR-12,PR-13,PR-18");
   } finally { J.adopt({ entry_cells: hc43 }); }
   // display only: the register's words are as frozen, and the evaluator reads no cells
   assert.equal(J.PREREG.find((p) => p.id === "PR-1").action, "drop 3D reclaim from the entry cells for new entries");
-  assert.ok(!/ENTRY_CELLS|already done/.test(slice("/* PREREG-BEGIN */", "/* PREREG-END */") + slice("function prEvaluate(pr, closed, open) {", "\n  }")));
+  assert.ok(!/ENTRY_CELLS|already done/.test(slice("/* PREREG-BEGIN */", "/* PREREG-END */") + slice("function prEvaluate(pr, closed, open, day) {", "\n  }")));
   assert.ok(/const cells = cellsOf\(j\.entry_cells\);\s*if \(cells\) ENTRY_CELLS = cells;/.test(SRC), "loadBotRules no longer adopts the published cells");
+});
+
+// ── hc4-4's lines, frozen 24 Dec 2026 (PR-17..PR-21) ─────────────────────────
+const caseOf = (name) => {
+  const c = CASES.cases.find((x) => x.name === "hc4-4: " + name);
+  assert.ok(c, `the shared case "${name}" is gone`);
+  return c;
+};
+const foldOf = (name) => {
+  const c = caseOf(name);
+  return J.checkpointFold({ closed: c.closed, open: c.open || [] }, "hc4-4", c.today || CASES.today);
+};
+const live4 = (fn) => { J.setLive("hc4-4"); try { fn(); } finally { J.setLive("hc4-2"); } };
+
+test("hc4-4's five lines are the register's, read by entry, and their fold waits for the cycle's first row", () => {
+  const mine = J.PREREG.filter((p) => p.cycle === "hc4-4");
+  assert.equal(mine.map((p) => `${p.id}:${p.kind}`).join(","), "PR-17:live,PR-18:live,PR-19:live,PR-20:live,PR-21:go");
+  assert.ok(mine.every((p) => p.read === "entry" && p.se === "week"));
+  const go = mine[4];
+  assert.equal(go.se_mult, 2.5, "the GO line clears 2.5 standard errors, not 1.645");
+  assert.equal([go.min_n, go.min_weeks, go.market_min_n, go.market_floor, go.max_n].join(","), "150,20,40,-0.1,300");
+  assert.equal(J.PREREG.filter((p) => p.cycle === "hc4-3").length, 0, "nothing is registered against hc4-3");
+  // while the live tag is still hc4-3 (or anything else) and no row is tagged hc4-4: no fold at all
+  const hc43 = { closed: [], open: [h2(0, { cycle: "hc4-3" })] };
+  assert.equal(J.checkpointFold(hc43, "hc4-4", CASES.today), "");
+  // and an hc4-3 row is never one of their entries
+  for (const p of mine) {
+    const v = p.kind === "go" ? J.prEvaluateGo(p, [], hc43.open) : J.prEvaluate(p, [], hc43.open, CASES.today);
+    assert.equal(`${v.verdict} ${v.entries}`, "NOT DUE 0", p.id);
+  }
+});
+
+test("the hc4-4 fold says what each waiting line waits for, in its own words", () => live4(() => {
+  const html = J.checkpointFold({ closed: [], open: [h2(0, { cycle: "hc4-4", entry_date: "2026-12-28" })] }, "hc4-4", CASES.today);
+  assert.ok(html.includes('hc4-4 checkpoints <span class="pr-frozen">frozen 24 Dec</span>'), "the fold lost its frozen date");
+  assert.equal(words(html, "PR-17")[0], "PR-17 NOT DUE 1/40 in");
+  // (the date is printed in the reader's own locale: "31 Mar" or "Mar 31")
+  assert.ok(/^0 of the first 15 entries in, 0 at their day-29 horizon \u00b7 read once the first 15 all are, or on the entries taken by (31 Mar|Mar 31) if that comes first \(under 10 by then: cannot be read live, decide from the replay\)$/.test(words(html, "PR-19")[1]), words(html, "PR-19")[1]);
+  assert.equal(words(html, "PR-20")[0], "PR-20 NOT DUE 1/15 in");
+  const [cell, text] = words(html, "PR-21");
+  assert.equal(cell, "PR-21 NOT DUE 1/150 in");
+  assert.equal(text, "1 of the first 150 entries in, 0 at their day-29 horizon, over 1 entry week \u00b7 PASS needs the average R, "
+    + "less 2.5 standard errors taken from entry weeks, above 0, over 20 or more entry weeks, and no market with 40 or more entries "
+    + "under -0.10R \u00b7 read once at 150 entries over 20 or more entry weeks, and once more at 300");
+  assert.ok(html.includes("Written down: not passed by 300 entries: the rule set is replaced, not tuned"));
+}));
+
+test("PR-19's deadline is judged on the day it is handed, never on the clock", () => live4(() => {
+  const c = caseOf("PR-19 a hand close before its horizon is not one of the 10");
+  const pr = J.PREREG.find((p) => p.id === "PR-19");
+  const at = (day) => J.prEvaluate(pr, c.closed, [], day).verdict;
+  assert.equal(at("2027-03-31"), "NOT DUE", "on 31 Mar itself the deadline has not passed");
+  assert.equal(at("2027-04-01"), "NO READ");
+  const [cell, text] = words(foldOf("PR-19 past its deadline with 9 entries cannot be read live"), "PR-19");
+  assert.equal(cell, "PR-19 NO READ");
+  assert.ok(/^9 entries by (31 Mar|Mar 31), under the 10 a read needs \u00b7 cannot be read live, decide from the replay$/.test(text), text);
+  assert.equal(words(foldOf("PR-19 past its deadline reads the 12 entries taken by 31 Mar, later ones left out"), "PR-19")[0], "PR-19 TRIPPED");
+}));
+
+test("PR-20 trips on the gap alone and says so; the GO line prints its read", () => live4(() => {
+  const [cell, text] = words(foldOf("PR-20 trips on the gap alone: ASX above -0.30R and 0.30R behind NASDAQ of the same weeks"), "PR-20");
+  assert.equal(cell, "PR-20 TRIPPED");
+  assert.ok(/: -0\.10R over 15 entries at their horizon vs NASDAQ \+0\.20R \u00b7 trips 0\.30R or more below NASDAQ$/.test(text), text);
+  assert.ok(!/line/.test(text), "a gap-only line printed a line it does not have");
+  const pass = words(foldOf("PR-21 passes at 150 entries over 22 entry weeks"), "PR-21");
+  assert.equal(pass[0], "PR-21 PASS");
+  assert.ok(/: \+0\.49R over 150 entries at their horizon, 22 entry weeks, standard error 0\.01R, average less 2\.5 errors \+0\.46R/.test(pass[1]), pass[1]);
+  const hold = words(foldOf("PR-21 a market with 40 entries under -0.10R stops a pass"), "PR-21");
+  assert.equal(hold[0], "PR-21 HOLD final read 150/300 at day 29");
+  assert.ok(hold[1].includes(" \u00b7 under -0.10R: ASX \u00b7 ") && hold[1].endsWith("final read once the first 300 entries are at day 29 (150 now)"), hold[1]);
+  assert.equal(words(foldOf("PR-21 not passed at 300 entries"), "PR-21")[0], "PR-21 NOT PASSED");
+}));
+
+test("the week helpers are Python's: ISO weeks over a year end, and the week-clustered error", () => {
+  const wk = { "2026-12-28": "2026-W53", "2027-01-03": "2026-W53", "2027-01-04": "2027-W01", "2024-12-30": "2025-W01",
+               "2027-02-30": null, "": null, "2027-3-1": null };
+  for (const [d, want] of Object.entries(wk)) assert.equal(J.prIsoWeek(d), want, d);
+  // tests/test_alert_edge_report.py's hand-worked figure for clustered_se
+  const se = J.prClusteredSe([[0.10, 0.06], [-0.02], [-0.06]]);
+  const mean = 0.02, dev = [0.12, -0.04, -0.08];
+  assert.ok(Math.abs(se - Math.sqrt(3 / 2 * dev.reduce((a, d) => a + d * d, 0)) / 4) < 1e-12, String(se) + " " + mean);
+  assert.ok(Number.isNaN(J.prClusteredSe([[0.1, 0.2]])), "one week is one draw: no error");
+});
+
+test("no hc4-4 string says 'today', and the strip stays a record", () => {
+  const body = slice("function checkpointFold(d, tag, day) {", "\n  }") + slice("/* PREREG-BEGIN */", "/* PREREG-END */");
+  const strings = body.match(/(["'`])(?:\\.|(?!\1).)*\1/g) || [];
+  assert.ok(strings.length > 50 && !strings.some((t) => /\btoday\b/i.test(t)), "a checkpoint string says today");
 });
 
 test("renderSide draws it beside the cycle board and keeps the fold's state over a repaint", () => {
