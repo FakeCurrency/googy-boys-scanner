@@ -15,7 +15,9 @@ What these tests hold:
     has no price. The label alone would write off 120 lines that price, most of
     them funds; "no price" alone would write off the names an outage lost;
   * NOTHING ELSE MOVED: `coverage_pct` keeps its formula (the deck's amber
-    pill reads it, so a redefinition would have loosened that warning; run.py's
+    pill read it until 24 Dec 2026, when the owner moved the ASX pill to the
+    new figure with its own floor, config.SCAN_COVERAGE_PRICEABLE_AMBER_PCT;
+    other markets and older files still read it; run.py's
     `!! LOW` line counts every line for itself before the scan), the universe
     is not filtered, a labelled line that prices is still scanned and still
     gets its row;
@@ -314,7 +316,8 @@ def test_nothing_that_decides_a_trade_reads_the_figure():
     # name both count, so a figure handed to the broker as a same-named
     # argument is caught too. A local that merely shares a name (`priceable`)
     # trips this as well: rename the local, do not loosen the fence.
-    banned = set(NEW_KEYS) | {"NO_CLASS_SECTORS"}
+    # The deck's amber floor (24 Dec 2026, his number 10) is display only too.
+    banned = set(NEW_KEYS) | {"NO_CLASS_SECTORS", "SCAN_COVERAGE_PRICEABLE_AMBER_PCT"}
     paths = sorted((ROOT / "scanner" / "broker").glob("*.py"))
     paths += [ROOT / "scanner" / n for n in (
         "vivek.py", "conviction.py", "confluence_alert.py", "grading.py",
@@ -361,3 +364,20 @@ def test_the_loader_hands_back_every_no_class_line(tmp_path, monkeypatch):
     got = universe.load_universe("asx", full=True)
     assert got == listed
     assert universe._load_universe_cache("asx") == listed            # the snapshot too
+
+
+def test_the_decks_amber_floor_is_read_by_no_python_at_all():
+    # 24 Dec 2026, his number 10: the deck shows the priceable figure on the
+    # ASX and goes amber under this floor. The number lives in config and is
+    # mirrored into app.js (tests/test_js_config_mirrors.py). No scanner or
+    # script module reads it: run.py's "!! LOW" still counts every line against
+    # SCAN_COVERAGE_LOW_PCT, and `coverage_pct` keeps its formula (above).
+    assert config.SCAN_COVERAGE_PRICEABLE_AMBER_PCT == {"asx": 95}
+    assert config.SCAN_COVERAGE_LOW_PCT == 80
+    readers = sorted(
+        p.relative_to(ROOT).as_posix()
+        for d in ("scanner", "scripts", "phasemap")
+        for p in (ROOT / d).rglob("*.py")
+        if p.name != "config.py"
+        and "SCAN_COVERAGE_PRICEABLE_AMBER_PCT" in _names_used(p))
+    assert readers == []

@@ -2503,6 +2503,16 @@ SCAN_COVERAGE_LOW_PCT = 80
 # ...unless the universe is tiny (curated lists, --limit runs), where a couple
 # of misses swing the percentage and the marker would be noise.
 SCAN_COVERAGE_MIN_UNIVERSE = 50
+# The DECK's coverage reading (owner, 2026-12-24, his number 10). For a market
+# named here the deck shows `coverage_priceable_pct` (coverage over the lines a
+# feed can price: the ASX directory lists about 208 debt lines nothing prices,
+# so `coverage_pct` reads 90 on a perfect download) and turns its coverage pill
+# amber under this figure. A market NOT named keeps the old reading,
+# `coverage_pct` under SCAN_COVERAGE_LOW_PCT: crypto sits near 88 every day and
+# would be amber for good. Display only. run.py's "!! LOW" and `coverage_pct`
+# itself are unchanged, and nothing in the trade path reads this. app.js
+# carries all three numbers as literals (tests/test_js_config_mirrors.py).
+SCAN_COVERAGE_PRICEABLE_AMBER_PCT = {"asx": 95}
 
 # Minimum average daily dollar-volume for a name to qualify as a sector-page
 # "mover" (sectors.enrich) — per PAGE market key. Movers are trade candidates

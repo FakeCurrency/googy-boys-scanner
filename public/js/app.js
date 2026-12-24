@@ -2696,18 +2696,58 @@
     setTimeout(() => { if (_sysPopClose === close) document.addEventListener("click", close); }, 0);
   }
 
+  // Which coverage figure the deck shows and judges (owner, 24 Dec 2026, his
+  // number 10). The ASX directory lists about 208 debt lines no feed prices, so
+  // coverage over every line reads 90 on a perfect download. For a market named
+  // in COVERAGE_PRICEABLE_AMBER_PCT the deck reads the scan's own
+  // `coverage_priceable_pct` (coverage over the lines a feed can price) and
+  // goes amber under that market's floor. Any other market, and a file from
+  // before those keys, keeps the old reading: `coverage_pct` under
+  // COVERAGE_LOW_PCT. The three numbers mirror scanner/config.py
+  // (SCAN_COVERAGE_PRICEABLE_AMBER_PCT, SCAN_COVERAGE_LOW_PCT,
+  // SCAN_COVERAGE_MIN_UNIVERSE; tests/test_js_config_mirrors.py). PURE: no DOM,
+  // no state (test/deck_truth.test.js runs it by name).
+  const COVERAGE_PRICEABLE_AMBER_PCT = { asx: 95 };
+  const COVERAGE_LOW_PCT = 80;
+  const COVERAGE_MIN_UNIVERSE = 50;
+  function scanCoverage(d, market) {
+    if (!d) return null;
+    const num = (v) => typeof v === "number" && isFinite(v);
+    const big = (d.universe_size || 0) > COVERAGE_MIN_UNIVERSE;
+    const cache = d.from_cache > 0 ? ` (${d.fresh ?? "?"} fresh · ${d.from_cache} cached)` : "";
+    const n = (v) => (+v).toLocaleString("en-US");
+    const floor = Object.prototype.hasOwnProperty.call(COVERAGE_PRICEABLE_AMBER_PCT, market)
+      ? COVERAGE_PRICEABLE_AMBER_PCT[market] : null;
+    if (floor != null && num(d.coverage_priceable_pct) && num(d.priceable) && d.priceable > 0 && num(d.not_priceable)) {
+      const out = d.not_priceable;
+      return {
+        priceable: true, pct: d.coverage_priceable_pct, floor, low: d.coverage_priceable_pct < floor && big,
+        short: `${d.coverage_priceable_pct}% coverage of what can be priced${cache}`,
+        long: `${d.coverage_priceable_pct}% coverage of the ${n(d.priceable)} lines that can be priced${cache}`,
+        note: out > 0 ? `${n(out)} ${out === 1 ? "line has" : "lines have"} no price feed and ${out === 1 ? "is" : "are"} left out` : "",
+      };
+    }
+    if (!num(d.coverage_pct)) return null;
+    return {
+      priceable: false, pct: d.coverage_pct, floor: COVERAGE_LOW_PCT, low: d.coverage_pct < COVERAGE_LOW_PCT && big,
+      short: `${d.coverage_pct}% coverage${cache}`,
+      long: `${d.coverage_pct}% coverage` + (d.universe_size ? ` of the ${n(d.universe_size)} listed` : "") + cache,
+      note: "",
+    };
+  }
+
   function renderFreshness(d) {
     const box = $("#scan-fresh");
     if (!box) return;
     if (!d || d.setup_type !== "vivek") { box.hidden = true; box.innerHTML = ""; return; }
     const age = timeAgo(d.generated_at);
-    const cov = d.coverage_pct;
+    const cov = scanCoverage(d, state.market);
     const ver = d.schema_version;
     const behind = ver != null && ver < EXPECTED_SCHEMA;
     // Weekday-aware (Lane A): a Friday scan is not stale on Sunday.
     const fresh = scanStaleness(d.generated_at, state.market);
     const tooOld = fresh.weekdays >= 2;
-    const lowCov = typeof cov === "number" && cov < 80 && (d.universe_size || 0) > 50;
+    const lowCov = !!(cov && cov.low);
     // Session + 2h: no scan from inside a session open 2h, or since a close 2h
     // gone. Said in words with the Melbourne time of the open/close it missed.
     const sess = sessionStaleness(d.generated_at, state.market);
@@ -2718,12 +2758,8 @@
       const when = new Date(sess.ref).toISOString();
       bits.push(`no scan since the ${sess.edge} (${window.PM ? PM.fmtMelb(when) : fmtTime(when, d.tz_label)})`);
     }
-    if (typeof cov === "number") {
-      // Show how much of the coverage is fresh vs reused from the last-good cache.
-      const cached = d.from_cache || 0;
-      bits.push(cached > 0 ? `${cov}% coverage (${d.fresh ?? "?"} fresh · ${cached} cached)`
-                           : `${cov}% coverage`);
-    }
+    // Coverage, with how much of it is fresh vs reused from the last-good cache.
+    if (cov) bits.push(cov.short);
     if (ver != null) bits.push(`schema v${ver}`);
     // Said out loud rather than left as an unexplained silence: on a weekend an
     // ASX/NASDAQ scan is SUPPOSED to be a day or two old.
@@ -2738,7 +2774,8 @@
     box.textContent = bits.join("  ·  ");
     // Relative age on screen → exact Melbourne time in the tooltip (UI Wave 1)
     const melb = window.PM ? PM.fmtMelb(d.generated_at) : fmtTime(d.generated_at, d.tz_label);
-    box.title = `Generated ${melb}` + (d.code_sha ? ` · built from ${d.code_sha}` : "");
+    box.title = `Generated ${melb}` + (cov && cov.priceable ? ` · ${cov.long}` : "") +
+      (cov && cov.note ? ` · ${cov.note}` : "") + (d.code_sha ? ` · built from ${d.code_sha}` : "");
   }
 
   // Pipeline funnel disclosure (2026-07-29): the scan publishes WHERE names
@@ -3237,10 +3274,10 @@
     const sub = $("#scan-sub");
     sub.textContent = `${(+nSetups).toLocaleString("en-US")} setups · ${scanN.toLocaleString("en-US")} scanned` +
       (scanStaleness(d.generated_at, state.market).weekendNote ? " · market closed (weekend)" : "");
+    const cover = scanCoverage(d, state.market);
     sub.title = [
-      typeof d.coverage_pct === "number"
-        ? `${d.coverage_pct}% coverage` + (d.universe_size ? ` of the ${(+d.universe_size).toLocaleString("en-US")} listed` : "") +
-          (d.from_cache ? ` (${d.fresh ?? "?"} fresh · ${d.from_cache} cached)` : "") : "",
+      cover ? cover.long : "",
+      cover ? cover.note : "",
       d.schema_version != null ? `schema v${d.schema_version}` : "",
       d.code_sha ? `built from ${d.code_sha}` : "",
     ].filter(Boolean).join(" · ");

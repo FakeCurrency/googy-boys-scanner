@@ -1726,22 +1726,36 @@ or book row moved in these phases. Phase 4's main run, the full replay, ran on
   one switch that turns a nightly mismatch, or a run that compared nothing,
   red (his call, after a few weeks of tables). Crypto rows read from Binance
   and crypto 4H levels are not probed.
-- **ASX coverage (phase 6, report only):** `<market>_vivek.json` carries
-  `priceable`, `not_priceable` and `coverage_priceable_pct`: coverage over
-  the lines a feed can price (a line is left out only when its sector is in
-  `universe.NO_CLASS_SECTORS`, "Not Applic" or "Class Pend", a blank sector
-  is not one, AND it has no frame this scan; about 99.6 on a healthy ASX
-  scan, the same as `coverage_pct` on NASDAQ and crypto). `coverage_pct` is
-  UNCHANGED (about 90 on the ASX) and is still what the deck's amber pill
-  reads: redefining it would loosen that. run.py's "!! LOW" counts every
-  line for itself, before the scan. Both let a scan missing up to 196 real
-  ASX names pass. A reused cached frame counts as data in all of them: read
-  `from_cache` beside them. The rule keeps no memory, so labelled funds lost
-  with a cold cache are left out too and an outage can read high (1.4 points
-  at worst so far, 6.4 at most). Nothing is dropped from the universe on
-  those labels (120 labelled lines price). Fenced: nothing in the trade path
-  reads the keys (`tests/test_coverage_priceable.py`). Showing the new
-  figure on the deck, or moving the amber rule to it, is his call.
+- **ASX coverage (phase 6; on the deck since 24 Dec, his number 10):**
+  `<market>_vivek.json` carries `priceable`, `not_priceable` and
+  `coverage_priceable_pct`: coverage over the lines a feed can price (a line
+  is left out only when its sector is in `universe.NO_CLASS_SECTORS`, "Not
+  Applic" or "Class Pend", a blank sector is not one, AND it has no frame
+  this scan; about 99.6 on a healthy ASX scan, the same as `coverage_pct` on
+  NASDAQ and crypto). **The deck's ASX coverage reads that figure** (owner,
+  24 Dec 2026: "Show ASX coverage as 99.6% of what can be priced, and turn
+  its dot amber under 95%"): app.js `scanCoverage` is the one reader, behind
+  both the amber pill (`#scan-fresh`) and the tooltip of the line under the
+  title, which say "99.6% coverage of the 1,856 lines that can be priced"
+  and "208 lines have no price feed and are left out". The pill turns amber
+  under `config.SCAN_COVERAGE_PRICEABLE_AMBER_PCT` ({"asx": 95}; mirrored in
+  app.js with the old 80 and the 50-name floor, pinned by
+  `tests/test_js_config_mirrors.py`). A market not named there (NASDAQ,
+  crypto, which sits near 88 every day) and a file without the three keys
+  keep the old reading: `coverage_pct` under 80. Naming another market is
+  his call. `coverage_pct` itself is UNCHANGED (about 90 on the ASX), and
+  run.py's "!! LOW" still counts every line for itself, before the scan, so
+  the scan LOG still lets a scan missing up to 196 real ASX names pass; the
+  deck now goes amber once 93 of the 1,856 are missing. The system page's coverage table
+  shows counts, never a percentage, and did not change. A reused cached
+  frame counts as data in all of them: read `from_cache` beside them. The
+  rule keeps no memory, so labelled funds lost with a cold cache are left
+  out too and an outage can read high (1.4 points at worst so far, 6.4 at
+  most). Nothing is dropped from the universe on those labels (120 labelled
+  lines price). Fenced: nothing in the trade path reads the keys or the
+  floor, and no Python reads the floor at all
+  (`tests/test_coverage_priceable.py`; the deck's cases are in
+  `test/deck_truth.test.js`).
 - **The 22 Dec rule changes, reviewed again overnight:** what was fixed, what
   waits for his OK and what needs his ruling is in the decision doc ("22 Dec
   2026, overnight: the live changes were reviewed again"). The fix
