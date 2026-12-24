@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="css/fonts.css?v=2" />
   <link rel="stylesheet" href="css/styles.css?v=142" />
   <link rel="stylesheet" href="css/status.css?v=8" />
-  <link rel="stylesheet" href="css/phasemap.css?v=29" />
+  <link rel="stylesheet" href="css/phasemap.css?v=30" />
   <script src="js/util.js?v=3"></script>
   <script src="js/nav.js?v=40"></script>
   <script src="js/status.js?v=19"></script>
@@ -109,17 +109,17 @@
     <section class="pm-lg-section">
       <h3 id="fi-heading">WHAT THE 5-YEAR REPLAY MEASURED</h3>
       <div class="pm-lg-grid">
-        <div class="pm-lg-item" id="fi-liquidity"><span class="pm-lg-term">Liquidity is the edge, not the enemy</span>ASX liquid names: 40.9% closed through T1 inside 20 sessions. Illiquid names: 25.6%. Stocks ≥$1: 38.4% hit. Cents stocks: 26.0%. The methodology scans everything; the measured edge lives at the liquid end. That's what the HIDE ILLIQUID toggle is for.</div>
-        <div class="pm-lg-item" id="fi-aplus"><span class="pm-lg-term">A+ means different things per market</span>NASDAQ: A+ (anchor-context) setups hit T1 52.5% vs 41.8% for plain A — the badge earns its keep. ASX: A+ 28.5% vs A 29.6% — no edge from the anchor bonus there so far. Same rules, different market character.</div>
-        <div class="pm-lg-item" id="fi-frontload"><span class="pm-lg-term">The edge vs random, horizon by horizon</span>The weekly replay holds the signals against the same orders on random later days, 5, 10 and 20 sessions on.</div>
+        <div class="pm-lg-item" id="fi-liquidity"><span class="pm-lg-term">Liquid names and thin names, counted apart</span>ASX liquid names: 40.9% closed through T1 inside 20 sessions. Illiquid names: 25.6%. Stocks ≥$1: 38.4% hit. Cents stocks: 26.0%. The sweep the engine looks for needs resting orders to run, and thin names have few, so the two groups are counted apart; the HIDE ILLIQUID toggle shows the liquid end alone. Neither figure is an edge: no rule in PhaseMap has been shown to beat similar shares or an index fund (four-way test, 23 Dec).<span class="pm-lg-note">Prices with nothing in them close through the first target about 42% to 44% of the time, so this rate is no sign of an edge.</span></div>
+        <div class="pm-lg-item" id="fi-aplus"><span class="pm-lg-term">A+ means different things per market</span>NASDAQ: A+ (anchor-context) setups hit T1 52.5% vs 41.8% for plain A. ASX: A+ 28.5% vs A 29.6%. Same rules, different market character.<span class="pm-lg-note">Prices with nothing in them close through the first target about 42% to 44% of the time, so this rate is no sign of an edge.</span></div>
+        <div class="pm-lg-item" id="fi-frontload"><span class="pm-lg-term">Signals vs random days, horizon by horizon</span>The weekly replay holds the signals against the same orders on random later days, 5, 10 and 20 sessions on.</div>
         <div class="pm-lg-item" id="fi-fifty"><span class="pm-lg-term">The 50% rule, measured</span>The weekly replay counts how often a stall saved capital and how often it cut a winner. It's a momentum-quality filter, not a profit switch — its real job is routing slow setups out of the continuation playbook.</div>
-        <div class="pm-lg-item" id="fi-oos"><span class="pm-lg-term">In-sample vs out-of-sample</span>The weekly replay measures the older signals and the newer ones apart. Expect live results closer to the newer ones than the headline.</div>
+        <div class="pm-lg-item" id="fi-oos"><span class="pm-lg-term">In-sample vs out-of-sample</span>The weekly replay measures the older signals and the newer ones apart. Expect live results closer to the newer ones than the headline.<span class="pm-lg-note">Prices with nothing in them close through the first target about 42% to 44% of the time, so this rate is no sign of an edge.</span></div>
         <div class="pm-lg-item" id="fi-specs"><span class="pm-lg-term">Specs is a discovery lens, not an entry system</span>5,296 replayed spec signals (5y ASX): buying the signal close returned −0.5% to −2.2% forward vs +1.8% for random entry on the same cheap universe, and A+ grades did no better. The JGH-type monsters are real but rare — the mean chase loses. Use SPECS to find names waking up, then demand structure (a trap, a reclaim, a level) before anything else.</div>
         <div class="pm-lg-item" id="fi-vivek"><span class="pm-lg-term">VIVEK, replayed with real management</span>The walk-forward replay runs the exact live engine over history — A+/A armed setups, next-bar-open entries, scale-outs at TP1/2/3, stop-first intrabar fills, fees and slippage. The long-only report (every armed A+ or A setup; the bot's own rule takes only some of them, see section 8 of the System page) fills this card, split by the level that produced each signal (Weekly-200 vs 3-Day-200 vs Daily-200).</div>
         <div class="pm-lg-item"><span class="pm-lg-term">Survivorship health warning</span>All of the above is computed on stocks that still exist. The dead ones — which these signals would also have fired on — aren't in the data. Real-world numbers will be worse. Full reports live in the repo at <code>phasemap/backtest/reports/</code>.</div>
       </div>
     </section>
   </main>
-  <script src="js/phasemap-insights.js?v=12"></script>
+  <script src="js/phasemap-insights.js?v=13"></script>
 </body>
 </html>

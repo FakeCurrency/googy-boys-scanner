@@ -197,6 +197,8 @@
 }
 .pm-lg-item .pm-state, .pm-lg-item .pm-band { margin-bottom: 6px; display: inline-flex; }
 .pm-lg-term { font-family: var(--mono); font-weight: 700; color: var(--text); display: block; margin-bottom: 3px; }
+/* An evidence note under a card's figures (24 Dec 2026: the first-target rate is not an edge). */
+.pm-lg-note { display: block; margin-top: 6px; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .pm-lg-figure {
   background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow);
   padding: 14px; margin: 12px 0;
