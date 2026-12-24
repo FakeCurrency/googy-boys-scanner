@@ -306,12 +306,12 @@ def sit(doc: dict, lines: dict, got: dict) -> tuple[list, dict, dict[str, Side]]
     sessions = got["sessions"]
     forms, left = rule.counted_forms(lines["forms"], got["shares"])
     found = rule.signals(forms, sessions)
-    scanner = {u["yf"] for u in doc["names"] if u["scanner"]}
     months, sides = len(old_lines()[0]), {}
     for key, ticker in config.INSIDER_TRIAL_FUND.items():
-        listed = [s for s in got["shares"] if key == "us" or s.bars.ticker in scanner]
+        company = {u["yf"]: u["cik"] for u in doc["names"] if key == "us" or u["scanner"]}      # priced or not
+        listed = [s for s in got["shares"] if s.bars.ticker in company]
         try:
-            trades, fates = rule.trades_of(found, listed, sessions)
+            trades, fates = rule.trades_of(found, listed, sessions, set(company.values()) - {None})
             m = score.build(MK, [s.bars for s in listed], got["funds"][ticker], sessions, rules.buyable)
             exam = score.prepare({MK: m}, trades, groups=rule.GROUPS, n_judged=1)
         except ValueError as e:                             # a trade that does not fit the bars it came from
@@ -422,6 +422,7 @@ def marks(found: list, sides: dict[str, Side], told: dict) -> dict:
         for i, (t, q) in enumerate(zip(s.trades, rows, strict=True)):
             own, year = float(made["own"][q]), float(made["year_lead"][q])
             day, how, price = t["legs"][-1][:3]
+            day = s.m.sessions[np.searchsorted(s.m.sessions, day)]      # a last price from a day the market was shut: the session after it
             trades.append({"cik": t["cik"], "sym": t["sym"], "signal": _iso(t["sig"]), "buy": _iso(t["day"]), "paid": t["px"],
                            "sale": _iso(day), "price": price, "how": how, "own": own, "alike": float(made["alike"][q]),
                            "scaled": float(made["alike_scaled"][q]), "year": own - year if year == year else None,
@@ -523,8 +524,8 @@ _LIST = {"scanner": "The scanner's list", "us": "All US shares"}
 _ROWS = {**{f"hold_{n}": f"sold after {n} daily prices" for n in config.INSIDER_TRIAL_OTHER_HOLDS},
          rule.STOP_ROW: f"with an order resting {config.VIVEK_BOT_MAX_STOP_PCT:g}% under the price paid"}
 _WHY = {
-    "no_share_on_list": "the company has no share on this list, or none with a price",
-    "few_prices": f"every share of it on this list had fewer than {config.LENS_TRIAL_DOLLAR_SESSIONS} prices",
+    "no_share_on_list": "the company has no share on this list",
+    "few_prices": f"every share of it on this list had fewer than {config.LENS_TRIAL_DOLLAR_SESSIONS} prices, or none",
     "not_buyable": f"under the bot's price or turnover floor, fewer than {config.LENS_TRIAL_MIN_SESSIONS} prices, or it did "
                    "not trade that day",
     "trade_open": "the share was still held",

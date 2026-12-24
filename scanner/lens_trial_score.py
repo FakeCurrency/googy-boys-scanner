@@ -171,13 +171,19 @@ def _over_last(x: np.ndarray, n: int) -> np.ndarray:
     return s
 
 
-def _jumpiness(K: np.ndarray, there: np.ndarray) -> np.ndarray:
-    """The standard deviation of the last 250 daily moves. A session without a bar is no move; under 200
-    moves nobody can say (NaN)."""
-    move = np.full(K.shape, np.nan)
-    move[1:] = K[1:] / K[:-1] - 1
-    known = there & np.isfinite(move)
-    move[~known] = 0.0
+def _moves(k: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """One share's daily moves, one for each of its bars on a session (``at`` = their places among all its bars): from its
+    bar on the session before that, NaN for its first price of all. A price from a day the market was shut stays one of
+    its prices, so what it moved by is part of the next move, also when the share has no bar on the very next session."""
+    before = np.r_[0, at[:-1]]
+    return np.where(at > 0, k[at] / k[before[: len(at)]] - 1, np.nan)
+
+
+def _jumpiness(move: np.ndarray) -> np.ndarray:
+    """The standard deviation of the daily moves (``_moves``, a line per session) of the last 250 sessions. A session
+    without one is NaN and no move; under 200 moves nobody can say (NaN)."""
+    known = np.isfinite(move)
+    move = np.where(known, move, 0.0)
     window = int(config.LENS_TRIAL_JUMPY_SESSIONS)
     n = _over_last(known.astype(np.float64), window)
     total, squares = _over_last(move, window), _over_last(move * move, window)
@@ -203,9 +209,9 @@ def build(market: str, shares: list, fund, sessions, buyable_of) -> Market:
     rules = buyable_of if isinstance(buyable_of, dict) else {"judged": buyable_of}
     shape = T, N = len(sessions), len(shares)
     K, Ko = np.ones((T, N + 1)), np.ones((T, N + 1))
-    there, traded, wrong_open = (np.zeros(shape, dtype=bool) for _ in range(3))
+    traded, wrong_open = (np.zeros(shape, dtype=bool) for _ in range(2))
     n_bars, odd = np.zeros(shape, dtype=np.int32), np.zeros(shape, dtype=np.int32)
-    dollars = np.full(shape, np.nan)
+    dollars, move = np.full(shape, np.nan), np.full(shape, np.nan)
     could_buy = {row: np.zeros(shape, dtype=bool) for row in rules}
     over, bars = int(config.LENS_TRIAL_DOLLAR_SESSIONS), []
     for j, b in enumerate(shares):
@@ -219,7 +225,8 @@ def build(market: str, shares: list, fund, sessions, buyable_of) -> Market:
         at, on = _last_bar(b.day, sessions)
         K[:, j] = np.where(at >= 0, k[at], np.nan)
         Ko[:, j] = np.where(on, ko[at], K[:, j])
-        there[:, j], traded[:, j], n_bars[:, j] = on, on & (b.v[at] > 0), at + 1
+        move[on, j] = _moves(k, at[on])
+        traded[:, j], n_bars[:, j] = on & (b.v[at] > 0), at + 1
         wrong_open[:, j] = on & (open_x[at] > 0)
         odd[:, j] = np.where(at >= 0, np.cumsum(times > 0)[at], 0)
         if len(b.day) >= over:
@@ -248,7 +255,7 @@ def build(market: str, shares: list, fund, sessions, buyable_of) -> Market:
     flat = [np.concatenate(x) for x in zip(*bars)] if bars else [np.zeros(0)] * len(names)
     return Market(key=market, tickers=tickers, sessions=sessions, month=_month(sessions), first=first, K=K, Ko=Ko,
                   traded=traded, wrong_open=wrong_open, n_bars=n_bars, odd=odd, wrong=odd > before,
-                  jumpy=_jumpiness(K[:, :N], there), dollars=dollars, year=year, could_buy=could_buy, fund=fund_close,
+                  jumpy=_jumpiness(move), dollars=dollars, year=year, could_buy=could_buy, fund=fund_close,
                   fund_open=np.where(on, fko[at], fund_close), **dict(zip(names, flat)))
 
 

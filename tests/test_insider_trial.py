@@ -24,6 +24,7 @@ from scanner import insider_trial as it
 from scanner import lens_trial as lt
 from scanner import lens_trial_rules as rules
 from scanner import lens_trial_score as score
+from scanner import vivek_backtest as vb
 from scanner import vivek_parity as vp
 from tests import insider_made_up as made_up
 from tests.test_ignition_fences import _clock_reads, _closure, _imports
@@ -148,10 +149,13 @@ def test_two_buyers_and_100000_dollars_give_a_signal_and_less_of_either_does_not
     assert found([form(AT, [1], 500_000)]) == [], "one buyer, however rich"
     assert found([form(AT, [1], 50_000), form(AT, [2], 50_000)]) == [(AT, 2, 100_000)], "100,000 or more"
     assert found([form(AT, [1], 50_000), form(AT, [2], 49_999)]) == []
-    # what multiplying and adding leave of 100,000 in binary is still 100,000; a hundredth of a cent less is not
-    pair = lambda usd: [rule.Form(1, int(SESSIONS[AT]), str(i), frozenset([i]), x) for i, x in enumerate((50_000.0, usd))]
-    assert 50_000 + 49_999.9999999999 < 100_000 and len(rule.signals(pair(49_999.9999999999), SESSIONS)) == 1
-    assert rule.signals(pair(49_999.9999), SESSIONS) == []
+    # added up exactly, from the numbers as the forms print them: 100,000 is 100,000 whatever binary makes of it, and a
+    # thousandth of a cent less is less
+    two = [share("AAA", price=10.0), share("BBB", price=80.0)]
+    bought = lambda *lines: found([form(AT, [i], lines=[[day(AT), n, p]]) for i, (n, p) in enumerate(lines)], two)
+    assert 1_940 * 11.13 + 1_000 * 78.4078 < 100_000
+    assert bought((1_940, 11.13), (1_000, 78.4078)) == [(AT, 2, 100_000)]
+    assert bought((5_000, 10.0), (4_999.999999, 10.0)) == [], "US$99,999.99999"
 
 
 def test_point_2_a_price_may_be_20_percent_from_the_close_people_saw_that_day():
@@ -344,12 +348,34 @@ def test_a_trade_the_prices_end_in_counts_at_its_last_close():
     assert t["legs"] == [[SESSIONS[284], "close", pytest.approx(10.2845), 1.0, "end"]]
 
 
+def on_a_shut_day(s: rule.Share, after: int, close: float) -> rule.Share:
+    """The share with one more price: on the Saturday after session ``after``, a Friday."""
+    b, i = s.bars, int(np.searchsorted(s.bars.day, SESSIONS[after])) + 1
+    assert SESSIONS[after + 1] - SESSIONS[after] == 3
+    more = {k: np.insert(getattr(b, k), i, close) for k in ("o", "h", "l", "c")}
+    return rule.Share(dataclasses.replace(b, day=np.insert(b.day, i, SESSIONS[after] + 1), v=np.insert(b.v, i, 1e6), **more),
+                      s.cik, np.insert(s.seen, i, close))
+
+
+def test_a_trade_still_open_counts_at_its_last_price_also_one_from_a_day_the_market_was_shut():
+    """"It stays one of the share's prices", and "a trade still open at the end counts at its last price"."""
+    s = on_a_shut_day(moving(n=285), 284, 12.0)
+    t = traded(s)[0]["judged"][0]
+    assert t["legs"] == [[SESSIONS[284] + 1, "close", 12.0, 1.0, "end"]]
+    # one after the last session belongs to no session and is not read
+    trades, _fates = rule.trades_of([signal()], [s], SESSIONS[:285])
+    assert next(t for t in trades if t["row"] == "judged")["legs"] == [[SESSIONS[284], "close", pytest.approx(10.2845), 1.0, "end"]]
+
+
 def test_every_reason_why_a_signal_buys_nothing():
     why = lambda s, at=AT: traded(s, [signal(at)])[1]["judged"][0]
     assert why(share(cik=2)) == (None, "no_share_on_list")
     young = share()
     young.bars = dataclasses.replace(young.bars, **{k: getattr(young.bars, k)[AT - 10:] for k in ("day", "o", "h", "l", "c", "v")})
     assert why(young) == (None, "few_prices")
+    # a company whose share is on the list and has no price at all has fewer than 20 as well
+    assert rule.trades_of([signal(cik=2)], [share()], SESSIONS, {1, 2})[1]["judged"] == [(None, "few_prices")]
+    assert rule.trades_of([signal(cik=3)], [share()], SESSIONS, {1, 2})[1]["judged"] == [(None, "no_share_on_list")]
     assert why(share(price=0.5)) == ("AAA", "not_buyable"), "under the bot's price floor"
     assert why(share(volume=1e3)) == ("AAA", "not_buyable"), "under its turnover floor"
     assert why(share(drop=[AT])) == ("AAA", "not_buyable"), "no price on the day of the signal"
@@ -583,6 +609,28 @@ def test_a_trade_that_held_a_wrong_price_is_listed_and_condition_6_is_asked_with
     without = {r["list"]: r for r in _table(got["md"], "### Without them (check 6)")}
     assert without["All US shares"]["left out"] == "1"
     assert [r["share"] for r in _table(got["md"], "## Wrong prices")] == [t["sym"]] * 2
+
+
+def test_a_share_without_a_price_and_one_whose_last_price_is_from_a_day_the_market_was_shut(ran, frames, tmp_path, monkeypatch):
+    """Two rare cases the second copy of the exam read otherwise, through the whole run."""
+    first, *_, last, _qqq, _spy = frames                    # company 1000 owns both, and the last one is not on the short list
+    t = next(t for t in ran["marks"]["lists"]["us"]["trades"] if t["how"] == "open" and t["sym"] not in ("N0001", first, last)
+             and pd.Timestamp(t["buy"]).weekday() < 3)
+    days = frames[t["sym"]].index
+    k = next(i for i in range(days.get_loc(t["buy"]) + 1, len(days)) if days[i + 1] - days[i] == pd.Timedelta(days=3))     # a Friday
+    short = frames[t["sym"]].iloc[: k + 2].copy()
+    short.index = [*days[: k + 1], days[k] + pd.Timedelta(days=1)]
+    short.iloc[-1, :4] = float(short["Close"].iloc[-2]) * 1.5
+    at = _world(frames, monkeypatch.setattr, tmp_path)
+    prices = {**frames, t["sym"]: short, last: frames[first]}
+    monkeypatch.setattr(vb, "fetch_market_frames", lambda mk, uni, period: (
+        {u["yf"]: prices[u["yf"]].copy() for u in uni if u["yf"] != first}, {"mode": "made up"}))
+    monkeypatch.setattr(made_up.data, "download_seen", lambda tickers, period: {n: made_up.seen_of(n, prices[n]) for n in tickers})
+    lists = run(at)["marks"]["lists"]
+    assert {(s[4], s[5]) for s in lists["scanner"]["signals"] if s[0] == 1000} == {(None, "few_prices")}
+    now = next(q for q in lists["us"]["trades"] if (q["sym"], q["signal"]) == (t["sym"], t["signal"]))
+    assert (now["how"], now["price"], now["sale"]) == ("close", float(short["Close"].iloc[-1]), str(days[k + 1].date()))
+    assert now["own"] == pytest.approx(now["price"] / now["paid"] - 1)
 
 
 def test_the_bar_hears_all_fourteen_lines_but_not_one_that_is_too_few_to_judge(monkeypatch):
@@ -892,7 +940,7 @@ def test_nothing_that_trades_grades_or_publishes_can_reach_the_exam():
 
 def test_the_rule_needs_no_network_no_clock_no_file_and_no_bot():
     path = ROOT / "scanner" / "insider_rule.py"
-    assert {m.split(".")[0] for m in _imports(path)} == {"__future__", "collections", "dataclasses", "math", "numpy", "scanner"}
+    assert {m.split(".")[0] for m in _imports(path)} == {"__future__", "collections", "dataclasses", "fractions", "math", "numpy", "scanner"}
     fetch_write_or_trade = {"broker", "data", "exchange_data", "universe", "output", "run", "scan", "vivek", "vivek_journal",
                             "vivek_backtest", "vivek_parity"}
     assert [m for m in _closure([path]) if m.startswith("scanner.") and m.split(".")[1] in fetch_write_or_trade] == []
