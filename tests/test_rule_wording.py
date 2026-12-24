@@ -312,7 +312,7 @@ _NOT_ON_THE_PAGE = {
     "sector_gics": "in words: Per-sector cap, 'the 11 GICS groups'", "tp_scale": "in words: the exit ladder",
     "fund_whole_words": "in words: the fund row, 'matched as whole words'",
     "lic_needs_sector": "in words: the product row, 'only when its sector is blank or financial services'",
-    "exclude_listing_classes": "in words: the product row, 'business development companies and depositary shares'",
+    "exclude_listing_classes": "in words: the product row, 'listed only as Depositary Shares'",
     "refuse_symbols": "in words: the fund and product rows, 'by ticker'",
 }
 

@@ -102,27 +102,47 @@ def compute_alignments(market: str) -> list[dict]:
     return out
 
 
-def waits_for_final_bar(market: str, generated_at) -> bool:
+def _utcnow() -> dt.datetime:
+    """The clock waits_for_final_bar reads (one place, so a test can set it)."""
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def waits_for_final_bar(market: str, generated_at, now: dt.datetime | None = None) -> bool:
     """Is this market's VIVEK scan one its alerts must not be logged off
-    (hc4-4, owner 2026-12-24, item 12b)? True when the market is named in
-    config.CONF_ALERT_WAIT_BAR_FINAL and the scan is stamped, on the market's
-    own clock, at or after the bell and before the daily bar is final
-    (config.BAR_FINAL). A stamp that does not read, or a market with no
-    session or no bar-final time, never waits: the pass runs as before."""
+    (hc4-4, owner 2026-12-24, item 12b)? True only when ALL of these hold:
+
+      * the market is named in config.CONF_ALERT_WAIT_BAR_FINAL;
+      * the scan is stamped, on the market's own clock, at or after the bell
+        and before the daily bar is final (config.BAR_FINAL);
+      * that stamp is from the market's CURRENT day; and
+      * the clock NOW (`now`, default the real one) is before bar-final.
+
+    So a stamp from an earlier day never waits (its bar has long been final:
+    the overnight pass must log it), and nor does a pass that runs once the
+    bar is final. A stamp that does not read, or a market with no session or
+    no bar-final time, never waits: the pass runs as before."""
     if market not in tuple(config.CONF_ALERT_WAIT_BAR_FINAL or ()):
         return False
     sess, final = config.VIVEK_JOURNAL_SESSION.get(market), config.BAR_FINAL.get(market)
     if not sess or not final:
         return False
     try:
+        zone = ZoneInfo(final[0])
         at = dt.datetime.fromisoformat(str(generated_at))
         if at.tzinfo is None:
             return False
-        at = at.astimezone(ZoneInfo(final[0]))
+        at = at.astimezone(zone)
+        now = _utcnow() if now is None else now
+        if now.tzinfo is None:
+            return False
+        now = now.astimezone(zone)
     except (TypeError, ValueError):
         return False
+    final_min = final[1] * 60 + final[2]
     cur = at.hour * 60 + at.minute
-    return sess[2] * 60 + sess[3] <= cur < final[1] * 60 + final[2]
+    if not (sess[2] * 60 + sess[3] <= cur < final_min):
+        return False
+    return at.date() == now.date() and now.hour * 60 + now.minute < final_min
 
 
 def _state_key(a: dict) -> str:

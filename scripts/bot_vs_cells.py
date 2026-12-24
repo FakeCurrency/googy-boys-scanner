@@ -138,7 +138,7 @@ def classify(r: dict, scan: dict | None = None) -> dict:
             {"name": r.get("name"), "sector": r.get("sector")}):
         why.append("listed product")
     # hc4-4: and a name on the bot's per-market refuse list (its own helper).
-    if refused_symbol(r.get("symbol"), r.get("market")):
+    if refused_symbol(r.get("symbol"), r.get("_market") or r.get("market")):
         why.append("refused by ticker")
     day = r.get("entry_date") or ""
     if scan and scan.get("grade_raw"):

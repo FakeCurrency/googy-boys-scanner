@@ -318,7 +318,7 @@ def test_the_stamp_survives_the_close_and_runs_before_any_exit():
     assert vj._OPEN_ONLY_FIELDS and "d14" not in vj._OPEN_ONLY_FIELDS, "a closing row would drop its stamp"
     import inspect
     src = inspect.getsource(vr.run_market)
-    assert src.index("_stamp_d14(pos, price, day)") < src.index("_close_time_stop(pos, price, day, costs)")
+    assert src.index("_stamp_d14(pos, price, day)") < src.index("_close_time_stop(pos, sale_px, day, costs)")
 
 
 def test_nothing_reads_the_stamp_to_decide():
