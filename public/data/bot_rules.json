@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T15:24:20Z",
+  "generated_at": "2026-12-24T15:43:45Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -183,8 +183,8 @@
       0.15
     ]
   },
-  "open_total": 60,
-  "closed_total": 245,
+  "open_total": 55,
+  "closed_total": 250,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
     "generated_at": "2026-12-02T05:34:22Z",
@@ -211,10 +211,6 @@
   },
   "capacity": {
     "time_stops_due": [
-      [
-        "2026-12-24",
-        5
-      ],
       [
         "2026-12-28",
         5
@@ -258,6 +254,10 @@
       [
         "2027-01-15",
         5
+      ],
+      [
+        "2027-01-19",
+        1
       ]
     ],
     "sector_load": {
@@ -279,12 +279,12 @@
         "information technology": 6,
         "industrials": 5,
         "consumer discretionary": 4,
-        "financials": 4,
-        "consumer staples": 3,
-        "energy": 3,
-        "utilities": 3,
+        "financials": 3,
         "communication services": 2,
-        "materials": 2
+        "consumer staples": 2,
+        "energy": 2,
+        "materials": 2,
+        "utilities": 1
       }
     }
   },
@@ -307,7 +307,7 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-23T21:13:34Z",
+      "at": "2026-12-24T15:43:42Z",
       "reasons": {
         "AGNCZ": "listed_product",
         "AXON": "shorts_disabled",
@@ -324,10 +324,12 @@
         "ON": "shorts_disabled",
         "OPRA": "dup_symbol",
         "PPLI": "shorts_disabled",
+        "SKYW": "dup_symbol",
         "STRD": "listed_product",
         "STRF": "listed_product",
         "SWKS": "shorts_disabled",
-        "TUSK": "shorts_disabled"
+        "TUSK": "shorts_disabled",
+        "VSECU": "level_gate"
       }
     }
   },
@@ -351,8 +353,8 @@
       "sector_merge_failed": false
     },
     "nasdaq": {
-      "at": "2026-12-23T21:13:34Z",
-      "fills": 1,
+      "at": "2026-12-24T15:43:42Z",
+      "fills": 0,
       "earnings_lookup_failed": 0,
       "earnings_no_date": 0,
       "blank_sector": 0,
@@ -381,8 +383,8 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 89,
-        "avg_r": -0.299
+        "n": 94,
+        "avg_r": -0.295
       }
     },
     "crypto": {
