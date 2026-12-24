@@ -2624,3 +2624,30 @@ A rule that misses a line is not loosened to get its numbers up. A go says only 
 question can be asked. **The pass mark for the exam itself is written and pushed after the
 check and before any price is run.** Each rule that goes on is one more chance to be lucky, and
 its bar will allow for that.
+
+### Number 23 (b): two pages, and which one is current (24 Dec)
+
+Two chats answered him a day apart. The first wrote `docs/INDEX_FUND_2026-12-23.md` from search
+results. The second wrote a shorter page, private to him ("Buying an index fund regularly"), with
+the past worked out from prices. **The private one is current.** They pick differently for one
+reason: the first keeps him buying by hand at a broker he has, with two funds and no fee; the
+second lets a broker do it by itself, with one fund. Both are sound.
+
+What was worked out, so that nobody has to do it again. One-off job on GitHub, never merged (run
+51481536800): Yahoo's daily prices and the US Federal Reserve's A$ rate from January 2000,
+dividends in, no tax, no inflation.
+
+- **The shares DHHF holds today, in A$:** 6.5% a year. Made of EWA (Australia, 37%), SPY (the US,
+  41%) and VGTSX (the rest, 22%), put back to those weights each quarter, less 0.91% a year. That
+  makes them match DHHF since its present mix began on 15 December 2020 (11.48% a year against the
+  11.46% it reports).
+- **Their falls:** 39% (November 2000 to March 2003, 5.1 years to come back), 44% (December 2007
+  to March 2009, 5.7 years), 28% (February to March 2020, 1.1 years).
+- **$1,000 a month for ten years,** every start from February 2000 to January 2017 (204 of them,
+  overlapping): $111,360 at worst, $196,000 in the middle, $234,448 at best. Ten ended under the
+  $120,000 put in, all by January 2012.
+- **How often:** monthly ended 0.2% behind weekly over ten years. At $6.50 a buy weekly ended 2.8%
+  behind and monthly 0.9%. A lump sum put in at once was ahead of twelve monthly parts 71% of the
+  time.
+- **Not fit for this:** Yahoo's STW.AX starts in January 2008, after the fall had begun, and lacks
+  early dividends; its IVV.AX has a broken split.

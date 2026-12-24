@@ -1,5 +1,9 @@
 # Buying an index fund regularly (Wed 23 Dec 2026)
 
+> **24 Dec 2026: there is a newer page,** shorter and private to him, with the falls and the
+> ten-year outcomes worked out from prices. Follow that one. This first version stays for the
+> record.
+
 Your number 23 (b). It commits you to nothing. The figures come from search results, checked
 twice. I could not open the funds' or brokers' own pages, so look at the fee on the fund's page
 before the first buy.

@@ -9,7 +9,8 @@ Nothing here happens until you do. The full reasoning is in `docs/DECISIONS_2026
 
 ## If you only do three things
 
-- **Read the index-fund page,** `docs/INDEX_FUND_2026-12-23.md` (number 23, answered).
+- **Read the index-fund page:** the private one of 24 Dec, "Buying an index fund regularly"
+  (number 23, answered).
 - **Step 1 below: the phone alert.** Ten minutes, and you hear about trouble in minutes instead
   of from an email hours later.
 - **Yes to 18 and 19: the dates we check the bot, and the bar for real money.** They stop a rule
@@ -20,8 +21,8 @@ Nothing here happens until you do. The full reasoning is in `docs/DECISIONS_2026
 
 You said "do both" (23 Dec).
 
-- **(b) The page is written:** `docs/INDEX_FUND_2026-12-23.md`. Which fund, how often, the fees
-  and the worst falls so far. It commits you to nothing.
+- **(b) The page is written.** The current one is private to you: "Buying an index fund
+  regularly", 24 Dec. `docs/INDEX_FUND_2026-12-23.md` is the first version, kept for the record.
 - **(a) A rule built on company news is next.** US shares only: bosses buying their own
   company's shares, and profits up or down on a year ago. I check the data first and stop there
   if it is poor. The pass mark is written and pushed before any price is run. Most ideas like
@@ -141,7 +142,9 @@ Every name, ten years of prices, today's rules at the live limits: 2,865 trades.
   the same day, did just as well. With luck in it the true figure could be anything from a
   loss of $53,000 to a gain of $133,000.
 - **An index fund did better.** The same dollars on the same days in the ASX fund STW and the
-  US fund QQQ made $113,000, and the worst fall was smaller (15% against 17% to 21%).
+  US fund QQQ made $113,000, mostly thanks to QQQ. The bot's figure to hold beside it, before
+  broker fees, is $42,000 to $69,000. The funds' worst fall was smaller too (15% against 17% to
+  21%).
 - **Most of the gain came from six market rebounds** (the biggest: December 2018 and
   March 2020). 141 trades made about $34,500 of the $43,000 left after fees; the other
   2,724 made the rest.
