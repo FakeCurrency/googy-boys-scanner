@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-24T07:00:10+00:00",
+  "generated_at": "2026-12-24T14:11:27+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-24",
@@ -50,12 +50,12 @@
     }
   },
   "summary": {
-    "universe": 2064,
-    "downloaded": 1848,
-    "screened": 1774,
+    "universe": 2063,
+    "downloaded": 1847,
+    "screened": 1773,
     "skipped": {
-      "short history": 73,
-      "stale frame": 1
+      "short history": 72,
+      "stale frame": 2
     },
     "counts": {
       "IGNITING": 0,
@@ -69,18 +69,18 @@
       "completed_last": "2026-12-24",
       "raw_last": "2026-12-24",
       "expected_completed": "2026-12-24",
-      "lagging": 559,
-      "screened": 1847,
+      "lagging": 615,
+      "screened": 1845,
       "completed_dist": {
-        "2026-12-24": 1288,
-        "2026-12-23": 558,
-        "2026-12-21": 1,
+        "2026-12-24": 1230,
+        "2026-12-23": 615,
+        "2026-12-10": 1,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-24": 1288,
-        "2026-12-23": 558,
-        "2026-12-21": 1,
+        "2026-12-24": 1230,
+        "2026-12-23": 615,
+        "2026-12-10": 1,
         "2026-11-12": 1
       },
       "rows_lagging": 0
@@ -88,7 +88,7 @@
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1848
+        "yahoo": 1847
       },
       "dead": {},
       "errors": {},
@@ -103,10 +103,10 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1848,
+      "fresh": 1847,
       "reused": 0,
-      "merged": 1848,
-      "universe": 2064,
+      "merged": 1847,
+      "universe": 2063,
       "stale_dropped": 0,
       "refused": 0
     },
@@ -114,7 +114,7 @@
       "rows": 10,
       "have": 10
     },
-    "elapsed_s": 328.2
+    "elapsed_s": 196.4
   },
   "results": [
     {
@@ -309,9 +309,9 @@
       "provisional": false,
       "last_bar": "2026-12-24",
       "price": 2.68000007,
-      "mcap": 718107456.0,
-      "mcap_asof": "2026-12-15",
-      "mcap_src": "cache"
+      "mcap": 745941120.0,
+      "mcap_asof": "2026-12-24",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "ASB",
