@@ -78,12 +78,15 @@ def _cases():
 def test_decision_pack_produces_every_shared_expectation():
     doc = _cases()
     assert len(doc["cases"]) >= 20
-    judged = [p for p in dp.PREREG if p["kind"] in ("live", "shadow")]
+    judged = [p for p in dp.PREREG if p["kind"] in ("live", "shadow", "go")]
     assert any(p["kind"] == "shadow" for p in judged), "the day-14 shadow left the register"
+    assert any(p["kind"] == "go" for p in judged), "the GO line left the register"
+    # every case is judged on the file's own date (or its own): PR-19, the one
+    # line with a deadline, is never handed the real clock here
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", doc["today"])
     for case in doc["cases"]:
         for pr in judged:
-            fn = dp.evaluate_shadow if pr["kind"] == "shadow" else dp.evaluate
-            got = fn(pr, case["closed"], case.get("open", []))
+            got = dp.judge(pr, case["closed"], case.get("open", []), case.get("today", doc["today"]))
             assert got == case["expect"][pr["id"]], (case["name"], pr["id"], got)
 
 
@@ -115,7 +118,7 @@ def test_the_3_nov_register_changes_are_marked_in_the_register():
     for p in dp.PREREG:
         if "veto" in p:
             assert p.get("then") and dp.vetoes(p), p["id"]       # a veto needs its re-read
-        want = "entry" if p.get("cycle") == "hc4-2" and p["kind"] == "live" else "close"
+        want = "entry" if p.get("cycle") in ("hc4-2", "hc4-4") and p["kind"] in ("live", "go") else "close"
         assert dp.read_mode(p) == want, p["id"]
     assert "read" not in reg["PR-16"] and reg["PR-16"]["kind"] == "shadow"
 
@@ -165,3 +168,59 @@ def test_an_average_that_rounds_onto_a_line_is_a_case():
     # the veto's reason; a read off the line holds with no reason at all
     assert (on["verdict"], on["read_avg"], "replay veto" in on.get("reason", "")) == ("HOLD", -0.3, True)
     assert (off["verdict"], off["read_avg"], "reason" in off) == ("HOLD", -0.299, False)
+
+
+# -- hc4-4's lines, frozen 24 Dec 2026 (PR-17 .. PR-21) -----------------------
+
+def _hc44(name):
+    return next(c for c in _cases()["cases"] if c["name"] == "hc4-4: " + name)["expect"]
+
+
+def test_the_hc44_cases_sit_on_each_new_shape():
+    """The shared cases carry every shape the 24 Dec lines added, so both
+    evaluators are held to them: no pass line, the second reads, the pooled
+    cohort, the deadline (before it, past it with 10 or more, past it with
+    under 10), the gap-only line paired by entry week, and each way the GO
+    line can come out."""
+    a = _hc44("PR-17 has no pass line: a good first read still holds for the second")["PR-17"]
+    assert (a["verdict"], a["read_avg"]) == ("HOLD", 0.2)
+    assert _hc44("PR-17 second read at 80 entries trips at -0.15")["PR-17"]["verdict"] == "TRIPPED"
+    assert _hc44("PR-17 second read at 80 entries clears above -0.15")["PR-17"]["read_avg"] == -0.149
+    b = _hc44("PR-18 second read at 60 at -0.15, the 61st entry left out")["PR-18"]
+    assert (b["verdict"], b["read_n"], b["read_avg"]) == ("TRIPPED", 60, -0.15)
+    assert _hc44("PR-18 waits at 29 weekly reclaims, however bad")["PR-18"]["verdict"] == "NOT DUE"
+    c = _hc44("PR-19 pools the two break setups: 15 entries trip at -0.30")["PR-19"]
+    assert (c["verdict"], c["read_n"], c["read_avg"]) == ("TRIPPED", 15, -0.3)
+    assert _hc44("PR-19 before its deadline 12 break entries are not a read")["PR-19"]["verdict"] == "NOT DUE"
+    late = _hc44("PR-19 past its deadline reads the 12 entries taken by 31 Mar, later ones left out")["PR-19"]
+    assert (late["verdict"], late["read_n"], late["entries"]) == ("TRIPPED", 12, 18)
+    assert _hc44("PR-19 past its deadline waits for an entry short of its horizon")["PR-19"]["verdict"] == "NOT DUE"
+    none = _hc44("PR-19 past its deadline with 9 entries cannot be read live")["PR-19"]
+    assert (none["verdict"], none["by_deadline"], none["reason"]) == (
+        "NO READ", 9, "cannot be read live, decide from the replay")
+    d = _hc44("PR-20 trips on the gap alone: ASX above -0.30R and 0.30R behind NASDAQ of the same weeks")["PR-20"]
+    assert (d["verdict"], d["read_avg"], d["versus_avg"]) == ("TRIPPED", -0.1, 0.2)
+    near = _hc44("PR-20 a gap of 0.299R does not trip, and with no second read it clears")["PR-20"]
+    assert (near["verdict"], near["versus_avg"]) == ("CLEAR", 0.199)
+    other = _hc44("PR-20 NASDAQ entries of another week are not its opponent")["PR-20"]
+    assert (other["verdict"], other["versus_avg"]) == ("CLEAR", -0.4)
+    assert _hc44("PR-20 waits for a NASDAQ entry of the same week taken after the last ASX one")["PR-20"][
+        "verdict"] == "NOT DUE"
+    go = {n: _hc44(n)["PR-21"] for n in (
+        "PR-21 passes at 150 entries over 22 entry weeks",
+        "PR-21 waits for the 20th entry week past 150 entries",
+        "PR-21 reads the first entries that span 20 weeks, not the first 150",
+        "PR-21 a positive average inside 2.5 entry-week errors holds for 300",
+        "PR-21 not passed at 300 entries", "PR-21 the final read at 300 can pass",
+        "PR-21 a market with 40 entries under -0.10R stops a pass",
+        "PR-21 a market with 39 entries under -0.10R does not",
+        "PR-21 300 entries inside 20 weeks is one read, not passed")}
+    assert [v["verdict"] for v in go.values()] == [
+        "PASS", "NOT DUE", "PASS", "HOLD", "NOT PASSED", "PASS", "HOLD", "PASS", "NOT PASSED"]
+    assert go["PR-21 reads the first entries that span 20 weeks, not the first 150"]["read_n"] == 172
+    hold = go["PR-21 a positive average inside 2.5 entry-week errors holds for 300"]
+    assert hold["read_avg"] > 0 > hold["lower"], "the case must be a positive average the errors take under zero"
+    assert go["PR-21 a market with 40 entries under -0.10R stops a pass"]["under"] == ["asx"]
+    assert all(e["verdict"] == "NOT DUE" and e.get("entries", 0) == 0
+               for k, e in _hc44("an hc4-3 entry never enters an hc4-4 line").items()
+               if k in ("PR-17", "PR-18", "PR-19", "PR-20", "PR-21"))

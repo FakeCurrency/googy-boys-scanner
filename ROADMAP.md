@@ -95,7 +95,8 @@ the edge is real (w3-1 ended a KILL; hc4-1 tripped PR-0).
   red-run emails and run-page annotations.
 - **The decision pack** (`docs/DECISIONS_2026-10-14.md`): hc4-2's frozen
   register (PR-9..PR-16) decides what changes at cycle hc4-3; the hc4-3
-  candidates wait for the owner's call at that boundary.
+  candidates wait for the owner's call at that boundary. hc4-4's five lines
+  (PR-17..PR-21, the GO line among them) were frozen on 24 Dec 2026.
 - **yfinance 1.4.1 → 1.7.0** (#84) and **widening Ignition NASDAQ past Global
   Select** are open owner decisions.
 - (Orphaned, safe to delete: the old Discord alert webhook secret,

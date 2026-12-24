@@ -32,6 +32,10 @@ each written before the data it judges): PR-1 carries its replay-veto read
 n; and hc4-2's live lines are read by ENTRY COHORT (`"read": "entry"`): the
 cycle's first n entries, each at its time-stop horizon, instead of the first
 n closes (in close order the quick losers land first).
+hc4-4's five lines (PR-17..PR-21) were FROZEN on 2026-12-24 (his number 18):
+drafted for hc4-3 and moved to hc4-4, which they read by entry cohort. PR-19
+has a deadline and is the one line that asks the date (utc_today, or the
+`today` handed to evaluate / main); PR-21 is the GO line (evaluate_go).
 
 OPEN ROWS AND THE TIME STOP (NEXT100 #4). An open row is valued at what it
 has booked (`realized_r`: a runner's TP legs, less the entry cost) PLUS its
@@ -278,6 +282,40 @@ PREREG = (
      "action": "propose a day-14 cut for the next cycle (exit a pre-TP1 trade whose "
                "best R by day 14 is under +0.5R), if it beats the rules by >= "
                "+0.05R/trade in ASX and NASDAQ separately"},
+    # -- hc4-4, FROZEN 2026-12-24 (owner approved his number 18: the five
+    # lines drafted on 22 Dec for hc4-3, "with the tighter go line"; moved to
+    # hc4-4 because hc4-3 ended on his order before it had entries to read).
+    # Every line reads hc4-4 ENTRIES at their day-29 horizon, as PR-9 does,
+    # and carries "se": "week": the error printed beside it is the one taken
+    # from entry weeks (aer.clustered_se). New shapes, each read by the code
+    # below and by journal.js:
+    #   cohort "cells:a|b"   -- two setups pooled (PR-19)
+    #   "deadline" + "deadline_min_n" (PR-19) -- the first read is min_n
+    #       entries, or the entries dated up to the deadline when that comes
+    #       sooner; under deadline_min_n of them by then is NO READ ("cannot
+    #       be read live, decide from the replay")
+    #   no "line" + "pair": "week" (PR-20) -- trips on the gap alone, against
+    #       the versus entries of the cohort's own ISO entry weeks
+    #   kind "go" (PR-21) -- the GO line: evaluate_go
+    {"id": "PR-17", "item": "hc4-4", "cycle": "hc4-4", "kind": "live", "read": "entry", "se": "week",
+     "cohort": "all", "min_n": 40, "line": -0.25,
+     "then": {"min_n": 80, "line": -0.15},
+     "action": "owner review of the whole rule set before any further change"},
+    {"id": "PR-18", "item": "hc4-4", "cycle": "hc4-4", "kind": "live", "read": "entry", "se": "week",
+     "cohort": "cell:1W reclaim", "min_n": 30, "line": -0.30,
+     "then": {"min_n": 60, "line": -0.15},
+     "action": "drop 1W reclaim from the entry cells for new entries"},
+    {"id": "PR-19", "item": "hc4-4", "cycle": "hc4-4", "kind": "live", "read": "entry", "se": "week",
+     "cohort": "cells:1W break|1D break", "min_n": 15, "line": -0.30,
+     "deadline": "2027-03-31", "deadline_min_n": 10,
+     "action": "drop 1W break and 1D break from the entry cells for new entries"},
+    {"id": "PR-20", "item": "hc4-4", "cycle": "hc4-4", "kind": "live", "read": "entry", "se": "week",
+     "cohort": "market:asx", "versus": "market:nasdaq", "pair": "week", "gap": 0.30, "min_n": 15,
+     "action": "stop NEW ASX entries; open ASX positions run to their exits"},
+    {"id": "PR-21", "item": "hc4-4", "cycle": "hc4-4", "kind": "go", "read": "entry", "se": "week",
+     "cohort": "all", "min_n": 150, "min_weeks": 20, "se_mult": 2.5,
+     "market_min_n": 40, "market_floor": -0.10, "max_n": 300,
+     "action": "not passed by 300 entries: the rule set is replaced, not tuned"},
 )
 
 # What came of the checkpoints decided off the book: a log, not the register.
@@ -399,6 +437,9 @@ def select(rows, spec):
     kind, _, val = spec.partition(":")
     if kind == "cell":
         return [r for r in rows if cell(r) == val]
+    if kind == "cells":                      # several setups pooled: "cells:1W break|1D break"
+        vals = val.split("|")
+        return [r for r in rows if cell(r) in vals]
     if kind == "market":
         return [r for r in rows if r.get("market") == val]
     if kind == "grade":
@@ -518,6 +559,11 @@ def _entry_cohort(pr, entries, n):
     cohort = select(entries, pr["cohort"])[:n]
     if len(cohort) < n or not pr.get("versus"):
         return cohort, []
+    if pr.get("pair") == "week":
+        # paired by entry week (PR-20): the versus entries of the ISO weeks the
+        # cohort's own entries were taken in, so both sides saw the same market
+        weeks = {iso_week(_entry_day(r)) for r in cohort}
+        return cohort, [r for r in select(entries, pr["versus"]) if iso_week(_entry_day(r)) in weeks]
     last = _entry_day(cohort[-1])
     return cohort, [r for r in select(entries, pr["versus"]) if _entry_day(r) <= last]
 
@@ -542,7 +588,8 @@ def _entry_reader(pr, closed, opn):
         day = max(val[id(r)][1] for r in cohort + vs_rows)
         s = stats(cohort, value)
         tripped, vs = False, None
-        if s["avg"] is not None and s["avg"] <= line:
+        # no line (PR-20): the gap to the versus cohort alone decides
+        if s["avg"] is not None and (line is None or s["avg"] <= line):
             if not pr.get("versus"):
                 tripped = True
             else:
@@ -551,7 +598,8 @@ def _entry_reader(pr, closed, opn):
         return {"tripped": tripped, "s": s, "vs": vs, "day": day,
                 "rows": cohort, "value": value, "at": n, "line": line}
     valued = [r for r in rows if id(r) in val]
-    return {"n": len(valued), "avg": stats(valued, value)["avg"], "entries": len(rows)}, read
+    return {"n": len(valued), "avg": stats(valued, value)["avg"], "entries": len(rows),
+            "rows": rows}, read
 
 
 def vetoes(pr):
@@ -573,7 +621,29 @@ def veto_reason(pr, unit, final):
             f"{then['min_n']} {unit} with the line at {then['line']:+.2f}R")
 
 
-def _evaluate(pr, closed, opn=()):
+def utc_today():
+    """The UTC date, ISO. Read ONLY by a line with a `deadline` (PR-19), and
+    only to ask whether that day has passed; every test injects its own."""
+    return dt.datetime.now(dt.timezone.utc).date().isoformat()
+
+
+NO_READ_REASON = "cannot be read live, decide from the replay"
+
+
+def deadline_n(pr, rows, today):
+    """How many entries a `deadline` line's first read takes (PR-19: "15
+    entries, or 31 Mar 2027 if sooner"): min_n when that many of the line's
+    entries are dated on or before the deadline (or while the deadline has not
+    passed: the read then simply waits for them); otherwise, once `today` is
+    past the deadline, the entries dated up to it -- or None when they are
+    under deadline_min_n, which is NO READ."""
+    by = sum(1 for r in rows if _entry_day(r) <= pr["deadline"])
+    if by >= pr["min_n"] or today <= pr["deadline"]:
+        return pr["min_n"], by
+    return (by if by >= pr["deadline_min_n"] else None), by
+
+
+def _evaluate(pr, closed, opn=(), today=None):
     """evaluate() plus the reads behind its verdict, in order (the first,
     then the second or the veto's re-read once it has landed)."""
     entry = read_mode(pr) == "entry"
@@ -581,7 +651,13 @@ def _evaluate(pr, closed, opn=()):
     out = {"id": pr["id"], "n": now["n"], "avg": now["avg"], "min_n": pr["min_n"]}
     if entry:
         out["entries"] = now["entries"]
-    first = read(pr["min_n"], pr["line"])
+    n1 = pr["min_n"]
+    if "deadline" in pr:
+        n1, by = deadline_n(pr, now["rows"], today or utc_today())
+        if n1 is None:
+            out.update(verdict="NO READ", by_deadline=by, reason=NO_READ_REASON)
+            return out, []
+    first = read(n1, pr.get("line"))
     if first is None:
         out["verdict"] = "NOT DUE"
         return out, []
@@ -620,12 +696,120 @@ def _evaluate(pr, closed, opn=()):
     return out, [first]
 
 
-def evaluate(pr, closed, opn=()):
+def evaluate(pr, closed, opn=(), today=None):
     """Verdict for one live PREREG entry: NOT DUE, TRIPPED, CLEAR or HOLD
     (between the lines at the first read waiting for the second, or a trip
-    held by the replay veto for its re-read). Close-order lines read only
-    the rules closes in `closed`; entry-cohort lines also read `opn`."""
-    return _evaluate(pr, closed, opn)[0]
+    held by the replay veto for its re-read); a `deadline` line can also read
+    NO READ. Close-order lines read only the rules closes in `closed`;
+    entry-cohort lines also read `opn`. `today` (ISO) is read only by a
+    `deadline` line; None = the UTC date."""
+    return _evaluate(pr, closed, opn, today)[0]
+
+
+# -- the GO line (PR-21, frozen 24 Dec 2026) ---------------------------------
+
+def week_groups(rows, value):
+    """value(row) of every row, one list per ISO entry week, in the rows' own
+    order: the clusters aer.clustered_se takes."""
+    by = {}
+    for r in rows:
+        by.setdefault(iso_week(_entry_day(r)), []).append(float(value(r)))   # floats: sum() compensates
+    return list(by.values())
+
+
+def week_se(rows, value):
+    """The week-clustered SE of the rows' mean (aer.clustered_se, its one
+    home), or None when it has none (under two entry weeks)."""
+    se = aer.clustered_se(week_groups(rows, value))
+    return se if math.isfinite(se) else None
+
+
+def _evaluate_go(pr, closed, opn=(), today=None):
+    """(verdict, the reads behind it) for the GO line (kind "go"): NOT DUE, PASS, HOLD or NOT PASSED.
+
+    Read at most twice, never rolling. The FIRST read is the cycle's first n
+    entries at their horizon, n the smallest count from min_n up to max_n at
+    which those entries span min_weeks ISO entry weeks (max_n itself when they
+    never do). It PASSES when the average R at the book's own fills, less
+    se_mult week-clustered standard errors, is above 0 (both rounded to three
+    places together), the entries span min_weeks weeks, and no market with
+    market_min_n or more of them averages under market_floor. Not passed, it
+    HOLDs for ONE final read at max_n entries: PASS, or NOT PASSED -- "the
+    rule set is replaced, not tuned". `today` is accepted for evaluate()'s
+    signature and not read."""
+    ents = horizon_entries(cycle_of(pr), closed, opn)
+    val = {id(r): v for r, v in ents if v is not None}
+    rows = select([r for r, _ in ents], pr["cohort"])
+
+    def value(r):
+        return val[id(r)][0]
+
+    def weeks_of(rs):
+        return len({iso_week(_entry_day(r)) for r in rs})
+    out = {"id": pr["id"], "n": sum(1 for r in rows if id(r) in val), "entries": len(rows),
+           "weeks": weeks_of(rows), "min_n": pr["min_n"]}
+
+    def read(n):
+        cohort = rows[:n]
+        if len(cohort) < n or any(id(r) not in val for r in cohort):
+            return None
+        s, se = stats(cohort, value), week_se(cohort, value)
+        tot = 0.0
+        for r in cohort:              # left to right, as stats() adds
+            tot += value(r)
+        lower = round(tot / n - pr["se_mult"] * se, 3) if se is not None else None
+        by = {}
+        for m in MARKETS:
+            ms = stats([r for r in cohort if r.get("market") == m], value)
+            by[m] = {"n": ms["n"], "avg": ms["avg"]}
+        under = [m for m in MARKETS
+                 if by[m]["n"] >= pr["market_min_n"] and by[m]["avg"] < pr["market_floor"]]
+        weeks = weeks_of(cohort)
+        return {"passed": weeks >= pr["min_weeks"] and lower is not None and lower > 0 and not under,
+                "day": max(val[id(r)][1] for r in cohort), "s": s, "rows": cohort, "value": value,
+                "se": round(se, 3) if se is not None else None, "lower": lower, "weeks": weeks,
+                "by_market": by, "under": under, "at": n}
+
+    def put(rd):
+        out.update(read_on=rd["day"], read_n=rd["s"]["n"], read_avg=rd["s"]["avg"], read_se=rd["se"],
+                   read_weeks=rd["weeks"], lower=rd["lower"], by_market=rd["by_market"],
+                   under=rd["under"])
+    n1 = next((n for n in range(pr["min_n"], min(len(rows), pr["max_n"]) + 1)
+               if weeks_of(rows[:n]) >= pr["min_weeks"]), None)
+    if n1 is None and len(rows) >= pr["max_n"]:
+        n1 = pr["max_n"]
+    first = read(n1) if n1 is not None else None
+    if first is None:
+        out["verdict"] = "NOT DUE"
+        return out, []
+    put(first)
+    if first["passed"]:
+        out["verdict"] = "PASS"
+        return out, [first]
+    if n1 == pr["max_n"]:
+        out["verdict"] = "NOT PASSED"
+        return out, [first]
+    final = read(pr["max_n"])
+    if final is None:
+        out["verdict"] = "HOLD"
+        return out, [first]
+    put(final)
+    out["verdict"] = "PASS" if final["passed"] else "NOT PASSED"
+    return out, [first, final]
+
+
+def evaluate_go(pr, closed, opn=(), today=None):
+    """The GO line's verdict (see _evaluate_go)."""
+    return _evaluate_go(pr, closed, opn, today)[0]
+
+
+def judge(pr, closed, opn=(), today=None):
+    """The verdict of any book-judged entry (live, go or shadow)."""
+    if pr["kind"] == "go":
+        return evaluate_go(pr, closed, opn, today)
+    if pr["kind"] == "shadow":
+        return evaluate_shadow(pr, closed, opn)
+    return evaluate(pr, closed, opn, today)
 
 
 # what a line still waits for: words only, the verdict stays evaluate()'s
@@ -651,7 +835,8 @@ def entry_wait(pr, closed, opn, n):
     text = (f"{len(cohort)} of the first {n} entries in, {there(cohort)} at their "
             f"day-{_hold_days({'cycle': cycle_of(pr)}) + 1} horizon")
     if vs_rows:
-        text += f" (and {there(vs_rows)} of the {len(vs_rows)} {versus_name(pr)} entries over the same days)"
+        text += (f" (and {there(vs_rows)} of the {len(vs_rows)} {versus_name(pr)} entries over the same "
+                 f"{'weeks' if pr.get('pair') == 'week' else 'days'})")
     if len(cohort) == n:
         # a runner is read on the day its time stop would have fallen due
         text += ", the last due " + max(due_day(dict(r, tp1_hit=None)) or ""
@@ -765,6 +950,9 @@ def replay_cohort(trades, spec):
     if spec == "all":
         return [t for t in trades if isinstance(t, dict)]
     kind, _, val = spec.partition(":")
+    if kind == "cells":
+        vals = val.split("|")
+        return [t for t in trades if isinstance(t, dict) and t.get("cell") in vals]
     key = {"cell": "cell", "market": "m", "grade": "grade"}.get(kind)
     if key is None:
         raise ValueError(f"unknown cohort {spec!r}")
@@ -788,13 +976,16 @@ def replay_same_weeks(summary, spec, weeks):
             "open": len(rows) - len(done)}
 
 
-def spread_text(rd, spec, replay):
+def spread_text(rd, spec, replay, by_week=False):
     """One line of #6 beside a read: its SE, its ISO entry weeks, and the
     replay's same-cohort, same-weeks figure (or why there is none)."""
     sp = read_spread(rd["rows"], rd["value"])
     wk = sp["weeks"]
     span = ", ".join(wk) if len(wk) <= 4 else f"{wk[0]} .. {wk[-1]}"
     se = "-" if sp["se"] is None else f"{sp['se']:.3f}R"
+    if by_week:      # hc4-4's lines: the error taken from entry weeks, beside the row one
+        wse = week_se(rd["rows"], rd["value"])
+        se += f", by entry week {'-' if wse is None else f'{wse:.3f}R'}"
     text = f"se {se}, {len(wk)} ISO entry week{'' if len(wk) == 1 else 's'} ({span or '-'})"
     if isinstance(replay, str):
         return f"{text}; replay same weeks: {replay}"
@@ -1979,7 +2170,12 @@ def tick_words(market):
 
 # -- printing --------------------------------------------------------------
 
-def main(argv=None, root=ROOT, out=sys.stdout):
+def line_text(line):
+    """'line -0.25R', or the words for a line that trips on the gap alone."""
+    return "gap only, no line" if line is None else f"line {line:+.2f}R"
+
+
+def main(argv=None, root=ROOT, out=sys.stdout, today=None):
     closed, opn = load_book(root)
     w = lambda s="": out.write(s + "\n")  # noqa: E731
 
@@ -2099,8 +2295,9 @@ def main(argv=None, root=ROOT, out=sys.stdout):
             if rd["vs"] and rd["vs"]["avg"] is not None:
                 vs = (f" vs {versus_name(pr)} {rd['vs']['avg']:+.3f}R over {rd['vs']['n']} (gap "
                       f"{rd['vs']['avg'] - rd['s']['avg']:.3f}R, a trip needs {pr['gap']:.2f}R)")
-            w(f"{indent}{label} {rd['day']} at {rd['at']} {word} (line {rd['line']:+.2f}R): "
-              f"n={rd['s']['n']} avg {rd['s']['avg']:+.3f}R{vs} | {spread_text(rd, pr['cohort'], replay)}")
+            w(f"{indent}{label} {rd['day']} at {rd['at']} {word} ({line_text(rd['line'])}): "
+              f"n={rd['s']['n']} avg {rd['s']['avg']:+.3f}R{vs} | "
+              f"{spread_text(rd, pr['cohort'], replay, pr.get('se') == 'week')}")
 
     def remarks(pr, v):
         note = out_of_reach(pr, v["verdict"], closed, opn)
@@ -2111,27 +2308,55 @@ def main(argv=None, root=ROOT, out=sys.stdout):
 
     w("")
     w("## Pre-registered checkpoints (hc4-1 frozen 2026-10-14, hc4-2 frozen 2026-11-02; "
-      "PR-1's veto and hc4-2's entry-cohort reads set 2026-11-03)")
+      "PR-1's veto and hc4-2's entry-cohort reads set 2026-11-03; hc4-4 frozen 2026-12-24)")
     if isinstance(replay, dict):
         w(f"  {replay_cycle_note(replay)[1]}")
     for pr in PREREG:
         tag = cycle_of(pr)
         if pr["kind"] == "live":
-            v, reads = _evaluate(pr, closed, opn)
+            v, reads = _evaluate(pr, closed, opn, today)
             due = next_read(pr, v["verdict"])
-            if read_mode(pr) == "entry" and due:
-                state = (f"{entry_wait(pr, closed, opn, due['min_n'])}; line {due['line']:+.2f}R, "
+            if v["verdict"] == "NO READ":
+                state = (f"{v['by_deadline']} entries by {pr['deadline']}, under the "
+                         f"{pr['deadline_min_n']} a read needs")
+            elif read_mode(pr) == "entry" and due:
+                n_due = due["min_n"]
+                if "deadline" in pr and due is pr:
+                    n_due = deadline_n(pr, select([r for r, _ in horizon_entries(tag, closed, opn)],
+                                                  pr["cohort"]), today or utc_today())[0]
+                state = (f"{entry_wait(pr, closed, opn, n_due)}; {line_text(due.get('line'))}, "
                          f"read once all are")
+                if "deadline" in pr:
+                    state += (f" (or the entries by {pr['deadline']} if that comes sooner; under "
+                              f"{pr['deadline_min_n']} by then: {NO_READ_REASON})")
             else:
                 avg = f"{v['avg']:+.3f}R" if v["avg"] is not None else "-"
                 state = (f"entries {v['entries']}/{v['min_n']}" if read_mode(pr) == "entry"
-                         else f"n={v['n']}/{v['min_n']} avg {avg}") + f"  line {pr['line']:+.2f}R"
+                         else f"n={v['n']}/{v['min_n']} avg {avg}") + f"  {line_text(pr.get('line'))}"
                 if v.get("read_on"):
                     vs = f" vs {v['versus_avg']:+.3f}R" if v.get("versus_avg") is not None else ""
                     state += f"  read {v['read_on']}: n={v['read_n']} avg {v['read_avg']:+.3f}R{vs}"
             w(f"  {pr['id']:5} {tag} {pr['item']:5} {pr['cohort']:16} {state}  -> {v['verdict']}")
             remarks(pr, v)
             reads_text(pr, reads, "        ")
+        elif pr["kind"] == "go":
+            v, reads = _evaluate_go(pr, closed, opn, today)
+            bar = (f"PASS needs avg R less {pr['se_mult']:g} entry-week SE above 0 and no market with "
+                   f"{pr['market_min_n']}+ entries under {pr['market_floor']:+.2f}R")
+            w(f"  {pr['id']:5} {tag} {pr['item']:5} GO line          entries {v['entries']}/{pr['min_n']} "
+              f"({v['n']} at their horizon) over {v['weeks']}/{pr['min_weeks']} entry weeks; {bar}; "
+              f"final read at {pr['max_n']}  -> {v['verdict']}")
+            if v["verdict"] == "NOT PASSED":
+                w(f"        the response written down: {pr['action']}")
+            for i, rd in enumerate(reads):
+                low = "-" if rd["lower"] is None else f"{rd['lower']:+.3f}R"
+                se = "-" if rd["se"] is None else f"{rd['se']:.3f}R"
+                mk = ", ".join(f"{m} {b['avg']:+.3f}R over {b['n']}" for m, b in rd["by_market"].items()
+                               if b["n"])
+                w(f"        {'first read' if i == 0 else 'final read'} {rd['day']} at {rd['at']} entries: "
+                  f"avg {rd['s']['avg']:+.3f}R, entry-week se {se}, {rd['weeks']} entry weeks, avg less "
+                  f"{pr['se_mult']:g} se {low} | {mk}"
+                  + (f" | under the market floor: {', '.join(rd['under'])}" if rd["under"] else ""))
         elif pr["kind"] == "shadow":
             v = evaluate_shadow(pr, closed)
             read = ""

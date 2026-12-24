@@ -374,8 +374,10 @@ every word comes from config or the script.
   row is UNPRICED that run (`[bad_price]`). `tests/test_no_bar_hardening.py`,
   `tests/test_no_bar_alarm.py`. A 7-day wait
   after a time stop was replayed the same day (V12) and did nothing: NOT
-  adopted. hc4-3 has no pre-registered checkpoint lines yet (draft lines and a
-  draft go-live bar wait for his ruling in the decision doc).
+  adopted. hc4-3 has no checkpoint lines of its own: the five drafted for it
+  were frozen on 24 Dec for hc4-4 (PR-17..PR-21, below), because hc4-3 ends
+  before it has entries to read. The draft go-live bar still waits for his
+  ruling in the decision doc.
 - **hc4-2 added** (owner-approved 2 Nov; `tests/test_hc42_rules.py`): the row
   is GRADED on the plan the bot walks to (`vivek.first_cell_tf`, used by
   scan.py and the backtest; no cell plan = the first armed plan, as before,
@@ -598,14 +600,26 @@ read; PR-16 stands at 29 of 40. Never pooled with hc4-3's.
 **hc4-3** (`VIVEK_BOT_CYCLE_TAG`) is live from 22 Dec; the journal's per-cell
 board reads `cycle_tag` + `entry_cells` from `bot_rules.json`.
 `docs/DECISIONS_2026-10-14.md` holds the OWNER items and a frozen register
-PR-0..PR-16, pinned to `PREREG` in `scripts/decision_pack.py`
+PR-0..PR-21, pinned to `PREREG` in `scripts/decision_pack.py`
 (`tests/test_decision_pack.py`; moving a line means editing both). Every line
 carries its `cycle`: PR-0..PR-3 read hc4-1's rules closes (PR-0 and PR-1
 TRIPPED; PR-2 CLEAR on its 20 Nov second read, −0.235R over 31 ASX closes; PR-3
 on HOLD for good, −0.115R over 15 on 16 Nov and at most 27 of the 30 closes its
 second read needs), PR-4..PR-8 are decided off the book (`OFF_BOOK_READS` in
 the pack logs what came of each; a new read edits that log), PR-9..PR-16 read
-hc4-2's rows. PR-16 is a SHADOW line (`kind: "shadow"`): the day-14 what-if
+hc4-2's rows, PR-17..PR-21 read hc4-4's entries (frozen 24 Dec 2026, his
+number 18; "not started" until a row carries the hc4-4 tag): PR-17 the cycle
+(40 entries at −0.25R, then 80 at −0.15R), PR-18 the weekly reclaim (30 at
+−0.30R, then 60 at −0.15R), PR-19 the two break setups pooled (15 entries, or
+those taken by 31 Mar 2027 if sooner; under 10 by then is NO READ, "cannot be
+read live, decide from the replay"; the only line that asks the date, which
+every test hands it), PR-20 ASX against the NASDAQ entries of the same entry
+weeks (15 ASX entries; trips on a 0.30R gap alone) and PR-21 the GO line
+(`kind: "go"`, `evaluate_go` / journal.js `prEvaluateGo`: PASS when the average
+R less 2.5 week-clustered standard errors is above 0 and no market with 40 or
+more entries is under −0.10R; first read at 150 entries over 20 entry weeks,
+one final read at 300, then NOT PASSED: the rule set is replaced, not tuned).
+Never pooled with another cycle's. PR-16 is a SHADOW line (`kind: "shadow"`): the day-14 what-if
 against the rules' own result, per market — it reads the `d14` stamp and never
 closes anything. Each hc4-1 checkpoint is read ONCE on the day its n-th rules
 close lands (+ one second read), never rolling. **Set 3 Nov 2026 (NEXT100 #5,
