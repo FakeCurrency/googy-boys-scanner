@@ -900,7 +900,7 @@ def test_the_report_reads_top_to_bottom_and_every_table_says_how_to_read_it(worl
             for block in part.split("\n\n| ")[:-1]:
                 assert "How to read it: " in block, part.splitlines()[0]
     for want in ("- ASX: prices for 8 of 9 names, bars from 2018-07-", "index fund STW.AX", "- commit abc1234, settings",
-                 f"settings {rep['run']['settings']['digest']}", "PhaseMap 1.4.0, Momentum 1.0.0, Ignition 1.0.0",
+                 f"settings {rep['run']['settings']['digest']}", "PhaseMap 1.4.1, Momentum 1.0.0, Ignition 1.0.0",
                  "| ASX | A0000.AX | ZeroDivisionError: a bar / nobody expected ? |",
                  "| ASX | A0001.AX | 2021-03-04 | x20.00 | Momentum (1); Momentum, rule B (2) |",
                  "| 2021-03-05 | x0.0500 |",

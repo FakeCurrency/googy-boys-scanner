@@ -1,0 +1,16 @@
+{
+  "note": "How a PhaseMap band is printed (ruleset 1.4.1). One table, two printers: phasemap/narrate/renderer.py fmt_band (the card sentences) and PM.fmtBand in public/js/phasemap-shared.js (the ladder and the chart's zone tip). 'py' and 'js' differ only where the two price formatters already differ under a cent. Run by phasemap/tests/test_units.py and test/phasemap_page.test.js.",
+  "cases": [
+    {"what": "an ordinary band is two prices", "low": 0.945, "high": 0.96, "py": "0.945–0.960", "js": "0.945–0.960"},
+    {"what": "an ordinary band over a dollar", "low": 272.33, "high": 304.26, "py": "272.33–304.26", "js": "272.33–304.26"},
+    {"what": "a band one published price wide is that price", "low": 0.11, "high": 0.110001, "py": "0.110", "js": "0.110"},
+    {"what": "two equal lows are one price", "low": 0.11, "high": 0.11, "py": "0.110", "js": "0.110"},
+    {"what": "one published price wide, over a dollar", "low": 21.5, "high": 21.5001, "py": "21.50", "js": "21.50"},
+    {"what": "a real band the short print would hide gets more decimals", "low": 0.1101, "high": 0.1104, "py": "0.1101–0.1104", "js": "0.1101–0.1104"},
+    {"what": "more decimals over a dollar", "low": 21.501, "high": 21.504, "py": "21.501–21.504", "js": "21.501–21.504"},
+    {"what": "a floored edge is the floor price, no trailing zeros", "low": 1e-08, "high": 0.0015, "py": "0.00000001–0.00150", "js": "0.00000001–0.0015"},
+    {"what": "a floored edge under a dollar band", "low": 1e-06, "high": 0.12, "py": "0.000001–0.120", "js": "0.000001–0.120"},
+    {"what": "a small edge that is not the floor keeps its digits", "low": 0.0001, "high": 0.5, "py": "0.000100–0.500", "js": "0.0001000–0.500"},
+    {"what": "a sub-cent band is two prices", "low": 0.00158, "high": 0.00162, "py": "0.00158–0.00162", "js": "0.00158–0.00162"}
+  ]
+}

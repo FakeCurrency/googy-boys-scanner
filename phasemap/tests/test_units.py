@@ -123,3 +123,135 @@ def test_the_range_ends_with_the_setup():
     reset = reset[:reset.index("\n    def ", 10)]
     assert "self.box_low = math.nan" in reset and "self.box_high = math.nan" in reset
     assert math.isnan(setup_engine.SetupEngine.__dataclass_fields__["box_low"].default)
+
+
+# ── ruleset 1.4.1 (owner, 2026-12-24) ────────────────────────────────────────
+
+def _quiet_then_wild(ending):
+    """200 trend bars, a 60-bar quiet range nothing sweeps, then 50 wide bars
+    well above it (the quiet range ends on bar 265 with no setup)."""
+    from phasemap.tests import synth
+    vol = synth.VOL
+    return synth.bars_df(synth.trend(200, 0.70, 0.0015, 0.020, vol)
+                         + synth.trend(60, 1.00, 0.0002, 0.004, vol)
+                         + synth.trend(50, 1.10, 0.012, 0.050, vol) + ending)
+
+
+def _bull_engine(df):
+    from phasemap.engine.indicators import compute_indicators
+    from phasemap.engine.setup_engine import SetupEngine
+    ind = compute_indicators(df)
+    eng = SetupEngine(ind=ind, bull=True)
+    eng.process()
+    return eng, ind
+
+
+def test_a_quiet_range_that_ends_without_a_setup_is_dropped():
+    import math
+    from phasemap.tests import synth
+    # no sweep after the range: nothing of it is left
+    eng, ind = _bull_engine(_quiet_then_wild([]))
+    assert [s for _, s in eng.state_log] == ["TRAP_SET", "NEUTRAL"]
+    assert math.isnan(eng.box_low) and math.isnan(eng.box_high)
+    # a sweep 45 bars later takes the 40 bars before it, not the range that
+    # ended (1.0008 to 1.198 before 1.4.1)
+    key = 1.10 + 0.012 * 10 - 0.050            # the 40-bar low at the sweep bar
+    last = 1.10 + 0.012 * 50
+    sweep = (last, last + 0.005, key - 0.03, last - 0.02, synth.VOL)
+    eng, ind = _bull_engine(_quiet_then_wild([sweep]))
+    assert eng.state_log[-2:] == [(265, "NEUTRAL"), (310, "SWEPT")]
+    assert (eng.box_low, eng.box_high) == (float(ind.box_low[310]), float(ind.box_high[310]))
+    assert eng.box_low > 1.15
+
+
+def test_a_quiet_range_that_ends_on_its_sweep_bar_is_kept():
+    from phasemap.tests import synth
+    vol = synth.VOL
+    up = synth.trend(60, 0.98, 0.004, 0.020, vol)
+    key = 0.98 + 0.004 * 20 - 0.020
+    sweep = (1.20, 1.205, key - 0.03, 1.19, vol)
+    eng, ind = _bull_engine(synth.bars_df(synth.base_to_box() + up + [sweep]))
+    assert eng.state_log[-3:] == [(276, "TRAP_SET"), (320, "NEUTRAL"), (320, "SWEPT")]
+    # the range as it stood on its last quiet bar, as before 1.4.1
+    assert (eng.box_low, eng.box_high) == (float(ind.box_low[319]), float(ind.box_high[319]))
+
+
+def test_no_halt_tag_on_a_name_the_feed_has_no_volume_for():
+    import datetime as dt
+    from types import SimpleNamespace
+    from phasemap.config import CONFIG
+    from phasemap.engine.scanner import module0_tags
+    n = CONFIG.halt_gap_days + 1
+    days = [dt.date(2026, 6, 1) + dt.timedelta(days=i) for i in range(300)]
+    def tags(vol, dates=days):
+        return module0_tags(SimpleNamespace(turnover20=[1e12], dates=dates, volume=vol))
+    assert "HALT_RISK" not in tags([0.0] * 300)                 # no volume on any bar
+    assert "HALT_RISK" not in tags([float("nan")] * 300)
+    assert "HALT_RISK" in tags([1000.0] + [0.0] * 299)          # it traded once, then stopped
+    assert "HALT_RISK" in tags([1000.0] * (300 - n) + [0.0] * n)
+    # a gap in the dates is still a halt, volume or none
+    gapped = days[:-1] + [days[-1] + dt.timedelta(days=CONFIG.halt_gap_days + 1)]
+    assert "HALT_RISK" in tags([0.0] * 300, gapped)
+
+
+def _band_cases():
+    import json
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[2]
+    return json.loads((root / "tests" / "fixtures" / "phasemap_band_cases.json")
+                      .read_text(encoding="utf-8"))["cases"]
+
+
+def test_a_band_prints_one_price_when_it_is_one_price_wide_and_the_floor_plainly():
+    from phasemap.narrate.renderer import fmt_band, fmt_edges
+    for c in _band_cases():
+        assert fmt_band(c["low"], c["high"]) == c["py"], c["what"]
+    assert fmt_edges(1e-08, 0.0015) == ("0.00000001", "0.00150")
+    assert fmt_edges(None, 1.0) == ("?", "1.000")
+
+
+def test_the_page_prints_bands_with_the_engines_two_numbers():
+    import pathlib
+    import re
+    from phasemap.config import CONFIG, PRICE_SIG_FIGS
+    root = pathlib.Path(__file__).resolve().parents[2]
+    js = (root / "public" / "js" / "phasemap-shared.js").read_text(encoding="utf-8")
+    assert int(re.search(r"const PUBLISH_DP = (\d+);", js).group(1)) == CONFIG.price_decimals
+    assert int(re.search(r"const PUBLISH_SIG = (\d+);", js).group(1)) == PRICE_SIG_FIGS
+    # the ladder and the chart's zone tip print through it
+    assert "${fmtBand(z.low, z.high)}" in js
+    chart = (root / "public" / "js" / "chart.js").read_text(encoding="utf-8")
+    assert "${pb(z.low, z.high)}" in chart and "${pf(z.low)}–${pf(z.high)}" not in chart
+
+
+def test_a_card_never_says_a_range_of_two_equal_prices():
+    from phasemap.narrate.renderer import render, render_next
+    from phasemap.narrate.templates import NEXT_EVIDENCE, TEMPLATES
+    # zone bands go through fmt_band. The one pair left is the trap card's
+    # resting orders, which are not a zone and keep their 1.4.0 wording.
+    for tpl in list(TEMPLATES.values()) + list(NEXT_EVIDENCE.values()):
+        rest = tpl.replace("{cluster_low}–{cluster_high}", "")
+        assert "_low}" not in rest and "_high}" not in rest
+    zones = [
+        {"id": "demand", "type": "DEMAND", "low": 0.11, "high": 0.110001, "status": "TESTED"},
+        {"id": "inv_hard", "type": "INVALIDATION_HARD", "low": 1e-06, "high": 0.11,
+         "status": "UNTESTED"},
+        {"id": "inv_soft", "type": "INVALIDATION_MOMENTUM", "low": 0.118, "high": 0.118001,
+         "status": "UNTESTED"},
+        {"id": "t1", "type": "TARGET", "low": 0.14, "high": 0.15, "status": "UNTESTED",
+         "sources": ["prior_high"]},
+    ]
+    rec = {"ticker": "TST", "direction": "bullish", "state": "RUNNING", "zones": zones,
+           "metrics": {"close": 0.125, "sweep_date": "2026-12-01",
+                       "displacement_date": "2026-12-02"}}
+    text = render(rec)
+    assert "pullbacks hold above the 0.118 area" in text
+    assert "daily close below 0.000001." in text
+    assert "0.118–0.118" not in text and "0.00000100" not in text
+    assert render_next(rec).startswith("pullbacks staying above 0.118; next objective the "
+                                       "0.140–0.150 zone (T1)")
+    trap = {"ticker": "TST", "direction": "bullish", "state": "TRAP_SET", "zones": [],
+            "metrics": {"bars_in_box": 12, "box_height_pct": 0.05,
+                        "cluster_low": 0.11, "cluster_high": 0.11}}
+    assert "Equal lows are resting at 0.110–0.110 " in render(trap)      # unchanged
+    assert render_next(trap).startswith("a run of the 0.110–0.110 lows that closes back above")

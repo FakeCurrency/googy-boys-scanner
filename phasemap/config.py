@@ -14,7 +14,17 @@ from dataclasses import dataclass
 
 
 PRODUCT_NAME = "PhaseMap"          # working name — swappable, keep in this one constant
-RULESET_VERSION = "1.4.0"          # 1.4.0 (owner, 2026-12-22, "Do it all"): four rule
+RULESET_VERSION = "1.4.1"          # 1.4.1 (owner, 2026-12-24, his number 11): three
+#                                    small things under one bump. (a) A quiet range
+#                                    that ends with no sweep is dropped, as one is on
+#                                    reset: a later sweep takes the CURRENT 40-bar
+#                                    range. A sweep on the bar the range ends keeps
+#                                    it. (b) Printing only: a band one published
+#                                    price wide is said as that price, a floored edge
+#                                    without trailing zeros (renderer.fmt_band; the
+#                                    data is still a band; trap-card text unchanged). (c) No HALT_RISK from zero volume
+#                                    on a name the feed has no volume for on any bar.
+#                                    1.4.0 (owner, 2026-12-22, "Do it all"): four rule
 #                                    changes under ONE bump. (a) HALT_RISK also tags a
 #                                    name whose newest halt_gap_days + 1 bars all show
 #                                    no volume (Yahoo fills a suspension with flat

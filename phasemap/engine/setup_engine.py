@@ -134,6 +134,13 @@ class SetupEngine:
         if self.state in ("NEUTRAL", "TRAP_SET"):
             self._module1_consolidation(i)
             self._module2_sweep(i, o, h, l, c)
+            if self.state == "NEUTRAL":
+                # 1.4.1: a quiet range that ended with no sweep ends here, as
+                # one does on reset (1.4.0). A later sweep with no fresh quiet
+                # range then takes the CURRENT 40-bar range (_module2). A sweep
+                # on the bar the range ends keeps it: that range has its setup.
+                self.box_low = math.nan
+                self.box_high = math.nan
             self._anchor_caution(i, c)
         elif self.state == "SWEPT":
             # keep the expansion high-water mark honest while awaiting displacement

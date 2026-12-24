@@ -806,5 +806,26 @@ async function deliver(app, market, body) {
     ok(!/BHP/.test(app.els["#pm-list"].innerHTML), "and the old cards are gone");
   }
 
+  // Ruleset 1.4.1: a band one published price wide prints as that price, a
+  // floored edge as 0, and two edges the short print would show alike get more
+  // decimals. One case table with the card sentences' printer
+  // (phasemap/narrate/renderer.py fmt_band, phasemap/tests/test_units.py).
+  {
+    const cases = JSON.parse(fs.readFileSync(
+      path.join(__dirname, "..", "tests", "fixtures", "phasemap_band_cases.json"), "utf8")).cases;
+    ok(cases.length >= 10, "the band case table is there");
+    for (const c of cases) eq(REAL.fmtBand(c.low, c.high), c.js, `fmtBand: ${c.what}`);
+    eq(REAL.fmtBand(null, 1), "—–1.000", "a missing edge is a dash, as before");
+    const rec = { metrics: { close: 0.125 }, zones: [
+      { id: "demand", type: "DEMAND", status: "TESTED", low: 0.11, high: 0.110001 },
+      { id: "inv_hard", type: "INVALIDATION_HARD", status: "UNTESTED", low: 1e-6, high: 0.11 },
+      { id: "t1", type: "TARGET", status: "UNTESTED", low: 0.14, high: 0.15 }] };
+    const html = REAL.ladderHTML(rec);
+    ok(html.includes('<span class="pm-rung-prices">0.110</span>'), "the ladder prints a one-price band once");
+    ok(html.includes('<span class="pm-rung-prices">0.000001–0.110</span>'), "and a floored edge as the floor price");
+    ok(html.includes('<span class="pm-rung-prices">0.140–0.150</span>'), "an ordinary band is unchanged");
+    ok(!html.includes("0.110–0.110"), "never a range of two equal prices");
+  }
+
   console.log(`phasemap_page.test.js: ${checks} checks passed`);
 })().catch((e) => { console.error(e); process.exit(1); });

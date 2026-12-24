@@ -1928,6 +1928,29 @@ three groups.
 Every name in question, with the smallest change for each, is in
 `docs/archive/PRODUCT_RULE_NAMES_2026-12-22.md`.
 
+**24 Dec 2026: PhaseMap 1.4.1 (his number 11, his yes).** The three small
+things above went in under one bump, 1.4.0 to 1.4.1:
+
+- **A quiet range that ends with no sweep is dropped**, as one already was on
+  reset. A later sweep takes the 40 bars before it. A sweep on the very bar
+  the range ends keeps that range. On the 850 stored ASX histories: no sweep
+  and no displacement candle moved; 560 of 7,944 displaced setups got
+  different targets (698 targets), and one history's later states moved with
+  its targets. On the newest bar, 9 of the 850 cards differ, each only in
+  where the range edge sits among its targets.
+- **A band one price wide is printed as that one price**, and an edge floored
+  at the smallest price step as that price with no trailing zeros ("ran the
+  0.0180 lows", "the 0.00000001-0.00150 zone"). Two edges that printed alike
+  while the prices differ get more decimals ("26.237-26.240"). Printing only:
+  the data is still a band. The equal lows or highs quoted on a trap card
+  ("resting at 1.300-1.300") are text about resting orders, not a zone, and
+  stay as 1.4.0 left them.
+- **No HALT RISK from zero volume when the feed has no volume for the name on
+  any bar.** A gap in the dates still tags it.
+
+The hit-rate sentence is silent until the next Sunday replay writes the
+statistics at 1.4.1.
+
 ---
 
 ## 23 Dec 2026: the full replay (every name, ten years)
