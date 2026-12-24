@@ -32,6 +32,16 @@ You said "do both" (23 Dec).
     asked for 3,000. I do not loosen a line after the fact.
   - Expect a no. What is left to earn once such a form is public is probably about 1% or less, and
     the exam would miss most leads under 1% to 2%.
+- **(a) The exam is done (24 Dec): no, but closer than anything else.**
+  - On your NASDAQ list the rule made 1.64% a trade more than similar shares bought the same day,
+    over 716 trades in eight years. That cleared the bar for luck.
+  - It still failed, on one of the six conditions: after fees it was US$400 behind the index fund
+    over 2019 to 2022 (and US$8,200 ahead from 2023). The pass mark asked for both.
+  - Over all US shares it led by 0.52% a trade, which luck gives easily.
+  - Half of the lead came from 5 trades of 716, and most of the rest from 2025.
+  - The exam was built twice and both copies found the same trades and the same answer.
+  - As written before the run: I stop looking for a rule in US company news, and I do not change
+    the rule and try again. Regular index-fund buying stays the honest thing to automate.
 
 ## What the four-way test said (number 21 is done)
 

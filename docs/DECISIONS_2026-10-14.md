@@ -2865,3 +2865,40 @@ reading:
   similar shares are picked (change 11).
 - A wrong price beside a price from such a day is still found, and the shut-day price still counts
   when the money is followed (change 11).
+
+### What it said (run 51529206070, 24 Dec 2026): NOT SHOWN on both lists
+
+One run, on real prices, 24 Dec at 5:44 pm Melbourne. The second copy recounted it from the same
+prices (run 51530189106): the same 3,738 signals, the same trades, the same figures and both
+verdicts, so by point 13 the answer counts. Prices came for 1,242 of 1,242 names on the scanner's
+list and 5,411 of 5,414 on the long one, every piece priced to the same day.
+
+| list | verdict | trades | lead a trade over similar shares | most likely between | errors (bar 2.62) | failed |
+|---|---|---|---|---|---|---|
+| The scanner's NASDAQ list | NOT SHOWN | 716 | +1.64% | +0.46% to +2.81% | +2.79 | 3 |
+| All US shares | NOT SHOWN | 2,300 | +0.52% | -0.58% to +1.62% | +0.94 | 1, 3, 5 |
+
+- **The marking passed its own check.** Of 200 blind runs none passed on either list in the first
+  copy (one in the second), and the furthest average lay 0.44 errors from zero where 0.5 is
+  allowed (0.26 in the second copy).
+- **The scanner's list missed by one condition.** It cleared the bar against similar shares, in
+  both halves of the years, against shares with the same past year (+1.40%) and with the money
+  made the same (2.81 errors). It failed condition 3: after fees it was US$400 BEHIND the index
+  fund over the early years (2019 to 2022), and US$8,200 ahead over the late ones. Year by year
+  against QQQ it was ahead in 2019, 2021 and 2025 and behind in the other five.
+- **It leans on a few trades and one year.** Without its best 5 trades of 716 the lead is +0.88%
+  (53% of it left), and 2025 alone gave +6.17% a trade over 115 trades.
+- **All US shares:** a lead of +0.52% with an error of 0.55, which luck gives easily.
+- **Never judged, printed beside it:** sold after 60 daily prices +2.18% a trade (1.98 errors) and
+  after 120 +2.62% (1.20) on the scanner's list; with an order resting 25% under the price paid
+  +1.30%.
+- **One oddity, not chased:** 8.0% of the purchases typed on 2026's forms lay more than 20% from the
+  close that day (1.0% to 3.8% in the other years). Those purchases count for nothing, so it can
+  only have cost the rule signals.
+
+**What follows, as written before the run.** It passed on neither list, so I stop looking for a
+rule in US company news. Nothing in the rule or the lists is changed and tried again: a near miss
+is what one of fourteen lines is expected to give now and then, and a second try with the fund
+condition loosened would be a pass mark written after the answer. The profit rule was dropped
+untested, not shown to fail. The honest thing to automate stays a regular index-fund purchase.
+The years before 2019 stay unopened.
