@@ -858,9 +858,23 @@
     if (lo != null && lo <= 0) {
       return { text: "not proven", cls: "is-weak",
         tip: "The 90% band of the difference over random timing (" + fmtCI(vs.diff_ci90) +
-          "R) still reaches zero: an edge is suggested, not established." };
+          "R) still reaches zero: a lead over random days is not established." };
     }
     return null;
+  }
+
+  // Owner, 24 Dec 2026 (his number 22): the replay's lead over random days
+  // reads like an edge and is not one. Random days are an easy opponent, and
+  // the four-way test (ASX and NASDAQ, 23 Dec 2026) showed no lead over similar
+  // shares bought the same day. An evidence note, not a disclaimer; the figures
+  // typed here are that one finished run's, never a number that moves.
+  const RANDOM_EASY = "Beating random days is easy.";
+  const FOUR_WAY_NOTE = RANDOM_EASY + " The four-way test of 23 Dec 2026 did not show a lead over " +
+    "similar shares bought the same day (213 trades, too few to judge).";
+  const CRYPTO_NOTE = RANDOM_EASY + " No lead over similar coins bought the same day has been tested.";
+  function randomNote(market) {
+    const m = String(market || "").toLowerCase();
+    return m === "asx" || m === "nasdaq" ? FOUR_WAY_NOTE : m === "crypto" ? CRYPTO_NOTE : RANDOM_EASY;
   }
 
   // Every number is read off the backtest file; a field it lacks is a dash.
@@ -902,7 +916,7 @@
       "THE DECISION NUMBER: " + (sc.decision_statistic ||
         "the primary's expectancy minus the random-timing baseline's, on the same names") +
         ". Primary n " + fmtN(vs.n_primary) + " vs baseline n " + fmtN(vs.n_baseline) +
-        ". Beating random timing, not beating zero, is the bar on a survivor-biased list.",
+        ". Beating random timing, not beating zero, is the bar on a survivor-biased list, and it is an easy one.",
       "ig-ev-dec"]);
     const verdict = edgeVerdict(vs);
     items.push(
@@ -955,7 +969,7 @@
         (note ? " " + esc(note) : "") + `</span>`).join("") +
       (verdict ? `<span class="ig-ev-verdict ${verdict.cls}" title="${esc(verdict.tip)}">${esc(verdict.text)}</span>` : "") +
       `<span class="ig-ev-cav" title="${esc(caveats + (dNames.length ? "\n\n" + tip : ""))}">${esc("⚠ survivor-biased universe")}</span>` +
-      drift + `</div>`;
+      drift + `<span class="ig-ev-note">${esc(randomNote(bt.market || (live && live.market)))}</span></div>`;
   }
 
   // ── the panel head ──────────────────────────────────────────────────────

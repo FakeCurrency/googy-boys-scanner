@@ -366,8 +366,44 @@ async function deliver(app, market, body) {
     // the page's own words, shown when no file can be read: the gains typed there were the old way's
     const HTML = fs.readFileSync(path.join(__dirname, "..", "public", "phasemap-insights.html"), "utf8");
     const typed = (id) => new RegExp(`id="${id}">.*?</div>`).exec(HTML)[0];
-    ok(!/\d%/.test(typed("fi-frontload") + typed("fi-oos")), "no gain is typed into the page");
+    // (the evidence note's "42% to 44%" is no gain: it is taken out before the look)
+    const lessNote = (html) => html.replace(/<span class="pm-lg-note">.*?<\/span>/, "");
+    ok(!/\d%/.test(typed("fi-frontload") + lessNote(typed("fi-oos"))), "no gain is typed into the page");
     ok(!/drawdown/.test(typed("fi-liquidity")), "nor a drawdown");
+
+    // Owner, 24 Dec 2026 (his number 22): the first-target rate reads like an
+    // edge and is not one (made-up prices hit T1 42% to 44% of the time), and
+    // the liquidity card claimed one. Every card that prints the rate says so,
+    // from the file or from the page's own typed words.
+    {
+      const T1_NOTE = '<span class="pm-lg-note">Prices with nothing in them close through the first target ' +
+        "about 42% to 44% of the time, so this rate is no sign of an edge.</span>";
+      const LIQUID = "The sweep the engine looks for needs resting orders to run, and thin names have few, so the " +
+        "two groups are counted apart; the HIDE ILLIQUID toggle shows the liquid end alone. Neither figure is an " +
+        "edge: no rule in PhaseMap has been shown to beat similar shares or an index fund (four-way test, 23 Dec).";
+      const TITLE = '<span class="pm-lg-term">Liquid names and thin names, counted apart</span>';
+      const tiers = { "tier A+": cohort(52.5, -0.05), "tier A": cohort(41.8, -0.05) };
+      const full = (d) => ({ ...d, cohorts: { ...d.cohorts, ...tiers } });
+      const els = await run(full(after(850, 150)), full(after(415, 85)));
+      const RATE_CARDS = ["fi-liquidity", "fi-aplus", "fi-oos"];
+      for (const id of RATE_CARDS) {
+        const live = els[id].innerHTML;
+        ok(/\d%/.test(live), `${id} prints a first-target rate`);
+        ok(live.endsWith(T1_NOTE), `${id} says the rate is no sign of an edge: ${live}`);
+        ok(typed(id).endsWith(T1_NOTE + "</div>"), `and so do the page's own words: ${typed(id)}`);
+      }
+      const liquid = els["fi-liquidity"].innerHTML;
+      ok(liquid.startsWith(TITLE) && liquid.includes(LIQUID + T1_NOTE), `the liquidity card claims no edge: ${liquid}`);
+      ok(typed("fi-liquidity").includes(TITLE) && typed("fi-liquidity").includes(LIQUID + T1_NOTE), "typed alike");
+      ok(els["fi-frontload"].innerHTML.startsWith('<span class="pm-lg-term">Signals vs random days, horizon by horizon</span>') &&
+        typed("fi-frontload").includes(">Signals vs random days, horizon by horizon<"), "no card is titled an edge");
+      const shown = RATE_CARDS.concat("fi-frontload").map((id) => els[id].innerHTML + typed(id)).join(" ");
+      for (const bad of [/is the edge/i, /measured edge/i, /earns its keep/i, /edge vs random/i, /advice/i])
+        ok(!bad.test(shown), `gone from the cards: ${bad}`);
+      ok(!/—/.test(T1_NOTE + LIQUID), "no em dash in the new words");
+      const PM_CSS = fs.readFileSync(path.join(__dirname, "..", "public", "css", "phasemap.css"), "utf8");
+      ok(/\.pm-lg-note\s*\{[^}]*color:\s*var\(--muted\)/.test(PM_CSS), "the note is muted, in an existing token");
+    }
 
     // The VIVEK card called the long-only replay "the trades the bot takes":
     // 1,841 of them, of which the bot's entry rule takes 252 (22 Dec 2026).

@@ -828,8 +828,11 @@ as jumpy gained about as much at 20 sessions (lead -0.02% on the ASX, -0.01% on 
 old one, and the Insights page says it reads too high. **The T1 hit rate is not an edge:**
 prices with nothing in them hit T1 42% to 44% of the time (published: NASDAQ 41%, ASX 30%),
 and it still counts signals nobody could buy (stored ASX prices: 35.7% of all, 29.8% of those
-that could be bought). Changing or relabelling it is his call (number 22). No signal, zone,
-grade or ruleset moved.
+that could be bought). Since 24 Dec 2026 (his number 22) the Insights page says so: every card
+that prints the rate ends in one muted sentence (phasemap-insights.js `T1_NOTE`, the same words
+typed in the page), and the old "Liquidity is the edge" card is "Liquid names and thin names,
+counted apart" and claims none (`test/phasemap_page.test.js`). Never word a PhaseMap figure as
+an edge. No signal, zone, grade or ruleset moved.
 
 **IGNITION** (REPORT-ONLY). COIL: SMA 9/26/43/200 within 12%, ATR% bottom 25%
 and 20d volume bottom 35% of a 2-year window, ≥50% under the 3-year high; a
@@ -860,7 +863,10 @@ pre-registered forward comparison; a Sunday cron per market replays so the
 forward bucket fills. Trading it needs the forward bucket to beat random timing
 AND the owner's ruling; random timing has since proved too easy an opponent, and
 the four-way test (23 Dec) did not show a lead over similar shares (213 trades,
-too few to judge). Fences (`tests/test_ignition_fences.py`, both ways):
+too few to judge); since 24 Dec 2026 (his number 22) the panel's evidence line
+ends in that sentence on ASX and NASDAQ (ignition.js `randomNote`; crypto, which
+did not sit the test, says only that random days are easy and no lead over
+similar coins has been tested; `test/ignition.test.js`). Fences (`tests/test_ignition_fences.py`, both ways):
 nothing in `broker/`, vivek, scan, conviction, confluence, morning_plays or
 run.py reaches the lens. NASDAQ bars count as forming until 16:30 New York. A
 stale stock tape (> `IGNITION_LAG_RERUN_SHARE` lagging) reruns a backstop and

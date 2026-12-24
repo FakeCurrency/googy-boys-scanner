@@ -104,6 +104,7 @@ function fnSrc(name, src) {
 
 const CONSTS = ["IGNITION_MARKETS", "esc", "own", "lookup", "DASH", "LIVE_TTL_MS", "STALE_GEN_H", "STALE_BAR_GRACE_H",
   "BAR_24_7", "STALE_SESSION_H", "LAG_STALE_SHARE", "NO_EDGE_P", "WF_NAME", "STATE_ORDER", "STATE_LABEL", "SMA9", "SOURCE_LABEL", "SOURCE_TIP", "CAVEAT_FALLBACK",
+  "RANDOM_EASY", "FOUR_WAY_NOTE", "CRYPTO_NOTE",
   "MONTHS", "CAP_CCY", "CAP_SRC", "CAP_UNITS", "LONG_PX_CHARS", "AT_LEVEL_PCT", "COIL_COLS",
   "CH", "CHART_COL", "CHART_RETRY_MS"];
 const FNS = ["isMarket", "liveUrl", "btUrl", "chartsUrl", "num", "obj", "fmtPx", "fmtPxPair", "signed", "fmtPct", "fmtR", "fmtX",
@@ -114,7 +115,7 @@ const FNS = ["isMarket", "liveUrl", "btUrl", "chartsUrl", "num", "obj", "fmtPx",
   "entryTip", "outcomeOf", "fig", "breakoutLine", "sinceLine", "exitLine", "heldLine", "storyHTML",
   "level", "levelsHTML", "footHTML", "tagsHTML", "triggerCardHTML",
   "coilGap", "isFlatBase", "flatTag", "coilTip", "coiledRowHTML", "coiledTableHTML", "coilNote",
-  "entryStatus", "fmtP", "fmtCI", "edgeVerdict", "evidenceHTML",
+  "entryStatus", "fmtP", "fmtCI", "edgeVerdict", "randomNote", "evidenceHTML",
   "sourcesText", "regimeHTML", "lagHTML", "headHTML", "cardsHTML", "sectionHTML", "ignitingHTML", "panelHTML"];
 const build = (win) => new Function("window",
   "const { cmpNullLast } = VivekUtil;\n" +   // ignition.js takes it from js/util.js
@@ -1260,6 +1261,40 @@ test("the evidence line says what the decision numbers show, off the file's own 
   assert.match(I.evidenceHTML("ok", BT2, null), /class="ig-ev-verdict is-weak"[^>]*>not proven</);
   assert.ok(!/ig-ev-verdict/.test(I.evidenceHTML("ok", BT, null)), "schema 1 has no decision numbers");
   assert.match(CSS, /\.ig-ev-verdict\.is-none\s*\{/);
+});
+
+// Owner, 24 Dec 2026 (his number 22): the replay's lead over random days read
+// like an edge. The four-way test (ASX and NASDAQ, 23 Dec) did not confirm it.
+test("the evidence line says beating random days is easy, and what the four-way test found", () => {
+  const FOUR = "Beating random days is easy. The four-way test of 23 Dec 2026 did not show a lead over " +
+    "similar shares bought the same day (213 trades, too few to judge).";
+  const COIN = "Beating random days is easy. No lead over similar coins bought the same day has been tested.";
+  const of = (market, live) => I.evidenceHTML("ok", { ...JSON.parse(JSON.stringify(BT2)), market }, live || null);
+  const note = (h) => (/<span class="ig-ev-note">([^<]*)<\/span><\/div>$/.exec(h) || [])[1];
+  // ASX is the market whose replay beat random days (+0.42R, P 0.009) with no verdict beside it
+  const asx = JSON.parse(JSON.stringify(BT2));
+  asx.market = "asx";
+  asx.versus.random_timing = { n_primary: 300, n_baseline: 1500, diff_r: 0.419, diff_ci90: [0.119, 0.73], p_diff_le_0: 0.009 };
+  const h = I.evidenceHTML("ok", asx, null);
+  assert.ok(!/ig-ev-verdict/.test(h), "the ASX numbers alone earn no verdict");
+  assert.equal(note(h), FOUR, "so the sentence is what says it");
+  assert.equal(note(of("nasdaq")), FOUR);
+  assert.equal(note(of("crypto")), COIN, "crypto was not in the four-way test: no claim about it");
+  assert.equal(note(of(undefined, { market: "asx" })), FOUR, "an old file with no market: the screen's own");
+  assert.equal(note(of(undefined)), "Beating random days is easy.", "an unknown market gets no finding it did not sit");
+  // NASDAQ keeps its verdict beside the new sentence
+  const nq = JSON.parse(JSON.stringify(asx));
+  nq.market = "nasdaq";
+  nq.versus.random_timing = { n_primary: 390, n_baseline: 1954, diff_r: 0.058, diff_ci90: [-0.067, 0.188], p_diff_le_0: 0.236 };
+  const hn = I.evidenceHTML("ok", nq, null);
+  assert.match(hn, />no edge shown<\/span>/);
+  assert.equal(note(hn), FOUR);
+  // never on a line with no numbers, never an edge claimed, no disclaimer, no em dash
+  for (const st of ["loading", "missing"]) assert.ok(!/ig-ev-note/.test(I.evidenceHTML(st, null, null)));
+  for (const s of [FOUR, COIN]) assert.ok(!/—|advice|edge/i.test(s), s);
+  assert.match(h, /title="THE DECISION NUMBER:[^"]*and it is an easy one\./);
+  assert.ok(!/edge is suggested/.test(I.evidenceHTML("ok", BT2, null)), "a band reaching zero suggests no edge");
+  assert.match(CSS, /\.ig-ev-note\s*\{[^}]*flex-basis:\s*100%[^}]*color:\s*var\(--muted\)/);
   assert.equal(I.NO_EDGE_P, 0.2);
   const real = readReal("nasdaq_backtest.json");
   if (real) {

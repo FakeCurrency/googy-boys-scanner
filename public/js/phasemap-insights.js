@@ -26,6 +26,13 @@
   const leftOut = (...shares) => "Signals whose price never came back to the entry level were never " +
     `bought and are left out of the gains: ${shares.join(", ")}.`;
   const away = (s) => Math.round((100 * s.never_filled) / (s.filled + s.never_filled || 1)) + "%";
+  // Owner, 24 Dec 2026 (his number 22): the first-target rate reads like an
+  // edge and is not one. Made-up prices with nothing in them hit T1 42% to
+  // 44% of the time (docs/DECISIONS_2026-10-14.md), so every card that prints
+  // the rate carries this sentence. An evidence note, not a disclaimer. The
+  // page's typed fallback carries the same words (test/phasemap_page.test.js).
+  const T1_NOTE = "Prices with nothing in them close through the first target about 42% to 44% of the time, so this rate is no sign of an edge.";
+  const t1Note = `<span class="pm-lg-note">${T1_NOTE}</span>`;
   const set = (id, term, html) => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = `<span class="pm-lg-term">${term}</span>${html}`;
@@ -108,22 +115,23 @@
       `${asx.priced ? `, ${asx.priced.toLocaleString()} of ${asx.universe.toLocaleString()} ASX names` : ""}`;
 
     if (c["liquid"] && c["illiquid"])
-      set("fi-liquidity", "Liquidity is the edge, not the enemy",
+      set("fi-liquidity", "Liquid names and thin names, counted apart",
         `ASX liquid names: ${hit(c["liquid"])} closed through T1 inside 20 sessions with ` +
         `${spct(c["liquid"].mae)} average worst drawdown. Illiquid names: ` +
         `${hit(c["illiquid"])} and ${spct(c["illiquid"].mae)}. Stocks ≥$1: ` +
         `${hit(c["price >= $1"])} hit. Cents stocks: ${hit(c["cents (<$1)"])}. ` +
         (touched(asx) ? "The drawdowns leave out signals whose price never came back to the entry " +
           "level; the hit rates count them. " : `${stillCount("The drawdowns", "too mild")} `) +
-        `The methodology scans everything; the measured edge lives at the liquid ` +
-        `end. That's what the HIDE ILLIQUID toggle is for.`);
+        "The sweep the engine looks for needs resting orders to run, and thin names have few, so the two " +
+        "groups are counted apart; the HIDE ILLIQUID toggle shows the liquid end alone. Neither figure is an " +
+        "edge: no rule in PhaseMap has been shown to beat similar shares or an index fund (four-way test, " +
+        "23 Dec)." + t1Note);
 
     if (n["tier A+"] && c["tier A+"])
       set("fi-aplus", "A+ means different things per market",
         `NASDAQ: A+ (anchor-context) setups hit T1 ${hit(n["tier A+"])} vs ` +
         `${hit(n["tier A"])} for plain A. ASX: A+ ${hit(c["tier A+"])} vs A ` +
-        `${hit(c["tier A"])}. Same rules — watch whether each market's badge ` +
-        `earns its keep in the latest replay.`);
+        `${hit(c["tier A"])}. Same rules, different market character.` + t1Note);
 
     // ALL SIGNALS pools longs with direction-signed shorts, so its comparator
     // is `matched`, the same mix: the signals' own orders on random later days
@@ -136,7 +144,7 @@
     const files = [["ASX", asx], ["NASDAQ", nas]].filter(([, d]) => d && d.all);
     const oldWay = files.filter(([, d]) => !touched(d)).map(([m]) => m);
     const newWay = files.filter(([, d]) => touched(d)).map(([m, d]) => `${away(d)} of the ${m} ones`);
-    set("fi-frontload", "The edge vs random, horizon by horizon",
+    set("fi-frontload", "Signals vs random days, horizon by horizon",
       `ASX signals vs ${touched(asx) ? "the same orders on random later days" : "random entry with the same long/short mix"}` +
       ` — 5 sessions: ${spct(asx.all.fwd_5)} vs ` +
       `${spct(rb.fwd_5)} · 10: ${spct(asx.all.fwd_10)} vs ${spct(rb.fwd_10)} · ` +
@@ -166,7 +174,7 @@
         `${hit(c["in-sample"])} vs ${hit(c["out-of-sample"])}). ` +
         (touched(asx) ? leftOut(`${away(c["in-sample"])} in-sample`, `${away(c["out-of-sample"])} out-of-sample`)
           : stillCount("These gains", "too high")) +
-        ` Expect live results closer to the out-of-sample column than the headline.`);
+        ` Expect live results closer to the out-of-sample column than the headline.` + t1Note);
 
     if (sp && sp.all)
       set("fi-specs", "Specs is a discovery lens, not an entry system",
