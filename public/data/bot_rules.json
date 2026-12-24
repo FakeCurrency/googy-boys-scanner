@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23T23:24:18Z",
+  "generated_at": "2026-12-24T00:15:31Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -159,8 +159,8 @@
       0.15
     ]
   },
-  "open_total": 60,
-  "closed_total": 244,
+  "open_total": 59,
+  "closed_total": 245,
   "entry_quality": {
     "source": "vivek_backtest_longonly.json",
     "generated_at": "2026-12-02T05:34:22Z",
@@ -189,7 +189,7 @@
     "time_stops_due": [
       [
         "2026-12-24",
-        6
+        5
       ],
       [
         "2026-12-28",
@@ -242,10 +242,10 @@
         "consumer discretionary": 4,
         "industrials": 4,
         "communication services": 2,
-        "information technology": 2,
         "consumer staples": 1,
         "energy": 1,
         "health care": 1,
+        "information technology": 1,
         "real estate": 1,
         "utilities": 1
       },
@@ -265,14 +265,14 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-23T05:14:05Z",
+      "at": "2026-12-24T00:15:29Z",
       "reasons": {
         "360": "wide_stop",
         "AEL": "wide_stop",
         "GMG": "fund_reit",
-        "MMI": "shorts_disabled",
+        "NL8": "wide_stop",
         "PIC": "fund_reit",
-        "SUL": "dup_symbol",
+        "SSG": "illiquid",
         "VFY": "level_gate",
         "WMX": "fund_reit"
       }
@@ -308,7 +308,7 @@
   },
   "fail_open": {
     "asx": {
-      "at": "2026-12-23T05:14:05Z",
+      "at": "2026-12-24T00:15:29Z",
       "fills": 0,
       "earnings_lookup_failed": null,
       "earnings_no_date": null,
@@ -344,7 +344,7 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 72,
+        "n": 73,
         "avg_r": -0.247
       }
     },
