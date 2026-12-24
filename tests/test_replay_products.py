@@ -85,6 +85,7 @@ def test_the_matcher_is_the_bots_own_behind_the_bots_own_switch(monkeypatch):
     assert not bt.refused_as_product({"name": None}) and not bt.refused_as_product({})
     assert bt.count_refused_products([{"name": PREFERRED}, {"name": "Aaa Corp"}, {"name": NOTE}]) == 2
     monkeypatch.setattr(config, "VIVEK_BOT_EXCLUDE_PRODUCTS", False)
+    monkeypatch.setattr(config, "VIVEK_BOT_REFUSE_LISTED", False)      # hc4-4's ticker list rides with it
     for name in (PREFERRED, NOTE, WARRANT, LIC):
         assert not bt.refused_as_product({"name": name}), "the switch is the only gate"
     assert bt.count_refused_products([{"name": PREFERRED}, {"name": NOTE}]) == 0
@@ -170,6 +171,7 @@ def test_one_new_listing_still_re_draws_the_sample_whatever_the_rule_does():
 def test_with_the_switch_off_the_draw_is_the_draw_it_always_was(monkeypatch):
     uni = _universe()
     monkeypatch.setattr(config, "VIVEK_BOT_EXCLUDE_PRODUCTS", False)
+    monkeypatch.setattr(config, "VIVEK_BOT_REFUSE_LISTED", False)      # hc4-4's ticker list rides with it
     kept, rule = bt.sample_less_products(uni, 300)
     assert rule is None and kept == bt._sample(uni, 300)
     assert any(_is_product(u) for u in kept), "off: the products are still drawn"
@@ -212,6 +214,7 @@ def test_a_product_named_series_takes_no_replay_trade_when_the_switch_is_on_and_
     on = sorted(t["symbol"] for t in vp.run_book(series)["taken"])
     assert on == ["AAA", "CCC"]
     monkeypatch.setattr(config, "VIVEK_BOT_EXCLUDE_PRODUCTS", False)
+    monkeypatch.setattr(config, "VIVEK_BOT_REFUSE_LISTED", False)      # hc4-4's ticker list rides with it
     series, _ = vp.load_market_series("nasdaq", None, "5y")
     off = sorted(t["symbol"] for t in vp.run_book(series)["taken"])
     assert off == ["AAA", "BBBP", "CCC"]
@@ -232,6 +235,7 @@ def test_a_product_named_series_is_not_replayed_when_the_switch_is_on_and_is_whe
     assert cov["sampled_pct"] == 100.0 and cov["replayed"] == cov["priced"] == 2
 
     monkeypatch.setattr(config, "VIVEK_BOT_EXCLUDE_PRODUCTS", False)
+    monkeypatch.setattr(config, "VIVEK_BOT_REFUSE_LISTED", False)      # hc4-4's ticker list rides with it
     asked.clear()
     series, cov = vp.load_market_series("nasdaq", None, "5y")
     assert asked == [["AAA", "BBBP", "CCC"]]
@@ -424,6 +428,7 @@ def test_the_header_and_the_params_say_how_many_names_the_rule_removed(monkeypat
     assert run["params"]["products_removed"]["nasdaq"]["draw_removed"] == 26
 
     monkeypatch.setattr(config, "VIVEK_BOT_EXCLUDE_PRODUCTS", False)
+    monkeypatch.setattr(config, "VIVEK_BOT_REFUSE_LISTED", False)      # hc4-4's ticker list rides with it
     monkeypatch.setattr(vp, "load_market_series", _fake_load({}))
     rep = vp.run_parity(["asx", "nasdaq"], 4, "5y", run_variants=False, workers=1)
     assert rep["params"]["exclude_products"] is False and rep["params"]["products_removed"] == {}
@@ -458,6 +463,7 @@ def test_the_walk_forward_backtest_drops_them_with_the_funds(monkeypatch):
     assert "product_rule" not in cov and (cov["symbols"], cov["universe"]) == (4, 4)
     # the switch off: funds out, products in, the coverage entry as before hc4-3
     monkeypatch.setattr(config, "VIVEK_BOT_EXCLUDE_PRODUCTS", False)
+    monkeypatch.setattr(config, "VIVEK_BOT_REFUSE_LISTED", False)      # hc4-4's ticker list rides with it
     replayed.clear()
     _, cov = bt.run_market_trades("nasdaq", None, "10y")
     assert replayed == ["AAA", "BBBP", "CCC"]
@@ -519,6 +525,7 @@ def test_r_parity_leaves_a_listed_product_out_of_every_lens(monkeypatch):
     assert {s for _, s in seen} == {"AAA", "CCC"} and {lens for lens, _ in seen} == set(rp.LENSES)
     assert (doc["replayed"], doc["product_excluded"], doc["listed_excluded"]) == (2, 1, 1)
     monkeypatch.setattr(config, "VIVEK_BOT_EXCLUDE_PRODUCTS", False)
+    monkeypatch.setattr(config, "VIVEK_BOT_REFUSE_LISTED", False)      # hc4-4's ticker list rides with it
     seen.clear()
     doc = rp.replay_frames("nasdaq", {u["yf"]: df for u in NAMES}, by_yf)
     assert {s for _, s in seen} == {"AAA", "BBBP", "CCC"}
@@ -558,4 +565,5 @@ def test_bot_vs_cells_names_a_listed_product_out_of_the_sleeve(monkeypatch):
     c = bvc.classify(dict(pos, name="Hearts and Minds Investments Limited", sector="Not Applic"))
     assert c["why"] == ["fund/REIT", "listed product"]
     monkeypatch.setattr(config, "VIVEK_BOT_EXCLUDE_PRODUCTS", False)
+    monkeypatch.setattr(config, "VIVEK_BOT_REFUSE_LISTED", False)      # hc4-4's ticker list rides with it
     assert bvc.classify(dict(pos, name=PREFERRED))["cls"] == "in", "the switch is the only gate"

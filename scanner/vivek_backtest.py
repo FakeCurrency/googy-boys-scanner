@@ -37,7 +37,7 @@ import numpy as np
 import pandas as pd
 
 from . import config, conviction, output, vivek
-from .broker.vivek_bot import size_position, _is_fund_or_reit, _is_listed_product
+from .broker.vivek_bot import size_position, _is_fund_or_reit, _is_listed_product, refused_symbol
 from .vivek_journal import _snapshot, _mark, _close_remaining, _cost_r, _r_of, costs_for
 
 log = logging.getLogger("vivek_backtest")
@@ -842,8 +842,16 @@ def _sample(items: list[dict], limit: int | None) -> list[dict]:
     return [items[int(i * step)] for i in range(limit)]
 
 
-def refused_as_product(u: dict) -> bool:
+def refused_as_product(u: dict, market: str | None = None) -> bool:
     """Would the live bot refuse this directory name as a LISTED PRODUCT?
+
+    hc4-4 (owner, 24 Dec 2026): handed the ``market``, it also answers True
+    for a name the bot refuses BY SYMBOL there (config.VIVEK_BOT_REFUSE_SYMBOLS:
+    business development companies and property trusts listed as common
+    stock), through the bot's own ``refused_symbol`` behind its own switch.
+    Those go out of the DRAW with the products, never out of the list the draw
+    strides over, so the list moves no other name. Without a market the
+    answer is the name rule's alone.
 
     hc4-3 (owner, 22 Dec 2026): the bot skips a row whose name is a preferred
     line, a note, a warrant or a listed investment company while
@@ -852,17 +860,20 @@ def refused_as_product(u: dict) -> bool:
     so a simulated universe cannot drift from the live rule. False for every
     name while the switch is off.
     """
+    if market and refused_symbol(u.get("symbol"), market):
+        return True
     return bool(config.VIVEK_BOT_EXCLUDE_PRODUCTS) and bool(
         _is_listed_product({"name": u.get("name"), "sector": u.get("sector")}))
 
 
-def count_refused_products(items: list[dict]) -> int:
+def count_refused_products(items: list[dict], market: str | None = None) -> int:
     """How many of ``items`` the product rule refuses (0 with the switch off)."""
-    return sum(1 for u in items if refused_as_product(u))
+    return sum(1 for u in items if refused_as_product(u, market))
 
 
 def sample_less_products(uni_all: list[dict], limit: int | None,
-                         apply: bool = True) -> tuple[list[dict], dict | None]:
+                         apply: bool = True, market: str | None = None
+                         ) -> tuple[list[dict], dict | None]:
     """``_sample``'s draw over ``uni_all``, less the listed products the live
     bot refuses. Returns ``(names, rule)``.
 
@@ -898,11 +909,15 @@ def sample_less_products(uni_all: list[dict], limit: int | None,
         its own stride runs over a longer list than before and re-spaces.
     """
     drawn = _sample(uni_all, limit)
-    if not (apply and config.VIVEK_BOT_EXCLUDE_PRODUCTS):
+    # hc4-4: the per-market refuse list rides with the product rule (its own
+    # switch; `market` None = the name rule alone, as before).
+    by_list = bool(market and config.VIVEK_BOT_REFUSE_LISTED
+                   and (config.VIVEK_BOT_REFUSE_SYMBOLS or {}).get(market))
+    if not (apply and (config.VIVEK_BOT_EXCLUDE_PRODUCTS or by_list)):
         return drawn, None
-    kept = [u for u in drawn if not refused_as_product(u)]
-    gone = [u for u in drawn if refused_as_product(u)]
-    return kept, {"universe_removed": count_refused_products(uni_all),
+    kept = [u for u in drawn if not refused_as_product(u, market)]
+    gone = [u for u in drawn if refused_as_product(u, market)]
+    return kept, {"universe_removed": count_refused_products(uni_all, market),
                   "drawn": len(drawn), "draw_removed": len(gone),
                   "draw_removed_symbols": [u.get("symbol") for u in gone]}
 
@@ -957,7 +972,7 @@ def run_market_trades(mk: str, limit: int | None, period: str,
                    if not _is_fund_or_reit({"name": u.get("name"), "sector": u.get("sector")})]
     # hc4-3: with the funds go the listed products the live bot refuses
     # (--include-funds keeps both). `universe` counts what is left.
-    uni, product_rule = sample_less_products(uni_all, limit, apply=exclude_funds)
+    uni, product_rule = sample_less_products(uni_all, limit, apply=exclude_funds, market=mk)
     universe = len(uni_all) - (product_rule["universe_removed"] if product_rule else 0)
     log.info("[%s] downloading %d of %d tickers (%s) ...", mk, len(uni), universe, period)
     if product_rule:

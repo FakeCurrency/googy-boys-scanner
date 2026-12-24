@@ -157,6 +157,23 @@ test("one per company, the break's second look, the no-price-bar day and old pri
   assert.deepEqual(FOUR.map((k) => kept.of(k)[0]), FOUR.map((k) => STATIC(k)[0]));
 });
 
+// hc4-4 (2026-12-24): the next-open fill and the own-bar rules have rows of
+// their own, filled from the file; a file from before the keys keeps the words.
+const HC44 = ["post_bell_next_open", "own_bar", "stale_sale_sessions"];
+test("hc4-4's bar rules are filled from the file, and an older file keeps the typed words", async () => {
+  for (const k of HC44) assert.equal(STATIC(k).length, 1, `${k} has no place in the rulebook`);
+  const on = await hydrate(rulesFile({ post_bell_next_open: true, fill_needs_own_bar: true, sale_needs_own_bar: true, stale_sale_sessions: 3 }));
+  assert.deepEqual(HC44.map((k) => String(on.of(k)[0])), ["bought at the next session\u2019s open", "needed to buy and to sell", "3"]);
+  const part = await hydrate(rulesFile({ post_bell_next_open: false, fill_needs_own_bar: true, sale_needs_own_bar: false, stale_sale_sessions: 2 }));
+  assert.deepEqual(HC44.map((k) => String(part.of(k)[0])), ["bought at the close", "needed to buy", "2"]);
+  const off = await hydrate(rulesFile({ fill_needs_own_bar: false, sale_needs_own_bar: false }));
+  assert.equal(off.of("own_bar")[0], "not needed");
+  assert.deepEqual([off.of("post_bell_next_open")[0], String(off.of("stale_sale_sessions")[0])],
+    [STATIC("post_bell_next_open")[0], STATIC("stale_sale_sessions")[0]], "an absent key rewrote a typed cell");
+  const old = await hydrate(rulesFile());
+  assert.deepEqual(HC44.map((k) => String(old.of(k)[0])), HC44.map((k) => STATIC(k)[0]));
+});
+
 test("a rules file from before hc4-3 keeps the typed product row and cycle: absent is not 'allowed'", async () => {
   const old = rulesFile();
   delete old.exclude_products;

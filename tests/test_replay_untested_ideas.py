@@ -175,14 +175,17 @@ def _filled_at(price: float, trigger: str) -> vp.SymbolSeries:
 
 
 @pytest.mark.parametrize("price, trigger, live, v14", [
-    (108.0, "reclaim", True, False),    # (120-108)/(108-95) = 0.92: live never asks a reclaim
+    (108.0, "reclaim", True, False),    # (120-108)/(108-95) = 0.92: hc4-3 never asked a reclaim
     (108.0, "break", False, False),     # a break is refused by both
     (100.0, "reclaim", True, True),     # 20/5 = 4.0
     (105.0, "reclaim", True, True),     # 15/10 = 1.50, the floor itself, is enough
     (105.1, "reclaim", True, False),    # 14.9/10.1 = 1.48
 ])
-def test_v14_asks_every_setup_what_live_asks_a_break(price, trigger, live, v14):
-    assert config.VIVEK_BOT_MIN_RR == 1.5 and config.VIVEK_BOT_FILL_RECHECK_TRIGGERS == ("break",)
+def test_v14_asks_every_setup_what_live_asks_a_break(price, trigger, live, v14, monkeypatch):
+    """Against the rules V14 was written for (hc4-3: breaks only). hc4-4 took
+    V14's check live for reclaims (the test below)."""
+    assert config.VIVEK_BOT_MIN_RR == 1.5
+    monkeypatch.setattr(config, "VIVEK_BOT_FILL_RECHECK_TRIGGERS", ("break",))
     s = _filled_at(price, trigger)
     a, b = vp.run_book([s]), vp.run_book([s], _variant(V14))
     assert (len(a["taken"]), len(b["taken"])) == (int(live), int(v14))
@@ -191,7 +194,17 @@ def test_v14_asks_every_setup_what_live_asks_a_break(price, trigger, live, v14):
         assert _bare(a["taken"][0]) == _bare(b["taken"][0])
 
 
-def test_v14_a_refused_fill_leaves_its_slot_to_the_next_name():
+def test_since_hc4_4_live_asks_a_reclaim_too_so_v14_changes_nothing_in_the_live_cells():
+    assert config.VIVEK_BOT_FILL_RECHECK_TRIGGERS == ("break", "reclaim")
+    for price, taken in ((108.0, 0), (105.0, 1), (105.1, 0)):
+        s = _filled_at(price, "reclaim")
+        a, b = vp.run_book([s]), vp.run_book([s], _variant(V14))
+        assert (len(a["taken"]), len(b["taken"])) == (taken, taken), price
+        assert a["gated"] == b["gated"] == ({} if taken else {"fill_rr": 1})
+
+
+def test_v14_a_refused_fill_leaves_its_slot_to_the_next_name(monkeypatch):
+    monkeypatch.setattr(config, "VIVEK_BOT_FILL_RECHECK_TRIGGERS", ("break",))      # as hc4-3 ran
     a, b = _filled_at(108.0, "reclaim"), _name("Y", [FLAT] * 42)
     a.signals[0][1]["score"] = 9                      # X is ranked first
     assert [t["symbol"] for t in vp.run_book([a, b], max_total=1)["taken"]] == ["X"]
@@ -545,7 +558,7 @@ def test_every_variant_is_the_right_kind_and_says_in_words_what_it_does():
     for name, text in words.items():
         assert text != name and text.isascii() and "|" not in text, name
     assert words[V13] == "all sold at the first close on or after day 14, before or after TP1"
-    assert words[V14] == "R:R under 1.5 at the fill refused on every setup (live: break only)"
+    assert words[V14] == "R:R under 1.5 at the fill refused on every setup (live: break, reclaim only)"
     assert words[V15] == "no plan whose level stands on fewer than 200 of its own bars"
     assert words[V16] == "bank 50/25/15% at TP1/TP2/TP3 (live 25/50/15%), 10% runs on"
     assert words[V17] == "after TP1 the entry stop stands until TP2 (live: break-even at TP1)"

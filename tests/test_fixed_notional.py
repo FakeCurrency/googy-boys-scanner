@@ -307,7 +307,8 @@ def test_the_book_row_records_the_sizing_mode_not_just_the_numbers(monkeypatch):
     captured = {}
 
     def _snap(row, tf, jplan, market, entry_price, day):
-        return {"symbol": row["symbol"], "entry": entry_price, "status": "open"}
+        # "rr": since hc4-4 a reclaim's R:R is read again off the snapshot
+        return {"symbol": row["symbol"], "entry": entry_price, "status": "open", "rr": 3.0}
 
     monkeypatch.setattr(vr, "_snapshot", _snap)
     sizing = vb.size_position(config.VIVEK_BOT_ACCOUNT_EQUITY, entry=100.0, stop=96.0)
@@ -327,7 +328,7 @@ def test_a_plan_without_the_field_records_an_empty_string_not_a_crash(monkeypatc
     # must not take the runner down, and must not be silently labelled fixed.
     monkeypatch.setattr(vr, "_snapshot",
                         lambda row, tf, jplan, m, px, day: {"symbol": row["symbol"],
-                                                            "entry": px})
+                                                            "entry": px, "rr": 3.0})
     plan = {"symbol": "BBB", "name": "BBB Ltd", "sector": "Banks", "direction": "long",
             "grade": "A+", "entry_type": "reclaim", "entry_type_label": "Reclaim",
             "timeframe": "1W", "entry": 100.0, "stop": 96.0,

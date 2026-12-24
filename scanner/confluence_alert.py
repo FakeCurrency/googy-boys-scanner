@@ -102,6 +102,29 @@ def compute_alignments(market: str) -> list[dict]:
     return out
 
 
+def waits_for_final_bar(market: str, generated_at) -> bool:
+    """Is this market's VIVEK scan one its alerts must not be logged off
+    (hc4-4, owner 2026-12-24, item 12b)? True when the market is named in
+    config.CONF_ALERT_WAIT_BAR_FINAL and the scan is stamped, on the market's
+    own clock, at or after the bell and before the daily bar is final
+    (config.BAR_FINAL). A stamp that does not read, or a market with no
+    session or no bar-final time, never waits: the pass runs as before."""
+    if market not in tuple(config.CONF_ALERT_WAIT_BAR_FINAL or ()):
+        return False
+    sess, final = config.VIVEK_JOURNAL_SESSION.get(market), config.BAR_FINAL.get(market)
+    if not sess or not final:
+        return False
+    try:
+        at = dt.datetime.fromisoformat(str(generated_at))
+        if at.tzinfo is None:
+            return False
+        at = at.astimezone(ZoneInfo(final[0]))
+    except (TypeError, ValueError):
+        return False
+    cur = at.hour * 60 + at.minute
+    return sess[2] * 60 + sess[3] <= cur < final[1] * 60 + final[2]
+
+
 def _state_key(a: dict) -> str:
     return f"{a['market']}:{a['ticker']}:{a['side']}"
 
@@ -205,6 +228,17 @@ def main(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
     markets = MARKETS if args.market == "all" else tuple(args.market.split(","))
+
+    # hc4-4, item 12b: a market whose scan is stamped after the bell and
+    # before its bar is final sits this pass out. Its alignments are not
+    # computed and its state keys are kept, exactly like a market this run was
+    # not asked for; the closing scan's pass logs what still aligns.
+    waiting = tuple(m for m in markets if waits_for_final_bar(
+        m, (_read(DATA / f"{m}_vivek.json") or {}).get("generated_at")))
+    for m in waiting:
+        print(f"confluence: {m} scan is from after the bell and before the bar is final - "
+              f"its alerts wait for the closing scan")
+    markets = tuple(m for m in markets if m not in waiting)
 
     alignments = []
     for m in markets:

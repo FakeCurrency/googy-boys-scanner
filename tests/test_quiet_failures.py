@@ -45,6 +45,10 @@ UNI = [{"symbol": "BHP", "yf": "BHP.AX"}]
 def _fixture_frames_end_on_fixed_days(monkeypatch):
     """The no-bar-today rule is held by its own tests (test_shut_days.py)."""
     monkeypatch.setattr(config, "VIVEK_BOT_SKIP_NO_BAR_TODAY", False)
+    # hc4-4 (2026-12-24): the same goes for the two own-bar rules, which ask
+    # each name for a bar dated today. Held by tests/test_hc44_rules.py.
+    monkeypatch.setattr(config, "VIVEK_BOT_FILL_NEEDS_OWN_BAR", False)
+    monkeypatch.setattr(config, "VIVEK_BOT_SALE_NEEDS_OWN_BAR", False)
 
 
 def _tree(tmp_path, fail_open=None, **books):

@@ -69,9 +69,11 @@ breakout on crypto, ASX and NASDAQ.
   from 2 Nov, items 2, 3, 4, 6, 7 approved; 1 and 5 not) is the second. No rule
   changes mid-cycle (one exception, on his own order of 22 Dec inside hc4-2:
   no trades on a shut market, "Session gate and shut days" below; an hc4-2
-  read can be split on that date). **hc4-3** is live from 22 Dec 2026 ("Do it
-  all", then "New cycle now"): hc4-2 ended that day, its open rows run to
-  their exits under the rules they were opened with. Trade-affecting proposals go in
+  read can be split on that date). **hc4-3** ran from 22 Dec 2026 ("Do it
+  all", then "New cycle now") to 24 Dec. **hc4-4** is live from 24 Dec 2026
+  ("Yes on all", then "Start hc4-4 when built"): an ended cycle's open rows
+  run to their exits under the rules they were opened with, but for hc4-4's
+  sale rule, which covers every open row. Trade-affecting proposals go in
   `docs/DECISIONS_2026-10-14.md` and land together as the next cycle. Which
   trades get taken is always his call.
 - **Removed features stay removed** (write-ups in `docs/claude-history.md`):
@@ -334,19 +336,68 @@ every word comes from config or the script.
   one WARNING; #8), and a non-finite fill, stop or risk is refused
   (`bad_fill`). An unreadable book aborts the runner. **Never hand-edit rows;
   never edit a closed row.**
-- **What it takes** (cycle `hc4-3`, since 2026-12-22; hc4-1 ran 2026-09-21 →
-  2026-11-02, hc4-2 2026-11-02 → 2026-12-22): `grade_raw` A/A+, LONG,
+- **What it takes** (cycle `hc4-4`, since 2026-12-24; hc4-1 ran 2026-09-21 →
+  2026-11-02, hc4-2 2026-11-02 → 2026-12-22, hc4-3 2026-12-22 → 2026-12-24):
+  `grade_raw` A/A+, LONG,
   the first armed complete plan walking `VIVEK_BOT_ENTRY_CELLS` 1W (reclaim,
   break) → 1D (break), on a row reacting at a weekly/3d level
   (`VIVEK_BOT_LEVEL_TF_ALLOW`). Funds/REITs out (the bot's own ringfenced
-  substring matcher), and since hc4-3 preferred lines, notes, warrants and
+  matcher, whole words since hc4-4), and since hc4-3 preferred lines, notes, warrants and
   LICs too (`VIVEK_BOT_EXCLUDE_PRODUCTS`: the name against
   `config.PRODUCT_NAME_PATTERNS`, skip `listed_product`; the bot still never
   reads the display field `is_product`). Gates: min price, min ADV and ≤2% of ADV, R:R ≥ 1.5,
   stop 1–25% (re-read at the FILL), NASDAQ earnings buffer 3 days on the
   market's date, 7-day re-entry cooldown, data ≤3 days old; a fill off a reused
-  cache frame is skipped and retried. Cells pinned equal to
+  cache frame is skipped and retried; since hc4-4 the share's own bar for the
+  day, and a buy after the bell waits for the next open (below). Cells pinned equal to
   `conviction.HC_CELLS` (`tests/test_bot_alignment.py`).
+- **hc4-4 changed** (owner, 24 Dec; `tests/test_hc44_rules.py`; the decision
+  doc, "24 Dec 2026: cycle hc4-4 starts"; one config switch a rule).
+  - Names (ringfenced `vivek_bot.py`, loosened on his ruling): the fund words
+    match whole words only (`VIVEK_BOT_FUND_WHOLE_WORDS`; NFLX, WTFC, TRMK,
+    TRST, ARC, ITS trade); an "Investments Limited" name is a LIC only under a
+    blank or financial sector (`VIVEK_BOT_LIC_NEEDS_SECTOR`,
+    `VIVEK_BOT_LIC_SECTORS`; PMV, NZK trade); a listing class of "Business
+    Development Company" or exactly "Depositary Shares" is a listed product
+    (`VIVEK_BOT_EXCLUDE_LISTING_CLASSES`); `VIVEK_BOT_REFUSE_SYMBOLS` is the
+    per-market ticker list (`vivek_bot.refused_symbol`, read in `plan_trade`;
+    NASDAQ: CSWC, NMFC, HRZN, RWAY as `listed_product`, eight REITs as
+    `fund_reit`; the ASX has its own REG). Rows already open stay (GAIN).
+    SPYX and QQQX are out of the crypto universe (`universe.CRYPTO_SKIP`).
+  - **A buy after the bell waits for the next open**
+    (`VIVEK_BOT_POST_BELL_NEXT_OPEN`): on a stock run with the regular session
+    shut (`_post_bell`), a plan that passed every fill check is not filled. The
+    intent goes on that market's canonical book, top-level `pending` (written
+    through `scanner.output`, never in the combined book or its twin, checked
+    by `--verify`: `_pending_problems`). It holds no slot. On its `due` day
+    (the next session), in session with the guard clear, `run_market` puts it
+    to `vivek_bot.decide()` again BEFORE that scan's rows, then the earnings
+    check, then fills at the day's OPEN off the share's own daily bar through
+    `_ticket_to_position` (stop cap, don't-chase, fill R:R) plus the stop
+    floor. An open outside those is `open_refused` and the intent ends; no
+    room, a halt, a cached frame or no own bar yet = it waits for the next run
+    of that session; after it, `intent_lapsed`. Finished intents are filed on
+    `pending_done` (200 kept, report only). The filled row carries `intent`
+    {day, close, recorded_at}, never `post_bell`. A symbol with a live intent
+    is not decided afresh. The scan's bot line says it (`pending_note`).
+  - **The share's own bar** (stocks): a buy needs a bar dated today in the
+    name's own frame (`VIVEK_BOT_FILL_NEEDS_OWN_BAR`, skip `no_own_bar`,
+    retried next run). So does a sale, on EVERY open row
+    (`VIVEK_BOT_SALE_NEEDS_OWN_BAR`, `vivek_run._sale_gate`): with none, no
+    stop, target, trail or time stop is booked. The way out: after
+    `VIVEK_BOT_STALE_SALE_SESSIONS` (2) full sessions since the last bar with
+    volume, a DUE sale (stop hit at that price, or the time stop) is booked at
+    the last traded price; the row keeps its real `exit_reason` and carries
+    `stale_close` {price_date, sessions}. Hand closes are never gated.
+  - A RECLAIM's R:R is re-measured at the fill too
+    (`VIVEK_BOT_FILL_RECHECK_TRIGGERS` = break, reclaim).
+  - ASX confluence alerts are not logged off a scan stamped from the bell to
+    bar-final (`CONF_ALERT_WAIT_BAR_FINAL`, `confluence_alert.waits_for_final_bar`).
+  - The replay mirrors the names and the reclaim check; it cannot model the
+    bar rules (it already fills at the next open, on the name's own bars).
+    Tests whose frames end on one fixed day switch the two own-bar rules off
+    in their autouse fixture, as they do the no-bar rule.
+  Its checkpoint lines are PR-17..PR-21 (below).
 - **hc4-3 changed** (owner, 22 Dec; `tests/test_hc43_rules.py`): no 3D
   reclaim (a row with only that plan is `no_cell_plan`, and a row is now
   graded on its 1W or 1D cell plan, else its first armed plan); the listed
@@ -596,8 +647,9 @@ response (no new 3D reclaims) went in with hc4-3 on 22 Dec.
 entry-cohort lines keep their dates: PR-9, PR-14 and PR-15 have every entry
 in and are read on 24 Dec, PR-10 on 30 Dec, PR-12 on 11 Jan 2027 (first read
 22 Dec: −0.162R over 20, HOLD); PR-11 and PR-13 got no entries and cannot be
-read; PR-16 stands at 29 of 40. Never pooled with hc4-3's.
-**hc4-3** (`VIVEK_BOT_CYCLE_TAG`) is live from 22 Dec; the journal's per-cell
+read; PR-16 stands at 29 of 40. Never pooled with a later cycle's.
+**hc4-3** (2026-12-22 → 2026-12-24) ENDED on the owner's ruling, with no lines of its own.
+**hc4-4** (`VIVEK_BOT_CYCLE_TAG`) is live from 24 Dec; the journal's per-cell
 board reads `cycle_tag` + `entry_cells` from `bot_rules.json`.
 `docs/DECISIONS_2026-10-14.md` holds the OWNER items and a frozen register
 PR-0..PR-21, pinned to `PREREG` in `scripts/decision_pack.py`

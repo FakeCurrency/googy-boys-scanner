@@ -112,8 +112,9 @@ def test_config_ships_the_gate_and_the_cycle_tag():
     assert tuple(config.VIVEK_BOT_LEVEL_TF_ALLOW) == ("weekly", "3d")
     # w3-1 ended 2026-09-21 with the cell alignment; hc4-1 ended 2026-11-02
     # when the owner approved hc4-2; hc4-2 ended 2026-12-22 on his "New cycle
-    # now" (docs/DECISIONS_2026-10-14.md).
-    assert config.VIVEK_BOT_CYCLE_TAG == "hc4-3"
+    # now"; hc4-3 ended 2026-12-24 on his "Start hc4-4 when built"
+    # (docs/DECISIONS_2026-10-14.md).
+    assert config.VIVEK_BOT_CYCLE_TAG == "hc4-4"
     # The gate must never be widenable to an unknown level by accident: the
     # allowlist may only ever contain levels the engine actually publishes.
     assert set(config.VIVEK_BOT_LEVEL_TF_ALLOW) <= {"weekly", "3d", "h4"}

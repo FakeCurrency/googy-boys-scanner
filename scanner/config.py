@@ -650,6 +650,74 @@ VIVEK_BOT_EXCLUDE_PRODUCTS = True
 # (`no_bar`) and watched: WATCHDOG_NO_BAR_WARN_SESSION_H, further down.
 VIVEK_BOT_SKIP_NO_BAR_TODAY = True
 
+# ── hc4-4 (owner, 2026-12-24: "Yes on all", then "Start hc4-4 when built") ───
+# The numbers are the owner's list of 24 Dec; the measured "smallest change"
+# for each naming item is docs/archive/PRODUCT_RULE_NAMES_2026-12-22.md.
+#
+# 3. The two "investment company" name patterns refuse a row only when its
+#    sector is one of VIVEK_BOT_LIC_SECTORS (lower case; "" = blank). Measured
+#    on the directories of 24 Dec: frees Premier Investments (PMV, a retailer)
+#    and NZ King Salmon (NZK) and nothing else; every LIC stays out. Both
+#    patterns must be members of PRODUCT_NAME_PATTERNS (test-pinned).
+VIVEK_BOT_LIC_NEEDS_SECTOR = True
+VIVEK_BOT_LIC_PATTERNS = (r"\bINVESTMENTS (LIMITED|LTD)\b", r"\bINVESTMENT (COMPANY|CO)\b")
+VIVEK_BOT_LIC_SECTORS = ("", "financial services", "not applic", "class pend")
+# 4. The fund words (vivek_bot._FUND_NAME_KEYWORDS) are matched as WHOLE
+#    WORDS: "ETF" no longer sits inside NETFLIX, "TRUST" inside Wintrust.
+#    Measured: frees NFLX, WTFC, TRMK, TRST, ARC, ITS and refuses nothing new
+#    (WTFCN, a Wintrust preferred line, is still refused, by the product
+#    rule). Northern Trust and the like stay refused: "Trust" is a word there.
+VIVEK_BOT_FUND_WHOLE_WORDS = True
+# 5. Listing classes that are products, matched on the NAME as the exchange
+#    lists it (upper case): a business development company (hits GAIN only)
+#    and a class that is exactly "Depositary Shares" (hits WAFDP only; an
+#    "American Depositary Shares" line is a company and does not match).
+#    Bot only: the deck's display tag (PRODUCT_NAME_PATTERNS) is untouched.
+VIVEK_BOT_EXCLUDE_LISTING_CLASSES = True
+VIVEK_BOT_PRODUCT_CLASS_PATTERNS = (r" - BUSINESS DEVELOPMENT COMPANY\s*$",
+                                    r" - DEPOSITARY SHARES\s*$")
+# 5 and 6. Names the two rules above cannot see, refused BY SYMBOL, per market
+# (a symbol is not an identity across markets: REG is Regis Healthcare on the
+# ASX). {market: {symbol: skip code}}. Business development companies listed as
+# common stock (listed_product) and the eight NASDAQ property trusts listed as
+# common stock with no REIT or Trust in the name (fund_reit). A row already in
+# the book stays as taken (GAIN; never closed to fix a gate). The replay and
+# both backtests leave the same names out (vivek_backtest.refused_as_product).
+VIVEK_BOT_REFUSE_LISTED = True
+VIVEK_BOT_REFUSE_SYMBOLS = {
+    "nasdaq": {
+        "CSWC": "listed_product", "NMFC": "listed_product",
+        "HRZN": "listed_product", "RWAY": "listed_product",
+        "AGNC": "fund_reit", "EQIX": "fund_reit", "GLPI": "fund_reit",
+        "LAMR": "fund_reit", "LINE": "fund_reit", "PECO": "fund_reit",
+        "REG": "fund_reit", "SBAC": "fund_reit",
+    },
+}
+# 12a. A STOCK fill is never booked at a close nobody could still get. When the
+#    regular session is already shut at the fill (vivek_run._post_bell: in
+#    practice the 16:00-16:15 runs, 24 of the 182 hc4-1/hc4-2 stock fills), the
+#    bot records the INTENT on the market's canonical book (top-level
+#    `pending`, never a row, never in the combined book or its public twin)
+#    and fills it on that market's NEXT session at that day's OPEN, read from
+#    the name's own daily bar, on the first in-session run that has it. Every
+#    fill-time gate is read again from that open and every book rule (caps,
+#    sector, company, cooldown, loss guard, earnings) at that run: an intent
+#    reserves no slot. One not filled in that session lapses, with its reason.
+VIVEK_BOT_POST_BELL_NEXT_OPEN = True
+# 13. A buy needs the share's OWN price bar for the day: no fill for a name
+#    whose frame has no bar dated today, even when other names have one
+#    (VIVEK_BOT_SKIP_NO_BAR_TODAY above is all-or-nothing). Stock markets only.
+#    Skip `no_own_bar`; the next run tries again.
+VIVEK_BOT_FILL_NEEDS_OWN_BAR = True
+# 14. A sale (stop, target, trail, time stop) needs the share's own bar for
+#    the day too. The escape: once the share has gone
+#    VIVEK_BOT_STALE_SALE_SESSIONS full sessions without a trade, a sale that
+#    is due (the stop is hit at the last traded price, or the time stop is
+#    due) is booked at that price and the row says so (`stale_close`). Applies
+#    to EVERY open row, whatever its cycle; a hand close is never held back.
+VIVEK_BOT_SALE_NEEDS_OWN_BAR = True
+VIVEK_BOT_STALE_SALE_SESSIONS = 2
+
 # ── PRODUCT flag — DISPLAY-ONLY, published as `is_product` (2026-08-19) ──────
 # Name patterns for the non-operating instrument classes the fund keyword list
 # (vivek_bot._FUND_NAME_KEYWORDS) structurally misses. Measured on the live
@@ -739,7 +807,14 @@ VIVEK_BOT_LEVEL_TF_ALLOW = ("weekly", "3d")
 # carry "hc4-3": no 3D reclaim, no fund/LIC/preferred product row
 # (VIVEK_BOT_EXCLUDE_PRODUCTS), the loss guard reads the last accepted mark
 # for a price the run refused, and the crypto feed drops unfinished candles.
-VIVEK_BOT_CYCLE_TAG = "hc4-3"
+# 2026-12-24: cycle "hc4-3" ENDED by the owner's ruling ("Yes on all", then
+# "Start hc4-4 when built"); it ran 22 to 24 Dec. Its open rows keep their tag
+# and run to their exits under the rules they were opened with, but for the
+# sale rule (VIVEK_BOT_SALE_NEEDS_OWN_BAR), which prices every open row's sale.
+# New rows carry "hc4-4": the hc4-3 rules plus the block headed "hc4-4" above
+# (name rules, the next-open fill, the own-bar rules) and the fill re-check on
+# reclaims too.
+VIVEK_BOT_CYCLE_TAG = "hc4-4"
 # THE FILL RE-CHECK (#152, hc4-2). A break plan's entry is the level that was
 # broken, but the trigger bar has already closed above it, so the book fills
 # higher (median 3.96% above the plan entry live; WBC filled 0.03R below its
@@ -749,7 +824,10 @@ VIVEK_BOT_CYCLE_TAG = "hc4-3"
 # refused for every trigger by the journal's don't-chase guard. It only ever
 # refuses entries; the refused slot goes to the next-ranked row (the refill).
 # Empty = off.
-VIVEK_BOT_FILL_RECHECK_TRIGGERS = ("break",)
+# hc4-4 (owner, 2026-12-24, item 15): reclaims too. A weekly reclaim fills
+# away from its plan entry as a break does, and its reward is owed the same
+# second look.
+VIVEK_BOT_FILL_RECHECK_TRIGGERS = ("break", "reclaim")
 # ONE POSITION PER COMPANY (#12, hc4-2). Two listed lines of one issuer
 # (FWONA + FWONK, GOOG + GOOGL, FOX + FOXA) are one bet. The company is the
 # issuer part of the listing name -- NASDAQ names read "Issuer - Class X
@@ -1002,7 +1080,7 @@ VIVEK_PARITY_SLOT_SCALE_MIN = 3
 # live book's market mix at entry, read from these cycles' rows in
 # journal/vivek_bot_book.json at run time (equal weights, with a note, when
 # the book is unreadable).
-VIVEK_PARITY_LIVE_CYCLES = ("hc4-1", "hc4-2", "hc4-3")
+VIVEK_PARITY_LIVE_CYCLES = ("hc4-1", "hc4-2", "hc4-3", "hc4-4")
 # NEXT100 #18: every variant that passes the grid is re-run (baseline + that
 # variant only) on a second sample that shares no name with the first -- the
 # even stride over the names the first draw left -- before its verdict reads
@@ -2214,6 +2292,14 @@ CONF_ALERT_MIN_LENSES  = 3           # only PUSH alignments with at least this m
                                      # removal: confluence_alert still computes what deserves a
                                      # push and records it as undelivered, so the next channel
                                      # pings everything current on its first run.)
+# hc4-4 (owner, 2026-12-24, item 12b): a market named here logs no alignment
+# off a VIVEK scan stamped after its bell (VIVEK_JOURNAL_SESSION's close) and
+# before its daily bar is final (BAR_FINAL: ASX 16:40 Sydney). At the 16:00 to
+# 16:15 scan 72.7% of ASX rows read a different last close a session later, so
+# an alert logged there is an alert on a price that did not stand. The pass
+# inside the 16:40 closing scan logs what still aligns. Report path only: no
+# trade reads the ALERTS log. Empty = off.
+CONF_ALERT_WAIT_BAR_FINAL = ("asx",)
 # THE site's address (REFINE200 #129): chart links in alerts, the digest's app
 # link and ops.py's site-probe all read this one constant. Two copies cannot
 # import it: crypto_bot.yml's freshness curl (commented to point here) and the

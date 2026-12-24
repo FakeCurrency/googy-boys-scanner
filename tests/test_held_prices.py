@@ -122,7 +122,13 @@ def test_the_stamp_moves_no_stop_no_time_stop_and_no_price(tmp_path, monkeypatch
     plain = drive(tmp_path / "without")
 
     exits = {t["symbol"]: t for t in stamped[-1]["closed"]}
-    assert (exits["LOW"]["exit_reason"], exits["LOW"]["exit_date"]) == ("stop", "2026-12-18")
+    # hc4-4 (owner, 24 Dec 2026, item 14): a sale needs the share's own bar. On
+    # 18 Dec LOW had gone one full session without a trade, so its stop waited;
+    # by 22 Dec it was three, and the due stop was booked at the last traded
+    # price with the mark. PPC's time stop on 11 Jan goes the same way.
+    assert (exits["LOW"]["exit_reason"], exits["LOW"]["exit_date"]) == ("stop", "2026-12-22")
+    assert exits["LOW"]["stale_close"] == {"price_date": "2026-12-16", "sessions": 3}
+    assert exits["PPC"]["stale_close"]["price_date"] == "2026-12-16"
     assert (exits["PPC"]["exit_reason"], exits["PPC"]["exit_date"], exits["PPC"]["exit_price"],
             exits["PPC"]["last_trade_day"]) == ("time", "2027-01-11", 1.85, "2026-12-16")
     clock = ("updated_at", "closed_at")

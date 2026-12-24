@@ -176,6 +176,10 @@ def _fixture_frames_end_on_one_fixed_day(monkeypatch):
     so the no-bar-today rule (owner, 2026-12-22) would shut every later run.
     It is switched off here and held by its own tests in test_shut_days.py."""
     monkeypatch.setattr(config, "VIVEK_BOT_SKIP_NO_BAR_TODAY", False)
+    # hc4-4 (2026-12-24): the same goes for the two own-bar rules, which ask
+    # each name for a bar dated today. Held by tests/test_hc44_rules.py.
+    monkeypatch.setattr(config, "VIVEK_BOT_FILL_NEEDS_OWN_BAR", False)
+    monkeypatch.setattr(config, "VIVEK_BOT_SALE_NEEDS_OWN_BAR", False)
 
 
 def _frame(last_close):
@@ -283,7 +287,9 @@ def test_a_risk_pct_plan_keeps_its_configured_risk_pct():
 def test_review_flags_are_re_measured_at_the_fill(monkeypatch):
     monkeypatch.setattr(config, "VIVEK_BOT_REVIEW_DAILY_LOSS_PCT", 7.5)   # $337.50
     # $300 at the signal (clean) -> $400 at a 104 fill (flagged)
-    plan = _fixed_plan(stop=88.0)
+    # targets far enough that the 104 fill still pays 2.0 to TP2 (hc4-4: a
+    # reclaim's R:R is measured again at the fill)
+    plan = _fixed_plan(stop=88.0, tp2=136.0, tp3=150.0)
     assert plan["risk_usd"] == 300.0
     pos = vr._ticket_to_position({"plan": plan}, 104.0, "asx", "2026-10-14")
     assert [f["code"] for f in pos["review"]] == ["heavy_risk"]

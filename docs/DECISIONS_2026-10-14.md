@@ -3055,3 +3055,99 @@ has to be true first, and what stops it afterwards.
 
 Changing any of the four is his ruling, written here with its date.
 
+## 24 Dec 2026: cycle hc4-4 starts
+
+Viv was walked through items 3 to 20 and 22 of the overnight review and said
+"Yes on all", then "Start hc4-4 when built". hc4-3 ended that day (it ran 22
+to 24 Dec). Its open rows keep their tag and run to their exits under the
+rules they were opened with, but for the one rule below that covers every
+open row (the sale rule, item 14). Each rule has its own switch in
+`scanner/config.py`. The tests are `tests/test_hc44_rules.py` and
+`tests/test_product_rule_universe.py`.
+
+**Which names the bot buys**
+
+- **3. PMV and NZK are ordinary companies.** A name with "Investments
+  Limited" or "Investment Company" in it counts as a listed investment
+  company only when its sector is blank, "Financial Services", "Not Applic"
+  or "Class Pend". Every real one keeps its refusal.
+- **4. The fund words are whole words.** "ETF" no longer matches inside
+  "Netflix", "TRUST" inside "Wintrust" or "Trustmark". Free to trade: NFLX,
+  WTFC, TRMK, TRST, ARC, ITS. Nothing new is refused by this.
+- **5. More listed products are refused:** any listing whose class is
+  "Business Development Company" or exactly "Depositary Shares" (GAIN,
+  WAFDP), and by ticker CSWC, NMFC, HRZN and RWAY. The GAIN row already open
+  stays.
+- **6. Eight NASDAQ REITs that are listed as common stock are refused by
+  ticker:** AGNC, EQIX, GLPI, LAMR, LINE, PECO, REG, SBAC. The list is
+  NASDAQ's only: the ASX has its own REG.
+- **7. No ruling.** PAX, VINP and NGI stay refused. Nothing was done.
+- **8. SPYX and QQQX are out of the crypto universe** (tokens that track an
+  index fund).
+
+Twenty-two names changed in the test's list of 145, and no other.
+
+**When the bot buys and sells**
+
+- **12a. A buy found after the bell waits for the next open.** A stock scan
+  that lands after the closing bell (16:00 to 16:15) reads the day's close,
+  a price no order sent then could get. How it was built:
+  - The plan goes through every check a fill goes through at that close. If
+    it passes, nothing is bought. The buy is noted on that market's own book
+    file, in a list called `pending`: the name, the day, the day it is due
+    (the market's next session), the close that was not taken, and the one
+    plan the bot had walked to.
+  - A noted buy holds no slot and is not a position. It is not in the
+    combined book or on the site.
+  - On the due day, in session, the bot reads everything again as it stands
+    then: the name rules, the caps (60 open, the dollar cap, six a sector),
+    one per company, the cooldown, earnings and the loss guard. Then it
+    fills at that day's OPEN, read from the share's own daily bar, through
+    the same code every fill uses. So the stop must be 1% to 25% from the
+    open, and the reward from the open must still be 1.5 or more.
+  - An open at or under the stop, or at or past the first target, is
+    refused, and the noted buy is dropped.
+  - No room, a halted book, or no bar of its own yet: it waits for the next
+    scan of that same session.
+  - Not filled by the end of that session: it is dropped ("lapsed").
+  - While a buy is noted the bot does not buy that name any other way.
+  - What became of each noted buy is kept on the book (`pending_done`, the
+    newest 200). `--verify` checks the `pending` list on every scan.
+  - The filled row carries `intent` (the day it was noted and the close
+    that was not taken) and never the after-the-bell flag.
+- **12b. ASX alerts wait for the final bar.** The alert pass skips the ASX
+  when its scan is stamped from 16:00 and before 16:40 Sydney. The closing
+  scan's pass logs what still lines up.
+- **13. A buy needs the share's own bar for the day.** If the share has no
+  price bar dated today, the price on hand is an earlier day's close, and
+  nothing is bought. The next scan tries again. Stocks only.
+- **14. A sale needs it too, on every open row.** No stop, target, trail or
+  time stop is booked for a share with no price bar of its own for the day.
+  One way out, so a halted share is not held for good: once the share has
+  gone two full sessions without a trade, a sale that is DUE is booked at
+  the last traded price. Due means the stop is hit at that price, or the
+  28-day time stop has come. The row keeps its real reason (stop or time)
+  and carries a mark, `stale_close`, with the date of that last trade and
+  the sessions counted. No target is banked that way. Hand closes are never
+  held back.
+- **15. A reclaim's reward is measured again at the fill,** as a break's
+  has been since hc4-2. Under 1.5 from the real fill, no buy.
+- **16 and 17 were turned down** (a 7-day wait after a time stop; the 3D
+  reclaim stays out). Nothing was built.
+
+**What the replay can and cannot say about these.** The replay leaves out
+the same names the bot refuses, the ticker lists included, and re-checks a
+reclaim's reward at the fill. It cannot test 12a, 13 or 14: it already buys
+at the next open and only ever trades on a share's own bars. Item 4 changes
+which names are in the replay's list before its draw, so its sample is not
+the 23 Dec one.
+
+**Limits, said plainly**
+
+- A noted buy is priced at the open even when the first scan of the day
+  runs an hour later. The replay prices its buys the same way.
+- If the due day turns out to have no price bars at all (a closure nobody
+  listed, or a dead feed), the noted buy lapses.
+- "Own bar" means any bar dated today, even one with no volume.
+- hc4-4's checkpoint lines are PR-17 to PR-21 ("hc4-4 register (frozen 24
+  Dec 2026)" above). They were frozen before these rules were built.

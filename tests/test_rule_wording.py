@@ -273,6 +273,23 @@ def test_the_rulebook_says_the_four_entry_rules_it_left_out():
     assert "a listed public holiday, or a day when no name on it has a price bar) the bot opens, closes and time-stops nothing" in rows["Entry timing"]
 
 
+def test_the_rulebook_says_hc4_4s_bar_rules_and_its_typed_words_are_configs():
+    """24 Dec 2026, cycle hc4-4: the next-open fill and the own-bar rules each
+    have a row, filled from bot_rules.json; the typed words are the fallback."""
+    assert _static("post_bell_next_open") == [
+        "bought at the next session’s open" if config.VIVEK_BOT_POST_BELL_NEXT_OPEN else "bought at the close"]
+    buy, sell = config.VIVEK_BOT_FILL_NEEDS_OWN_BAR, config.VIVEK_BOT_SALE_NEEDS_OWN_BAR
+    assert _static("own_bar") == ["needed to buy and to sell" if buy and sell else "needed to buy" if buy
+                                  else "needed to sell" if sell else "not needed"]
+    assert _static("stale_sale_sessions") == [str(config.VIVEK_BOT_STALE_SALE_SESSIONS)]
+    html = _read(SYSTEM_HTML)
+    for key in ("post_bell_next_open", "own_bar", "stale_sale_sessions"):
+        assert f'set("{key}"' in html, f"system.html no longer fills data-r={key!r} from bot_rules.json"
+    rows = _rule_rows()
+    assert "A noted buy holds no slot" in rows["A signal after the bell"]
+    assert "Hand closes are never held back" in rows["The share’s own price bar"]
+
+
 def test_the_rulebook_says_which_sectors_the_cap_counts():
     """Since hc4-2 the cap counts GICS sectors, so banks and financial services share one."""
     gics = config.VIVEK_BOT_SECTOR_GICS
@@ -293,6 +310,10 @@ _NOT_ON_THE_PAGE = {
     "market_holidays": "in words: Entry timing, 'a listed public holiday'",
     "crypto_majors": "in words: Crypto correlation, 'majors vs alts buckets'",
     "sector_gics": "in words: Per-sector cap, 'the 11 GICS groups'", "tp_scale": "in words: the exit ladder",
+    "fund_whole_words": "in words: the fund row, 'matched as whole words'",
+    "lic_needs_sector": "in words: the product row, 'only when its sector is blank or financial services'",
+    "exclude_listing_classes": "in words: the product row, 'business development companies and depositary shares'",
+    "refuse_symbols": "in words: the fund and product rows, 'by ticker'",
 }
 
 
