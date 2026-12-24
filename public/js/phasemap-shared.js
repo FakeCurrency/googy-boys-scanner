@@ -24,6 +24,42 @@ window.PM = (() => {
     if (a < 2) return x.toFixed(3);
     return x.toFixed(2);
   };
+  // Both edges of a band as they are printed (ruleset 1.4.1). The same rule as
+  // phasemap/narrate/renderer.py fmt_edges, over this page's own fmtPrice; both
+  // run tests/fixtures/phasemap_band_cases.json. An edge floored at one
+  // published price step prints as itself with no trailing zeros; two edges that print alike while the
+  // published prices are further apart get more decimals until they differ; a
+  // band no wider than one published price is that one price. The two numbers
+  // are phasemap/config.py price_decimals and PRICE_SIG_FIGS (pinned).
+  const PUBLISH_DP = 4;
+  const PUBLISH_SIG = 6;
+  const fmtEdges = (low, high) => {
+    const a = fmtPrice(low), b = fmtPrice(high);
+    if (typeof low !== "number" || typeof high !== "number" ||
+        !isFinite(low) || !isFinite(high)) return [a, b];
+    const ref = Math.max(Math.abs(low), Math.abs(high));
+    if (!(ref > 0)) return [a, b];
+    const pdp = Math.max(PUBLISH_DP, PUBLISH_SIG - 1 - Math.floor(Math.log10(ref)));
+    const step = Math.pow(10, -pdp);
+    if (low > 0 && low <= 1.5 * step && high > 2.5 * step) {
+      // the floor price itself, plain decimals, no trailing zeros
+      const d = Math.min(20, 11 - Math.floor(Math.log10(low)));
+      return [low.toFixed(d).replace(/0+$/, ""), b];
+    }
+    if (a !== b) return [a, b];
+    if (Math.round((high - low) / step) > 1) {
+      const from = (a.split(".")[1] || "").length + 1;
+      for (let d = from; d <= Math.min(pdp, 20); d++) {
+        const a2 = low.toFixed(d), b2 = high.toFixed(d);
+        if (a2 !== b2) return [a2, b2];
+      }
+    }
+    return [a, a];
+  };
+  const fmtBand = (low, high) => {
+    const e = fmtEdges(low, high);
+    return e[0] === e[1] ? e[0] : e[0] + "–" + e[1];
+  };
   // A 'YYYY-MM-DD' calendar day as "15 Dec" (the year only when it is not
   // this one). Anything else is returned as it came.
   const fmtDay = (ymd) => {
@@ -102,7 +138,7 @@ window.PM = (() => {
       // UI100 #77 (2026-10-20): a spent zone fades as a whole rung (its
       // prices too), so the live bands are what the eye lands on.
       return `<div class="pm-rung${done ? " pm-rung-done" : ""}">
-        <span class="pm-rung-prices">${fmtPrice(z.low)}–${fmtPrice(z.high)}</span>
+        <span class="pm-rung-prices">${fmtBand(z.low, z.high)}</span>
         <span class="pm-band ${cls}${done}">
           <span class="pm-band-label">${esc(zoneLabel(z))}${conf}</span>
           <span class="pm-band-status">${esc(z.status)}</span>
@@ -583,7 +619,7 @@ window.PM = (() => {
       `Tap to retry</button>`;
   }
 
-  return { fmtPrice, fmtTurnover, fmtDay, esc,
+  return { fmtPrice, fmtEdges, fmtBand, fmtTurnover, fmtDay, esc,
            ladderHTML, metricsHTML, headBadgesHTML, warnTagsHTML, identityHTML,
            stepperHTML, whyHTML, whyListHTML, glossaryHTML, stripDisclaimer,
            isFundReit, toggleSpeak, stopSpeak,

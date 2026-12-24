@@ -3707,6 +3707,8 @@
       // loads first, pinned in chart_refine) — this was a copy of its old
       // 8-dp-and-strip rule that printed BONK/FLOKI bands as "0." (REFINE200 WP16).
       const pf = (x) => (window.PM && window.PM.fmtPrice ? window.PM.fmtPrice(x) : (x == null ? "—" : String(x)));
+      // A band prints the way the ladder prints it (PM.fmtBand, ruleset 1.4.1).
+      const pb = (lo, hi) => (window.PM && window.PM.fmtBand ? window.PM.fmtBand(lo, hi) : pf(lo) + "–" + pf(hi));
       const SRC_LABEL = { box_high: "box high", box_low: "box low", equal_highs: "equal highs",
         equal_lows: "equal lows", prior_high: "prior high", prior_low: "prior low",
         yearly_open: "yearly open", quarterly_open: "quarterly open", monthly_open: "monthly open",
@@ -3826,7 +3828,7 @@
           const src = (z.sources || []).map((s2) => SRC_LABEL[s2] || s2).join(" + ");
           return `<div class="pm-zone-tip-row"><b style="color:${col}">${esc(label)}` +
             `${z.confluence > 1 ? ` ×${z.confluence}` : ""}</b> ` +
-            `${pf(z.low)}–${pf(z.high)} · mid ${pf((z.low + z.high) / 2)} · ${esc(z.status)}` +
+            `${pb(z.low, z.high)} · mid ${pf((z.low + z.high) / 2)} · ${esc(z.status)}` +
             (src ? `<span class="pm-zone-tip-src">${esc(src)}</span>` : "") + `</div>`;
         }).join("");
         zoneTip.style.display = "block";

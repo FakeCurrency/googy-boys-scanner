@@ -58,8 +58,12 @@ def module0_tags(ind) -> list:
         # 1.4.0: Yahoo fills a suspension with flat zero-volume days, so the
         # dates show no gap. No trade at all on the newest halt_gap_days + 1
         # bars is the same warning.
+        # 1.4.1: only where the feed carries volume for the name at all. A
+        # series with none on any bar (Yahoo has none for some coins) says
+        # nothing about trading, so it is no halt.
         last = ind.volume[-(CONFIG.halt_gap_days + 1):]
-        if len(last) == CONFIG.halt_gap_days + 1 and not any(v > 0 for v in last):
+        if len(last) == CONFIG.halt_gap_days + 1 and not any(v > 0 for v in last) \
+                and any(v > 0 for v in ind.volume):
             tags.append("HALT_RISK")
     return tags
 

@@ -827,7 +827,15 @@ Chart files rewrite only on byte
 change; 2 dated snapshots kept; `--limit`/`--tickers` write to scratch unless
 `--publish`. Publishing knobs live outside `PhaseMapConfig` (no RULESET bump).
 The tree must not mention `IGNITION_`. Inverted-looking grades and crypto on
-Yahoo are OWNER (spec) items. `RULESET_VERSION` is 1.4.0 (owner, 2026-12-22:
+Yahoo are OWNER (spec) items. `RULESET_VERSION` is 1.4.1 (owner, 2026-12-24:
+a quiet range that ends with no sweep is dropped, so a later sweep takes the
+current 40-bar range; a band one price wide is printed as that one price and a
+floored edge without its trailing zeros ("0.00000001"), on the cards, the
+ladder and the chart (`fmt_band` / `PM.fmtBand`, one case table,
+`tests/fixtures/phasemap_band_cases.json`; the data is still a band, and a trap
+card's equal lows or highs keep "1.300–1.300"); no HALT RISK from zero volume on a name the feed has no
+volume for at all. The hit-rate sentence is silent until the next Sunday
+replay writes the statistics at 1.4.1. 1.4.0, 2026-12-22:
 the zero-volume HALT RISK tag, gapped targets consumed, the range cleared on
 reset, bands never at zero or one price, "closed through" on the cards).
 **In the weekly replay a signal whose price never came back to its entry level is no
