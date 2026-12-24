@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-24T12:48:29+00:00",
+  "generated_at": "2026-12-24T22:12:39+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-23",
@@ -49,10 +49,10 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 171,
-    "screened": 146,
+    "downloaded": 170,
+    "screened": 144,
     "skipped": {
-      "short history": 25
+      "short history": 26
     },
     "counts": {
       "IGNITING": 0,
@@ -67,21 +67,21 @@
       "raw_last": "2026-12-24",
       "expected_completed": "2026-12-23",
       "lagging": 0,
-      "screened": 171,
+      "screened": 170,
       "completed_dist": {
-        "2026-12-23": 171
+        "2026-12-23": 170
       },
       "raw_dist": {
-        "2026-12-24": 171
+        "2026-12-24": 170
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 115,
-        "yahoo": 35,
-        "coinbase": 21
+        "binance_vision": 114,
+        "yahoo": 34,
+        "coinbase": 22
       },
       "dead": {
         "binance": "HTTP 451",
@@ -93,6 +93,7 @@
         "ALFW",
         "APEPE",
         "AXYC",
+        "B",
         "BC",
         "BDX",
         "BGB",
@@ -107,6 +108,7 @@
         "CC",
         "COCO",
         "CRCLX",
+        "CRX",
         "DGAI",
         "FLASH",
         "GOMINING",
@@ -140,8 +142,6 @@
         "QRL",
         "RAIN",
         "RLB",
-        "SHFL",
-        "SKYAI",
         "SN51",
         "SOON",
         "SOSO",
@@ -150,7 +150,7 @@
         "ULTIMA",
         "VSN"
       ],
-      "yahoo_fallback": 35,
+      "yahoo_fallback": 34,
       "identity_rejected": {
         "BR": [
           "yahoo"
@@ -170,6 +170,9 @@
           "binance_vision"
         ],
         "LIT": [
+          "binance_vision"
+        ],
+        "PROS": [
           "binance_vision"
         ],
         "XMR": [
@@ -197,9 +200,9 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 171,
+      "fresh": 170,
       "reused": 0,
-      "merged": 171,
+      "merged": 170,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 6
@@ -208,7 +211,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 97.6
+    "elapsed_s": 112.1
   },
   "results": [],
   "errors": []
