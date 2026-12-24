@@ -1176,6 +1176,10 @@
     stale_cache: ["no price", "only a cached price was available, so no fill"],
     no_price: ["no price", "no live price this run"],
     refused_at_fill: ["fill refused", "refused at the fill (chased past TP1, a stop too wide, or the R:R gone)"],
+    post_bell: ["next open", "the signal came after the bell, so the bot buys at the next session's open if its rules still hold there"],
+    open_refused: ["open refused", "the next session's open was outside its rules (at or under the stop, at or past the first target, or too little reward left)"],
+    intent_lapsed: ["lapsed", "its buy at the next session's open was not filled in that session"],
+    no_own_bar: ["no bar today", "the share has no price bar of its own for the day yet"],
     level_gate: ["H4 level", "it is reacting at its H4 / daily level, and the bot takes weekly and 3-day levels only"],
     grade_excluded: ["grade held", "the grade shown is held over from an earlier scan; this one scored it lower than the bot buys"],
     wide_stop: ["wide stop", "its stop is wider than the bot allows"],
@@ -1187,7 +1191,7 @@
     stale_data: ["old data", "its prices were too old to trade on"],
     bad_level_order: ["bad levels", "its entry, stop and targets are out of order"],
     fund_reit: ["fund", "the bot skips funds and REITs"],
-    listed_product: ["product", "the bot skips preferred shares, notes, warrants and listed investment companies"],
+    listed_product: ["product", "the bot skips preferred shares, notes, warrants, listed investment companies and business development companies"],
     shorts_disabled: ["long only", "the bot takes longs only"],
   };
   function notTaken(r) {

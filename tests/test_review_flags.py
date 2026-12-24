@@ -32,9 +32,13 @@ pytestmark = pytest.mark.risk
 
 
 def _plan(entry=100.0, stop=96.0, **kw):
+    # Targets in multiples of the stop distance, so the stated 3.0 R:R is the
+    # plan's own at any stop width: since hc4-4 a reclaim's R:R is measured
+    # again at the fill, and a 24% stop under a +12% target would be refused.
+    risk = entry - stop
     p = {"armed": True, "entry_trigger": "reclaim",
          "entry": entry, "stop": stop,
-         "tp1": entry * 1.06, "tp2": entry * 1.12, "tp3": entry * 1.20,
+         "tp1": entry + 1.5 * risk, "tp2": entry + 3.0 * risk, "tp3": entry + 5.0 * risk,
          "rr": 3.0, "scale": [0.25, 0.50, 0.15]}
     p.update(kw)
     return p

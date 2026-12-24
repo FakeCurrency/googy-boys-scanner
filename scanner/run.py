@@ -179,6 +179,17 @@ def bot_rules_payload() -> dict:
         "exclude_funds": config.VIVEK_BOT_EXCLUDE_FUNDS,
         "exclude_products": config.VIVEK_BOT_EXCLUDE_PRODUCTS,
         "skip_no_bar_today": config.VIVEK_BOT_SKIP_NO_BAR_TODAY,
+        # hc4-4 (owner, 2026-12-24): the name rules, the next-open fill and
+        # the own-bar rules, as they stand. The page's words read these.
+        "fund_whole_words": config.VIVEK_BOT_FUND_WHOLE_WORDS,
+        "lic_needs_sector": config.VIVEK_BOT_LIC_NEEDS_SECTOR,
+        "exclude_listing_classes": config.VIVEK_BOT_EXCLUDE_LISTING_CLASSES,
+        "refuse_symbols": ({m: sorted(v) for m, v in config.VIVEK_BOT_REFUSE_SYMBOLS.items()}
+                           if config.VIVEK_BOT_REFUSE_LISTED else {}),
+        "post_bell_next_open": config.VIVEK_BOT_POST_BELL_NEXT_OPEN,
+        "fill_needs_own_bar": config.VIVEK_BOT_FILL_NEEDS_OWN_BAR,
+        "sale_needs_own_bar": config.VIVEK_BOT_SALE_NEEDS_OWN_BAR,
+        "stale_sale_sessions": config.VIVEK_BOT_STALE_SALE_SESSIONS,
         # Tradeability gates (2026-07: quality-of-fill filters, not strategy)
         "min_price": dict(config.VIVEK_BOT_MIN_PRICE),
         "max_stop_pct": config.VIVEK_BOT_MAX_STOP_PCT,
@@ -667,11 +678,18 @@ def main() -> None:
                         nobar = vivek_run.no_bar_note(market_key)
                     except Exception:       # wording only, as above
                         nobar = None
+                    # Next-open intents (hc4-4, 2026-12-24): buys held over
+                    # from after the bell, and what became of them this run.
+                    try:
+                        pend = vivek_run.pending_note(market_key)
+                    except Exception:       # wording only, as above
+                        pend = None
                     print(f"  bot book: {bo} open | {bs} short"
                           f"{' | DRY-RUN' if config.VIVEK_BOT_DRY_RUN else ''}"
                           + (f" | {market_key.upper()} is shut all day ({shut}): nothing "
                              f"opened, closed or time-stopped" if shut else "")
-                          + (f" | {nobar}" if nobar else ""))
+                          + (f" | {nobar}" if nobar else "")
+                          + (f" | {pend}" if pend else ""))
                 except Exception as e:
                     # REFINE200 #20. This used to print "skipped" and walk on,
                     # so a run_market crash -- the book not managed, no stop

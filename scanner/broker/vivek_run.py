@@ -367,6 +367,9 @@ def verify_books(head: bool = True) -> list[str]:
          realized_r finite; risk_usd, where the row has one, finite and > 0;
          and entry_date, which the time stop counts from: a date, and not
          after the day the book was saved (_open_row_money_problems).
+      7. the pending next-open intents (hc4-4, item 12a): `pending` a list of
+         usable intents, one per symbol, none for a symbol the book holds
+         (_pending_problems).
     """
     problems: list[str] = []
     market_files = [m for m in config.MARKETS if _market_book_file(m).exists()]
@@ -385,6 +388,8 @@ def verify_books(head: bool = True) -> list[str]:
             continue
         if isinstance(mb.get("open"), list):
             problems += _open_row_money_problems(market, mb["open"], _saved_day(market, mb))
+        # hc4-4, item 12a: the next-open intents the book carries between runs.
+        problems += _pending_problems(market, mb)
         if market in head_books and isinstance(mb.get("open"), list) \
                 and isinstance(mb.get("closed"), list):
             problems += _append_only_problems(market, head_books[market], mb)
@@ -2296,6 +2301,233 @@ def no_bar_today(market: str, frames: dict | None, today: dt.date) -> bool:
     return _bars_today(frames, today) is False
 
 
+# ── hc4-4 (owner, 2026-12-24): the share's OWN bar, and the next-open fill ───
+
+def _own_bar_today(frame, today: dt.date) -> bool:
+    """Does this ONE name's frame hold a bar dated `today` (the market's own
+    date) or later? False for no frame, an empty one or an unreadable label.
+    Items 13 and 14: a buy and a sale each need it (stock markets only)."""
+    last = _last_bar_date(frame)
+    return last is not None and last >= today
+
+
+def _last_traded_bar(frame) -> dt.date | None:
+    """The date of the newest bar in which the share TRADED (volume above 0).
+    Yahoo fills a halted share's past days with flat bars of volume 0, so the
+    newest BAR is not the newest TRADE. A frame with no volume column, or a
+    newest volume that does not read, proves nothing either way: the newest
+    readable bar stands. A frame of nothing but zero-volume bars answers its
+    oldest bar (the last trade is at least that old). None = no readable bar."""
+    try:
+        if frame is None or not len(frame):
+            return None
+        stamps = list(frame.index)
+        vols = frame["Volume"].tolist() if "Volume" in frame else None
+    except Exception:                                  # noqa: BLE001
+        return None
+    oldest = None
+    for i in range(len(stamps) - 1, -1, -1):
+        bar = _bar_day(stamps[i])
+        if bar is None:
+            break
+        if vols is None:
+            return bar
+        vol = vols[i]
+        if not isinstance(vol, (int, float)) or not vol >= 0:
+            return bar if oldest is None else oldest
+        if vol > 0:
+            return bar
+        oldest = bar
+    return oldest
+
+
+def _sessions_between(market: str, after: dt.date, before: dt.date) -> int:
+    """FULL sessions of `market` strictly between two dates (weekends and the
+    listed closures left out, time_stop.no_session). Bounded: a gap of more
+    than a year answers the year's count."""
+    n, d = 0, after + dt.timedelta(days=1)
+    for _ in range(370):
+        if d >= before:
+            break
+        if not _no_session(market, d):
+            n += 1
+        d += dt.timedelta(days=1)
+    return n
+
+
+def _sale_gate(market: str, frame, today: dt.date) -> tuple[str, dict | None]:
+    """Item 14 (owner, 2026-12-24): may this run book a SALE for a held share?
+
+      ("ok", None)       its frame has its own bar for the day, the rule is
+                         off, or the market has no session (crypto)
+      ("hold", info)     no bar of its own for the day: no stop, target, trail
+                         or time stop is booked this run
+      ("stale", info)    no bar of its own for the day AND the share has gone
+                         VIVEK_BOT_STALE_SALE_SESSIONS full sessions without a
+                         trade: a sale that is DUE is booked at the last
+                         traded price and the row is marked (`stale_close`)
+
+    info = {"price_date": the last traded bar's date (ISO, or None),
+            "sessions": full sessions since it}.
+    """
+    if not (config.VIVEK_BOT_SALE_NEEDS_OWN_BAR and config.VIVEK_JOURNAL_SESSION.get(market)):
+        return "ok", None
+    if _own_bar_today(frame, today):
+        return "ok", None
+    last = _last_traded_bar(frame)
+    quiet = _sessions_between(market, last, today) if last is not None else 0
+    info = {"price_date": last.isoformat() if last else None, "sessions": quiet}
+    need = int(config.VIVEK_BOT_STALE_SALE_SESSIONS or 0)
+    if last is not None and need > 0 and quiet >= need:
+        return "stale", info
+    return "hold", info
+
+
+def _next_session_day(market: str, day: dt.date) -> dt.date:
+    """The market's first session day AFTER `day` (weekends and the listed
+    closures skipped, time_stop.no_session)."""
+    d = day + dt.timedelta(days=1)
+    for _ in range(30):
+        if not _no_session(market, d):
+            return d
+        d += dt.timedelta(days=1)
+    return d
+
+
+def _session_over(market: str, now: dt.datetime) -> bool:
+    """Is the bot's own window for `now`'s day already behind it (past the
+    session close plus the feed delay, market-local)? False for crypto."""
+    sess = config.VIVEK_JOURNAL_SESSION.get(market)
+    if not sess:
+        return False
+    return now.hour * 60 + now.minute > sess[2] * 60 + sess[3] + int(
+        config.VIVEK_JOURNAL_FEED_DELAY_MIN or 0)
+
+
+#: The scan-row fields a pending intent keeps: what vivek_bot.decide() reads to
+#: take the row again, and what the fill stamps report. Nothing else.
+_INTENT_ROW_KEYS = ("symbol", "name", "sector", "dir", "grade", "grade_raw",
+                    "entry_types", "price", "adv_usd", "score", "level_tf")
+_INTENT_PLAN_KEYS = ("armed", "entry_trigger", "entry", "stop", "tp1", "tp2", "tp3",
+                     "rr", "scale", "trigger_bar", "level", "sma_window")
+_INTENT_PRICES = ("entry", "stop", "tp1", "tp2", "tp3")
+#: decide() refusals that only mean "no room right now": a due intent waits for
+#: a later run of its session on them. Every other refusal ends it.
+_INTENT_WAIT_CODES = _CAPACITY_SKIPS | {"global_cap_unknown"}
+#: How many finished intents the book keeps (`pending_done`, newest last).
+_PENDING_DONE_KEEP = 200
+
+
+def _intent_problem(it, market: str) -> str | None:
+    """Why this `pending` entry is not a usable intent, or None when it is.
+    The ONE shape check: run_market drops what fails it (and says so), and
+    --verify fails on it, so a bad entry can never sit in a saved book."""
+    if not isinstance(it, dict):
+        return f"not an object ({type(it).__name__})"
+    sym = it.get("symbol")
+    if not isinstance(sym, str) or not sym.strip():
+        return "no symbol"
+    if it.get("market") != market:
+        return f"{sym}: market {it.get('market')!r} is not {market!r}"
+    try:
+        day = dt.date.fromisoformat(str(it.get("day")))
+        due = dt.date.fromisoformat(str(it.get("due")))
+    except ValueError:
+        return f"{sym}: 'day' / 'due' do not read as dates ({it.get('day')!r}, {it.get('due')!r})"
+    if not due > day:
+        return f"{sym}: due {due} is not after the day it was recorded ({day})"
+    row = it.get("row")
+    plans = row.get("plans") if isinstance(row, dict) else None
+    if not isinstance(row, dict) or row.get("symbol") != sym \
+            or not isinstance(plans, dict) or len(plans) != 1:
+        return f"{sym}: 'row' is not one scan row with one plan"
+    plan = next(iter(plans.values()))
+    if not isinstance(plan, dict) or any(_finite_pos(plan.get(k)) is None for k in _INTENT_PRICES):
+        return f"{sym}: the plan's entry, stop and targets are not finite prices above 0"
+    return None
+
+
+def _pending_problems(market: str, book: dict) -> list[str]:
+    """--verify's check of the pending intents (hc4-4, item 12a): `pending` a
+    list of usable intents (_intent_problem), one per symbol, none for a
+    symbol the book already holds; `pending_done` a list of objects."""
+    out: list[str] = []
+    pend = book.get("pending")
+    if pend is not None and not isinstance(pend, list):
+        return [f"{market}: 'pending' is not a list"]
+    seen: set[str] = set()
+    held = {str(p.get("symbol") or "").upper() for p in book.get("open") or []
+            if isinstance(p, dict)}
+    for it in pend or []:
+        why = _intent_problem(it, market)
+        if why:
+            out.append(f"{market}: pending intent {why}")
+            continue
+        sym = it["symbol"].upper()
+        if sym in seen:
+            out.append(f"{market}: pending intent {sym} is listed twice")
+        if sym in held:
+            out.append(f"{market}: pending intent {sym} is for a symbol the book already holds")
+        seen.add(sym)
+    done = book.get("pending_done")
+    if done is not None and (not isinstance(done, list)
+                             or any(not isinstance(x, dict) for x in done)):
+        out.append(f"{market}: 'pending_done' is not a list of objects")
+    return out
+
+
+def _intent_from(row: dict, out: dict, *, market: str, day: str, due: dt.date,
+                 close: float, yf: str | None, level_asof: str | None,
+                 now: dt.datetime) -> dict:
+    """The intent recorded for a plan the bot would have filled after the
+    bell: the scan row cut down to the ONE plan the bot walked to, so decide()
+    takes the same plan again at the next open and nothing else of the row can
+    drift in. A deep copy through JSON: the book never shares a dict with the
+    scan's rows."""
+    tf = out["plan"]["timeframe"]
+    plan = ((row.get("plans") or {}).get(tf)) or {}
+    kept = {k: row[k] for k in _INTENT_ROW_KEYS if k in row}
+    kept["plans"] = {tf: {k: plan[k] for k in _INTENT_PLAN_KEYS if k in plan}}
+    it = {"symbol": out["plan"]["symbol"], "market": market, "day": day,
+          "due": due.isoformat(),
+          "recorded_at": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          "close": round(float(close), 8), "yf": yf, "row": kept}
+    if level_asof:
+        it["level_asof"] = level_asof
+    return json.loads(output.dumps(it))
+
+
+def _intent_done(book: dict, it: dict, outcome: str, code: str, now: dt.datetime, **extra) -> None:
+    """File a finished intent (filled, refused or lapsed) on the book's
+    `pending_done`, newest last, at most _PENDING_DONE_KEEP of them. REPORT
+    ONLY: nothing reads it to decide anything."""
+    rec = {"symbol": it.get("symbol") if isinstance(it, dict) else None,
+           "day": it.get("day") if isinstance(it, dict) else None,
+           "due": it.get("due") if isinstance(it, dict) else None,
+           "close": it.get("close") if isinstance(it, dict) else None,
+           "outcome": outcome, "code": code,
+           "at": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **extra}
+    done = book.get("pending_done")
+    done = done if isinstance(done, list) else []
+    book["pending_done"] = (done + [rec])[-_PENDING_DONE_KEEP:]
+
+
+#: {market: {"recorded", "filled", "refused", "lapsed", "waiting"}} for this
+#: process's last run of the market, emptied at the start of every run. The
+#: scan's bot line reads it through pending_note.
+LAST_PENDING: dict[str, dict] = {}
+
+
+def pending_note(market: str) -> str | None:
+    """Plain ASCII words for the scan's bot line when this process's last run
+    of `market` recorded, filled, refused or dropped a next-open intent, or
+    still holds one, else None."""
+    rec = LAST_PENDING.get(market) or {}
+    parts = [f"{rec[k]} {k}" for k in ("recorded", "filled", "refused", "lapsed", "waiting")
+             if rec.get(k)]
+    return ("next-open buys: " + ", ".join(parts)) if parts else None
+
+
 def run_market(market: str, results: list[dict], frames: dict, universe: list[dict],
                equity: float | None = None, dry_run: bool | None = None,
                now: dt.datetime | None = None, scan_at=None) -> dict:
@@ -2340,6 +2572,7 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
     # The no-bar rule is judged further down, on the frames as they stand AFTER
     # the held-name refetch. This run's own note starts empty.
     LAST_NO_BAR.pop(market, None)
+    LAST_PENDING.pop(market, None)
     yf_map = {u["symbol"]: u["yf"] for u in universe}
     from ..data import anchor_of, mark_age_h, venue_of  # deferred, like fetch below
     costs = costs_for(market)                         # fees + slippage R-drag (None = off)
@@ -2548,13 +2781,32 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                 except Exception as e:
                     _stamp_failed(market, "next-open stamp", pos.get("id"), e)
             was_open = pos.get("status") == "open"
-            _mark(pos, price, day, costs)
+            # A SALE NEEDS THE SHARE'S OWN BAR FOR THE DAY (hc4-4, owner,
+            # 2026-12-24, item 14; every open row, whatever its cycle). With
+            # none, `price` is an earlier day's close: no stop, target, trail
+            # or time stop is booked off it ("hold"), unless the share has
+            # gone two full sessions without a trade ("stale"): then a sale
+            # that is DUE -- the stop is hit at that last traded price, or the
+            # time stop is due -- is booked there and the row is marked.
+            sale, quiet = _sale_gate(market, frames.get(yf_map.get(pos["symbol"])), now.date())
+            if sale == "hold":
+                log.info("vivek_run [%s]: %s [no_own_bar] no price bar of its own for %s "
+                         "(last trade %s, %s full session(s) ago) - no sale is booked "
+                         "off an earlier day's close this run", market, pos["symbol"], day,
+                         (quiet or {}).get("price_date"), (quiet or {}).get("sessions"))
+            elif sale == "stale":
+                is_long = pos.get("direction") == "long"
+                stop = vivek_guard._finite(pos.get("stop"))
+                if stop is not None and (price <= stop if is_long else price >= stop):
+                    _mark(pos, price, day, costs)        # the stop, at the last traded price
+            else:
+                _mark(pos, price, day, costs)
             # Day-14 stamp (hc4-2 item 4) -- REPORT ONLY, before any exit below.
             _stamp_d14(pos, price, day)
             # Time stop: hasn't reached TP1 after MAX_HOLD_DAYS → it's going
             # nowhere and squatting in a scarce slot. Runners past TP1 are
             # exempt (already risk-free). Session-only, like every other fill.
-            if (pos.get("status") == "open" and max_hold > 0
+            if (sale != "hold" and pos.get("status") == "open" and max_hold > 0
                     and not pos.get("tp1_hit")
                     and (_held_days(pos, day) or 0) > max_hold):
                 _close_time_stop(pos, price, day, costs)
@@ -2562,6 +2814,14 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                          "closed @ %g (%+.2fR)", market, pos["symbol"],
                          _held_days(pos, day), price, pos.get("realized_r") or 0)
             if was_open and pos.get("status") == "closed":
+                if sale == "stale":
+                    # The marker (item 14): this close was booked at a price
+                    # from an earlier day. exit_reason stays the real one.
+                    pos["stale_close"] = dict(quiet or {})
+                    log.warning("vivek_run [%s]: %s closed (%s) at its last traded price "
+                                "%g of %s: %s full sessions without a trade", market,
+                                pos["symbol"], pos.get("exit_reason"), price,
+                                (quiet or {}).get("price_date"), (quiet or {}).get("sessions"))
                 # Close-side stamps -- REPORT ONLY, on a row THIS run just
                 # closed, off the frame its exit price was read from. Each
                 # apart: one never costs the other, or the run its book write.
@@ -2816,15 +3076,140 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                  "/".join(config.VIVEK_BOT_LEVEL_TF_ALLOW or ()),
                  level_gate_skipped)
     cooldown = _cooldown_symbols(book, market, day)
+    added = 0
+    earnings_gate = (market in (config.VIVEK_BOT_EARNINGS_MARKETS or ()))
+    earnings_buffer = int(config.VIVEK_BOT_EARNINGS_BUFFER_DAYS or 0)
+    opened_events: list[dict] = []          # for the end-of-run alert digest
+    fill_codes: dict[str, str] = {}      # why a plan was refused at the fill (report only)
+    has_session = bool(config.VIVEK_JOURNAL_SESSION.get(market))
+
+    # 3b) THE NEXT-OPEN INTENTS (hc4-4, owner, 2026-12-24, item 12a). A plan the
+    # bot would have filled after the bell was not filled: it was recorded on
+    # this market's book (`pending`). Here, BEFORE today's rows are decided:
+    #   * an intent whose session has passed (or that does not read) is dropped
+    #     and filed, on ANY run, in session or not;
+    #   * on its due day, in session with the guard clear, each intent is put
+    #     to vivek_bot.decide() again against the book as it stands NOW (caps,
+    #     sector, company, cooldown: an intent reserved nothing), then to the
+    #     earnings buffer, then filled at that day's OPEN from the name's own
+    #     daily bar through the same _ticket_to_position every fill uses (the
+    #     stop cap, don't-chase, the R:R re-check; an open at or under the stop
+    #     is refused there). No bar of its own yet, only a cached frame, or no
+    #     room right now = it waits for the next run of that session.
+    pending_tally = {"recorded": 0, "filled": 0, "refused": 0, "lapsed": 0}
+    pending: list[dict] = []
+    for it in (book.get("pending") if isinstance(book.get("pending"), list) else []):
+        why = _intent_problem(it, market)
+        if why:
+            log.warning("vivek_run [%s]: pending intent dropped, it does not read (%s)",
+                        market, why.encode("ascii", "backslashreplace").decode("ascii"))
+            _intent_done(book, it, "refused", "bad_intent", now)
+            pending_tally["refused"] += 1
+        elif day > it["due"] or (day == it["due"] and _session_over(market, now)):
+            log.info("vivek_run [%s]: pending intent %s (recorded %s) LAPSED - not filled "
+                     "in its session of %s", market, it["symbol"], it["day"], it["due"])
+            _intent_done(book, it, "lapsed", "intent_lapsed", now)
+            pending_tally["lapsed"] += 1
+            if is_open:
+                fill_codes[it["symbol"].upper()] = "intent_lapsed"
+        else:
+            pending.append(it)
+    intent_fills: list[dict] = []
+    intent_meta: dict[str, dict] = {}    # filled row id -> {yf, level_asof} (stamps only)
+    intent_rows: list[dict] = []
+    intent_decisions: list[dict] = []
+    due_now = [it for it in pending if it["due"] == day]
+    if due_now and is_open and not guard["breached"]:
+        intent_rows = [it["row"] for it in due_now]
+        min_stop = float(config.VIVEK_BOT_MIN_STOP_PCT or 0)
+        for it in due_now:
+            sym = it["symbol"]
+            key = sym.upper()
+            # One decide() an intent, in the order they were recorded, each
+            # against the book as the one before it left it.
+            d_i = vivek_bot.decide([it["row"]], equity, market=market,
+                                   open_book=_open_book_view(book, market),
+                                   cooldown_syms=cooldown, **gate)
+            intent_decisions.append(d_i)
+            if d_i["plans"]:
+                out = d_i["plans"][0]
+            else:
+                code = str(((d_i["skipped"] or [{}])[0]).get("code") or "skip")
+                if code in _INTENT_WAIT_CODES:
+                    fill_codes[key] = code           # no room right now: it waits
+                else:
+                    log.info("vivek_run [%s]: pending intent %s REFUSED at its open [%s]",
+                             market, sym, code)
+                    _intent_done(book, it, "refused", code, now)
+                    pending.remove(it)
+                    pending_tally["refused"] += 1
+                    fill_codes[key] = code
+                continue
+            t = it.get("yf") or yf_map.get(sym)
+            frame = frames.get(t) if t else None
+            if max_mark_h and mark_age_h(frame, now) > 0:
+                fill_codes[key] = "stale_cache"      # only a cached frame: it waits
+                continue
+            bar = _bar_stamp(frame, -1) if _last_bar_date(frame) == now.date() else None
+            if bar is None:
+                fill_codes[key] = "no_own_bar"       # no bar of its own for the day yet: it waits
+                continue
+            if earnings_gate and _earnings_within(t, earnings_buffer, today=now.date(),
+                                                  cache=_EARNINGS_CACHE):
+                log.info("vivek_run [%s]: pending intent %s REFUSED at its open [earnings] "
+                         "reports within %dd", market, sym, earnings_buffer)
+                _intent_done(book, it, "refused", "earnings", now, open=bar["open"])
+                pending.remove(it)
+                pending_tally["refused"] += 1
+                fill_codes[key] = "earnings"
+                continue
+            walked = next(iter(it["row"]["plans"].values()))
+            pos = _ticket_to_position(out, bar["open"], market, day,
+                                      level_tf=it["row"].get("level_tf"),
+                                      trigger_bar=walked.get("trigger_bar"))
+            # The stop's FLOOR is read again from the open too (the cap is
+            # inside _ticket_to_position): under it the name is glued to its
+            # level and the fixed notional buys a position that cannot move.
+            if pos is not None and min_stop > 0 and (
+                    abs(pos["entry"] - float(out["plan"]["stop"])) / pos["entry"] * 100.0 < min_stop):
+                log.info("SKIP  %-8s [stop_too_tight] stop under %g%% from the open %g",
+                         sym, min_stop, pos["entry"])
+                pos = None
+            if pos is None or any(p["symbol"] == sym and p.get("market") == market
+                                  for p in book["open"]):
+                log.info("vivek_run [%s]: pending intent %s REFUSED at its open %g "
+                         "[open_refused]", market, sym, bar["open"])
+                _intent_done(book, it, "refused", "open_refused", now, open=bar["open"])
+                pending.remove(it)
+                pending_tally["refused"] += 1
+                fill_codes[key] = "open_refused"
+                continue
+            # REPORT ONLY: what the fill was carried over from.
+            pos["intent"] = {"day": it["day"], "close": it.get("close"),
+                             "recorded_at": it.get("recorded_at")}
+            book["open"].append(pos)
+            opened_events.append(pos)
+            intent_fills.append(pos)
+            intent_meta[str(pos.get("id"))] = {"yf": t, "level_asof": it.get("level_asof")}
+            added += 1
+            _intent_done(book, it, "filled", "OK", now, open=bar["open"], id=pos.get("id"))
+            pending.remove(it)
+            pending_tally["filled"] += 1
+            log.info("vivek_run [%s]: pending intent %s (recorded %s after the bell at %s) "
+                     "FILLED at the open %g of %s", market, sym, it["day"], it.get("close"),
+                     bar["open"], day)
+    # A symbol with a live intent is not decided afresh this run: its buy is
+    # the intent's, at the open, or nothing.
+    pending_syms = {it["symbol"].upper() for it in pending}
+    for it in pending:
+        fill_codes.setdefault(it["symbol"].upper(), "post_bell")
+
+    open_book = _open_book_view(book, market)
     decision = vivek_bot.decide(results, equity, market=market, open_book=open_book,
                                 cooldown_syms=cooldown, **gate)
     asked = results                      # the rows behind `decision` (_record_skips)
 
     # 4) fill new entries at the current intraday price (session only, guard clear).
-    added = 0
-    earnings_gate = (market in (config.VIVEK_BOT_EARNINGS_MARKETS or ()))
-    earnings_buffer = int(config.VIVEK_BOT_EARNINGS_BUFFER_DAYS or 0)
-    opened_events: list[dict] = []          # for the end-of-run alert digest
     # symbol → level_tf from this scan's rows (audit stamp on new tickets).
     level_tf_by_sym = {
         str(r.get("symbol") or "").upper(): r.get("level_tf")
@@ -2835,7 +3220,12 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
     row_by_sym = {str(r.get("symbol") or "").upper(): r
                   for r in (results or []) if r.get("symbol")}
     decisions = [decision]               # every decide() pass, for the rank stamp
-    fill_codes: dict[str, str] = {}      # why a plan was refused at the fill (report only)
+    # 12a: a stock fill with the regular session already shut is not booked.
+    # 13: a stock fill needs the name's own bar for the day.
+    defer = bool(config.VIVEK_BOT_POST_BELL_NEXT_OPEN and has_session
+                 and _post_bell(market, now))
+    needs_own_bar = bool(config.VIVEK_BOT_FILL_NEEDS_OWN_BAR and has_session)
+    recorded_now: list[dict] = []        # intents this run recorded
     if is_open and not guard["breached"]:
         plans = decision["plans"]
         refused: set[str] = set()        # skipped at the fill this run
@@ -2845,6 +3235,8 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
             skipped_now: set[str] = set()
             for out in plans:
                 sym = out["plan"]["symbol"]
+                if str(sym).upper() in pending_syms:
+                    continue                 # its buy is a pending intent's (3b above)
                 # A FILL needs a price fetched THIS run (VIVEK_BOT_MAX_MARK_AGE_H):
                 # skipping is re-tried next run; a fill off a cached frame books a
                 # price nobody traded at.
@@ -2859,6 +3251,18 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                     log.info("SKIP  %-8s [no_price] no live price this run", sym)
                     skipped_now.add(str(sym).upper())
                     fill_codes[str(sym).upper()] = "no_price"
+                    continue
+                # THE SHARE'S OWN BAR (hc4-4, owner, 2026-12-24, item 13). The
+                # no-bar rule above is all-or-nothing: with a bar for ANY name
+                # the session is open, and a name that has not traded yet was
+                # filled at an earlier day's close (LFG, 26 Nov: 3.17 on a day
+                # it never traded under 3.22). Now each buy needs its own
+                # frame to hold a bar dated today; the next run tries again.
+                if needs_own_bar and not _own_bar_today(frames.get(yf_map.get(sym)), now.date()):
+                    log.info("SKIP  %-8s [no_own_bar] no price bar of its own for %s - "
+                             "no fill off an earlier day's close", sym, day)
+                    skipped_now.add(str(sym).upper())
+                    fill_codes[str(sym).upper()] = "no_own_bar"
                     continue
                 # Earnings gap-avoidance (best-effort, fail-open) — only for the
                 # handful of names actually being filled, never the universe.
@@ -2887,6 +3291,38 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                 if any(p["symbol"] == sym and p.get("market") == market for p in book["open"]):
                     skipped_now.add(str(sym).upper())
                     continue
+                if defer:
+                    # AFTER THE BELL (hc4-4, owner, 2026-12-24, item 12a): this
+                    # price is the day's close and no order sent now could get
+                    # it. The plan passed every gate a fill passes, so the
+                    # INTENT is recorded and the buy is priced at the next
+                    # session's open (3b above), where every gate is read
+                    # again. Not added to skipped_now: within this run it keeps
+                    # the place decide() gave it, so no refill is spent on it.
+                    srow = row_by_sym.get(str(sym or "").upper()) or {}
+                    try:
+                        asof = _plan_asof(market, frames.get(yf_map.get(sym)),
+                                          _scan_clock(market, scan_at, now))
+                    except Exception:                    # noqa: BLE001 (a report stamp)
+                        asof = None
+                    it = _intent_from(srow, out, market=market, day=day,
+                                      due=_next_session_day(market, now.date()),
+                                      close=price, yf=yf_map.get(sym), level_asof=asof, now=now)
+                    why = _intent_problem(it, market)
+                    if why:                              # never save what --verify would refuse
+                        log.warning("vivek_run [%s]: no intent recorded for %s (%s)", market,
+                                    sym, why.encode("ascii", "backslashreplace").decode("ascii"))
+                        skipped_now.add(str(sym).upper())
+                        fill_codes[str(sym).upper()] = "refused_at_fill"
+                        continue
+                    pending.append(it)
+                    recorded_now.append(it)
+                    pending_syms.add(str(sym).upper())
+                    pending_tally["recorded"] += 1
+                    fill_codes[str(sym).upper()] = "post_bell"
+                    log.info("vivek_run [%s]: AFTER THE BELL - %s not filled at the close %g; "
+                             "intent recorded for the open of %s", market, sym, price, it["due"])
+                    continue
                 book["open"].append(pos)
                 opened_events.append(pos)
                 added += 1
@@ -2913,28 +3349,62 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
                      market, refills, len(skipped_now), ", ".join(sorted(skipped_now)),
                      ", ".join(sorted(capped)))
             asked = [r for r in results if str(r.get("symbol") or "").upper() not in refused]
+            # An intent recorded THIS run keeps, for this run only, the place
+            # decide() gave it: the re-decide sees it as held (its own row
+            # comes back dup_symbol, and stays `post_bell` on the record).
+            held_view = _open_book_view(book, market) + [
+                {"symbol": it["symbol"], "direction": "long",
+                 "sector": it["row"].get("sector", ""),
+                 "notional": float(config.VIVEK_BOT_POSITION_NOTIONAL or 0),
+                 "name": it["row"].get("name", "")} for it in recorded_now]
             decision = vivek_bot.decide(
-                asked, equity, market=market, open_book=_open_book_view(book, market),
+                asked, equity, market=market, open_book=held_view,
                 cooldown_syms=cooldown, **gate)
             decisions.append(decision)
             plans = decision["plans"]
 
-    if opened_events:
+    # The book keeps its intents (top level, like `no_bar`; never a row, never
+    # in the combined view). No key at all when there is none.
+    if pending:
+        book["pending"] = pending
+    else:
+        book.pop("pending", None)
+    if any(pending_tally.values()) or pending:
+        LAST_PENDING[market] = {**pending_tally, "waiting": len(pending) - len(recorded_now)}
+
+    new_fills = [p for p in opened_events if not any(p is q for q in intent_fills)]
+    # Stamped apart: an intent's fill is stamped off the row it was recorded
+    # with, a fill of this scan off this scan's row.
+    for group, g_rows, g_dec, g_start in (
+            (intent_fills, intent_rows, intent_decisions, open_at_start),
+            (new_fills, results, decisions, open_at_start + len(intent_fills))):
+        if not group:
+            continue
+        g_yf = yf_map if group is new_fills else {
+            **yf_map, **{p["symbol"]: intent_meta[str(p.get("id"))]["yf"] for p in group}}
         try:                     # REPORT ONLY: a stamp may never cost a fill its record
-            _stamp_fills(opened_events, market=market, rows=results, decisions=decisions,
-                         closed_now=closed_events, open_at_start=open_at_start,
+            _stamp_fills(group, market=market, rows=g_rows, decisions=g_dec,
+                         closed_now=closed_events, open_at_start=g_start,
                          open_elsewhere=gate.get("open_elsewhere") if max_total else 0,
                          now=now, earnings_on=earnings_gate and earnings_buffer > 0,
-                         yf_map=yf_map)
+                         yf_map=g_yf)
         except Exception as e:
             _stamp_failed(market, "fill stamps", ",".join(
-                str(p.get("id")) for p in opened_events), e)
+                str(p.get("id")) for p in group), e)
         try:                     # REPORT ONLY, and apart: one set never costs the other
-            _stamp_fill_bars(opened_events, market=market, rows=results, frames=frames,
-                             yf_map=yf_map, now=now, scan_at=scan_at)
+            _stamp_fill_bars(group, market=market, rows=g_rows, frames=frames,
+                             yf_map=g_yf, now=now, scan_at=scan_at)
         except Exception as e:
             _stamp_failed(market, "fill-bar stamps", ",".join(
-                str(p.get("id")) for p in opened_events), e)
+                str(p.get("id")) for p in group), e)
+    for pos in intent_fills:
+        # An intent's fill was priced at an open, never after the bell, and its
+        # plan was built on the bars of the day it was recorded.
+        pos.pop("post_bell", None)
+        pos.pop("level_asof", None)
+        asof = (intent_meta.get(str(pos.get("id"))) or {}).get("level_asof")
+        if asof:
+            pos["level_asof"] = asof
 
     if is_open:
         try:                     # REPORT ONLY too: it may never cost the save below
@@ -2948,7 +3418,8 @@ def run_market(market: str, results: list[dict], frames: dict, universe: list[di
         # a gate that could not be answered. A dry run books none, so it
         # leaves the last real run's record standing.
         try:
-            _record_fail_open(market, opened_events, now, rows=results, yf_map=yf_map,
+            _record_fail_open(market, opened_events, now, rows=[*results, *intent_rows],
+                              yf_map=yf_map,
                               earnings_on=earnings_gate and earnings_buffer > 0,
                               sector_merge_ok=sector_merge_ok)
         except Exception as e:

@@ -71,6 +71,13 @@ _FUND_SECTOR_HINTS = ("reit", "real estate investment trust")
 _NON_OPERATING_SECTORS = {"not applicable", "not applic", "n/a"}   # the ETF/LIC/fund tag
 
 
+# hc4-4, item 4 (OWNER RULING 24 Dec 2026, a LOOSENING he ordered): the fund
+# words as WHOLE WORDS, so "ETF" inside NETFLIX and "TRUST" inside Wintrust no
+# longer refuse an operating company. Behind config.VIVEK_BOT_FUND_WHOLE_WORDS;
+# off = the substring test, as before.
+_FUND_WORD_RE = re.compile(r"\b(?:" + "|".join(re.escape(k) for k in _FUND_NAME_KEYWORDS) + r")\b")
+
+
 def _is_fund_or_reit(row: dict) -> bool:
     name = str(row.get("name") or "").upper()
     sector = str(row.get("sector") or "").strip().lower()
@@ -78,6 +85,8 @@ def _is_fund_or_reit(row: dict) -> bool:
         return True
     if sector in _NON_OPERATING_SECTORS:              # ETFs / LICs carry no operating sector
         return True
+    if _cfg.VIVEK_BOT_FUND_WHOLE_WORDS:
+        return bool(_FUND_WORD_RE.search(name))
     return any(kw in name for kw in _FUND_NAME_KEYWORDS)
 
 
@@ -88,9 +97,43 @@ def _is_fund_or_reit(row: dict) -> bool:
 _PRODUCT_RES = tuple(re.compile(p) for p in _cfg.PRODUCT_NAME_PATTERNS)
 
 
+# hc4-4, item 5 (owner ruling 24 Dec 2026, TIGHTENING): two listing classes
+# the patterns above miss, bot only (config.VIVEK_BOT_PRODUCT_CLASS_PATTERNS).
+_CLASS_RES = tuple(re.compile(p) for p in _cfg.VIVEK_BOT_PRODUCT_CLASS_PATTERNS)
+
+
 def _is_listed_product(row: dict) -> bool:
     name = str(row.get("name") or "").upper()
-    return any(rx.search(name) for rx in _PRODUCT_RES)
+    # hc4-4, item 3 (OWNER RULING 24 Dec 2026, a LOOSENING he ordered): the
+    # "investment company" patterns count only under a blank or financial
+    # sector label (config.VIVEK_BOT_LIC_SECTORS), so a retailer or a salmon
+    # farmer named "... Investments Limited" is a company again.
+    lic_counts = True
+    if _cfg.VIVEK_BOT_LIC_NEEDS_SECTOR:
+        sector = str(row.get("sector") or "").strip().lower()
+        lic_counts = sector in tuple(_cfg.VIVEK_BOT_LIC_SECTORS)
+    lic = tuple(_cfg.VIVEK_BOT_LIC_PATTERNS)
+    for rx in _PRODUCT_RES:
+        if rx.pattern in lic and not lic_counts:
+            continue
+        if rx.search(name):
+            return True
+    if _cfg.VIVEK_BOT_EXCLUDE_LISTING_CLASSES and any(rx.search(name) for rx in _CLASS_RES):
+        return True
+    return False
+
+
+def refused_symbol(symbol, market: str | None) -> str | None:
+    """hc4-4, items 5 and 6 (owner ruling 24 Dec 2026, TIGHTENING): the skip
+    code for a name refused BY SYMBOL on this market
+    (config.VIVEK_BOT_REFUSE_SYMBOLS: business development companies and
+    property trusts listed as common stock), else None. None for every name
+    while config.VIVEK_BOT_REFUSE_LISTED is off. The replay asks this same
+    function (vivek_backtest.refused_as_product)."""
+    if not _cfg.VIVEK_BOT_REFUSE_LISTED:
+        return None
+    table = (_cfg.VIVEK_BOT_REFUSE_SYMBOLS or {}).get(market) or {}
+    return table.get(str(symbol or "").strip().upper())
 
 
 def _cells() -> dict:
@@ -370,6 +413,18 @@ def plan_trade(row: dict, equity: float, market: str | None = None,
     decision = evaluate_setup(row, cells, min_rr)
     if not decision["take"]:
         return {**decision, "plan": None}
+
+    # hc4-4, items 5 and 6 (owner ruling 24 Dec 2026, TIGHTENING): a name the
+    # owner's list refuses by symbol on this market. Here, not in
+    # evaluate_setup, because the list is per market and this is where the
+    # market is known. It can only refuse an entry; a held row is untouched.
+    listed = refused_symbol(row.get("symbol"), market)
+    if listed:
+        sym = row.get("symbol", "?")
+        reason = f"{sym} is on the {market} refuse list ({listed}) - excluded from bot trading"
+        log.info("SKIP  %-8s [%s] %s", sym, listed, reason)
+        return {"take": False, "grade": decision.get("grade"), "reason": reason,
+                "code": listed, "plan": None}
 
     # Tradeability: sub-floor prices (e.g. a $0.021 ASX micro-cap) carry spreads
     # worth multiple R — a paper fill at "the price" is fiction. Per-market floor.

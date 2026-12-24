@@ -73,13 +73,17 @@ def test_the_cut_is_an_exit_rule_and_says_what_it_does():
 
 # ------------------------------------------------- hc4-2 mirrored
 
-def test_a_break_whose_rr_is_gone_at_the_fill_is_refused_and_a_reclaim_is_not():
+def test_a_fill_whose_rr_is_gone_is_refused_for_the_triggers_config_names(monkeypatch):
     """Plan: entry 100, stop 95, TP1 110, TP2 120. Filled at 108 (under TP1,
-    so don't-chase lets it through) the R:R is 12/13 = 0.92 < 1.5."""
+    so don't-chase lets it through) the R:R is 12/13 = 0.92 < 1.5. hc4-2
+    refused the break only; since hc4-4 (24 Dec 2026) the reclaim too."""
     brk = _series("B", signals=[(0, {"1W": "break"}, "A+", "weekly")])
     rec = _series("R", signals=[(0, {"1W": "reclaim"}, "A+", "weekly")])
     for s in (brk, rec):
         s.o[1], s.h[1] = 108.0, 109.0
+    book = vp.run_book([brk, rec], vp.baseline_rules())
+    assert book["taken"] == [] and book["gated"].get("fill_rr") == 2
+    monkeypatch.setattr(config, "VIVEK_BOT_FILL_RECHECK_TRIGGERS", ("break",))      # as hc4-2 ran
     book = vp.run_book([brk, rec], vp.baseline_rules())
     assert [t["symbol"] for t in book["taken"]] == ["R"]
     assert book["gated"].get("fill_rr") == 1

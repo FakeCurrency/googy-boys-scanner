@@ -225,7 +225,7 @@ def replay_frames(market: str, frames: dict, by_yf: dict) -> dict:
         # hc4-3: nor a listed product the bot refuses (its own matcher behind
         # its own switch, through the replay's one helper). The shards
         # partition the universe before this, so no other name moves.
-        if vbt.refused_as_product(u):
+        if vbt.refused_as_product(u, market):
             listed += 1
             continue
         replayed += 1

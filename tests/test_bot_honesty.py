@@ -93,13 +93,16 @@ def test_it_runs_at_entry_only():
     and never pass through _ticket_to_position, so nothing already open --
     CVLT, SMCI, BNB -- can be closed or skipped by this check."""
     src = (ROOT / "scanner" / "broker" / "vivek_run.py").read_text(encoding="utf-8")
-    assert src.count("_ticket_to_position(") == 2, "one definition, one call: the new-entry fill"
-    call = src.index("pos = _ticket_to_position(")
+    # hc4-4 (2026-12-24): a second new-entry call, the fill of a next-open
+    # intent. Both are entries; no held row passes through either.
+    assert src.count("_ticket_to_position(") == 3, "one definition, two calls: both new-entry fills"
+    assert src.count("pos = _ticket_to_position(") == 2
+    call = src.rindex("pos = _ticket_to_position(")     # the scan's own fill; the intent's sits above it
     # the new-entry loop walks decide()'s plans (and, after a fill refusal,
     # the refill's -- REFINE200 #6); either way only NEW tickets reach it
     loop = src.rindex("for out in plans:", 0, call)
     assert src.rindex('plans = decision["plans"]', 0, loop) > 0
-    assert src.count("\n", loop, call) < 40, "the call sits in the new-entry loop"
+    assert src.count("\n", loop, call) < 60, "the call sits in the new-entry loop"   # 40 until hc4-4's own-bar gate
     assert "[wide_stop_at_fill]" in src, "a refusal is logged with its own code"
 
 

@@ -22,13 +22,13 @@ def _plan(trigger="break"):
             "tp1": 106.0, "tp2": 112.0, "tp3": 120.0, "rr": 3.0, "scale": config.VIVEK_TP_SCALE_LONG}
 
 
-def _row(name="Operating Co", plans=None):
-    return {"symbol": "X", "name": name, "sector": "Industrials", "dir": "LONG", "grade": "A+",
+def _row(name="Operating Co", plans=None, sector="Industrials"):
+    return {"symbol": "X", "name": name, "sector": sector, "dir": "LONG", "grade": "A+",
             "plans": plans or {"1D": _plan()}}
 
 
-def test_the_cycle_is_hc4_3_and_the_3d_reclaim_is_in_no_cell():
-    assert config.VIVEK_BOT_CYCLE_TAG == "hc4-3"
+def test_the_3d_reclaim_is_in_no_cell():
+    assert config.VIVEK_BOT_CYCLE_TAG == "hc4-4"         # hc4-3 ran 22 to 24 Dec 2026; its cells stand
     assert config.VIVEK_BOT_ENTRY_CELLS == {"1W": ("reclaim", "break"), "1D": ("break",)}
     assert conviction.HC_CELLS == {tf: tuple(v) for tf, v in config.VIVEK_BOT_ENTRY_CELLS.items()}
     d = vb.evaluate_setup(_row(plans={"3D": _plan("reclaim")}))
@@ -44,11 +44,15 @@ def test_the_cycle_is_hc4_3_and_the_3d_reclaim_is_in_no_cell():
     "Acme Acquisition Corp - Warrants",
 ])
 def test_a_listed_product_is_refused_and_an_operating_company_is_not(name, monkeypatch):
-    d = vb.evaluate_setup(_row(name=name))
+    # hc4-4 (owner, 24 Dec 2026, item 3): an "Investments Limited" name is a
+    # LIC only under a blank or financial sector label, which every real LIC
+    # carries (HM1 "Not Applic" in the directory, NGI "Financial Services").
+    sector = "Financial Services" if "Investments" in name else "Industrials"
+    d = vb.evaluate_setup(_row(name=name, sector=sector))
     assert d["take"] is False and d["code"] == "listed_product"
     assert vb.evaluate_setup(_row(name="Preferred Networks Operating Co"))["take"] is True
     monkeypatch.setattr(config, "VIVEK_BOT_EXCLUDE_PRODUCTS", False)      # the switch is the only gate
-    assert vb.evaluate_setup(_row(name=name))["take"] is True
+    assert vb.evaluate_setup(_row(name=name, sector=sector))["take"] is True
 
 
 def test_the_loan_notes_and_the_franc_peg_are_out_of_the_crypto_universe():

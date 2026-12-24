@@ -49,6 +49,10 @@ def _fixture_frames_end_on_fixed_days(monkeypatch):
     """Frames here end on the day each test names, so the no-bar-today rule
     (owner, 2026-12-22) is held by its own tests in test_shut_days.py."""
     monkeypatch.setattr(config, "VIVEK_BOT_SKIP_NO_BAR_TODAY", False)
+    # hc4-4 (2026-12-24): the same goes for the two own-bar rules, which ask
+    # each name for a bar dated today. Held by tests/test_hc44_rules.py.
+    monkeypatch.setattr(config, "VIVEK_BOT_FILL_NEEDS_OWN_BAR", False)
+    monkeypatch.setattr(config, "VIVEK_BOT_SALE_NEEDS_OWN_BAR", False)
 
 
 def _daily(rows: dict) -> pd.DataFrame:

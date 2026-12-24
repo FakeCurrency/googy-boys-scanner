@@ -61,6 +61,9 @@ def coingecko_url(page: int, per_page: int = COINGECKO_PER_PAGE_MAX) -> str:
 # reaction system is meaningless on them — e.g. a "long" on a $1 peg is noise).
 CRYPTO_SKIP = {
     "CHFAU",       # a Swiss-franc peg (hc4-3, owner 2026-12-22); the CHF prefix is not a rule
+    # hc4-4 (owner, 2026-12-24, item 8): tokenised index FUNDS (S&P 500,
+    # Nasdaq 100). Tokenised single shares stay: they trend with the share.
+    "SPYX", "QQQX",
     "USDT", "USDC", "DAI", "BUSD", "TUSD", "USDD", "FDUSD", "PYUSD", "USDE", "USDS",
     "GUSD", "LUSD", "USDP", "EURT", "EURC", "USD0", "USDL", "USDX", "CRVUSD",
     "RLUSD", "GHO", "USDG", "USD1", "SUSDE", "SUSDS", "BUIDL", "USDY", "EURS",

@@ -30,7 +30,8 @@ life and hid every signal behind it (IS 150 such phantoms over 4,556
 symbol-days, OOS 538 over 17,852) and re-entered within the stop cooldown only
 for the book to refuse it.
 
-hc4-2 (2 Nov) is mirrored too: a BREAK's R:R is re-measured from the fill
+hc4-2 (2 Nov) is mirrored too: a BREAK's R:R (and since hc4-4, 24 Dec, a
+RECLAIM's: config.VIVEK_BOT_FILL_RECHECK_TRIGGERS) is re-measured from the fill
 and refused under VIVEK_BOT_MIN_RR (``fill_rr``), one position per company
 on a market (``dup_company``), and the sector cap counts GICS sectors (through
 the bot's own ``_sector_key``). A day's candidates go in the live scan's order
@@ -1138,12 +1139,12 @@ def market_names(mk: str, limit: int | None,
     # never out of the list the draw strides over (sample_less_products says
     # why). Every count is 0, and every number as before, with the switch off.
     listed = len(uni_all)
-    uni_before = listed - count_refused_products(uni_all)
+    uni_before = listed - count_refused_products(uni_all, mk)
     if excl:
         uni_all = [u for u in uni_all if str(u.get("symbol") or "").upper() not in excl]
         log.info("[parity] %s - excluded %d in-sample symbols (%d remain)",
-                 mk, listed - len(uni_all), len(uni_all) - count_refused_products(uni_all))
-    uni, product_rule = sample_less_products(uni_all, limit)
+                 mk, listed - len(uni_all), len(uni_all) - count_refused_products(uni_all, mk))
+    uni, product_rule = sample_less_products(uni_all, limit, market=mk)
     universe = len(uni_all) - (product_rule["universe_removed"] if product_rule else 0)
     if product_rule:
         log.info("[parity] %s - product rule: %d names out of the universe, %d of the %d drawn",
@@ -1239,19 +1240,27 @@ def _caveats() -> list[str]:
         "Stop fill: the headline (realized_r, expectancy_r) books a stop at the "
         "bar's worst print; *_house re-prices the same exits at the stop, or at "
         "the open when the bar gapped through it (the owner's house rule).",
-        "Parity mode mirrors the live lifecycle (hc4-3): grades A/A+ (grade_raw, "
+        "Parity mode mirrors the live lifecycle (hc4-4): grades A/A+ (grade_raw, "
         "graded on the bot's cell plan), long-only, the live entry-cell walk (one plan "
         "per symbol), the weekly/3d LEVEL gate (fail-closed), the 28d pre-TP1 "
-        "time stop, ADV + tradeability gates at the fill, a break's R:R "
-        "re-checked at the fill, one position per company on a market, the 7-day "
+        "time stop, ADV + tradeability gates at the fill, R:R re-checked at the "
+        "fill for the triggers in VIVEK_BOT_FILL_RECHECK_TRIGGERS (breaks, and "
+        "reclaims since hc4-4), one position per company on a market, the 7-day "
         "stop cooldown, the global slot cap and the per-market GICS sector cap, run "
         "as ONE chronological book across markets (a refused signal leaves its "
         "symbol free for the next one), each day's candidates in the live "
         "scan's order (grade, score, R:R). The earnings buffer and the "
         "daily/weekly loss guards are NOT replayed.",
+        "hc4-4's bar rules are not replayed and need not be: the replay already "
+        "fills every entry at the NEXT bar's open (so no fill is booked at a close "
+        "after the bell, item 12a) and trades only on a name's own daily bars (a "
+        "fill or an exit always has the name's bar for its day, items 13 and 14; "
+        "the two-session escape of item 14 never arises, because a share with no "
+        "bars simply has no exit day in the replay until its bars resume).",
         *(["Listed products (hc4-3): a name the live bot refuses as a preferred line, "
            "note, warrant or listed investment company (its own matcher, switch "
-           "VIVEK_BOT_EXCLUDE_PRODUCTS) is not replayed. The draw is made as before the "
+           "VIVEK_BOT_EXCLUDE_PRODUCTS), or by symbol on its market (hc4-4, "
+           "VIVEK_BOT_REFUSE_SYMBOLS), is not replayed. The draw is made as before the "
            "rule and those names are then taken out of it, so a market's sample is "
            "smaller by the product names the draw landed on and the rule moves no other "
            "name (a directory that gains or loses a listing still re-draws the sample); "
@@ -1512,7 +1521,8 @@ def product_rule_lines(coverage: dict) -> list[str]:
                     f"{r.get('draw_removed')} of the {r.get('drawn')} drawn"
                     for mk, r in sorted(rows.items()))
     return ["- product rule (`VIVEK_BOT_EXCLUDE_PRODUCTS` on): names the bot refuses as listed "
-            "products (preferred lines, notes, warrants, listed investment companies) are not "
+            "products (preferred lines, notes, warrants, listed investment companies, and since "
+            "hc4-4 the names on its per-market refuse list) are not "
             f"replayed -- {per}. They leave the draw after it is made, so the rule moved no "
             "other name in or out (nor in the replication's second draw); 'sampled' and the "
             "universe above count what is left. These are still not the last run's names: a "

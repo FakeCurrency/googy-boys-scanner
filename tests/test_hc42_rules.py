@@ -63,10 +63,12 @@ def test_the_floor_is_the_plan_gates_floor_and_it_binds_at_the_same_rounding():
     assert vr._ticket_to_position({"plan": _plan()}, 102.5, "asx", "2026-11-03") is None
 
 
-def test_a_reclaim_is_not_re_checked(monkeypatch):
-    """Only the triggers config names (break): a reclaim's entry IS its
-    trigger close, and the approval was for breaks."""
-    assert config.VIVEK_BOT_FILL_RECHECK_TRIGGERS == ("break",)
+def test_only_the_triggers_config_names_are_re_checked(monkeypatch):
+    """hc4-2 approved breaks; hc4-4 (owner, 24 Dec 2026, item 15) added
+    reclaims. A trigger the table does not name is not re-checked."""
+    assert config.VIVEK_BOT_FILL_RECHECK_TRIGGERS == ("break", "reclaim")
+    assert vr._ticket_to_position({"plan": _plan(entry_type="reclaim")}, 104.0, "asx", "2026-11-03") is None
+    monkeypatch.setattr(config, "VIVEK_BOT_FILL_RECHECK_TRIGGERS", ("break",))    # as hc4-2 ran
     pos = vr._ticket_to_position({"plan": _plan(entry_type="reclaim")}, 104.0, "asx", "2026-11-03")
     assert pos is not None
     monkeypatch.setattr(config, "VIVEK_BOT_FILL_RECHECK_TRIGGERS", ())
@@ -254,8 +256,8 @@ def test_bot_rules_publishes_the_table_the_deck_mirrors():
     from scanner import run
     p = run.bot_rules_payload()
     assert p["sector_gics"] == config.VIVEK_BOT_SECTOR_GICS
-    assert p["one_per_company"] is True and p["fill_recheck_triggers"] == ["break"]
-    assert p["cycle_tag"] == "hc4-3" and p["exclude_products"] is True
+    assert p["one_per_company"] is True and p["fill_recheck_triggers"] == ["break", "reclaim"]
+    assert p["cycle_tag"] == "hc4-4" and p["exclude_products"] is True
     assert p["entry_cells"] == {"1W": ["reclaim", "break"], "1D": ["break"]}
 
 

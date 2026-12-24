@@ -90,7 +90,11 @@ def _product_kw_re():
     have re-dimmed NFLX and silently reverted that front-end fix, so the flag
     borrows the bot's words and the front end's discipline. Found by test,
     not by reading: the first draft called _fund_tag() and the NFLX case in
-    tests/test_product_flag.py went red."""
+    tests/test_product_flag.py went red.
+
+    hc4-4 (owner, 2026-12-24): the bot's own matcher now reads whole words too
+    (config.VIVEK_BOT_FUND_WHOLE_WORDS), so the two agree on NFLX while that
+    switch is on. This stays as it is: it must not follow the switch off."""
     from .broker import vivek_bot as _vb
     return re.compile(r"\b(" + "|".join(re.escape(k) for k in _vb._FUND_NAME_KEYWORDS) + r")\b")
 
