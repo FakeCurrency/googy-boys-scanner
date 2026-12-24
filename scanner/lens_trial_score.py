@@ -579,10 +579,15 @@ def _tag(t: dict) -> dict:
 
 # ── following the money ──────────────────────────────────────────────────────
 
+def least_fee(market: str) -> float:
+    """The broker's assumed minimum a fill, in the market's money (no broker has been chosen)."""
+    return float(config.VIVEK_ASSUMED_BROKER_MIN_FEE[market])
+
+
 def _fees(market: str, worth: np.ndarray) -> np.ndarray:
     """What a fill of this worth costs: slippage, plus the larger of the commission and the assumed broker minimum."""
     slip, commission = (float(t[market]) / 1e4 for t in (config.VIVEK_SLIPPAGE_BPS, config.VIVEK_COMMISSION_BPS))
-    least = float(config.VIVEK_ASSUMED_BROKER_MIN_FEE[market]) / float(config.VIVEK_BOT_POSITION_NOTIONAL)
+    least = least_fee(market) / float(config.VIVEK_BOT_POSITION_NOTIONAL)
     return slip * worth + np.maximum(commission * worth, least)
 
 
