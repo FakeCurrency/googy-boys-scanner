@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T09:24:52Z",
+  "generated_at": "2026-12-24T10:24:33Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -14,7 +14,7 @@
       "break"
     ]
   },
-  "cycle_tag": "hc4-3",
+  "cycle_tag": "hc4-4",
   "min_rr": 1.5,
   "allow_shorts": false,
   "max_positions": 60,
@@ -32,6 +32,29 @@
   "exclude_funds": true,
   "exclude_products": true,
   "skip_no_bar_today": true,
+  "fund_whole_words": true,
+  "lic_needs_sector": true,
+  "exclude_listing_classes": true,
+  "refuse_symbols": {
+    "nasdaq": [
+      "AGNC",
+      "CSWC",
+      "EQIX",
+      "GLPI",
+      "HRZN",
+      "LAMR",
+      "LINE",
+      "NMFC",
+      "PECO",
+      "REG",
+      "RWAY",
+      "SBAC"
+    ]
+  },
+  "post_bell_next_open": true,
+  "fill_needs_own_bar": true,
+  "sale_needs_own_bar": true,
+  "stale_sale_sessions": 2,
   "min_price": {
     "asx": 0.05,
     "nasdaq": 1.0,
@@ -87,7 +110,8 @@
   },
   "one_per_company": true,
   "fill_recheck_triggers": [
-    "break"
+    "break",
+    "reclaim"
   ],
   "min_adv": {
     "asx": 250000,
@@ -279,7 +303,7 @@
       }
     },
     "crypto": {
-      "at": "2026-12-24T09:24:50Z",
+      "at": "2026-12-24T10:24:31Z",
       "reasons": {}
     },
     "nasdaq": {
@@ -318,7 +342,7 @@
       "sector_merge_failed": false
     },
     "crypto": {
-      "at": "2026-12-24T09:24:50Z",
+      "at": "2026-12-24T10:24:31Z",
       "fills": 0,
       "earnings_lookup_failed": null,
       "earnings_no_date": null,
