@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-23T22:11:46+00:00",
+  "generated_at": "2026-12-24T05:58:08+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-22",
+  "last_closed_bar": "2026-12-23",
   "report_only": true,
   "regime": {
-    "btc_close": 48033.77,
-    "btc_sma200": 68708.39,
+    "btc_close": 47067.71,
+    "btc_sma200": 68639.31,
     "btc_above_200": false,
-    "btc_vs_200_pct": -30.1,
-    "as_of": "2026-12-22"
+    "btc_vs_200_pct": -31.4,
+    "as_of": "2026-12-23"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -49,11 +49,10 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 177,
+    "downloaded": 171,
     "screened": 146,
     "skipped": {
-      "short history": 25,
-      "stale frame": 6
+      "short history": 25
     },
     "counts": {
       "IGNITING": 0,
@@ -64,27 +63,26 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-22",
-      "raw_last": "2026-12-23",
-      "expected_completed": "2026-12-22",
-      "lagging": 0,
+      "completed_last": "2026-12-23",
+      "raw_last": "2026-12-24",
+      "expected_completed": "2026-12-23",
+      "lagging": 36,
       "screened": 171,
       "completed_dist": {
-        "2026-12-22": 171,
-        "2026-12-13": 6
+        "2026-12-23": 135,
+        "2026-12-22": 36
       },
       "raw_dist": {
-        "2026-12-23": 171,
-        "2026-12-13": 6
+        "2026-12-24": 171
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 113,
-        "yahoo": 38,
-        "coinbase": 20
+        "binance_vision": 114,
+        "yahoo": 36,
+        "coinbase": 21
       },
       "dead": {
         "binance": "HTTP 451",
@@ -96,7 +94,6 @@
         "ALFW",
         "APEPE",
         "AXYC",
-        "B",
         "BC",
         "BDX",
         "BGB",
@@ -149,11 +146,12 @@
         "SKYAI",
         "SN51",
         "SOON",
-        "SOSO",
         "SPCXX",
-        "SPYX"
+        "SPYX",
+        "UB",
+        "ULTIMA"
       ],
-      "yahoo_fallback": 38,
+      "yahoo_fallback": 36,
       "identity_rejected": {
         "BR": [
           "yahoo"
@@ -201,17 +199,17 @@
     "errors": 0,
     "cache": {
       "fresh": 171,
-      "reused": 6,
-      "merged": 177,
+      "reused": 0,
+      "merged": 171,
       "universe": 201,
-      "stale_dropped": 0,
+      "stale_dropped": 6,
       "refused": 2
     },
     "mcap": {
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 124.8
+    "elapsed_s": 114.8
   },
   "results": [],
   "errors": []
