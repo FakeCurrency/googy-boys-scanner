@@ -614,6 +614,23 @@ def _on_its_money(t: dict, names: list[str], W: dict) -> dict:
     return gain
 
 
+def test_a_price_from_a_day_the_market_was_shut_is_part_of_the_next_move(three_years):
+    """The pass mark, change 11: it fills nothing, but it stays one of the share's prices."""
+    shares, fund, days, m, _t = three_years
+    b, j = shares[3], m.tickers.index(shares[3].ticker)
+    i = next(i for i in range(500, 520) if b.day[i + 1] == b.day[i] + 3)                  # a Friday
+    extra = lambda x, v: np.insert(x, i + 1, v)
+    shut = replace(b, day=extra(b.day, b.day[i] + 1), v=extra(b.v, 0.0), **{k: extra(getattr(b, k), b.c[i] * 1.5) for k in "ohlc"})
+    without = lambda x, day: replace(x, **{k: getattr(x, k)[x.day != day] for k in ("day", "o", "h", "l", "c", "v")})
+    jumpy = lambda x: ls.build("asx", [x if y is b else y for y in shares], fund, days, _old_enough).jumpy[:, j]
+    at = int(np.searchsorted(m.sessions, b.day[i]))
+    assert np.allclose(jumpy(shut), m.jumpy[:, j], rtol=1e-9, equal_nan=True), "up and back over one weekend is one move"
+    # without a bar on the Monday the way back is Tuesday's move, not lost
+    monday = int(b.day[i + 1])
+    a, z = jumpy(without(shut, monday)), jumpy(without(b, monday))
+    assert np.allclose(a, z, rtol=1e-9, equal_nan=True) and np.isfinite(a[at + 2])
+
+
 def test_the_days_of_a_trade_add_up_to_its_result_and_to_the_months(three_years, dates):
     shares, fund, days, _m, _t = three_years
     shares = [replace(b, o=b.o.copy(), h=b.h.copy(), l=b.l.copy(), c=b.c.copy()) for b in shares]

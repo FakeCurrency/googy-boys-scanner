@@ -11,7 +11,7 @@ already met by every form handed in, and so is point 2 but for the price (script
 
     forms, left = counted_forms(doc["forms"], shares)      which lines and forms count (2, 3)
     found = signals(forms, sessions)                       who signals, and when (4 to 7)
-    trades, fates = trades_of(found, listed, sessions)     on one list: which share, bought and sold (8, 9)
+    trades, fates = trades_of(found, listed, sessions, on_list)      on one list: which share, bought and sold (8, 9)
 
 How a share is bought, held and sold is the exam of 23 December's own code (scanner/lens_trial_rules.py).
 """
@@ -21,6 +21,7 @@ from __future__ import annotations
 import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from fractions import Fraction
 
 import numpy as np
 
@@ -53,7 +54,7 @@ class Form:
     day: int                    # the filing day
     accession: str
     filers: frozenset
-    dollars: float              # what its counting lines paid
+    dollars: Fraction           # what its counting lines paid, to the last digit
 
 
 @dataclass
@@ -62,7 +63,7 @@ class Found:
     cik: int
     session: int                # its place among the sessions ...
     day: int                    # ... and that session's day
-    paid: list[float]           # what each buyer paid, the most first
+    paid: list                  # what each buyer paid, the most first
 
     @property
     def buyers(self) -> int:
@@ -70,7 +71,7 @@ class Found:
 
     @property
     def dollars(self) -> float:
-        return math.fsum(self.paid)
+        return float(sum(self.paid))
 
 
 def day_of(iso: str) -> int:
@@ -88,6 +89,11 @@ def close_seen(share: Share, day: int) -> float:
             return float(share.seen[at])
         at -= 1
     return math.nan
+
+
+def _paid(number, price) -> Fraction:
+    """What a line came to, exactly, from its two numbers as the form prints them."""
+    return Fraction(repr(number)) * Fraction(repr(price))
 
 
 def _fits(price: float, closes: list[float]) -> bool:
@@ -138,11 +144,11 @@ def counted_forms(forms: list, shares: list[Share]) -> tuple[list[Form], dict]:
                 left["lines_copies"] += 1
             else:
                 left["lines_used"] += 1
-                paid.append(number * price)
+                paid.append(_paid(number, price))
                 here.add(line)
         before[cik] |= here
         if paid:
-            out.append(Form(cik, day_of(filed), accession, frozenset(who for who, _ticked in filers), math.fsum(paid)))
+            out.append(Form(cik, day_of(filed), accession, frozenset(who for who, _ticked in filers), sum(paid)))
         else:
             left["forms_no_line_left"] += 1
     left["forms_used"], left["companies"], left["companies_no_share"] = len(out), len(companies), len(strangers)
@@ -151,7 +157,7 @@ def counted_forms(forms: list, shares: list[Share]) -> tuple[list[Form], dict]:
 
 # ── who signals, and when (4 to 7) ───────────────────────────────────────────
 
-def buyers(forms: list[Form]) -> list[float]:
+def buyers(forms: list[Form]) -> list:
     """What each different buyer paid, the most first. Forms that share any filer are one buyer, also through a third
     form; so is one form that several file together."""
     groups: list[tuple[set, list]] = []                       # (the filers, the dollars) of each buyer so far
@@ -159,7 +165,7 @@ def buyers(forms: list[Form]) -> list[float]:
         linked = [g for g in groups if g[0] & f.filers]
         groups = [g for g in groups if not g[0] & f.filers]
         groups.append((set(f.filers).union(*(g[0] for g in linked)), [f.dollars, *(d for g in linked for d in g[1])]))
-    return sorted((math.fsum(dollars) for _who, dollars in groups), reverse=True)
+    return sorted((sum(dollars) for _who, dollars in groups), reverse=True)
 
 
 def signals(forms: list[Form], sessions: np.ndarray) -> list[Found]:
@@ -182,8 +188,7 @@ def signals(forms: list[Form], sessions: np.ndarray) -> list[Found]:
                 continue
             paid = buyers([f for k in range(session - config.INSIDER_TRIAL_BEFORE_SESSIONS, session + 1)
                            for f in filed.get(k, ())])
-            # to the hundredth of a cent, so that no sum of prices misses the line by its last binary digit
-            if len(paid) < config.INSIDER_TRIAL_BUYERS or round(math.fsum(paid), 4) < config.INSIDER_TRIAL_USD:
+            if len(paid) < config.INSIDER_TRIAL_BUYERS or sum(paid) < config.INSIDER_TRIAL_USD:
                 continue
             quiet_to = session + config.INSIDER_TRIAL_QUIET_SESSIONS
             if first <= sessions[session] <= last:
@@ -193,7 +198,7 @@ def signals(forms: list[Form], sessions: np.ndarray) -> list[Found]:
 
 def small_seconds(found: list[Found]) -> int:
     """How many signals had fewer than two buyers who paid US$10,000 or more."""
-    enough = lambda s: sum(round(p, 4) >= config.INSIDER_TRIAL_SMALL_SECOND_USD for p in s.paid)
+    enough = lambda s: sum(p >= config.INSIDER_TRIAL_SMALL_SECOND_USD for p in s.paid)
     return sum(enough(s) < config.INSIDER_TRIAL_BUYERS for s in found)
 
 
@@ -220,7 +225,9 @@ class _Orders:
         self.traded = on & (b.v > 0)
         self.wrong_open, self.in_market = rules.wrong_prices(b)
         self.can_buy = rules.buyable(b)
-        self.last = int(np.flatnonzero(on)[-1]) if on.any() else -1
+        # its last price. One from a day the market was shut fills nothing, but it stays one of the share's prices, and a
+        # trade still open at the end counts at the last of them; nothing after the last session is read
+        self.last = int(np.searchsorted(b.day, sessions[-1], side="right")) - 1
 
     def bar(self, day: int) -> int:
         """The number of that day's bar, -1 without one."""
@@ -247,12 +254,15 @@ class _Orders:
                 "px": float(b.o[buy]), "stop": stop, "legs": legs, "worst": worst, "cik": cik}
 
 
-def trades_of(found: list[Found], listed: list[Share], sessions: np.ndarray) -> tuple[list[dict], dict]:
+def trades_of(found: list[Found], listed: list[Share], sessions: np.ndarray,
+              on_list: set | None = None) -> tuple[list[dict], dict]:
     """(every trade on one list, what became of the signals: {row: [(ticker or None, why not or ""), ...]}, a line per
-    signal, in their order). ``listed`` = the shares on that list, ``sessions`` = the calendar of the long one.
+    signal, in their order). ``listed`` = the shares on that list that have a price, ``sessions`` = the calendar of the long one,
+    ``on_list`` = the companies with a share on that list, priced or not: one without a price has fewer than 20.
 
     The row with a stop holds the judged row's own trades again, so it has no line of its own."""
     of, orders = by_company(listed), {}
+    on_list = set(of) | (on_list or set())
     rows = {"judged": int(config.INSIDER_TRIAL_HOLD), **HOLDS}
     trades: list[dict] = []
     fates: dict[str, list] = {row: [] for row in rows}
@@ -262,7 +272,7 @@ def trades_of(found: list[Found], listed: list[Share], sessions: np.ndarray) -> 
         share = pick(mine, s.day)
         if share is None:
             for row in rows:
-                fates[row].append((None, "few_prices" if mine else "no_share_on_list"))
+                fates[row].append((None, "few_prices" if s.cik in on_list else "no_share_on_list"))
             continue
         ticker = share.bars.ticker
         if ticker not in orders:
