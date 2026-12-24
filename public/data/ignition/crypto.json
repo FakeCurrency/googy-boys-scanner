@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-24T05:58:08+00:00",
+  "generated_at": "2026-12-24T12:48:29+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-23",
@@ -66,11 +66,10 @@
       "completed_last": "2026-12-23",
       "raw_last": "2026-12-24",
       "expected_completed": "2026-12-23",
-      "lagging": 36,
+      "lagging": 0,
       "screened": 171,
       "completed_dist": {
-        "2026-12-23": 135,
-        "2026-12-22": 36
+        "2026-12-23": 171
       },
       "raw_dist": {
         "2026-12-24": 171
@@ -80,8 +79,8 @@
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 114,
-        "yahoo": 36,
+        "binance_vision": 115,
+        "yahoo": 35,
         "coinbase": 21
       },
       "dead": {
@@ -138,7 +137,6 @@
         "PI",
         "PIEVERSE",
         "Q",
-        "QQQX",
         "QRL",
         "RAIN",
         "RLB",
@@ -146,12 +144,13 @@
         "SKYAI",
         "SN51",
         "SOON",
+        "SOSO",
         "SPCXX",
-        "SPYX",
         "UB",
-        "ULTIMA"
+        "ULTIMA",
+        "VSN"
       ],
-      "yahoo_fallback": 36,
+      "yahoo_fallback": 35,
       "identity_rejected": {
         "BR": [
           "yahoo"
@@ -202,14 +201,14 @@
       "reused": 0,
       "merged": 171,
       "universe": 201,
-      "stale_dropped": 6,
-      "refused": 2
+      "stale_dropped": 0,
+      "refused": 6
     },
     "mcap": {
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 114.8
+    "elapsed_s": 97.6
   },
   "results": [],
   "errors": []
