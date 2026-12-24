@@ -1,5 +1,11 @@
 # Waiting for you (updated Thu 24 Dec 2026, after the company-news data check)
 
+**Answered on 24 Dec: "Yes on all".** Every pick below stands. 9 is live; 10, 11, 18 and 22 are
+being built; 3 to 6, 8 and 12 to 15 start with the new cycle hc4-4; 7 stays as it is; 16 and 17
+are turned down; 20 is shelved. **19 is set:** A$100,000 account, A$2,000 a trade, a pause at
+A$10,000 down, and a stop date of 31 December 2027. The record is at the end of
+`docs/DECISIONS_2026-10-14.md`. Still yours to click: the four switch-ons below.
+
 **In short.** Your bot, the three screens and one plain rule have now been tested. None has shown
 an edge. So no real money on any of them; the bot carries on with paper.
 
