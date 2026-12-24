@@ -22,7 +22,7 @@ Nothing here happens until you do. The full reasoning is in `docs/DECISIONS_2026
 You said "do both" (23 Dec).
 
 - **(b) The page is written.** The current one is private to you: "Buying an index fund
-  regularly", 24 Dec. `docs/INDEX_FUND_2026-12-23.md` is the first version, kept for the record.
+  regularly", 24 Dec. The first version has been taken out of the repository.
 - **(a) The data check is done (24 Dec), and half of it goes on.** You saved the SEC line, so there
   is nothing more for you to do here.
   - **Bosses buying their own company's shares: goes on.** 1,287 signals on the NASDAQ list since
