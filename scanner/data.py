@@ -702,6 +702,37 @@ def mark_age_h(df, now: dt.datetime | None = None) -> float:
         return float("inf")
 
 
+def judged_at(df, now: dt.datetime) -> dt.datetime | None:
+    """The moment a frame's LAST BAR is to be judged forming or final (owner,
+    24 Dec 2026, his number 9).
+
+    `now` for any frame the frame cache did not back-fill. For a REUSED frame,
+    its ORIGINAL fetch time, on `now`'s own clock: the frame still ends on the
+    bar it was downloaded with, so a price read at 13:10 is an intraday price
+    however late the scan that reuses it runs, and must never be read as that
+    day's close. A stamp later than `now` (a skewed clock) is judged at `now`.
+
+    None for a reused frame whose fetch time cannot be read: the caller treats
+    its last bar as FORMING (mark_age_h's rule: unknown is never fresh)."""
+    attrs = getattr(df, "attrs", None) or {}
+    if not attrs.get(CACHE_REUSED):
+        return now
+    try:
+        t = pd.Timestamp(attrs.get(FETCHED_AT))
+        if pd.isna(t):
+            return None
+        if t.tzinfo is None:
+            t = t.tz_localize("UTC")
+        at = t.to_pydatetime()
+        if now.tzinfo is None:
+            at = at.astimezone(dt.timezone.utc).replace(tzinfo=None)
+        else:
+            at = at.astimezone(now.tzinfo)
+        return min(at, now)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def carried_by_yahoo(market_key: str) -> set | None:
     """The tickers Yahoo has served this market before (their last-good frame
     came from it; a stock's names no venue): download()'s `sweep`. None with no

@@ -12,7 +12,7 @@ from collections import Counter
 from zoneinfo import ZoneInfo
 
 from . import config, scanerrors
-from .data import download, fetch, _frame_age_days
+from .data import download, fetch, judged_at, _frame_age_days
 from .universe import load_universe, not_priceable
 
 
@@ -221,6 +221,22 @@ def _bar_is_forming(market_key: str, last_date, now: dt.datetime) -> bool:
     return (now.hour * 60 + now.minute) < (ch * 60 + cm)
 
 
+def _completed(market_key: str, df, now: dt.datetime):
+    """`df` without a still-forming trailing bar (VIVEK_DROP_FORMING_BAR).
+
+    A frame the cache REUSED is judged at its own original fetch time, never at
+    `now` (data.judged_at; owner, 24 Dec 2026, his number 9): after the bell a
+    closing scan used to read the earlier intraday price such a frame ends on
+    as the day's close. A reused frame whose fetch time cannot be read loses
+    its last bar: unknown is treated as forming."""
+    if not (config.VIVEK_DROP_FORMING_BAR and len(df)):
+        return df
+    at = judged_at(df, now)
+    if at is None or _bar_is_forming(market_key, df.index[-1].date(), at):
+        return df.iloc[:-1]
+    return df
+
+
 # The plans a deck row shows as dots (app.js TF_DOTS; pinned by
 # tests/test_sma_proxy_plans.py).
 _SHOWN_PLAN_TFS = ("1W", "3D", "1D")
@@ -341,9 +357,7 @@ def scan_vivek_market(market_key: str, limit: int | None = None, full: bool = Tr
         try:
             # Pin to COMPLETED bars: drop a still-forming trailing bar so a name's
             # grade/plan doesn't wobble as the current session's bar fills in.
-            if (config.VIVEK_DROP_FORMING_BAR and len(df)
-                    and _bar_is_forming(market_key, df.index[-1].date(), now)):
-                df = df.iloc[:-1]
+            df = _completed(market_key, df, now)
             if market_key == "crypto" and _dollar_peg(df):
                 funnel["no_setup"] += 1      # a peg has no setup (#136)
                 continue

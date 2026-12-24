@@ -670,14 +670,20 @@ controls or calls-to-action).
   (10), never past (a fossil can fabricate a stop-out); never saves an empty
   dict; a reused frame is a tagged copy whose ORIGINAL `fetched_at` keeps
   ageing (`data.mark_age_h`, unknown = inf). Rows publish a sparse `price_age`.
-  A reused frame also keeps the last bar it was fetched with, and the scan
-  judges that bar by its OWN clock, so after the bell the ASX closing scan
-  reads an earlier price as the close for names its download dropped: 16.5%
-  of rows read a different last close next session after such a scan, 0.9%
-  after one that downloaded every name. The bot refuses to fill off a reused
-  frame; the published list does not. OPEN: judging a reused frame at its own
-  `fetched_at` changes published rows, so it waits for the owner (since the
-  22 Dec sweep fix no ASX scan has reused a frame).
+  A reused frame also keeps the last bar it was fetched with. Since 24 Dec
+  2026 (owner, his number 9) the VIVEK scan judges that bar, forming or
+  final, at the frame's own ORIGINAL `fetched_at` and never at its own clock
+  (`data.judged_at`, `scan._completed`): a bar that was still forming at the
+  fetch is dropped like any forming bar, on that day's later scans and on a
+  later day's, so an intraday price is no longer graded as the day's close.
+  A reused frame whose fetch time cannot be read loses its last bar (unknown
+  is treated as forming). Published rows only: no bot rule moved (the bot
+  already refuses to fill off a reused frame), and the prices file's mark is
+  still the frame's last price, with its age. Before the fix 16.5% of rows
+  read a different last close next session after a scan that reused frames,
+  0.9% after one that downloaded every name; no ASX scan has reused a frame
+  since the 22 Dec sweep fix, so the fix is proven by its tests, not yet by a
+  live scan (`tests/test_reused_frame_bar.py`).
 - **Yahoo takes back daily closes it has already served** (US from about 20:15
   New York, ASX indices yesterday's close during the next session). The NEWS
   page's index and sector cards publish the two `closes` they were measured on,
