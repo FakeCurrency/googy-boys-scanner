@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-24T01:41:53+00:00",
+  "generated_at": "2026-12-24T02:56:03+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-23",
@@ -50,9 +50,9 @@
     }
   },
   "summary": {
-    "universe": 1402,
-    "downloaded": 1402,
-    "screened": 1308,
+    "universe": 1401,
+    "downloaded": 1401,
+    "screened": 1307,
     "skipped": {
       "short history": 93,
       "stale frame": 1
@@ -69,24 +69,24 @@
       "completed_last": "2026-12-23",
       "raw_last": "2026-12-23",
       "expected_completed": "2026-12-23",
-      "lagging": 1288,
-      "screened": 1401,
+      "lagging": 610,
+      "screened": 1400,
       "completed_dist": {
-        "2026-12-23": 113,
-        "2026-12-22": 1288,
+        "2026-12-23": 790,
+        "2026-12-22": 610,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-23": 113,
-        "2026-12-22": 1288,
+        "2026-12-23": 790,
+        "2026-12-22": 610,
         "2026-11-20": 1
       },
-      "rows_lagging": 3
+      "rows_lagging": 2
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1402
+        "yahoo": 1401
       },
       "dead": {},
       "errors": {},
@@ -101,10 +101,10 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1402,
+      "fresh": 1401,
       "reused": 0,
-      "merged": 1402,
-      "universe": 1402,
+      "merged": 1401,
+      "universe": 1401,
       "stale_dropped": 0,
       "refused": 0
     },
@@ -112,7 +112,7 @@
       "rows": 3,
       "have": 3
     },
-    "elapsed_s": 107.1
+    "elapsed_s": 129.8
   },
   "results": [
     {
@@ -125,7 +125,7 @@
       "entry": 60.34999847,
       "entry_basis": "next_open",
       "entry_date": "2026-12-14",
-      "bars_since": 7,
+      "bars_since": 8,
       "rvol": 3.05,
       "ext_pct": 12.7,
       "turnover_trigger": 108275721.0,
@@ -152,17 +152,17 @@
       },
       "mfe_r": 0.04,
       "exit_reason": "trail",
-      "exit_date": "2026-12-22",
+      "exit_date": "2026-12-23",
       "exit_price": 56.13000107,
       "exit_r": -0.48,
-      "exit_pending": true,
+      "exit_pending": false,
       "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-12-22",
-      "price": 56.13000107,
-      "change_pct": -7.0,
-      "r_now": -0.48,
-      "trail": 56.26666726,
+      "last_bar": "2026-12-23",
+      "price": 56.02999878,
+      "change_pct": -7.2,
+      "r_now": -0.49,
+      "trail": 56.58222283,
       "mcap": 5284215808.0,
       "mcap_asof": "2026-12-22",
       "mcap_src": "previous"
