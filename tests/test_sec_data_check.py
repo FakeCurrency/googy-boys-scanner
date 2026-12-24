@@ -12,6 +12,10 @@ here:
   line, a report, a count or a traceback;
 * a refusal page is a refusal, never an empty data set, and the SEC is asked
   politely: one request at a time, spaced, with long waits and a limit;
+* the list of purchases for the exam (--lines-out) holds the qualifying lines and
+  every filer as a number, no name and no person's SEC number, and writing it
+  moves none of the counts; a quarter that is not at its usual address is looked
+  for on the SEC's own page, and only there;
 * the workflow changes nothing, commits nothing and is green on every answer.
 
 No test here reaches the network: the script's own reader is handed made-up
@@ -21,6 +25,7 @@ from __future__ import annotations
 
 import ast
 import datetime as dt
+import gzip
 import io
 import json
 import pathlib
@@ -687,10 +692,11 @@ def test_every_number_in_config_is_the_one_the_decision_record_states():
 
 
 def test_the_new_part_of_the_record_does_not_cut_the_four_way_tests_pass_mark():
-    """tests/test_lens_trial_score.py reads the pass mark up to the next "## " heading: this part is a "###"."""
+    """tests/test_lens_trial_score.py reads the pass mark up to the next "## " heading: this part is a "###" inside it,
+    so no heading of that size may come between them."""
     text = (ROOT / "docs" / "DECISIONS_2026-10-14.md").read_text(encoding="utf-8")
-    after = text.split("\n## 23 Dec 2026: the other three screens take the same exam\n", 1)[1]
-    assert "\n## " not in after and "### Number 23 (a): the data check" in after
+    after = text.split("\n## 23 Dec 2026: the other three screens take the same exam\n", 1)[1].split("\n## ", 1)[0]
+    assert "### Number 23 (a): the data check" in after
     assert after.index("### Number 23 (a): what is known before he picks") < after.index("### Number 23 (a): the data check")
 
 
@@ -750,10 +756,10 @@ def _world(tmp_path, *, tickers=True, histories=True, skip=()) -> tuple[Shelf, p
     return shelf, universe
 
 
-def _run(tmp_path, shelf, universe, *, ua=UA, freshness="yes", today=TODAY, fetch="shelf"):
+def _run(tmp_path, shelf, universe, *, ua=UA, freshness="yes", today=TODAY, fetch="shelf", more=()):
     out, there = io.StringIO(), tmp_path / "out"
     code = sdc.main(["--work", str(tmp_path / "work"), "--report", str(there / "r.md"), "--json", str(there / "r.json"),
-                     "--universe", str(universe), "--freshness", freshness],
+                     "--universe", str(universe), "--freshness", freshness, *more],
                     env={sdc.UA_ENV: ua} if ua is not None else {}, out=out, fetch=shelf if fetch == "shelf" else fetch,
                     today=today)
     report = (there / "r.md").read_text(encoding="ascii") if (there / "r.md").exists() else ""
@@ -945,7 +951,8 @@ def test_files_that_came_but_could_not_be_counted_are_a_finding_not_a_refusal(tm
     shelf.asked.clear()
     _code, log, report, _counts = _run(tmp_path / "moved", shelf, universe)
     assert log.splitlines()[-1].startswith("SEC DATA CHECK: PARTIAL (the SEC's ticker file could not be fetched; ")
-    assert len([u for u, _k, _h in shelf.asked if "insider-transactions" in u]) == config.SEC_CHECK_MAX_MISSING_IN_A_ROW == 3
+    assert len([u for u, _k, _h in shelf.asked if "_form345.zip" in u]) == config.SEC_CHECK_MAX_MISSING_IN_A_ROW == 3
+    assert [u for u, _k, _h in shelf.asked].count(config.SEC_CHECK_INSIDER_PAGE) == 1, "and the SEC's page of them once"
     assert "3 files answered HTTP 404 before any was read: the address pattern may have changed." in report
     # the line's own rule, on its own
     run = sdc.Run(out=io.StringIO())
@@ -1007,6 +1014,309 @@ def test_without_the_ticker_file_names_are_matched_by_ticker_and_that_is_said(tm
     assert counts["insider"]["signals_on_list"]["rule"]["total"] == 1, "AAA is found by its ticker"
     assert counts["insider"]["signals_on_list"]["fallback"]["total"] == 1, "BBB, filed under its old ticker, is not"
     assert "Not run: without the SEC's ticker file" in report
+
+
+# ── the list of purchases for the exam ───────────────────────────────────────
+
+def _listed(tmp_path, shelf, universe, **how):
+    """A whole run with --lines-out: (the log, the report, the counts, the list; None when none was written)."""
+    path = tmp_path / "out" / "lines" / "insider_lines.json.gz"
+    code, log, report, counts = _run(tmp_path, shelf, universe, more=["--lines-out", str(path)], **how)
+    assert code == 0, log[-2000:]
+    return log, report, counts, json.loads(gzip.decompress(path.read_bytes())) if path.exists() else None
+
+
+def _put(shelf, tmp_path, quarter, forms, **how):
+    shelf.files[config.SEC_CHECK_INSIDER_URL.format(quarter=quarter)] = insider_zip(
+        tmp_path / "made" / f"own-{quarter}.zip", forms, **how)
+
+
+def test_the_list_holds_every_qualifying_form_in_its_order(tmp_path):
+    shelf, universe = _world(tmp_path)
+    log, _report, _counts, doc = _listed(tmp_path, shelf, universe)
+    assert list(doc) == ["kind", "schema", "made_at", "quarters", "first_filing", "last_filing", "whole", "missing",
+                         "tickers", "forms"]
+    assert (doc["kind"], doc["schema"]) == ("insider-lines", 1)
+    assert dt.datetime.fromisoformat(doc["made_at"]).utcoffset() == dt.timedelta(0)
+    assert doc["quarters"] == sdc.quarters("2018q4", "2025q3") and doc["whole"] is True
+    assert doc["missing"] == [["2025q4", "HTTP 404; the quarter is not over"]], "said, and not held against the series"
+    assert (doc["first_filing"], doc["last_filing"]) == ("2018-12-20", "2023-02-01")
+    assert doc["tickers"] == [["AAA", 1, "Nasdaq"], ["BBB", 2, "Nasdaq"], ["CCC", 3, "Nasdaq"], ["GGA", 4, "Nasdaq"],
+                              ["GGB", 4, "Nasdaq"], ["NYX", 9, "NYSE"]], "the SEC file's own order, every exchange"
+    assert doc["forms"] == [
+        [1, "2019-03-04", "a1", [[1, 1]], [["2019-03-01", 6000.0, 10.0]]],
+        [1, "2019-03-08", "a2", [[2, 1]], [["2019-03-07", 5000.0, 10.0]]],
+        [2, "2019-05-06", "b1", [[1, 1]], [["2019-05-03", 1000.0, 10.0]]],
+        [2, "2019-05-07", "b2", [[2, 1]], [["2019-05-06", 500.0, 10.0]]],
+        [3, "2018-12-20", "z1", [[1, 1], [2, 1]], [["2018-12-19", 20000.0, 10.0]]],
+        [3, "2019-01-15", "c1", [[1, 1], [3, 1]], [["2019-01-14", 20000.0, 10.0]]],      # 1 is the person of z1
+        [3, "2023-02-01", "c2", [[1, 1]], [["2023-01-31", 20000.0, 10.0]]],               # ... four years on too
+        [9, "2019-02-05", "n1", [[1, 1], [2, 1]], [["2019-02-04", 50000.0, 10.0]]]], "NYX is not on the scanner's list"
+    assert all(type(x) is float for form in doc["forms"] for line_ in form[4] for x in line_[1:])
+    assert not list((tmp_path / "out" / "lines").glob("*.part")) and list((tmp_path / "work").iterdir()) == []
+
+
+def test_only_the_lines_that_qualify_are_in_it_and_every_filer_is_with_a_tick_or_without(tmp_path):
+    shelf, universe = _world(tmp_path)
+    fund = [("900", "TenPercentOwner"), ("0011", "Director"), ("901", "Officer"), ("901", "Other")]
+    _put(shelf, tmp_path, "2019q1", _funnel_forms() + [
+        form("with-a-fund", D(2019, 3, 11), 1, "AAA", fund, [
+            line(D(2019, 3, 8), 0.5, 10.123456789), line(D(2019, 3, 8), code="S", acq="D"),
+            line(D(2019, 3, 1)), line(D(2019, 3, 9), 7, 8.0)])], flag_in="SUBMISSION")
+    _log, _report, counts, doc = _listed(tmp_path, shelf, universe)
+    first = [f for f in doc["forms"] if f[0] == 1]
+    assert [f[2] for f in first] == ["ok", "on-the-edge", "with-a-fund"], (
+        "no amendment, no Form 5, no sale, no plan, no holder alone, nothing late, untitled, unpriced or undated")
+    assert first[0][4] == [["2019-03-06", 1000.0, 10.0], ["2019-03-08", 500.0, 20.0]]
+    assert first[2][3] == [[2, 0], [1, 1], [3, 1]], "the fund is there without a tick; 0011 is the person 11; 901 is ticked once"
+    assert first[2][4] == [["2019-03-08", 0.5, 10.123456789], ["2019-03-09", 7.0, 8.0]], "unrounded, and only those that qualify"
+    assert [f[2] for f in doc["forms"] if f[0] in (2, 3) and f[1] == "2019-03-08"] == ["no-ticker", "two-tickers"]
+    assert not any(f[2] in ("bad-cik", "holder", "planned", "amendment") for f in doc["forms"])
+    # the list is the counts' own reading: a form for a form, a line for a line
+    funnel = counts["insider"]["funnel"]
+    assert len(doc["forms"]) == funnel["filings_qualifying"] - counts["insider"]["problems"]["issuer_cik_unreadable"]
+    # a plan ticked on a LINE leaves that line out and keeps the other
+    q = sdc.read_insider_quarter(insider_zip(tmp_path / "l.zip", [form("a", FILED, 1, "AAA", INSIDER, [
+        line(D(2019, 3, 6), flag="1"), line(D(2019, 3, 7), 10, 5.0)])], flag_in="NONDERIV_TRANS"))
+    assert [f.lines for f in q["forms"]] == [((D(2019, 3, 7), 10.0, 5.0),)]
+
+
+def test_filers_are_numbered_by_first_filing_not_by_file_order_and_blanks_are_nobody():
+    f = lambda cik, day, acc, *filers: sdc.Form(cik, day, acc, tuple((x, True) for x in filers), ((day, 1.0, 1.0),))
+    a = {"forms": [f(5, D(2020, 1, 3), "b", "77", "66"), f(5, D(2020, 1, 2), "z", "88"), f(5, D(2020, 1, 3), "a", "66"),
+                   f(4, D(2021, 1, 1), "k", "77"), f(5, D(2020, 1, 3), "a", "66")],
+         "quarters_read": ["2020q1"], "missing": [], "whole": True}
+    doc, twice = sdc.purchase_list(a, [], "now")
+    assert [(x[0], x[2], [who for who, _ in x[3]]) for x in doc["forms"]] == [
+        (4, "k", [1]), (5, "z", [1]), (5, "a", [2]), (5, "b", [3, 2])], "77 is 1 in one company and 3 in the other"
+    assert twice == 1, "the same form in two files is one form"
+    empty, _ = sdc.purchase_list({"forms": [], "quarters_read": [], "missing": [], "whole": False}, [], "now")
+    assert (empty["first_filing"], empty["last_filing"], empty["forms"]) == (None, None, [])
+
+
+def test_two_forms_with_a_blank_filer_number_do_not_share_a_person(tmp_path):
+    q = sdc.read_insider_quarter(insider_zip(tmp_path / "q.zip", [
+        form("a", FILED, 1, "AAA", [("", "Director")], [line(D(2019, 3, 6))]),
+        form("b", FILED, 1, "AAA", [("", "Director")], [line(D(2019, 3, 7))])]))
+    doc, _ = sdc.purchase_list({"forms": q["forms"], "quarters_read": [], "missing": [], "whole": True}, [], "now")
+    assert [x[3] for x in doc["forms"]] == [[[1, 1]], [[2, 1]]]
+
+
+def test_no_name_no_filer_number_and_no_user_agent_is_in_the_list_or_its_words(tmp_path):
+    shelf, universe = _world(tmp_path)
+    people = [("7700001", "Director"), ("0007700002", "TenPercentOwner")]
+    _put(shelf, tmp_path, "2019q1", [form("p1", D(2019, 3, 4), 1, "AAA", people, [line(D(2019, 3, 1))])])
+    log, _report, _counts, doc = _listed(tmp_path, shelf, universe)
+    assert [f[3] for f in doc["forms"] if f[2] == "p1"] == [[[1, 1], [2, 0]]]
+    for text in (json.dumps(doc), log):
+        assert "77000" not in text and "Somebody" not in text and "Some Co" not in text and "nobody named" not in text
+        assert _leaks(text) == []
+    raw = (tmp_path / "out" / "lines" / "insider_lines.json.gz").read_bytes()
+    assert raw[:2] == b"\x1f\x8b" and _leaks(gzip.decompress(raw).decode("ascii")) == []
+
+
+def test_the_log_says_what_is_in_the_list_and_the_report_and_the_counts_do_not_move(tmp_path):
+    shelf, universe = _world(tmp_path)
+    _put(shelf, tmp_path, "2020q1", [
+        form("r1", D(2020, 2, 3), 1, "AAA", [("11", "Director")], [line(D(2020, 1, 31), 10, 5.0), line(D(2020, 1, 31), 10, 5.0)]),
+        form("r2", D(2020, 2, 3), 1, "AAA", [("900", "Other"), ("12", "Officer")], [line(D(2020, 1, 31), 10, 5.0)]),
+        form("r3", D(2020, 2, 4), 1, "AAA", [("12", "Officer")], [line(D(2020, 1, 31), 10, 5.0), line(D(2020, 1, 31), 11, 5.0)]),
+        form("r4", D(2020, 2, 4), 2, "BBB", [("12", "Officer")], [line(D(2020, 1, 31), 10, 5.0)])])
+    log, report, counts, doc = _listed(tmp_path, shelf, universe)
+    block = log.split("The list of purchases for the exam (counts only)\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    size = (tmp_path / "out" / "lines" / "insider_lines.json.gz").stat().st_size
+    assert block[:11] == [
+        "  quarters: 28 read, the series is whole", "  no file for 2025q4: HTTP 404; the quarter is not over",
+        "  forms: 12, companies: 4, lines: 14, filers (counted company by company): 11",
+        "  first filing day: 2018-12-20, last filing day: 2023-02-01",
+        "  forms by year: 2018 1, 2019 6, 2020 4, 2023 1", "  forms that list more than one filer: 4",
+        "  lines with the trade day, shares and price of a line on an earlier form of the same company: 2; "
+        "forms left without a line once those are taken out: 1",        # r2 whole, one line of r3; two on r1 are r1's own
+        "  tickers in the file: 6", f"  size of the file: {size / 1e6:.1f} MB",
+        "  five rows as an example (company number, filing day, number of filers, lines as day / shares / price):",
+        "    1, 2019-03-04, 1, 2019-03-01 / 6000 / 10"]
+    assert len(block) == 15
+    # without the option: the same report and the same counts to the letter, no block, no file
+    shelf.asked.clear()
+    code, plain_log, plain_report, plain_counts = _run(tmp_path / "plain", shelf, universe)
+    assert code == 0 and plain_report == report and plain_counts == counts
+    assert "The list of purchases" not in plain_log + report and not (tmp_path / "plain" / "out" / "lines").exists()
+
+
+def test_no_list_is_left_when_no_insider_file_could_be_read(tmp_path):
+    shelf, universe = _world(tmp_path)
+    for url in [u for u in shelf.files if "_form345.zip" in u]:
+        del shelf.files[url]
+    old = tmp_path / "out" / "lines" / "insider_lines.json.gz"
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"another run's list")
+    log, _report, _counts, doc = _listed(tmp_path, shelf, universe)
+    assert doc is None and "NOT written: no insider file could be read" in log
+
+
+# ── a quarter that is not at its usual address ───────────────────────────────
+
+CHRISTMAS = D(2026, 12, 24)      # 2026q4 is not over, 2026q3 ended 85 days ago, 2026q2 177 days ago
+OLD = "https://www.sec.gov/files/structureddata/data/insider-transactions-data-sets/"
+
+
+def _page(*hrefs) -> bytes:
+    links = "".join(f'<li><a class="x" href="{h}">a file</a></li>' for h in hrefs)
+    return f"<!DOCTYPE html>\n<html><head><title>Data Sets</title></head><body>{links}</body></html>".encode()
+
+
+def _december(tmp_path, *hrefs, page=None):
+    """The shelf as it stood on 24 Dec 2026: every quarter to 2026q1 at its address, 2026q2 and 2026q3 at none."""
+    shelf, universe = _world(tmp_path)
+    empty = insider_zip(tmp_path / "made" / "empty-late.zip", [], flag_in="SUBMISSION")
+    for quarter in ("2025q4", "2026q1"):
+        shelf.files[config.SEC_CHECK_INSIDER_URL.format(quarter=quarter)] = empty
+    if hrefs or page is not None:
+        (tmp_path / "made" / "page.html").write_bytes(page or _page(*hrefs))
+        shelf.files[config.SEC_CHECK_INSIDER_PAGE] = tmp_path / "made" / "page.html"
+    return shelf, universe
+
+
+def _new_file(tmp_path, acc, day, cik=1):
+    return insider_zip(tmp_path / "made" / f"{acc}.zip", [
+        form(acc, day, cik, "AAA", [("11", "Director")], [line(day - dt.timedelta(days=1), 100, 10.0)])], flag_in="SUBMISSION")
+
+
+def _asked(shelf):
+    return [u for u, _k, _h in shelf.asked]
+
+
+@pytest.mark.parametrize("name", ["2026q2_form345.zip", "2026Q2_form345.zip", "2026-q2-form345.zip", "2026_q2_form345_0.zip",
+                                  "form345_q22026.zip", "insider%202026%20Q2%20345.zip"])
+def test_a_quarters_file_is_known_by_its_name_in_any_usual_spelling(name):
+    url = "https://www.sec.gov/files/elsewhere/" + name
+    assert sdc.links_to(_page("/files/elsewhere/" + name).decode(), "2026q2") == ([url], 0)
+    for other in ("2026q1", "2026q3", "2025q2", "2016q2"):
+        assert sdc.links_to(_page("/files/elsewhere/" + name).decode(), other) == ([], 0), other
+
+
+def test_only_the_secs_own_https_links_are_kept_in_the_pages_order():
+    name = "2026q2_form345.zip"
+    page = _page("/files/b/" + name, "https://www.sec.gov/files/a/" + name + "#top", "/files/b/" + name,          # the last is a repeat
+                 "http://www.sec.gov/files/c/" + name, "https://example.org/" + name, "//example.org/" + name,
+                 "https://www.sec.gov.example.org/" + name, "https://someone" + AT + "www.sec.gov/" + name,
+                 "https://www.sec.gov:8443/" + name, "/files/12026q2_form345.zip", "/files/2026q2.zip",
+                 "/files/2026q2_form345.pdf", "/2026q2_form345.zip/readme.htm", "https://[bad/" + name, "", "#")
+    assert sdc.links_to(page.decode(), "2026q2") == (["https://www.sec.gov/files/b/" + name, "https://www.sec.gov/files/a/" + name], 6)
+    amp = _page("/files/get/2026q2_form345.zip?a=1&amp;b=2").decode()
+    assert sdc.links_to(amp, "2026q2") == (["https://www.sec.gov/files/get/2026q2_form345.zip?a=1&b=2"], 0)
+
+
+def test_a_quarter_that_moved_is_found_through_the_secs_page(tmp_path):
+    shelf, universe = _december(tmp_path, OLD + "2026q1_form345.zip", "/files/first/2026q2_form345.zip",
+                                "/files/second/2026-q2-form345.zip", "/files/new/2026Q3_form345.zip")
+    q2, q3 = "https://www.sec.gov/files/second/2026-q2-form345.zip", "https://www.sec.gov/files/new/2026Q3_form345.zip"
+    shelf.files[q2], shelf.files[q3] = _new_file(tmp_path, "m2", D(2026, 5, 6)), _new_file(tmp_path, "m3", D(2026, 9, 30))
+    log, report, counts, doc = _listed(tmp_path, shelf, universe, today=CHRISTMAS)
+    asked = _asked(shelf)
+    assert asked.count(config.SEC_CHECK_INSIDER_PAGE) == 1, "the page is fetched once a run"
+    assert next(k for u, k, _h in shelf.asked if u == config.SEC_CHECK_INSIDER_PAGE) == "page"
+    assert asked.index("https://www.sec.gov/files/first/2026q2_form345.zip") < asked.index(q2), "in the page's order"
+    assert counts["insider"]["quarters_read"] == doc["quarters"] == sdc.quarters("2018q4", "2026q3")
+    assert doc["whole"] is True and [m[0] for m in doc["missing"]] == ["2026q4"] and doc["last_filing"] == "2026-09-30"
+    assert [f[3] for f in doc["forms"] if f[2] in ("m2", "m3")] == [[[1, 1]], [[1, 1]]], "11 has been filer 1 since 2019"
+    for quarter, url in (("2026q2", q2), ("2026q3", q3)):
+        assert f"{quarter} was not at that address (HTTP 404)." in report and f"it came from there: {url}" in report
+        assert f"{quarter}: that page gives another address: {url}" in log
+    assert "The series ends at 2026q3: 2026q4 gave HTTP 404." in report and "MISSING" not in report
+    assert log.splitlines()[-1] == "SEC DATA CHECK: OK"
+
+
+@pytest.mark.parametrize("what, said, whole_without_q3", [
+    ("no page", "the SEC's page of these files could not be read (HTTP 404)", False),
+    ("no link", "the SEC's page of these files has no link to it", True),
+    ("same", "the SEC's page of these files gives the same address", True),
+    ("elsewhere", "the SEC's page of these files links to it on another website, which this check does not ask", True),
+    ("dead link", "the SEC's page of these files gives another address, and that one did not give the file either", True)])
+def test_an_old_quarter_with_no_file_is_missing_and_never_called_not_out_yet(tmp_path, what, said, whole_without_q3):
+    away = "https://example.org/2026q2_form345.zip"
+    hrefs = {"no page": [], "no link": [OLD + "2026q1_form345.zip"], "same": [OLD + "2026q2_form345.zip"],
+             "elsewhere": [away], "dead link": ["/files/x/2026q2_form345.zip"]}[what]
+    shelf, universe = _december(tmp_path, *hrefs)
+    log, report, counts, doc = _listed(tmp_path, shelf, universe, today=CHRISTMAS)
+    plain = report.replace("*", "")
+    assert "MISSING 2026q2: HTTP 404, and " in plain and f"Its address may have changed: {said}." in plain
+    if what in ("no page", "no link"):
+        assert "and the quarter ended 177 days ago, so its file should be out." in plain
+    assert "| 2026q2 | - | HTTP 404 |" in report and "insider file 2026q2 is missing" in log.splitlines()[-1]
+    assert doc["whole"] is False and dict(doc["missing"])["2026q2"] == f"HTTP 404; {said}"
+    assert away not in _asked(shelf) and all(sdc.sec_address(u) for u in _asked(shelf))
+    # 2026q3 was asked for all the same; 85 days after its end it may still be on its way
+    assert config.SEC_CHECK_INSIDER_URL.format(quarter="2026q3") in _asked(shelf)
+    expected = next(l for l in plain.splitlines() if "this is expected for the newest one or two" in l)
+    assert expected.startswith("2026q3 gave HTTP 404, and so did 2026q4. ") and "2026q2" not in expected
+    assert ("it cannot be told whether 2026q3 is out at another address" in expected) is (what == "no page")
+    # the same day with 2026q2 at its usual address: is the series whole without 2026q3?
+    shelf.files[config.SEC_CHECK_INSIDER_URL.format(quarter="2026q2")] = _new_file(tmp_path, "m2", D(2026, 5, 6))
+    _log, report, _counts, doc = _listed(tmp_path / "again", shelf, universe, today=CHRISTMAS)
+    assert doc["whole"] is whole_without_q3 and "The series ends at 2026q2: 2026q3 gave HTTP 404, and so did 2026q4." in report
+    assert "MISSING" not in report
+
+
+def test_the_quarter_after_a_missing_one_is_still_read(tmp_path):
+    shelf, universe = _december(tmp_path, "/files/new/2026q3_form345.zip")
+    shelf.files["https://www.sec.gov/files/new/2026q3_form345.zip"] = _new_file(tmp_path, "m3", D(2026, 9, 30))
+    _log, report, counts, doc = _listed(tmp_path, shelf, universe, today=CHRISTMAS)
+    assert counts["insider"]["quarters_read"][-2:] == ["2026q1", "2026q3"] and doc["last_filing"] == "2026-09-30"
+    assert doc["whole"] is False and [m[0] for m in doc["missing"]] == ["2026q2", "2026q4"]
+    assert report.index("| 2026q2 | - |") < report.index("| 2026q3 |")
+    # a quarter young enough to be late is missing, not late, once a later one is out or the page lists it
+    young = D(2026, 7, 1)            # 92 days after 2026q1 ended
+    for i, hrefs in enumerate((["/files/x/2026q1_form345.zip"], [])):
+        shelf, universe = _december(tmp_path / str(i), *hrefs)
+        del shelf.files[config.SEC_CHECK_INSIDER_URL.format(quarter="2026q1")]
+        if not hrefs:
+            shelf.files[config.SEC_CHECK_INSIDER_URL.format(quarter="2026q2")] = _new_file(tmp_path / str(i), "m2", D(2026, 5, 6))
+        _log, report, _counts, doc = _listed(tmp_path / str(i), shelf, universe, today=young)
+        plain = report.replace("*", "")
+        assert "MISSING 2026q1: HTTP 404, and " + (
+            "the SEC's page lists it, so it is out" if hrefs else "a later quarter's file is out") in plain
+        assert doc["whole"] is False and "2026q1" in dict(doc["missing"])
+
+
+def test_a_quarter_that_is_not_over_is_not_looked_for_on_the_page(tmp_path):
+    shelf, universe = _world(tmp_path)
+    _run(tmp_path, shelf, universe)
+    assert config.SEC_CHECK_INSIDER_PAGE not in _asked(shelf)
+    assert (sdc.quarter_end("2025q4"), sdc.quarter_end("2026q1"), sdc.quarter_end("2024q2")) == (
+        D(2025, 12, 31), D(2026, 3, 31), D(2024, 6, 30))
+    assert config.SEC_CHECK_OUT_BY_DAYS == 100
+
+
+def test_an_unreadable_or_refused_quarter_also_breaks_the_series(tmp_path):
+    shelf, universe = _world(tmp_path, skip=("2019q1",))
+    shelf.answers[config.SEC_CHECK_INSIDER_URL.format(quarter="2019q1")] = sdc.Fetched(sdc.REFUSED, "HTTP 503")
+    broken = tmp_path / "made" / "broken.zip"
+    broken.write_bytes(b"PK\x03\x04 not really a zip")
+    shelf.files[config.SEC_CHECK_INSIDER_URL.format(quarter="2020q2")] = broken
+    _put(shelf, tmp_path, "2021q1", [], trn=[c for c in TRN if c != "TRANS_CODE"])
+    log, _report, _counts, doc = _listed(tmp_path, shelf, universe)
+    assert doc["whole"] is False and "THE SERIES IS NOT WHOLE" in log and len(doc["quarters"]) == 25
+    assert doc["missing"][:3] == [["2019q1", "HTTP 503"], ["2020q2", "could not be read (BadZipFile)"],
+                                  ["2021q1", "lacks a column the rule needs"]]
+    # the run stopped asking half way: every quarter it never asked for is named
+    shelf, universe = _world(tmp_path / "2", skip=("2025q1",))
+    shelf.answers[config.SEC_CHECK_INSIDER_URL.format(quarter="2025q1")] = sdc.Fetched(sdc.REFUSED, f"{sdc.NOT_ASKED}: enough")
+    _log, _report, _counts, doc = _listed(tmp_path / "2", shelf, universe)
+    assert doc["whole"] is False and [m[0] for m in doc["missing"]] == ["2025q1", "2025q2", "2025q3", "2025q4"]
+
+
+def test_the_page_must_be_a_page_and_not_a_refusal(tmp_path):
+    ask = lambda script: _sec(script)[0].get(config.SEC_CHECK_INSIDER_PAGE, tmp_path / "p.html", "page", may_be_missing=True)
+    assert sdc.sec_address(config.SEC_CHECK_INSIDER_PAGE)
+    assert ask([_page("/x.zip")]).status == sdc.OK and ask([b"\xef\xbb\xbf\n" + _page()]).status == sdc.OK
+    assert ask([_zip_bytes()]).note == ask([b'{"a": 1}']).note == ask([b""]).note == "what came back is not a web page"
+    for words in (b"Your Request Originates from an Undeclared Automated Tool", b"Request Rate Threshold Exceeded"):
+        page = b"<html><body>" + b"filler " * 1000 + words + b"</body></html>"
+        assert ask([page]) == sdc.Fetched(sdc.REFUSED, "a refusal page came back, not the page")
+    sec, calls, _clock, _said = _sec([_http(403)])
+    sec.get(config.SEC_CHECK_INSIDER_PAGE, tmp_path / "p.html", "page", may_be_missing=True)
+    assert len(calls) == 2 and sec.refused == 0, "tried twice, and not held against the run"
 
 
 # ── the owner's User-Agent ───────────────────────────────────────────────────
@@ -1254,7 +1564,6 @@ def test_an_undeclared_tool_page_stops_the_run_at_once_and_says_what_to_fix(tmp_
     again = sec.get(URL, tmp_path / "b.zip", "zip")
     assert again.note.startswith(sdc.NOT_ASKED) and len(calls) == 1 and _leaks(got.note + again.note) == []
     # the script asks for gzip and urllib unpacks nothing: the page is found when it comes compressed too
-    import gzip
     import zlib
     page = b"<html><body>" + b"filler " * 3000 + b"Your Request Originates from an Undeclared Automated Tool</body></html>"
     deflated = zlib.compress(page)
@@ -1276,7 +1585,6 @@ def test_an_undeclared_tool_page_stops_the_run_at_once_and_says_what_to_fix(tmp_
 
 
 def test_a_compressed_answer_is_unpacked_and_a_slow_one_is_given_up(tmp_path):
-    import gzip
     body = b'{"fields": ["cik", "ticker"], "data": [[1, "AAA"]]}'
     sec, _calls, _clock, _said = _sec([(gzip.compress(body), 200, {"Content-Encoding": "gzip"})])
     assert sec.get(config.SEC_CHECK_TICKERS_URL, tmp_path / "t.json", "json").status == sdc.OK
@@ -1420,15 +1728,17 @@ def test_the_secret_reaches_the_one_step_through_env_and_nothing_else_does():
 def test_the_job_installs_nothing_and_runs_the_script_once_with_flags_it_takes():
     assert bare_python_scripts().get("scripts/sec_data_check.py") == "sec_data_check.yml::check"
     used = [s["uses"] for s in JOB["steps"] if "uses" in s]
-    assert used == ["actions/checkout@v5", "actions/setup-python@v6", "actions/upload-artifact@v6"]
+    assert used == ["actions/checkout@v5", "actions/setup-python@v6", "actions/upload-artifact@v6", "actions/upload-artifact@v6"]
     folded = re.sub(r"\\\n\s*", " ", "\n".join(_runs()))
     found = re.findall(r"python3 scripts/sec_data_check\.py ([^\n]*?) 2>&1 \| tee ", folded)
     assert len(found) == 1, "the script runs once, through tee"
     a = sdc.parser().parse_args([w.replace("$FRESH", "no") for w in shlex.split(found[0])])
     assert (a.work, a.report, a.json, a.freshness) == ("$OUT/work", "$OUT/report/sec_data_check.md",
                                                        "$OUT/report/sec_data_check.json", "no")
+    assert a.lines_out == "$OUT/lines/insider_lines.json.gz"
     assert 'FRESH="${IN_FRESHNESS:-yes}"' in _step("Download, count, report")["run"], "a push of the kick file has no inputs"
     assert sdc.parser().parse_args(["--work", "w", "--report", "r", "--json", "j"]).freshness == "yes"
+    assert sdc.parser().parse_args(["--work", "w", "--report", "r", "--json", "j"]).lines_out is None
 
 
 def test_the_report_goes_to_the_summary_the_log_and_a_ninety_day_artifact():
@@ -1440,6 +1750,10 @@ def test_the_report_goes_to_the_summary_the_log_and_a_ninety_day_artifact():
     run = _step("Download, count, report")["run"]
     assert '"$OUT/work"' in run and 'OUT="$RUNNER_TEMP/sec-data-check"' in run
     assert "/work" not in upload["with"]["path"], "the downloads are never uploaded"
+    lines = _step("Upload the list of purchases")
+    assert lines["if"] == "always()" and '"$OUT/lines"' in run
+    assert lines["with"] == {"name": "insider-lines-${{ github.run_id }}", "path": "${{ runner.temp }}/sec-data-check/lines/",
+                             "retention-days": 90, "if-no-files-found": "warn", "overwrite": True}
 
 
 def test_the_step_is_green_on_every_answer_and_red_on_a_crash(tmp_path):
@@ -1495,6 +1809,7 @@ def test_the_manuals_list_it_once_each_and_tell_the_owner_how_to_set_the_secret(
     for want in ("`SEC_USER_AGENT`", "a short name for the project, a space, and an email", "happy for the SEC to see",
                  "Never paste the line into a chat", "New repository secret", "SEC data check", *(last.rstrip(" (") for last in LINES)):
         assert want in " ".join(step.split()), want
-    yours = " ".join((ROOT / "docs" / "YOUR_DECISIONS_2026-12-23.md").read_text(encoding="utf-8").split())
-    assert "`SEC_USER_AGENT`" in yours and '"Owner steps", step 5' in yours and "The run is free" in yours
+    # He set it on 24 December, so his own list no longer asks for it.
+    yours = (ROOT / "docs" / "YOUR_DECISIONS_2026-12-23.md").read_text(encoding="utf-8")
+    assert "SEC_USER_AGENT" not in yours and "You saved the SEC line" in yours
     assert "`SEC_USER_AGENT`" in (ROOT / "CLAUDE.md").read_text(encoding="utf-8").split("## Secrets", 1)[1].split("\n## ", 1)[0]

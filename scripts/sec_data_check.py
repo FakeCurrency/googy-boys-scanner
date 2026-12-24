@@ -1,7 +1,8 @@
 """Are the SEC's free files good enough to build a rule on? A count, nothing more.
 (23 Dec 2026, the owner's number 23 (a): "do both")
 
-    SEC_USER_AGENT=... python3 scripts/sec_data_check.py --work DIR --report R.md --json R.json
+    SEC_USER_AGENT=... python3 scripts/sec_data_check.py --work DIR --report R.md --json R.json \\
+        [--lines-out insider_lines.json.gz]
 
 Two rules built on US company news are IN DRAFT (docs/DECISIONS_2026-10-14.md,
 "Number 23 (a): the data check, and the lines written before it"): several
@@ -22,6 +23,17 @@ money, only whether there is enough clean data to ask.
      stand.
   D. The go / no-go lines, read against numbers written down beforehand
      (config.SEC_CHECK_*).
+
+THE LIST OF PURCHASES (--lines-out, 24 Dec 2026). The insiders' rule goes on to the
+exam, and this is the only program that may talk to the SEC, so it also writes the
+file the exam reads: every qualifying purchase on every US company's Form 4s, the
+people on a form given only as numbers that mean something inside that file. It is
+part A's own reading written down; it changes none of the counts, and it holds no
+name and no person's SEC number. `purchase_list` says what is in it.
+
+A QUARTER THAT IS NOT AT ITS USUAL ADDRESS (HTTP 404) is looked for on the SEC's own
+page of these files, fetched once a run and only then. Only links to www.sec.gov
+over https are followed.
 
 THE LAST LINE is exactly one of
     SEC DATA CHECK: OK                    every part was read; the GO and STOP lines are the answer
@@ -46,7 +58,9 @@ config.SEC_CHECK_MAX_REFUSALS refused files nothing more is asked. The file of
 over a gigabyte is asked for once, never a second time. Every download is checked
 to be a real zip or whole JSON: a web page that came back in its place is a
 refusal, never an empty data set. Only an HTTP 404 says a recent quarter is not
-published yet: a refusal of one is said, and the run is PARTIAL.
+published yet: a refusal of one is said, and the run is PARTIAL. So is a 404 for a
+quarter that ended more than config.SEC_CHECK_OUT_BY_DAYS days ago: that file is
+missing, not late.
 
 EVERY TABLE IS READ BY ITS HEADER, never by position. A column that is not there
 is named in the report: that is a finding of the check, not a crash.
@@ -60,6 +74,8 @@ import calendar
 import collections
 import csv
 import datetime as dt
+import gzip
+import html.parser
 import io
 import json
 import os
@@ -88,6 +104,7 @@ TITLE = "SEC data check"                 # the annotations' title
 UNIVERSE = ROOT / "data" / "universe_cache" / "nasdaq.json"
 OK, MISSING, REFUSED = "ok", "missing", "refused"
 UNDECLARED = "undeclared automated tool"  # the SEC's own words on its refusal page
+RATE_PAGE = "request rate threshold"     # ... and on the page it sends to a reader that asks too fast
 NOT_ASKED = "not asked for"              # how a note starts once this run has stopped asking
 
 csv.field_size_limit(2**31 - 1)          # a remarks cell can be long
@@ -204,7 +221,12 @@ def looks_wrong(path: pathlib.Path, kind: str) -> str:
     """Why this is not the file asked for; "" when it is."""
     with open(path, "rb") as f:
         head = f.read(2048)
-    low = head.lstrip().lower()
+    low = head.lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+    if kind == "page":                    # the one time a web page IS what was asked for: but not a refusal page
+        if not (low.startswith((b"<!doctype html", b"<html")) or b"<html" in low):
+            return "what came back is not a web page"
+        page = path.read_bytes().lower()
+        return "a refusal page came back, not the page" if UNDECLARED.encode() in page or RATE_PAGE.encode() in page else ""
     if kind == "zip" and head.startswith(b"PK"):
         return "" if zipfile.is_zipfile(path) else "what came back is a broken zip file"
     if low.startswith((b"<!doctype", b"<html", b"<?xml", b"<head", b"<body")) or b"<html" in low:
@@ -363,6 +385,12 @@ def quarter_name(index: int) -> str:
 
 def quarters(first: str, last: str) -> list[str]:
     return [quarter_name(i) for i in range(quarter_index(first), quarter_index(last) + 1)]
+
+
+def quarter_end(q: str) -> dt.date:
+    """The quarter's last day."""
+    year, k = divmod(quarter_index(q) + 1, 4)
+    return dt.date(year, 3 * k + 1, 1) - dt.timedelta(days=1)
 
 
 _MONTHS = {m.upper(): i for i, m in enumerate(calendar.month_abbr) if m}
@@ -600,6 +628,17 @@ class Filing(NamedTuple):
     accession: str
 
 
+class Form(NamedTuple):
+    """The same filing as the exam's list needs it. `filers` are keys to tell people
+    apart while this program runs; they are swapped for plain numbers before
+    anything is written."""
+    issuer: int
+    day: dt.date
+    accession: str
+    filers: tuple                # (key, ticked as Officer or Director?) for EVERY owner on it, in the file's order
+    lines: tuple                 # (trade day, shares, price) of its qualifying lines, in the file's order
+
+
 def _words(text: str) -> set[str]:
     return set(re.findall(r"[a-z]+", str(text).lower()))
 
@@ -614,7 +653,7 @@ def read_insider_quarter(path: pathlib.Path) -> dict:
     """One quarter's zip: what is in it, the funnel, the qualifying filings."""
     q = {"tables": [], "headers": {}, "rows": {}, "ragged": {}, "missing": {}, "flag_tables": [],
          "dates": collections.Counter(), "funnel": collections.Counter(), "problems": collections.Counter(),
-         "titles_out": collections.Counter(), "flag_values": collections.Counter(), "filings": []}
+         "titles_out": collections.Counter(), "flag_values": collections.Counter(), "filings": [], "forms": []}
     funnel, problems = q["funnel"], q["problems"]
     with zipfile.ZipFile(path) as zf:
         members = members_by_name(zf, ".tsv")
@@ -711,19 +750,23 @@ def read_insider_quarter(path: pathlib.Path) -> dict:
                 marked = flag is not None and row[flag].strip().upper() in _FLAGGED
                 if flag is not None:
                     q["flag_values"][row[flag].strip().upper()[:12] or "(blank)"] += 1
-                lines[a].append((count * paid, marked))
+                lines[a].append((count * paid, marked, (bought, count, paid)))
             funnel["filings_in_time"] = len(lines)
 
-            # who filed: the Officers and Directors
+            # who filed: the Officers and Directors for the counts, everybody for the exam's list
             t = tables["REPORTINGOWNER"]
             acc, owner, role = (t.col(c) for c in INSIDER_NEEDS["REPORTINGOWNER"])
             insiders: dict[str, set] = collections.defaultdict(set)
+            filers: dict[str, dict] = collections.defaultdict(dict)
             for row in t:
                 a = row[acc]
                 if a in lines:
-                    what = row[role].lower()
-                    if "officer" in what or "director" in what:
-                        insiders[a].add(row[owner].strip().lstrip("0") or "0")
+                    what, who = row[role].lower(), row[owner].strip().lstrip("0")
+                    ticked = "officer" in what or "director" in what
+                    if ticked:
+                        insiders[a].add(who or "0")
+                    key = who or f"nobody named on {a}"           # a blank is never the same person as another form's blank
+                    filers[a][key] = filers[a].get(key, False) or ticked
 
             for a, bought in lines.items():
                 if not insiders[a]:
@@ -731,7 +774,7 @@ def read_insider_quarter(path: pathlib.Path) -> dict:
                     continue
                 funnel["filings_officer"] += 1
                 raw_cik, _day, symbol, plan = form4[a]
-                kept = [usd for usd, marked in bought if not marked]
+                kept = [(usd, trade) for usd, marked, trade in bought if not marked]
                 if plan or not kept:
                     problems["plan_flagged"] += 1
                     continue
@@ -744,7 +787,8 @@ def read_insider_quarter(path: pathlib.Path) -> dict:
                 if issuer is None:
                     problems["issuer_cik_unreadable"] += 1
                     continue
-                q["filings"].append(Filing(issuer, filed[a], frozenset(insiders[a]), sum(kept), symbol, a))
+                q["filings"].append(Filing(issuer, filed[a], frozenset(insiders[a]), sum(usd for usd, _ in kept), symbol, a))
+                q["forms"].append(Form(issuer, filed[a], a, tuple(filers[a].items()), tuple(trade for _, trade in kept)))
         finally:
             for name, t in tables.items():
                 q["rows"][name], q["ragged"][name] = t.rows, t.ragged
@@ -817,6 +861,97 @@ def match_filings(filings: list[Filing], names: Names) -> dict:
     return dict(out)
 
 
+class _Links(html.parser.HTMLParser):
+    """The address of every link on a page, in the page's order."""
+
+    def __init__(self):
+        super().__init__()
+        self.found: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.found += [value for name, value in attrs if name == "href" and value]
+
+
+def names_quarter(file_name: str, quarter: str) -> bool:
+    """Is this file name this quarter's insider zip? 2026q2, 2026Q2, 2026-q2, 2026_q2 and q22026 all say 2026 Q2."""
+    low, (year, k) = file_name.lower(), quarter.split("q")
+    return (low.endswith(".zip") and "345" in low
+            and re.search(rf"(?<!\d){year}[-_. ]?q{k}(?!\d)|q{k}[-_. ]?{year}(?!\d)", low) is not None)
+
+
+def links_to(page: str, quarter: str) -> tuple[list[str], int]:
+    """(the SEC addresses of this quarter's file on the page, in the page's order; how many
+    links to it lead to another website or are not https, and so are not followed)."""
+    reader = _Links()
+    reader.feed(page)
+    good, elsewhere = [], 0
+    for href in reader.found:
+        try:
+            url = urllib.parse.urldefrag(urllib.parse.urljoin(config.SEC_CHECK_INSIDER_PAGE, href.strip())).url
+            parts = urllib.parse.urlsplit(url)
+            if not names_quarter(urllib.parse.unquote(parts.path).rsplit("/", 1)[-1], quarter):
+                continue
+            ours = sec_address(url) and parts.netloc.lower() in config.SEC_CHECK_HOSTS      # no port, no log-in part
+        except ValueError:                # not an address at all
+            continue
+        url = urllib.parse.quote(url, safe="%/:=&?~+!$,;'@()*[]")
+        if not ours:
+            elsewhere += 1
+        elif url not in good:
+            good.append(url)
+    return good, elsewhere
+
+
+class InsiderPage:
+    """The SEC's own page of the insider files. Fetched once a run, and only when a
+    quarter is not at its usual address."""
+
+    def __init__(self, run: Run, fetch, work: pathlib.Path):
+        self.run, self.fetch, self.dest = run, fetch, work / "insider_page.html"
+        self.text: str | None = None
+        self.note = ""                    # why it could not be read
+
+    def read(self) -> bool:
+        if self.text is None and not self.note:
+            got = self.fetch(config.SEC_CHECK_INSIDER_PAGE, self.dest, "page", may_be_missing=True)
+            self.run.log(f"  the SEC's page of these files: {got.status} {got.note}".rstrip())
+            if got.status == OK:
+                self.text = self.dest.read_text(encoding="utf-8", errors="replace")
+            else:
+                self.note = got.note or got.status
+            self.dest.unlink(missing_ok=True)
+        return self.text is not None
+
+    def look_up(self, quarter: str, first: Fetched, dest: pathlib.Path, recent: bool) -> tuple[Fetched, str, bool, str]:
+        """(the answer, the address the file came from, does the page list the quarter?, what the page
+        said) for a quarter whose usual address gave `first`, an HTTP 404."""
+        if not self.read():
+            return first, "", False, f"the SEC's page of these files could not be read ({self.note})"
+        found, elsewhere = links_to(self.text, quarter)
+        others = [u for u in found if u != config.SEC_CHECK_INSIDER_URL.format(quarter=quarter)]
+        if elsewhere:
+            self.run.log(f"  {quarter}: {elsewhere} links on that page lead away from {config.SEC_CHECK_HOSTS[0]}: not followed")
+        got = first
+        for url in others:
+            self.run.log(f"  {quarter}: that page gives another address: {url}")
+            answer = self.fetch(url, dest, "zip", may_be_missing=recent)
+            self.run.log(f"  {quarter}: {answer.status} {answer.note} {mb(answer.size)} MB".rstrip())
+            if answer.status == OK:
+                return answer, url, True, ""
+            if answer.status != MISSING:
+                got = answer
+        if others:
+            said = "the SEC's page of these files gives another address, and that one did not give the file either"
+        elif found:
+            said = "the SEC's page of these files gives the same address"
+        elif elsewhere:
+            said = "the SEC's page of these files links to it on another website, which this check does not ask"
+        else:
+            said = "the SEC's page of these files has no link to it"
+        return got, "", bool(found or elsewhere), said
+
+
 def part_a(run: Run, fetch, work: pathlib.Path, names: Names, today: dt.date) -> dict:
     """Download each quarter, read it, drop it. Returns what part D needs."""
     run.say("## A. Insiders' purchases (Insider Transactions Data Sets)")
@@ -829,31 +964,61 @@ def part_a(run: Run, fetch, work: pathlib.Path, names: Names, today: dt.date) ->
     changes, flag_first, ended, gone, fetched = [], None, "", 0, 0
     lost_columns: dict[str, list[str]] = {}
     refused_recent: list[str] = []
-    for quarter in quarters(config.SEC_CHECK_INSIDER_FIRST, quarter_name(current)):
+    page, forms = InsiderPage(run, fetch, work), []
+    why: dict[str, str] = {}              # every quarter that gave nothing to read, and why
+    excused: set[str] = set()             # ... those of them that are not out yet, as far as can be told
+    pending: dict[str, tuple[str, str]] = {}  # recent 404s: missing or not out yet? Told once the later ones were tried
+    moved: dict[str, str] = {}            # quarters found through the SEC's page, and where
+    gaps: list[str] = []                  # what is said of a file that is plainly missing
+    newest_out = -1                       # the newest quarter whose file is known to be out
+    wanted = quarters(config.SEC_CHECK_INSIDER_FIRST, quarter_name(current))
+
+    def not_there(quarter: str, note: str, because: str, said: str) -> None:
+        """A file that should be there and is not."""
+        rows.append((quarter, "-", note, "", "", "", "", "", ""))
+        run.not_whole(f"insider file {quarter} is missing")
+        why[quarter] = f"{note}; {said}" if said else note
+        if because:
+            gaps.append(f"**MISSING** {quarter}: {note}, and {because}. Its address may have changed"
+                        + (f": {said}." if said else "."))
+
+    for quarter in wanted:
         recent = current - quarter_index(quarter) < config.SEC_CHECK_RECENT_QUARTERS
         dest = work / f"{quarter}_form345.zip"
         got = fetch(config.SEC_CHECK_INSIDER_URL.format(quarter=quarter), dest, "zip", may_be_missing=recent)
         run.log(f"  {quarter}: {got.status} {got.note} {mb(got.size)} MB".rstrip())
+        since_end = (today - quarter_end(quarter)).days          # below 1: the quarter is not over, so no file can exist
+        listed, said = False, ""
+        if got.status == MISSING and since_end > 0:
+            got, address, listed, said = page.look_up(quarter, got, dest, recent)
+            if address:
+                moved[quarter] = address
+        if got.status == OK or listed:
+            newest_out = quarter_index(quarter)
         if got.status != OK:
+            if since_end <= 0:
+                excused.add(quarter)
             if got.note.startswith(NOT_ASKED):
                 ended = f"Stopped at {quarter}: {got.note}."
                 run.unfetched.append(f"insider {quarter}: {got.note}")
                 run.not_whole(f"the insider files from {quarter} on were not fetched")
+                why.update((later, got.note) for later in wanted[wanted.index(quarter):])
                 break
-            if recent and read and got.status == MISSING:     # only a 404 says "not published yet"
-                ended = (f"The series ends at {quarter_name(quarter_index(quarter) - 1)}: {quarter} gave {got.note}. "
-                         "A quarter's file comes out some weeks after the quarter ends, so this is expected for "
-                         "the newest one or two.")
-                break
-            rows.append((quarter, "-", got.note, "", "", "", "", "", ""))
             if got.status == MISSING:
+                if read and since_end <= config.SEC_CHECK_OUT_BY_DAYS and not listed:
+                    pending[quarter] = got.note, said         # only a 404 can say "not published yet"
+                    continue
                 gone += 1
-                run.not_whole(f"insider file {quarter} is missing")
+                not_there(quarter, got.note, "" if not read else "the SEC's page lists it, so it is out" if listed else
+                          f"the quarter ended {since_end} days ago, so its file should be out", said)
                 if gone >= config.SEC_CHECK_MAX_MISSING_IN_A_ROW and not read:
                     ended = (f"{gone} files answered HTTP 404 before any was read: the address pattern may "
                              "have changed.")
+                    why.update((later, f"{NOT_ASKED}: {ended}") for later in wanted[wanted.index(quarter) + 1:])
                     break
             else:                                             # a refusal is never read as the end of the series
+                rows.append((quarter, "-", got.note, "", "", "", "", "", ""))
+                why[quarter] = got.note
                 run.unfetched.append(f"insider {quarter}: {got.note}")
                 run.not_whole(f"insider file {quarter} could not be fetched")
                 if recent:
@@ -864,6 +1029,7 @@ def part_a(run: Run, fetch, work: pathlib.Path, names: Names, today: dt.date) ->
             q = read_insider_quarter(dest)
         except (zipfile.BadZipFile, OSError, EOFError, zlib.error, UnicodeError) as e:
             rows.append((quarter, mb(got.size), f"could not be read ({type(e).__name__})", "", "", "", "", "", ""))
+            why[quarter] = f"could not be read ({type(e).__name__})"
             run.not_whole(f"insider file {quarter} could not be read")
             continue
         finally:
@@ -885,9 +1051,11 @@ def part_a(run: Run, fetch, work: pathlib.Path, names: Names, today: dt.date) ->
                 lost_columns.setdefault(f"{table}: {', '.join(lost)}", []).append(quarter)
             rows.append((quarter, mb(got.size), "columns missing (below)", "", "", "", "", "", ""))
             run.not_whole(f"insider file {quarter} lacks a column the rule needs")
+            why[quarter] = "lacks a column the rule needs"
             continue
         read.append(quarter)
         filings += q["filings"]
+        forms += q["forms"]
         for total, part in ((funnel, q["funnel"]), (problems, q["problems"]), (titles, q["titles_out"]),
                             (dates, q["dates"]), (flags, q["flag_values"])):
             total.update(part)
@@ -897,11 +1065,44 @@ def part_a(run: Run, fetch, work: pathlib.Path, names: Names, today: dt.date) ->
                      n(len({(f.issuer, f.day) for f in q["filings"]})),
                      ", ".join(sorted(q["flag_tables"])) or "no", n(ragged) if ragged else "0"))
 
-    out = {"quarters_read": read, "signals": {}, "read": bool(read), "filings": len(filings), "fetched": fetched}
+    # a recent 404 with a later quarter out is a missing file; with nothing later out it is "not published yet"
+    waiting = [quarter for quarter in pending if quarter_index(quarter) > newest_out]
+    for quarter, (note, said) in pending.items():
+        if quarter not in waiting:
+            not_there(quarter, note, "a later quarter's file is out", said)
+    if waiting:
+        before = quarter_name(quarter_index(waiting[0]) - 1)
+        over = [quarter for quarter in waiting if quarter_end(quarter) < today]
+        notes = ("" if f"insider file {before} is missing" in run.partial else f"The series ends at {before}: ")
+        notes += f"{waiting[0]} gave {pending[waiting[0]][0]}" + "".join(f", and so did {q}" for q in waiting[1:]) + ". "
+        notes += ("A quarter's file comes out some weeks after the quarter ends, so this is expected for the newest "
+                  "one or two.")
+        if over and page.note:
+            notes += (f" The SEC's page of these files could not be read ({page.note}), so it cannot be told whether "
+                      f"{' and '.join(over)} is out at another address.")
+        ended = notes + (" " + ended if ended else "")
+        for quarter in waiting:
+            note, said = pending[quarter]
+            if quarter not in over:
+                why[quarter] = f"{note}; the quarter is not over"
+            elif page.note:                                   # with the page unread nobody can say it is not out
+                why[quarter] = f"{note}; {said}"
+            else:
+                why[quarter] = f"{note}; not out yet: {said}"
+                excused.add(quarter)
+    rows.sort(key=lambda row: row[0])
+
+    out = {"quarters_read": read, "signals": {}, "read": bool(read), "filings": len(filings), "fetched": fetched,
+           "forms": forms, "missing": sorted(why.items()), "whole": set(why) <= excused}
     run.say(f"Address: {config.SEC_CHECK_INSIDER_URL.format(quarter='YYYYqN')}")
     run.say(f"Quarters read: {len(read)}" + (f" ({read[0]} to {read[-1]})." if read else "."))
     if ended:
         run.say(ended)
+    for quarter, address in moved.items():
+        run.say(f"{quarter} was not at that address (HTTP 404). The SEC's page of these files "
+                f"({config.SEC_CHECK_INSIDER_PAGE}) gives another, and it came from there: {address}")
+    for gap in gaps:
+        run.say(gap)
     if refused_recent:
         run.say(f"**COULD NOT FETCH** {', '.join(refused_recent)}: refused, not HTTP 404, so it cannot be told "
                 "whether the file is out yet. The counts below may be a quarter or two short at the newest end.")
@@ -1011,8 +1212,96 @@ def part_a(run: Run, fetch, work: pathlib.Path, names: Names, today: dt.date) ->
         "signals_on_list": sig, "signals_every_issuer": everyone, "signals_by_ticker": by_ticker,
         "months_possible": span, "plan_flag_first": flag_first, "date_shapes": dict(dates),
         "files_fetched": fetched, "refused_recent": refused_recent,
-        "matched_by": "cik" if names.has_ciks else "ticker", "titles_out": dict(titles.most_common(12))}
+        "matched_by": "cik" if names.has_ciks else "ticker", "titles_out": dict(titles.most_common(12)),
+        "from_the_page": moved, "missing": why}
     return out
+
+
+# --------------------------------------------------------------------------
+# the list of purchases, for the exam
+# --------------------------------------------------------------------------
+
+LIST_KIND, LIST_SCHEMA = "insider-lines", 1
+
+
+def purchase_list(a: dict, tickers: list[list], made_at: str) -> tuple[dict, int]:
+    """(the file the exam reads, how many forms came twice and were kept once).
+
+    A form is in it when it is a Form 4, not flagged as a 10b5-1 plan, with an Officer
+    or Director among its filers and at least one line that passed the whole funnel;
+    only those lines are kept. EVERY filer of the form is listed, the fund that files
+    with its partner too, as [number, 1 if ticked as Officer or Director else 0].
+    Inside one company the filers are numbered 1, 2, 3 ... as they first appear, and
+    a person keeps the number over all quarters. No name and no SEC number of a
+    person is in it."""
+    forms, seen, twice = [], set(), 0
+    numbers: dict[int, dict[str, int]] = collections.defaultdict(dict)
+    for f in sorted(a["forms"], key=lambda f: (f.issuer, f.day, f.accession)):
+        if (f.issuer, f.accession) in seen:
+            twice += 1
+            continue
+        seen.add((f.issuer, f.accession))
+        known = numbers[f.issuer]
+        forms.append([f.issuer, f.day.isoformat(), f.accession,
+                      [[known.setdefault(key, len(known) + 1), int(ticked)] for key, ticked in f.filers],
+                      [[day.isoformat(), shares, price] for day, shares, price in f.lines]])
+    days = [form[1] for form in forms]
+    return {"kind": LIST_KIND, "schema": LIST_SCHEMA, "made_at": made_at, "quarters": list(a["quarters_read"]),
+            "first_filing": min(days, default=None), "last_filing": max(days, default=None), "whole": a["whole"],
+            "missing": [list(m) for m in a["missing"]], "tickers": tickers, "forms": forms}, twice
+
+
+def repeats(forms: list[list]) -> tuple[int, int]:
+    """(lines with the trade day, shares and price of a line on an EARLIER form of the
+    same company, forms left without a line once those are taken out). `forms` in the
+    list's order. Two equal lines on one form are not a repeat."""
+    lines = empty = 0
+    company, before = None, set()
+    for cik, _day, _accession, _filers, bought in forms:
+        if cik != company:
+            company, before = cik, set()
+        here = [tuple(line) for line in bought]
+        again = sum(line in before for line in here)
+        lines += again
+        empty += again == len(here)
+        before.update(here)
+    return lines, empty
+
+
+def write_list(run: Run, path: pathlib.Path, doc: dict, twice: int) -> None:
+    """Write the file whole or not at all, and say in the LOG what is in it (the report does not change)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".part")
+    with open(part, "wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as z:
+        z.write(json.dumps(doc, separators=(",", ":"), allow_nan=False).encode("ascii"))
+    os.replace(part, path)
+
+    forms = doc["forms"]
+    again, empty = repeats(forms)
+    years = collections.Counter(form[1][:4] for form in forms)
+    run.log()
+    run.log("The list of purchases for the exam (counts only)")
+    run.log(f"  quarters: {len(doc['quarters'])} read, {'the series is whole' if doc['whole'] else 'THE SERIES IS NOT WHOLE'}")
+    for quarter, reason in doc["missing"]:
+        run.log(f"  no file for {quarter}: {reason}")
+    run.log(f"  forms: {n(len(forms))}, companies: {n(len({form[0] for form in forms}))}, "
+            f"lines: {n(sum(len(form[4]) for form in forms))}, "
+            f"filers (counted company by company): {n(len({(form[0], who) for form in forms for who, _ in form[3]}))}")
+    run.log(f"  first filing day: {doc['first_filing'] or 'none'}, last filing day: {doc['last_filing'] or 'none'}")
+    run.log("  forms by year: " + (", ".join(f"{year} {n(count)}" for year, count in sorted(years.items())) or "none"))
+    run.log(f"  forms that list more than one filer: {n(sum(len(form[3]) > 1 for form in forms))}")
+    run.log(f"  lines with the trade day, shares and price of a line on an earlier form of the same company: {n(again)}; "
+            f"forms left without a line once those are taken out: {n(empty)}")
+    if twice:
+        run.log(f"  forms that came twice and were kept once: {n(twice)}")
+    run.log(f"  tickers in the file: {n(len(doc['tickers']))}")
+    run.log(f"  size of the file: {mb(path.stat().st_size)} MB")
+    run.log("  five rows as an example (company number, filing day, number of filers, lines as day / shares / price):")
+    for i in sorted({len(forms) * k // 5 for k in range(5)} if forms else ()):
+        cik, day, _accession, filers, lines = forms[i]
+        shown = "; ".join(f"{d} / {shares:g} / {price:g}" for d, shares, price in lines[:3])
+        run.log(f"    {cik}, {day}, {len(filers)}, {shown}" + (f"; and {len(lines) - 3} more" if len(lines) > 3 else ""))
+    run.log()
 
 
 # --------------------------------------------------------------------------
@@ -1578,6 +1867,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--work", required=True, help="a folder for the downloads; each is deleted once read")
     p.add_argument("--report", required=True, help="where the report (markdown) is written")
     p.add_argument("--json", required=True, help="where the counts are written")
+    p.add_argument("--lines-out", default=None,
+                   help="also write the list of insiders' purchases the exam reads (gzipped JSON)")
     p.add_argument("--universe", default=str(UNIVERSE), help="the scanner's NASDAQ list")
     p.add_argument("--freshness", choices=("yes", "no"), default="yes",
                    help="also read the filing-history file (well over 1 GB)")
@@ -1667,6 +1958,15 @@ def check(args, *, user_agent: str, run: Run, fetch=None, today: dt.date | None 
 
     a = part_a(run, fetch, work, names, today)
     write()
+    if args.lines_out:
+        path = pathlib.Path(args.lines_out)
+        path.unlink(missing_ok=True)           # an older list must not pass for this run's
+        if a["read"]:
+            write_list(run, path, *purchase_list(
+                a, [[t, cik, exchange_of.get(t, "none")] for t, cik in cik_of.items()],
+                dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")))
+        else:
+            run.log("The list of purchases for the exam was NOT written: no insider file could be read.")
     b = part_b(run, fetch, work, names, today)
     write()                                    # A and B are on disk before the big download starts
     c = part_c(run, fetch, work, names, args.freshness == "yes")
