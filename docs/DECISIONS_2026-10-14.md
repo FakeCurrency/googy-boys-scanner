@@ -2902,3 +2902,44 @@ is what one of fourteen lines is expected to give now and then, and a second try
 condition loosened would be a pass mark written after the answer. The profit rule was dropped
 untested, not shown to fail. The honest thing to automate stays a regular index-fund purchase.
 The years before 2019 stay unopened.
+
+## 24 Dec 2026: his rulings on numbers 3 to 20 and 22 ("Yes on all")
+
+He was walked through the list in `docs/YOUR_DECISIONS_2026-12-23.md` with a pick beside each
+number and answered "Yes on all": every pick stands as written there.
+
+**Done at once (no trade rule moves):**
+
+- **9.** A reused cached frame is judged at its own fetch time, so an earlier price is never
+  published as the close.
+- **10.** ASX coverage is shown over the lines a feed can price, amber under 95%.
+- **11.** PhaseMap 1.4.1: the leftover quiet range, one-price bands, no halt tag without a volume
+  feed.
+- **18.** hc4-3's five checkpoint lines are frozen, with line E at 2.5 standard errors.
+- **22.** The first-target hit rate and Ignition's ASX replay are said not to be an edge, and the
+  "Liquidity is the edge" card is reworded.
+
+**Approved for the next cycle, hc4-4 (no rule changes mid-cycle; they land together):**
+
+- **3.** Premier Investments (PMV) and NZ King Salmon (NZK) may be traded again.
+- **4.** The fund words are matched as whole words (Netflix, Wintrust, Trustmark, TrustCo back in).
+- **5.** GAIN, CSWC, NMFC, HRZN, RWAY and WAFDP are kept out. The open GAIN trade stays as taken.
+- **6.** The eight NASDAQ property trusts are kept out (AGNC, EQIX, GLPI, LAMR, LINE, PECO, REG,
+  SBAC).
+- **7.** Asset managers' ordinary shares (PAX, VINP, NGI): no ruling given; they stay out.
+- **8.** SPYX and QQQX leave the crypto list.
+- **12.** A fill booked after the bell is priced at the next day's open, and ASX alerts wait for the
+  4:40 pm scan.
+- **13.** A buy needs that share's own price for the day.
+- **14.** A sale waits up to two sessions for the share's own price, then closes at the last one
+  and marks the row.
+- **15.** Reward against risk is checked again at the fill for reclaims too, as a stricter rule.
+
+**Turned down:** 16 (a 7-day wait after a time stop) and 17 (the 3D reclaim stays out).
+**Not now:** 20 (a phone screen for watching the bot).
+
+**19, the bar for real money: yes, and it waits for his four figures** (account size, the size of
+a trade, the loss that pauses it, the date we stop trying). The evidence half is set as corrected
+on 23 Dec: positive after real broker fees, ahead of a share about as jumpy bought the same day,
+and ahead of an index fund held on the same days, in both halves, with line E passed for that
+market's own entries.
