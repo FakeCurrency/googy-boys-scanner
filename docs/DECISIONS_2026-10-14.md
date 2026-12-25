@@ -3186,3 +3186,110 @@ the 23 Dec one.
 - "Own bar" means any bar dated today, even one with no volume.
 - hc4-4's checkpoint lines are PR-17 to PR-21 ("hc4-4 register (frozen 24
   Dec 2026)" above). They were frozen before these rules were built.
+
+## 25 Dec 2026: which setups pay best? ("perhaps make them a rainbow color")
+
+Viv, 25 Dec: "Lets see if there's anything else we can do on the googy scanner to really highlight
+statistically which trades pay best or have the best probability.. perhaps make them a rainbow
+color or something im not sure". **Display only: no trade rule, grade, gate, order or book row
+moves, and the bot never reads any of it.**
+
+### The test, written before the later years were opened
+
+Written and pushed on 25 Dec, before any result of a signal after 30 June 2022 was looked at in
+this work. A statistician and a trader drafted it apart; it is what the two agreed on, and my own
+choices are marked (*). It may be changed only before the later years are opened, and any change is
+logged at the end of this part.
+
+**What was known before.** Chance and pay are two different lists. On made-up prices with nothing
+in them, plans shaped like the deck's reach target 1 anywhere from 2 to 65 times in 100, by
+distance alone, and every group averages nothing. A colour by chance would mark near targets, not
+good trades. So the colour has to be about money, and the chance is printed beside it.
+
+**The trades.**
+
+1. The bars of the four-way test (run 51259261754): 2,928 ASX and NASDAQ shares still listed today,
+   ten years of days to 22 Dec 2026. No crypto, no shorts, no 4H plans.
+2. Every LONG row the engine makes of them, on its headline plan (1W, 3D or 1D), graded A+ or A at
+   that close (the raw grade after the reward check, nothing held over). Kept only if: the share has
+   250 sessions of prices and traded that day; its turnover and price clear the bot's own floors;
+   target 1 is at least 1% away and at least a quarter of the risk; the next open is above the stop
+   and below target 1; the stop is 1% to 25% under the price paid. Left out: a plan whose average is
+   short only because the download starts late, and a share with a move past four times in a day in
+   the 250 sessions before or while held.
+3. One setup counts once: a share's first such row, then nothing from that share until that trade's
+   day-29 close.
+
+**How a trade is read.** Bought at the next open and run by the live rules, read at its DAY-29
+CLOSE, the first session more than 28 days after the buy: what was banked by then plus the rest at
+that close, after the replay's fees (stops filled at the stop, or at the open when jumped). In R,
+and in % of the money put in. "Reached target 1" means before the stop and by that close. So no
+winner is left out for being open.
+
+**The years.** Open for searching: signals to 30 June 2022 (13,211 setups). July 2022 is dropped as
+a gap. **Locked: 1 Aug 2022 to 31 Oct 2026, 51 months.** First half to Aug 2024, second from Sep 2024.
+
+**What goes in.** Any number of ideas may be tried on the open years, and how many is written down.
+ONE forecast of pay and ONE forecast of chance go to the locked years, once, their files frozen
+first (their fingerprints are added below). A forecast may use the plan's own levels and the share's
+own prices and volume up to that close, 12 facts at most, and the share's place in its market that
+day. Not allowed: anything that is the same for every share on a day (that is the breadth idea,
+dropped on 23 Dec), anything that counts the calendar, the sector, the name. It is refitted each 1
+January on setups finished before that day (first on those finished by 31 July 2022). It cuts each
+market into five bands at the fifths of the forecasts it gives to the setups of the 12 months before
+the fit, so the deck could have done exactly the same on the day.
+
+**The gap** is the top band's average less the bottom band's, both markets together, each setup
+first measured against the average of all setups of its market and month (so a good month is no
+credit). Its error comes from how much the 51 months differ.
+
+**Pay: what earns a colour.**
+
+| | Full rainbow | On trial (*) |
+|---|---|---|
+| Gap in R | 3 errors or more | 2 errors or more |
+| Gap in % of the money | 2 errors or more | 1 error or more |
+| Above zero in R and in % on the ASX, on NASDAQ, in the first half and in the second | all | all |
+| The top band's own average is above that of all setups, and above zero in % after the assumed broker minimum | yes | yes |
+| The marks as he would see them (at most three rows a market a day from the top band) did better than that day's other rows, in R and in % | yes | yes |
+
+Anything less: no colour. On the open setups with their results shuffled inside each month, luck
+earned the full rainbow 2 times in 1,000 and a mark on trial 17 to 18 times in 1,000; a true gap of
+0.10R earned one or the other 95 times in 100, one of 0.05R 50 to 57 times.
+
+A market whose own top band averages under zero after the broker minimum shows no colour (*).
+
+**Beside a similar share.** The same top band beside the 20 shares most alike in daily movement and
+turnover, bought the same day and sold on the same days, and beside an index fund. Neither decides
+the colour (*): the question here is which rows of the deck pay best, not whether the deck beats the
+market, and that answer stays the one of 23 Dec. Both are said in the words under it.
+
+**Chance: what earns a number.** The forecast chance of reaching target 1 is printed only if, on the
+locked years, said and was agree within 4 in 100 together, within 6 in each market and each half and
+within 7 in each band, and the top band reached target 1 at least 15 in 100 more often than the
+bottom one. It is printed with the plain distance chance beside it, never as a colour, and with what
+the chance bands paid.
+
+**The marking is marked first.** 200 shuffles of the locked results inside each month: no more than
+3 may earn the full rainbow and no more than 10 a mark on trial, or there is no answer. A planted
+gap of 0.20R must earn a mark in at least 18 of 20. 500 forecasts made again from prices cut at the
+signal day must come out the same.
+
+**Two copies.** A second copy is built from this text alone, by someone who has not read the first.
+No answer counts until both find the same setups and the same verdicts.
+
+**What the site shows.** Full rainbow: a rainbow edge on the marked rows, with their average and how
+many made money. On trial: the same edge, thinner, and the words "on trial". No colour earned: no
+row is coloured, and the page says so in one sentence. In every case the old green, amber and red
+dots on Reclaim, Retest and Break go: they come from another, smaller replay without the 28-day clock
+and could contradict it on the same screen.
+
+**Marking it forward.** From its first day every marked and unmarked setup is written down once, on
+the day it is first seen, and read at its own day-29 close. Read after 6, 12 and 24 whole months of
+signals, not every day. The colour comes off if at 12 or 24 months the marked rows are behind the
+rest.
+
+**What I am not blind to.** The full replay by year and by setup, 23 rule changes, nine ideas and
+the live book since June are known. Half of these names were searched up to December 2022 on 23 Dec,
+so the gap from January 2023 on is printed apart. Only shares still listed today are in it, which is
+kind to jumpy, cheap and fallen shares.
