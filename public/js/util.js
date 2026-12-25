@@ -1,3 +1,4 @@
+/* js/util.js?v=5 */
 /* =========================================================================
    Shared frontend helpers (2026-12-02): ONE null-last comparator, ONE timed
    fetch, and (2026-12-22) ONE way of keeping the reader's place between a

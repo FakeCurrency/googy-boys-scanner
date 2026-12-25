@@ -1,3 +1,4 @@
+/* js/stalled.js?v=26 */
 /* STALLED — the position decision surface (2026-08-01).
 
    Renders the positions the stale probe has already flagged (`stale_pinged`,

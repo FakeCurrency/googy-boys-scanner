@@ -1,3 +1,4 @@
+/* js/sectors.js?v=25 */
 /* Markets & Sectors — single page, ASX (left) + US (right) side by side.
    Renders public/data/sectors.json with sector explanations, biggest movers
    and a live "next market-moving event" countdown. (Explain-like-I'm-5,

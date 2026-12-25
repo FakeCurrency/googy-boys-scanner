@@ -1,3 +1,4 @@
+/* js/phasemap-insights.js?v=14 */
 /* Insights page — live numbers (2026-07-03). The findings render from the
    LATEST weekly backtest artefacts (public/data/phasemap/stats/*.json)
    instead of hand-written figures that silently rot. If the stats files are

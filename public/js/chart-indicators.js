@@ -1,3 +1,4 @@
+/* js/chart-indicators.js?v=6 */
 /* =========================================================================
    Chart indicator maths — split out of chart.js (REFINE200 #96, 2026-10-14).
 

@@ -1,3 +1,4 @@
+/* js/alerts.js?v=17 */
 /* ALERTS page — the multi-lens alignment log (push delivery was removed
    2026-08-27, so this page is the only place they show). Reads
    public/data/phasemap/alert_history.json, a ROLLING window: confluence_alert

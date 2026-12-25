@@ -1,3 +1,4 @@
+/* js/phasemap.js?v=30 */
 /* PHASEMAP tab — renders public/data/phasemap/<market>/latest.json.
    Read-only view of the nightly scan snapshot; no live queries.
    Cards click through to chart.html (src=phasemap) with every zone on the chart. */

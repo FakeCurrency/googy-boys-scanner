@@ -144,8 +144,10 @@ breakout on crypto, ASX and NASDAQ.
    diff in `journal/alert_state.json` after tests is a real alert-state
    change — never discard it with `git checkout`.
 2. **Version bump:** every edit to ANY `public/js/*.js` or `public/css/*.css`
-   bumps its `?v=` in every referencing HTML page (assets are cached immutable
-   for a year — a missed bump pins the old file). Read numbers from the HTML.
+   bumps its `?v=` in every referencing HTML page AND in the file's own first
+   line, which is that same address (`/* js/journal.js?v=123 */`): one find and
+   replace over `public/` does both (assets are cached immutable for a year — a
+   missed bump pins the old file). Read numbers from the HTML.
 3. **Config first:** every threshold lives in `scanner/config.py` (or
    `phasemap/config.py`) before use. Bot rules publish to
    `public/data/bot_rules.json` each scan; JS mirrors of config are
@@ -1286,6 +1288,28 @@ block unchanged).
 - **`public/_headers`**: `/js /css /vendor /fonts` immutable for a year;
   replacing Cache-Control needs `! Cache-Control` first. Syntax-check Functions
   with `node --input-type=module --check < f`.
+- **While a deploy lands, the `?v=` alone is not enough** (25 Dec 2026). For about
+  half a minute (30 seconds, measured on a live deploy) Cloudflare answers each
+  request from the old site or the new one, and Pages ignores the `?v=` when it
+  looks a file up. A new page was handed the old `journal.js`, and the browser would
+  have kept it a year under the new address, reload button included. So every `?v=`
+  file's first line is its own address (rule 2), and `telemetry.js` reads it back
+  after the load in the copies the page was given (`only-if-cached`: an ordinary view
+  costs no request; a private Safari window keeps no copies and asks twice). A file
+  that says another version, or never came, is asked for past every cache (seven asks
+  over 63 seconds), and then the page loads again by itself: at once, then 5 and 30
+  seconds after the first, never more, and never under somebody who has touched the
+  page (they get the "new version" prompt). A wrong stylesheet makes that
+  `location.reload(true)`: over a plain reload Firefox paints the old one from memory,
+  and only Firefox reads the argument. `sw.js` passes a wrong file on but never keeps
+  it, and gives a page's own load one try past the browser's copy; not telemetry's
+  look (a fetch has no `destination`), which must hear what the page was really given.
+  The year in `_headers` stays (the figures are there): revalidating instead slowed
+  every view without the worker and did not cure it, because the worker kept the old
+  file all the same. `test/changeover.test.js`; `test/e2e/changeover.e2e.js` plays it
+  in Chromium (no Playwright `route()` or `page.clock` there: one switches off the
+  cache under test, the other empties the list the check reads). Run by hand in
+  Safari's engine and Firefox the same day.
 - **Status lamp** (`status.js`): READ-ONLY — GET only to published assets and
   `/api/health` (pinned), no storage writes; it must NEVER call
   `/api/heartbeat` (page views would fire heals). Thresholds are borrowed from
@@ -1486,7 +1510,8 @@ block unchanged).
   with its age, never as live.
 - PWA: `sw.js` network-first for `data/` + HTML (keyed by path, `/data/` capped
   at 40), cache-first for `?v=` assets, never `/api/`; bump `CACHE` (now
-  `vivek5-v15`; pages key by path, `?v=` assets by full URL) on scheme changes. `public/version.json` is the deploy stamp.
+  `vivek5-v16`; pages key by path, `?v=` assets by full URL and only when the file says it is
+  that version) on scheme changes. `public/version.json` is the deploy stamp.
 - Preview: launch config "scanner" (`python serve.py 8765 public`); canvas pages
   time out on screenshots — verify by DOM. The `run-googy-boys-scanner` skill
   drives the site headless.

@@ -1,3 +1,4 @@
+/* js/app.js?v=177 */
 /* =========================================================================
    Vivek 5.0 — frontend logic
    Renders the deck (filter pills, the bot strip) and the
