@@ -1,4 +1,4 @@
-"""How often a plan like this wins (owner, 2026-12-25): DISPLAY ONLY, and the walls that keep it so.
+"""How often a trade like this wins (owner, 2026-12-25): DISPLAY ONLY, and the walls that keep it so.
 
 scanner/plan_odds.py says how many in 100 plans of a shape make money, reach target 1 or hit the stop first. It
 passed the test of docs/DECISIONS_2026-10-14.md ("which setups pay best?") on 18,812 setups it had never seen; no
@@ -186,6 +186,18 @@ def test_a_coin_scan_drops_the_day_still_forming_and_stamps_what_passed():
     assert got["AAA"] == {"w": 46, "s": 42}
 
 
+def test_a_coin_is_held_to_the_clock_not_to_the_other_coins():
+    """Yahoo serves a coin's closed UTC day about 7 hours late, so all morning it is a day behind an exchange coin."""
+    rows = [coin_row("BINANCE"), coin_row("YAHOO"), coin_row("STALE")]
+    frames = {f"{s}-USD": coin(last=d) for s, d in (("BINANCE", "2026-12-24"), ("YAHOO", "2026-12-23"), ("STALE", "2026-12-22"))}
+    uni = [{"symbol": r["symbol"], "yf": f"{r['symbol']}-USD"} for r in rows]
+
+    def on(rows):
+        return set(plan_odds.for_scan({"generated_at": "2026-12-25T03:24:08+00:00", "results": rows}, frames, uni, "crypto"))
+    assert on(rows) == {"BINANCE", "YAHOO"}
+    assert on(rows[1:2]) == {"YAHOO"} and on(rows[2:]) == set(), "a lone coin on bars days old gets none"
+
+
 # ── a whole scan ─────────────────────────────────────────────────────────────
 
 def _twenty():
@@ -300,6 +312,22 @@ def test_a_scan_publishes_them_and_hands_the_bot_none(one_market_run, capsys):
     said.encode("ascii")
 
 
+@pytest.mark.parametrize("stop, tp1, keys", [(0.0017, 0.0024, {"w", "s"}), (0.0007, 0.0034, {"w", "t", "s"})])
+def test_a_crypto_run_publishes_the_coins_number_less_what_failed(one_market_run, monkeypatch, stop, tp1, keys):
+    out, seen = one_market_run
+    monkeypatch.setattr(runmod, "load_universe", lambda m, full=True: [{"symbol": "PUMP", "yf": "PUMP-USD", "name": "PUMP", "sector": ""}])
+    monkeypatch.setattr(runmod, "fetch", lambda m, t, **k: ({"PUMP-USD": coin()}, {}))
+    monkeypatch.setattr(scan, "scan_vivek_market", lambda market_key, **kw: {
+        "market": market_key, "schema_version": config.VIVEK_SCHEMA_VERSION, "generated_at": "2026-12-25T03:24:08+00:00", "scanned": 1,
+        "universe_size": 1, "results": [{**coin_row(), "stop": stop, "tp1": tp1}], "prices": {}, "price_age": {}})
+    from scanner.broker import vivek_run
+    monkeypatch.setattr(vivek_run, "run_market", lambda *a, **k: seen.update(said=json.dumps([a[1], a[3], k], default=str)) or {"open": []})
+    monkeypatch.setattr(sys, "argv", ["scanner.run", "--market", "crypto", "--out", str(out)])
+    runmod.main()
+    assert [set(r["odds"]) for r in json.loads((out / "crypto_vivek.json").read_text(encoding="utf-8"))["results"]] == [keys]
+    assert "odds" not in seen["said"], "the bot is handed no chance on a coin either"
+
+
 def test_when_they_break_the_scan_and_the_bot_go_on_without_them(one_market_run, monkeypatch, capsys):
     out, seen = one_market_run
 
@@ -374,8 +402,8 @@ def test_the_floors_are_the_ones_the_test_used():
 # ── the test's figures: one file for the page, one record in the decision doc ─
 
 def test_the_page_and_the_record_give_the_same_figures():
-    """public/data/plan_odds_test.json was written once, from the one run; no scan and no workflow writes it. Every
-    figure in it stands in the record's own words, so neither can move alone."""
+    """public/data/plan_odds_test.json was copied from the tests' own runs, each run once; no scan and no workflow
+    writes it. Every figure in it stands in the record's own words, so neither can move alone."""
     got = json.loads((ROOT / "public" / "data" / "plan_odds_test.json").read_text(encoding="utf-8"))
     doc = (ROOT / "docs" / "DECISIONS_2026-10-14.md").read_text(encoding="utf-8")
     section = doc[doc.index("## 25 Dec 2026: which setups pay best?"):doc.index("## 25 Dec 2026: the win number on coins")]
@@ -434,3 +462,5 @@ def test_the_coin_the_far_stop_and_the_key_figures_stand_in_the_record_too():
             f"{coins['made']}.") in flat
     assert f"Single half-years were up to {coins['worst_half_year']} in 100 out" in flat
     assert coins["fee"] == round(100 * plan_odds.FEES["crypto"], 1)
+    near = got["later"][0]["stopped"]
+    assert f"*Stopped first:* coins near said {near['said']}, was {near['was']}, passed;" in flat

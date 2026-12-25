@@ -159,6 +159,10 @@ def for_scan(vk: dict, frames: dict, universe: list, market_key: str) -> dict:
             said = None                               # one share's odd bars: no odds for it
         if said:
             got[row["symbol"]] = said
-    today = max((x["day"] for x in got.values()), default=None)
+    # A share whose bars end sooner than the rest of its list is left out. A coin is held to the clock instead: Yahoo
+    # serves a coin's closed UTC day about 7 hours late, so beside an exchange coin it is a day behind all morning.
+    since = max((x["day"] for x in got.values()), default=None)
+    if market_key == "crypto":
+        since = str(clock.date() - dt.timedelta(days=2))
     return {sym: {k: round(100 * x[name]) for k, name in (("w", "win"), ("t", "t1"), ("s", "stop")) if name in x}
-            for sym, x in got.items() if x["day"] == today}      # a share whose bars end sooner is left out
+            for sym, x in got.items() if x["day"] >= since}

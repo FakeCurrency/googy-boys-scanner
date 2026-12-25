@@ -1716,8 +1716,11 @@
     // TP1 is already close, which won more often in the test, made no more money,
     // and on the ASX won no more often once a broker's minimum fee was paid. What
     // it means stands over the list (index.html, #odds-key).
-    const win = near5((r.odds || {}).w), coin = state.market === "crypto";
-    const oddsHTML = win ? `<span class="rodds" title="Bought at the last close, about ${win} in 100 plans shaped like this one make money inside 28 days, after about ${coin ? "0.3% in fees. On coins it has run about 4 too high." : "0.1% in fees. A broker's minimum fee lowers it."} A high chance is not a better trade: open the row.">${win}% win</span>` : "";
+    const win = near5((r.odds || {}).w);
+    const oddsNote = state.market === "crypto" ? "0.3% in fees. On coins it has run about 4 too high."
+      : state.market === "asx" && win && r.odds.t == null ? "0.1% in fees. With a stop this far away on the ASX it has run about 6 too high."
+        : "0.1% in fees. A broker's minimum fee lowers it.";
+    const oddsHTML = win ? `<span class="rodds" title="Bought at the last close, about ${win} in 100 trades shaped like this one make money inside 28 days, after about ${oddsNote} A high chance is not a better trade: open the row.">${win}% win</span>` : "";
     return `<div class="row-wrap${dimCls}${capCls}${enter}" data-sym="${esc(r.symbol)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(r.symbol)} ${esc(r.grade)} ${isShort ? "short" : "long"}${win ? `, about ${win} in 100 make money` : ""} — Enter for details" style="--grade-color:${GRADE_VAR[r.grade] || "var(--grade-c)"}${enter ? `;--row-i:${stagger}` : ""}">
      <div class="row">
       <div class="row-grade">${esc(r.grade)}${r.grade_raw && r.grade !== r.grade_raw ? `<span class="rg-held" title="Displayed grade is HELD by hysteresis (smoothing) — the grade this scan actually earned is ${esc(r.grade_raw)}, and the bot buys grade_raw, not the badge.">°</span>` : ""}</div>
@@ -2172,9 +2175,9 @@
       const said = [[o.w, "make money"], [o.t, "reach TP1"], [o.s, "hit the stop first"]].filter(([v]) => near5(v) != null)
         .map(([v, what]) => `<b>${near5(v) || "under 3"}</b> ${what}`);
       if (!said.length) return "";
-      return `<p class="vk-odds">Of 100 plans like this, bought at the last close, about ${said.join(", ").replace(/, (?=[^,]*$)/, " and ")} inside 28 days. ` +
+      return `<p class="vk-odds">Of 100 trades like this, bought at the last close, about ${said.join(", ").replace(/, (?=[^,]*$)/, " and ")} inside 28 days. ` +
         `<span class="vk-odds-note">A high win chance means TP1 is already close: more wins, but smaller ones, and no more money in the test. ` +
-        `${state.market === "crypto" ? "On coins the win number has run about 4 too high. "
+        `${state.market === "crypto" ? (o.t == null ? "On coins with a stop this close the win number has run about 4 too high and the stop number about 5 too low. " : "On coins the win number has run about 4 too high. ")
           : state.market !== "asx" ? "" : o.t == null ? "With a stop this far away on the ASX it has run about 6 too high. " : "A broker's minimum fee can eat them. "}` +
         `<a href="system.html#backtest">How it was tested</a></span></p>`;
     })();

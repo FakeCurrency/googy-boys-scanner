@@ -894,7 +894,9 @@ controls or calls-to-action).
   0.28% in fees. Makes money, said and was: coins 49.0 and 44.8 over 1,392 setups (single
   half-years up to 23 out), ASX far stops 48.7 and 43.0, NASDAQ far stops 49.0 and 49.3. Which of the
   three passed where is `config.ODDS_SHOWN`; one that failed is not published there (no `t` on a
-  coin with a near stop, only `w` on an ASX plan with a far one). **The key** ("There needs to be a
+  coin with a near stop, only `w` on an ASX plan with a far one). A coin is held to the scan's
+  clock (its last closed UTC day or the one before), never to the list's newest bar: Yahoo serves
+  a coin's closed day about 7 hours late. **The key** ("There needs to be a
   key somewhere to indicate what 45% win acutally means"): `#odds-key` in index.html, one line over
   the list and the rest on a tap; plain markup, its figures the tests' own.
 - **The published payload** is `scan.published()`: a COPY with caps/sectors on
