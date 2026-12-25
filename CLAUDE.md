@@ -132,6 +132,9 @@ breakout on crypto, ASX and NASDAQ.
   republished while he is at it (that reloads it in his hand). `scripts/research/blind_test_marker.py` is the
   second program that must agree with the page; it is run after the result, never before. A YES changes
   nothing in the bot, the deck or the real-money bar: next come live charts, on paper, with their own pass mark.
+  **26 Dec: a HINT after three rounds** (luck 5.7 in 100, both programs; a YES needs 1), never to be told or worded as
+  an edge. He asked to stop there and was given the totals; the page's "Stop here and show me everything" ends it as a
+  hint, for good. Until he taps it the silence holds for every chart; the second set stays sealed either way.
 - **Findings, not bugs — do not "fix"**: grade hysteresis never demoting an
   oscillating A+/A (TOP100 #70: each 8 re-earns A+); caching a blank sector
   (#65); the SUN/AFG sector-label divergence (owner decision).
