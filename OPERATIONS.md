@@ -929,7 +929,7 @@ each time; the page never keeps it. It stands in one place, the secret
    (`ops.yml cf-deployments`; `site-probe` shows the asset versions live).
 3. Hard-reload (Ctrl+Shift+R). The service worker is network-first for data
    and HTML.
-4. Just deployed? For about half a minute Cloudflare answers from the old site and
+4. Just deployed? For up to half a minute Cloudflare answers from the old site and
    the new one at once. A page that loaded in between puts itself right: it loads
    again by itself (three times at most), or shows the "new version" bar if you were
    already using it.
