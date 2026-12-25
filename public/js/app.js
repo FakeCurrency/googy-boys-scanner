@@ -1156,14 +1156,14 @@
     const nt = notTaken(r);
     return `<span class="rbadge hiconv${nt ? " hiconv-nt" : ""}" title="Bot cell: ${esc(cells.join(" + "))} — ` +
       `armed A/A+ in one of the bot's three entry cells (1W reclaim/break, 1D break)` +
-      `${live.length ? esc(". Live, the bot's rules closes: " + live.join("; ")) : ""}` +
+      `${live.length ? esc(". Trades the bot has closed: " + live.join("; ")) : ""}` +
       `${nt ? esc(`. Not taken at the last ${String(state.market || "").toUpperCase()} run (${nt.at}): ${nt.long}.`) : ""}">` +
       `Bot cell${cells.length > 1 ? ` ×${cells.length}` : ""}${nt ? ` · ${esc(nt.short)}` : ""}</span>`;
   }
   // decide()'s skip codes (and vivek_run's fill-time ones) in a few words.
   const NOT_TAKEN = {
-    book_full: ["full", "the book had no free slot"],
-    global_cap: ["full", "the book had no free slot across the markets"],
+    book_full: ["full", "it had no free place"],
+    global_cap: ["full", "it had no free place across the markets"],
     global_cap_unknown: ["full?", "a sibling market's book was unreadable, so the cap could not be counted"],
     notional_cap: ["$ cap", "the book's notional cap was reached"],
     long_cap: ["long cap", "the long cap was reached"],
@@ -1231,18 +1231,21 @@
     }
     return out;
   };
-  // "3D reclaim · hc4-1 -0.36R avg over 30 rules closes", or null before the
-  // book and the rules have loaded. A cell with no close yet says so.
-  // `short` is the expanded panel's chip: "3D reclaim · hc4-1 -0.36R · n=30".
+  // "1W reclaim · -0.36R avg over 30 trades under the 2 Nov rules", or null
+  // before the book and the rules have loaded. A cell with no closed trade yet
+  // says so. The rules are named as the journal names them (js/util.js
+  // rulesName): the code they are filed under ("hc4-4") told the owner nothing
+  // (25 Dec 2026). `short` is the expanded panel's chip: "1W reclaim · 2 Nov
+  // rules -0.36R · 30 trades".
   function cellRecordNote(cell, short) {
     const rec = state.cellRec;
     if (!rec || !rec.tag) return null;
-    const c = rec.cells[cell];
-    if (!c || !c.n) return `${cell} · no ${rec.tag} rules closes yet`;
+    const c = rec.cells[cell], under = VivekUtil.rulesName(rec.tag);
+    if (!c || !c.n) return `${cell} · none closed yet under ${under}`;
     const avg = c.r / c.n;
-    const r = `${avg >= 0 ? "+" : ""}${avg.toFixed(2)}R`;
-    return short ? `${cell} · ${rec.tag} ${r} · n=${c.n}`
-      : `${cell} · ${rec.tag} ${r} avg over ${c.n} rules close${c.n === 1 ? "" : "s"}`;
+    const r = `${avg >= 0 ? "+" : ""}${avg.toFixed(2)}R`, n = `${c.n} trade${c.n === 1 ? "" : "s"}`;
+    return short ? `${cell} · ${VivekUtil.rulesDay(rec.tag)} rules ${r} · ${n}`
+      : `${cell} · ${r} avg over ${n} under ${under}`;
   }
   // Compact, scannable badges for the VIVEK list — what moved + why it
   // matters. Returns an ARRAY; rowChips caps the row (3 on PC, ≤2 on a phone)
@@ -1583,7 +1586,7 @@
   function heldChip(r) {
     const set = state.heldSyms && state.heldSyms[state.market];
     if (!set || !set.has(String(r.symbol).toUpperCase())) return "";
-    return `<span class="row-held" title="The paper bot already holds this position — it is not a free-slot candidate">HELD</span>`;
+    return `<span class="row-held" title="The bot already holds this one, so it is not a new trade for it">HELD</span>`;
   }
 
   // SECTOR-CAP marking (2026-08-20, Task 10). bot_rules publishes
@@ -2188,7 +2191,7 @@
             // Owner item 10 (2026-11-02): each bot cell this row fires, with
             // the cell's own live record -- where a phone (no hover) reads it.
             const note = cellRecordNote(cell, true);
-            return note ? `<span class="vk-tf-chip vk-cellrec" title="The bot's own record in this cell, this cycle: rules closes only (stop, time stop, trail, target) - hand closes are left out">${esc(note)}</span>` : "";
+            return note ? `<span class="vk-tf-chip vk-cellrec" title="How the trades of this kind the bot has closed went, under the rules it is on now. Trades closed by hand are left out">${esc(note)}</span>` : "";
           }).join("")}
           <span class="vk-rr">${r.rr_text || (r.rr + ":1")} <span class="vk-rr-sub">to TP2</span></span>
           ${scanAge()}
@@ -2943,7 +2946,7 @@
       VK_ENTRY.map(([c, l, f]) => chip(c, l, f, left({ entry: new Set([c]) }))).join("") +
       `<span class="vkf-sep"></span>` +
       `<button class="vkf-chip vkf-highconv${state.vkHighConv ? " is-active" : ""}" data-high="1" ` +
-        `title="Armed A/A+ rows in one of the bot's three entry cells (1W reclaim/break, 1D break; the 3D reclaim went on 2026-12-22), on the side shown. Funds and listed products are counted too; the bot takes none of them, and no shorts. Plain since PR-6 (2026-11-02)">Bot cells <b>${nHigh}</b></button>` +
+        `title="Armed A/A+ rows in one of the bot's three entry cells (1W reclaim/break, 1D break; the 3D reclaim went on 2026-12-22), on the side shown. Funds and listed products are counted too; the bot takes none of them, and no shorts.">Bot cells <b>${nHigh}</b></button>` +
       `<button class="vkf-chip vkf-recent${state.vkRecent ? " is-active" : ""}" data-recent="1" ` +
         `title="Triggered recently — setups whose trigger fired on or near the latest scanned bar">⚡ Triggered <b>${left({ recent: true })}</b></button>` +
       `<span class="vkf-sep"></span>` +
@@ -3472,7 +3475,7 @@
       if (!isFinite(t)) return;
       const day = timed ? "" : `${+m[3]} ${MON[+m[2] - 1]}`;
       const r = (typeof p.realized_r === "number" && isFinite(p.realized_r)) ? p.realized_r : null;
-      const why = String(p.exit_reason || "");
+      const why = p.exit_reason ? VivekUtil.exitWord(p.exit_reason) : "";
       evts.push({ t, timed, day, seq: i + 1, kind: "close", sym: p.symbol, r,
         txt: `Closed ${p.symbol} ${r != null ? `${r >= 0 ? "+" : ""}${r.toFixed(2)}R` : ""}`.trim(),
         sub: timed ? why
@@ -3589,8 +3592,8 @@
       }
       if (!recent.length) { box.hidden = true; fold.hidden = true; return; }
       // UI100 #21/#22/#24 (2026-10-20): ONE short line — "Book 60/60 · 23
-      // stalled · +1.6R open ▾" — with Journal → inline beside it. The fold
-      // holds the rest: the Journal's slot wording, the market split, the
+      // quiet · +1.6R open ▾" — with Journal → inline beside it. The fold
+      // holds the rest: the Journal's wording for its places, the market split, the
       // record split by WHO closed it, then the recent events (each with its
       // age). The amber stalled strip left the deck: its count is in the line,
       // its list on the Journal (no hand closes since 2026-10-14). The 3-min
@@ -3601,16 +3604,17 @@
       // CAPACITY FIRST (owner-ordered 2026-08-13). The cap is global, so a full
       // book declines every new A+ before quality is even considered — "96 A+"
       // and "0 free" is a different morning to "96 A+" and "8 free". The line
-      // says "60/60"; the fold reuses the Journal's own wording ("N of <cap>
-      // book slots", "FULL") verbatim so the two surfaces read as one system.
+      // says "60/60"; the fold reuses the Journal's own words ("places",
+      // "quiet", "by hand") so the two surfaces read as one system. They were
+      // "book slots", "stalled" and "you" until 25 Dec 2026.
       // hc4-2 start (the owner's "20 more" #13): a full book frees its slots
       // as the time stops fall due -- bot_rules.json capacity, the engine's
       // own day (vivek_journal.time_stop_due).
       const nextFree = facts.atCap ? nextSlots(rules) : "";
       const capTxt = facts.maxOpen == null
         ? `${facts.open} open`
-        : `${facts.open} of ${facts.maxOpen} book slots · ` +
-          (facts.atCap ? `FULL${nextFree ? ` · next slots ${nextFree}` : ""}` : `${facts.free} free`);
+        : `${facts.open} of ${facts.maxOpen} places · ` +
+          (facts.atCap ? `FULL${nextFree ? ` · next free ${nextFree}` : ""}` : `${facts.free} free`);
       // THE RECORD, UNBLENDED (Session B, 2026-08-19, owner-ordered). This
       // used to print one `record 16W-29L -6.9R`, which is two different
       // systems' results added together and labelled as the bot's. The rules
@@ -3625,17 +3629,17 @@
       const rec = (st) => `${st.wins}W–${st.losses}L ${fmtR(st.r)}`;
       const recTxt = !(facts.wins + facts.losses) ? "record —"
         : (facts.rules.n && facts.owner.n)
-          ? `rules ${rec(facts.rules)} · you ${rec(facts.owner)}`
-          : facts.rules.n ? `rules ${rec(facts.rules)}` : `you ${rec(facts.owner)}`;
+          ? `bot ${rec(facts.rules)} · by hand ${rec(facts.owner)}`
+          : facts.rules.n ? `bot ${rec(facts.rules)}` : `by hand ${rec(facts.owner)}`;
       const lineTxt = `Book ${facts.maxOpen == null ? facts.open : `${facts.open}/${facts.maxOpen}`}` +
-        (facts.stalled.length ? ` · ${facts.stalled.length} stalled` : "") +
+        (facts.stalled.length ? ` · ${facts.stalled.length} quiet` : "") +
         (facts.unreal != null ? ` · ${fmtR(facts.unreal)} open` : "");
       const foldTxt = `${capTxt} · ${facts.mkts.asx} ASX · ${facts.mkts.nasdaq} NAS · ` +
         `${facts.mkts.crypto} CRY · ${recTxt}`;
       box.hidden = false;
       box.innerHTML =
         `<button class="ba-sum" type="button" aria-expanded="${wasOpen}" aria-controls="ba-fold" ` +
-          `title="The paper bot book: open positions of the cap · how many the stall probe flagged (open ≥2 weeks with minimal movement — it never closes anything; the list is on the Journal) · unrealized R. Tap for the record and the recent events. The record is split by WHO closed the trade: the rules (stop / target / trail / time stop) and you (manual). They are different systems and pooling them hides both.">${esc(lineTxt)}` +
+          `title="The bot's pretend-money trades: how many are open, of the most it may hold · how many are quiet (open for two weeks or more, up or down by less than half an R on what is still held; a note only, it never closes anything, and the list is on the Journal) · how far the open ones are up or down, on what is still held. Tap for the record and the latest trades. Trades the bot closed by its own rules and trades closed by hand are counted apart, because pooling them hides both.">${esc(lineTxt)}` +
           `<span class="ba-chev" aria-hidden="true">▾</span></button>` +
         `<a class="ba-more" href="journal.html">Journal →</a>`;
       fold.innerHTML =

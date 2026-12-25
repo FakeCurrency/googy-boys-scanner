@@ -68,7 +68,9 @@ function constExpr(src, name) {
   assert.fail(`could not slice const ${name}`);
 }
 const constSrc = (src, name) => `const ${name} = ${constExpr(src, name)};\n`;
-// A pure expression, evaluated with NOTHING in scope: it must stay
+// VivekUtil (public/js/util.js), which every page loads before app.js.
+globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
+// A pure expression, evaluated with nothing else in scope: it must stay
 // dependency-free or this throws.
 const pull = (name) => new Function(`return (${constExpr(APP, name)});`)();
 
@@ -133,7 +135,7 @@ test("#86 a date-only close is ordered at its date and SAYS its date, never an a
   assert.equal(e.timed, false);
   assert.equal(e.day, "22 Dec");
   assert.equal(e.txt, "Closed SHL +0.26R");
-  assert.ok(e.sub.startsWith("time · closed 22 Dec"), e.sub);
+  assert.ok(e.sub.startsWith("time limit · closed 22 Dec"), e.sub);
   const [f] = bookEvents({ closed: [{ symbol: "X", exit_date: "2027-01-05", realized_r: -1 }] }, 4);
   assert.equal(f.day, "5 Jan", "no leading zero, the month by name");
   assert.ok(f.sub.startsWith("closed 5 Jan"), "an owner close has no reason to print: " + f.sub);
@@ -153,7 +155,7 @@ test("#86 closed_at (the close writer's stamp) orders the row and makes it timed
   assert.equal(late.t, utc("2026-12-22T04:30:10Z"));
   assert.equal(late.timed, true);
   assert.equal(late.day, "", "a stamped close prints an age, so it carries no date label");
-  assert.equal(late.sub, "trail");
+  assert.equal(late.sub, "raised stop hit", "the journal's words for it, not the book's own code");
   // The stamp wins over exit_date even when they disagree about the day.
   const [g] = bookEvents({ closed: [
     { symbol: "Z", exit_date: "2026-12-01", closed_at: "2026-12-22T09:00:00+00:00", realized_r: 0 }] }, 4);

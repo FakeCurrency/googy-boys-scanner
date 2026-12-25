@@ -23,15 +23,15 @@
   <link rel="stylesheet" href="css/fonts.css?v=2" />
   <link rel="stylesheet" href="css/styles.css?v=143" />
   <link rel="stylesheet" href="css/status.css?v=8" />
-  <link rel="stylesheet" href="css/journal.css?v=58" />
-  <link rel="stylesheet" href="css/stalled.css?v=14" />
-  <script src="js/util.js?v=3"></script>
+  <link rel="stylesheet" href="css/journal.css?v=59" />
+  <link rel="stylesheet" href="css/stalled.css?v=15" />
+  <script src="js/util.js?v=4"></script>
   <script src="js/nav.js?v=40"></script>
   <!-- Start the book download now, before the page body and journal.js are
        read: journal.js shares this one request (nav.js VivekBook), and a
        failed first read is dropped and asked for again. -->
   <script>try { VivekBook.get().catch(function () {}); } catch (_) {}</script>
-  <script src="js/status.js?v=20"></script>
+  <script src="js/status.js?v=21"></script>
   <script src="js/sw-register.js?v=6" defer></script>
 </head>
 <!-- UI100 review (2026-10-20): .jr-loading holds the page still until the
@@ -66,20 +66,65 @@
        positions, the stalled list (folded), the performance fold, then the
        record (stats, curve, closed trades). "How this works" sits at the end. -->
   <main class="wrap jr-wrap">
-    <h2 class="jr-title">Claude's paper-trade journal</h2>
+    <h2 class="jr-title">Claude's trading journal</h2>
+    <!-- PLAIN ENGLISH (owner, 2026-12-25: "These terms don't make sense to me ...
+         easier for a random to look at and comprehend"). Four AI readers
+         playing strangers read this page cold that day. All four took the green
+         total below for the overall result (it is only what the open trades are
+         up), and found out that the money is pretend in the last fold on the
+         page, if at all. So those two facts come first now, the words the page
+         cannot do without are explained one tap away, and no internal code
+         (hc4-4, PR-9) is printed. -->
+    <p class="jr-intro">Claude is an AI. Its bot buys and sells shares and crypto by written rules, with
+      <strong>pretend money</strong>. Every trade it has made is on this page.</p>
+    <details class="jr-fold jr-fold-quiet jr-key" id="jr-key">
+      <summary>What the words mean</summary>
+      <dl class="jr-words">
+        <div><dt>Open, closed</dt><dd>Open: the bot still holds it, or part of it. Closed: it has all been sold, so the
+          result is final.</dd></div>
+        <div><dt>Stop</dt><dd>The price where the bot sells to limit a loss. After the first target it moves up to the
+          price paid, and after the second to the first target. That is a raised stop.</dd></div>
+        <div><dt>Target</dt><dd>A price where it takes some profit. It sells 25% of the trade at the first target, 50% at
+          the second and 15% at the third, and lets the last 10% run.</dd></div>
+        <div><dt>Time limit</dt><dd>A trade that has not reached its first target after 28 days is sold on the next
+          trading day. After its first target it has no limit.</dd></div>
+        <div><dt>At risk, R</dt><dd>Before it buys, the bot sets the price where it would give up (the stop), so it knows what
+          the trade could lose, say $300. That is what is at risk, not all the money put in. Losing $300 on it is −1R, making
+          $300 is +1R. So −0.28R is 28 cents lost for each $1 at risk.</dd></div>
+        <div><dt>Rules from a date</dt><dd>The bot’s rules change from time to time. Each set goes by the day it started,
+          and a trade counts under the rules it was bought with. One bought earlier on the day of a change counts under
+          the older ones.</dd></div>
+        <div><dt>By hand</dt><dd>Closed by the owner, not by the bot’s rules.</dd></div>
+        <div><dt>Reclaim, break</dt><dd>Why it was bought. Reclaim: the price fell under its long-term average, then came
+          back above it. Break: near that average, it went above its last high on heavy trading. Weekly, 3-Day or
+          Daily is the price chart it happened on: one point a week, every three days, or a day.</dd></div>
+        <div><dt>Grade</dt><dd>How well the trade fitted the rules on the day it was bought, not how it went. The bot only
+          buys A+ and A.</dd></div>
+      </dl>
+    </details>
 
     <!-- ═══ OPEN POSITIONS P&L — the number that matters first (owner 2026-07-22) ═══ -->
-    <section class="jr-pnl" id="jr-pnl" hidden>
-      <div class="jr-pnl-main">
-        <span class="jr-pnl-label">Open positions · unrealised P&amp;L</span>
-        <span class="jr-pnl-total" id="jr-pnl-total">—</span>
-        <span class="jr-pnl-sub" id="jr-pnl-sub"></span>
+    <!-- Two figures of one size since 25 Dec 2026: what the open trades are up or
+         down, first (his ruling), and beside it the whole account. The green one
+         alone read as the result to every test reader, over an account that was
+         down $7,253. -->
+    <section class="jr-pnl" id="jr-pnl">
+      <div class="jr-pnl-two">
+        <div class="jr-pnl-one">
+          <span class="jr-pnl-label" title="What the open trades are up or down now, on the part of each it still holds.">Open trades</span>
+          <span class="jr-pnl-total" id="jr-pnl-total">—</span>
+          <span class="jr-pnl-note" id="jr-pnl-open"></span>
+        </div>
+        <div class="jr-pnl-one">
+          <span class="jr-pnl-label">Whole account</span>
+          <span class="jr-pnl-total" id="jr-pnl-acct">—</span>
+          <span class="jr-pnl-note" id="jr-pnl-from"></span>
+        </div>
       </div>
+      <span class="jr-pnl-sub" id="jr-pnl-sub"></span>
       <!-- The mini realised sparkline retired here (UI pass 2026-08-18). This
-           block is the UNREALISED headline; the realised figure it carried
-           (-$1,358 · -6.88R) was already on screen three times - the TOTAL $
-           tile, the TOTAL R tile, and the end labels of the full equity curve
-           130px below, which is the same series drawn properly. One number
+           card holds the open trades and the whole account; the realised figure
+           it carried (-$1,358 · -6.88R) is on a tile in the results. One number
            said once. The bot-side equity curve is unchanged.
            UI100 #57 (2026-10-20): the "🤖 Claude −$408.42 · 60 open" chip that
            repeated the total beside it went the same way. -->
@@ -87,12 +132,15 @@
 
     <!-- ═══ OPEN POSITIONS — straight under the hero (UI100 #53) ═══ -->
     <section class="jr-open" id="sec-open">
-      <div class="jr-section-title">Open positions <span id="bot-open-n" class="muted"></span><span id="bot-open-sort"></span></div>
-      <!-- The slots line (journal.js paintCapacity). It ships as a blank and
-           stays one until the book has been read: painted from the rules file
-           alone it said "60 of 60 slots free." over a full book for as long
-           as the book took to arrive (22 Dec). -->
+      <div class="jr-section-title">Open trades <span id="bot-open-n" class="muted"></span><span id="bot-open-sort"></span><button type="button" class="jr-detail-btn" data-detail="Show stop, target, days left" title="Adds the stop, the next target, days left, R, the grade and the buying signal to both lists, and puts the results in R. This device remembers it.">Show stop, target, days left</button></div>
+      <!-- How many more it can hold (journal.js paintCapacity). It ships as a
+           blank and stays one until the book has been read: painted from the
+           rules file alone it said "60 of 60 slots free." over a full book for
+           as long as the book took to arrive (22 Dec). -->
       <div class="jr-cap-line" id="bot-capacity">&nbsp;</div>
+      <p class="jr-read-line" data-r-line="detail" hidden><b>R</b>: before it buys, the bot sets the price where it would give up,
+        so it knows what the trade could lose. Losing that much is −1R, making that much is +1R.<span class="jr-read-phone"> Under each
+        name: price paid → price now, its stop, how far to its next target, days left.</span></p>
       <div class="jr-table-wrap" id="bot-open"><div class="jr-empty">Loading…</div></div>
       <!-- EMERGENCY CLOSE (2026-10-14, owner: "I'm no longer going to close
            anything by hand"). The close-all button is folded here, shut by
@@ -101,9 +149,8 @@
            anything open to close. -->
       <details class="jr-emergency" id="bot-emergency" hidden>
         <summary>Emergency close</summary>
-        <p class="jr-emergency-note">The rules manage every position — entries, stops, targets and the 28-day
-          time-stop. A hand close in the current cycle's sample measures your timing, not the rules', so use this only in
-          an emergency.</p>
+        <p class="jr-emergency-note">For the owner, and only if the bot itself has gone wrong. It sells by its own rules,
+          and a trade closed by hand spoils the test of them.</p>
         <span id="bot-close-all"></span>
       </details>
     </section>
@@ -123,7 +170,7 @@
          differently: the sections keep their ids, their `hidden` handling and
          their JS untouched, they simply live inside a <details>. -->
     <details class="jr-fold jr-fold-perf" id="jr-perf-fold">
-      <summary>📈 Performance &amp; analytics <span class="muted">— week review · R distribution · exit quality · best setup</span></summary>
+      <summary>📈 More numbers: <span class="muted">week by week · size of wins and losses · best kind of trade · if prices fall</span></summary>
       <!-- ═══ WEEKLY DIGEST (#84) — bot book, last 7 days at a glance ═══ -->
       <!-- UX-20 #11: calendar-week review, ‹ › pages through history -->
       <!-- The cards in this fold read the rules' closes only (NEXT100 #55).
@@ -131,32 +178,36 @@
            closed by hand. -->
       <p class="jr-rdist-note" id="jr-perf-hand"></p>
       <section class="jr-digest" id="jr-digest" hidden>
-        <div class="jr-digest-hd">📅 Week review <span class="jr-digest-range" id="jr-digest-range"></span>
+        <div class="jr-digest-hd">📅 Week by week <span class="jr-digest-range" id="jr-digest-range"></span>
           <span class="jr-wk-nav">
             <button class="jr-wk-btn" id="jr-wk-prev" type="button" title="Previous week" aria-label="Previous week">‹</button>
             <button class="jr-wk-btn" id="jr-wk-next" type="button" title="Next week" aria-label="Next week" disabled>›</button>
           </span>
         </div>
         <div class="jr-digest-grid" id="jr-digest-grid"></div>
-        <div class="jr-wk-days" id="jr-wk-days" title="Rules closes per day — green booked R, red gave it back"></div>
+        <div class="jr-wk-days" id="jr-wk-days" title="One dot for each trade the bot closed that day: green made money, red lost it"></div>
       </section>
 
       <!-- UX-20 #10: R-distribution histogram -->
       <section class="jr-rdist" id="jr-rdist" hidden>
-        <div class="jr-digest-hd">📊 R distribution <span class="jr-digest-range" id="jr-rdist-sub"></span></div>
+        <div class="jr-digest-hd">📊 How the results spread <span class="jr-digest-range" id="jr-rdist-sub"></span></div>
         <div class="jr-rdist-bars" id="jr-rdist-bars"></div>
-        <p class="jr-rdist-note" id="jr-rdist-note">The whole game in one picture: you want losses clustered at −1R (stops doing their job) and a right tail past +2R.</p>
+        <p class="jr-rdist-note" id="jr-rdist-note"></p>
       </section>
 
       <!-- Fix-10 #1: exit quality — MFE/MAE vs what was actually booked -->
       <section class="jr-rdist jr-xq" id="jr-xq" hidden>
-        <div class="jr-digest-hd">🎯 Exit quality <span class="jr-digest-range" id="jr-xq-sub"></span></div>
+        <div class="jr-digest-hd">🎯 How the trades ended <span class="jr-digest-range" id="jr-xq-sub"></span></div>
         <div class="jr-digest-grid" id="jr-xq-grid"></div>
         <p class="jr-rdist-note" id="jr-xq-verdict"></p>
       </section>
 
       <!-- UX top-10 #8: the edge tracker's headline, above the fold -->
       <div class="jr-edge-card" id="jr-edge-card" hidden></div>
+
+      <!-- What a falling market would do to the open trades (batch-100 WS-D;
+           it sat above the tiles as the "tide check" until 25 Dec 2026). -->
+      <div class="jr-fall" id="bot-fall" hidden></div>
     </details>
 
     <!-- UI100 #62 (2026-10-20): the "Claude · New positions" block was removed —
@@ -170,26 +221,48 @@
          now rather than a two-up grid. The open table moved up under the
          hero (UI100 #53); this card keeps the cycle strips, the stats, the
          equity curve and the closed trades. -->
+    <!-- 25 Dec 2026: this card opened on the newest rules alone, which had no
+         trade yet, so a page with 250 closed trades ended in three empty boxes
+         headed by codes. It opens on every trade until the newest rules have
+         enough closed ones to judge (journal.js defaultView), one table sets
+         the sets of rules side by side with what changed in each, and what only
+         the people running the test need is one fold at the end. -->
     <div class="sides sides-one">
     <section class="side side-bot" id="sec-bot">
       <div class="side-hd">
-        <span class="side-badge bot">🤖 Claude (Bot)</span>
+        <span class="side-badge bot">🤖 Results so far</span>
         <span id="bot-note" class="side-note"></span>
       </div>
+      <p class="jr-which" id="bot-which"></p>
+      <div id="bot-cycle-pick"></div>
       <section class="stats" id="bot-stats"></section>
+      <p class="jr-read-line" data-r-line="plain">“At risk” is what a trade would lose if it fell to its stop, not all the money put
+        into it: usually a few hundred dollars of the $2,500.</p>
       <!-- Finding #38 (22 Dec): the tiles above and the curve below read the
-           RULES' closes of the cycle the switch shows. What they leave out
-           prints here: the hand closes, and the whole book's account value. -->
+           trades the BOT closed, under the rules the switch shows. What they leave
+           out prints here: the trades closed by hand. -->
       <div class="jr-rec-note" id="bot-rec"></div>
-      <div class="jr-section-title">Equity curve <span class="muted">(rules closes · cumulative R · $)</span></div>
-      <div id="bot-equity" class="jr-equity-chart"></div>
-      <!-- Owner item 7 (2026-11-02): the same closes split into the rules'
-           exits and the hand closes, cumulative R by exit date, one marker
-           per cycle start. journal.js drawRulesHand. -->
-      <div class="jr-section-title">Cumulative R <span class="muted">· rules vs by hand</span></div>
+      <div class="jr-section-title">How each set of rules did</div>
+      <div id="bot-sets" class="jr-sets"></div>
+      <p class="jr-rdist-note">A trade bought earlier on the day the rules changed counts under the older ones.</p>
+      <div class="jr-section-title jr-one-set">Running total <span class="muted" id="bot-equity-of"></span></div>
+      <div id="bot-equity" class="jr-equity-chart jr-one-set"></div>
+      <!-- Owner item 7 (2026-11-02): the bot's closes and the hand closes, each
+           as a running total by closing date, a marker where the rules changed. journal.js
+           drawRulesHand. -->
+      <div class="jr-section-title">Closed by the bot, closed by hand <span class="muted">running total in R, every trade</span></div>
+      <p class="jr-read-line" data-r-line="plain">The chart counts in <b>R</b>. Before it buys, the bot sets the price where it would give
+        up, so it knows what the trade could lose. Losing that much is −1R, making that much is +1R.</p>
       <div id="bot-rchart" class="jr-equity-chart jr-rh"></div>
-      <div class="jr-section-title">Closed trades <span id="bot-closed-n" class="muted"></span></div>
+      <div class="jr-section-title">Closed trades <span id="bot-closed-n" class="muted"></span><button type="button" class="jr-detail-btn" data-detail="Show R, grade, times" title="Adds R, the grade, the buying signal and the times to both lists, and puts the results in R. This device remembers it.">Show R, grade, times</button></div>
       <div class="jr-table-wrap" id="bot-closed"><div class="jr-empty">Loading…</div></div>
+      <!-- The decision pack's checkpoints, the 2 Aug rules' own test and the
+           rules in force by setup. They led this card until 25 Dec 2026 and were
+           the first thing all four test readers gave up on. -->
+      <details class="jr-fold jr-fold-quiet jr-checks" id="bot-checks" hidden>
+        <summary>How the rules were tested: <span class="muted" id="bot-checks-n"></span></summary>
+        <div id="bot-checks-body"></div>
+      </details>
     </section>
 
     </div><!-- /.sides -->
@@ -197,15 +270,17 @@
     <!-- UI100 #66 (2026-10-20): "How this works" moved from under the title to
          the bottom of the page — read once, scrolled past every day. -->
     <details class="jr-fold jr-fold-quiet jr-howto">
-      <summary>How this works</summary>
-      <p class="jr-sub">
-        <strong>Claude</strong> (the autonomous bot) trading the VIVEK rules on paper — $2,500 a position,
-        5× stocks · 3× crypto. Entries, stops, targets and scale-outs are all managed by the rules; nothing here
-        is chosen by hand and no real orders are placed. This is the one and only track record.
-      </p>
-      <p class="jr-config">Starting capital <strong>$150,000</strong> — one pool across ASX · NASDAQ · Crypto,
-        60 slots at $2,500 each. Because size is fixed, the $ risked per trade varies with the stop distance.
-        <span id="fx-note" class="muted"></span></p>
+      <summary>How the money works, and how the account adds up</summary>
+      <p class="jr-config">The account is counted from <strong>$150,000</strong> of pretend money, one pool for the ASX,
+        NASDAQ and crypto. Each new trade is $2,500 (A$2,500 on the ASX) and it holds 60 at most. (Until 28 July 2026 it was
+        three pots of $10,000 and the trades were much smaller; from then until late September each was $5,000.) No real
+        orders are placed. Results take off a small fee and
+        a little for buying or selling off the price; most real brokers would charge more. The bot checks share prices about
+        once an hour while a market is open, and they reach it about 15 minutes late. Prices stay in their own market’s
+        dollars. Dates and times are Melbourne’s, but a trade closed before 22 Dec 2026 shows the day at its own
+        exchange.<span id="fx-note"></span></p>
+      <!-- The headline's "Whole account" line by line (journal.js accountLines). -->
+      <dl class="jr-sum" id="jr-sum"></dl>
     </details>
   </main>
 
@@ -214,7 +289,7 @@
   </footer>
 
   <script src="js/fx.js?v=2"></script>
-  <script src="js/journal.js?v=119"></script>
-  <script src="js/stalled.js?v=20"></script>
+  <script src="js/journal.js?v=120"></script>
+  <script src="js/stalled.js?v=21"></script>
 </body>
 </html>

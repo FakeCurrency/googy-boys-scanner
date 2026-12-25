@@ -5,11 +5,30 @@
    other page (--page-max lives in styles.css :root; 1320px is the fallback),
    and the blocks inside fill it. */
 .jr-wrap { max-width: var(--page-max, 1320px); margin-inline: auto; }
-.jr-title { font: 800 26px/1 var(--sans); letter-spacing: -0.3px; margin: 6px 0 18px; }
-.jr-sub   { font-size: 13.5px; color: var(--muted); margin: 0 0 6px; max-width: 720px; line-height: 1.55; }
-.jr-config { font-size: 12px; color: var(--muted); margin: 0; letter-spacing: 0.2px; }
-/* "How this works" closes the page (UI100 #66). */
+.jr-title { font: 800 26px/1 var(--sans); letter-spacing: -0.3px; margin: 6px 0 10px; }
+/* What the page is, said first (owner, 2026-12-25: "easier for a random to look
+   at and comprehend"), and the words it cannot do without, one tap away. Both
+   are in the markup, so nothing moves when the trades land. */
+.jr-intro { font: 500 14px/1.5 var(--sans); color: var(--text-2); margin: 0 0 4px; max-width: 940px; }
+.jr-intro strong { color: var(--text); font-weight: 700; }
+details.jr-fold.jr-key { margin-bottom: 12px; }
+.jr-words { margin: 6px 0 4px; max-width: 860px; display: grid; gap: 7px; }
+.jr-words > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 2px 14px; }
+.jr-words dt { font: 700 13px/1.5 var(--sans); color: var(--text); }
+.jr-words dd { margin: 0; font: 500 13px/1.5 var(--sans); color: var(--text-2); }
+@media (max-width: 680px) { .jr-words > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+.jr-config { font: 500 13px/1.55 var(--sans); color: var(--text-2); margin: 0; max-width: 860px; }
+/* "How the money works" closes the page (UI100 #66). */
 .jr-howto { margin: 4px 0 0; }
+/* ... and the account, added up a line at a time (25 Dec 2026). */
+.jr-sum { margin: 10px 0 4px; max-width: 420px; }
+.jr-sum > div { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; border-top: 1px solid var(--line); }
+.jr-sum > div:first-child { border-top: 0; }
+.jr-sum dt { font: 500 13px/1.4 var(--sans); color: var(--text-2); }
+.jr-sum dd { margin: 0; font: 600 13px/1.4 var(--sans); color: var(--text); font-variant-numeric: tabular-nums lining-nums; }
+.jr-sum > div:last-child :is(dt, dd) { font-weight: 800; color: var(--text); }
+.jr-sum .r-pos { color: var(--green); }
+.jr-sum .r-neg { color: var(--red-ink); }
 .jr-howto[open] > summary { margin-bottom: 6px; }
 
 /* ── section titles ── */
@@ -50,6 +69,18 @@
 .jr-sym { font-weight: 700; color: var(--text); }
 .jr-symlink { color: var(--text); text-decoration: none; display: inline-flex; align-items: center; }
 .jr-symlink:hover { color: var(--blue-ink); }
+/* The company behind the ticker (25 Dec 2026): "SKYW" says nothing to somebody
+   who has not traded it. Cut with dots before it can push the tags off the row;
+   the whole name is the ticker's tooltip. */
+.jr-co {
+  display: inline-block; max-width: 20ch; margin-left: 7px; vertical-align: text-bottom;
+  font: 500 12px/1.2 var(--sans); color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Between a phone and a full-width screen the eleven columns leave it no room:
+   there the name would wrap every row or push the table sideways. */
+@media (min-width: 681px) and (max-width: 1259px) { .jr-open-tbl .jr-co { display: none; } }
+@media (min-width: 681px) and (max-width: 899px) { .jr-closed-wrap .jr-co { display: none; } }
 /* A THUMB-SIZED CHART LINK (UI100 review, 2026-10-20). Without the LONG pill
    (UI100 #59) the link is the bare ticker — 16x18px for "ZS". On a phone a
    transparent ::before stretches the hit area to 44px tall (more below the
@@ -60,10 +91,11 @@
   .jr-symlink::before { content: ""; position: absolute; top: -11px; bottom: -16px; left: -12px; right: -8px; }
   /* A closed-trade card sets its ticker on a 15px line, 3px shorter than the
      open row's, which left this hit area at 43px (measured 22 Dec, finding
-     #96). Three more pixels, split above and below. The CLOSED list only: an
+     #96). Three more pixels, split above and below. The CLOSED cards only: an
      open card has 10px above its ticker, so the same edges there reached
-     3.5px into the card above (the open table is .jr-cardable too). */
-  .jr-closed-wrap .jr-symlink::before { top: -13px; bottom: -17px; }
+     3.5px into the card above (the open table is .jr-cardable too), and so has
+     a row of the plain lists. */
+  .jr-closed-wrap .jr-cardable .jr-symlink::before { top: -13px; bottom: -17px; }
 }
 /* A touch screen too wide for the cards (a phone on its side, a tablet) gets
    the tables back, their rows 33-40px apart, and the link's own box was the
@@ -82,12 +114,14 @@
    every row of a 60-row table, so the colour separated nothing and the eye had
    ten boxes per screen to read past. Now the quietest text on the row, still
    one fact each (nowrap: it may move to the next line, never split). */
-.jr-setup, .jr-mkt {
+.jr-setup, .jr-mkt, .jr-part {
   display: inline-block; margin-left: 7px; vertical-align: baseline;
   font: 600 10.5px/1.2 var(--sans); letter-spacing: .3px; color: var(--muted-2);
   white-space: nowrap;
 }
 .jr-mkt { letter-spacing: .4px; }
+/* "75% sold": this row's R and $ are only the part still held (25 Dec 2026). */
+.jr-part { color: var(--text-2); cursor: help; }
 /* review flag — flagged heavy at entry (a big share of the daily loss guard in
    one name). UI100 #61: small muted text, no box — a flag informs, it never
    gates, and it is a fact about how the trade was sized when it was taken. The
@@ -166,25 +200,12 @@
  * default, and colour only where it states a fact — the counts, the
  * rules-side label, the amber zero-rules note and the R column (green/red).
  */
-.jr-w3 {
-  font: 600 11.5px/1.5 var(--sans); color: var(--muted);
-  padding: 0 0 8px;
-}
-.jr-w3-hd { cursor: help; }
-.jr-w3 b { color: var(--bot); font-weight: 700; }
-.jr-w3-band { color: var(--muted-2); font-weight: 500; padding-top: 2px; }
-/* The cycle ENDED 2026-09-21 (REFINE200 #194): said once, quietly, on the
-   headline, and the 30-close readout printed as one plain sentence. */
-.jr-w3-ended { color: var(--muted-2); font-weight: 500; }
-.jr-w3-readout { margin: 4px 0 2px; font: 500 11.5px/1.5 var(--sans); color: var(--muted); }
-.jr-w3-readout b { color: var(--text); font-family: var(--mono); }
+.jr-w3 { font: 600 11.5px/1.5 var(--sans); color: var(--muted); }
 
 /* ── current-cycle scoreboard, per entry cell (REFINE200 #37) ──────────────
    Same restraint family as .jr-w3: counts and R only, colour where it states
    a fact (the R sign), no control. One small table, four rows. */
 .jr-hc { font: 600 11.5px/1.5 var(--sans); color: var(--muted); padding: 0 0 10px; }
-.jr-hc-hd { cursor: help; }
-.jr-hc-hd b { color: var(--bot); font-weight: 700; }
 .jr-hc-tbl { width: 100%; max-width: 560px; border-collapse: collapse; margin-top: 4px; font: 500 11.5px/1.35 var(--sans); }
 .jr-hc-tbl th {
   text-align: left; font: 700 10px/1 var(--sans); letter-spacing: .05em; text-transform: uppercase;
@@ -202,43 +223,76 @@
   .jr-hc-tbl th, .jr-hc-tbl td { padding-right: 3px; }
 }
 
-/* ── the pre-registered checkpoints (owner item 6, 2026-11-02) ──────────────
-   Same family as .jr-hc and .jr-w3: one fold, shut by default, its summary a
-   single wrapping line of verdicts. The verdict WORD is always printed, so
-   its colour is never the only signal. No control inside -- it is a record of
-   frozen reads, not a prompt. */
-.jr-pr { font: 600 11.5px/1.5 var(--sans); color: var(--muted); padding: 0 0 10px; }
-.jr-pr-fold > summary {
-  cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px;
+/* ── HOW EACH SET OF RULES DID (25 Dec 2026) ─────────────────────────────────
+   The sets side by side, in the open, each with what changed in it. Same table
+   as the ones above. The set on the switch is lit; an average over too few
+   trades to judge is grey, and says why in its tooltip. */
+.jr-sets { margin-bottom: 6px; }
+.jr-sets-tbl { max-width: none; font-size: 12.5px; }
+.jr-sets-tbl th, .jr-sets-tbl th.num { padding: 6px 14px 6px 0; font-family: var(--sans); }
+.jr-sets-tbl td { padding: 8px 14px 8px 0; vertical-align: top; }
+.jr-sets-tbl th:first-child, .jr-sets-tbl td:first-child { padding-left: 8px; }
+.jr-sets-tbl th:last-child, .jr-sets-tbl td:last-child { padding-right: 8px; }
+.jr-sets-tbl .jr-set-day { color: var(--text); font-weight: 600; white-space: nowrap; }
+.jr-sets-tbl td.jr-set-what { width: 40%; line-height: 1.45; white-space: normal; }
+.jr-sets-tbl small { display: block; font: 500 11px/1.4 var(--sans); color: var(--muted-2); font-variant-numeric: tabular-nums lining-nums; }
+.jr-sets-tbl td.r-pos { color: var(--green); }
+.jr-sets-tbl td.r-neg { color: var(--red-ink); }
+.jr-sets-tbl td.is-few { color: var(--muted-2); cursor: help; }
+.jr-sets-tbl tr.is-on td { background: var(--fill); }
+/* On a phone seven columns are two too many: the day and what changed take a
+   line each, and the five figures stand in a row under them. */
+@media (max-width: 760px) {
+  .jr-sets-tbl, .jr-sets-tbl thead, .jr-sets-tbl tbody { display: block; }
+  .jr-sets-tbl tr { display: grid; grid-template-columns: 0.8fr 1fr 1fr 1.1fr 1.1fr; column-gap: 8px; border-bottom: 0.5px solid var(--border-soft); }
+  .jr-sets-tbl tbody tr { padding: 9px 4px; }
+  .jr-sets-tbl thead tr { padding: 0 4px; align-items: end; }
+  .jr-sets-tbl th, .jr-sets-tbl th.num { padding: 6px 0; border: 0; font-size: 9px; letter-spacing: .02em; line-height: 1.25; white-space: normal; }
+  .jr-sets-tbl th:first-child, .jr-sets-tbl th.jr-set-what { display: none; }
+  .jr-sets-tbl td, .jr-sets-tbl td:first-child, .jr-sets-tbl td:last-child { padding: 0; border: 0; }
+  .jr-sets-tbl .jr-set-day, .jr-sets-tbl td.jr-set-what { grid-column: 1 / -1; width: auto; }
+  .jr-sets-tbl .jr-set-day { font-size: 13px; }
+  .jr-sets-tbl .jr-set-day small { display: inline; margin-left: 6px; }
+  .jr-sets-tbl td.jr-set-what { margin: 1px 0 6px; font-size: 12px; }
+  .jr-sets-tbl .num { font-size: 12px; }
+  .jr-sets-tbl tr.is-on { background: var(--fill); }
+  .jr-sets-tbl tr.is-on td { background: none; }
 }
-.jr-pr-fold > summary::-webkit-details-marker { display: none; }
-.jr-pr-fold > summary::before { content: "▸"; color: var(--muted-2); margin-right: -6px; }
-.jr-pr-fold[open] > summary::before { content: "▾"; }
-.jr-pr-fold > summary:hover { color: var(--text-2); }
-.pr-frozen { color: var(--muted-2); font-weight: 500; }
-.pr-cell { white-space: nowrap; color: var(--text-2); }
-.pr-n { color: var(--muted-2); font: 500 11px/1 var(--mono); }
-.pr-offbook { color: var(--muted-2); font-weight: 500; }
+/* What the dates on the switch are, and which trades the numbers are for. */
+.jr-which { margin: 8px 0 12px; max-width: 860px; font: 500 13px/1.5 var(--sans); color: var(--text-2); }
+.jr-which:empty { display: none; }
+/* One set's running total: drawn only when one set is on the switch. */
+.jr-one-set[hidden] { display: none; }
+
+/* ── HOW THE RULES WERE TESTED (owner item 6, 2026-11-02; one fold at the end of
+   the card since 25 Dec 2026) ────────────────────────────────────────────────
+   One line a pass mark: the verdict, what was tested, what it read, what a miss
+   means, and its filing id, small. The verdict WORD is always printed, so its
+   colour is never the only signal. No control inside -- it is a record of
+   frozen reads, not a prompt. */
+details.jr-fold.jr-checks { margin: 22px 0 0; }
+details.jr-checks[hidden] { display: none; }
+.jr-pr { font: 600 11.5px/1.5 var(--sans); color: var(--muted); }
+.jr-check-h { margin: 16px 0 2px; font: 700 13px/1.4 var(--sans); color: var(--text); }
+.pr-frozen { margin-left: 6px; color: var(--muted-2); font-weight: 500; font-size: 12px; }
 .pr-trip { color: var(--red-ink); }
 .pr-hold { color: var(--orange); }
 .pr-clear { color: var(--green); }
 .pr-wait { color: var(--muted-2); }
-.jr-pr-list { list-style: none; margin: 6px 0 0; padding: 0; max-width: 820px; }
+.jr-pr-list { list-style: none; margin: 4px 0 0; padding: 0; max-width: 940px; }
 .jr-pr-list li {
-  display: grid; grid-template-columns: 40px 150px 86px minmax(0, 1fr); gap: 1px 10px;
-  padding: 6px 0; border-bottom: 0.5px solid var(--border-soft); font: 500 11.5px/1.45 var(--sans);
+  display: grid; grid-template-columns: 82px 190px minmax(0, 1fr); gap: 1px 12px;
+  padding: 7px 0; border-bottom: 0.5px solid var(--border-soft); font: 500 12.5px/1.5 var(--sans);
 }
-.jr-pr-list .pr-id { font-family: var(--mono); color: var(--text-2); }
-.jr-pr-list .pr-what { color: var(--text-2); }
 .jr-pr-list .pr-v { font-weight: 700; }
-.jr-pr-list .pr-read { color: var(--muted); }
-.jr-pr-list .pr-act { grid-column: 2 / -1; color: var(--muted-2); }
-.jr-pr-note { margin: 6px 0 0; max-width: 820px; font: 500 11px/1.5 var(--sans); color: var(--muted-2); }
-/* one fold per cycle since hc4-2 (2026-11-02), newest first */
-.jr-pr-fold + .jr-pr-fold { margin-top: 6px; }
+.jr-pr-list .pr-what { color: var(--text); font-weight: 600; }
+.jr-pr-list .pr-read { color: var(--text-2); }
+.jr-pr-list .pr-act { grid-column: 3; color: var(--muted-2); }
+.jr-pr-list li.pr-off { display: block; color: var(--muted-2); }
+.jr-pr-note { margin: 6px 0 0; max-width: 860px; font: 500 13px/1.5 var(--sans); color: var(--text-2); }
 @media (max-width: 680px) {
-  .jr-pr-list li { grid-template-columns: 40px minmax(0, 1fr) auto; }
-  .jr-pr-list .pr-read, .jr-pr-list .pr-act { grid-column: 2 / -1; }
+  .jr-pr-list li { grid-template-columns: 76px minmax(0, 1fr); }
+  .jr-pr-list .pr-read, .jr-pr-list .pr-act { grid-column: 1 / -1; }
 }
 
 /* The zero-rules-side callout. Amber TEXT on a hairline, not a filled alarm
@@ -287,17 +341,6 @@
   padding: 2px 0 8px; display: flex; flex-wrap: wrap; gap: 4px 14px;
 }
 .jr-decider b { color: var(--text); font-weight: 700; }
-/* tide line (batch-100 WS-D) — same restraint family as .jr-w3: one quiet
-   sentence, no control, no pulse. It reports how much of the paper profit a
-   plain pullback takes back; a louder treatment would read as advice. */
-.jr-tide {
-  margin: 4px 0 8px; font-size: 11.5px; color: var(--text-dim);
-  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline;
-  cursor: help;
-}
-.jr-tide b { color: var(--text); font-weight: 600; }
-.jr-tide-label { text-transform: uppercase; letter-spacing: .04em; font-size: 10px; }
-.jr-tide-warn { color: var(--warn, #e8b04b); }
 /* rules-by-exit shape (2026-08-20) — deliberately one notch quieter than
    .jr-decider: it qualifies the split above it, it is not a second headline. */
 .jr-mech {
@@ -306,14 +349,10 @@
 }
 .jr-mech b { color: var(--text); font-weight: 600; }
 .jr-mech-label { text-transform: uppercase; letter-spacing: .04em; font-size: 10px; }
-/* wrong-from-entry dagger + entry-pattern tag (batch-100 WS-C): the quietest
-   marks on the closed table — one glyph, one lowercase word, hover for why. */
-.jr-wfe { color: var(--muted-2); cursor: help; font-size: 11px; }
-.jr-pat {
-  font: 500 10px/1 var(--mono, monospace); color: var(--muted-2);
-  border: 1px solid var(--line, #2a2e39); border-radius: 4px;
-  padding: 1px 4px; white-space: nowrap; cursor: default;
-}
+/* the never-ahead dagger (batch-100 WS-C): the quietest mark on the closed
+   table, one glyph, hover or tap for why. (The entry pattern's own tag beside it
+   repeated the setup in the row's first cell and went on 25 Dec 2026.) */
+.jr-wfe { color: var(--muted-2); cursor: help; font: 500 11px/1 var(--sans); }
 .jr-decider .jr-dec-bot b   { color: var(--bot); }
 .jr-decider .jr-dec-own b   { color: var(--text); }
 
@@ -344,6 +383,7 @@
 .rh-key { display: inline-block; width: 14px; height: 2px; border-radius: 1px; vertical-align: middle; margin-right: 6px; }
 .rh-key-rules { background: var(--rh-rules); }
 .rh-key-hand { background: var(--rh-hand); }
+.rh-key-cyc { width: 1px; height: 12px; margin: 0 9px 0 6px; background: var(--border-2); }
 .rh-plot { position: relative; outline-offset: 3px; border-radius: 4px; }
 .side .jr-rh .rh-svg { width: 100%; height: 140px; display: block; }
 .rh-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -355,6 +395,7 @@
   position: absolute; top: 0; transform: translateX(4px); white-space: nowrap; cursor: help;
   font: 600 10px/1 var(--mono); color: var(--muted-2);
 }
+.rh-cyc-lbl.is-left { transform: translateX(calc(-100% - 4px)); }
 .rh-zero-lbl { position: absolute; left: 2px; transform: translateY(-125%); pointer-events: none; font: 500 10px/1 var(--mono); color: var(--muted-2); }
 .rh-cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted-2); pointer-events: none; }
 .rh-tip {
@@ -365,10 +406,6 @@
 .rh-cross[hidden], .rh-tip[hidden] { display: none; }
 .rh-tip-d { color: var(--muted-2); margin-bottom: 2px; }
 .rh-tip-row b { color: var(--text); font: 600 11px/1.45 var(--mono); }
-.rh-table { margin-top: 8px; font: 500 11.5px/1.5 var(--sans); color: var(--muted); }
-.rh-table > summary { cursor: pointer; color: var(--muted-2); }
-.rh-table > summary:hover { color: var(--text-2); }
-
 /* ── the open table's room + time-stop cells (owner items 8/9, 2026-11-02) ──
    A week or less to the time stop reads warmer ("due this week"); the number
    is always printed, so the colour is never the only signal. */
@@ -417,7 +454,7 @@
    control its own line on a phone, loaded or not, so the title is the same
    height either way. */
 @media (max-width: 680px) {
-  #bot-open-sort { flex-basis: 100%; }
+  #bot-open-sort { order: 2; flex-basis: 100%; }   /* the detail button stays up beside the title */
   #bot-open-sort .jr-osort { margin-left: 0; flex-wrap: wrap; }
 }
 .side {
@@ -450,10 +487,10 @@
    line room to breathe); auto table layout only wraps when the row would not
    fit. Numbers and dates stay on one line. */
 @media (min-width: 681px) {
-  .jr-table td:first-child, .jr-table td[data-label="Reason"] { white-space: normal; }
+  .jr-table td:first-child, .jr-table td[data-label="Why it closed"] { white-space: normal; }
 }
 @media (min-width: 681px) and (max-width: 1199px) {   /* where the chips really wrap */
-  .jr-table td:first-child, .jr-table td[data-label="Reason"] { line-height: 1.8; }
+  .jr-table td:first-child, .jr-table td[data-label="Why it closed"] { line-height: 1.8; }
 }
 /* (The 681-900px rule that let the 172px "⚠ CHART NOW READS SHORT" pill break
    in two went with the pill — UI100 #60 made it a small "⚠ chart short".) */
@@ -511,24 +548,35 @@
 .jr-pnl {
   background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow);
   padding: 18px 22px; margin: 0 0 16px;
-  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
 }
-.jr-pnl-main { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+/* Two figures side by side at every width, the same size: the open trades first
+   (owner, 2026-07-22), the whole account beside them (25 Dec 2026). */
+.jr-pnl-two { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 36px; }
+.jr-pnl-one + .jr-pnl-one { padding-left: 36px; border-left: 1px solid var(--line); }
 .jr-pnl-label {
-  font: 700 11px/1 var(--sans); letter-spacing: 0.09em; text-transform: uppercase;
+  display: block; font: 700 11px/1 var(--sans); letter-spacing: 0.09em; text-transform: uppercase;
   color: var(--muted);
 }
 .jr-pnl-total {
-  font: 800 34px/1 var(--sans); letter-spacing: -0.03em;
+  display: block; margin: 9px 0 7px; font: 800 34px/1 var(--sans); letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 .jr-pnl-total.r-pos { color: var(--green); }
 .jr-pnl-total.r-neg { color: var(--red-ink); }
-.jr-pnl-sub { font: 500 12px/1.4 var(--sans); color: var(--muted-2); }
-/* Empty until the book lands, and an empty baseline-aligned item has no
-   descent: filling it grew the hero ~4px at PC widths and nudged the table
-   under it (UI100 review, 2026-10-20). A no-break space holds the line. */
-.jr-pnl-sub:empty::before { content: "\00a0"; }
+.jr-pnl-note { display: block; font: 500 13px/1.45 var(--sans); color: var(--text-2); font-variant-numeric: tabular-nums lining-nums; }
+.jr-pnl-note b { color: var(--text); font-weight: 700; }
+.jr-pnl-note a { color: var(--blue-ink); text-decoration: none; white-space: nowrap; }
+.jr-pnl-note a:hover { text-decoration: underline; }
+.jr-pnl-sub { display: block; margin-top: 11px; font: 500 12px/1.4 var(--sans); color: var(--muted-2); }
+#sec-bot { scroll-margin-top: 130px; }
+@media (max-width: 680px) {
+  #sec-bot { scroll-margin-top: 66px; }
+  .jr-pnl-note a { position: relative; }     /* 16px tall as text: a thumb gets 40 */
+  .jr-pnl-note a::before { content: ""; position: absolute; inset: -12px -8px; }
+}
+/* Empty until the book lands: a no-break space holds each line, so filling it
+   does not move the table under it (UI100 review, 2026-10-20). */
+.jr-pnl-note:empty::before, .jr-pnl-sub:empty::before { content: "\00a0"; }
 
 /* fold-away sections: the analytics stay one click away instead of stacking */
 details.jr-fold { margin: 0 0 14px; }
@@ -538,6 +586,7 @@ details.jr-fold > summary {
   padding: 13px 16px; background: var(--panel); border-radius: var(--radius-md);
   box-shadow: var(--shadow);
 }
+details.jr-fold > summary .muted { font-weight: 500; color: var(--muted-2); }
 details.jr-fold > summary::-webkit-details-marker { display: none; }
 details.jr-fold > summary::before { content: "▸ "; color: var(--muted-2); }
 details.jr-fold[open] > summary::before { content: "▾ "; }
@@ -546,40 +595,30 @@ details.jr-fold.jr-fold-quiet > summary {
   background: transparent; box-shadow: none; padding: 4px 0;
   font-weight: 600; color: var(--muted-2);
 }
-/* The headline is on screen from first paint with a "—" placeholder and grew
-   from 56px to ~160px when the book landed, shoving the whole page down (the
-   larger half of the phone's ~0.99 CLS). Reserve the filled height — re-measured
-   without the "🤖 Claude" chip (UI100 #57): 112px / 87px filled, was 162 / 137.
-   22 Dec: the sub-line now names the open rows' cycle mix (finding #38), about
-   430px of text set on one line, so it wraps at many more widths than the two
-   reserves covered: the page jumped 42px on a 430px phone (25px before the
-   mix) and 31px on a 768px tablet (nothing before). Re-measured from
-   320 to 1440px on that day's line ("60 open positions (50 hc4-2 · 10 hc4-1 ·
-   none hc4-3) · US$ · marked 12m ago"); each band reserves its filled height:
-     up to 500px   label / total / sub on two lines     128.6px -> 129
-     501-600px     label + total, sub on one line        86.8px -> 87
-     601-1023px    the same two rows at the PC padding  100.8px -> 101
-     1024px up     one row, 70px: the placeholder's own height
-   A longer line (a stale-close or shut-day note) can still add a row. */
-@media (max-width: 500px) { .jr-pnl { min-height: 129px; align-content: flex-start; } }
-/* At this width a filled hero is three lines — label, total, sub — while the
-   "—" placeholder fit all three on one, so they jumped when the book landed
-   (UI100 review, 2026-10-20). Each takes its own line from the first paint.
-   Up to 500px since 22 Dec: the label and the total stop sharing a line near
-   450-470px (it depends on the total's digits) and the sub-line needs two
-   lines up to 487px, so one layout holds for the whole band. */
-@media (max-width: 500px) { .jr-pnl-label, .jr-pnl-sub { flex-basis: 100%; } }
-@media (min-width: 501px) and (max-width: 600px) { .jr-pnl { min-height: 87px; align-content: flex-start; } }
-/* From 601px the sub-line fits beside the total only near 950-1010px (again
-   the total's digits decide), so up to 1023px it takes the second row from
-   the first paint and the reserve is that row's height. */
-@media (min-width: 601px) and (max-width: 1023px) {
-  .jr-pnl { min-height: 101px; align-content: flex-start; }
-  .jr-pnl-sub { flex-basis: 100%; }
-}
-@media (max-width: 600px) {
+/* THE CARD'S RESERVE. It is on screen from first paint with "—" placeholders, so
+   any height it gains when the book lands shoves the whole page down (UI review
+   2026-10-13; the larger half of the phone's ~0.99 CLS). Under 770px the notes
+   wrap when they fill; from there up they do not, and the placeholders already
+   stand as tall as the figures. Measured filled in a browser from 320 to 1440px
+   on 25 Dec 2026 ("60 trades: 35 up, 24 down, 1 level", "$142,747 now, counted
+   from $150,000 (-4.8%). See the results", "Totals in US dollars · prices checked
+   12m to 40m ago"):
+     up to 329px    205px                    360-379px   173 to 174px
+     330-359px      188 to 190px             380-499px   157 to 164px
+     500-769px      147px                    770px up    no reserve: 144px either way
+   A longer last line (a shut day, one old price) can still add a row or two. */
+@media (max-width: 329px) { .jr-pnl { min-height: 205px; } }
+@media (min-width: 330px) and (max-width: 359px) { .jr-pnl { min-height: 189px; } }
+@media (min-width: 360px) and (max-width: 379px) { .jr-pnl { min-height: 174px; } }
+@media (min-width: 380px) and (max-width: 499px) { .jr-pnl { min-height: 160px; } }
+@media (min-width: 500px) and (max-width: 769px) { .jr-pnl { min-height: 147px; } }
+@media (max-width: 760px) {
   .jr-pnl { padding: 14px 16px; }
-  .jr-pnl-total { font-size: 28px; }
+  .jr-pnl-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; }
+  .jr-pnl-one + .jr-pnl-one { padding-left: 14px; }
+  .jr-pnl-label { font-size: 10px; letter-spacing: 0.06em; white-space: nowrap; }
+  .jr-pnl-total { font-size: clamp(19px, 6.1vw, 30px); }
+  .jr-pnl-note { font-size: 12px; }
 }
 
 /* ── Wave 4 #46/#38: kill the journal's phone-width overflow ─────────────────
@@ -651,10 +690,10 @@ details.jr-fold.jr-fold-quiet > summary {
      header, the date stamps, the reason chips) keep the full width. Closed
      cards give Grade the full line so R and $ pair up, as on open cards. */
   .jr-cardable tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; }
-  .jr-cardable td.jr-sym, .jr-cardable td.jr-stamp, .jr-cardable td[data-label="Reason"],
+  .jr-cardable td.jr-sym, .jr-cardable td.jr-stamp, .jr-cardable td[data-label="Why it closed"],
   .jr-closed-wrap .jr-cardable td[data-label="Grade"] { grid-column: 1 / -1; }
   /* The muted tags at the phone size (see .jr-setup). */
-  .jr-setup, .jr-mkt { font-size: 11px; }
+  .jr-setup, .jr-mkt, .jr-part { font-size: 11px; }
 }
 
 /* TOOLTIPS A THUMB CAN READ (UI review 2026-10-13). Stop distance, the
@@ -673,8 +712,9 @@ details.jr-fold.jr-fold-quiet > summary {
 /* OPEN POSITIONS AS TWO-LINE ROWS ON A PHONE (UI100 #63, 2026-10-20). The
    two-column card above still made each open position ~200px, and with 60 of
    them the journal was 18,000px tall. The open table now reads like a list:
-     line 1  symbol · market (+ any flag)            R      $
-     line 2  entry → now · stop                 opened Xd
+     line 1  symbol · company                        R      $
+             market (+ any flag)                 best +0.12R
+     line 2  entry → now · stop · to target     28 days left
    Same cells, reordered by flexbox: the row's ::after is a zero-height,
    full-width item ordered between R/$ and entry, so line 2 always starts on
    its own line, and anything that will not fit wraps rather than overflows.
@@ -686,7 +726,7 @@ details.jr-fold.jr-fold-quiet > summary {
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
   }
   .jr-open-tbl tr {
-    display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 0;
+    display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 7px; row-gap: 0;
     background: none; border: 0; border-bottom: 0.5px solid var(--border-soft); border-radius: 0;
     padding: 10px 14px; margin: 0;
   }
@@ -694,13 +734,19 @@ details.jr-fold.jr-fold-quiet > summary {
   .jr-open-tbl tr::after { content: ""; order: 4; flex: 0 0 100%; height: 5px; }
   .jr-open-tbl td {
     order: 5; display: block; padding: 0; border: 0; text-align: left; white-space: nowrap;
-    font: 500 12px/1.3 var(--mono); color: var(--text-2);
+    font: 500 11.5px/1.35 var(--mono); color: var(--text-2);
   }
   .jr-open-tbl td::before { content: none; }
   .jr-open-tbl td.jr-sym {
     order: 1; flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline;
     gap: 2px 0; padding: 0; margin: 0; border: 0; font-size: 14px; white-space: normal;
   }
+  /* line 1 is the ticker and its company; the market and the tags go under it,
+     beside the "best" note under R */
+  .jr-open-tbl .jr-co { flex: 1 1 0; min-width: 0; max-width: none; line-height: 1.25; }
+  .jr-open-tbl td.jr-sym::after { content: ""; order: 1; flex: 0 0 100%; height: 0; }
+  .jr-open-tbl :is(.jr-mkt, .jr-part, .jr-review, .jr-flip) { order: 2; }
+  .jr-open-tbl .jr-mkt { margin-left: 0; }
   .jr-open-tbl .jr-setup, .jr-open-tbl td[data-label="Grade"] { display: none; }
   .jr-open-tbl td.jr-ur, .jr-open-tbl td.jr-ud { text-align: right; font-weight: 700; font-size: 13px; }
   .jr-open-tbl td.jr-ur { order: 2; min-width: 58px; }
@@ -721,23 +767,22 @@ details.jr-fold.jr-fold-quiet > summary {
   .jr-open-tbl .jr-age { font-size: inherit; color: inherit; }
   .jr-open-tbl .jr-age::before { content: none; }
   /* Owner items 8/9 (2026-11-02): line 2 also carries the room to the stop
-     (bracketed after the stop price), the room to the next target (named by
-     its rung) and the time-stop countdown, which takes the Opened slot on the
+     (bracketed after the stop price), the room to the next target ("to
+     target") and the time-stop countdown, which takes the Opened slot on the
      rows it applies to -- days left and days held say the same thing there.
      A runner past TP1 has no time stop and keeps its Opened age. */
   .jr-open-tbl td.jr-rs, .jr-open-tbl td.jr-rt { order: 7; }
-  .jr-open-tbl td.jr-rs { margin-left: -6px; }
+  .jr-open-tbl td.jr-rs { margin-left: -3px; }
   .jr-open-tbl td.jr-ts { order: 8; margin-left: auto; color: var(--muted-2); font-size: 11.5px; }
   .jr-open-tbl td.jr-ts.jr-ts-soon { color: var(--orange); }
   .jr-open-tbl tr.jr-ts-on td.jr-stamp, .jr-open-tbl tr:not(.jr-ts-on) td.jr-ts { display: none; }
-  .jr-open-tbl td.jr-rs::before, .jr-open-tbl td.jr-rs::after, .jr-open-tbl td.jr-rt::before,
-  .jr-open-tbl td.jr-ts::before {
+  .jr-open-tbl td.jr-rs::before, .jr-open-tbl td.jr-rs::after, .jr-open-tbl td.jr-rt::before {
     display: inline-block; font: 500 11px/1 var(--sans); color: var(--muted-2); letter-spacing: 0; text-transform: none;
   }
   .jr-open-tbl td.jr-rs::before { content: "("; }
   .jr-open-tbl td.jr-rs::after { content: ")"; }
   .jr-open-tbl td.jr-rt::before { content: attr(data-tp); margin-right: 4px; }
-  .jr-open-tbl td.jr-ts::before { content: "⏱"; margin-right: 4px; }
+  .jr-open-tbl .jr-dl::after { content: " left"; font: 500 11px/1 var(--sans); }
   /* The printed notes are chosen per cell (UI100 review, 2026-10-20 — this
      said "their tooltips stay", but a touch screen has no tooltip). The
      stop-distance note is not printed: line 2 already shows the stop. On a
@@ -833,7 +878,18 @@ details.jr-fold.jr-fold-quiet > summary {
 .jr-rd-bar.pos { background: linear-gradient(180deg, var(--green), rgba(47,208,127,.45)); }
 .jr-rd-bar.neg { background: linear-gradient(180deg, var(--red), rgba(255,91,91,.4)); }
 .jr-rd-lbl { font: 600 10px/1 var(--mono); color: var(--muted); white-space: nowrap; }
+/* A phone's columns are 32 to 45px wide: "-2R or worse" ran into the next label.
+   There they wrap, all in one height, or the bars leave their common base line. */
+@media (max-width: 480px) { .jr-rd-lbl { height: 36px; font: 600 10px/12px var(--sans); white-space: normal; text-align: center; } }
 .jr-rdist-note { margin: 10px 0 0; font: 500 11.5px/1.55 var(--sans); color: var(--muted); }@media (max-width: 560px) { .jr-rdist-bars { gap: 5px; } .jr-rd-lbl { font-size: 10px; } }
+
+/* What a falling market would do to the open trades (the old tide check). */
+.jr-fall {
+  border: 1px solid var(--border); border-radius: var(--r-mid, 14px);
+  background: var(--panel); padding: 14px 16px; margin: 14px 0;
+}
+.jr-fall[hidden] { display: none; }
+@media (max-width: 680px) { .jr-fall .jr-hc-tbl th, .jr-fall .jr-hc-tbl th.num { white-space: normal; font-family: var(--sans); vertical-align: bottom; } }
 
 /* ── UX-20 #13: trade-card export button ─────────────────────────────────── */
 .jr-card-btn {
@@ -854,6 +910,15 @@ details.jr-fold.jr-fold-quiet > summary {
    is clipped to 1px in card mode above, which makes the clickable column
    headers physically unreachable below 680px. This is the only way in there. */
 .jr-osort { display: inline-flex; gap: 3px; margin-left: 10px; vertical-align: middle; }
+.jr-osort-by { align-self: center; margin-right: 3px; font: 500 11.5px/1 var(--sans); color: var(--muted-2); }
+/* .jr-wide is the part of a label only a full-width screen has room for: a phone's
+   line holds the detailed list's six sort keys and nothing else, two flags on a
+   row must not cost it a line, and on a tablet they pushed the eleven columns
+   65px further off the side. The plain list's two sorts keep their "Sort by" on a
+   phone: without it a reader took them for tabs. */
+@media (max-width: 1259px) { .jr-wide { display: none; } }
+@media (min-width: 681px) and (max-width: 959px) { .jr-open-tbl :is(th, td) { padding-left: 6px; padding-right: 6px; } }
+@media (max-width: 680px) { .jr-osort:not(.is-plain) .jr-osort-by { display: none; } }
 .jr-osort-b {
   border: 1px solid transparent; background: none; cursor: pointer;
   font: 600 10.5px/1 var(--sans); letter-spacing: .4px; text-transform: uppercase;
@@ -932,7 +997,44 @@ details.jr-fold.jr-fold-quiet > summary {
    Rows past the preview stay in the DOM (indices must not move - the
    share-card buttons index into them) and are hidden until asked for. */
 .jr-row-more { display: none; }
-.jr-closed-wrap.is-open .jr-row-more { display: table-row; }
+:is(.jr-closed-wrap, .jr-open-wrap).is-open .jr-row-more { display: table-row; }
+/* THE PLAIN LISTS (25 Dec 2026): five columns anybody can read, and the button
+   that adds the rest to both. Under 681px a row is two lines -- the company and
+   the money, then the small print -- so ten trades take one screen. */
+.jr-detail-btn {
+  margin-left: auto; padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; background: none;
+  font: 600 11.5px/1 var(--sans); letter-spacing: 0; color: var(--blue-ink); cursor: pointer;
+}
+/* keeps its room while the page loads: what it says is not known until then */
+.jr-loading .jr-detail-btn { visibility: hidden; }
+.jr-detail-btn:hover { border-color: var(--blue); }
+.jr-read-line[hidden] { display: none; }
+.jr-plain-tbl td.jr-ud { font-weight: 700; }
+.jr-plain-tbl td.jr-why { font-family: var(--sans); font-size: 12px; }
+@media (max-width: 680px) {
+  .jr-detail-btn { min-height: 36px; padding: 6px 12px; }
+  .jr-plain-tbl, .jr-plain-tbl tbody { display: block; }
+  .jr-plain-tbl thead { display: none; }
+  .jr-plain-tbl tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; padding: 10px 14px; border-bottom: 0.5px solid var(--border-soft); }
+  .jr-plain-tbl tr.jr-row-more { display: none; }
+  :is(.jr-closed-wrap, .jr-open-wrap).is-open .jr-plain-tbl tr.jr-row-more { display: flex; }
+  .jr-plain-tbl tr:last-child { border-bottom: 0; }
+  .jr-plain-tbl tr::after { content: ""; order: 3; flex: 0 0 100%; height: 5px; }
+  .jr-plain-tbl td { order: 4; display: block; padding: 0; border: 0; text-align: left; white-space: nowrap; font: 500 12px/1.35 var(--mono); color: var(--text-2); }
+  .jr-plain-tbl td.jr-sym { order: 1; flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; font-size: 14px; }
+  .jr-plain-tbl .jr-co { flex: 0 1 auto; min-width: 0; max-width: none; line-height: 1.25; }
+  .jr-plain-tbl :is(.jr-mkt, .jr-part) { flex: 0 0 auto; }
+  .jr-plain-tbl td.jr-ud { order: 2; text-align: right; font-size: 13px; }
+  .jr-plain-tbl td.jr-when, .jr-plain-tbl td.jr-why { order: 5; margin-left: auto; }
+  .jr-closed-wrap .jr-plain-tbl td.jr-when { order: 4; margin-left: 0; }
+  .jr-plain-tbl td:is(.jr-when, .jr-paid, .jr-now, .jr-held)::before {
+    display: inline-block; margin-right: 5px; content: attr(data-label); font: 500 11px/1 var(--sans); color: var(--muted-2);
+  }
+  .jr-plain-tbl td.jr-now::before { content: "now"; }
+}
+@media (max-width: 680px) and (hover: none) {
+  .jr-plain-tbl td.jr-now.jr-stale[data-note]::after { content: " · " attr(data-note); font: 500 11px/1.3 var(--sans); color: var(--muted-2); }
+}
 .jr-more-btn {
   display: block; width: 100%; margin: 10px 0 0; padding: 10px 12px;
   min-height: 40px;                      /* the standing mobile tap floor */
@@ -942,6 +1044,10 @@ details.jr-fold.jr-fold-quiet > summary {
 }
 .jr-more-btn:hover { color: var(--text); border-color: var(--blue); }
 .jr-more-n { color: var(--text-2); font-weight: 600; opacity: .8; }
+
+/* Why the trades closed, in sentences: the plain page's, over its closed list. */
+.jr-why-plain { margin: 0; padding: 12px 14px 4px 30px; font: 500 13px/1.55 var(--sans); color: var(--text-2); font-variant-numeric: tabular-nums lining-nums; }
+.jr-why-plain b { color: var(--text); }
 
 /* The interpretation lines under R-distribution and exit quality are worth
    keeping - they say what the numbers MEAN - but they were rendered at body
@@ -954,7 +1060,7 @@ details.jr-fold.jr-fold-quiet > summary {
 /* ── UI review 2026-10-13: desktop odds and ends ─────────────────────────── */
 /* Six stat tiles in styles.css's four-column grid left a 4 + 2 ragged block
    above 1200px; three columns give two full rows at the page width. */
-@media (min-width: 1201px) { #bot-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1201px) { .jr-full #bot-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* The rules/you split and the by-exit / by-timeframe lines sit inside the
    closed table's card; at table widths their text touched the card's border.
    Indented to the table's own 8px cell padding. Card mode has no border. */
@@ -967,12 +1073,7 @@ details.jr-fold.jr-fold-quiet > summary {
    journal.js paintLoadFailure() sets this class only when the load failed AND
    nothing is in memory. Every block that would print a zero as if it were
    real goes; #bot-open carries the plain-words message instead. */
-.jr-book-failed #bot-stats, .jr-book-failed #bot-tide, .jr-book-failed #bot-equity,
-.jr-book-failed #bot-rchart, .jr-book-failed #bot-closed { display: none; }
-/* Separate rule: a browser without :has() drops only this one. */
-.jr-book-failed .jr-section-title:has(+ #bot-equity),
-.jr-book-failed .jr-section-title:has(+ #bot-rchart),
-.jr-book-failed .jr-section-title:has(+ #bot-closed) { display: none; }
+.jr-book-failed #sec-bot > :not(.side-hd), .jr-book-failed .jr-detail-btn { display: none; }
 .jr-load-err { color: var(--text); background: var(--panel); border-radius: var(--radius-md); border-left: 3px solid var(--red); text-align: left; padding: 18px 20px; }
 
 /* The owner's "20 more" (2 Nov), read-only displays: the slots line under the
@@ -980,6 +1081,11 @@ details.jr-fold.jr-fold-quiet > summary {
    and the day-14 sub-line in the time-stop cell. */
 .jr-cap-line { margin: -4px 0 10px; font: 500 12.5px/1.45 var(--sans); color: var(--muted-2); }
 .jr-cap-line[hidden] { display: none; }
+/* What R is, straight above the first column of them, and on a phone (where the
+   columns have no headings) what the figures on a trade's second line are. */
+.jr-read-line { margin: 0 0 10px; font: 500 12.5px/1.45 var(--sans); color: var(--muted-2); }
+.jr-read-line b { color: var(--text-2); }
+@media (min-width: 681px) { .jr-read-phone { display: none; } }
 details.jr-sectors[hidden] { display: none; }
 .jr-sec-body { padding: 2px 0 8px; }
 .jr-sec-line { font: 500 12px/1.6 var(--sans); color: var(--muted-2); }
@@ -988,7 +1094,11 @@ details.jr-sectors[hidden] { display: none; }
 /* Finding #102: the earnings-date line rides at the foot of the sector fold,
    set apart from the per-market sector lines by a little air. */
 .jr-earn-line { margin-top: 6px; font-variant-numeric: tabular-nums lining-nums; }
-.jr-cyc { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+#bot-cycle-pick { margin: 0 0 14px; }
+.jr-cyc { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* "All trades   or only the rules from   2 Aug  21 Sep ...": without the words a
+   date on a pill reads as "that day's trades". */
+.jr-cyc-lbl { margin: 0 4px 0 6px; font: 500 12px/1 var(--sans); color: var(--muted-2); }
 .jr-cyc-b {
   font: 600 11.5px/1 var(--sans); color: var(--muted-2); background: transparent;
   border: 1px solid var(--border); border-radius: 999px; padding: 5px 10px; cursor: pointer;
@@ -996,8 +1106,8 @@ details.jr-sectors[hidden] { display: none; }
 .jr-cyc-b.is-on { color: var(--text); background: var(--fill); border-color: var(--border-2); }
 /* The record tiles (finding #38, 22 Dec): the rules' closes of the cycle the
    switch shows. .stat-note is a tile's second line (what the figure is over,
-   or its $ twin). .jr-rec-note under the tiles carries what they leave out:
-   the hand closes and the whole book's account value. .jr-rec-empty stands in
+   or its R twin). .jr-rec-line under the tiles says why, what they leave out
+   (the hand closes) and the way to the whole account. .jr-rec-empty stands in
    for the tiles while a new cycle has no row. Muted text, no control. The
    font shorthand resets the digits, so each sets tabular figures again. */
 .stat-note {
@@ -1006,8 +1116,8 @@ details.jr-sectors[hidden] { display: none; }
 }
 .stat-sub { font-variant-numeric: tabular-nums lining-nums; }
 .jr-rec-note { margin: -2px 0 12px; }
-.jr-rec-line { font: 500 12px/1.6 var(--sans); color: var(--muted-2); font-variant-numeric: tabular-nums lining-nums; }
-.jr-rec-line b { color: var(--text-2); font-weight: 700; }
+.jr-rec-line { max-width: 860px; margin: 0 0 6px; font: 500 13px/1.5 var(--sans); color: var(--text-2); font-variant-numeric: tabular-nums lining-nums; }
+.jr-rec-line b { color: var(--text); font-weight: 700; }
 .stats > .jr-rec-empty {
   grid-column: 1 / -1; padding: 12px 14px; border-radius: var(--radius-md); background: var(--panel);
   font: 500 13px/1.5 var(--sans); color: var(--muted-2); font-variant-numeric: tabular-nums lining-nums;
@@ -1016,3 +1126,4 @@ details.jr-sectors[hidden] { display: none; }
 .jr-d14 { display: block; }
 .jr-d14-cut { color: var(--text-2); }
 @media (max-width: 680px) { .jr-d14 { display: inline; margin-left: 4px; } }
+@media (min-width: 681px) and (max-width: 1259px) { .jr-d14 { font-size: 10px; letter-spacing: -.2px; } }

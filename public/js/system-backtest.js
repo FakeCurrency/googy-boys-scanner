@@ -197,15 +197,15 @@
     const noTs = hold !== 0;
     return `<h3 class="bt-h">By market, three readings <span class="bt-when">replay run ` +
       `${esc(String(bt0.generated_at || "—").slice(0, 10))}</span></h3>` +
-      `<p class="bt-lead">Side by side so a market's story reads in one line: what the ` +
-      `${esc(bt0.period || "")} replay of the bot's own entry rule as it stands now made a trade, what the ` +
-      `live paper book's rules closes made in every cycle and every setup, dropped ones included, and how ` +
-      `A+ longs did against the market's index over 20 sessions. ` +
+      `<p class="bt-lead">Side by side so a market's story reads in one line: what a trade ` +
+      `made in the ${esc(bt0.period || "")} replay of the bot's own entry rule as it stands now, what one made ` +
+      `among all the trades the paper bot has closed by its own rules (every set of them and every setup, ` +
+      `dropped ones included), and how A+ longs did against the market's index over 20 sessions. ` +
       (noTs ? `<strong>The replay has no time stop, so it is not the live exit rule:</strong> ` +
         `${liveTimeStop(hold)}, while the replay holds it until its stop or a target. ` : "") +
       `Different samples and periods — read them as three witnesses, not one number.</p>` +
       `<table class="sys-t bt-t bt-mkt"><tr><th>market</th><th>replay${noTs ? ", no time stop" : ""}, avg R</th>` +
-      `<th>live rules closes, every cycle and setup, avg R</th><th>A+ longs vs the index, 20 sessions</th></tr>` +
+      `<th>the bot's closed trades, all rules and setups, avg R</th><th>A+ longs vs the index, 20 sessions</th></tr>` +
       mkts.map((m) => `<tr><td>${esc(m.toUpperCase())}</td>${cell(ev[m].backtest)}` +
         `${cell(ev[m].live)}${cell(indexOf(edge, m), true)}</tr>`).join("") + `</table>`;
   }

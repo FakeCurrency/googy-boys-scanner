@@ -85,12 +85,12 @@ function sliceGlobal(name) {
 }
 
 const NAMES = ["HEALTH_MAX_H", "HEAL_STALE_MIN", "FALLBACK_CAP", "CYCLE_TAG", "MECHANICAL_EXITS",
-               "esc", "agoText", "bookState", "cycleTagOf", "rulesExitsOf", "cohort", "mergeStamps", "marketAges",
+               "esc", "agoText", "bookState", "cycleTagOf", "rulesDayOf", "rulesExitsOf", "cohort", "mergeStamps", "marketAges",
                "uptime", "overall", "triggerMix", "integrity", "healthBreaches",
                "healthStale", "staleText", "tokenWarning", "tokenText", "kvDownOf", "KV_DOWN_TEXT", "kvRowOf"];
 const body = NAMES.map(sliceConst).join("\n") + `\nreturn { ${NAMES.join(", ")} };`;
 const { HEALTH_MAX_H, HEAL_STALE_MIN, FALLBACK_CAP, CYCLE_TAG, MECHANICAL_EXITS,
-        esc, agoText, bookState, cycleTagOf, rulesExitsOf, cohort, mergeStamps, marketAges,
+        esc, agoText, bookState, cycleTagOf, rulesDayOf, rulesExitsOf, cohort, mergeStamps, marketAges,
         uptime, overall, triggerMix, integrity, healthBreaches,
         healthStale, staleText, tokenWarning, tokenText, kvDownOf, KV_DOWN_TEXT, kvRowOf } = new Function(body)();
 
@@ -588,6 +588,10 @@ test("the published cycle_tag wins", () => {
   assert.equal(cycleTagOf({ cycle_tag: "hc5-1" }), "hc5-1");
 });
 
+test("the sheet's name for the rules is js/util.js's; the lamp alone, without it, has only the code", () => {
+  assert.equal(rulesDayOf("hc4-1"), "hc4-1");
+});
+
 test("no rules, or a rules file without the key, falls back to the config literal", () => {
   assert.equal(cycleTagOf(null), CYCLE_TAG);
   assert.equal(cycleTagOf({}), CYCLE_TAG);
@@ -649,7 +653,7 @@ const SHEET_NAMES = ["REPO", "pct1", "WORD"];
 const sheetBody = NAMES.map(sliceConst).join("\n") + "\n" + SHEET_NAMES.map(sliceConst).join("\n") + "\n" +
   "let STATE = null;\n" + sliceFn("row") + "\n" + sliceFn("sheetHTML") + "\n" +
   "return (st) => { STATE = st; return sheetHTML(); };";
-const renderSheet = new Function(sheetBody)();
+const renderSheet = new Function("window", sheetBody)({ VivekUtil: require("./_vivek_util.js").loadUtil() });
 
 const sheetFor = (book, hj) => renderSheet({
   sig: { healthReachable: true, healthOk: true, bookAgeH: 0.3, bookReadable: book ? true : false,
@@ -664,7 +668,7 @@ test("a failed book read prints UNKNOWN, not '0 / 60 · 60 slots free' and 'pass
   assert.ok(!/<b>0<\/b> \/ 60/.test(h), "the sheet invented an empty book");
   assert.ok(!/60 slots free/.test(h), "the sheet invented 60 free slots");
   assert.ok(!/<b>passed<\/b>/.test(h), "Integrity 'passed' over a book that never loaded");
-  assert.ok(!/Gated open<\/span><span class="sys-v"><b>0<\/b>/.test(h), "the cycle invented zero opens");
+  assert.ok(!/>Open<\/span><span class="sys-v"><b>0<\/b>/.test(h), "the rules' section invented zero opens");
   assert.ok((h.match(/<b>unknown<\/b>/g) || []).length >= 3, "open / integrity / cycle must read unknown");
   assert.ok(/<b>clear<\/b>/.test(h), "health read the book server-side, so its clean guards still count");
 });
@@ -680,27 +684,27 @@ test("a loaded, fresh book still reads the real figures and 'passed'", () => {
   const h = sheetFor(book, { ok: true, age_h: 0.2, breached: [] });
   assert.ok(/<b>1<\/b> \/ 60/.test(h), h);
   assert.ok(/<b>passed<\/b>/.test(h));
-  assert.ok(/hc4-1 cycle/.test(h));
+  assert.ok(/<h3 class="sys-h">The bot's 21 Sep rules<\/h3>/.test(h), "the sheet names the rules by their day, not their filing code (25 Dec 2026)");
   assert.ok(/CAKE/.test(h) && !/sys-amber">1</.test(h), "stalled is listed as information, not amber");
 });
 
-test("the Stalled row gives each group what closes it, and never hands a runner to the time stop", () => {
+test("the Quiet row gives each group what closes it, and never hands a runner to the time stop", () => {
   // It said "the rules' time-stop handles them" over all 25 names on 22 Dec
   // 2026; 8 of those were past TP1, where no time stop applies.
   const flagged = (symbol, tp1_hit) => ({ symbol, stale_pinged: "2026-10-01", cycle: "hc4-1", tp1_hit });
   const noteOf = (open) => {
     const h = sheetFor({ updated_at: new Date(Date.now() - 10 * 6e4).toISOString(), open, closed: [] },
       { ok: true, age_h: 0.2, breached: [] });
-    const m = /<span class="sys-k">Stalled<\/span><span class="sys-v"><b>(\d+)<\/b><\/span><span class="sys-n">([^<]*)</.exec(h);
-    assert.ok(m, "no Stalled row: " + h);
+    const m = /<span class="sys-k">Quiet<\/span><span class="sys-v"><b>(\d+)<\/b><\/span><span class="sys-n">([^<]*)</.exec(h);
+    assert.ok(m, "no Quiet row: " + h);
     return [Number(m[1]), m[2]];
   };
   assert.deepEqual(noteOf([flagged("SNL"), flagged("EVT", "2026-09-20"), flagged("TNE"), { symbol: "NEW" }]),
-    [3, "routine · 2 waiting on the time stop: SNL, TNE · 1 past TP1, on a trailing stop or targets: EVT"]);
+    [3, "routine · 2 waiting on the time limit: SNL, TNE · 1 past the first target, on a raised stop: EVT"]);
   // a group with nobody in it is left out, not printed as zero
-  assert.deepEqual(noteOf([flagged("SNL")]), [1, "routine · 1 waiting on the time stop: SNL"]);
-  assert.deepEqual(noteOf([flagged("EVT", "2026-09-20")]), [1, "routine · 1 past TP1, on a trailing stop or targets: EVT"]);
-  assert.deepEqual(noteOf([{ symbol: "NEW" }]), [0, "no positions stamped by the stale probe"]);
+  assert.deepEqual(noteOf([flagged("SNL")]), [1, "routine · 1 waiting on the time limit: SNL"]);
+  assert.deepEqual(noteOf([flagged("EVT", "2026-09-20")]), [1, "routine · 1 past the first target, on a raised stop: EVT"]);
+  assert.deepEqual(noteOf([{ symbol: "NEW" }]), [0, "no trade has gone quiet"]);
 });
 
 // ── the lamp's reads (REFINE200 #68) ────────────────────────────────────────

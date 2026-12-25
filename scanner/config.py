@@ -815,6 +815,23 @@ VIVEK_BOT_LEVEL_TF_ALLOW = ("weekly", "3d")
 # (name rules, the next-open fill, the own-bar rules) and the fill re-check on
 # reclaims too.
 VIVEK_BOT_CYCLE_TAG = "hc4-4"
+# EVERY CYCLE TAG IN ORDER, with the day its rules started (owner, 2026-12-25:
+# "These terms don't make sense to me. What is Hc4"). A tag is a filing code: it
+# belongs in the book, the docs and the tests, never in front of a reader. The
+# pages print the START DAY instead: "the 24 Dec rules" (a number would put
+# hc4-3 fourth and hc4-4 fifth). DISPLAY ONLY: nothing that trades reads it.
+# public/js/util.js RULE_SETS carries the one browser copy, with a sentence on
+# what changed in each, held to this table by tests/test_js_config_mirrors.py,
+# which also fails when the live tag above is not its last row -- so a new cycle
+# cannot ship without its line. APPEND-ONLY, and no two may start on one day: a
+# name once printed must go on meaning the same rules.
+VIVEK_BOT_CYCLES = (
+    ("w3-1", "2026-08-02"),
+    ("hc4-1", "2026-09-21"),
+    ("hc4-2", "2026-11-02"),
+    ("hc4-3", "2026-12-22"),
+    ("hc4-4", "2026-12-24"),
+)
 # THE FILL RE-CHECK (#152, hc4-2). A break plan's entry is the level that was
 # broken, but the trigger bar has already closed above it, so the book fills
 # higher (median 3.96% above the plan entry live; WBC filled 0.03R below its

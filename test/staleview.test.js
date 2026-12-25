@@ -491,7 +491,7 @@ test("the book line carries the stall COUNT only when the probe flagged somethin
     "the strip no longer reads the cap (bot_rules.json, via the page's shared read), so it cannot show free slots");
   assert.ok(/facts\.atCap \? `FULL\$\{nextFree/.test(body),
     "a full book must say FULL rather than quietly reading '0 free'");
-  assert.ok(/facts\.stalled\.length \? ` · \$\{facts\.stalled\.length\} stalled`/.test(body),
+  assert.ok(/facts\.stalled\.length \? ` · \$\{facts\.stalled\.length\} quiet`/.test(body),
     "the stall count must be GATED on the probe having flagged something");
   assert.ok(/esc\(lineTxt\)/.test(body) && /esc\(foldTxt\)/.test(body), "the strip's text must go through esc()");
   assert.ok(/class="ba-more" href="journal\.html"/.test(body), "the strip must still link to the journal");
@@ -1762,18 +1762,25 @@ test("the duplicate toolbar chip retires from BOTH the markup and the runtime", 
 });
 
 // ---- fix 5: one vocabulary -----------------------------------------------
-test("deck and journal say the same words: 'book slots' and 'stalled'", () => {
-  // "A+ slots" until REFINE200 #190: the bot takes A and A+ since 2026-09-21,
-  // and the slot cap is the whole book's, so both surfaces say "book slots".
+test("deck and journal say the same words: 'places', 'quiet' and 'by hand'", () => {
+  // "book slots", "stalled" and "you" until 25 Dec 2026, when the owner asked for
+  // a journal a stranger can read: both surfaces changed together. ("A+ slots"
+  // until REFINE200 #190: the bot takes A and A+ since 2026-09-21, and the cap is
+  // the whole book's.)
   const code = codeOnly(APP);
   const st = codeOnly(fs.readFileSync(path.join(__dirname, "..", "public", "js", "stalled.js"), "utf8"));
-  assert.ok(/of \$\{facts\.maxOpen\} book slots/.test(code),
-    "the deck strip must reuse the journal's wording verbatim");
-  assert.ok(/<\/b> book slots"/.test(st), "the stalled strip no longer says 'book slots'");
-  assert.ok(!/A\+ slots/.test(code) && !/A\+ slots/.test(st), "'A+ slots' is back");
+  const jr = codeOnly(fs.readFileSync(path.join(__dirname, "..", "public", "js", "journal.js"), "utf8"));
+  assert.ok(/of \$\{facts\.maxOpen\} places/.test(code),
+    "the deck strip must reuse the journal's wording");
+  assert.ok(/<\/b> places"/.test(st), "the quiet-trades strip no longer says 'places'");
+  assert.ok(/<\/b> quiet trade/.test(st), "the journal's strip no longer says 'quiet'");
+  assert.ok(/`bot \$\{rec\(facts\.rules\)\} · by hand \$\{rec\(facts\.owner\)\}`/.test(code),
+    "the deck splits the record in other words than the journal");
+  assert.ok(/closed by hand/i.test(jr), "the journal no longer says 'closed by hand'");
+  assert.ok(!/(?:A\+|book|next|free) slots|slots freed/.test(code + st), "'slots' is back");
   assert.ok(!/sitting still/.test(code), "'sitting still' is back in app.js");
   assert.ok(!/sitting still/.test(st), "'sitting still' is back in the stalled strip");
-  assert.ok(/stalled/.test(st));
+  assert.ok(!/\} stalled\b|<\/b> stalled\b|runner · |time-stop (?:due|in )/.test(code + st), "the engine's words are back on screen");
 });
 
 // ---- fix 7/8: badge colour (the HORIZON label pin went 2026-09-20) -------
@@ -1813,7 +1820,7 @@ test("the closed-preview control meets the standing 40px mobile tap floor", () =
   const j = css("journal.css");
   assert.ok(/\.jr-more-btn \{[^}]*min-height: 40px/s.test(j));
   assert.ok(/\.jr-row-more \{ display: none; \}/.test(j));
-  assert.ok(/\.jr-closed-wrap\.is-open \.jr-row-more \{ display: table-row; \}/.test(j),
+  assert.ok(/:is\(\.jr-closed-wrap, \.jr-open-wrap\)\.is-open \.jr-row-more \{ display: table-row; \}/.test(j),
     "revealed rows must return to table-row, not inline");
 });
 
@@ -1881,7 +1888,7 @@ test("bookFacts: an empty book yields empty tallies, never a throw", () => {
 test("the deck strip NAMES BOTH SIDES and no longer prints a blended record", () => {
   const src = fs.readFileSync(path.join(__dirname, "..", "public", "js", "app.js"), "utf8");
   const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  assert.ok(/rules \$\{rec\(facts\.rules\)\} · you \$\{rec\(facts\.owner\)\}/.test(code),
+  assert.ok(/`bot \$\{rec\(facts\.rules\)\} · by hand \$\{rec\(facts\.owner\)\}`/.test(code),
     "the strip no longer names the two sides");
   assert.ok(!/record \$\{facts\.wins\}W/.test(code),
     "the blended `record NW-NL` is still being printed on the deck");
@@ -1890,7 +1897,7 @@ test("the deck strip NAMES BOTH SIDES and no longer prints a blended record", ()
 test("one-sided books name the side rather than printing a hollow 0W-0L beside it", () => {
   const src = fs.readFileSync(path.join(__dirname, "..", "public", "js", "app.js"), "utf8");
   const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  assert.ok(/facts\.rules\.n \? `rules \$\{rec\(facts\.rules\)\}` : `you \$\{rec\(facts\.owner\)\}`/.test(code),
+  assert.ok(/facts\.rules\.n \? `bot \$\{rec\(facts\.rules\)\}` : `by hand \$\{rec\(facts\.owner\)\}`/.test(code),
     "the one-sided degrade is gone — a book closed only by the rules would show an empty owner column");
   assert.ok(/"record —"/.test(code), "a book with no closes must still say so");
 });

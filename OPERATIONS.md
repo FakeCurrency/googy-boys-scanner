@@ -980,10 +980,10 @@ phone; the email is then only the fallback.
 2. Open `googy-boys-scanner.pages.dev/api/health`: `"ok":true`, `age_h` under
    4, `"breached":[]`.
 3. Mail: no "Run failed" from GitHub since you last looked.
-4. JOURNAL page: the open count is what you expect. The stalled fold is never
-   empty (14 to 33 names on every night from 23 November to 21 December) and
-   is not a fault: it lists trades that have gone nowhere, and nothing in it
-   needs a tap.
+4. JOURNAL page: the open count is what you expect. The "quiet trades" fold is
+   never empty (14 to 33 names on every night from 23 November to 21 December)
+   and is not a fault: it lists trades open for two weeks or more whose part
+   still held is up or down by less than half an R, and nothing in it needs a tap.
 
 All four good: nothing needs you.
 
@@ -1282,9 +1282,10 @@ alert.
 
 ## Weekly review (~10 minutes)
 
-1. JOURNAL page: open/closed counts, the live cycle's cell board, and any open
-   row whose price is underlined as an old one ("no trade since 16 Dec", "price
-   from 21 Dec"; counted beside the total as "priced off a stale close").
+1. JOURNAL page: open/closed counts, the table "How each set of rules did", and
+   any open row whose price is underlined as an old one ("no trade since 16 Dec",
+   "price from 21 Dec"; under the two totals the one is named, or several are
+   counted: "3 with an old price").
    `unpriced_runs` and `suspect_price_runs` are on no page: the watchdog's notes
    in step 3 name a row with no price for 3 runs, and the run log has both.
 2. `/api/health` returns 200; the uptime monitor, once owner step 3 has

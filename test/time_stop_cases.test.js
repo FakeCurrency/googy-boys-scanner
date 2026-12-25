@@ -50,10 +50,11 @@ function slice(startMarker, endMarker) {
   return SRC.slice(a, b + endMarker.length);
 }
 
-const ctx = vm.createContext({ console, Intl, Date, Math, Number, String, Set, isFinite });
+const ctx = vm.createContext({ console, Intl, Date, Math, Number, String, Set, isFinite, VivekUtil: require("./_vivek_util.js").loadUtil() });
 vm.runInContext(
   // the shipped formatter memo (DTF / NF), which the sliced functions call
   slice("const _fmtMemo = new Map();", "const NF = (loc, o) => _memoFmt(Intl.NumberFormat, \"n\", loc, o);") + "\n"
+  + slice("const px   = (v) => {", "\n  };") + "\n"
   + slice("const MARKET_TZ =", ";\n") + "\n"
   + slice("let MAX_HOLD_DAYS =", ";\n") + "\n"
   + slice("let HOLIDAYS =", ";\n") + "\n"
@@ -78,10 +79,11 @@ vm.runInContext(
   + slice("function markOf(t) {", "\n  }") + "\n"
   + slice("function roomOf(t) {", "\n  }") + "\n"
   + slice("const fmtRoom = ", ";\n") + "\n"
-  + slice("const dueLabel = ", ";\n") + "\n"
+  + slice("const { MONTHS, dayMonth: prDate", ";\n") + "\n"
+  + slice("const fmtDue = (iso)", "\n  };") + "\n"
   + slice("function d14Sub(t) {", "\n  }") + "\n"
   + slice("function roomCells(t, nowMs) {", "\n  }") + "\n"
-  + "this.api = { timeStopOf, marketDay, marketOf, adoptHolidays, noSession, holidayOf, roomCells, dueLabel,"
+  + "this.api = { timeStopOf, marketDay, marketOf, adoptHolidays, noSession, holidayOf, roomCells, fmtDue,"
   + " scanAge, scanDay, scanMiss, shutAge, staleAge, shutScanNote,"
   + " hold: () => MAX_HOLD_DAYS, setHold: (n) => { MAX_HOLD_DAYS = n; },"
   + " holidays: () => HOLIDAYS, setHolidays: (h) => { HOLIDAYS = h; } };",
@@ -177,39 +179,40 @@ test("the countdown names the first session after a closure, and says which clos
 });
 
 test("the open table's tooltip names the closure, and only when one moved the day", () => {
-  // the Time stop cell of the shipped roomCells, as the page paints it
+  // the "Days left" cell of the shipped roomCells ("Time stop" until 25 Dec
+  // 2026), as the page paints it
   const tip = (c, at) => {
     const html = J.roomCells(Object.assign(row(c), { last_mark: 104 }), Date.parse(at + NOON));
-    const m = /data-label="Time stop" title="([^"]*)">([^<]*)/.exec(html);
-    assert.ok(m, "no Time stop cell");
+    const m = /data-label="Days left" title="([^"]*)">(?:<span class="jr-dl">)?([^<]*)/.exec(html);
+    assert.ok(m, "no Days left cell");
     return { title: m[1], text: m[2] };
   };
   withHold(28, () => {
     const us = tip(XMAS, "2026-12-22");
     assert.equal(us.text, "6d");                        // Tue 22 Dec -> Mon 28 Dec, not Fri 25 (3d)
-    assert.ok(us.title.startsWith("Closes on or after "), us.title);
-    assert.ok(/\(held 26 days\)\. Shut [^()]+ \(Christmas Day\): no trades on a shut day$/.test(us.title), us.title);
+    assert.equal(us.title, "Sold on or after Mon 28 Dec, unless its stop or first target comes first. Held 26 days so far (28 is the limit). "
+      + "No trading on Fri 25 Dec (Christmas Day)");
     // WHICH day is shut is the fact the sentence exists for: each closure carries
     // its own date, never the day the stop fires on
-    assert.ok(us.title.startsWith(`Closes on or after ${J.dueLabel("2026-12-28")} `), us.title);
-    assert.ok(us.title.includes(`Shut ${J.dueLabel("2026-12-25")} (Christmas Day)`), us.title);
+    assert.ok(us.title.startsWith(`Sold on or after ${J.fmtDue("2026-12-28")}, `), us.title);
+    assert.ok(us.title.includes(`No trading on ${J.fmtDue("2026-12-25")} (Christmas Day)`), us.title);
     const asx = tip(Object.assign({}, XMAS, { market: "asx" }), "2026-12-22");
     assert.equal(asx.text, "7d");
     // both closures; the table's "(observed; 26 Dec is a Saturday)" note is cut to
     // the one word that matters, so Mon 28 Dec is not passed off as Boxing Day itself
-    assert.ok(/\. Shut [^()]+ \(Christmas Day\) and [^()]+ \(Boxing Day observed\): no trades on a shut day$/.test(asx.title), asx.title);
+    assert.ok(/\. No trading on [^()]+ \(Christmas Day\) and [^()]+ \(Boxing Day observed\)$/.test(asx.title), asx.title);
     assert.ok(!/Saturday|;/.test(asx.title), asx.title);
-    assert.ok(asx.title.startsWith(`Closes on or after ${J.dueLabel("2026-12-29")} `), asx.title);
+    assert.ok(asx.title.startsWith(`Sold on or after ${J.fmtDue("2026-12-29")}, `), asx.title);
     assert.ok(asx.title.includes(
-      `Shut ${J.dueLabel("2026-12-25")} (Christmas Day) and ${J.dueLabel("2026-12-28")} (Boxing Day observed)`), asx.title);
+      `No trading on ${J.fmtDue("2026-12-25")} (Christmas Day) and ${J.fmtDue("2026-12-28")} (Boxing Day observed)`), asx.title);
     // tenseless: it is still read after the closure has passed
     assert.ok(!/ is shut | will be /.test(asx.title), asx.title);
     // short enough for a tapped tooltip (tipPop shows one for four seconds). The
     // longest sentence the table can produce is two observed days in a row
     // (Christmas 2027 on the ASX): that one is the bound, not this year's row.
     const obs = tip({ market: "asx", entry_date: "2027-11-26", tp1_hit: false, max_hold: 28 }, "2027-12-22");
-    assert.ok(obs.title.includes(`Shut ${J.dueLabel("2027-12-27")} (Christmas Day observed) and `
-      + `${J.dueLabel("2027-12-28")} (Boxing Day observed)`), obs.title);
+    assert.ok(obs.title.includes(`No trading on ${J.fmtDue("2027-12-27")} (Christmas Day observed) and `
+      + `${J.fmtDue("2027-12-28")} (Boxing Day observed)`), obs.title);
     assert.ok(asx.title.length <= obs.title.length && obs.title.length <= 200,
       `${asx.title.length} and ${obs.title.length} characters: ${obs.title}`);
     // ... and that bound is read off every listed closure, not typed from two
@@ -220,20 +223,20 @@ test("the open table's tooltip names the closure, and only when one moved the da
         const entry = new Date(Date.parse(day + "T00:00:00Z") - 29 * 864e5).toISOString().slice(0, 10);
         const seen = new Date(Date.parse(day + "T00:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
         const t = tip({ market: mkt, entry_date: entry, tp1_hit: false, max_hold: 28 }, seen);
-        assert.ok(t.title.includes("Shut ") && t.title.length <= 200, `${mkt} ${day}: ${t.title.length} characters: ${t.title}`);
+        assert.ok(t.title.includes("No trading on ") && t.title.length <= 200, `${mkt} ${day}: ${t.title.length} characters: ${t.title}`);
         longest = Math.max(longest, t.title.length);
       }
     }
     assert.equal(longest, obs.title.length, "the two observed days of Christmas 2027 are the longest sentence in the table");
     // on the closure itself the row still counts down (before the gate it read "due")
     assert.equal(tip(XMAS, "2026-12-25").text, "3d");
-    assert.equal(tip(XMAS, "2026-12-28").text, "due");
+    assert.equal(tip(XMAS, "2026-12-28").text, "due now");
     // a weekend roll and an ordinary weekday say nothing about a shut market
     for (const c of [{ market: "asx", entry_date: "2026-10-09", tp1_hit: false },
                      { market: "nasdaq", entry_date: "2026-10-13", tp1_hit: false },
                      Object.assign({}, XMAS, { market: "crypto" })]) {
       const t = tip(c, "2026-10-20");
-      assert.ok(!/shut/.test(t.title), t.title);
+      assert.ok(!/shut|No trading/.test(t.title), t.title);
     }
   });
 });
@@ -337,27 +340,27 @@ test("the headline says once that the exchange was shut for the latest scan", ()
     assert.equal(J.shutScanNote(rows), "", "no scan day known");
     J.scanDay.set("asx", "2026-12-25"); J.scanDay.set("nasdaq", "2026-12-25"); J.scanDay.set("crypto", "2026-12-25");
     // whole strings: the closure's OWN day, in the short form the tooltip uses
-    const xmas = J.dueLabel("2026-12-25"), boxing = J.dueLabel("2026-12-28");
+    const xmas = J.fmtDue("2026-12-25"), boxing = J.fmtDue("2026-12-28");
     assert.ok(/\bFri\b/.test(xmas) && /\b25\b/.test(xmas) && /\bMon\b/.test(boxing) && /\b28\b/.test(boxing), `${xmas} / ${boxing}`);
-    assert.equal(J.shutScanNote(rows), `ASX + NASDAQ shut ${xmas} (Christmas Day): last session's closes`);
+    assert.equal(J.shutScanNote(rows), `ASX + NASDAQ shut ${xmas} (Christmas Day): prices from the last trading day`);
     assert.equal(J.shutScanNote(rows.slice().reverse()), J.shutScanNote(rows), "one order, whatever order the book lists its rows in");
-    assert.equal(J.shutScanNote(rows.slice(2)), `NASDAQ shut ${xmas} (Christmas Day): last session's closes`);
+    assert.equal(J.shutScanNote(rows.slice(2)), `NASDAQ shut ${xmas} (Christmas Day): prices from the last trading day`);
     assert.equal(J.shutScanNote(rows.slice(3)), "", "crypto has no shut day");
     J.scanDay.set("asx", "2026-12-28"); J.scanDay.set("nasdaq", "2026-12-28");
-    assert.equal(J.shutScanNote(rows), `ASX shut ${boxing} (Boxing Day observed): last session's closes`);
+    assert.equal(J.shutScanNote(rows), `ASX shut ${boxing} (Boxing Day observed): prices from the last trading day`);
     // Mon 28 Dec 2026 as the page sees it until New York opens: NASDAQ's last
     // scan ran on its Friday closure, the ASX's on its Monday one. Both are
     // named, oldest first, and the tail is said ONCE.
     J.scanDay.set("nasdaq", "2026-12-25");
     assert.equal(J.shutScanNote(rows),
-      `NASDAQ shut ${xmas} (Christmas Day) \u00b7 ASX shut ${boxing} (Boxing Day observed): last session's closes`);
-    assert.equal(J.shutScanNote(rows).split("last session's closes").length, 2);
+      `NASDAQ shut ${xmas} (Christmas Day) \u00b7 ASX shut ${boxing} (Boxing Day observed): prices from the last trading day`);
+    assert.equal(J.shutScanNote(rows).split("prices from the last trading day").length, 2);
     // a book already marked off a bar dated AFTER the closure has moved on: the note is left out
     // for that market whatever the prices file says (the service worker can hand back an old one)
     const marked = (asx, nasdaq) => rows.map((r) => Object.assign({}, r,
       { last_mark_day: r.market === "asx" ? asx : r.market === "nasdaq" ? nasdaq : undefined }));
-    assert.equal(J.shutScanNote(marked("2026-12-29", "2026-12-24")), `NASDAQ shut ${xmas} (Christmas Day): last session's closes`);
-    assert.equal(J.shutScanNote(marked("2026-12-24", "2026-12-28")), `ASX shut ${boxing} (Boxing Day observed): last session's closes`);
+    assert.equal(J.shutScanNote(marked("2026-12-29", "2026-12-24")), `NASDAQ shut ${xmas} (Christmas Day): prices from the last trading day`);
+    assert.equal(J.shutScanNote(marked("2026-12-24", "2026-12-28")), `ASX shut ${boxing} (Boxing Day observed): prices from the last trading day`);
     // marks off the last session's bar, off a bar dated the closure itself, or undated, are what the note describes
     for (const [a, n] of [["2026-12-24", "2026-12-24"], ["2026-12-28", "2026-12-25"], [undefined, undefined]]) {
       assert.equal(J.shutScanNote(marked(a, n)), J.shutScanNote(rows), `${a} ${n}`);
@@ -367,7 +370,7 @@ test("the headline says once that the exchange was shut for the latest scan", ()
     // allowance is untouched
     J.scanAge.set("asx:LFG", 4);
     J.scanMiss.add("asx");
-    assert.equal(J.shutScanNote(rows), `NASDAQ shut ${xmas} (Christmas Day): last session's closes`);
+    assert.equal(J.shutScanNote(rows), `NASDAQ shut ${xmas} (Christmas Day): prices from the last trading day`);
     assert.equal(J.staleAge("asx", "LFG"), 0);
     J.scanMiss.add("nasdaq");
     assert.equal(J.shutScanNote(rows), "");

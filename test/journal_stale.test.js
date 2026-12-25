@@ -89,9 +89,11 @@ test("a recorded age comes back as itself", () => {
 // both pinned in "wiring" below, which is where the clearing now lives.
 suite("what the owner sees");
 
-test("one session is a session, not sessions", () => {
-  assert.equal(staleWord(1), "1 session");
-  assert.equal(staleWord(2), "2 sessions");
+test("one day is a day, not days, and it is never called a trading day", () => {
+  // price_age is today less the last bar's date (scanner/data.py): on a Monday
+  // Friday's price is 3 days old and one trading day old
+  assert.equal(staleWord(1), "1 day");
+  assert.equal(staleWord(2), "2 days");
 });
 
 // ── the wiring, pinned against the source ────────────────────────────────────
@@ -128,8 +130,9 @@ test("the P&L headline counts them", () => {
   // The row badge is only seen by someone already looking at that row. The
   // headline is the one number on the page that gets read every time, and a
   // total summed partly from week-old closes should not present itself as
-  // today's P&L in silence.
-  assert.ok(SRC.includes("priced off a stale close"),
+  // today's P&L in silence. ("priced off a stale close" until 25 Dec 2026.)
+  // With one, it names it: "1 with an old price" sent all three test readers looking.
+  assert.ok(SRC.includes("${fossil.length} with an old price"),
             "the P&L headline no longer reports stale marks");
 });
 
@@ -152,6 +155,8 @@ test("the badge and the headline count leave the last session's close alone on a
 // painter, sliced from the shipped file, with the page's fetch and elements
 // stubbed. One realm per call, so each gets its own formatter memo (a
 // memoised formatter keeps the zone it was built in).
+// VivekUtil (public/js/util.js), which the page loads before journal.js.
+globalThis.VivekUtil = require("./_vivek_util.js").loadUtil();
 const HOLIDAY_TABLE = JSON.parse(fs.readFileSync(
   path.resolve(__dirname, "../tests/fixtures/time_stop_cases.json"), "utf8")).holidays;
 function journalPage(env) {
@@ -169,16 +174,14 @@ function journalPage(env) {
     + slice("function shutAge(mkt, day = scanDay.get(mkt), table = HOLIDAYS) {", "\n  }") + "\n"
     + slice("function staleAge(mkt, sym) {", "\n  }") + "\n" + slice("function shutScanNote(rows) {", "\n  }") + "\n"
     + slice("const staleWord = (d)", ";\n") + "\n" + slice("function staleNote(t) {", "\n  }") + "\n"
-    + slice("const prDate = (iso)", ";\n") + "\n" + slice("const dueLabel = ", ";\n") + "\n"
+    + slice("const { MONTHS, dayMonth: prDate", ";\n") + "\n" + slice("const nameOf = (t) =>", "\n") + "\n" + slice("const LEGAL_END = ", "\n") + "\n" + slice("const shortName = (t) => {", "\n  };") + "\n"
+    + slice("const fmtDue = (iso)", "\n  };") + "\n"
     // the Now cell, with only the figures it does not decide on stubbed
-    + "const esc = String, numAttr = String, px = String, rfmt = String, rcls = () => '', legacyCell = () => ({ cls: '', tip: '' });\n"
+    + "const esc = String, numAttr = String, px = String, rfmt = (r) => r.toFixed(2) + 'R', rcls = () => '', zeroCls = () => '', legacyCell = () => ({ cls: '', tip: '' });\n"
     + slice("const finiteOr = ", ";\n") + "\n"
-    + slice("function markOf(t) {", "\n  }") + "\n" + slice("function liveCellParts(t, side) {", "\n  }") + "\n"
+    + slice("function markOf(t) {", "\n  }") + "\n" + slice("function partSold(t) {", "\n  }") + "\n" + slice("function liveCellParts(t, side) {", "\n  }") + "\n"
     + "Object.assign(env.cell || {}, { prDate, liveCellParts });\n"
     + "const { $, state, fetchT } = env; let botTried = true, botLoadErr = null; const fxOf = () => 1;\n"
-    // the open rows' cycle mix the headline names (finding #38, 22 Dec)
-    + "let LIVE_CYCLE = env.live || 'hc4-3';\n"
-    + slice("function cyclesIn(d) {", "\n  }") + "\n" + slice("function openMix(open, tail) {", "\n  }") + "\n"
     + slice("const MARK_LATE_MIN =", ";\n") + "\n" + slice("function marksAge(open, now) {", "\n  }") + "\n"
     + slice("function renderPnlHeadline() {", "\n  }") + "\n"
     + slice("async function loadScanMeta() {", "\n  }") + "\n"
@@ -186,10 +189,10 @@ function journalPage(env) {
     + slice("const flipChip = (t) => {", "\n  };") + "\n" + slice("const symKey = (t)", ";\n") + "\n" + slice("const gradeOf = (t)", ";\n") + "\n"
     // the page's repaint, with every other block it paints stubbed out
     + "const renderSide = () => {}, renderWeeklyDigest = renderSide, renderRDist = renderSide, renderExitQuality = renderSide,\n"
-    + "  renderEdgeCard = renderSide, renderFoldHand = renderSide, paintLoadFailure = renderSide, fxNoteText = () => '';\n"
+    + "  renderEdgeCard = renderSide, renderFoldHand = renderSide, renderAccountSum = renderSide, paintLoadFailure = renderSide, fxNoteText = () => '';\n"
     + slice("function renderAll() {", "\n  }") + "\n"
     + "HOLIDAYS = env.holidays;\n"
-    + "return { staleAge, shutScanNote, dueLabel, renderPnlHeadline, renderAll, marksAge, loadScanMeta, scanAge, scanDay, scanAt, scanMiss, flipChip, gradeOf };")(
+    + "return { staleAge, shutScanNote, fmtDue, renderPnlHeadline, renderAll, marksAge, loadScanMeta, scanAge, scanDay, scanAt, scanMiss, flipChip, gradeOf };")(
     Object.assign({ holidays: HOLIDAY_TABLE }, env || {}));
 }
 
@@ -216,13 +219,26 @@ test("a share that has stopped trading says since when, and blames no scan", () 
   const since = J.prDate("2026-12-16");
   assert.ok(/\b16\b/.test(since) && /Dec/.test(since), since);
   assert.deepEqual(nowCell(J, ppc), { stale: true, note: `no trade since ${since}`,
-    title: `No trade since ${since}: the latest scan had no newer price for this name.` });
+    title: `No trade since ${since}: there was no newer one at the last check.` });
   // the stamp speaks whatever age the scan gives the name: a flat bar for the scan's own day reads as fresh
   J.scanAge.delete("asx:PPC");
   assert.equal(nowCell(J, ppc).note, `no trade since ${since}`);
   // it trades again: the run takes the stamp off and the cell is an ordinary one
   const back = { market: "asx", symbol: "PPC", last_mark_day: "2026-12-22" };
-  assert.deepEqual(nowCell(J, back), { stale: false, note: "stop 27.0% away", title: "Stop 27.0% away from the last mark" });
+  assert.deepEqual(nowCell(J, back), { stale: false, note: "stop 27.0% away", title: "It would have to fall 27.0% to hit its stop" });
+});
+
+test("the best a trade has been: printed for a whole trade, explained for one part sold", () => {
+  // ADP, 25 Dec 2026: +0.35R on the 10% still held, under it "best +3.87R", which
+  // is the price's own best. Read together it had lost nearly all of a big gain;
+  // the price stood at +3.47R.
+  const J = cellPage(), ur = (t) => J.liveCellParts(Object.assign({ market: "nasdaq", symbol: "ADP", direction: "long", entry: 100, risk: 10, stop: 100,
+    last_mark: 134.7, unreal_r: 0.35, mfe_r: 3.87 }, t), "bot").ur;
+  assert.ok(ur({}).includes(' title="The best it has been: 3.87R" data-note="best 3.87R">'), ur({}));
+  const part = ur({ booked_pct: 0.9 });
+  assert.ok(part.includes('title="This is only the 10% still held. The price stands at 3.47R, and its best was 3.87R."') && !/data-note/.test(part), part);
+  assert.ok(ur({ booked_pct: 0.9, last_mark: null, unreal_r: null }).includes("At its best the price was at 3.87R."), "no price: nothing is worked out from one");
+  assert.ok(!/title|data-note/.test(ur({ mfe_r: null })), ur({ mfe_r: null }));
 });
 
 test("any other old price says the day it is from, never why", () => {
@@ -230,12 +246,12 @@ test("any other old price says the day it is from, never why", () => {
   J.scanDay.set("asx", "2026-12-22"); J.scanAge.set("asx:LFG", 1);
   const lfg = { market: "asx", symbol: "LFG", last_mark_day: "2026-12-21" };
   assert.deepEqual(nowCell(J, lfg), { stale: true, note: `price from ${J.prDate("2026-12-21")}`,
-    title: `Price from ${J.prDate("2026-12-21")}: the latest scan had no newer price for this name.` });
+    title: `Price from ${J.prDate("2026-12-21")}: there was no newer one at the last check.` });
   // the run fetched the name again by itself and has the scan day's own price: not old
   assert.equal(nowCell(J, Object.assign({}, lfg, { last_mark_day: "2026-12-22" })).stale, false);
   // a row with no day on it (or a junk one) keeps the scan's own count
   for (const day of [undefined, null, "", "soon", "2026-13-45", 20261221]) {
-    assert.equal(nowCell(J, Object.assign({}, lfg, { last_mark_day: day, last_trade_day: day })).note, "close 1 session old", String(day));
+    assert.equal(nowCell(J, Object.assign({}, lfg, { last_mark_day: day, last_trade_day: day })).note, "price 1 day old", String(day));
   }
   // the last session's close on a shut exchange is still nobody's fault
   J.scanDay.set("asx", "2026-12-25");
@@ -252,7 +268,7 @@ test("the headline counts the same rows the badge marks", () => {
     // PPC has a stamp and no age; the run got its own fresh price for PMT and TNE
     J.scanAge.set("asx:LFG", 1); J.scanAge.set("asx:PMT", 2); J.scanAge.set("asx:TNE", 1);
   });
-  assert.equal(text, "4 open positions \u00b7 US$ \u00b7 2 priced off a stale close");
+  assert.equal(text, "Totals in US dollars \u00b7 2 with an old price");
 });
 
 test("the painted headline carries the shut note, built from the OPEN rows", () => {
@@ -264,39 +280,33 @@ test("the painted headline carries the shut note, built from the OPEN rows", () 
   J.scanAge.set("asx:LFG", 1);
   J.renderPnlHeadline();
   assert.equal(els["#jr-pnl-sub"].textContent,
-    `1 open position \u00b7 US$ \u00b7 ASX shut ${J.dueLabel("2026-12-25")} (Christmas Day): last session's closes`);
+    `Totals in US dollars \u00b7 ASX shut ${J.fmtDue("2026-12-25")} (Christmas Day): prices from the last trading day`);
   J.scanAge.set("asx:LFG", 2);                       // older than the last session's close: counted, after the note
   J.renderPnlHeadline();
   assert.ok(els["#jr-pnl-sub"].textContent.endsWith(
-    "(Christmas Day): last session's closes \u00b7 1 priced off a stale close"), els["#jr-pnl-sub"].textContent);
+    "(Christmas Day): prices from the last trading day \u00b7 one old price: LFG (price 2 days old)"), els["#jr-pnl-sub"].textContent);
+  state.bot.open[0].name = "Liberty Financial Group"; state.bot.open[0].last_trade_day = "2026-12-16";
+  J.renderPnlHeadline();
+  assert.ok(els["#jr-pnl-sub"].textContent.endsWith(" \u00b7 one old price: Liberty Financial Group (no trade since 16 Dec)"), els["#jr-pnl-sub"].textContent);
+  delete state.bot.open[0].last_trade_day;
   J.scanDay.set("asx", "2026-12-24"); J.scanAge.delete("asx:LFG");
   J.renderPnlHeadline();
-  assert.equal(els["#jr-pnl-sub"].textContent, "1 open position \u00b7 US$",
+  assert.equal(els["#jr-pnl-sub"].textContent, "Totals in US dollars",
     "a scan on a session day says nothing about a shut exchange");
 });
 
-test("the headline names which cycle's rules took the open rows, ahead of the currency and the notes", () => {
-  // Finding #38: the figure above is not the live cycle's until its rows have
-  // turned over. Untagged rows alone state no mix (the test above).
+test("the headline carries no filing code, whatever rules took the open rows", () => {
+  // It listed them until 25 Dec 2026: "3 open positions (2 hc4-2 \u00b7 1 hc4-1 \u00b7
+  // none hc4-3)". The codes meant nothing to anybody but their author, so how
+  // many each set of rules still holds is a column of the "How each set of rules
+  // did" table now (test/journal_checkpoints.test.js), by the day it started.
   const els = { "#jr-pnl": { hidden: true, style: {} }, "#jr-pnl-total": {}, "#jr-pnl-sub": {} };
   const row = (sym, cycle, day) => ({ market: "nasdaq", symbol: sym, unreal_usd: 1, cycle, entry_date: day });
   const state = { bot: { open: [row("A", "hc4-2", "2026-11-10"), row("B", "hc4-1", "2026-10-01"), row("C", "hc4-2", "2026-11-12")],
                          closed: [], updated_at: null } };
   const J = journalPage({ $: (s) => els[s], state });
-  J.scanDay.set("nasdaq", "2026-12-22");
   J.renderPnlHeadline();
-  assert.equal(els["#jr-pnl-sub"].textContent, "3 open positions (2 hc4-2 \u00b7 1 hc4-1 \u00b7 none hc4-3) \u00b7 US$");
-  // the stale count still follows it
-  J.scanAge.set("nasdaq:A", 3);
-  J.renderPnlHeadline();
-  assert.equal(els["#jr-pnl-sub"].textContent,
-    "3 open positions (2 hc4-2 \u00b7 1 hc4-1 \u00b7 none hc4-3) \u00b7 US$ \u00b7 1 priced off a stale close");
-  // once the live cycle holds a row it leads, and nothing says "none"
-  const live = journalPage({ $: (s) => els[s], live: "hc4-2", state });
-  live.renderPnlHeadline();
-  assert.equal(els["#jr-pnl-sub"].textContent, "3 open positions (2 hc4-2 \u00b7 1 hc4-1) \u00b7 US$");
-  assert.ok(SRC.includes("`${nOpen} open position${nOpen === 1 ? \"\" : \"s\"}${mix ? ` (${mix})` : \"\"} \u00b7 US$${age}` +"),
-    "the headline no longer carries the cycle mix");
+  assert.equal(els["#jr-pnl-sub"].textContent, "Totals in US dollars");
 });
 
 // ── how old the marks are (22 Dec 2026) ─────────────────────────────────────
@@ -330,28 +340,30 @@ function agePage(open, bookMin, filesMin) {
 test("each market that holds a position shows its OWN marks' age, never the hourly crypto run's stamp for all", async () => {
   // Tue 22 Dec 2026, 23:50 Melbourne: ASX 7h05m, NASDAQ 15h35m, crypto 26m
   const p = await agePage(HELD("asx", "nasdaq", "crypto"), 26, { asx: 425, nasdaq: 935, crypto: 26 }).paint();
-  assert.equal(p.note, "marked ASX 7h, NASDAQ 16h, crypto 26m ago");
-  assert.equal(p.head, "3 open positions \u00b7 US$ \u00b7 marked 26m to 16h ago");
-  assert.equal(p.tip, p.note, "the headline's title no longer names each market");
+  assert.equal(p.tip, "prices checked ASX 7h, NASDAQ 16h, crypto 26m ago");
+  assert.equal(p.head, "Totals in US dollars \u00b7 prices checked 26m to 16h ago");
+  // the results card is about closed trades: it says nothing of prices until
+  // something with no closing bell to excuse it is late (25 Dec 2026)
+  assert.equal(p.note, "", "the results card repeats the headline's ages");
   assert.equal(p.amber, false, "a shut stock market's old mark is normal");
 });
 
 test("only a market that holds a position is named", async () => {
   const p = await agePage(HELD("asx", "asx"), 26, { asx: 425, nasdaq: 935, crypto: 26 }).paint();
-  assert.equal(p.note, "marked ASX 7h ago");
-  assert.equal(p.head, "2 open positions \u00b7 US$ \u00b7 marked 7h ago", "one market has one age, not a spread");
+  assert.equal(p.tip, "prices checked ASX 7h ago");
+  assert.equal(p.head, "Totals in US dollars \u00b7 prices checked 7h ago", "one market has one age, not a spread");
 });
 
 test("a weekend's stock marks are days old and still not amber", async () => {
   const p = await agePage(HELD("asx", "nasdaq", "crypto"), 30, { asx: 3100, nasdaq: 2900, crypto: 30 }).paint();
-  assert.equal(p.note, "marked ASX 2d, NASDAQ 2d, crypto 30m ago");
-  assert.equal(p.amber, false);
+  assert.equal(p.tip, "prices checked ASX 2d, NASDAQ 2d, crypto 30m ago");
+  assert.deepEqual([p.note, p.amber], ["", false]);
 });
 
 test("amber is kept for what has no closing bell: a book, or crypto marks, past two hours", async () => {
   // crypto's own scan stopped while an ASX session keeps rewriting the book
   let p = await agePage(HELD("asx", "crypto"), 5, { asx: 5, crypto: 121 }).paint();
-  assert.equal(p.note, "marked ASX 5m, crypto 2h ago");
+  assert.equal(p.note, "prices checked ASX 5m, crypto 2h ago");
   assert.equal(p.amber, true, "a crypto mark over 2h old went unremarked");
   // the hourly writer stopped: the book has not been rewritten for 3 hours
   p = await agePage(HELD("asx", "nasdaq"), 180, { asx: 425, nasdaq: 935, crypto: 180 }).paint();
@@ -363,25 +375,25 @@ test("amber is kept for what has no closing bell: a book, or crypto marks, past 
 
 test("the book's stamp caps every market: a book that has not refreshed holds no newer mark", async () => {
   const p = await agePage(HELD("asx", "crypto"), 300, { asx: 5, crypto: 4 }).paint();
-  assert.equal(p.note, "marked ASX 5h, crypto 5h ago");
-  assert.ok(p.head.endsWith(" \u00b7 marked 5h ago"), p.head);
+  assert.equal(p.note, "prices checked ASX 5h, crypto 5h ago");
+  assert.ok(p.head.endsWith(" \u00b7 prices checked 5h ago"), p.head);
   assert.equal(p.amber, true);
 });
 
 test("a prices file that has not loaded is named as unknown; with none, the line says it is the BOOK's stamp", async () => {
   const page = agePage(HELD("asx", "nasdaq", "crypto"), 26, { asx: 425, crypto: 26 });
   const p = await page.paint();
-  assert.equal(p.note, "marked ASX 7h, crypto 26m ago (NASDAQ unknown)");
-  assert.ok(p.head.endsWith(" \u00b7 marked 26m to 7h ago (NASDAQ unknown)"), p.head);
+  assert.equal(p.tip, "prices checked ASX 7h, crypto 26m ago (NASDAQ not known)");
+  assert.ok(p.head.endsWith(" \u00b7 prices checked 26m to 7h ago (NASDAQ not known)"), p.head);
   // a later failure keeps the last good file's stamp, which only ages
   delete page.FILES["data/asx_prices.json"];
-  assert.equal((await page.paint()).note, "marked ASX 7h, crypto 26m ago (NASDAQ unknown)");
+  assert.equal((await page.paint()).tip, "prices checked ASX 7h, crypto 26m ago (NASDAQ not known)");
   // a file with no stamp drops the market's: an age nobody published is not one
   page.FILES["data/asx_prices.json"] = { prices: {}, rows: {} };
-  assert.equal((await page.paint()).note, "marked crypto 26m ago (ASX, NASDAQ unknown)");
-  assert.equal((await agePage(HELD("asx", "nasdaq"), 26, {}).paint()).note, "book updated 26m ago");
+  assert.equal((await page.paint()).tip, "prices checked crypto 26m ago (ASX, NASDAQ not known)");
+  assert.equal((await agePage(HELD("asx", "nasdaq"), 26, {}).paint()).tip, "updated 26m ago");
   const none = await agePage(HELD("asx"), null, {}).paint();
-  assert.deepEqual([none.note, none.tip, none.head], ["", "", "1 open position \u00b7 US$"], "no stamp at all: no claim");
+  assert.deepEqual([none.note, none.tip, none.head], ["", "", "Totals in US dollars"], "no stamp at all: no claim");
 });
 
 test("minutes, hours and days switch where they always did, and a clock running ahead reads 0m", () => {
@@ -389,7 +401,7 @@ test("minutes, hours and days switch where they always did, and a clock running 
   const now = Date.parse("2026-12-22T12:50:00Z"), rows = HELD("asx");
   const at = (min) => { J.scanAt.set("asx", now - min * 60000); return J.marksAge(rows, now).text; };
   assert.deepEqual([-5, 0, 59, 60, 89, 90, 2879, 2880].map(at),
-    ["0m", "0m", "59m", "1h", "1h", "2h", "48h", "2d"].map((a) => `marked ASX ${a} ago`));
+    ["0m", "0m", "59m", "1h", "1h", "2h", "48h", "2d"].map((a) => `prices checked ASX ${a} ago`));
 });
 
 test("the loader files the scan on the market's own date, from generated_at read as an instant", async () => {
@@ -431,7 +443,7 @@ test("a prices file that fails to load keeps the last good day and ages, and dro
   FILES["data/asx_prices.json"] = { generated_at: "2026-12-28T15:16:00+11:00", prices: { LFG: 1 }, price_age: { LFG: 4 }, rows: {} };
   await J.loadScanMeta();
   assert.equal(J.staleAge("asx", "LFG"), 0);
-  assert.equal(J.shutScanNote(asxRow), `ASX shut ${J.dueLabel("2026-12-28")} (Boxing Day observed): last session's closes`);
+  assert.equal(J.shutScanNote(asxRow), `ASX shut ${J.fmtDue("2026-12-28")} (Boxing Day observed): prices from the last trading day`);
   // Tuesday: the book has been re-marked by the session's first scan, and the
   // prices file fails once. The note would then sit beside fresh marks.
   for (const how of ["gone", "throw", "badjson"]) {
@@ -464,13 +476,13 @@ test("one market's failed load costs only ITS note, whenever it lands, and keeps
   const both = [{ market: "asx", symbol: "LFG" }, { market: "nasdaq", symbol: "HSTM" }];
   FILES["data/asx_prices.json"] = { generated_at: "2026-12-25T15:16:00+11:00", prices: { LFG: 1, OLD: 1 }, price_age: { LFG: 1, OLD: 3 }, rows: {} };
   FILES["data/nasdaq_prices.json"] = { generated_at: "2026-12-25T16:14:04-05:00", prices: { HSTM: 1, OLDN: 1 }, price_age: { HSTM: 1, OLDN: 3 }, rows: {} };
-  const label = J.dueLabel("2026-12-25");
+  const label = J.fmtDue("2026-12-25");
   await J.loadScanMeta();
-  assert.equal(J.shutScanNote(both), `ASX + NASDAQ shut ${label} (Christmas Day): last session's closes`);
+  assert.equal(J.shutScanNote(both), `ASX + NASDAQ shut ${label} (Christmas Day): prices from the last trading day`);
   for (const [mkt, other] of [["nasdaq", "ASX"], ["asx", "NASDAQ"]]) for (const h of ["refused", "throw"]) {
     failing = mkt; how = h;
     await J.loadScanMeta();
-    assert.equal(J.shutScanNote(both), `${other} shut ${label} (Christmas Day): last session's closes`, `${mkt} ${h}: only the failed market's note goes`);
+    assert.equal(J.shutScanNote(both), `${other} shut ${label} (Christmas Day): prices from the last trading day`, `${mkt} ${h}: only the failed market's note goes`);
     assert.deepEqual(Array.from(J.scanMiss).sort(), ["crypto", mkt].sort(), `${mkt} ${h}`);
     const old = mkt === "asx" ? "OLD" : "OLDN", fresh = mkt === "asx" ? "LFG" : "HSTM";
     assert.equal(J.scanAge.get(`${mkt}:${old}`), 3, `${mkt} ${h}: the failed market's ages are kept`);
@@ -478,12 +490,12 @@ test("one market's failed load costs only ITS note, whenever it lands, and keeps
     assert.equal(J.staleAge(mkt, fresh), 0, `${mkt} ${h}: the last session's close is still waived`);
     failing = null;
     await J.loadScanMeta();
-    assert.equal(J.shutScanNote(both), `ASX + NASDAQ shut ${label} (Christmas Day): last session's closes`, `${mkt} ${h}: back after a good load`);
+    assert.equal(J.shutScanNote(both), `ASX + NASDAQ shut ${label} (Christmas Day): prices from the last trading day`, `${mkt} ${h}: back after a good load`);
   }
 });
 
 // ── whose reading a row wears (22 Dec 2026) ─────────────────────────────────
-// Peet (PPC, ASX) wore "chart short", the reading of Pilgrim's Pride (PPC,
+// Peet (PPC, ASX) wore "chart short" ("chart turned down" today), the reading of Pilgrim's Pride (PPC,
 // NASDAQ): the lookup was filled by ticker alone, first market in, and never
 // written again, so a page left open also kept a flip that had flipped back.
 // The real loader feeds the real tag and the real grade fallback here.
@@ -506,7 +518,7 @@ function readingPage(rowsBy) {
   return { J, file, down, wears };
 }
 const SHORT = { grade: "B+", dir: "SHORT" }, LONG = { grade: "A", dir: "LONG" };
-const FLIPPED = "\u26a0 chart short";
+const FLIPPED = "\u26a0 chart turned down";
 
 test("a ticker two markets share wears its OWN market's reading, and none when that scan does not list it", async () => {
   const p = readingPage({ asx: { NHF: LONG }, nasdaq: { PPC: SHORT }, crypto: {} });
@@ -568,7 +580,7 @@ test("a closure's day label is the same day west of UTC", () => {
     process.env.TZ = "America/Los_Angeles";
     if (new Date(Date.parse("2026-12-25T00:00:00Z")).getTimezoneOffset() === 0) return;   // no zone switch on this platform
     const J = journalPage({});                          // a fresh realm: its formatters are built in this zone
-    assert.ok(/\bFri\b/.test(J.dueLabel("2026-12-25")) && /\b25\b/.test(J.dueLabel("2026-12-25")), J.dueLabel("2026-12-25"));
+    assert.equal(J.fmtDue("2026-12-25"), "Fri 25 Dec");
   } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
 });
 

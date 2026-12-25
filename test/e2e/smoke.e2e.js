@@ -551,6 +551,95 @@ const check = (ok, label) => {
       await pg.context().close();
     }
 
+    // ── 9. THE JOURNAL IN PLAIN WORDS (owner, 2026-12-25: "What is Hc4 ...
+    //    easier for a random to look at and comprehend") ─────────────────────
+    // The page as it is READ: no filing code anywhere on it, whichever set of
+    // rules is picked and with every fold open; five plain columns and no R in the
+    // results until the switch in a list's heading is pressed, and the press kept.
+    for (const [w, h] of [[390, 844], [1280, 900]]) {
+      const pg = await newPage({ width: w, height: h });
+      await pg.goto(`${BASE}/journal.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg.waitForFunction(() => /\$/.test((document.getElementById("jr-pnl-acct") || {}).textContent || ""),
+        null, { timeout: 15000 }).catch(() => {});
+      const read = () => pg.evaluate(() => document.querySelector("main").innerText);
+      const codes = (text, re) => [...new Set(text.match(re) || [])].join(" ");
+      const ANY = /\b(?:hc\d-\d|w3-\d|PR-\d+)\b/g;
+      const first = await read();
+      check(/pretend money/.test(first) && /whole account/i.test(first), `journal ${w}px: says the money is pretend, and how the whole account stands`);
+      check(!codes(first, ANY), `journal ${w}px: no filing code on screen (${codes(first, ANY) || "none"})`);
+      const picks = await pg.evaluate(() => [...document.querySelectorAll("[data-cyc]")].map((b) => b.dataset.cyc));
+      const seen = [];
+      for (const c of picks) {
+        await pg.evaluate((v) => document.querySelector(`[data-cyc="${v}"]`).click(), c);
+        seen.push(codes(await read(), ANY));
+        const lit = await pg.evaluate(() => [...document.querySelectorAll("#bot-sets tr.is-on")].map((r) => r.dataset.set).join());
+        check(lit === (c === "all" ? "" : c), `journal ${w}px: the table lights the rules that were picked (${c})`);
+      }
+      check(picks.length > 1 && seen.every((s) => !s), `journal ${w}px: ... nor with any of the ${picks.length} picks (${seen.filter(Boolean).join(" ") || "none"})`);
+      const unfold = () => pg.evaluate(() => document.querySelectorAll("main details").forEach((d) => { d.open = true; }));
+      const over = () => pg.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+      await unfold();
+      const all = await read();
+      check(!codes(all, ANY), `journal ${w}px: every fold open, still no filing code (${codes(all, ANY) || "none"})`);
+      check(!(await over()), `journal ${w}px: no sideways scroll with every fold open`);
+      // the plain lists, then the full ones, then a new visit on this device
+      await pg.evaluate(() => document.querySelector('[data-cyc="all"]').click());
+      const lists = () => pg.evaluate(() => ["#bot-open", "#bot-closed"].map((s) => document.querySelectorAll(s + " thead th").length).join("+") + " " +
+        [...document.querySelectorAll("[data-detail]")].map((b) => b.textContent).join("+"));
+      const inR = () => pg.evaluate(() => ["#bot-stats", "#bot-rec", "#bot-sets", "#bot-open", "#bot-closed", "#stalled-strip summary"].filter((s) =>
+        /\d(?:\.\d+)?R\b/.test((document.querySelector(s) || {}).innerText || "")).join(" "));
+      check((await lists()) === "5+5 Show stop, target, days left+Show R, grade, times", `journal ${w}px: both lists open on five plain columns (${await lists()})`);
+      check(!(await inR()), `journal ${w}px: ... and nothing in the lists or the results is in R (${await inR() || "none"})`);
+      const at = () => pg.evaluate(() => Math.round(document.querySelector("#bot-closed-n ~ [data-detail]").getBoundingClientRect().top));
+      await pg.evaluate(() => document.querySelector("#bot-closed-n ~ [data-detail]").scrollIntoView({ block: "center" }));
+      const was = await at();
+      await pg.evaluate(() => document.querySelector("#bot-closed-n ~ [data-detail]").click());
+      check((await lists()) === "11+7 Show less+Show less", `journal ${w}px: one press adds the rest to both (${await lists()})`);
+      check((await inR()).includes("#bot-stats") && (await inR()).includes("#bot-sets"), `journal ${w}px: ... and puts the results in R (${await inR()})`);
+      check(Math.abs((await at()) - was) <= 2, `journal ${w}px: the button pressed stays where it was (${was} -> ${await at()})`);
+      check(!codes(await read(), ANY) && !(await over()), `journal ${w}px: ... with no filing code and no sideways scroll`);
+      await pg.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg.waitForFunction(() => document.querySelectorAll("#bot-open thead th").length > 0, null, { timeout: 15000 }).catch(() => {});
+      check((await lists()) === "11+7 Show less+Show less", `journal ${w}px: ... and the next visit opens on it (${await lists()})`);
+      // "Show all" shows them all, a chart and back finds them so, and folding
+      // the open list does not throw the reader down the page
+      await pg.evaluate(() => { document.querySelector("[data-detail]").click(); document.querySelector('[data-cyc="all"]').click(); });
+      const onShow = () => pg.evaluate(() => ["#bot-open", "#bot-closed"].map((s) => { const all = [...document.querySelectorAll(s + " tbody tr")];
+        return `${all.filter((r) => r.getBoundingClientRect().height > 0).length}/${all.length}`; }).join(" "));
+      const [no, nc] = await pg.evaluate(() => ["#bot-open", "#bot-closed"].map((s) => document.querySelectorAll(s + " tbody tr").length));
+      check((await onShow()) === `${Math.min(10, no)}/${no} ${Math.min(10, nc)}/${nc}` && no > 10, `journal ${w}px: ten rows of each list on show (${await onShow()})`);
+      await pg.evaluate(() => document.querySelectorAll("[data-more]").forEach((b) => b.click()));
+      check((await onShow()) === `${no}/${no} ${nc}/${nc}`, `journal ${w}px: "Show all" shows them all (${await onShow()})`);
+      await Promise.all([pg.waitForNavigation({ timeout: 15000 }), pg.evaluate(() => document.querySelectorAll("#bot-open tbody tr")[11].querySelector(".jr-symlink").click())]);
+      await pg.goBack({ waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg.waitForFunction(() => document.querySelectorAll("#bot-open tbody tr").length > 0, null, { timeout: 15000 }).catch(() => {});
+      check((await onShow()) === `${no}/${no} ${nc}/${nc}`, `journal ${w}px: ... and a chart and back keeps both lists open (${await onShow()})`);
+      const foldAt = () => pg.evaluate(() => Math.round(document.querySelector("#bot-open [data-more]").getBoundingClientRect().top));
+      await pg.evaluate(() => document.querySelector("#bot-open [data-more]").scrollIntoView({ block: "center" }));
+      const before = await foldAt();
+      await pg.evaluate(() => document.querySelector("#bot-open [data-more]").click());
+      check(Math.abs((await foldAt()) - before) <= 2, `journal ${w}px: "Show fewer" stays under the finger (${before} -> ${await foldAt()})`);
+      // the keyboard keeps its place on a sort, which redraws its own buttons
+      await pg.focus('button[data-osort="usd"]'); await pg.keyboard.press("Enter");
+      check(await pg.evaluate(() => document.activeElement.dataset.osort === "usd"), `journal ${w}px: a sort by keyboard keeps the keyboard's place`);
+      // a book that does not load says so, before and after the switch is pressed
+      await pg.route("**/data/vivek_bot_book.json*", (r) => r.fulfill({ status: 500, body: "no" }));
+      await pg.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg.waitForFunction(() => /could not be loaded/.test(document.querySelector("#bot-open").innerText), null, { timeout: 15000 }).catch(() => {});
+      await pg.evaluate(() => document.querySelector("#sec-open [data-detail]").click());
+      const said = await pg.evaluate(() => ({ list: document.querySelector("#bot-open").innerText, rest: document.querySelector("#sec-bot").innerText.replace(/\s+/g, " ").trim(),
+        btn: [...document.querySelectorAll("[data-detail]")].filter((b) => b.getBoundingClientRect().height).length }));
+      check(/could not be loaded/.test(said.list) && !/No open trades/.test(said.list) && !said.btn && !/\$|\d%/.test(said.rest),
+        `journal ${w}px: a book that did not load says so and prints no zero (${said.list.slice(0, 40)} | ${said.rest.slice(0, 60)} | ${said.btn} switches)`);
+      await pg.unroute("**/data/vivek_bot_book.json*");
+      // the deck's own words and tooltips
+      await pg.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg.waitForFunction(() => document.querySelectorAll("#rows .row, .row[data-sym]").length > 0, null, { timeout: 15000 }).catch(() => {});
+      const deck = await pg.evaluate(() => document.body.innerText + " " + [...document.querySelectorAll("[title]")].map((el) => el.title).join(" "));
+      check(deck.length > 2000 && !codes(deck, ANY), `deck ${w}px: no filing code on screen or in a tooltip (${codes(deck, ANY) || "none"})`);
+      await pg.context().close();
+    }
+
     await browser.close();
 
     // ── Page errors gate ─────────────────────────────────────────────────

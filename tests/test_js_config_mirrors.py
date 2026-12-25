@@ -93,6 +93,42 @@ def test_journal_market_calendars_match_config():
     assert js == py, f"journal.js MARKET_TZ {js} but config.MARKETS timezones are {py}"
 
 
+# -- the names a reader sees instead of the cycle codes (2026-12-25) --------------
+
+def _rule_sets():
+    found = re.findall(r"const RULE_SETS = (\[\n.*?\n  \]);", _src("util.js"), re.S)
+    assert len(found) == 1, f"util.js: expected one RULE_SETS table, got {found}"
+    return json.loads(found[0])
+
+
+def test_every_cycle_tag_has_its_plain_name():
+    """The pages print "the 24 Dec rules", never "hc4-4": util.js RULE_SETS is
+    the one browser copy of config.VIVEK_BOT_CYCLES, in order, with the start
+    days, and a sentence of its own on what changed."""
+    js = _rule_sets()
+    assert [row[:2] for row in js] == [list(row) for row in config.VIVEK_BOT_CYCLES], (
+        f"util.js names the rules from {js}; config.VIVEK_BOT_CYCLES is {config.VIVEK_BOT_CYCLES}")
+    for tag, _, what in js:
+        assert re.fullmatch(r"[A-Z].{20,130}\.", what), f"{tag}: say what changed, in a sentence: {what!r}"
+        assert not re.search(r"hc\d|w3-|PR-\d|\bR:R\b|cycle|cell|gate", what, re.I), f"{tag}: the engine's words: {what!r}"
+
+
+def test_the_live_cycle_is_the_last_row_and_no_two_read_the_same():
+    """A new VIVEK_BOT_CYCLE_TAG without its row here would reach the journal
+    as a bare code, which is the thing the owner could not read."""
+    tags = [t for t, _ in config.VIVEK_BOT_CYCLES]
+    assert tags[-1] == config.VIVEK_BOT_CYCLE_TAG, (
+        f"config trades cycle {config.VIVEK_BOT_CYCLE_TAG!r} but VIVEK_BOT_CYCLES ends at {tags[-1]!r}: "
+        "add the new cycle to the END of that table and of util.js RULE_SETS")
+    days = [d for _, d in config.VIVEK_BOT_CYCLES]
+    assert len(set(tags)) == len(tags) and days == sorted(days), "the table is not in order, or names a cycle twice"
+    # printed as "24 Dec": two sets on one day of the year would share a name
+    assert len({d[5:] for d in days}) == len(days), f"two sets of rules would read the same: {days}"
+    # the names already printed must go on meaning the same rules
+    assert config.VIVEK_BOT_CYCLES[:5] == (("w3-1", "2026-08-02"), ("hc4-1", "2026-09-21"), ("hc4-2", "2026-11-02"),
+                                           ("hc4-3", "2026-12-22"), ("hc4-4", "2026-12-24")), "rules that were already shown changed their day"
+
+
 # -- the rules-exit list (NEXT100 #9) --------------------------------------------
 
 _EXITS_DECL = re.compile(r"const\s+MECHANICAL_EXITS\s*=\s*(\[[^\]]*\])\s*;")
@@ -253,3 +289,23 @@ def test_system_page_fx_prose_is_config():
     assert int(m.group(1)) == config.FX_AUDUSD_STALE_DAYS, (
         f"system.html says stale after {m.group(1)} days but config says "
         f"{config.FX_AUDUSD_STALE_DAYS}")
+
+
+def test_the_word_list_sells_what_the_engine_sells_at_each_target():
+    """The journal's word list explains the exit ladder in a sentence, for a
+    reader who will not see the config (25 Dec 2026)."""
+    first, second, third = (round(100 * x) for x in config.VIVEK_TP_SCALE_LONG)
+    words = " ".join((ROOT / "public" / "journal.html").read_text(encoding="utf-8").split())
+    assert (f"It sells {first}% of the trade at the first target, {second}% at the second and {third}% at the third, "
+            f"and lets the last {100 - first - second - third}% run.") in words, (
+        f"journal.html's word list gives another ladder than config's {config.VIVEK_TP_SCALE_LONG}")
+
+
+@pytest.mark.parametrize("name", ["stalled.js", "app.js"])
+def test_quiet_means_what_the_stale_probe_flags(name):
+    """"Two weeks or more" and "less than half an R" are the probe's own two
+    settings, typed as words."""
+    assert (config.VIVEK_BOT_STALE_PROBE_DAYS, config.VIVEK_BOT_STALE_PROBE_MAX_ABS_R) == (14, 0.5), (
+        "the probe's settings moved: reword what a quiet trade is in stalled.js and in the deck's book line (app.js)")
+    src = _src(name).lower()
+    assert "open for two weeks or more" in src and "less than half an r on what is still held" in src

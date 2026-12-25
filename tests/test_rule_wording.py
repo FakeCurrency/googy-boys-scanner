@@ -23,6 +23,7 @@ names in the same change. What the pages do with a live bot_rules.json is run
 in test/rule_wording.test.js.
 """
 import ast
+import datetime as dt
 import pathlib
 import re
 
@@ -234,6 +235,15 @@ def test_system_page_static_cycle_tag_is_the_config_tag():
         f"system.html falls back to cycle {tags}; config trades {config.VIVEK_BOT_CYCLE_TAG!r}")
 
 
+def test_system_page_names_the_rules_by_the_day_config_says_they_began():
+    """The page names a set of rules by its first day. The typed one is what it
+    shows when bot_rules.json cannot be read, and nothing else moves it."""
+    began = dt.date.fromisoformat(dict(config.VIVEK_BOT_CYCLES)[config.VIVEK_BOT_CYCLE_TAG])
+    days = _static("rules_day")
+    assert len(days) >= 2 and set(days) == {f"{began.day} {began:%b}"}, (
+        f"system.html calls them the {days} rules; config says they began on {began}")
+
+
 def test_system_page_has_a_product_row_under_the_fund_row():
     word = lambda on: "excluded" if on else "allowed"  # noqa: E731
     assert _static("exclude_funds") == [word(config.VIVEK_BOT_EXCLUDE_FUNDS)]
@@ -332,7 +342,7 @@ def test_system_page_hydrates_every_cell_span_from_bot_rules():
     """The static words are only the fallback: the page's own script must fill
     each of these keys from bot_rules.json (run for real in the JS suite)."""
     html = _read(SYSTEM_HTML)
-    for key in ("entry_cells", "entry_cells_list", "entry_cells_walk", "cycle_tag", "exclude_products"):
+    for key in ("entry_cells", "entry_cells_list", "entry_cells_walk", "cycle_tag", "rules_day", "exclude_products"):
         assert f'set("{key}"' in html, f"system.html no longer fills data-r={key!r} from bot_rules.json"
     assert "j.exclude_products" in html and "j.cycle_tag" in html and "j.entry_cells" in html
 
