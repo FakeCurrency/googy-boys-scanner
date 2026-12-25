@@ -3336,4 +3336,25 @@ later year has been opened):
     open results, 51 months: luck earns the full rainbow 1 time in 1,000 and a mark on trial 22
     times in 1,000. A true gap of 0.05R earns the full rainbow 40 times in 100 and a mark on trial
     another 27; one of 0.10R earns one or the other 96 times in 100.
+12. **After an audit of the table (25 Dec, 01:30 UTC; an agent rebuilt all 131,146 lines from the
+    prices with its own code: 99.7% agree, and every difference has a name).** Still nothing later
+    than July 2022 has been opened.
+    - *The error was 10% to 20% too small.* A trade runs 29 days, so a month and the next share
+      market days. Twice the sum of each month's part times the next month's is now added to the
+      squared error, which never falls below the plain sum.
+    - *A crash while held counts.* A share is left out for a move past four times in the 250
+      sessions BEFORE the signal, not while held: that is known only afterwards, and the three
+      cases in the open years were real company news.
+    - The share must have traded on the day of the buy as well as on the day of the signal.
+    - *Every line of the table above must hold,* the broker minimum and the marks included. (Copy A
+      printed those two and did not apply them; copy B caught it.)
+13. **The chance: one formula, three numbers, nothing fitted.** It takes the plan's two distances
+    and the share's usual day and works out how often a price with no skill in it makes money,
+    reaches target 1 before the stop, or is stopped first, inside 28 days. It is therefore its own
+    "plain distance chance". Each of the three is printed only if it passes: said and was within 6 in
+    100 together, within 8 in each market and within 10 in each half; within 7 in each band once the
+    overall miss is taken off; the top fifth ahead of the bottom one by at least 15 in 100 (target 1,
+    stopped) or 10 (makes money). The first limits (4, 6 and 6) would have failed a right forecast
+    about one time in three: in the open years the whole list did up to 12 in 100 better or worse
+    than said in single half-years, because the market rose or fell, and no forecast can know that.
 
