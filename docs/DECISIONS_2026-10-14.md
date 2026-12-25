@@ -3451,7 +3451,7 @@ days (errors 0.2 and 0.5).
 | Average a trade after fees | +0.1% | 0.0% | +0.4% | +0.2% | +0.2% | +0.1% | -0.5% |
 
 - *Makes money:* said 52.5, was 52.4. ASX 52.3 and 51.4, NASDAQ 52.6 and 52.8. The worst half-year was
-  3 apart (up to 12 in the open years, when the market fell or ran).
+  3 apart (up to 13 in the open years, when the market fell or ran).
 - *Reaches target 1:* said 33.8, was 33.5; by fifth 9, 21, 32, 45, 63 and 8, 21, 30, 45, 64.
 - *Stopped first:* said 24.0, was 23.8; by fifth 6, 15, 23, 31, 45 and 7, 15, 23, 31, 43.
 
@@ -3459,12 +3459,18 @@ days (errors 0.2 and 0.5).
 wins were small: +3.6% against losses of 5.8%, +0.1% a trade. The rest won 50 in 100, +8.6% against
 8.2%, +0.3% a trade. The two are level inside their errors. A high chance means a near target.
 
+**And a broker's minimum eats a small win.** "Made money" is after the replay's fees, about 0.1% there and
+back. At the assumed minimum of A$6 a deal on A$2,500, the ASX setups it put at 60 or more made money 45
+times in 100, not 65, and the rest 47. On NASDAQ, at US$1 a deal, 62 becomes 60. The chance is also for a
+buy at the last close: on the lists of 22 December all 22 rows at 60 or more would have read under 60
+from their plan's own IN price, because the price had already run towards target 1.
+
 **So the deck prints the chance and colours nothing.** Every armed A+ or A long on the ASX and NASDAQ
-that the test would have judged carries "55% win" under its price, to the nearest 5; 60 and over stands
-out in plain bright text; the sort button has ODDS after SCORE; the opened row says all three chances
-and what a high one means. Section 8 of the system page carries the table above and says that no kind
-of setup earned a colour. The old green, amber and red dots are gone. Not built, because nothing earned
-it: the rainbow edge and the ledger that was to follow it.
+that the test would have judged carries "55% win" under its price, to the nearest 5, in one plain style
+whatever the number; the sort button has ODDS after SCORE; the opened row says all three chances and
+what a high one means. Section 8 of the system page carries the table above, the broker's minimum and
+that no kind of setup earned a colour. The old green, amber and red dots are gone. Not built, because
+nothing earned it: the rainbow edge and the ledger that was to follow it.
 
 One guard was added after the exam, for the reason in point 14: a share whose usual daily range is under
 1% of its price gets no chance either. That is a price held at a bid: the formula put one at 65 in 100

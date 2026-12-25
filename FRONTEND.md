@@ -77,8 +77,8 @@ Top to bottom:
   direction arrow, sparkline, price, R:R, confluence chips, the SMA-proxy chip
   and the market cap (with its date when over 30 days old). Under the price an A+
   or A long the scan could judge carries its chance of making money, "55% win"
-  (`.rodds`: to the nearest 5, 60 and over in bright text, never a colour); the
-  opened row says all three chances (`.vk-odds`) and ODDS sorts by it. Rows are keyboard-operable
+  (`.rodds`: to the nearest 5, one plain style, never a colour); the opened row
+  says all three chances (`.vk-odds`) and ODDS sorts by it. Rows are keyboard-operable
   (`role=button`, `tabindex=0`, `aria-expanded`, Enter/Space to expand). Grade
   is always the letter and direction always an arrow shape (▲/▼) — never colour
   alone (backlog #95). Large lists window at 300 rows (`state._showAll`).

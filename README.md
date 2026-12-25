@@ -145,9 +145,10 @@ jobs that call two endpoints:
 - **Every backtest here is survivor-biased** — the universe is *today's* listed
   names. Use the numbers to compare cohorts, never as a return forecast.
 - **"55% win" on the deck is how often a plan of that shape makes money**, from
-  how far its stop and target 1 are. It was right on 18,812 setups it had never
-  seen, and a high one did not pay more. No kind of setup showed that it pays
-  best, so nothing on the deck is coloured for it.
+  how far its stop and target 1 are. On 18,812 setups it had never seen it said
+  52.5 in 100 and 52.4 made money. A high one did not pay more, and a broker's
+  minimum fee eats small wins. No kind of setup showed that it pays best, so
+  nothing on the deck is coloured for it.
 - **The site is public.** The manual scan and close endpoints accept same-origin
   JSON only and are rate-limited, but are not authenticated; Cloudflare Access is
   the real fix and is pending owner action.

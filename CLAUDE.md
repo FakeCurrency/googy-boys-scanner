@@ -873,13 +873,15 @@ controls or calls-to-action).
   beside the rows (`vk["plan_odds"]`, in its own try) and `scan.published()` stamps `odds`
   {w, t, s} on the published copy only: the bot never sees it (`tests/test_plan_odds.py`).
   Only on rows like the ones tested (`config.ODDS_*`: an armed A+/A long, ASX or NASDAQ, no
-  fund, stop 1% to 25%, the bot's floors AS THEY STOOD then, never its live ones); any other
-  row shows nothing. **A high chance is a near target, not a better trade:** 60 and over won
-  63 in 100 and made no more money, so never colour it, or word it as if it paid more. On the
-  deck "55% win" under the price (nearest 5; 60 and over in bright text), ODDS after SCORE in
-  the sort, all three in the opened row (`test/plan_odds.test.js`). Formula and floors are
-  frozen: a change is a new test. The test's table, `public/data/plan_odds_test.json`, was
-  written once, nothing writes it, and it is held to the decision doc.
+  fund, stop 1% to 25%, a daily range of 1% or more, the bot's floors AS THEY STOOD then,
+  never its live ones); any other row shows nothing. **A high chance is a near target, not a
+  better trade:** 60 and over won 63 in 100 and made no more money, and on the ASX a broker's
+  A$6 minimum on A$2,500 takes 65 down to 45. So never colour it, make a high one stand out,
+  or word it as if it paid more. On the deck "55% win" under the price (nearest 5), ODDS after
+  SCORE in the sort, all three in the opened row (`test/plan_odds.test.js`). Formula and floors
+  are frozen: a change is a new test. The test's table, `public/data/plan_odds_test.json`
+  (copied into the e2e fixtures), was written once, nothing writes it, and its figures are held
+  to the decision doc.
 - **The published payload** is `scan.published()`: a COPY with caps/sectors on
   rows — never the rows the bot reads. Caps > 30 days old show their date.
 

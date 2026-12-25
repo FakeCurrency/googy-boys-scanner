@@ -1,8 +1,8 @@
 /* How often a plan like this wins (owner, 2026-12-25: "really highlight statistically
  * which trades pay best or have the best probability"). The scan puts three chances on the
  * published row (scanner/plan_odds.py, tests/test_plan_odds.py). Held here:
- *   - the deck prints them as plain numbers to the nearest 5, never as a colour: a high
- *     chance is a near target, and in the test it made no more money;
+ *   - the deck prints them as plain numbers to the nearest 5, all in one muted style: a
+ *     high chance is a near target, and in the test it made no more money;
  *   - ODDS sorts by the number on the row, equal ones in the SCORE order, none last;
  *   - the opened row says all three and what a high one means;
  *   - a row, a market or an older file without them looks as it always did;
@@ -38,6 +38,7 @@ function run(name, env) {
 }
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const near5 = run("near5", {});
+const page = (f) => fs.readFileSync(path.join(ROOT, "public", f), "utf8");
 const row = (o) => ({ symbol: "AAA", name: "Alpha", grade: "A+", grade_raw: "A+", dir: "LONG", score: 9, score_max: 10, rr: 2, price: 10,
   entry: 10, stop: 9, risk: 1, tp1: 11, tp2: 12, tp3: 13, plans: {}, chips: [], ...o });
 function rowHtml(r) {
@@ -45,19 +46,26 @@ function rowHtml(r) {
   return run("rowHtml", { state, esc, near5, _rowsPainted: true, VivekUtil: { heldRow: () => null }, alertSyms: new Set(), GRADE_VAR: {}, COLOR: {},
     mcapOf: () => 0, HOTCAP: 1, SMALLCAP: 2, dayPct: () => null, isFundReit: () => false, sectorCapped: () => false, fmtPrice: String, encodeURIComponent })(r, 0);
 }
-function opened(r) {
-  const state = { data: { generated_at: "2026-12-24T06:20:00Z" }, market: "asx", cur: "A$" };
+function opened(r, market = "asx") {
+  const state = { data: { generated_at: "2026-12-24T06:20:00Z" }, market, cur: "A$" };
   const html = run("detailHtmlVivek", { state, esc, near5, convictionCells: () => [], localStorage: { getItem: () => null }, num: String, numAttr: String })(r);
   return (html.match(/<p class="vk-odds">[\s\S]*?<\/p>/) || [""])[0].replace(/<[^>]+>/g, "").trim();
 }
 
-test("the chance is a plain number to the nearest 5, said in words to a screen reader, never coloured", () => {
+test("the chance is a plain number to the nearest 5, and says what it is for", () => {
   const html = rowHtml(row({ odds: { w: 57, t: 36, s: 22 } }));
-  assert.ok(html.includes(">55% win</span>") && html.includes("about 55 in 100 make money"));
+  const m = html.match(/<span class="([^"]*)" title="([^"]*)">([^<]*win)<\/span>/);
+  assert.deepEqual(m.slice(1), ["rodds", "Bought at the last close, about 55 in 100 plans shaped like this one make money inside 28 days, after about 0.1% in fees. " +
+    "A broker's minimum fee lowers it. A high chance is not a better trade: open the row.", "55% win"]);
+  assert.ok(html.includes("long, about 55 in 100 make money — Enter for details"), "the row's own label says it to a screen reader");
   assert.deepEqual([57, 58, 2, 0, null, undefined, "x"].map(near5), [55, 60, 0, 0, null, null, null]);
-  const cls = (w) => rowHtml(row({ odds: { w, t: 1, s: 1 } })).match(/class="(rodds[^"]*)"/)[1];
-  assert.deepEqual([41, 57, 58, 70].map(cls), ["rodds", "rodds", "rodds hi", "rodds hi"], "60 and over stands out");
-  for (const rule of CSS.match(/^\.rodds[^{]*\{[^}]*\}/gm)) assert.ok(/color: var\(--(muted|text)\)/.test(rule), rule);
+});
+
+test("every chance looks the same: no colour, and a high one does not stand out", () => {
+  const span = (w) => rowHtml(row({ odds: { w, t: 1, s: 1 } })).match(/<span class="rodds[\s\S]*?>/)[0].replace(/\d+ in 100/, "n in 100");
+  assert.equal(new Set([41, 57, 58, 70].map(span)).size, 1);
+  const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, "").match(/[^{}]*\brodds\b[^{}]*\{[^}]*\}/g).filter((r) => !/font-variant-numeric/.test(r));
+  assert.deepEqual(rules.map((r) => r.trim()), [".rodds { font: 600 11px/1 var(--mono); color: var(--muted); white-space: nowrap; }"]);
 });
 
 test("a row without a chance looks as it always did", () => {
@@ -67,8 +75,11 @@ test("a row without a chance looks as it always did", () => {
 });
 
 test("the opened row says all three, and what a high one means", () => {
-  assert.equal(opened(row({ odds: { w: 57, t: 36, s: 1 } })), "Of 100 plans shaped like this one, about 55 make money, about 35 reach TP1, " +
-    "under 3 hit the stop first. A high number means a near target: more wins, but smaller ones, and no more money in the test. How it was tested");
+  const said = "Of 100 plans like this, bought at the last close, about 55 make money, 35 reach TP1 and under 3 hit the stop first inside 28 days. " +
+    "A high win chance means TP1 is already close: more wins, but smaller ones, and no more money in the test. ";
+  const r = row({ odds: { w: 57, t: 36, s: 1 } });
+  assert.equal(opened(r, "asx"), said + "A broker's minimum fee can eat them. How it was tested");
+  assert.equal(opened(r, "nasdaq"), said + "How it was tested");
 });
 
 const rows = [["C", { w: 41 }, 10], ["A", { w: 65 }, 7], ["N", null, 10], ["B", { w: 63 }, 9], ["M", { w: 52 }, 6]]
@@ -82,39 +93,59 @@ const sortRows = run("sortRows", { cmpNullLast, numKey, near5, deckOrder, GRADE_
 test("the ODDS sort: the chance as printed, then the score; a row with none last both ways", () => {
   assert.equal(sortRows(rows.slice(), "odds", "desc").map((r) => r.symbol).join(""), "BAMCN", "65 and 63 both print 65%: the better score goes first");
   assert.equal(sortRows(rows.slice(), "odds", "asc").map((r) => r.symbol).join(""), "CMBAN");
-  assert.ok(/const SORT_CYCLE = \["score", "odds"/.test(APP) && /odds: "ODDS"/.test(APP));
+  assert.ok(/const SORT_CYCLE = \["score", "odds"/.test(APP) && /odds: "ODDS"/.test(APP) && /SORT_DEFAULT_DIR = \{ score: "desc", odds: "desc"/.test(APP));
+  assert.ok(page("index.html").includes("SCORE → ODDS → PRICE") && page("index.html").includes("(odds = most likely to win first, not best paid)"));
 });
 
 /* The system page's card, from the page's own script with another test's figures in the file. */
 const SYS = fs.readFileSync(path.join(ROOT, "public", "js", "system-backtest.js"), "utf8");
-async function card(file) {
-  const el = { innerHTML: "" }, main = { innerHTML: "" };
-  const doc = { querySelector: (s) => ({ "#sys-odds": el, "#sys-backtest": main })[s] || null };
-  const fetchStub = (f) => Promise.resolve(f.includes("plan_odds_test") ? file : { ok: false, status: 404 });
+async function card(file, { retry } = {}) {
+  const el = { innerHTML: "" }, main = { innerHTML: "" }, button = { addEventListener: (_, f) => { button.tap = f; } };
+  const doc = { querySelector: (s) => ({ "#sys-odds": el, "#sys-backtest": main })[s] || null, getElementById: () => button };
+  let answer = file;
+  const fetchStub = (f) => Promise.resolve(f.includes("plan_odds_test") ? answer : { ok: false, status: retry ? 503 : 404 });
   new Function("document", "fetch", "window", "VivekUtil", SYS)(doc, fetchStub, {}, { timedInit: (o) => o });
   await new Promise((r) => setTimeout(r, 5));
+  if (retry) { answer = retry; button.tap(); await new Promise((r) => setTimeout(r, 5)); }
   return el.innerHTML;
 }
-const TEST = { v: 1, run: "2031-02-03", from: "2028-01", to: "2030-12", setups: 7777, said: 48.8, made: 49.9, worst_half_year: 6, worst_before: 17,
-  chance: [{ said: 45, made: 44, setups: 5000, pct: -0.3 }, { said: 60, made: 62, setups: 2777, pct: 0.0 }], high_from: 60,
-  high: { made: 62, wins: 2.2, losses: -4.4 }, rest: { made: 44, wins: 7.1, losses: -6.9 },
+const json = (x) => ({ ok: true, json: () => Promise.resolve(x) });
+const TEST = { v: 1, run: "2031-02-03", from: "2028-01", to: "2030-12", setups: 7777, said: 48.8, made: 49.9, t1: { said: 30.1, was: 29.2 }, stop: { said: 21, was: 22.6 },
+  worst_half_year: 6, worst_before: 17, least_setups: 150, chance: [{ said: 45, made: 44, setups: 5000, pct: -0.3 }, { said: 60, made: 62, setups: 2777, pct: 0.0 }], high_from: 60,
+  high: { made: 62, wins: 2.2, losses: -4.4 }, rest: { made: 44, wins: 7.1, losses: -6.9 }, broker_minimum: { asx: 9, on: 3000, asx_high_before: 66, asx_high_made: 41 },
   pay: { tried: 1234, needed: 2.5, asx: { rule: "calm", r: 0.11, errors: 1.4 }, nasdaq: { rule: "crowd", r: -0.03, errors: 0.7 } } };
 const words = (html) => html.replace(/<\/(p|h3|tr)>/g, " | ").replace(/<\/t[dh]>/g, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
-test("the system page shows the test: every figure is the file's, and no kind of setup is sold", async () => {
-  const said = words(await card({ ok: true, json: () => Promise.resolve(TEST) }));
-  for (const bit of ["tested once, 2031-02-03", "On 7,777 ASX and NASDAQ setups it had never seen, Jan 2028 to Dec 2030, it said 48.8 in 100 and 49.9 made money.",
-    "45 in 100 44 5,000 −0.3%", "60 in 100 62 2,777 0.0%", "The setups it put at 60 or more won 62 in 100, but the wins averaged +2.2% and the losses −4.4%. The rest won 44 in 100, +7.1% against −6.9%.",
-    "up to 6 in 100 out here, and up to 17 in the years before", "Which kind of setup pays best? None showed it. About 1,234 ideas were tried",
-    "on the ASX, the calmest shares, against the wildest (+0.11R, 1.4 times its own error); on NASDAQ, shares above the price of their year's busiest days, against those below it (-0.03R, 0.7 times its own error)",
-    "It takes 2.5 times to rule out luck, so no row on the deck is coloured for it."]) assert.ok(said.includes(bit), `${bit}\n--- in ---\n${said}`);
-  assert.ok(!/undefined|NaN|\bedge\b|advice/i.test(said), said);
+test("the system page shows the test, word for word, with the file's figures", async () => {
+  assert.deepEqual(words(await card(json(TEST))).replace(/ \|$/, "").split(" | "), [
+    "How often a plan like this wins tested once, 2031-02-03",
+    "The “% win” on the deck: how many in 100 plans of that shape make money inside 28 days when bought at the last close, after about 0.1% in fees. " +
+      "It comes from how far the stop and target 1 are and how much the share moves in a day. Nothing in it was fitted to results. On 7,777 ASX and NASDAQ " +
+      "setups it had never seen, Jan 2028 to Dec 2030, it said 48.8 in 100 and 49.9 made money. Target 1: said 30.1, was 29.2. The stop first: said 21.0, was 22.6. " +
+      "No number on a row means its kind was not tested, not that the chance is low.",
+    "It said made money setups average a trade", "45 in 100 44 5,000 −0.3%", "60 in 100 62 2,777 0.0%",
+    "Steps with fewer than 150 setups are left out.",
+    "A high chance did not pay more. The setups it put at 60 or more won 62 in 100, but the wins averaged +2.2% and the losses −4.4%. The rest won 44 in 100, " +
+      "+7.1% against −6.9%. And a broker's minimum eats a small win: at A$9 a deal on A$3,000, the ASX setups it put at 60 or more made money 41 times in 100, not 66. " +
+      "The whole market moves it too: single half-years were up to 6 in 100 out here, and up to 17 in the years before.",
+    "Which kind of setup pays best? None showed it. About 1,234 ideas were tried on the years before. The best one for each market was then tested once on these years: " +
+      "on the ASX, the calmest fifth of the list against the wildest (+0.11R, 1.4 times its own error); on NASDAQ, the fifth furthest above the price of their year's " +
+      "busiest days against the fifth furthest below it (−0.03R, 0.7 times its own error). The mark set beforehand was 2.5 times, so no row on the deck is coloured for it.",
+  ]);
+  const sys = page("system.html");
+  assert.ok(sys.indexOf('<div id="sys-odds"></div>') > sys.indexOf('id="backtest"') && sys.indexOf('id="sys-odds"') < sys.indexOf('id="sys-backtest"'), "the card has its place on the page");
 });
 
-test("a missing or unread test file says so, or says nothing: never a figure", async () => {
+test("a missing or unread test file says so, or says nothing: never a figure; a retry brings it back", async () => {
   assert.equal(await card({ ok: false, status: 404 }), "");
-  assert.equal(await card({ ok: true, json: () => Promise.resolve({ v: 2 }) }), "");
+  assert.equal(await card(json({ v: 2 })), "");
   assert.ok(/could not be loaded/.test(await card({ ok: false, status: 503 })));
+  assert.ok(/How often a plan like this wins/.test(await card({ ok: false, status: 503 }, { retry: json(TEST) })));
+});
+
+test("the browser gates draw the same file the site serves", () => {
+  const at = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
+  assert.equal(at("test", "e2e", "fixtures", "data", "plan_odds_test.json"), at("public", "data", "plan_odds_test.json"));
 });
 
 (async () => {

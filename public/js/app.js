@@ -325,7 +325,7 @@
     mode: "vivek",      // VIVEK (5.0) is the only scanner now
     tab: "aplus",       // aplus | a | watch — the CHOSEN tab (saved); tabNow() is the one shown
     tabExplicit: false, // the tab was picked in this visit to the market (a tap, ?tab=, a saved view)
-    sort: "score",      // score | price | rr | mcap | az | sector
+    sort: "score",      // score | odds | price | rr | mcap | az | sector
     sortDir: null,      // "asc" | "desc"; null = the sort's natural default
     data: null,
     dataKey: null,      // "<market>:<mode>" the on-screen data belongs to
@@ -1708,11 +1708,12 @@
     // statistically which trades pay best or have the best probability"). The
     // scan puts it on the published row (scanner/plan_odds.py): `w` / `t` / `s` =
     // how many in 100 plans of this shape make money, reach target 1 or hit the
-    // stop first. DISPLAY ONLY: the bot never sees it. 60 and over stands out in
-    // plain bright text, never in a colour: a high chance means a near target,
-    // which won more often in the test and made no more money.
+    // stop first, bought at the last close. DISPLAY ONLY: the bot never sees it.
+    // A plain number, never coloured or made to stand out: a high chance means
+    // TP1 is already close, which won more often in the test, made no more money,
+    // and on the ASX won no more often once a broker's minimum fee was paid.
     const win = near5((r.odds || {}).w);
-    const oddsHTML = win ? `<span class="rodds${win >= 60 ? " hi" : ""}" title="Of 100 plans shaped like this one, about ${win} make money inside 28 days, after fees. Open the row for the rest.">${win}% win</span>` : "";
+    const oddsHTML = win ? `<span class="rodds" title="Bought at the last close, about ${win} in 100 plans shaped like this one make money inside 28 days, after about 0.1% in fees. A broker's minimum fee lowers it. A high chance is not a better trade: open the row.">${win}% win</span>` : "";
     return `<div class="row-wrap${dimCls}${capCls}${enter}" data-sym="${esc(r.symbol)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(r.symbol)} ${esc(r.grade)} ${isShort ? "short" : "long"}${win ? `, about ${win} in 100 make money` : ""} — Enter for details" style="--grade-color:${GRADE_VAR[r.grade] || "var(--grade-c)"}${enter ? `;--row-i:${stagger}` : ""}">
      <div class="row">
       <div class="row-grade">${esc(r.grade)}${r.grade_raw && r.grade !== r.grade_raw ? `<span class="rg-held" title="Displayed grade is HELD by hysteresis (smoothing) — the grade this scan actually earned is ${esc(r.grade_raw)}, and the bot buys grade_raw, not the badge.">°</span>` : ""}</div>
@@ -2162,9 +2163,11 @@
     const oddsHTML = (() => {
       const o = r.odds || {};
       const said = [[o.w, "make money"], [o.t, "reach TP1"], [o.s, "hit the stop first"]].filter(([v]) => near5(v) != null)
-        .map(([v, what]) => `${near5(v) ? `about <b>${near5(v)}</b>` : "<b>under 3</b>"} ${what}`);
-      return !said.length ? "" : `<p class="vk-odds">Of 100 plans shaped like this one, ${said.join(", ")}. ` +
-        `<span class="vk-odds-note">A high number means a near target: more wins, but smaller ones, and no more money in the test. <a href="system.html#backtest">How it was tested</a></span></p>`;
+        .map(([v, what]) => `<b>${near5(v) || "under 3"}</b> ${what}`);
+      if (!said.length) return "";
+      return `<p class="vk-odds">Of 100 plans like this, bought at the last close, about ${said.join(", ").replace(/, (?=[^,]*$)/, " and ")} inside 28 days. ` +
+        `<span class="vk-odds-note">A high win chance means TP1 is already close: more wins, but smaller ones, and no more money in the test. ` +
+        `${state.market === "asx" ? "A broker's minimum fee can eat them. " : ""}<a href="system.html#backtest">How it was tested</a></span></p>`;
     })();
 
     // UI100 (2026-10-20): #43 the duplicate grade box left (the row right above

@@ -319,7 +319,7 @@ jobs:
       - name: Hygiene (proven-dead symbols stay gone)
         if: success() || failure()
         run: node test/hygiene.test.js
-      # REFINE200 WP7 (2026-10-14): deck entry-quality from bot_rules, slim
+      # REFINE200 WP7 (2026-10-14): no coloured dots on the entry buttons, slim
       # PhaseMap confluence, row caps + age, SMA-proxy chip, SCAN poll window,
       # service-worker cache bounds, ALERTS/NEWS honesty, CSS focus rings.
       - name: Deck + small pages (REFINE200 WP7)

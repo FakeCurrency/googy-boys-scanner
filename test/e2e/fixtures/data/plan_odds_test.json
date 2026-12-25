@@ -1,0 +1,33 @@
+{
+ "v": 1,
+ "run": "2026-12-25",
+ "from": "2022-08",
+ "to": "2026-10",
+ "setups": 18812,
+ "said": 52.5,
+ "made": 52.4,
+ "t1": {"said": 33.8, "was": 33.5},
+ "stop": {"said": 24.0, "was": 23.8},
+ "worst_half_year": 3,
+ "worst_before": 13,
+ "least_setups": 200,
+ "chance": [
+  {"said": 40, "made": 40, "setups": 447, "pct": 0.1},
+  {"said": 45, "made": 46, "setups": 1532, "pct": 0.0},
+  {"said": 50, "made": 51, "setups": 9122, "pct": 0.4},
+  {"said": 55, "made": 53, "setups": 4511, "pct": 0.2},
+  {"said": 60, "made": 61, "setups": 1595, "pct": 0.2},
+  {"said": 65, "made": 64, "setups": 1150, "pct": 0.1},
+  {"said": 70, "made": 67, "setups": 253, "pct": -0.5}
+ ],
+ "high_from": 60,
+ "high": {"setups": 2998, "made": 63, "wins": 3.6, "losses": -5.8, "pct": 0.1},
+ "rest": {"setups": 15814, "made": 50, "wins": 8.6, "losses": -8.2, "pct": 0.3},
+ "broker_minimum": {"asx": 6, "on": 2500, "asx_high_before": 65, "asx_high_made": 45},
+ "pay": {
+  "tried": 4600,
+  "needed": 2.25,
+  "asx": {"rule": "calm", "r": 0.06, "errors": 1.0},
+  "nasdaq": {"rule": "crowd", "r": 0.02, "errors": 0.6}
+ }
+}

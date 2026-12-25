@@ -726,9 +726,8 @@ def aggregate(trades: list[dict]) -> dict:
     # question nobody trades (the bot and the owner are long-only,
     # allow_shorts: false), while the long-only FILE answers it on a different
     # window. These blocks put long-only per-pattern/per-timeframe evidence
-    # INSIDE the canonical weekly file, so the tint decision (edge-research
-    # doc S5) can be made without choosing between two wrong files. The deck
-    # still reads what it always read; pointing it here is Vivek's call.
+    # INSIDE the canonical weekly file. (The deck's coloured dots on the entry
+    # buttons, which read the long-only file, went on 25 Dec 2026.)
     longs = [t for t in trades if t.get("direction") == "long"]
     shorts = [t for t in trades if t.get("direction") == "short"]
     return {
