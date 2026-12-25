@@ -557,6 +557,17 @@ def main() -> None:
                                         progress=False,
                                         from_cache=cache_stats["reused"])
             tag_sources(vk, market_key, src_report)
+            # How often a plan like each one wins (owner, 2026-12-25): DISPLAY
+            # ONLY. Kept beside the rows, never on them: the bot reads the rows
+            # below, and scan.published() stamps the odds on its own copy. A
+            # failure costs the odds, never the scan.
+            try:
+                from . import plan_odds
+                vk["plan_odds"] = plan_odds.for_scan(vk, deep_frames, universe, market_key)
+                print(f"  odds: on {len(vk['plan_odds'])} of {len(vk['results'])} rows")
+            except Exception as e:
+                vk["plan_odds"] = {}
+                print(f"  WARNING plan odds skipped: {e.__class__.__name__}: {e}", flush=True)
             # v5 payload split (owner-ruled payload diet): summary + detail
             # sidecar in one publish step. ORDER IS THE FENCE: run_market
             # below receives `vk`'s in-memory rows, and split_vivek never

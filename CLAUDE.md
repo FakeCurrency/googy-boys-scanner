@@ -116,6 +116,14 @@ breakout on crypto, ASX and NASDAQ.
   still runs. Rows already booked on one (Thanksgiving, 26 Nov 2026: GLBE,
   GRFS, HSTM, WFRD opened; DORM, IMCR, OCFC, TYRA time-stopped) are kept as
   taken. Half days (early closes) are sessions.
+- **Which setups pay best is settled** (2026-12-25; he asked to "really highlight
+  statistically which trades pay best or have the best probability"): about 4,600 forms
+  were tried on 2018 to mid-2022, the best for each market was tested once on Aug 2022 to
+  Oct 2026, and nothing earned a colour (ASX, calm shares +0.06R at 1.0 errors; NASDAQ,
+  shares above their year's busiest days' price +0.02R at 0.6; 2.25 needed). No more looking
+  for it in the deck's own facts, prices and volumes, no re-tuning, and those years are used
+  up: a next idea needs new data. How OFTEN a plan wins passed ("The win chance" below). A
+  rainbow on the 60-and-over rows that says "most likely to win" and no more is his call.
 - **Findings, not bugs — do not "fix"**: grade hysteresis never demoting an
   oscillating A+/A (TOP100 #70: each 8 re-earns A+); caching a blank sector
   (#65); the SUN/AFG sector-label divergence (owner decision).
@@ -858,6 +866,20 @@ controls or calls-to-action).
   dollar-peg net); gold/silver tokens stay. Re-run `crypto_source_check` after
   a universe change. Failed directory fetches fall back to
   `data/universe_cache/`.
+- **The win chance** (`scanner/plan_odds.py`, 2026-12-25; DISPLAY ONLY): how many in 100
+  plans of this shape make money, reach target 1 or hit the stop first inside 28 days, from
+  the stop, target 1 and the daily range alone, nothing fitted. Right on 18,812 setups it had
+  never seen (said 52.5, was 52.4; said 45, 60, 65, was 46, 61, 64). `run.py` works it out
+  beside the rows (`vk["plan_odds"]`, in its own try) and `scan.published()` stamps `odds`
+  {w, t, s} on the published copy only: the bot never sees it (`tests/test_plan_odds.py`).
+  Only on rows like the ones tested (`config.ODDS_*`: an armed A+/A long, ASX or NASDAQ, no
+  fund, stop 1% to 25%, the bot's floors AS THEY STOOD then, never its live ones); any other
+  row shows nothing. **A high chance is a near target, not a better trade:** 60 and over won
+  63 in 100 and made no more money, so never colour it, or word it as if it paid more. On the
+  deck "55% win" under the price (nearest 5; 60 and over in bright text), ODDS after SCORE in
+  the sort, all three in the opened row (`test/plan_odds.test.js`). Formula and floors are
+  frozen: a change is a new test. The test's table, `public/data/plan_odds_test.json`, was
+  written once, nothing writes it, and it is held to the decision doc.
 - **The published payload** is `scan.published()`: a COPY with caps/sectors on
   rows — never the rows the bot reads. Caps > 30 days old show their date.
 

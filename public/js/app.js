@@ -359,12 +359,12 @@
   // alphabetical -> ascending). The #sort-cycle label moves to the next sort
   // (resetting to its default); the separate #sort-dir arrow flips the
   // direction and shows it.
-  const SORT_DEFAULT_DIR = { score: "desc", price: "desc", rr: "desc", mcap: "desc", az: "asc", sector: "asc" };
+  const SORT_DEFAULT_DIR = { score: "desc", odds: "desc", price: "desc", rr: "desc", mcap: "desc", az: "asc", sector: "asc" };
   const defaultDir = (sort) => SORT_DEFAULT_DIR[sort] || "desc";
   const sortDirOf  = () => state.sortDir || defaultDir(state.sort);
   // Compact cycling sort (backlog #2): one control instead of five buttons.
   // The label advances through the cycle; the arrow flips direction.
-  const SORT_CYCLE = ["score", "price", "rr", "mcap", "az", "sector"];
+  const SORT_CYCLE = ["score", "odds", "price", "rr", "mcap", "az", "sector"];
   // B16: the values the app itself writes — anything else read back from
   // storage or a link is junk and falls back to the default.
   const VALID_MARKETS = ["asx", "nasdaq", "crypto"];
@@ -433,7 +433,7 @@
       b.setAttribute("aria-pressed", on ? "true" : "false");
     });
   }
-  const SORT_LABEL = { score: "SCORE", price: "PRICE", rr: "R:R", mcap: "M.C", az: "A-Z", sector: "SECTOR" };
+  const SORT_LABEL = { score: "SCORE", odds: "ODDS", price: "PRICE", rr: "R:R", mcap: "M.C", az: "A-Z", sector: "SECTOR" };
   function updateSortButtons() {
     const label = document.getElementById("sort-cycle");
     const dir = document.getElementById("sort-dir");
@@ -1704,7 +1704,16 @@
     // no group headers. So a phone row also PRINTS its grade, small, over the
     // score (.rk-grade; hidden on a PC, where the grade block says it).
     const heldGrade = r.grade_raw && r.grade !== r.grade_raw;
-    return `<div class="row-wrap${dimCls}${capCls}${enter}" data-sym="${esc(r.symbol)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(r.symbol)} ${esc(r.grade)} ${isShort ? "short" : "long"} — Enter for details" style="--grade-color:${GRADE_VAR[r.grade] || "var(--grade-c)"}${enter ? `;--row-i:${stagger}` : ""}">
+    // HOW OFTEN A PLAN LIKE THIS WINS (owner, 2026-12-25: "really highlight
+    // statistically which trades pay best or have the best probability"). The
+    // scan puts it on the published row (scanner/plan_odds.py): `w` / `t` / `s` =
+    // how many in 100 plans of this shape make money, reach target 1 or hit the
+    // stop first. DISPLAY ONLY: the bot never sees it. 60 and over stands out in
+    // plain bright text, never in a colour: a high chance means a near target,
+    // which won more often in the test and made no more money.
+    const win = near5((r.odds || {}).w);
+    const oddsHTML = win ? `<span class="rodds${win >= 60 ? " hi" : ""}" title="Of 100 plans shaped like this one, about ${win} make money inside 28 days, after fees. Open the row for the rest.">${win}% win</span>` : "";
+    return `<div class="row-wrap${dimCls}${capCls}${enter}" data-sym="${esc(r.symbol)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(r.symbol)} ${esc(r.grade)} ${isShort ? "short" : "long"}${win ? `, about ${win} in 100 make money` : ""} — Enter for details" style="--grade-color:${GRADE_VAR[r.grade] || "var(--grade-c)"}${enter ? `;--row-i:${stagger}` : ""}">
      <div class="row">
       <div class="row-grade">${esc(r.grade)}${r.grade_raw && r.grade !== r.grade_raw ? `<span class="rg-held" title="Displayed grade is HELD by hysteresis (smoothing) — the grade this scan actually earned is ${esc(r.grade_raw)}, and the bot buys grade_raw, not the badge.">°</span>` : ""}</div>
       <div class="row-main">
@@ -1719,7 +1728,7 @@
       ${planCol(r)}
       <div class="row-price">
         <span class="rprice">${fmtPrice(r.price)}</span>
-        ${dayHTML}
+        ${dayHTML}${oddsHTML}
       </div>
       <div class="row-right">
         <a class="row-spark" href="${chartHref}" title="Open chart">
@@ -2148,6 +2157,16 @@
         : "Size every setup — set once. Saved on this device only; the chart page's My-size box shares the same values."}">💰 ${inner}</div>`;
     })();
 
+    // The three chances of this plan's shape (2026-12-25), and what a high one
+    // means. system.html section 8 has the test behind them.
+    const oddsHTML = (() => {
+      const o = r.odds || {};
+      const said = [[o.w, "make money"], [o.t, "reach TP1"], [o.s, "hit the stop first"]].filter(([v]) => near5(v) != null)
+        .map(([v, what]) => `${near5(v) ? `about <b>${near5(v)}</b>` : "<b>under 3</b>"} ${what}`);
+      return !said.length ? "" : `<p class="vk-odds">Of 100 plans shaped like this one, ${said.join(", ")}. ` +
+        `<span class="vk-odds-note">A high number means a near target: more wins, but smaller ones, and no more money in the test. <a href="system.html#backtest">How it was tested</a></span></p>`;
+    })();
+
     // UI100 (2026-10-20): #43 the duplicate grade box left (the row right above
     // shows grade + score), #44 the bottom tag row (it repeated the checklist)
     // and #47 the boilerplate risk note went; #45 the narrative clamps to three
@@ -2182,6 +2201,7 @@
 
       ${axisHTML}
       <div class="vk-ladder vk-ladder-h">${ladder.join("")}</div>
+      ${oddsHTML}
       ${sizeHTML}
 
       <div class="vk-checklist-wrap">
@@ -2473,6 +2493,9 @@
   // putting sector-less rows first. Missing values now sort LAST in BOTH
   // directions; the direction is an argument, never a reverse().
   const { cmpNullLast } = VivekUtil;   // the one null-last comparator (js/util.js)
+  // A chance in 100, as printed: to the nearest 5. It moves a point or two
+  // overnight, so a finer figure would claim more than it knows (2026-12-25).
+  const near5 = (v) => (v == null || !isFinite(+v) ? null : Math.round(+v / 5) * 5);
   // A numeric column value, or null when there is none (null / "" / junk).
   const numKey = (v) => (v == null || v === "" || !isFinite(+v) ? null : +v);
   // The SECTOR sort/group key: a blank, an unmapped sector or a placeholder
@@ -2491,6 +2514,10 @@
     else if (s === "rr") list.sort((a, b) => cmpNullLast(numKey(a.rr), numKey(b.rr), dir));
     // An unknown cap reads 0 from mcapOf — missing, not the smallest cap.
     else if (s === "mcap") list.sort((a, b) => cmpNullLast(mcapOf(a) > 0 ? mcapOf(a) : null, mcapOf(b) > 0 ? mcapOf(b) : null, dir));
+    // ODDS (2026-12-25): the chance of making money, as the row prints it.
+    // Equal chances keep the SCORE order; a row with no odds sorts last.
+    else if (s === "odds") list.sort((a, b) =>
+      cmpNullLast(near5((a.odds || {}).w), near5((b.odds || {}).w), dir) || deckOrder(numKey)(a, b));
     else if (s === "az") list.sort((a, b) => cmpNullLast(a.symbol == null ? null : String(a.symbol), b.symbol == null ? null : String(b.symbol), dir));
     // UX-20 #18: sector view — group the tape by sector (best grade/score first
     // inside each), so rotation reads at a glance; renderRows adds the headers.
@@ -2534,10 +2561,10 @@
     ["retest",  "Retest",  "Retest + confirmation"],
     ["break",   "Break",   "Break of small structure near 200 SMA"],
   ];
-  // (The green / amber / red dots on these three went on 25 Dec 2026, with the
-  // odds study: they came from another, smaller replay without the 28-day
-  // clock, changed colour with nearly every monthly run, and could contradict
-  // the study's own mark on the row below them.)
+  // (The green / amber / red dots on these three went on 25 Dec 2026: they came
+  // from a smaller replay without the 28-day clock and changed colour with nearly
+  // every monthly run, and the study of that day found no kind of setup that
+  // pays best.)
   // UI100 #100 (2026-10-20): the book and the rules come through nav.js's
   // shared loader (window.VivekBook, REFINE200 #68), so a deck load reads each
   // file ONCE (it read the book twice and the rules three times). nav.js is
