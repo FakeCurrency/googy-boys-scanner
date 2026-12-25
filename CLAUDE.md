@@ -128,9 +128,8 @@ breakout on crypto, ASX and NASDAQ.
   oscillating A+/A (TOP100 #70: each 8 re-earns A+); caching a blank sector
   (#65); the SUN/AFG sector-label divergence (owner decision).
 - **Open owner decisions** (do not decide them): data provider (EODHD/Norgate),
-  Cloudflare Access on `/api/scan` (it was found ON for `/api/close` on 2026-12-25, with no
-  note of when it went on; whether it stays there beside his password is his call: "Site and
-  Functions"), an alert channel (the ntfy push is built;
+  Cloudflare Access on `/api/scan` (on `/api/close` it is on and stays: "Keep both locks",
+  "Site and Functions"), an alert channel (the ntfy push is built;
   he only has to set `NTFY_TOPIC`),
   yfinance 1.4.1 → 1.7.0, widening Ignition NASDAQ past Global Select, every
   OWNER item in the decision pack.
@@ -1246,7 +1245,9 @@ block unchanged).
   was told that anybody could press "Close all" without anyone trying the live address: a
   setting only he can see is checked on the site before it is stated.
 - **Closing needs his password** (owner, 2026-12-25: "I like this option: you keep the
-  button, with a login on"; the smaller Close buttons under the quiet trades too). The word
+  button, with a login on"; the smaller Close buttons under the quiet trades too), **after
+  Cloudflare's own login** in front of `/api/close` (the same day, shown both: "Keep both
+  locks"). Settled: neither comes off without his word. The word
   is the Cloudflare secret `CLOSE_PASSWORD`. It is his choice and settled, and **never
   written down**, nor described, in this public repository, a log, a commit or a message.
   `/api/close` checks it before it looks at what to close: constant time; 403 with
