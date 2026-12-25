@@ -150,7 +150,7 @@ Four cooperating layers keep paint instant without ever serving stale trades:
    change. `public/_headers` serves `/js /css /vendor /fonts` immutable for a
    year, so a missed `?v=` bump pins the old file.
 
-**While a deploy lands** (about half a minute) Cloudflare answers from the old
+**While a deploy lands** (up to half a minute) Cloudflare answers from the old
 site and the new one at once, so a new page can be handed an old script under its
 new `?v=`. `js/telemetry.js` notices (each file's first line says which one it
 is), asks again until the site has the right one, and the page loads again by

@@ -41,11 +41,11 @@
 # cache. Forget a ?v= bump and a returning visitor keeps the old file.
 #
 # WHILE A DEPLOY LANDS, THE ?v= ALONE IS NOT ENOUGH (25 Dec 2026). Pages ignores
-# the query when it looks a file up, and for about half a minute (30 seconds,
-# measured on a live deploy) the edge answers each request from the old site or
-# the new one. So a new page could be handed the OLD journal.js, and this rule
-# kept it for a year under the NEW address, reload button included. That is why
-# every ?v= file opens with its own address, "/* js/journal.js?v=123 */":
+# the query when it looks a file up, and for up to half a minute (two live
+# deploys measured: 30 seconds, and under one) the edge answers each request from
+# the old site or the new one. So a new page could be handed the OLD journal.js,
+# and this rule kept it for a year under the NEW address, reload button included.
+# That is why every ?v= file opens with its own address, "/* js/journal.js?v=123 */":
 # js/telemetry.js reads it back once the page has loaded, asks again for a wrong
 # file and loads the page again; sw.js never keeps one (test/changeover.test.js,
 # test/e2e/changeover.e2e.js). A file the old site does not have at all, such as

@@ -1288,10 +1288,10 @@ block unchanged).
 - **`public/_headers`**: `/js /css /vendor /fonts` immutable for a year;
   replacing Cache-Control needs `! Cache-Control` first. Syntax-check Functions
   with `node --input-type=module --check < f`.
-- **While a deploy lands, the `?v=` alone is not enough** (25 Dec 2026). For about
-  half a minute (30 seconds, measured on a live deploy) Cloudflare answers each
-  request from the old site or the new one, and Pages ignores the `?v=` when it
-  looks a file up. A new page was handed the old `journal.js`, and the browser would
+- **While a deploy lands, the `?v=` alone is not enough** (25 Dec 2026). For up to
+  half a minute (two live deploys measured: 30 seconds, and under one) Cloudflare
+  answers each request from the old site or the new one, and Pages ignores the `?v=`
+  when it looks a file up. A new page was handed the old `journal.js`, and the browser would
   have kept it a year under the new address, reload button included. So every `?v=`
   file's first line is its own address (rule 2), and `telemetry.js` reads it back
   after the load in the copies the page was given (`only-if-cached`: an ordinary view
