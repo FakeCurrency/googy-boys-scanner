@@ -3533,3 +3533,20 @@ work. The shares' test had no coin in it, so a number on a coin would have been 
    counts until both find the same setups and the same verdicts.
 9. **What I am not blind to.** The full replay's crypto figures of 23 Dec. And only coins still traded today
    are in it: coins that died are missing, which flatters coins more than it does shares.
+10. **Stops further away than 25%: a second test, written after I had read the answer to points 1 to 9 and
+    before any result of such a plan in the locked years was looked at.** Neither test judged them, because
+    the bot never buys them, but the deck lists them: 2,672 of the 5,327 armed A+ and A coin days of the
+    locked years, and on the lists of 25 Dec 11 of 72 on the ASX, 20 of 112 on NASDAQ and the only armed
+    long among the coins. Same formula, same rows, same reading, with two changes: the stop is more than
+    25% and up to 80% under the close, and at the price paid it is only asked that the next open is above
+    the stop and below target 1. Each market alone; a share or coin counts once within this group.
+    - *Passes:* said and was within 8 in 100 together; within 10 in each half (coins 13); within 7 in each
+      fifth once the overall miss is taken off (coins 12); for target 1 and stopped first, the top fifth
+      ahead of the bottom one by at least half of the lead that was said.
+    - *Of "makes money" no lead is asked:* for such a plan the formula says 45 to 52 almost whatever its
+      shape. That is its message: inside 28 days it is about a coin flip.
+    - *Setups:* 1,448 on the ASX, 3,546 on NASDAQ, 705 coins. A right forecast passes "makes money" 97, 91
+      and 82 times in 100 (made-up prices that move together as much as each market's do).
+    - *The open years:* makes money, said and was: ASX 48.6 and 47.6, NASDAQ 48.9 and 53.9, coins 46.9 and
+      45.8. Stopped first was said about twice too often on shares (8.8 and 4.5, 7.7 and 4.2), so I expect
+      it to fail there. Then it is left out, as in point 7.
