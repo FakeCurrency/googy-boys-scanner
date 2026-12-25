@@ -3331,4 +3331,9 @@ later year has been opened):
     same market and evening. In 200 shuffles the average is now zero, one earned the full rainbow and
     four a mark on trial. Setups counted once (point 3) stay the count for every average, for the
     chance and for the marks as he would see them.
+11. *Luck and power, worked out again for the final yardstick* (the figures under the table above
+    belong to the first one). Made-up scores that stay with a share for a quarter, put on the real
+    open results, 51 months: luck earns the full rainbow 1 time in 1,000 and a mark on trial 22
+    times in 1,000. A true gap of 0.05R earns the full rainbow 40 times in 100 and a mark on trial
+    another 27; one of 0.10R earns one or the other 96 times in 100.
 
