@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-24T14:11:27+00:00",
+  "generated_at": "2026-12-25T07:16:38+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-24",
@@ -51,11 +51,11 @@
   },
   "summary": {
     "universe": 2063,
-    "downloaded": 1847,
-    "screened": 1773,
+    "downloaded": 1846,
+    "screened": 1774,
     "skipped": {
-      "short history": 72,
-      "stale frame": 2
+      "short history": 71,
+      "stale frame": 1
     },
     "counts": {
       "IGNITING": 0,
@@ -69,18 +69,16 @@
       "completed_last": "2026-12-24",
       "raw_last": "2026-12-24",
       "expected_completed": "2026-12-24",
-      "lagging": 615,
+      "lagging": 189,
       "screened": 1845,
       "completed_dist": {
-        "2026-12-24": 1230,
-        "2026-12-23": 615,
-        "2026-12-10": 1,
+        "2026-12-24": 1656,
+        "2026-12-23": 189,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-24": 1230,
-        "2026-12-23": 615,
-        "2026-12-10": 1,
+        "2026-12-24": 1656,
+        "2026-12-23": 189,
         "2026-11-12": 1
       },
       "rows_lagging": 0
@@ -88,7 +86,7 @@
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1847
+        "yahoo": 1284
       },
       "dead": {},
       "errors": {},
@@ -103,18 +101,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1847,
-      "reused": 0,
-      "merged": 1847,
+      "fresh": 1284,
+      "reused": 562,
+      "merged": 1846,
       "universe": 2063,
-      "stale_dropped": 0,
+      "stale_dropped": 1,
       "refused": 0
     },
     "mcap": {
       "rows": 10,
       "have": 10
     },
-    "elapsed_s": 196.4
+    "elapsed_s": 189.8
   },
   "results": [
     {
@@ -144,34 +142,6 @@
       "mcap": 390770656.0,
       "mcap_asof": "2026-12-24",
       "mcap_src": "cache"
-    },
-    {
-      "symbol": "KPG",
-      "name": "Kelly Partners Group Holdings Limited",
-      "yf": "KPG.AX",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 10.61,
-        "atr_pctl": 11.1,
-        "vol_pctl": 3.6,
-        "drawdown_pct": 71.8,
-        "coiled": true,
-        "coiled_bars": 39,
-        "last_coiled": "2026-12-24"
-      },
-      "base": {
-        "high": 4.48999977,
-        "low": 3.69000006,
-        "bars": 60
-      },
-      "breakout_level": 4.48999977,
-      "provisional": false,
-      "last_bar": "2026-12-24",
-      "price": 3.83999991,
-      "mcap": 176119600.0,
-      "mcap_asof": "2026-12-21",
-      "mcap_src": "previous"
     },
     {
       "symbol": "TLX",
@@ -311,7 +281,7 @@
       "price": 2.68000007,
       "mcap": 745941120.0,
       "mcap_asof": "2026-12-24",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "ASB",
@@ -337,9 +307,9 @@
       "provisional": false,
       "last_bar": "2026-12-24",
       "price": 4.59000015,
-      "mcap": 1946274560.0,
-      "mcap_asof": "2026-12-20",
-      "mcap_src": "previous"
+      "mcap": 1942043648.0,
+      "mcap_asof": "2026-12-25",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "AD8",
@@ -365,9 +335,9 @@
       "provisional": false,
       "last_bar": "2026-12-24",
       "price": 2.46000004,
-      "mcap": 206347040.0,
-      "mcap_asof": "2026-12-20",
-      "mcap_src": "previous"
+      "mcap": 208038400.0,
+      "mcap_asof": "2026-12-25",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "BOE",
@@ -393,8 +363,36 @@
       "provisional": false,
       "last_bar": "2026-12-24",
       "price": 1.63,
-      "mcap": 666398656.0,
-      "mcap_asof": "2026-12-20",
+      "mcap": 676778688.0,
+      "mcap_asof": "2026-12-25",
+      "mcap_src": "yahoo"
+    },
+    {
+      "symbol": "KPG",
+      "name": "Kelly Partners Group Holdings Limited",
+      "yf": "KPG.AX",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 99.9,
+        "atr_pctl": 100.0,
+        "vol_pctl": 0.2,
+        "drawdown_pct": 71.8,
+        "coiled": false,
+        "coiled_bars": 0,
+        "last_coiled": "2026-12-15"
+      },
+      "base": {
+        "high": 12.18000031,
+        "low": 3.9000001,
+        "bars": 60
+      },
+      "breakout_level": 12.18000031,
+      "provisional": false,
+      "last_bar": "2026-12-24",
+      "price": 3.83999991,
+      "mcap": 176119600.0,
+      "mcap_asof": "2026-12-21",
       "mcap_src": "previous"
     }
   ],
