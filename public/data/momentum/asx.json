@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T06:22:02+00:00",
+  "generated_at": "2026-12-25T06:23:50+00:00",
   "market": "asx",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-24",
@@ -56,17 +56,17 @@
     "rma_seed": "sma"
   },
   "summary": {
-    "universe": 2064,
-    "downloaded": 1848,
+    "universe": 2063,
+    "downloaded": 1847,
     "scanned": 395,
-    "skipped_gates": 1453,
+    "skipped_gates": 1452,
     "skipped_by_reason": {
-      "turnover below the asx floor": 816,
-      "price below the asx floor": 400,
-      "non-operating listing": 156,
-      "no volume in the last bars": 56,
+      "turnover below the asx floor": 808,
+      "price below the asx floor": 399,
+      "non-operating listing": 155,
+      "no volume in the last bars": 66,
       "short history": 19,
-      "no price range in the last bars": 6
+      "no price range in the last bars": 5
     },
     "stale_frames": 0,
     "hits": 2,
@@ -76,14 +76,14 @@
     "products_flagged": 0,
     "errors": 0,
     "cache": {
-      "fresh": 1848,
-      "reused": 0,
-      "merged": 1848,
-      "universe": 2064,
+      "fresh": 1328,
+      "reused": 519,
+      "merged": 1847,
+      "universe": 2063,
       "stale_dropped": 0,
       "refused": 0
     },
-    "elapsed_s": 328.5
+    "elapsed_s": 284.3
   },
   "results": [
     {
@@ -108,23 +108,23 @@
       "score": null,
       "best_bars_ago": 0,
       "close": 3.5899999141693115,
-      "rsi": 70.45487107545826,
-      "rsi_ma": 69.66521417978879,
-      "atr": 0.08169735188194233,
+      "rsi": 70.45487107546252,
+      "rsi_ma": 69.66521417979544,
+      "atr": 0.08169735188194086,
       "atr_pct": 2.28,
       "trend": "up",
       "regime": "fast>mid>slow",
       "above_slow": true,
       "slow_ready": true,
-      "macd_hist": 0.0008855875018747156,
+      "macd_hist": 0.0008855875018757425,
       "fast": 3.484700838225328,
-      "mid": 3.308763348514311,
-      "slow": 2.7863551970351237,
+      "mid": 3.3087633485170023,
+      "slow": 2.7863551981225974,
       "rsi_zone": "overbought",
       "history_warning": "",
       "rule_a_pivot_bar": "2026-12-17 00:00:00",
-      "rule_a_rsi_at_pivot": 72.59369015863513,
-      "rule_a_prev_rsi": 77.11584603158123,
+      "rule_a_rsi_at_pivot": 72.59369015864075,
+      "rule_a_prev_rsi": 77.11584603159358,
       "rule_a_price_at_pivot": 3.640000104904175,
       "rule_a_prev_price": 3.549999952316284,
       "rule_a_bars_between_pivots": 5.0,
@@ -133,7 +133,7 @@
       "yf": "ACL.AX",
       "is_product": false,
       "dollar_adv_20": 1265970.2620659708,
-      "data_age_days": 0,
+      "data_age_days": 1,
       "rank": 1
     },
     {
@@ -182,8 +182,8 @@
       "sector": "Consumer Discretionary Distribution & Retail",
       "yf": "CTT.AX",
       "is_product": false,
-      "dollar_adv_20": 720138.3759506919,
-      "data_age_days": 0,
+      "dollar_adv_20": 720151.715950308,
+      "data_age_days": 1,
       "rank": 2
     }
   ],
