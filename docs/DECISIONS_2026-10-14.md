@@ -3320,4 +3320,15 @@ later year has been opened):
    the price paid.
 9. *The shuffles* hand the setups' results, each already measured against its own day, to other
    setups of the same market and month.
+10. **The yardstick again (25 Dec, 01:20 UTC): every row, on every evening.** With point 5 the
+    exam's own self-check still failed: with the results shuffled, 9 in 100 earned a mark on trial
+    where 2 should. A share's FIRST day on the list does a little better or worse than its later
+    days, by month, and that alone gave some scores a head start of up to one error. So the gap is
+    now read on every judged row of the period, not on first days only: each row against the average
+    of that evening's judged rows of its market, itself included. A score that is the same for the
+    whole list then reads exactly zero. The errors still come from the months, which also covers a
+    share that sits on the list for days. The shuffles hand each row's results to another row of the
+    same market and evening. In 200 shuffles the average is now zero, one earned the full rainbow and
+    four a mark on trial. Setups counted once (point 3) stay the count for every average, for the
+    chance and for the marks as he would see them.
 
