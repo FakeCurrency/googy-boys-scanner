@@ -608,13 +608,33 @@ test("the 3-minute refresh re-reads bot_rules.json, not just the book", () => {
   // Review RR-2 (2026-09-28): a tab that read the rules once at init and then
   // picked up a restated book marked every restated row "held at $2,500 - the
   // book now sizes each position at $5,000" until it was reloaded.
-  const i = SRC.indexOf("setInterval(async () => {");
-  assert.ok(i >= 0, "the refresh interval is gone");
-  const body = SRC.slice(i, SRC.indexOf("}, 180000);", i));
+  const body = slice("const readAgain = async () => {", "\n    };");
+  assert.ok(/setInterval\(readAgain, 180000\);/.test(SRC), "the refresh interval is gone");
   // `true` = a FRESH read through the shared loader (REFINE200 #68): without
   // it the refresh would be handed the page's first, memoised copy for ever.
   assert.ok(/loadBotRules\(true\)/.test(body), "the refresh no longer re-reads the rules fresh");
   assert.ok(/loadBot\(true\)/.test(body), "the refresh no longer re-reads the book fresh");
+  // ... and hands the page on to the quiet trades' strip, painted once a page load
+  // until 25 Dec 2026: its numbers were those of the moment the page was opened.
+  assert.ok(/renderAll\(\);\s*refreshStrip\(\);/.test(body), "the quiet trades' strip is left with the old book");
+  const strip = slice("const refreshStrip = () => {", ";\n");
+  const calls = [], run = (win) => new Function("window", strip + ";\nrefreshStrip();")(win);
+  run({ VivekStalled: { refresh: () => calls.push("refresh") } });
+  run({});                                   // a page without the strip
+  assert.deepEqual(calls, ["refresh"]);
+});
+
+test("the page re-reads the moment it comes back in front, and never twice within a minute", () => {
+  // Left hidden for hours (a locked phone, another tab), it showed hours-old
+  // figures for up to three minutes more once it was back (25 Dec 2026).
+  assert.ok(/document\.addEventListener\("visibilitychange", readAgain\);/.test(SRC));
+  const src = slice("let readAt = Date.now();", "\n    };") + "\nreturn readAgain;";
+  let now = 0, reads = 0;
+  const doc = { hidden: false }, read = async () => { reads++; };
+  const again = new Function("document", "Date", "loadBot", "loadScanMeta", "loadBotRules", "renderAll", "refreshStrip", src)(
+    doc, { now: () => now }, read, async () => {}, async () => {}, () => {}, () => {});
+  const at = (ms, hidden) => { now = ms; doc.hidden = !!hidden; again(); return reads; };
+  assert.deepEqual([at(30e3), at(180e3), at(200e3), at(360e3, true), at(5 * 36e5), at(5 * 36e5 + 40e3), at(5 * 36e5 + 180e3)], [0, 1, 1, 1, 2, 2, 3]);
 });
 
 test("the book and the rules come from the page's ONE shared read (REFINE200 #68)", () => {

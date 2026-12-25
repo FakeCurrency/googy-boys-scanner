@@ -256,7 +256,10 @@ time out on screenshots — verify them via DOM checks, not screenshots.
   the journal is the bot book only; since 2026-10-14 its close buttons sit in
   collapsed "Emergency close" folds — the owner no longer closes by hand; since
   2026-12-25 each has a password box beside it (`.close-pass`): typed for every
-  press, checked by `/api/close`, and Enter in it does nothing.)
+  press, checked by `/api/close`, and Enter in it does nothing. A close is booked
+  at the book's last price, not the page's; the quiet trades' strip is painted again
+  with the page's refresh, every 3 minutes and at once when the page comes back in
+  front, unless it is in use.)
 - **Dashboard** — per-setup position sizing in the row detail (shares the
   chart's `gbs:mysize-*` store), row density modes (`body.density-compact`),
   SECTOR in the sort cycle (grouped headers; ODDS joined it on 2026-12-25), and a ⚠ partial-scan pill when

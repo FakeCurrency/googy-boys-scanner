@@ -46,12 +46,17 @@
  * to the legacy swing/scalp journals, i.e. an open write route nothing used.
  * close_position.yml keeps its swing/scalp path for a manual workflow_dispatch.
  *
- * EXIT PRICE SANITY (REFINE200 #53). Every entry's price must sit within
- * PRICE_BAND of that position's last_mark in the PUBLISHED book (the number
- * both callers send). Any positive price used to be booked, so one stray digit
- * wrote a fantasy exit into the only track record. When the published book
- * cannot be read the close is allowed and the gap logged: refusing a real close
- * because a static asset hiccuped would be the worse failure.
+ * THE PRICE IS THE BOOK'S, NOT THE PAGE'S (2026-12-25). Every entry goes on at its
+ * position's last_mark in the PUBLISHED book at this moment, and the run books the
+ * mark the row carries by then (vivek_run.close_bot_batch: it can wait 15 minutes
+ * behind a scan). A page sends the one it was painted with, and a page can be old: the quiet trades' strip was painted
+ * once, when the journal opened, so in a tab left open its buttons booked the
+ * prices of that hour, for good (in a test: 14.93 for a share marked at 11.94).
+ * What the page sent is now a check (REFINE200 #53): more than CLOSE_PRICE_BAND
+ * from the mark and nothing is closed, because whoever pressed was reading
+ * another number. When the published book cannot be read the close goes at the
+ * price sent and the gap is logged: refusing a real close because a static asset
+ * hiccuped would be the worse failure.
  *
  * Access-logged (2026-08-20): every dispatch's envelope goes to KV via
  * _access_log.js — best-effort, never blocks the close. See that file.
@@ -68,10 +73,10 @@ import { SITE_HOST, CLOSE_PRICE_BAND, CLOSE_DAILY_CAP, CLOSE_BATCH_MAX, CLOSE_CO
          CLOSE_REPEAT_SEC, BOOK_MARKETS, dayKey, readDayCounts, claimNonce,
          ghRepo, ghRef } from "./_limits.js";
 
-// The limiter numbers live in _limits.js (audit H2): CLOSE_PRICE_BAND (an exit
-// more than 50% away from the row's last mark is refused; both callers send the
-// mark itself, so a real close sits at 0% and the band only tolerates the book
-// moving on between page load and click), CLOSE_DAILY_CAP (CLOSES, not
+// The limiter numbers live in _limits.js (audit H2): CLOSE_PRICE_BAND (a price
+// sent more than 50% away from the row's last mark is refused; both callers send
+// the mark they were painted with, so it only tolerates the book moving on
+// between that and the press), CLOSE_DAILY_CAP (CLOSES, not
 // requests, per UTC day, REFINE200 #53: one full-book close-all is 60, the book
 // cap), CLOSE_BATCH_MAX (the batch gate below) and CLOSE_COOLDOWN_SEC.
 const BOOK = "/data/vivek_bot_book.json";
@@ -179,7 +184,7 @@ export const onRequestPost = withAccessLog("/api/close", async ({ request, env }
     });
   }
 
-  const offBand = await priceBandRefusal(env, request, entries);
+  const offBand = await priceFromBook(env, request, entries);
   if (offBand) return json(400, { ok: false, message: offBand });
 
   return dispatchClose(env, {
@@ -224,14 +229,14 @@ function batchFingerprint(entries) {
   return entries.map((e) => e.market + ":" + e.symbol).sort().join(",");
 }
 
-/* REFINE200 #53: the first entry whose price is outside PRICE_BAND of its
- * published last_mark, as a message; null when every checkable entry is in
- * band. An entry the published book cannot vouch for (not open there, or no
- * usable mark) is passed and logged -- the workflow's own --close refuses a
- * position that is not open, and blocking on a stale deploy would refuse a
- * real close. The whole check is skipped, and logged, if the book is
- * unreadable. */
-async function priceBandRefusal(env, request, entries) {
+/* Gives each entry the price it closes at: its last_mark in the published book as
+ * this request finds it (the header). Returns null, or the message that refuses
+ * the batch when a price SENT is further than CLOSE_PRICE_BAND from that mark.
+ * An entry the published book cannot vouch for (not open there, or no usable
+ * mark) goes at the price sent, logged -- the workflow's own --close refuses a
+ * position that is not open, and blocking on a stale deploy would refuse a real
+ * close. So does every entry if the book is unreadable. */
+async function priceFromBook(env, request, entries) {
   let book;
   try {
     if (!env.ASSETS) throw new Error("no ASSETS binding");
@@ -239,7 +244,7 @@ async function priceBandRefusal(env, request, entries) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     book = await res.json();
   } catch (e) {
-    console.log(`[close] exit-price band NOT checked: ${BOOK} unreadable (${(e && e.message) || e})`);
+    console.log(`[close] prices NOT taken from the book, as sent: ${BOOK} unreadable (${(e && e.message) || e})`);
     return null;
   }
   const marks = new Map();
@@ -252,7 +257,7 @@ async function priceBandRefusal(env, request, entries) {
   for (const e of entries) {
     const mark = marks.get(e.market + ":" + e.symbol);
     if (mark == null) {
-      console.log(`[close] exit-price band NOT checked for ${e.market}:${e.symbol}: no open row with a usable last_mark in the published book`);
+      console.log(`[close] price NOT taken from the book for ${e.market}:${e.symbol}, as sent: no open row with a usable last_mark in the published book`);
       continue;
     }
     const px = Number(e.price);
@@ -260,6 +265,7 @@ async function priceBandRefusal(env, request, entries) {
       return `${e.symbol}: exit price ${px} is more than ${Math.round(CLOSE_PRICE_BAND * 100)}% away from its last mark ${mark}, so nothing was closed. ` +
         "Reload the page and close again, or use close_position.yml for a deliberate off-mark price.";
     }
+    e.price = String(mark);
   }
   return null;
 }
@@ -413,6 +419,8 @@ async function dispatchClose(env, inputs, nCloses, fingerprint = "", byMarket = 
 
   return json(r.aborted ? 504 : 502, {
     ok: false,
-    message: r.aborted ? "GitHub took too long — try again." : "Network error reaching GitHub.",
+    message: r.aborted
+      ? "GitHub did not answer in time, so the close may still have gone. Look at the open trades before you try again."
+      : "Network error reaching GitHub.",
   });
 }

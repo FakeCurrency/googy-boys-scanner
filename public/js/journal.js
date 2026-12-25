@@ -3577,8 +3577,9 @@
   // pre-existing BATCH shape (N closes in ONE workflow run). That adds a
   // CALLER, not a capability: the stalled strip has posted that exact body
   // since 2026-08-13, and it is the validated, rate-limited dispatcher. Each
-  // row books at its OWN last_mark — the number the Open R beside it was
-  // computed from — so what you read is what you book.
+  // row books at its OWN last_mark in the book as the close is booked
+  // (close_bot_batch, 2026-12-25). What is sent from here is the one on the page,
+  // which the numbers beside it were computed from: a check.
   //
   // FAIL-CLOSED: a position with no honest price is SKIPPED and
   // NAMED, never closed at a guess — the stalled strip's rule, for the same
@@ -3617,6 +3618,11 @@
   // queued behind a ~13-minute scan in the `scan` mutex.
   const CLOSE_ALL_POLL_MS = 15000, CLOSE_ALL_POLL_TRIES = 64;   // 16 min
 
+  // The quiet trades' strip (stalled.js) reads the same book. Painted once a page
+  // load until 25 Dec 2026, so its numbers, and the prices its buttons sent, were
+  // those of the moment the page was opened.
+  const refreshStrip = () => { if (window.VivekStalled) window.VivekStalled.refresh(); };
+
   // Poll the book until none of `sent` ("market:SYMBOL") is still open, or the
   // window runs out; then unlock. Each poll is a real refresh (loadBot fresh)
   // that repaints the page, so the rows visibly leave as the run lands.
@@ -3629,7 +3635,7 @@
       tries += 1;
       Promise.resolve()
         .then(() => loadBot(true))
-        .then(() => { renderAll(); })
+        .then(() => { renderAll(); refreshStrip(); })
         .catch(() => {})
         .then(() => {
           if (!stillOpen()) return release();
@@ -3713,7 +3719,12 @@
       signal: timeoutSignal(),
       redirect: "manual",   // this and the header: so a login's answer is not a dead line (util.js)
     })
-      .then((r) => r.json().catch(() => ({})).then((b) => ({ ok: r.ok, b, login: !r.ok && VivekUtil.loginAnswered("/api/close", r, b) })))
+      .then((r) => {
+        // GitHub gave our server no answer in time: the close may have gone, as
+        // with a POST that gets none (below), and close.js keeps its wait for it.
+        if (r.status === 504) throw Object.assign(new Error("504"), { timeout: true });
+        return r.json().catch(() => ({})).then((b) => ({ ok: r.ok, b, login: !r.ok && VivekUtil.loginAnswered("/api/close", r, b) }));
+      })
       .then(({ ok, b, login }) => {
         // The login answered, not the endpoint: nothing was sent on, and
         // nothing is sent again by itself. The unlock below paints the note.
@@ -3791,11 +3802,18 @@
     // then picked up a restated book would mark every restated row against a
     // size the bot no longer trades. loadBotRules only writes on a change, so
     // an unchanged file is a no-op.
-    setInterval(async () => {
-      if (document.hidden) return;
+    // And at once when the page comes back in front (2026-12-25): a phone that was
+    // locked for hours showed hours-old figures for up to three minutes more.
+    let readAt = Date.now();
+    const readAgain = async () => {
+      if (document.hidden || Date.now() - readAt < 60000) return;
+      readAt = Date.now();
       await Promise.all([loadBot(true), loadScanMeta(), loadBotRules(true)]);
       renderAll();
-    }, 180000);
+      refreshStrip();
+    };
+    setInterval(readAgain, 180000);
+    document.addEventListener("visibilitychange", readAgain);
   }
 
   async function init() {
@@ -3832,10 +3850,8 @@
   // time-stop day and for the market's own date, so the STALLED strip counts
   // to the same day as the open table WHEN IT IS PAINTED: the engine's day
   // 29 on the market's own date, rolled past a weekend or an exchange
-  // closure, is defined in timeStopOf alone. (The strip is painted once per
-  // page load and the table every three minutes, so a tab left open across
-  // the market's midnight, or one whose first rules read failed, can show
-  // the strip a refresh behind until it is reloaded.)
+  // closure, is defined in timeStopOf alone. (Both are painted again with every
+  // refresh, the strip unless somebody is using it: stalled.js inUse.)
   window.VivekJournal = { timeStopOf, marketDay };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

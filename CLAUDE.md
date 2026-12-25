@@ -588,8 +588,8 @@ every word comes from config or the script.
   (`adoptHolidays`; no date is typed in the browser); the stalled strip asks
   journal.js for each row's day (`window.VivekJournal.timeStopOf`, handed the
   strip's own rules read; `marketDay` for a runner's days held), so the strip
-  and the Time stop column count to one day when the strip is painted (once
-  per page load; the table repaints every 3 minutes). A scan that ran on a closure has no close newer than the last
+  and the Time stop column count to one day (both are repainted every 3
+  minutes, the strip unless somebody is using it). A scan that ran on a closure has no close newer than the last
   session's for any name, so the journal's stale badge waives exactly that
   much (`staleAge` against `shutAge`, measured from the prices file's
   `generated_at`) and the headline says once "ASX shut Fri, 25 Dec (Christmas
@@ -1229,8 +1229,15 @@ block unchanged).
   cross-site; no Origin/Sec-Fetch-Site = non-browser, let through to the password
   (closing) and the limits).
   `/api/scan` needs `market` ∈ asx|nasdaq|crypto|all. `/api/close` takes
-  `{journal_type:"bot", password, closes:[...]}`, exit within ±50% of `last_mark`, 60
-  closes per UTC day. Limiters refuse 503 on a KV error. Day counters are
+  `{journal_type:"bot", password, closes:[...]}`, 60 closes per UTC day. **A close from the
+  site books the BOOK'S price, never the page's** (2026-12-25: a page left open sent the
+  prices it was painted with, and they were booked): the endpoint passes on the published
+  book's `last_mark` at that moment, and the run, which can wait 15 minutes behind a scan,
+  books the mark the row carries as it is closed (`vivek_run.close_bot_batch`, `at_mark`;
+  the single form still books the price typed). The price a page sends is a check (more than
+  50% away and nothing is closed) and stands in only for a row with no mark. A 504 (GitHub
+  gave no answer in time) means it MAY have gone: both controls watch the book for it, as for
+  a POST with no answer, and never say it did not go. Limiters refuse 503 on a KV error. Day counters are
   per market (`ratelimit:<scan|pwclose>:day:<market>:<date>`), the global caps
   read their sum; an "all" scan or heal writes every market's cooldown
   (`_limits.js` `cooldownWriteKeys`, A2/A3, 2 Dec). The access log keeps
@@ -1454,7 +1461,12 @@ block unchanged).
   with its size), so the line says "at risk at their first stops", never "at risk".
   About half are part-sold winners, so never "barely moved": it is what is still held that
   is within half an R. The journal draws it once on open, when the book,
-  prices, FX rate and rules have all settled (asked for together). A tap on a set of
+  prices, FX rate and rules have all settled (asked for together), and again with each
+  refresh (journal.js `readAgain`: every 3 minutes, and at once when the page comes back in
+  front; `refreshStrip` → `window.VivekStalled.refresh`, folds kept), never while it is in use
+  (`inUse`: a pick, a word in the password box, a close on its way, the KEYBOARD on one of its
+  controls; a mouse leaves the focus behind and does not count). The server's price does not
+  depend on it. A tap on a set of
   rules redraws only the record, its note, the curve and the closed list
   (`renderSide(side, viewOnly)`): a block that starts reading the chosen set must
   move into that group (`test/journal_checkpoints.test.js`). The open-table sort is

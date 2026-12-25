@@ -237,7 +237,7 @@ test("the strip reads the rate through fx.js (window.VivekFx), the ONE reader th
   assert.ok(/window\.VivekFx\.load\(\)/.test(CODE), "stalled.js no longer reads the rate through VivekFx.load()");
   assert.ok(/window\.VivekFx\.fxCaption\(f\)/.test(CODE), "the caption is not fx.js's own");
   assert.ok(!/data\/fx\.json/.test(CODE), "stalled.js fetches fx.json itself again (no sanity band, no last-good)");
-  assert.ok(/render\(host, got\[0\], got\[1\], got\[2\]\)/.test(CODE), "the rate never reaches the render");
+  assert.ok(/how\(host, got\[0\], got\[1\], got\[2\]\)/.test(CODE), "the rate never reaches the render");
 });
 
 test("an insane rate never reaches the strip: fx.js's band rejects it and the caption says fallback", () => {
@@ -626,7 +626,7 @@ test("it still READS only published artifacts: the book and the rules (the FX ra
 
 test("book and rules come from the page's ONE shared read (nav.js VivekBook, REFINE200 #68)", () => {
   assert.ok(/VB\.get\(/.test(CODE) && /VB\.rules\(\)/.test(CODE), "stalled.js no longer uses the shared loader");
-  assert.ok(/readBook\(\),/.test(CODE), "the mount no longer reads the book through readBook()");
+  assert.ok(/readBook\(\)\.then\(isBook\),/.test(CODE), "the mount no longer reads the book through readBook()");
   // The landing watcher re-reads the SAME book, FRESH: a ?t= cache-buster
   // (no-store) so a close that landed is seen, not a cached copy.
   assert.ok(/readBook\(tries \+ "_" \+ inFlight\.pending\.size\)/.test(CODE),
@@ -843,11 +843,122 @@ test("the SHIPPED render counts each row on its market's own date, off the wall 
   assert.deepEqual(paintAt("2026-12-22T01:00:00Z"), { ARUN: [27, 4], APRE: [27, 4], NRUN: [26, 3], CRUN: [27, 4] });
 });
 
-// ─────────────────────────────── summary ─────────────────────────────────────
-console.log(`\n${"─".repeat(48)}`);
-if (failed) {
-  console.error(`FAILED  ${failed} test(s) failed, ${passed} passed`);
-  process.exit(1);
-} else {
-  console.log(`ALL ${passed} tests passed`);
+// ── 6. painted again with the page (2026-12-25) ─────────────────────────────
+// It was painted once, when the page opened. In a tab left open the R's a person
+// read, and the prices the Close buttons sent, were hours old. The browser test
+// (section 10 of e2e/smoke) sees it happen with the real 3-minute refresh.
+const later = [];
+const testLater = (name, fn) => later.push({ name, fn });
+
+test("in use = something picked, on its way, half typed, or the KEYBOARD on a control of its own", () => {
+  const at = SRC.indexOf("  function inUse(host) {");
+  assert.ok(at >= 0, "stalled.js no longer defines inUse(host)");
+  const src = SRC.slice(at, SRC.indexOf("\n  }\n", at) + 4);
+  const ask = ({ flight = null, picks = 0, typed = "", on = null, mouse = false } = {}) => {
+    const matches = (q) => q === ":focus-visible" && !mouse;
+    const box = { tagName: "INPUT", value: typed, matches }, inside = [box, ...["SUMMARY", "BUTTON", "A"].map((tagName) => ({ tagName, matches }))];
+    const host = { querySelector: (q) => ({ "#st-close-pass": box }[q]), contains: (el) => inside.includes(el) };
+    const el = on === null ? { tagName: "BODY" } : on === "elsewhere" ? { tagName: "INPUT" } : inside.find((x) => x.tagName === on);
+    return new Function("inFlight", "picked", "document", src + "\nreturn inUse;")(flight, new Map(Array.from({ length: picks }, (_, i) => [i, 1])), { activeElement: el })(host);
+  };
+  assert.equal(ask(), false, "nobody is touching it");
+  assert.equal(ask({ on: "SUMMARY" }), false, "a fold he opened keeps the focus for as long as the tab stays open");
+  assert.equal(ask({ on: "elsewhere" }), false, "typing somewhere else on the page");
+  // a mouse leaves the focus on the button it has just un-picked, and on a ticker
+  // opened in a new tab: the strip stood still for as long as the tab was open
+  for (const on of ["BUTTON", "A"]) assert.equal(ask({ on, mouse: true }), false, on);
+  for (const busy of [{ flight: {} }, { picks: 1 }, { typed: "x" }, { on: "INPUT" }, { on: "BUTTON" }, { on: "A" }]) {
+    assert.equal(ask(busy), true, JSON.stringify(busy));
+  }
+});
+
+/* The shipped mount, run with the strip's own functions stubbed. */
+async function mounted({ books, used, picks = [], flight = null }) {
+  const at = SRC.indexOf('  const host = document.getElementById("stalled-strip");');
+  const src = SRC.slice(at, SRC.lastIndexOf("})();"));
+  const host = { hidden: false, addEventListener() {}, contains: () => false, querySelector: () => null }, log = [], win = {}, faults = [], picked = new Map(picks.map((k) => [k, 1]));
+  let n = 0;
+  const readBook = () => { const b = books[Math.min(n++, books.length - 1)]; return b instanceof Error ? Promise.reject(b) : Promise.resolve(b); };
+  const draw = (how) => (h, book) => { if (book.breaks) throw new Error("renderer"); log.push(`${how} ${book.name}`); };
+  const inUse = used || (() => picked.size > 0);
+  new Function("document", "window", "readBook", "readRules", "render", "repaint", "inUse", "report", "inFlight", "picked", "paintPicks", src)(
+    { getElementById: () => host, addEventListener() {} }, win, readBook, async () => null, draw("render"), draw("repaint"), inUse, (e) => faults.push(e.message), flight, picked, () => log.push("picks " + [...picked.keys()].join()));
+  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
+  await settle();
+  return { host, log, faults, picked, reads: () => n, refresh: async () => { await win.VivekStalled.refresh(); await settle(); } };
 }
+/* A book by name, with these trades open in it. */
+const bk = (name, ...open) => ({ name, open: open.map((k) => ({ market: k.split(":")[0], symbol: k.split(":")[1], status: "open" })) });
+
+testLater("a refresh paints the strip again off the newer book", async () => {
+  const m = await mounted({ books: [bk("1"), bk("2"), bk("3")] });
+  assert.deepEqual(m.log, ["render 1"]);
+  await m.refresh(); await m.refresh();
+  assert.deepEqual(m.log, ["render 1", "repaint 2", "repaint 3"]);
+});
+
+testLater("not while it is in use, a close on its way included, nor if he starts using it while the book is being read", async () => {
+  const m = await mounted({ books: [bk("1"), bk("2", "asx:AAA")], picks: ["asx:AAA"] });
+  await m.refresh();
+  assert.deepEqual([m.log, [...m.picked.keys()]], [["render 1"], ["asx:AAA"]], "his pick stands, nothing is painted");
+  const f = await mounted({ books: [bk("1"), bk("2")], flight: {} });
+  await f.refresh();
+  assert.deepEqual([f.log, f.reads()], [["render 1"], 1], "the landing watch has the strip to itself");
+  let busy = false;
+  const n = await mounted({ books: [bk("1"), bk("2")], used: () => busy });
+  const going = n.refresh(); busy = true; await going;
+  assert.deepEqual(n.log, ["render 1"], "read, but he has started since: left alone");
+});
+
+testLater("a trade that has closed meanwhile is nobody's pick any more", async () => {
+  // Two picked, then "Close all" landed: the strip went on offering both.
+  const all = await mounted({ books: [bk("1"), bk("2")], picks: ["asx:AAA", "nasdaq:BBB"] });
+  await all.refresh();
+  assert.deepEqual([all.log, all.picked.size], [["render 1", "repaint 2"], 0]);
+  const one = await mounted({ books: [bk("1"), bk("2", "nasdaq:AAA", "nasdaq:BBB")], picks: ["asx:AAA", "nasdaq:BBB"] });
+  await one.refresh();
+  assert.deepEqual(one.log, ["render 1", "picks nasdaq:BBB"], "the same ticker on another market is another trade");
+});
+
+testLater("a read that fails keeps what is on screen; a strip that is not on screen is left to the next page load", async () => {
+  const m = await mounted({ books: [bk("1"), new Error("offline"), bk("3")] });
+  await m.refresh();
+  assert.deepEqual([m.log, m.host.hidden], [["render 1"], false]);
+  await m.refresh();
+  assert.deepEqual(m.log, ["render 1", "repaint 3"]);
+  const gone = await mounted({ books: [new Error("offline"), bk("2")] });
+  assert.equal(gone.host.hidden, true);
+  await gone.refresh();
+  assert.deepEqual([gone.log, gone.host.hidden], [[], true]);
+});
+
+testLater("an answer that is not a book is a failed read, not a book with no quiet trades: strip and picks stay", async () => {
+  for (const odd of [{}, null, [], { open: null }, "a page"]) {
+    const m = await mounted({ books: [bk("1"), odd, bk("3", "asx:AAA")], picks: ["asx:AAA"], used: () => false });
+    await m.refresh();
+    assert.deepEqual([m.log, m.picked.size, m.host.hidden], [["render 1"], 1, false], JSON.stringify(odd));
+    await m.refresh();
+    assert.deepEqual(m.log, ["render 1", "repaint 3"]);
+  }
+});
+
+testLater("a fault in the painting is reported, never swallowed by the refresh", async () => {
+  const m = await mounted({ books: [bk("1"), { ...bk("2"), breaks: true }] });
+  await m.refresh();
+  assert.deepEqual([m.faults, m.host.hidden], [["renderer"], true]);
+});
+
+// ─────────────────────────────── summary ─────────────────────────────────────
+(async () => {
+  for (const { name, fn } of later) {
+    try { await fn(); console.log(`  ✓  ${name}`); passed++; }
+    catch (e) { console.error(`  ✗  ${name}\n     ${e.message}`); failed++; }
+  }
+  console.log(`\n${"─".repeat(48)}`);
+  if (failed) {
+    console.error(`FAILED  ${failed} test(s) failed, ${passed} passed`);
+    process.exit(1);
+  } else {
+    console.log(`ALL ${passed} tests passed`);
+  }
+})();

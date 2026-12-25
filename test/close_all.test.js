@@ -71,7 +71,7 @@ const FETCH_HELPERS = between("const FETCH_TIMEOUT_MS =", "\n  // The same cap o
 
 /* `typed` is what stands in the password box; null = the page has no such box. */
 function load({ botOpen = [], confirmAnswer = true, fetchImpl, loadBotImpl, typed = "open sesame" } = {}) {
-  const log = { alerts: [], confirms: [], posts: [], painted: [], loads: 0, focused: 0 };
+  const log = { alerts: [], confirms: [], posts: [], painted: [], loads: 0, focused: 0, strip: 0 };
   const box = typed == null ? null : { value: typed, focus: () => { log.focused++; } };
   // Timers are QUEUED, never run on their own: a test steps the landing watch
   // one poll at a time with flushTimer().
@@ -87,6 +87,7 @@ function load({ botOpen = [], confirmAnswer = true, fetchImpl, loadBotImpl, type
     confirm: (m) => { log.confirms.push(String(m)); return confirmAnswer; },
     paintOpen: (side) => log.painted.push(side),
     renderAll: () => {},
+    window: { VivekStalled: { refresh: () => { log.strip++; } } },
     loadBot: (fresh) => { log.loads++; return loadBotImpl ? loadBotImpl(state, fresh) : Promise.resolve(); },
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: () => {},
@@ -338,6 +339,7 @@ test("it unlocks once the refreshed book no longer lists any row it sent", async
   await flushTimer();
   assert.equal(ctx.busy(), false, "still locked after the book dropped every row");
   assert.ok(log.loads >= 2, "each poll must re-read the book fresh");
+  assert.equal(log.strip, log.loads, "the quiet trades' strip is left listing trades that have closed");
 });
 
 test("a row closed under the same symbol on ANOTHER market does not count as still open", async () => {

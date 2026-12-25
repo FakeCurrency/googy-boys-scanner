@@ -1254,6 +1254,36 @@ class TestCloseBatch:
         assert len(closed) == 2 and failed == []
         assert {c["market"] for c in closed} == {"asx", "nasdaq"}
 
+    def test_a_batch_closes_at_the_books_own_price_not_the_one_that_was_sent(self, tmp_path, monkeypatch):
+        # The site sends the mark of the moment the button was pressed; the run
+        # can then wait 15 minutes behind a scan, and it is that scan's book it
+        # edits: a newer mark (AAA), or a split it restated (BBB, 2:1). A row
+        # with no usable mark closes at the price sent.
+        _enable(monkeypatch, tmp_path)
+        _batch_book(tmp_path)
+        path = _mfile(tmp_path, "asx")
+        for marks, want in (({"AAA": 9.4, "BBB": 2.6}, {"AAA": 9.4, "BBB": 2.6}),
+                            ({"AAA": None, "BBB": 0.0}, {"AAA": 11.0, "BBB": 5.2})):
+            _batch_book(tmp_path)
+            book = json.loads(path.read_text())
+            for row in book["open"]:
+                row["last_mark"] = marks[row["symbol"]]
+            path.write_text(json.dumps(book))
+            closed, failed = vr.close_bot_batch([
+                {"symbol": "AAA", "market": "asx", "price": 11.0}, {"symbol": "BBB", "market": "asx", "price": 5.2}])
+            assert failed == [] and {c["symbol"]: c["exit_price"] for c in closed} == want
+            for c in closed:       # ... and the R is that price's
+                assert c["exits"][-1]["price"] == want[c["symbol"]]
+
+    def test_a_price_typed_into_the_single_form_is_booked_as_typed(self, tmp_path, monkeypatch):
+        _enable(monkeypatch, tmp_path)
+        _batch_book(tmp_path)
+        path = _mfile(tmp_path, "asx")
+        book = json.loads(path.read_text())
+        book["open"][0]["last_mark"] = 9.4
+        path.write_text(json.dumps(book))
+        assert vr.close_bot_position("AAA", "asx", 10.5)["exit_price"] == 10.5
+
     def test_all_failed_batch_closes_nothing_and_reports_it(self, tmp_path, monkeypatch):
         _enable(monkeypatch, tmp_path)
         _batch_book(tmp_path)
