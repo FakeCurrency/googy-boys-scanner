@@ -2600,6 +2600,24 @@ SCAN_COVERAGE_MIN_UNIVERSE = 50
 # carries all three numbers as literals (tests/test_js_config_mirrors.py).
 SCAN_COVERAGE_PRICEABLE_AMBER_PCT = {"asx": 95}
 
+# THE WIN CHANCE BESIDE A PLAN (owner, 2026-12-25: "really highlight statistically
+# which trades pay best or have the best probability"). DISPLAY ONLY:
+# scanner/plan_odds.py reads these and nothing in the trade path may
+# (tests/test_plan_odds.py). They say which rows the test in
+# docs/DECISIONS_2026-10-14.md ("which setups pay best?") judged, so a row outside
+# them gets no odds rather than a guess. They are the bot's floors AS THEY STOOD
+# at the test: moving a bot floor does not move these.
+ODDS_MARKETS = ("asx", "nasdaq")              # the test had no crypto in it
+ODDS_PLAN_TFS = ("1W", "3D", "1D")
+ODDS_MIN_SESSIONS_BEFORE = 250                # a year of prices before the day it is judged on
+ODDS_MIN_PRICE = {"asx": 0.05, "nasdaq": 1.0}
+ODDS_MIN_TURNOVER = {"asx": 250_000, "nasdaq": 2_000_000}    # average of 20 sessions
+ODDS_STOP_PCT = (1.0, 25.0)                   # how far under the close the stop may sit
+ODDS_T1_MIN_PCT = 1.0                         # target 1 nearer than this is at the door...
+ODDS_T1_MIN_R = 0.25                          # ...and so is one under a quarter of the risk
+ODDS_MAX_DAY_FACTOR = 4.0                     # a one-day move past four times in that year: not judged
+ODDS_MIN_DAY_RANGE = 0.01                     # under 1% a day a price is being held still (a takeover bid)
+
 # Minimum average daily dollar-volume for a name to qualify as a sector-page
 # "mover" (sectors.enrich) — per PAGE market key. Movers are trade candidates
 # in the owner's eye, so illiquid names that spike on nothing are excluded.

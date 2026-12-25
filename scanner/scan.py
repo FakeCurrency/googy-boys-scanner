@@ -813,10 +813,11 @@ def _report_sma_proxies(results: list[dict]) -> None:
               f"proxy level: {shown}")
 
 
-# Top-level keys the scan returns for the RUNNER and never publishes in
-# <market>_vivek.json: run.py copies both into the slim <market>_prices.json,
-# the one file the journal reads them from (REFINE200 #72). ~27KB a market.
-_RUNNER_ONLY_KEYS = ("prices", "price_age")
+# Top-level keys the RUNNER holds and never publishes in <market>_vivek.json as
+# they are: run.py copies the first two into the slim <market>_prices.json, the
+# one file the journal reads them from (REFINE200 #72, ~27KB a market);
+# `plan_odds` is stamped on the published rows below.
+_RUNNER_ONLY_KEYS = ("prices", "price_age", "plan_odds")
 
 
 def published(vk: dict, market_key: str, caps: dict | None = None,
@@ -837,11 +838,17 @@ def published(vk: dict, market_key: str, caps: dict | None = None,
         The bot's per-sector cap reads its OWN copy of the rows, enriched by
         vivek_run from the same cache; this copy never reaches it.
 
+    A third, `odds` (owner, 2026-12-25): {"w", "t", "s"}, how many in 100 plans
+    of this shape make money, reach target 1 or hit the stop first, off
+    `vk["plan_odds"]`, which run.py works out beside the rows (scanner/plan_odds.py).
+    Sparse: only a row the test behind them judged. Never on `vk`'s own rows.
+
     And it leaves out `_RUNNER_ONLY_KEYS`. `caps` / `sectors` default to the
     committed caches; tests pass their own."""
     from . import marketcaps, sectorcache
     caps = marketcaps.load_cache() if caps is None else caps
     smap = sectorcache.sector_map_for(market_key, sectors)
+    odds = vk.get("plan_odds") or {}
     rows = []
     for r in vk.get("results") or []:
         if not isinstance(r, dict):
@@ -849,6 +856,8 @@ def published(vk: dict, market_key: str, caps: dict | None = None,
             continue
         row = dict(r)
         sym = str(row.get("symbol") or "")
+        if sym in odds:
+            row["odds"] = odds[sym]
         if not str(row.get("sector") or "").strip():
             sec = smap.get(sym.upper())
             if sec:

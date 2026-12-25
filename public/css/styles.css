@@ -1920,6 +1920,10 @@ body { letter-spacing: -0.012em; }
 .rday.up { color: var(--green); }
 .rday.down { color: var(--red-ink); }
 .rday.est { opacity: 0.9; }   /* an estimate (its title says so; UI100 #33 dropped the "~") */
+/* The chance of making money (owner, 2026-12-25): a plain number, never a colour
+   (a high one is a near target, not a better trade). 60 and over stands out. */
+.rodds { font: 600 11px/1 var(--mono); color: var(--muted); white-space: nowrap; }
+.rodds.hi { color: var(--text); font-weight: 800; }
 .skeleton { height: 76px; }
 @media (max-width: 680px) {
   .row-price { min-width: 68px; padding: 0 2px; }
@@ -2339,6 +2343,12 @@ body { letter-spacing: -0.012em; }
 }
 .vk-size input:focus { border-color: var(--blue); }   /* the ring is input:focus-visible's (#94) */
 .vk-size input[data-k="risk"] { width: 52px; }
+
+/* ── The chances of the opened row's plan (owner, 2026-12-25) ────────────── */
+.vk-odds { margin: 0; font: 500 13px/1.5 var(--sans); color: var(--text-2); }
+.vk-odds b { color: var(--text); font-weight: 700; }
+.vk-odds-note { color: var(--muted); }
+.vk-odds-note a { color: var(--blue-ink); }
 
 /* ── UX-20 #15+#16: ⌘K command palette (nav.js, every page) ──────────────── */
 .cp-overlay {
@@ -2896,7 +2906,7 @@ body.has-site-tabs #gbs-update-nudge { bottom: calc(76px + env(safe-area-inset-b
 :root :is(td, th, time, .num,
   [class*="-val"], [class*="-pct"], [class*="-price"], [class*="-px"],
   .cl-ohlc, .ohlc-v, .ohlc-chg, .ct-price, .ct-nav-pos, .chart-legend,
-  .row-price, .rprice, .row-cap, .row-held, .rday, .rd-vol, .chg,
+  .row-price, .rprice, .row-cap, .row-held, .rday, .rodds, .vk-odds, .rd-vol, .chg,
   .vk-rr, .vk-entry, .vk-sl, .vk-tp, .vk-size-out, .vk-axis-tick,
   .dh-rr, .dh-stop, .dh-sub, .detail-prices, .rp-pos, .rp-sl, .rp-tp, .lg-r,
   .rk-rr, .rk-score, .rk-held, .rg-held, .w3-r, .w3-held,

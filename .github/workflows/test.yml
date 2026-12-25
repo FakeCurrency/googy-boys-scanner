@@ -331,6 +331,11 @@ jobs:
       - name: Deck truth (feed closes, empty tab, forming trigger, proxy plans)
         if: success() || failure()
         run: node test/deck_truth.test.js
+      # How often a plan like this wins (2026-12-25): plain numbers on the deck,
+      # never a colour, and the test's own table on the system page.
+      - name: Win chance on the deck and the test behind it
+        if: success() || failure()
+        run: node test/plan_odds.test.js
       # Audit 2026-12-02 Phase 1 suites (races, timeouts, null-last sorting, SW).
       - name: Deck races, null-last sort, SW fallback (audit 2026-12-02)
         if: success() || failure()

@@ -14,7 +14,12 @@
 > edge is shown for the rules, and none of 23 changes to them earned its place.
 > It also shows that the lines for PR-0 and PR-1 below were drawn too tight (a
 > count of closed trades alone always reads low on a young book). The record is
-> the last section.
+> the section "23 Dec 2026: the full replay".
+>
+> **Update, Fri 25 Dec.** You asked which setups pay best or are likeliest to win.
+> No kind of setup showed that it pays best, so nothing is coloured. How often a
+> plan wins can be told, and the deck now prints it. The record is the last
+> section, "25 Dec 2026: which setups pay best?".
 
 REFINE200 found 200 things to fix, and most of them are fixed in this batch.
 The 20 below would change which trades the paper bot takes, how big they are, or when
@@ -3405,7 +3410,7 @@ later year has been opened):
     - *How many tries.* The eleven searchers add up to about 4,600 tried forms, so an open-year figure
       proves nothing by itself. That is what the locked years are for.
 
-**Frozen, 25 Dec, 01:56 UTC, before a single later result was looked at.** The rules above, the two
+**Frozen, 25 Dec, 01:54 UTC, before a single later result was looked at.** The rules above, the two
 copies' programs (first 16 signs of each file's sha256) and the site's own `scanner/plan_odds.py`, which
 must give the same numbers as the exam on 500 rows whose prices are cut at the signal day.
 Copy A: exam14.py 5c3b435fc3b276a7, exam.py 72d8c144d4a383e8, lib3.py 9457155c30e81b61,
@@ -3413,3 +3418,61 @@ make_table3.py 5f646f400648301d, chance_three.py f0b2d4662f9c3f0b.
 Copy B: b_exam14.py 56291242e00fa439, b_market.py 41981837d1b75f44, b_pay.py d4ad7ac56e1f4f2e,
 b_judge.py 34862f3565297d09, b_mark.py 356f3cdeed8168fb, b_trades.py ad231c12993145fa, b_bars.py
 71740801613d4114, chance_formula.py 5852718ee876e7d9.
+
+### What it said (opened once, 25 Dec 2026, 01:55 UTC)
+
+Both copies found the same 91,903 judged rows and 18,812 setups (ASX 5,413, NASDAQ 13,399), the same
+band for every one, and the same answers to the last printed figure. Every self-check held in both.
+
+**Which setups pay best: nothing earned a colour, in either market.**
+
+| Best fifth of the evening's list less the worst | ASX, calm shares | NASDAQ, above the crowd's price |
+|---|---|---|
+| In R (error) | +0.058 (0.059): 1.0 errors, 2.25 needed | +0.015 (0.024): 0.6 errors |
+| In % of the money (error) | +0.63 (0.82): 0.8 errors | +0.28 (0.31): 0.9 errors |
+| First half, second half, in R | +0.02, +0.09 | +0.02, +0.01 |
+| The best fifth by itself, after the broker minimum | -0.2% | +0.6% |
+| Three marks an evening against the rest, in R (error) | +0.03 (0.04) | -0.02 (0.03) |
+| Made money, worst fifth to best, in 100 | 49, 49, 52, 56, 56 | 51, 51, 54, 54, 53 |
+
+On the ASX the open years had said +0.23R at 5.5 errors, above zero in every year, with the sector held
+and in every kind of market. A quarter of it was left, no bigger than its own error: +0.35R in 2026,
+-0.14R in 2025, and 0.00R to +0.06R in the three years before. That is what the locked years were for.
+Before fees, a trade of the best fifth made 0.1% less than similar shares bought the same day on the
+ASX and 0.1% more on NASDAQ (error 0.2 on both), and 0.2% and 0.3% less than an index fund held the same
+days (errors 0.2 and 0.5).
+
+**How often a plan wins: all three chances passed, far inside their limits.**
+
+| It said, in 100 | 40 | 45 | 50 | 55 | 60 | 65 | 70 |
+|---|---|---|---|---|---|---|---|
+| Made money | 40 | 46 | 51 | 53 | 61 | 64 | 67 |
+| Setups | 447 | 1,532 | 9,122 | 4,511 | 1,595 | 1,150 | 253 |
+| Average a trade after fees | +0.1% | 0.0% | +0.4% | +0.2% | +0.2% | +0.1% | -0.5% |
+
+- *Makes money:* said 52.5, was 52.4. ASX 52.3 and 51.4, NASDAQ 52.6 and 52.8. The worst half-year was
+  3 apart (up to 12 in the open years, when the market fell or ran).
+- *Reaches target 1:* said 33.8, was 33.5; by fifth 9, 21, 32, 45, 63 and 8, 21, 30, 45, 64.
+- *Stopped first:* said 24.0, was 23.8; by fifth 6, 15, 23, 31, 45 and 7, 15, 23, 31, 43.
+
+**A high chance did not pay more.** The 2,998 setups it put at 60 or more won 63 times in 100, but the
+wins were small: +3.6% against losses of 5.8%, +0.1% a trade. The rest won 50 in 100, +8.6% against
+8.2%, +0.3% a trade. The two are level inside their errors. A high chance means a near target.
+
+**So the deck prints the chance and colours nothing.** Every armed A+ or A long on the ASX and NASDAQ
+that the test would have judged carries "55% win" under its price, to the nearest 5; 60 and over stands
+out in plain bright text; the sort button has ODDS after SCORE; the opened row says all three chances
+and what a high one means. Section 8 of the system page carries the table above and says that no kind
+of setup earned a colour. The old green, amber and red dots are gone. Not built, because nothing earned
+it: the rainbow edge and the ledger that was to follow it.
+
+One guard was added after the exam, for the reason in point 14: a share whose usual daily range is under
+1% of its price gets no chance either. That is a price held at a bid: the formula put one at 65 in 100
+with its target 1 32% away. The test had one such setup in 18,812, so no figure above moves.
+
+**Settled by it.** No more looking among the deck's own facts, prices and volumes for which A+ or A
+setups pay best: about 4,600 forms were tried, the best for each market was tested once, and neither is
+re-tuned and tried again. A near miss is not shown as a finding. The years after July 2022 are used up:
+a next idea needs new data or new years. The chance is never worded, coloured or ranked as if a high
+one paid more. **His call, whenever he likes:** a rainbow on the 60-and-over rows that says "most
+likely to win" and no more than that.

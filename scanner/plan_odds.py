@@ -1,0 +1,151 @@
+"""HOW OFTEN A PLAN LIKE THIS WINS: the chance the deck prints on an armed A+ or A long (owner, 25 Dec 2026).
+
+Viv: "really highlight statistically which trades pay best or have the best probability". Both were tested. Which
+kind of setup PAYS best: nothing earned a colour, so nothing here picks or marks a row. How OFTEN a plan wins: this
+formula was right on 18,812 setups it had never seen (said 45, was 46; said 60, was 61; said 65, was 64). The study,
+its pass mark and both answers are in docs/DECISIONS_2026-10-14.md, "25 Dec 2026: which setups pay best?".
+
+``chances`` is the exact answer for a price that wanders with no skill in it: how far away the stop and target 1 are,
+and how much the share moves in a day, say how often a plan makes money, reaches target 1 before its stop, or is
+stopped first, inside the bot's 28 days. Nothing in it was fitted to trade results. A HIGH CHANCE IS NOT A BETTER
+TRADE: it means a near target, which is hit more often and pays less. On those setups the plans it put at 60 or more
+won 63 in 100 and made no more money than the rest. Never word it, colour it or rank by it as if it did.
+
+DISPLAY ONLY (tests/test_plan_odds.py): run.py keeps the answer BESIDE the rows and scan.published() stamps it on the
+published copy, so the rows the bot is handed never carry it, and nothing in the trade path may import this file or
+read its field. It reads no rule of the bot's. A row the test never judged (config.ODDS_*) gets no odds rather than a
+guess, one share's odd bars cost only its own, and nothing here can cost the scan.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+
+import numpy as np
+
+from . import config
+from .indicators import atr
+
+# ── the coin flip of a plan's shape ──────────────────────────────────────────
+# Constants measured on prices, never on trade results: a share's usual daily move is about two thirds of its
+# 14-day average true range; it spends about half its time 1.4 times as fast and half 1.4 times as slow; a liquid
+# share gained 0.03% a day; 28 calendar days hold 21 sessions.
+MOVE_PER_ATR, SPEED, DRIFT, SESSIONS = 0.68, 1.4, 0.0003, 21.0
+# A target 1 at the door banks less than the round trip costs: the share of such hits that still lose, and how fast
+# it fades as target 1 moves away. Fees are the replay's round trip.
+GIVE_BACK, FADE = 0.30, 3.6
+FEES = {"asx": 0.0014, "nasdaq": 0.0010}
+_TERMS = range(-6, 7)
+
+
+def _cdf(x: float) -> float:
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+
+def _exp(x: float) -> float:
+    return math.exp(min(50.0, max(-50.0, x)))
+
+
+def _first(near: float, far: float, sigma: float, mu: float) -> float:
+    """The chance that a wandering log price meets the line +near before the line -far within SESSIONS days."""
+    s, width, m, p = sigma * math.sqrt(SESSIONS), near + far, mu / sigma ** 2, 0.0
+    for k in _TERMS:
+        x = near + 2 * k * width
+        ax = abs(x)
+        p += math.copysign(1.0, x) * (_exp(m * (near - ax)) * _cdf((mu * SESSIONS - ax) / s)
+                                      + _exp(m * (near + ax)) * _cdf((-ax - mu * SESSIONS) / s))
+    return p
+
+
+def _neither_above(up: float, down: float, sigma: float, mu: float, floor: float) -> float:
+    """The chance that neither line is met and the last log price stands above ``floor``."""
+    s, width, m, gone, p = sigma * math.sqrt(SESSIONS), up + down, mu / sigma ** 2, mu * SESSIONS, 0.0
+    for k in _TERMS:
+        for c, sign in ((2 * k * width, 1.0), (2 * up + 2 * k * width, -1.0)):
+            p += sign * _exp(m * c) * (_cdf((up - c - gone) / s) - _cdf((floor - c - gone) / s))
+    return p
+
+
+def _number(*values) -> bool:
+    return all(isinstance(v, (int, float, np.floating, np.integer)) and not isinstance(v, bool) and math.isfinite(v)
+               for v in values)
+
+
+def chances(stop_pct, t1_pct, atr_pct, market: str) -> dict | None:
+    """{"win", "t1", "stop"}: the three chances (0 to 1) of a LONG plan, or None for a plan that has no shape.
+
+    ``stop_pct`` and ``t1_pct`` are the distances of the stop and of target 1 from the signal's close, in %;
+    ``atr_pct`` the 14-day average true range as a share of that close (0.03 = 3%)."""
+    if market not in FEES or not _number(stop_pct, t1_pct, atr_pct):
+        return None
+    if not (stop_pct > 0 and t1_pct > 0 and atr_pct > 0):
+        return None
+    up, down = math.log1p(t1_pct / 100), -math.log1p(-min(float(stop_pct), 95.0) / 100)
+    fee, move = FEES[market], MOVE_PER_ATR * max(float(atr_pct), 2e-3)
+    win = hit = stop = 0.0
+    for speed in (SPEED, 1 / SPEED):
+        sigma = move * speed
+        mu = DRIFT - sigma ** 2 / 2
+        t1 = _first(up, down, sigma, mu)
+        room = max(0.0, (t1_pct / 400 - fee) / (0.75 * sigma))
+        win += (t1 * (1 - GIVE_BACK * math.exp(-FADE * room))
+                + _neither_above(up, down, sigma, mu, min(fee, up * 0.999))) / 2
+        hit += t1 / 2
+        stop += _first(down, up, sigma, -mu) / 2
+    return {"win": min(0.99, max(0.01, win)), "t1": min(0.99, max(0.002, hit)), "stop": min(0.99, max(0.002, stop))}
+
+
+def for_row(row: dict, frame, market_key: str) -> dict | None:
+    """{"day", "win", "t1", "stop"} for one scan row, or None for a row the test never judged.
+
+    ``frame`` is the daily history up to the close the row was graded on (scan._completed)."""
+    if (row.get("dir") != "LONG" or row.get("grade_raw") not in config.TRADEABLE_GRADES or not row.get("armed")
+            or row.get("headline_tf") not in config.ODDS_PLAN_TFS or row.get("is_product")):
+        return None
+    before = config.ODDS_MIN_SESSIONS_BEFORE
+    if frame is None or len(frame) <= before:
+        return None
+    close, volume = (frame[k].to_numpy(dtype=float) for k in ("Close", "Volume"))
+    price, stop, t1, graded = float(close[-1]), row.get("stop"), row.get("tp1"), row.get("price")
+    if not _number(price, stop, t1, graded) or not price > 0 or not volume[-1] > 0:
+        return None
+    if not math.isclose(price, graded, rel_tol=1e-5):
+        return None                                   # these bars do not end on the close the row was graded on
+    stop_pct, t1_pct = 100 * (1 - stop / price), 100 * (t1 / price - 1)
+    lo, hi = config.ODDS_STOP_PCT
+    if not (lo <= stop_pct <= hi and t1_pct >= config.ODDS_T1_MIN_PCT and t1_pct >= config.ODDS_T1_MIN_R * stop_pct):
+        return None
+    turnover = float(np.mean(close[-20:] * volume[-20:]))
+    if not (price >= config.ODDS_MIN_PRICE[market_key] and turnover >= config.ODDS_MIN_TURNOVER[market_key]):
+        return None
+    year = close[-before - 1:]
+    if not (year > 0).all() or not np.abs(np.diff(np.log(year))).max() <= math.log(config.ODDS_MAX_DAY_FACTOR):
+        return None
+    move = float(atr(frame, 14).iloc[-1]) / price
+    if not move >= config.ODDS_MIN_DAY_RANGE:
+        return None
+    said = chances(stop_pct, t1_pct, move, market_key)
+    return None if said is None else {"day": str(frame.index[-1])[:10], **said}
+
+
+def for_scan(vk: dict, frames: dict, universe: list, market_key: str) -> dict:
+    """{symbol: {"w", "t", "s"}} for one market's scan: how many in 100 plans of this shape make money, reach target 1
+    and hit the stop first. {} for a market the test had none of. Reads ``vk`` and changes nothing in it."""
+    if market_key not in config.ODDS_MARKETS:
+        return {}
+    from .scan import _completed
+    clock = dt.datetime.fromisoformat(vk["generated_at"])        # the clock the scan dropped a forming bar by
+    ticker = {u.get("symbol"): u.get("yf") for u in universe}
+    got: dict = {}
+    for row in vk.get("results") or []:
+        try:
+            frame = frames.get(ticker.get(row.get("symbol")))
+            said = None if frame is None else for_row(row, _completed(market_key, frame, clock), market_key)
+        except (KeyError, IndexError, AttributeError, TypeError, ValueError, ArithmeticError):
+            said = None                               # one share's odd bars: no odds for it
+        if said:
+            got[row["symbol"]] = said
+    today = max((x["day"] for x in got.values()), default=None)
+    return {sym: {"w": round(100 * x["win"]), "t": round(100 * x["t1"]), "s": round(100 * x["stop"])}
+            for sym, x in got.items() if x["day"] == today}      # a share whose bars end sooner is left out
