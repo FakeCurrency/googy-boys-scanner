@@ -3,7 +3,10 @@
 Viv: "really highlight statistically which trades pay best or have the best probability". Both were tested. Which
 kind of setup PAYS best: nothing earned a colour, so nothing here picks or marks a row. How OFTEN a plan wins: this
 formula was right on 18,812 setups it had never seen (said 45, was 46; said 60, was 61; said 65, was 64). The study,
-its pass mark and both answers are in docs/DECISIONS_2026-10-14.md, "25 Dec 2026: which setups pay best?".
+its pass mark and both answers are in docs/DECISIONS_2026-10-14.md, "25 Dec 2026: which setups pay best?". Coins, and
+plans with a stop more than 25% away, sat their own tests the same day ("the win number on coins"): on coins it said
+49 and was 45, so a coin's number is a rougher one. A chance that failed on a market is not given there
+(config.ODDS_SHOWN).
 
 ``chances`` is the exact answer for a price that wanders with no skill in it: how far away the stop and target 1 are,
 and how much the share moves in a day, say how often a plan makes money, reaches target 1 before its stop, or is
@@ -100,7 +103,8 @@ def chances(stop_pct, t1_pct, atr_pct, market: str) -> dict | None:
 
 
 def for_row(row: dict, frame, market_key: str) -> dict | None:
-    """{"day", "win", "t1", "stop"} for one scan row, or None for a row the test never judged.
+    """{"day", "win", "t1", "stop"} for one scan row, less a chance that failed its test there (config.ODDS_SHOWN), or
+    None for a row the tests never judged.
 
     ``frame`` is the daily history up to the close the row was graded on (scan._completed)."""
     if (row.get("dir") != "LONG" or row.get("grade_raw") not in config.TRADEABLE_GRADES or not row.get("armed")
@@ -113,11 +117,14 @@ def for_row(row: dict, frame, market_key: str) -> dict | None:
     price, stop, t1, graded = float(close[-1]), row.get("stop"), row.get("tp1"), row.get("price")
     if not _number(price, stop, t1, graded) or not price > 0 or not volume[-1] > 0:
         return None
-    if not math.isclose(price, graded, rel_tol=1e-5):
-        return None                                   # these bars do not end on the close the row was graded on
+    # These bars must end on the close the row was graded on. A row's price is rounded to 8 places, which moves a coin
+    # worth a fraction of a cent by more than the first allowance.
+    if not math.isclose(price, graded, rel_tol=1e-5, abs_tol=5.1e-9):
+        return None
     stop_pct, t1_pct = 100 * (1 - stop / price), 100 * (t1 / price - 1)
     lo, hi = config.ODDS_STOP_PCT
-    if not (lo <= stop_pct <= hi and t1_pct >= config.ODDS_T1_MIN_PCT and t1_pct >= config.ODDS_T1_MIN_R * stop_pct):
+    if not (lo <= stop_pct <= config.ODDS_FAR_STOP_PCT and t1_pct >= config.ODDS_T1_MIN_PCT
+            and t1_pct >= config.ODDS_T1_MIN_R * stop_pct):
         return None
     dollars = volume if config.MARKETS[market_key].volume_is_usd else close * volume     # a coin's volume is in US$
     turnover = float(np.mean(dollars[-20:]))
@@ -130,13 +137,15 @@ def for_row(row: dict, frame, market_key: str) -> dict | None:
     if not move >= config.ODDS_MIN_DAY_RANGE:
         return None
     said = chances(stop_pct, t1_pct, move, market_key)
-    return None if said is None else {"day": str(frame.index[-1])[:10], **said}
+    passed = config.ODDS_SHOWN[market_key]["near" if stop_pct <= hi else "far"]
+    return None if said is None else {"day": str(frame.index[-1])[:10], **{k: said[k] for k in passed}}
 
 
 def for_scan(vk: dict, frames: dict, universe: list, market_key: str) -> dict:
     """{symbol: {"w", "t", "s"}} for one market's scan: how many in 100 plans of this shape make money, reach target 1
-    and hit the stop first. {} for a market the test had none of. Reads ``vk`` and changes nothing in it."""
-    if market_key not in config.ODDS_MARKETS:
+    and hit the stop first (less one that failed its test there). {} for a market the tests had none of. Reads ``vk``
+    and changes nothing in it."""
+    if market_key not in config.ODDS_SHOWN:
         return {}
     from .scan import _completed
     clock = dt.datetime.fromisoformat(vk["generated_at"])        # the clock the scan dropped a forming bar by
@@ -151,5 +160,5 @@ def for_scan(vk: dict, frames: dict, universe: list, market_key: str) -> dict:
         if said:
             got[row["symbol"]] = said
     today = max((x["day"] for x in got.values()), default=None)
-    return {sym: {"w": round(100 * x["win"]), "t": round(100 * x["t1"]), "s": round(100 * x["stop"])}
+    return {sym: {k: round(100 * x[name]) for k, name in (("w", "win"), ("t", "t1"), ("s", "stop")) if name in x}
             for sym, x in got.items() if x["day"] == today}      # a share whose bars end sooner is left out

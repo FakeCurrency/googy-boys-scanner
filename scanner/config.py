@@ -2620,16 +2620,25 @@ SCAN_COVERAGE_PRICEABLE_AMBER_PCT = {"asx": 95}
 # THE WIN CHANCE BESIDE A PLAN (owner, 2026-12-25: "really highlight statistically
 # which trades pay best or have the best probability"). DISPLAY ONLY:
 # scanner/plan_odds.py reads these and nothing in the trade path may
-# (tests/test_plan_odds.py). They say which rows the test in
-# docs/DECISIONS_2026-10-14.md ("which setups pay best?") judged, so a row outside
-# them gets no odds rather than a guess. They are the bot's floors AS THEY STOOD
-# at the test: moving a bot floor does not move these.
-ODDS_MARKETS = ("asx", "nasdaq")              # the test had no crypto in it
+# (tests/test_plan_odds.py). They say which rows the tests in
+# docs/DECISIONS_2026-10-14.md judged ("which setups pay best?", then "the win
+# number on coins", which also took the plans with a stop past 25%), so a row
+# outside them gets no odds rather than a guess. They are the bot's floors AS THEY
+# STOOD at the tests: moving a bot floor does not move these.
+# ODDS_SHOWN: which of the three chances passed its test, per market, for a plan
+# whose stop is near (ODDS_STOP_PCT) or far (up to ODDS_FAR_STOP_PCT). One that
+# failed is left out; a market not named gets none.
+ODDS_SHOWN = {
+    "asx": {"near": ("win", "t1", "stop"), "far": ("win",)},
+    "nasdaq": {"near": ("win", "t1", "stop"), "far": ("win", "t1", "stop")},
+    "crypto": {"near": ("win", "stop"), "far": ("win", "t1", "stop")},
+}
 ODDS_PLAN_TFS = ("1W", "3D", "1D")
 ODDS_MIN_SESSIONS_BEFORE = 250                # a year of prices before the day it is judged on
-ODDS_MIN_PRICE = {"asx": 0.05, "nasdaq": 1.0}
-ODDS_MIN_TURNOVER = {"asx": 250_000, "nasdaq": 2_000_000}    # average of 20 sessions
-ODDS_STOP_PCT = (1.0, 25.0)                   # how far under the close the stop may sit
+ODDS_MIN_PRICE = {"asx": 0.05, "nasdaq": 1.0, "crypto": 0.0}
+ODDS_MIN_TURNOVER = {"asx": 250_000, "nasdaq": 2_000_000, "crypto": 3_000_000}    # average of 20 sessions
+ODDS_STOP_PCT = (1.0, 25.0)                   # how far under the close a near stop sits
+ODDS_FAR_STOP_PCT = 80.0                      # ...and a far one, at most
 ODDS_T1_MIN_PCT = 1.0                         # target 1 nearer than this is at the door...
 ODDS_T1_MIN_R = 0.25                          # ...and so is one under a quarter of the risk
 ODDS_MAX_DAY_FACTOR = 4.0                     # a one-day move past four times in that year: not judged

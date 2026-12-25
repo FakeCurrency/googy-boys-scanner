@@ -3550,3 +3550,41 @@ work. The shares' test had no coin in it, so a number on a coin would have been 
     - *The open years:* makes money, said and was: ASX 48.6 and 47.6, NASDAQ 48.9 and 53.9, coins 46.9 and
       45.8. Stopped first was said about twice too often on shares (8.8 and 4.5, 7.7 and 4.2), so I expect
       it to fail there. Then it is left out, as in point 7.
+
+### What it said on coins and on far stops (each opened once, 25 Dec 2026, 03:39 and 03:43 UTC)
+
+**The win number passed on coins and on every market's far stops, so they get it.** It ran too high on
+coins and on the ASX's far stops, inside the limits, and the site says so beside the number.
+
+| Makes money | Setups | It said | It was (error) | First half, second half | Worst fifth, less the miss |
+|---|---|---|---|---|---|
+| Coins, stop within 25% | 687 | 50.3 | 46.4 (4.7) | -0.8, -6.2 | 7.1 |
+| Coins, stop over 25% away | 705 | 47.7 | 43.1 (5.2) | -4.0, -5.0 | 6.1 |
+| ASX, stop over 25% away | 1,448 | 48.7 | 43.0 (2.5) | -8.8, -3.8 | 4.2 |
+| NASDAQ, stop over 25% away | 3,546 | 49.0 | 49.3 (2.8) | -3.1, +3.3 | 2.8 |
+
+- *Coins, together:* 1,392 setups on 113 coins, said 49.0, was 44.8. It said 45 and 39 did, 50 and 47, 55 and
+  55, 60 and 55. Single half-years were up to 23 in 100 out (first half of 2026; +16 in the second half of 2023):
+  one coin's plan is mostly a bet on which way all coins go. A trade averaged +0.8% after fees (error
+  2.7), so no edge is shown either way.
+- *Reaches target 1:* coins with a near stop said 40.3, was 38.6, and **failed**: in the fifth it thought least
+  likely 26 in 100 got there, not 16 (12.1 out once the overall miss is off, 12 allowed). Coins jump further
+  than the formula thinks. Far stops: coins said 20.2, was 21.4, passed; NASDAQ said 10.8, was 10.3, passed; ASX
+  said 13.6, was 11.3, **failed** in its top fifth (8.3 out, 7 allowed).
+- *Stopped first:* coins near said 34.8, was 39.9, passed; coins far 13.0 and 8.9, passed; NASDAQ far 5.6 and 4.1,
+  passed; ASX far 7.0 and 3.7, **failed** (a share that has just been wild calms down before it falls that far).
+- *A high number on coins* paid no more either: the 83 at 60 or more made +0.2% a trade, the rest +0.8%.
+
+**So the site shows** the win number on every armed A+ or A long of the three markets that a test judged, with a
+stop up to 80% away. A chance that failed is left out of the opened row: target 1 on coins with a near stop, target 1
+and the stop on the ASX with a far one. A coin's opened row says that the win number has run about 4 too high there,
+an ASX plan with a far stop that it has run about 6 too high.
+
+**The key.** Over the deck's list, one line: "45% win = 45 of 100 plans like it make money in 28 days". A tap opens
+what is behind it, with what the 18,812 share setups of the first test did by the number on the row:
+
+| On the row | Setups | Made money | Average win | Average loss | Average trade |
+|---|---|---|---|---|---|
+| 45% or less | 2,181 | 44 | +11.9% | -9.2% | 0.0% |
+| 50% or 55% | 13,633 | 51 | +8.1% | -8.0% | +0.3% |
+| 60% or more | 2,998 | 63 | +3.6% | -5.8% | +0.1% |

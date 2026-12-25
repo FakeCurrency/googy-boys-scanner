@@ -223,6 +223,7 @@
     const p1 = (v) => (num(v) == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`);
     const n0 = (v) => (num(v) == null ? "—" : Math.round(v).toLocaleString("en-AU"));
     const hi = t.high || {}, lo = t.rest || {}, pay = t.pay || {}, fee = t.broker_minimum, two = [["t1", "Target 1"], ["stop", "The stop first"]];
+    const later = t.later || [], coins = t.coins, WHO = { coins: "Coins", asx: "ASX", nasdaq: "NASDAQ" };
     const one = (m, name) => (pay[m] ? `on ${name}, ${PAY_RULE[pay[m].rule] || "the best rule"} (${pay[m].r < 0 ? "−" : "+"}${Math.abs(pay[m].r)}R, ${pay[m].errors.toFixed(1)} times its own error)` : "");
     return `<h3 class="bt-h">How often a plan like this wins <span class="bt-when">tested once, ${esc(t.run)}</span></h3>` +
       `<p class="bt-lead">The “% win” on the deck: how many in 100 plans of that shape make money inside 28 days when bought at the last close, after ` +
@@ -238,6 +239,13 @@
       (fee ? `And a broker's minimum eats a small win: at A$${fee.asx} a deal on A$${n0(fee.on)}, the ASX setups it put at ${int(t.high_from)} or more made money ` +
         `${int(fee.asx_high_made)} times in 100, not ${int(fee.asx_high_before)}. ` : "") +
       `The whole market moves it too: single half-years were up to ${int(t.worst_half_year)} in 100 out here, and up to ${int(t.worst_before)} in the years before.</p>` +
+      (later.length ? `<p class="bt-lead"><strong>Coins, and plans with a stop more than 25% away,</strong> sat their own test the same day, on the same years. The formula ` +
+        `is the same; a coin gets 28 trading days, not 21, and about ${coins.fee}% in fees.</p>` +
+        `<table class="sys-t bt-t"><tr><th>Tested</th><th>it said</th><th>made money</th><th>setups</th></tr>` +
+        later.map((c) => `<tr><td>${WHO[c.who]}, stop ${c.stop === "far" ? "over 25% away" : "within 25%"}</td><td>${c.said.toFixed(1)} in 100</td><td>${c.made.toFixed(1)}</td><td>${n0(c.setups)}</td></tr>`).join("") + `</table>` +
+        `<p class="bt-lead">All four are inside the limits set beforehand, but a coin's number is a rougher one: it ran about ${int(coins.said - coins.made)} in 100 too high, and as coins rise and fall ` +
+        `together, single half-years were up to ${int(coins.worst_half_year)} in 100 out. Coins that have died since are not in the test, which flatters it. A chance that failed its test (TP1 on ` +
+        `coins with a near stop, TP1 and the stop on the ASX with a far one) is left out of the opened row.</p>` : "") +
       `<p class="bt-lead"><strong>Which kind of setup pays best? None showed it.</strong> About ${n0(pay.tried)} ideas were tried on the years before. The best one ` +
       `for each market was then tested once on these years: ${[one("asx", "the ASX"), one("nasdaq", "NASDAQ")].filter(Boolean).join("; ")}. ` +
       `The mark set beforehand was ${pay.needed} times, so no row on the deck is coloured for it.</p>`;

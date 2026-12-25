@@ -78,7 +78,10 @@ Top to bottom:
   and the market cap (with its date when over 30 days old). Under the price an A+
   or A long the scan could judge carries its chance of making money, "55% win"
   (`.rodds`: to the nearest 5, one plain style, never a colour); the opened row
-  says all three chances (`.vk-odds`) and ODDS sorts by it. Rows are keyboard-operable
+  says the rest (`.vk-odds`) and ODDS sorts by it. The key to it is one line
+  between the toolbar and the list (`#odds-key` in index.html, a `<details>`
+  with no script): "45% win = 45 of 100 plans like it make money in 28 days",
+  with what past plans did behind a tap (2026-12-25). Rows are keyboard-operable
   (`role=button`, `tabindex=0`, `aria-expanded`, Enter/Space to expand). Grade
   is always the letter and direction always an arrow shape (▲/▼) — never colour
   alone (backlog #95). Large lists window at 300 rows (`state._showAll`).

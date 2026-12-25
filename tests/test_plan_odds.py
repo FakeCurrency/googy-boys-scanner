@@ -4,6 +4,8 @@ scanner/plan_odds.py says how many in 100 plans of a shape make money, reach tar
 passed the test of docs/DECISIONS_2026-10-14.md ("which setups pay best?") on 18,812 setups it had never seen; no
 rule for which setups PAY best did, so nothing here marks or colours a row. Held here: the formula gives the numbers
 the test judged; a row the test never judged gets no odds; and nothing in the trade path can reach any of it.
+Coins, and plans with a stop more than 25% away, sat their own tests the same day (the next section of that doc):
+a chance that failed on a market is left out there, and a coin gets its own calendar, fee and volume unit.
 """
 from __future__ import annotations
 
@@ -52,6 +54,8 @@ def universe(rows):
     (5.0, 12.0, 0.035, "nasdaq", 0.363083, 0.592348, 0.222517),
     (20.0, 3.0, 0.060, "asx", 0.724499, 0.094419, 0.845955),
     (12.0, 30.0, 0.015, "nasdaq", 0.537843, 0.022418, 0.002),
+    (15.0, 20.0, 0.060, "crypto", 0.456078, 0.423387, 0.326519),
+    (45.0, 50.0, 0.080, "crypto", 0.458883, 0.091090, 0.151386),
 ])
 def test_the_chances_are_the_ones_the_test_judged(stop, t1, move, market, win, first, hit):
     got = plan_odds.chances(stop, t1, move, market)
@@ -68,8 +72,8 @@ def test_nearer_targets_are_hit_more_often_and_nothing_else_is_promised():
 @pytest.mark.parametrize("bad", [(0, 5, 0.02), (5, 0, 0.02), (5, 5, 0), (float("nan"), 5, 0.02), (None, 5, 0.02),
                                  (5, "6", 0.02), (5, float("inf"), 0.02)])
 def test_a_plan_with_no_shape_has_no_chances(bad):
-    assert plan_odds.chances(*bad, "asx") is None
-    assert plan_odds.chances(5, 5, 0.02, "crypto") is None
+    assert plan_odds.chances(*bad, "asx") is None and plan_odds.chances(*bad, "crypto") is None
+    assert plan_odds.chances(5, 5, 0.02, "lse") is None
 
 
 # ── which rows are judged ────────────────────────────────────────────────────
@@ -83,7 +87,7 @@ def test_an_ordinary_armed_a_plus_long_is_judged():
 @pytest.mark.parametrize("why, over", [
     ("a short", {"dir": "SHORT"}), ("a grade the scan did not earn today", {"grade_raw": "B+"}),
     ("no raw grade", {"grade_raw": None}), ("nothing armed", {"armed": False}), ("a 4-hour plan", {"headline_tf": "4H"}),
-    ("a fund or a listed product", {"is_product": True}), ("a stop past 25%", {"stop": 7.4}),
+    ("a fund or a listed product", {"is_product": True}), ("a stop past 80%", {"stop": 1.9, "tp1": 16.0}),
     ("a stop inside 1%", {"stop": 9.95}), ("target 1 inside 1%", {"tp1": 10.05}),
     ("target 1 under a quarter of the risk", {"stop": 7.6, "tp1": 10.5}), ("no target", {"tp1": None}),
     ("a price that is not a number", {"price": float("nan")}),
@@ -127,6 +131,61 @@ def test_a_share_the_test_never_judged_gets_no_odds():
     assert plan_odds.for_row(row(price=0.04, stop=0.0368, tp1=0.0424), cheap, "asx") is None, "under the price floor"
 
 
+def test_a_far_stop_is_judged_to_80_percent_and_says_only_what_passed_there():
+    """The second test, 25 Dec: on the ASX only "makes money" passed for a stop more than 25% away."""
+    far = row(stop=6.0, tp1=14.0)
+    said = plan_odds.chances(40.0, 40.0, 0.02, "asx")
+    assert plan_odds.for_row(far, frame(), "asx") == {"day": LAST, "win": pytest.approx(said["win"], abs=1e-9)}
+    assert set(plan_odds.for_row(far, frame(), "nasdaq")) == {"day", "win", "t1", "stop"}
+    assert set(plan_odds.for_row(row(stop=7.5, tp1=12.5), frame(), "asx")) == {"day", "win", "t1", "stop"}, "25% is near"
+    assert set(plan_odds.for_row(row(stop=7.49, tp1=12.6), frame(), "asx")) == {"day", "win"}, "past it is far"
+
+
+# ── a coin ───────────────────────────────────────────────────────────────────
+
+def coin(volume=5_000_000, price=0.002, n=300, last="2026-12-24"):
+    """Daily bars in UTC days, weekends too; a coin's volume is dollars already."""
+    f = frame(0.06, n, price, volume, last)
+    f.index = pd.date_range(end=last, periods=n)
+    return f
+
+
+def coin_row(symbol="PUMP", **over):
+    return row(symbol, price=0.002, stop=0.0017, tp1=0.0024, **over)
+
+
+def test_a_coin_is_read_on_its_own_calendar_fee_and_volume():
+    said = plan_odds.chances(15.0, 20.0, 0.06, "crypto")
+    got = plan_odds.for_row(coin_row(), coin(), "crypto")
+    assert got == {"day": "2026-12-24", "win": pytest.approx(said["win"], abs=1e-6), "stop": pytest.approx(said["stop"], abs=1e-6)}, \
+        "target 1 failed its test on coins with a near stop, so it is left out"
+    far = plan_odds.for_row({**coin_row(), "stop": 0.0007, "tp1": 0.0034}, coin(), "crypto")
+    assert set(far) == {"day", "win", "t1", "stop"}
+    assert plan_odds.for_row(coin_row(), coin(volume=2_900_000), "crypto") is None, "US$3m a day, and the volume is dollars"
+    assert plan_odds.DAYS_HELD == {"asx": 21.0, "nasdaq": 21.0, "crypto": 28.0}
+    assert plan_odds.FEES == {"asx": 0.0014, "nasdaq": 0.0010, "crypto": 0.0028}
+    for mk, fee in plan_odds.FEES.items():
+        assert fee == pytest.approx(2 * (config.VIVEK_COMMISSION_BPS[mk] + config.VIVEK_SLIPPAGE_BPS[mk]) / 1e4), "the replay's round trip"
+
+
+def test_a_coin_worth_almost_nothing_is_read_too():
+    """The scan rounds a row's price to 8 places: 0.0000041237 is published as 0.00000412."""
+    tiny = {**coin_row(), "price": 0.00000412, "stop": 0.0000035, "tp1": 0.0000050}
+    assert plan_odds.for_row(tiny, coin(price=0.0000041237), "crypto") is not None
+    assert plan_odds.for_row(tiny, coin(price=0.0000041500), "crypto") is None, "another day's close"
+
+
+def test_a_coin_scan_drops_the_day_still_forming_and_stamps_what_passed():
+    rows = [coin_row("AAA"), {**coin_row("BBB"), "stop": 0.0007, "tp1": 0.0034}, coin_row("CCC", dir="SHORT")]
+    running = coin(last="2026-12-25")
+    running.iloc[-1, :4] = 0.003                                  # today's UTC bar, a few hours old
+    vk = {"market": "crypto", "generated_at": "2026-12-25T03:24:08+00:00", "results": rows}
+    got = plan_odds.for_scan(vk, {f"{r['symbol']}-USD": running for r in rows},
+                             [{"symbol": r["symbol"], "yf": f"{r['symbol']}-USD"} for r in rows], "crypto")
+    assert {k: sorted(v) for k, v in got.items()} == {"AAA": ["s", "w"], "BBB": ["s", "t", "w"]}
+    assert got["AAA"] == {"w": 46, "s": 42}
+
+
 # ── a whole scan ─────────────────────────────────────────────────────────────
 
 def _twenty():
@@ -147,7 +206,8 @@ def test_every_judged_row_of_a_scan_gets_its_three_chances_in_100():
 
 def test_a_market_the_test_had_none_of_has_no_odds():
     rows, frames = _twenty()
-    assert plan_odds.for_scan(scan_of(rows), frames, universe(rows), "crypto") == {}
+    assert plan_odds.for_scan(scan_of(rows), frames, universe(rows), "lse") == {}
+    assert set(config.ODDS_SHOWN) == set(config.MARKETS), "a new market gets none until it has sat the test"
 
 
 def test_odd_bars_cost_only_their_own_row():
@@ -293,16 +353,22 @@ def test_FENCE_they_read_no_rule_of_the_bots_and_import_none_of_it():
     code = src.split('"""', 2)[2]
     assert "VIVEK_" not in code and "broker" not in code and "journal" not in code
     names = {w for w in re.findall(r"config\.([A-Z_0-9]+)", code)}
-    assert names and all(n.startswith("ODDS_") or n == "TRADEABLE_GRADES" for n in names), names
+    # MARKETS only says what unit a market's volume is in.
+    assert names and all(n.startswith("ODDS_") or n in ("TRADEABLE_GRADES", "MARKETS") for n in names), names
+    assert re.findall(r"config\.MARKETS\S*", code) == ["config.MARKETS[market_key].volume_is_usd"]
 
 
 def test_the_floors_are_the_ones_the_test_used():
     """They stay as they were at the test: moving a bot floor must not move which rows get odds."""
-    assert config.ODDS_MIN_PRICE == {"asx": 0.05, "nasdaq": 1.0}
-    assert config.ODDS_MIN_TURNOVER == {"asx": 250_000, "nasdaq": 2_000_000}
+    assert config.ODDS_MIN_PRICE == {"asx": 0.05, "nasdaq": 1.0, "crypto": 0.0}
+    assert config.ODDS_MIN_TURNOVER == {"asx": 250_000, "nasdaq": 2_000_000, "crypto": 3_000_000}
+    assert config.ODDS_FAR_STOP_PCT == 80.0
     assert (config.ODDS_STOP_PCT, config.ODDS_T1_MIN_PCT, config.ODDS_T1_MIN_R) == ((1.0, 25.0), 1.0, 0.25)
     assert (config.ODDS_MIN_SESSIONS_BEFORE, config.ODDS_MAX_DAY_FACTOR) == (250, 4.0)
-    assert config.ODDS_MARKETS == ("asx", "nasdaq") and config.ODDS_PLAN_TFS == ("1W", "3D", "1D")
+    assert config.ODDS_PLAN_TFS == ("1W", "3D", "1D")
+    every = ("win", "t1", "stop")
+    assert config.ODDS_SHOWN == {"asx": {"near": every, "far": ("win",)}, "nasdaq": {"near": every, "far": every},
+                                 "crypto": {"near": ("win", "stop"), "far": every}}, "what passed on 25 Dec, and no more"
 
 
 # ── the test's figures: one file for the page, one record in the decision doc ─
@@ -312,7 +378,7 @@ def test_the_page_and_the_record_give_the_same_figures():
     figure in it stands in the record's own words, so neither can move alone."""
     got = json.loads((ROOT / "public" / "data" / "plan_odds_test.json").read_text(encoding="utf-8"))
     doc = (ROOT / "docs" / "DECISIONS_2026-10-14.md").read_text(encoding="utf-8")
-    section = doc[doc.index("## 25 Dec 2026: which setups pay best?"):]
+    section = doc[doc.index("## 25 Dec 2026: which setups pay best?"):doc.index("## 25 Dec 2026: the win number on coins")]
     doc = section[section.index("### What it said (opened once, 25 Dec 2026"):]
     flat, before = " ".join(doc.split()), " ".join(section.split())
 
@@ -345,3 +411,26 @@ def test_the_page_and_the_record_give_the_same_figures():
     assert got["least_setups"] == 200 <= min(c["setups"] for c in got["chance"]) and got["run"] == "2026-12-25"
     for path in [*(ROOT / "scanner").rglob("*.py"), *(ROOT / "scripts").rglob("*.py"), *(ROOT / ".github").rglob("*.yml")]:
         assert "plan_odds_test" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_the_coin_the_far_stop_and_the_key_figures_stand_in_the_record_too():
+    got = json.loads((ROOT / "public" / "data" / "plan_odds_test.json").read_text(encoding="utf-8"))
+    doc = (ROOT / "docs" / "DECISIONS_2026-10-14.md").read_text(encoding="utf-8")
+    doc = doc[doc.index("### What it said on coins and on far stops"):]
+
+    def cells(start):
+        lines = [x for x in doc.splitlines() if x.startswith(f"| {start} |")]
+        assert len(lines) == 1, start
+        return [c.strip() for c in lines[0].split("|")[2:-1]]
+    who = {"coins": "Coins", "asx": "ASX", "nasdaq": "NASDAQ"}
+    for c in got["later"]:
+        said = cells(f"{who[c['who']]}, stop {'over 25% away' if c['stop'] == 'far' else 'within 25%'}")
+        assert said[:2] == [f"{c['setups']:,}", str(c["said"])] and said[2].split(" (")[0] == str(c["made"])
+    for k in got["key"]:
+        assert cells(k["on"]) == [f"{k['setups']:,}", str(k["made"]), f"+{k['wins']}%", f"{k['losses']}%",
+                                  f"{'+' if k['pct'] else ''}{k['pct']}%"]
+    coins, flat = got["coins"], " ".join(doc.split())
+    assert (f"*Coins, together:* {coins['setups']:,} setups on {coins['names']} coins, said {coins['said']}, was "
+            f"{coins['made']}.") in flat
+    assert f"Single half-years were up to {coins['worst_half_year']} in 100 out" in flat
+    assert coins["fee"] == round(100 * plan_odds.FEES["crypto"], 1)

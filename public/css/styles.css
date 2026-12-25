@@ -2343,6 +2343,30 @@ body { letter-spacing: -0.012em; }
 .vk-size input:focus { border-color: var(--blue); }   /* the ring is input:focus-visible's (#94) */
 .vk-size input[data-k="risk"] { width: 52px; }
 
+/* ── The key to "45% win" over the list (owner, 2026-12-25) ──────────────────
+   One quiet line that already says it; the table and the rest open on a tap. */
+.odds-key { margin: 0 0 8px; }
+.odds-key > summary {
+  cursor: pointer; list-style: none; width: fit-content; padding: 8px 4px;
+  font: 500 12.5px/1.4 var(--sans); color: var(--muted); -webkit-tap-highlight-color: transparent;
+}
+.odds-key > summary::-webkit-details-marker { display: none; }
+.odds-key > summary::after { content: " ▸"; white-space: pre; }
+.odds-key[open] > summary::after { content: " ▾"; }
+.odds-key > summary:hover { color: var(--text-2); }
+.odds-key b { color: var(--text); font-weight: 700; }
+.odds-key-body {
+  display: grid; gap: 10px; max-width: 640px; margin-top: 2px; padding: 14px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font: 500 13px/1.5 var(--sans); color: var(--text-2);
+}
+.odds-key-body p { margin: 0; }
+.odds-key-body a { color: var(--blue-ink); white-space: nowrap; }
+.odds-key-body table { width: 100%; border-collapse: collapse; }
+.odds-key-body caption { text-align: left; padding-bottom: 4px; color: var(--muted); }
+.odds-key-body th, .odds-key-body td { padding: 6px 8px 6px 0; text-align: left; border-top: 1px solid var(--border); }
+.odds-key-body th { font-weight: 600; font-size: 12px; color: var(--muted); border-top: 0; }
+
 /* ── The chances of the opened row's plan (owner, 2026-12-25) ────────────── */
 .vk-odds { margin: 0; font: 500 13px/1.5 var(--sans); color: var(--text-2); }
 .vk-odds b { color: var(--text); font-weight: 700; }
