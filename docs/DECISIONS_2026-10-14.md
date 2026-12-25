@@ -3725,7 +3725,8 @@ answer. Neither touches the pass mark, the marking code or a sealed file:**
 - He was told the totals above in the chat (rule 5 says "a hint" and nothing else). They say nothing about any one chart, and they
   cannot make a false YES likelier: both sets together still need luck of 1 in 100 or less, as written, and stopping only gives chances away.
 - The page has a button at a hint, "Stop here and show me everything". It ends the test for good: the answer on record stays HINT, the first set's
-  charts are shown with names and outcomes, and the second set stays sealed and unmarked. Until he taps it, rule 9's silence holds
-  for every chart, and the second half can still be done.
+  charts are shown with names and outcomes, and the second set stays sealed and unmarked.
 
-From here six more rounds would end in a YES 4 times in 100 with no eye, 55 with one worth 1.0% a trade on its best quarter and 85 at 1.5%.
+**He tapped it the same morning (22:57 UTC, 25 Dec), so the test is over: HINT, for good.** The silence is lifted for the 180 charts he
+judged. The second set was never opened or shown. It cannot finish this test any more; used again, it is a new test with a pass mark
+of its own, written first, and it counts as his second try.
