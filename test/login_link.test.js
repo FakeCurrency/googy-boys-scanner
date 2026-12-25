@@ -125,7 +125,7 @@ async function stalled(answers, util = U) {
     const b = el(); b.dataset = { mkt, sym, px: String(px), dir: "long" }; return b;
   });
   const host = {
-    querySelector: (sel) => (sel === ".st-bar" ? bar : sel === "#st-close-pass" ? box : rows.find((b) => sel === `button.st-x[data-sym="${b.dataset.sym}"]`) || null),
+    querySelector: (sel) => (sel === ".st-bar" ? bar : sel === "#st-close-pass" ? box : null),
     querySelectorAll: (sel) => rows.filter((b) => sel === "button.st-x" || (sel === "button.st-x.st-wait" && b.cls.has("st-wait"))),
   };
   const page = new Function("VivekUtil", "fetch", "setTimeout", "fmtR", "tipFor", "readBook", src)(

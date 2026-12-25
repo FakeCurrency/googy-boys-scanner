@@ -17,7 +17,8 @@
  *   9. the journal in plain words, on a first visit and with everything open
  *  10. the password on both Close controls: nothing sent without one, a wrong
  *      one refused, the right one sent once and kept nowhere; and the quiet
- *      trades' strip keeping up with the page's 3-minute refresh
+ *      trades' strip keeping up with the page's 3-minute refresh, and telling
+ *      two trades of one ticker apart
  * Any uncaught page error on any page fails the run.
  *
  * FIXTURE DATA (REFINE200, 2026-10-14): every /data/ request is served from
@@ -828,6 +829,54 @@ const check = (ok, label) => {
       await hide(false);
       await pg.waitForFunction(() => /\+0\.80R/.test(document.querySelector("#stalled-strip .st-rows").innerText), null, { timeout: 5000 }).catch(() => {});
       check(/0\.60R/.test(asleep.r) && same(await strip()) === px(book), `quiet trades: back in front after a while, the new prices at once (${asleep.r} -> ${(await strip()).r})`);
+      await pg.context().close();
+    }
+
+    // One ticker quiet on two markets: one company on the ASX, another on NASDAQ. The
+    // strip went by the ticker alone, so with the NASDAQ one picked the bar gave the
+    // ASX one's R and the ASX one's button wore the mark; and once the NASDAQ one had
+    // closed it was still listed, and waited for.
+    {
+      const pg = await newPage({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
+      const book = JSON.parse(JSON.stringify(quiet)), sent = [];
+      const asx = Object.assign(book.open.find((p) => p.stale_pinged && p.market === "asx"), { unreal_r: 0.1 }), T = asx.symbol;
+      book.open.push({ ...asx, market: "nasdaq", unreal_r: -0.4, last_mark: 21.5 });
+      await pg.route("**/data/vivek_bot_book.json*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(book) }));
+      await pg.route("**/api/close", (r) => { sent.push(r.request().postDataJSON()); r.fulfill({ status: 202, contentType: "application/json", body: '{"ok":true}' }); });
+      await pg.clock.install();
+      await pg.goto(`${BASE}/journal.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg.waitForFunction(() => document.querySelectorAll("#stalled-strip button.st-x").length === 4, null, { timeout: 15000 }).catch(() => {});
+      await pg.evaluate(() => document.querySelectorAll("#stalled-strip details").forEach((d) => { d.open = true; }));
+      // this ticker's two trades, by what is on screen: the list, the buttons under it, the bar
+      const strip = () => pg.evaluate((t) => {
+        const say = (el) => el.innerText.replace(/\s+/g, " ").trim(), its = (sel) => [...document.querySelectorAll("#stalled-strip " + sel)].filter((el) => el.querySelector("b") && say(el.querySelector("b")) === t);
+        return { list: its(".st-rows .st-row").map((el) => `${say(el.querySelector("em"))} ${say(el.querySelector(".st-r"))}`).join(", "),
+          buttons: its(".st-pick-row").map((el) => `${say(el.querySelector("em"))} ${say(el.querySelector("button"))}`).join(", "), bar: say(document.querySelector("#stalled-strip .st-bar")) };
+      }, T);
+      const until = async (fn, tries = 60) => { for (let i = 0; i < tries && !(await fn()); i++) await new Promise((r) => setTimeout(r, 50)); };
+      const tap = (market) => pg.click(`#stalled-strip button.st-x[data-mkt="${market}"][data-sym="${T}"]`, { timeout: 5000 }).catch(() => {});
+      const first = await strip();
+      await tap("nasdaq");
+      const picked = await strip();
+      check(first.list === "ASX +0.10R, NASDAQ -0.40R" && /^1 picked, -0\.40R together\./.test(picked.bar) && picked.buttons === "ASX Close, NASDAQ ✓ picked",
+        `one ticker, two markets: the one picked is the one added up (${T}: ${picked.buttons} | ${picked.bar.slice(0, 32)})`);
+      await pg.fill("#st-close-pass", "open sesame");
+      await pg.click("#stalled-strip .st-go");
+      await until(async () => sent.length && /^landing/.test((await strip()).bar));
+      const going = await strip();
+      check(sent.length === 1 && sent[0].closes.map((c) => `${c.market}:${c.symbol} ${c.price}`).join() === `nasdaq:${T} 21.5` && going.buttons === "ASX waiting…, NASDAQ queued…",
+        `one ticker, two markets: ... and the one marked as sent (${going.buttons})`);
+      // the next look at the book is ten seconds after the page has READ the answer,
+      // which nothing on screen says: so ten seconds, and ten more if it had not yet
+      book.open.pop();
+      const closed = async () => /^all 1 closed/.test((await strip()).bar);
+      for (let i = 0; i < 3 && !(await closed()); i++) { await pg.clock.runFor(10000); await until(closed, 20); }
+      await pg.clock.runFor(1000);
+      const done = await strip();
+      check(/^all 1 closed ✓/.test(done.bar) && done.list === "ASX +0.10R" && done.buttons === "ASX Close, NASDAQ closed ✓",
+        `one ticker, two markets: ... and the one ticked off once it has left the book (${done.list} | ${done.buttons} | ${done.bar.slice(0, 40)})`);
+      await tap("asx");
+      check(/^1 picked, \+0\.10R together\./.test((await strip()).bar), `one ticker, two markets: ... and the other one is as it was (${(await strip()).bar.slice(0, 32)})`);
       await pg.context().close();
     }
 
