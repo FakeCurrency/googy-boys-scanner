@@ -133,7 +133,7 @@ def bot_rules_payload() -> dict:
 
     Reads config, the clock and three kinds of committed file (the canonical
     per-market books for the counts, `capacity` and the live evidence; the
-    long-only backtest for `entry_quality` and the replay evidence; the last
+    long-only backtest for the replay evidence; the last
     bot_rules.json for `skips`); writes nothing. ONE builder, two writers
     (2026-09-28). main() publishes it after every scan; resize_book.yml's
     resize loop republishes it in the SAME commit as the restated open book.
@@ -245,11 +245,6 @@ def bot_rules_payload() -> dict:
         # null = a book was unreadable; never a guessed 0. Fresh as of this
         # publish: a manual close lands in the count at the next scan.
         **_book_counts(),
-        # The three entry-trigger tints the deck paints on its Reclaim /
-        # Retest / Break chips (REFINE200 #69): copied here from the 1MB
-        # long-only backtest so the browser stops downloading the whole file
-        # to read three numbers. null when the file is missing or unreadable.
-        "entry_quality": _entry_quality(),
         # The owner's "20 more" (2 Nov), DISPLAY ONLY: when slots free up (the
         # time stops falling due) and each market's GICS sector load, read off
         # the canonical books with the bot's own _sector_key; and why each
@@ -263,7 +258,7 @@ def bot_rules_payload() -> dict:
         # raised. No gate reads it; the gates are unchanged.
         "fail_open": _fail_open(),
         # The system page's evidence card (the owner's "20 more" #7): three
-        # readings per market, copied here like entry_quality so the browser
+        # readings per market, copied here so the browser
         # downloads no 1MB file and re-derives nothing.
         "evidence_by_market": _evidence_by_market(),
         # REFINE200 #121: these two used to sit beside the real rules (TOP100
@@ -280,8 +275,7 @@ def bot_rules_payload() -> dict:
     return rules
 
 
-ENTRY_QUALITY_SOURCE = REPO_ROOT / "public" / "data" / "vivek_backtest_longonly.json"
-_ENTRY_QUALITY_FIELDS = ("n", "expectancy_r", "win_rate", "profit_factor")
+LONGONLY_BACKTEST = REPO_ROOT / "public" / "data" / "vivek_backtest_longonly.json"
 
 
 def _book_counts() -> dict:
@@ -410,7 +404,7 @@ def _fail_open(path: pathlib.Path = BOT_RULES_FILE) -> dict:
     return _last_run_records("fail_open", live, path, _sector_cap_streak)
 
 
-def _evidence_by_market(bt_path: pathlib.Path = ENTRY_QUALITY_SOURCE) -> dict:
+def _evidence_by_market(bt_path: pathlib.Path = LONGONLY_BACKTEST) -> dict:
     """{market: {backtest, live}} -- each None when its file is unreadable.
 
     backtest: the 10-year long-only replay's trades under the bot's OWN entry
@@ -456,27 +450,6 @@ def _evidence_by_market(bt_path: pathlib.Path = ENTRY_QUALITY_SOURCE) -> dict:
     except Exception as e:          # noqa: BLE001 - a display field, never fatal
         print(f"  WARNING live evidence skipped ({type(e).__name__}: {e})", flush=True)
     return out
-
-
-def _entry_quality(path: pathlib.Path = ENTRY_QUALITY_SOURCE):
-    """{generated_at, by_entry_type: {code: {n, expectancy_r, win_rate,
-    profit_factor}}} read from the long-only backtest, the same
-    results.by_entry_type the deck used to fetch whole. None when the file is
-    missing, unreadable or carries no usable cohort."""
-    try:
-        bt = json.loads(path.read_text(encoding="utf-8"))
-        by = (bt.get("results") or {}).get("by_entry_type") or {}
-    except (OSError, ValueError, AttributeError):
-        return None
-    out = {}
-    for code in ("reclaim", "retest", "break"):
-        s = by.get(code)
-        if isinstance(s, dict) and isinstance(s.get("expectancy_r"), (int, float)):
-            out[code] = {k: s.get(k) for k in _ENTRY_QUALITY_FIELDS}
-    if not out:
-        return None
-    return {"source": path.name, "generated_at": bt.get("generated_at"),
-            "by_entry_type": out}
 
 
 def main() -> None:

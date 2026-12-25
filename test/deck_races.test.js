@@ -744,13 +744,13 @@ test("S: the warm-up is idle work at boot and after a market switch, never under
     const landed = deferred();
     const env = { MEASURE: lite, whenIdle: (fn) => idle.push(fn.name), load: () => landed.p,
       warmDetail: N("warmDetail"), prefetchMarkets: N("prefetchMarkets"), renderSystemStatus: N("renderSystemStatus"),
-      maybeOnboard: N("maybeOnboard"), loadEntryQuality: N("loadEntryQuality"), startAutoRefresh() {},
+      maybeOnboard: N("maybeOnboard"), startAutoRefresh() {},
       window: { addEventListener() {} }, document: { referrer: "" }, sessionStorage: {}, performance: {} };
     new Function(...Object.keys(env), boot)(...Object.values(env));
     await tick();
     assert.deepEqual(idle, [], "nothing is asked for before the first list is in");
     landed.res(); await tick();
-    assert.deepEqual(idle, lite ? [] : ["warmDetail", "prefetchMarkets", "renderSystemStatus", "maybeOnboard", "loadEntryQuality"]);
+    assert.deepEqual(idle, lite ? [] : ["warmDetail", "prefetchMarkets", "renderSystemStatus", "maybeOnboard"]);
 
     idle.length = 0;
     const second = deferred(), on = {};

@@ -59,63 +59,13 @@ function constSrc(src, name) {
 }
 
 // ---------------------------------------------------------------------------
-// #69 — entry quality from bot_rules.json
+// #69 — the old backtest dots are gone (25 Dec 2026)
 // ---------------------------------------------------------------------------
-function entryQualityHarness(responses) {
-  const asked = [];
-  const sess = [];
-  const body = constSrc(APP, "VK_ENTRY_Q") + fnSrc(APP, "applyEntryQuality") +
-    constSrc(APP, "getJSON") + fnSrc(APP, "loadEntryQuality") +
-    "return { load: loadEntryQuality, Q: VK_ENTRY_Q };";
-  const fetchT = (url) => {
-    asked.push(url);
-    const v = responses[url];
-    return Promise.resolve({ ok: v !== undefined, json: () => Promise.resolve(v) });
-  };
-  const sessionStorage = { setItem: (k) => sess.push(k), getItem: () => null };
-  const state = { data: null };
-  // UI100 #100: the rules come through the page's shared read (nav.js's
-  // VivekBook via app.js's readShared), which rejects on a failed read —
-  // stood in for here by the same fetchT, so `asked` still logs the file.
-  const readShared = (kind) => fetchT(kind === "rules" ? "data/bot_rules.json" : "data/vivek_bot_book.json")
-    .then((r) => { if (!r.ok) throw new Error("HTTP 404"); return r.json(); });
-  const h = new Function("fetchT", "sessionStorage", "state", "renderEntryFilters", "readShared", body)(
-    fetchT, sessionStorage, state, () => {}, readShared);
-  return { ...h, asked, sess };
-}
-const RULES_EQ = { entry_quality: { by_entry_type: {
-  reclaim: { n: 1031, expectancy_r: -0.027, win_rate: 47.5, profit_factor: 0.95 },
-  retest: { n: 648, expectancy_r: -0.035, win_rate: 45.7, profit_factor: 0.93 },
-  break: { n: 217, expectancy_r: 0.12, win_rate: 53.0, profit_factor: 1.16 },
-} } };
-
-test("#69 the chips are tinted from bot_rules.entry_quality and the 1MB file is never asked for", async () => {
-  const h = entryQualityHarness({ "data/bot_rules.json": RULES_EQ });
-  await h.load();
-  assert.deepEqual(h.asked, ["data/bot_rules.json"]);
-  assert.equal(h.Q.reclaim.tier, "red");
-  assert.equal(h.Q.break.tier, "green");
-  assert.ok(/-0\.03R avg over 1031 trades/.test(h.Q.reclaim.note), h.Q.reclaim.note);
-  assert.deepEqual(h.sess, [], "nothing goes into sessionStorage");
-});
-
-test("#69 an old rules file falls back to the backtest, fetched plainly (no sessionStorage stash)", async () => {
-  const h = entryQualityHarness({
-    "data/bot_rules.json": { grades: ["A+"] },
-    "data/vivek_backtest_longonly.json": { results: { by_entry_type: RULES_EQ.entry_quality.by_entry_type } },
-  });
-  await h.load();
-  assert.deepEqual(h.asked, ["data/bot_rules.json", "data/vivek_backtest_longonly.json"]);
-  assert.equal(h.Q.retest.tier, "red");
-  assert.deepEqual(h.sess, []);
-  assert.ok(!/sessFetch\(/.test(fnSrc(APP, "loadEntryQuality")), "loadEntryQuality must not use sessFetch");
-});
-
-test("#69 no file at all leaves the neutral wording", async () => {
-  const h = entryQualityHarness({});
-  await h.load();
-  assert.equal(h.Q.reclaim.tier, null);
-  assert.equal(h.Q.reclaim.note, "no backtest data");
+test("#69 no dot, key or tooltip on Reclaim / Retest / Break quotes a backtest", () => {
+  const css = read("public/css/styles.css");
+  assert.ok(!/VK_ENTRY_Q|loadEntryQuality|entry_quality|vivek_backtest_longonly/.test(APP), "app.js still reads the old figures");
+  assert.ok(!/vkf-legend|backtest edge/.test(APP), "the colour key is back");
+  assert.ok(!/\.q-(green|amber|red)|\.vkf-legend/.test(css), "their CSS is back");
 });
 
 // ---------------------------------------------------------------------------

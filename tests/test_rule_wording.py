@@ -303,7 +303,7 @@ def test_the_rulebook_says_which_sectors_the_cap_counts():
 # that is how four rules went missing (22 Dec 2026).
 _NOT_ON_THE_PAGE = {
     "source": "where the file comes from", "closed_total": "a count, filled in section 8",
-    "open_total": "state, not a rule", "entry_quality": "backtest figures the deck tints its chips with",
+    "open_total": "state, not a rule",
     "capacity": "state, not a rule", "skips": "state, not a rule", "evidence_by_market": "section 8's card",
     "fail_open": "state, not a rule: the last run's checks that had no data to judge by",
     "not_enforced": "declared limits nothing enforces", "rules_exits": "which exits count as the rules'",

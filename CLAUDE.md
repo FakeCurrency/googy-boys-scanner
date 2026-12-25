@@ -603,8 +603,8 @@ every word comes from config or the script.
   journal says a market is shut before that day's first scan. Two limits DO
   decide trades and are the owner's call (the decision record's "Not
   covered"): half days and one-off closures are not in the table.
-- **`bot_rules.json`** carries rules AND state (`open_total`, `closed_total`,
-  `entry_quality`; `null` = unreadable), `rules_exits` (a classification,
+- **`bot_rules.json`** carries rules AND state (`open_total`, `closed_total`;
+  `null` = unreadable), `rules_exits` (a classification,
   not a gate), `market_holidays` (the closure table the session gate
   reads) and `fail_open` (per market, the last in-session run only: fills
   taken past a gate that could not be answered, plus `sector_merge_failed`;
