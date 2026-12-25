@@ -1455,7 +1455,9 @@ block unchanged).
     at widths of 681 to 1259px, where eleven columns leave no room.
 - **The journal is the bot book only**; a failed book load says so, never a
   fake empty book. Its QUIET TRADES strip (`stalled.js`) lists exactly the rows the
-  engine stamped `stale_pinged` (no stall logic of its own); it is a one-line fold,
+  engine stamped `stale_pinged` (no stall logic of its own), each known by market AND
+  ticker (`market:SYMBOL`, as `watchCloseAll` has it), never by the ticker alone: some are one
+  company on the ASX and another on NASDAQ (25 Dec 2026). It is a one-line fold,
   shut by default, under the open trades (UI100). Its dollars are `risk_usd`, what
   each whole position stood to lose at its first stop (a resized row's is restated
   with its size), so the line says "at risk at their first stops", never "at risk".

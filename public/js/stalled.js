@@ -61,7 +61,13 @@
        somebody is using it, and then it keeps its numbers until they are done.
        A row with no usable mark cannot be picked at all (fail-closed: no
        honest price, no pick).
-     * "closed ✓" is only ever claimed once the symbol is actually gone from
+     * A TRADE IS ITS MARKET AND ITS TICKER, "nasdaq:CCP", in every lookup, set
+       and map here, as it is in the book, on the server and in journal.js's
+       watchCloseAll. Never the ticker alone: some are one company on the ASX and
+       another on NASDAQ. Until 25 Dec 2026, with one of those quiet on both, the
+       bar gave the other one's R, the other one's button wore the mark, and the
+       one that had closed was waited for as if it had not.
+     * "closed ✓" is only ever claimed once the trade is actually gone from
        the PUBLISHED book. A 202 is an accepted dispatch, not a landed close —
        that gap is where six closes went missing on 2026-08-07 — so the strip
        polls the same artifact the whole page reads and settles each row
@@ -341,7 +347,7 @@
     // app (app.js, alerts.js): chart.html?m=<market>&s=<SYM>&mode=vivek. The
     // strip is on the journal, so the chart's back arrow goes there.
     const href = `chart.html?m=${encodeURIComponent(String(pos.market || ""))}&s=${encodeURIComponent(sym)}&mode=vivek&src=journal`;
-    return `<div class="st-row st-${f.kind}" data-row="${esc(sym)}">
+    return `<div class="st-row st-${f.kind}" data-row="${esc(String(pos.market || "").toLowerCase() + ":" + sym)}">
       <span class="st-sym"><a class="st-chart" href="${esc(href)}" title="Open the ${esc(sym)} chart"><b>${esc(sym)}</b></a>
         <em>${esc(MKT[pos.market] || String(pos.market || "").toUpperCase())}</em></span>
       <span class="st-days" title="Bought ${held == null ? "?" : held} day${held === 1 ? "" : "s"} ago, on ${esc(dayWord(boughtDay(pos)))}. Last noted as quiet ${marked == null ? "?" : marked} day${marked === 1 ? "" : "s"} ago.">
@@ -366,16 +372,19 @@
   // picking arms a ROW (visibly, reversibly), and only the bar's confirm —
   // which states the count — sends. A single mis-click can pick, never close.
   const picked = new Map();            // "mkt:SYM" -> {sym, mkt, dir, px}
-  let inFlight = null;                 // null | { pending:Set<sym>, total, t0 }
+  let inFlight = null;                 // null | { pending:Set<"mkt:SYM">, total, t0 }
 
+  // "mkt:SYM" names a trade everywhere here (the header says why); a row has it as
+  // its data-row, a button in two halves.
   const keyOf = (btn) => btn.dataset.mkt + ":" + btn.dataset.sym;
+  const buttonOf = (host, key) => [...host.querySelectorAll("button.st-x")].find((b) => keyOf(b) === key);
 
   const pickedR = (host) => {
     // Combined OPEN R of the picked rows, read from the rendered cells so the
     // bar can never disagree with the column beside it.
     let sum = 0, any = false;
-    picked.forEach((p) => {
-      const row = host.querySelector('.st-row[data-row="' + p.sym + '"] .st-r');
+    picked.forEach((_, key) => {
+      const row = host.querySelector('.st-row[data-row="' + key + '"] .st-r');
       const v = row ? parseFloat(String(row.textContent).replace(/[+R]/g, "")) : NaN;
       if (isFinite(v)) { sum += v; any = true; }
     });
@@ -427,7 +436,7 @@
 
   // ── landing watch: poll the PUBLISHED book, settle each row as it lands ────
   // A 202 is an accepted dispatch, not a landed close. One fetch per tick
-  // covers every pending symbol. The window is sized for the WORST honest
+  // covers every pending trade. The window is sized for the WORST honest
   // case, not the best: close_position holds the `scan` mutex and a scan run
   // takes up to ~13 minutes, so a close legitimately queues that long before
   // its own ~1-2 min of work — the old 3-minute window read that as failure
@@ -435,9 +444,10 @@
   // the all-waiting screenshot).
   const POLL_MS = 10000, POLL_TRIES = 96;   // 16 min
 
-  const settleRow = (host, sym, landed) => {
-    const btn = host.querySelector('button.st-x[data-sym="' + sym + '"]');
+  const settleRow = (host, key, landed) => {
+    const btn = buttonOf(host, key);
     if (!btn) return;
+    const sym = btn.dataset.sym;
     btn.disabled = true;
     btn.classList.remove("st-wait", "st-pick", "st-fail");
     btn.classList.add(landed ? "st-sent" : "st-fail");
@@ -447,7 +457,7 @@
       : sym + " is still open, so the close has probably not gone through. Reload the page to try again, " +
         "or ask Claude to look.";
     if (landed) {
-      const row = host.querySelector('.st-row[data-row="' + sym + '"]');
+      const row = host.querySelector('.st-row[data-row="' + key + '"]');
       if (row) { row.classList.add("st-gone"); setTimeout(() => { row.remove(); }, 900); }
     }
   };
@@ -465,7 +475,7 @@
     const flight = inFlight;
     inFlight = null;
     // Anything still pending after the window is an honest unknown.
-    flight.pending.forEach((sym) => settleRow(host, sym, false));
+    flight.pending.forEach((key) => settleRow(host, key, false));
     releaseHolds(host);
     paintBar(host);
   };
@@ -482,9 +492,9 @@
           if (bk) {
             const open = new Set(((bk.open || []))
               .filter((p) => p && p.status === "open")
-              .map((p) => String(p.symbol || "").toUpperCase()));
-            Array.from(inFlight.pending).forEach((sym) => {
-              if (!open.has(sym)) { inFlight.pending.delete(sym); settleRow(host, sym, true); }
+              .map((p) => String(p.market || "").toLowerCase() + ":" + String(p.symbol || "").toUpperCase()));
+            Array.from(inFlight.pending).forEach((key) => {
+              if (!open.has(key)) { inFlight.pending.delete(key); settleRow(host, key, true); }
             });
           }
           if (inFlight.pending.size === 0) {
@@ -526,13 +536,13 @@
     box.value = "";
     const entries = Array.from(picked.values());
     inFlight = {
-      pending: new Set(entries.map((e) => e.sym)),
+      pending: new Set(picked.keys()),
       total: entries.length,
       t0: Date.now(),
     };
     picked.clear();
-    entries.forEach((e) => {
-      const btn = host.querySelector('button.st-x[data-sym="' + e.sym + '"]');
+    inFlight.pending.forEach((key) => {
+      const btn = buttonOf(host, key);
       if (btn) {
         btn.disabled = true;
         btn.classList.remove("st-pick");
@@ -655,10 +665,10 @@
   function repaint(host, book, rules, fx) {
     const folds = () => [...host.querySelectorAll("details")], heads = () => [...host.querySelectorAll("summary")];
     const open = folds().map((d) => d.open), at = heads().indexOf(document.activeElement);
-    const failed = [...host.querySelectorAll("button.st-fail")].map((b) => b.dataset.sym);
+    const failed = [...host.querySelectorAll("button.st-fail")].map(keyOf);
     render(host, book, rules, fx);
     folds().forEach((d, i) => { d.open = !!open[i]; });
-    failed.forEach((sym) => settleRow(host, sym, false));
+    failed.forEach((key) => settleRow(host, key, false));
     if (at >= 0 && heads()[at]) heads()[at].focus({ preventScroll: true });
   }
 

@@ -948,6 +948,147 @@ testLater("a fault in the painting is reported, never swallowed by the refresh",
   assert.deepEqual([m.faults, m.host.hidden], [["renderer"], true]);
 });
 
+// ── 7. one ticker quiet on two markets (2026-12-25) ─────────────────────────
+// CCP is a company on the ASX and another one on NASDAQ. The strip went by the
+// ticker alone: with both quiet, picking the NASDAQ one showed the ASX one's R,
+// the ASX one's button wore the mark, and the wait for the NASDAQ one went on for
+// 16 minutes after it had closed. So the WHOLE shipped file runs here, on just
+// enough of a page to press its buttons: the HTML it writes is read into elements,
+// and whatever it looks for is looked for in them. The tests read what is on
+// screen, never the names underneath it.
+const plain = (s) => s.replace(/&(amp|lt|gt|quot|#39);/g, (_, c) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" }[c]));
+class El {
+  constructor(tag, attrs) {
+    const at = Object.fromEntries([...attrs.matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map((m) => [m[1], plain(m[2] || "")]));
+    const cls = new Set((at.class || "").split(/\s+/).filter(Boolean));
+    Object.assign(this, { tagName: tag.toUpperCase(), at, cls, up: null, kids: [], heard: {}, value: "", title: at.title || "",
+      hidden: "hidden" in at, disabled: "disabled" in at, open: "open" in at,
+      dataset: Object.fromEntries(Object.keys(at).filter((k) => k.startsWith("data-")).map((k) => [k.slice(5), at[k]])),
+      classList: { add: (...c) => c.forEach((x) => cls.add(x)), remove: (...c) => c.forEach((x) => cls.delete(x)),
+        contains: (c) => cls.has(c), toggle: (c, on) => { if (on) cls.add(c); else cls.delete(c); } } });
+  }
+  get textContent() { return this.kids.map((k) => (k instanceof El ? k.textContent : k)).join(""); }
+  set textContent(v) { this.kids = [String(v)]; }
+  set innerHTML(html) {
+    let el = this;
+    this.kids = [];
+    for (const [, shut, tag, attrs, text] of html.matchAll(/<!--[\s\S]*?-->|<\/(\w+)>|<(\w+)((?:[^>"]|"[^"]*")*)>|([^<]+)/g)) {
+      if (shut) { assert.equal(el.tagName, shut.toUpperCase(), "a tag is closed out of turn"); el = el.up; }
+      else if (tag) { const kid = new El(tag, attrs); kid.up = el; el.kids.push(kid); if (tag !== "input") el = kid; }
+      else if (text) el.kids.push(plain(text));
+    }
+    assert.equal(el, this, "a tag is left open");
+  }
+  /* tag, .class, #id and [name="value"], run together; a space = somewhere inside */
+  matches(sel) {
+    const parts = sel.trim().split(/\s+/);
+    const is = (el, part) => part.match(/\[[^\]]+\]|[.#]?[\w-]+/g).every((t) => {
+      const attr = /^\[([\w-]+)="([^"]*)"\]$/.exec(t);
+      return attr ? el.at[attr[1]] === attr[2] : t[0] === "." ? el.cls.has(t.slice(1)) : t[0] === "#" ? el.at.id === t.slice(1) : el.tagName === t.toUpperCase();
+    });
+    if (!is(this, parts.pop())) return false;
+    for (let el = this.up; parts.length; el = el.up) { if (!el) return false; if (is(el, parts[parts.length - 1])) parts.pop(); }
+    return true;
+  }
+  querySelectorAll(sel) { return this.kids.flatMap((k) => (k instanceof El ? [...(k.matches(sel) ? [k] : []), ...k.querySelectorAll(sel)] : [])); }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  closest(sel) { for (let el = this; el; el = el.up) if (el.matches(sel)) return el; return null; }
+  contains(el) { for (; el; el = el.up) if (el === this) return true; return false; }
+  remove() { this.up.kids.splice(this.up.kids.indexOf(this), 1); }
+  addEventListener(type, fn) { this.heard[type] = fn; }
+}
+
+/* The strip off a book with these trades open in it. A trade is called what the
+ * screen calls it, "CCP NASDAQ"; time passes only when a test says so. */
+async function strip(open) {
+  const host = new El("section", "hidden"), win = {}, sent = [], timers = [];
+  let now = 0;
+  const fetch = (url, init) => {
+    if (url === "/api/close") sent.push(JSON.parse(init.body).closes);
+    const body = JSON.stringify(url.startsWith("data/vivek_bot_book.json") ? { open, closed: [], summary: { updated_day: "2026-08-01" } } : { ok: true });
+    return Promise.resolve({ ok: true, status: 200, json: async () => JSON.parse(body) });
+  };
+  new Function("document", "window", "fetch", "setTimeout", SRC)(
+    { getElementById: () => host, addEventListener() {}, activeElement: null }, win, fetch, (fn, ms) => timers.push({ fn, at: now + ms }));
+  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
+  const words = (el) => el.textContent.replace(/\s+/g, " ").trim();
+  const name = (el) => `${words(el.querySelector("b"))} ${words(el.querySelector("em"))}`;
+  const click = (el) => host.heard.click({ target: el });
+  await settle();
+  return {
+    sent,
+    rows: () => host.querySelectorAll(".st-rows .st-row").filter((r) => !r.cls.has("st-cols")).map((r) => `${name(r)} ${words(r.querySelector(".st-r"))}`),
+    buttons: () => Object.fromEntries(host.querySelectorAll(".st-pick-row").map((r) => [name(r), words(r.querySelector(".st-x"))])),
+    bar: () => words(host.querySelector(".st-bar")),
+    press: (who) => click(host.querySelectorAll(".st-pick-row").find((r) => name(r) === who).querySelector(".st-x")),
+    close: async () => { host.querySelector("#st-close-pass").value = "open sesame"; click(host.querySelector(".st-go")); await settle(); },
+    book: (rows) => { open = rows; },
+    refresh: async () => { await win.VivekStalled.refresh(); await settle(); },
+    wait: async (ms) => {
+      const end = now + ms;
+      for (let t; (t = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at)[0]);) { timers.splice(timers.indexOf(t), 1); now = t.at; t.fn(); await settle(); }
+      now = end;
+    },
+  };
+}
+const ASX = row({ symbol: "CCP", market: "asx", unreal_r: 0.1, last_mark: 13.77 }), NASDAQ = row({ symbol: "CCP", market: "nasdaq", unreal_r: -0.4, last_mark: 21.5 });
+const OTHER = row({ symbol: "PMV", market: "asx", unreal_r: 0.25, last_mark: 13.74 });
+const LOOK = 10000;      // the strip looks at the book this often while a close is on its way
+
+testLater("one ticker quiet on two markets: the bar adds up the ones picked, not the ones they share a ticker with", async () => {
+  const p = await strip([ASX, NASDAQ, OTHER]);
+  assert.deepEqual(p.rows(), ["CCP ASX +0.10R", "CCP NASDAQ -0.40R", "PMV ASX +0.25R"]);
+  p.press("CCP NASDAQ");
+  assert.match(p.bar(), /^1 picked, -0\.40R together\./);
+  p.press("CCP ASX");
+  assert.match(p.bar(), /^2 picked, -0\.30R together\./);
+  p.press("CCP NASDAQ");
+  assert.match(p.bar(), /^1 picked, \+0\.10R together\./);
+  assert.deepEqual(p.buttons(), { "CCP ASX": "✓ picked", "CCP NASDAQ": "Close", "PMV ASX": "Close" });
+});
+
+testLater("... the one sent wears the mark, and is ticked off when IT has left the book, though the other one is still in it", async () => {
+  const p = await strip([ASX, NASDAQ, OTHER]);
+  p.press("CCP NASDAQ"); await p.close();
+  assert.deepEqual(p.sent, [[{ symbol: "CCP", market: "nasdaq", direction: "long", price: 21.5 }]]);
+  assert.deepEqual(p.buttons(), { "CCP ASX": "waiting…", "CCP NASDAQ": "queued…", "PMV ASX": "waiting…" });
+  await p.wait(LOOK);
+  assert.match(p.bar(), /\(0 of 1 so far\)/, "both are still open: nothing has closed yet");
+  p.book([ASX, OTHER]); await p.wait(LOOK);
+  assert.match(p.bar(), /^all 1 closed ✓/);
+  assert.deepEqual(p.buttons(), { "CCP ASX": "Close", "CCP NASDAQ": "closed ✓", "PMV ASX": "Close" });
+  await p.wait(1000);
+  assert.deepEqual(p.rows(), ["CCP ASX +0.10R", "PMV ASX +0.25R"]);
+  p.press("CCP ASX");
+  assert.match(p.bar(), /^1 picked, \+0\.10R together\./, "the ASX one is as it was, and can still be picked");
+});
+
+testLater("... both on their way are two closes, each waited for and ticked off on its own", async () => {
+  const p = await strip([ASX, NASDAQ, OTHER]);
+  p.press("CCP ASX"); p.press("CCP NASDAQ"); await p.close();
+  assert.deepEqual(p.sent[0].map((c) => c.market), ["asx", "nasdaq"]);
+  assert.match(p.bar(), /\(0 of 2 so far\)/);
+  assert.deepEqual(p.buttons(), { "CCP ASX": "queued…", "CCP NASDAQ": "queued…", "PMV ASX": "waiting…" });
+  p.book([NASDAQ, OTHER]); await p.wait(LOOK);
+  assert.match(p.bar(), /\(1 of 2 so far\)/);
+  assert.deepEqual(p.buttons(), { "CCP ASX": "closed ✓", "CCP NASDAQ": "queued…", "PMV ASX": "waiting…" });
+  p.book([OTHER]); await p.wait(LOOK);
+  assert.match(p.bar(), /^all 2 closed ✓/);
+  assert.deepEqual(p.buttons(), { "CCP ASX": "closed ✓", "CCP NASDAQ": "closed ✓", "PMV ASX": "Close" });
+});
+
+testLater("... one that never closes gets 'check the book' on its own button, and keeps it through a refresh for as long as it is open", async () => {
+  const p = await strip([ASX, NASDAQ, OTHER]);
+  p.press("CCP NASDAQ"); await p.close();
+  await p.wait(17 * 60 * 1000);
+  const left = { "CCP ASX": "Close", "CCP NASDAQ": "check the book", "PMV ASX": "Close" };
+  assert.deepEqual(p.buttons(), left);
+  p.book([{ ...ASX, unreal_r: 0.2 }, { ...NASDAQ, unreal_r: -0.3 }, OTHER]); await p.refresh();
+  assert.deepEqual([p.rows(), p.buttons()], [["CCP ASX +0.20R", "CCP NASDAQ -0.30R", "PMV ASX +0.25R"], left]);
+  p.book([ASX, OTHER]); await p.refresh();
+  assert.deepEqual(p.buttons(), { "CCP ASX": "Close", "PMV ASX": "Close" }, "closed after all: its mark is not handed on");
+});
+
 // ─────────────────────────────── summary ─────────────────────────────────────
 (async () => {
   for (const { name, fn } of later) {
