@@ -27,10 +27,12 @@
  "key": [
   {"on": "45% or less", "setups": 2181, "made": 44, "wins": 11.9, "losses": -9.2, "pct": 0.0},
   {"on": "50% or 55%", "setups": 13633, "made": 51, "wins": 8.1, "losses": -8.0, "pct": 0.3},
-  {"on": "60% or more", "setups": 2998, "made": 63, "wins": 3.6, "losses": -5.8, "pct": 0.1}
+  {"on": "60% or more", "setups": 2998, "made": 63, "wins": 3.6, "losses": -5.8, "pct": 0.1},
+  {"on": "Stop over 25%", "setups": 4994, "made": 47, "wins": 14.6, "losses": -12.2, "pct": 0.5},
+  {"on": "Coins", "setups": 1392, "made": 45, "wins": 20.5, "losses": -15.2, "pct": 0.8}
  ],
  "later": [
-  {"who": "coins", "stop": "near", "setups": 687, "said": 50.3, "made": 46.4},
+  {"who": "coins", "stop": "near", "setups": 687, "said": 50.3, "made": 46.4, "stopped": {"said": 34.8, "was": 39.9}},
   {"who": "coins", "stop": "far", "setups": 705, "said": 47.7, "made": 43.1},
   {"who": "asx", "stop": "far", "setups": 1448, "said": 48.7, "made": 43.0},
   {"who": "nasdaq", "stop": "far", "setups": 3546, "said": 49.0, "made": 49.3}

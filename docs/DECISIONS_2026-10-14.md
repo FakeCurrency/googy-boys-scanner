@@ -18,8 +18,10 @@
 >
 > **Update, Fri 25 Dec.** You asked which setups pay best or are likeliest to win.
 > No kind of setup showed that it pays best, so nothing is coloured. How often a
-> plan wins can be told, and the deck now prints it. The record is the last
-> section, "25 Dec 2026: which setups pay best?".
+> trade wins can be told, and the deck now prints it, on coins and on plans with a
+> far stop too, with a key over the list that says what the number means. The records
+> are the last two sections, "25 Dec 2026: which setups pay best?" and "25 Dec 2026:
+> the win number on coins".
 
 REFINE200 found 200 things to fix, and most of them are fixed in this batch.
 The 20 below would change which trades the paper bot takes, how big they are, or when
@@ -3490,9 +3492,9 @@ nubmers to run on crypto nasdaq asap so if that means you trigger a fresh scan f
 **Display only, as before: no trade rule, grade, gate, order or book row moves, and the bot never reads
 the number.**
 
-NASDAQ needed no change, only a scan: started 25 Dec 03:31 UTC at his word, on Thursday's closing prices
-(checked first: 36 of 36 names still read them). 71 of its 112 armed A+ and A longs carry a number. The
-exchange was shut, so the book did not move.
+NASDAQ's near stops needed no change, only a scan: started 25 Dec 03:31 UTC at his word, on Thursday's
+closing prices (checked first: 36 of 36 names still read them). 71 of its 112 armed A+ and A longs carried a
+number then. The exchange was shut, so the book did not move. Its far stops came with the rest of this section.
 
 ### The test on coins, written before the later years were opened
 
@@ -3575,16 +3577,42 @@ coins and on the ASX's far stops, inside the limits, and the site says so beside
   passed; ASX far 7.0 and 3.7, **failed** (a share that has just been wild calms down before it falls that far).
 - *A high number on coins* paid no more either: the 83 at 60 or more made +0.2% a trade, the rest +0.8%.
 
+**Both copies agree** on every setup (687, 705, 1,448 and 3,546), on the result of each one to 0.0002R, and on all
+twelve verdicts. What the second copy added:
+
+- *Two fails are narrow.* Target 1 on coins breaks its limit by 0.1 however the fifths are cut. Target 1 on the ASX's
+  far stops fails when the fifths are cut from the locked setups themselves, as both copies did (the text did not say),
+  and would pass (6.6 against 7) with the first exam's cut from the past year's setups. Both stay failed.
+- *28 days is two short for a coin.* From the buy to the day-29 close is 30 daily bars. With 30 in the formula target 1
+  on coins would have passed (10.4). That is another formula, picked after seeing the answer, so it is not used.
+- *The formula checks out against fine-step random walks,* but for "makes money" on coins, where it reads 0.9 in 100 under
+  them: it allows for target 1 hits that still lose, and on coins only 3 in 687 did. No verdict turns on it.
+- *Two loose words in point 10.* Its count left out coins with under 250 days of prices (2,683 in all, not 2,672), and
+  140 of those have a stop past 80% and still get no number. "45 to 52" holds for nine in ten far stops on shares and
+  seven in ten on coins (31 to 68).
+- 16 of the 687 near setups are tokenised shares or gold (NVDAX, CRCLX, MSTRX, PAXG).
+- This write-up was committed to the branch before the second copy had reported. Nothing was merged before it had.
+
 **So the site shows** the win number on every armed A+ or A long of the three markets that a test judged, with a
 stop up to 80% away. A chance that failed is left out of the opened row: target 1 on coins with a near stop, target 1
 and the stop on the ASX with a far one. A coin's opened row says that the win number has run about 4 too high there,
 an ASX plan with a far stop that it has run about 6 too high.
 
-**The key.** Over the deck's list, one line: "45% win = 45 of 100 plans like it make money in 28 days". A tap opens
-what is behind it, with what the 18,812 share setups of the first test did by the number on the row:
+**The key.** Over the deck's list, one line: "45% win = 45 of 100 trades like it make money in 28 days". A tap opens
+what is behind it, in words a stranger can read (his other wish of the day), with what past trades did: the 18,812
+share setups of the first test by the number on the row, then the shares' far stops and the coins, whatever their number:
 
 | On the row | Setups | Made money | Average win | Average loss | Average trade |
 |---|---|---|---|---|---|
 | 45% or less | 2,181 | 44 | +11.9% | -9.2% | 0.0% |
 | 50% or 55% | 13,633 | 51 | +8.1% | -8.0% | +0.3% |
 | 60% or more | 2,998 | 63 | +3.6% | -5.8% | +0.1% |
+| Stop over 25% | 4,994 | 47 | +14.6% | -12.2% | +0.5% |
+| Coins | 1,392 | 45 | +20.5% | -15.2% | +0.8% |
+
+**A review before it went live** (four reviewers, each checked by a second) found nothing broken in the page and one
+fault in the coin code: Yahoo serves a coin's closed UTC day about 7 hours late, and a coin read from it (35 of 171)
+lost its number from about 11 am to 6 pm Melbourne whenever an exchange coin on the list had one. A coin is now held to
+the scan's clock (its last closed day, or the one before). It also had the key say what it had left out: a broker's
+minimum, how much wider coins and far stops swing, that the ASX's far stops ran higher than coins did, and that an A
+held over from an earlier scan gets no number.

@@ -209,12 +209,13 @@
       mkts.map((m) => `<tr><td>${esc(m.toUpperCase())}</td>${cell(ev[m].backtest)}` +
         `${cell(ev[m].live)}${cell(indexOf(edge, m), true)}</tr>`).join("") + `</table>`;
   }
-  /* HOW OFTEN A PLAN LIKE THIS WINS (owner, 25 Dec 2026: "really highlight
-   * statistically which trades pay best or have the best probability"). The test
-   * behind the deck's "55% win", from data/plan_odds_test.json: one run on years
-   * the formula had never seen (docs/DECISIONS_2026-10-14.md, "which setups pay
-   * best?"). It is not rerun, so the file never changes. The same test found no
-   * kind of setup that paid best: said here, and nowhere drawn as a colour. */
+  /* HOW OFTEN A TRADE LIKE THIS WINS (owner, 25 Dec 2026: "really highlight
+   * statistically which trades pay best or have the best probability"). The tests
+   * behind the deck's "55% win", from data/plan_odds_test.json: shares first, then
+   * coins and far stops, each run once on years the formula had never seen
+   * (docs/DECISIONS_2026-10-14.md, its last two sections). None is rerun, so no
+   * scan writes the file. The first one found no kind of setup that paid best:
+   * said here, and nowhere drawn as a colour. */
   const PAY_RULE = { calm: "the calmest fifth of the list against the wildest",
     crowd: "the fifth furthest above the price of their year's busiest days against the fifth furthest below it" };
   function oddsCard(t) {
@@ -225,8 +226,8 @@
     const hi = t.high || {}, lo = t.rest || {}, pay = t.pay || {}, fee = t.broker_minimum, two = [["t1", "Target 1"], ["stop", "The stop first"]];
     const later = t.later || [], coins = t.coins, WHO = { coins: "Coins", asx: "ASX", nasdaq: "NASDAQ" };
     const one = (m, name) => (pay[m] ? `on ${name}, ${PAY_RULE[pay[m].rule] || "the best rule"} (${pay[m].r < 0 ? "−" : "+"}${Math.abs(pay[m].r)}R, ${pay[m].errors.toFixed(1)} times its own error)` : "");
-    return `<h3 class="bt-h">How often a plan like this wins <span class="bt-when">tested once, ${esc(t.run)}</span></h3>` +
-      `<p class="bt-lead">The “% win” on the deck: how many in 100 plans of that shape make money inside 28 days when bought at the last close, after ` +
+    return `<h3 class="bt-h">How often a trade like this wins <span class="bt-when">tested once, ${esc(t.run)}</span></h3>` +
+      `<p class="bt-lead">The “% win” on the deck: how many in 100 trades of that shape make money inside 28 days when bought at the last close, after ` +
       `about 0.1% in fees. It comes from how far the stop and target 1 are and how much the share moves in a day. Nothing in it was fitted to results. ` +
       `On ${n0(t.setups)} ASX and NASDAQ setups it had never seen, ${esc(month(t.from))} to ${esc(month(t.to))}, it said ${t.said.toFixed(1)} in 100 and ${t.made.toFixed(1)} made money. ` +
       two.map(([k, name]) => (t[k] ? `${name}: said ${t[k].said.toFixed(1)}, was ${t[k].was.toFixed(1)}. ` : "")).join("") +
@@ -239,12 +240,13 @@
       (fee ? `And a broker's minimum eats a small win: at A$${fee.asx} a deal on A$${n0(fee.on)}, the ASX setups it put at ${int(t.high_from)} or more made money ` +
         `${int(fee.asx_high_made)} times in 100, not ${int(fee.asx_high_before)}. ` : "") +
       `The whole market moves it too: single half-years were up to ${int(t.worst_half_year)} in 100 out here, and up to ${int(t.worst_before)} in the years before.</p>` +
-      (later.length ? `<p class="bt-lead"><strong>Coins, and plans with a stop more than 25% away,</strong> sat their own test the same day, on the same years. The formula ` +
+      (later.length ? `<p class="bt-lead"><strong>Coins, and trades with a stop more than 25% away,</strong> sat their own test the same day, on the same years. The formula ` +
         `is the same; a coin gets 28 trading days, not 21, and about ${coins.fee}% in fees.</p>` +
         `<table class="sys-t bt-t"><tr><th>Tested</th><th>it said</th><th>made money</th><th>setups</th></tr>` +
         later.map((c) => `<tr><td>${WHO[c.who]}, stop ${c.stop === "far" ? "over 25% away" : "within 25%"}</td><td>${c.said.toFixed(1)} in 100</td><td>${c.made.toFixed(1)}</td><td>${n0(c.setups)}</td></tr>`).join("") + `</table>` +
-        `<p class="bt-lead">All four are inside the limits set beforehand, but a coin's number is a rougher one: it ran about ${int(coins.said - coins.made)} in 100 too high, and as coins rise and fall ` +
-        `together, single half-years were up to ${int(coins.worst_half_year)} in 100 out. Coins that have died since are not in the test, which flatters it. A chance that failed its test (TP1 on ` +
+        `<p class="bt-lead">All four are inside the limits set beforehand, but the number ran high on coins (about ${int(coins.said - coins.made)} in 100) and on the ASX's far stops (about ` +
+        `${int(later.filter((c) => c.who === "asx").reduce((_, c) => c.said - c.made, 0))}). A coin's is the roughest: coins rise and fall together, so single half-years were up to ${int(coins.worst_half_year)} in 100 out, and ` +
+        `the ${n0(coins.setups)} setups are in ${int(coins.names)} coins still traded today; the ones that died are not in the test, which flatters it. A chance that failed its test (TP1 on ` +
         `coins with a near stop, TP1 and the stop on the ASX with a far one) is left out of the opened row.</p>` : "") +
       `<p class="bt-lead"><strong>Which kind of setup pays best? None showed it.</strong> About ${n0(pay.tried)} ideas were tried on the years before. The best one ` +
       `for each market was then tested once on these years: ${[one("asx", "the ASX"), one("nasdaq", "NASDAQ")].filter(Boolean).join("; ")}. ` +

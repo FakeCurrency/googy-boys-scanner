@@ -179,21 +179,25 @@
          on a tap. Plain markup, no script; every figure in it is the tests' own
          (data/plan_odds_test.json, held by test/plan_odds.test.js). -->
     <details class="odds-key" id="odds-key">
-      <summary><b>45% win</b> = 45 of 100 plans like it make money in 28 days</summary>
+      <summary><b>45% win</b> = 45 of 100 trades like it make money in 28 days</summary>
       <div class="odds-key-body">
-        <p>Buy 100 plans like that one at the last close and sell by the scanner's rules. After fees, about 45 end up ahead and 55 behind. The number comes from how far away the stop and the first target (TP1) are, and how much the price moves in a day.</p>
+        <p>Buy 100 trades like that one and sell the way the plan says: after fees, about 45 make money and 55 lose. It is worked out from how far away the stop and the first target (TP1) are, and how much the price moves in a day.</p>
         <table>
-          <caption>What 18,812 past ASX and NASDAQ plans did</caption>
-          <thead><tr><th scope="col">On the row</th><th scope="col">Made money</th><th scope="col">Average win</th><th scope="col">Average loss</th></tr></thead>
+          <caption>What 25,198 past trades did (top three lines: shares with a stop within 25%)</caption>
+          <thead><tr><th scope="col">The number</th><th scope="col">Won</th><th scope="col">Average win</th><th scope="col">Average loss</th></tr></thead>
           <tbody>
             <tr><td>45% or less</td><td>44 of 100</td><td>+12%</td><td>−9%</td></tr>
             <tr><td>50% or 55%</td><td>51 of 100</td><td>+8%</td><td>−8%</td></tr>
             <tr><td>60% or more</td><td>63 of 100</td><td>+4%</td><td>−6%</td></tr>
           </tbody>
+          <tbody>
+            <tr><td>Stop over 25%</td><td>47 of 100</td><td>+15%</td><td>−12%</td></tr>
+            <tr><td>Coins</td><td>45 of 100</td><td>+21%</td><td>−15%</td></tr>
+          </tbody>
         </table>
-        <p><b>Higher is not better.</b> It means TP1 is close: more wins, but smaller ones. Added up, all three lines came out close to even.</p>
-        <p><b>Coins are rougher.</b> On 1,392 past coin plans it said 49 and 45 made money, so take a coin's number as a little high.</p>
-        <p><b>No number on a row?</b> Only armed A+ and A longs get one. Funds are left out, and so are names that are too new, trade too little, hardly move or are already at TP1. <a href="system.html#backtest">How it was tested</a></p>
+        <p><b>Higher is not better.</b> It means TP1 is close: more wins, but smaller ones. Every line came out within 1% of even. A broker's minimum fee eats small wins too: at A$6 a deal on A$2,500, the ASX's 60% and over won 45 of 100, not 65.</p>
+        <p><b>It runs a little high</b> on coins (it said 49, and 45 won) and on ASX trades with a stop over 25% away (49, and 43).</p>
+        <p><b>No number?</b> Only armed longs this scan graded A+ or A get one (a small ° is an older grade). Not funds, and not names too new, too thin, too still or too close to TP1. <a href="system.html#backtest">How it was tested</a></p>
       </div>
     </details>
 
