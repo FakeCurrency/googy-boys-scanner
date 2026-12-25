@@ -125,8 +125,8 @@ freshness problem.
 ## One-time settings (owner side)
 
 - **Four switch-on steps wait in OPERATIONS.md, "Owner steps"**, about ten
-  minutes each: a phone alert (ntfy), a stronger login on the close and scan
-  buttons (Cloudflare Access; closing already asks for your password), the uptime monitor on `/api/health` (confirm the one
+  minutes each: a phone alert (ntfy), a login on SCAN
+  (Cloudflare Access; it is on for closing already, seen 25 Dec 2026), the uptime monitor on `/api/health` (confirm the one
   from August 2026 or set it up again), and the off-site copy of the book.
 - Uptime monitor: alert only after **2–3 consecutive failed checks** if the
   service offers it (deploy blips last one check; real outages last many).

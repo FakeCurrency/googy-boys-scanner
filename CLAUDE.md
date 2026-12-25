@@ -128,8 +128,9 @@ breakout on crypto, ASX and NASDAQ.
   oscillating A+/A (TOP100 #70: each 8 re-earns A+); caching a blank sector
   (#65); the SUN/AFG sector-label divergence (owner decision).
 - **Open owner decisions** (do not decide them): data provider (EODHD/Norgate),
-  Cloudflare Access on `/api/scan` + `/api/close` (closing has its own password since
-  2026-12-25, under "Site and Functions"), an alert channel (the ntfy push is built;
+  Cloudflare Access on `/api/scan` (it was found ON for `/api/close` on 2026-12-25, with no
+  note of when it went on; whether it stays there beside his password is his call: "Site and
+  Functions"), an alert channel (the ntfy push is built;
   he only has to set `NTFY_TOPIC`),
   yfinance 1.4.1 → 1.7.0, widening Ignition NASDAQ past Global Select, every
   OWNER item in the decision pack.
@@ -1240,8 +1241,10 @@ block unchanged).
   is dispatched; HEAD and other methods fall through as before). When a login
   page answers a POST in place of the endpoint, the three callers (SCAN, close
   all, the stalled strip) say so and show a "Log in" link; nothing is resent
-  (`test/login_link.test.js`). Cloudflare Access is the stronger lock, and the only
-  one SCAN would have (pending).
+  (`test/login_link.test.js`). Cloudflare Access is the stronger lock: found in front of
+  `/api/close` on 25 Dec 2026, not of `/api/scan`. These notes had called it pending, and he
+  was told that anybody could press "Close all" without anyone trying the live address: a
+  setting only he can see is checked on the site before it is stated.
 - **Closing needs his password** (owner, 2026-12-25: "I like this option: you keep the
   button, with a login on"; the smaller Close buttons under the quiet trades too). The word
   is the Cloudflare secret `CLOSE_PASSWORD`. It is his choice and settled, and **never
@@ -1263,9 +1266,11 @@ block unchanged).
     of them share the KV, so the limiter's keys are `ratelimit:pwclose:*`, not the old names.
   - **To check it live** POST an EMPTY `closes` list to the main address: a wrong word reads
     403 with `wrong_password`, the right one 400 "Batch must contain 1-60 closes.", and
-    neither can close anything. Never send the right word from a workflow (its log is public)
-    or try one on the button. To change it: `ops.yml cf-set-var`, type `secret_text`; it
-    counts from the next deploy.
+    neither can close anything. With Cloudflare's login in front (25 Dec 2026) the POST gets
+    its 302 to `cloudflareaccess.com` and never reaches this code: closing then takes that
+    login AND the password, and the password alone cannot be tried from outside. Never send
+    the right word from a workflow (its log is public) or try one on the button. To change
+    it: `ops.yml cf-set-var`, type `secret_text`; it counts from the next deploy.
   - Pins: `test/api_guards.test.js`, `test/close_all.test.js`, `test/login_link.test.js`,
     `tests/test_close_password.py`, section 10 of the browser smoke test.
 - **`/api/price`, `/api/quote`**: one upstream round; never cache an empty
@@ -1518,7 +1523,7 @@ daily), `CLOSE_PASSWORD` (SET 2026-12-25: the word the journal's Close buttons a
 never typed into a file, a log or a commit). **Orphaned, safe to delete:** the old Discord alert webhook secret,
 `TICK_SECRET`, `GBS_SYNC_CODE`. **Pending owner:** a data-provider key,
 the four switch-on steps in OPERATIONS.md "Owner steps" (phone alert,
-Cloudflare Access, uptime monitor, off-site backup).
+Cloudflare Access for SCAN, uptime monitor, off-site backup).
 
 ## Running locally
 

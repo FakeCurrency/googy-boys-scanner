@@ -152,5 +152,5 @@ jobs that call two endpoints:
   nothing on the deck is coloured for it.
 - **The site is public.** Closing a paper trade from it needs the owner's password
   (since 25 Dec 2026). SCAN does not: it accepts same-origin JSON only and is
-  rate-limited, but anybody can press it. Cloudflare Access is the stronger lock
-  for both and is pending owner action.
+  rate-limited, but anybody can press it. Cloudflare's own login (Access) also
+  stands in front of closing (seen 25 Dec 2026), not of SCAN.
