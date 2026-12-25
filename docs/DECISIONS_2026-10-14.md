@@ -3404,3 +3404,12 @@ later year has been opened):
       different shares; no fund among them.
     - *How many tries.* The eleven searchers add up to about 4,600 tried forms, so an open-year figure
       proves nothing by itself. That is what the locked years are for.
+
+**Frozen, 25 Dec, 01:56 UTC, before a single later result was looked at.** The rules above, the two
+copies' programs (first 16 signs of each file's sha256) and the site's own `scanner/plan_odds.py`, which
+must give the same numbers as the exam on 500 rows whose prices are cut at the signal day.
+Copy A: exam14.py 5c3b435fc3b276a7, exam.py 72d8c144d4a383e8, lib3.py 9457155c30e81b61,
+make_table3.py 5f646f400648301d, chance_three.py f0b2d4662f9c3f0b.
+Copy B: b_exam14.py 56291242e00fa439, b_market.py 41981837d1b75f44, b_pay.py d4ad7ac56e1f4f2e,
+b_judge.py 34862f3565297d09, b_mark.py 356f3cdeed8168fb, b_trades.py ad231c12993145fa, b_bars.py
+71740801613d4114, chance_formula.py 5852718ee876e7d9.
