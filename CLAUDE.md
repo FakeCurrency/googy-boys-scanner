@@ -879,16 +879,24 @@ controls or calls-to-action).
   never seen (said 52.5, was 52.4; said 45, 60, 65, was 46, 61, 64). `run.py` works it out
   beside the rows (`vk["plan_odds"]`, in its own try) and `scan.published()` stamps `odds`
   {w, t, s} on the published copy only: the bot never sees it (`tests/test_plan_odds.py`).
-  Only on rows like the ones tested (`config.ODDS_*`: an armed A+/A long, ASX or NASDAQ, no
-  fund, stop 1% to 25%, a daily range of 1% or more, the bot's floors AS THEY STOOD then,
-  never its live ones); any other row shows nothing. **A high chance is a near target, not a
+  Only on rows like the ones tested (`config.ODDS_*`: an armed A+/A long, no fund, a stop 1%
+  to 80% away, a daily range of 1% or more, the bot's floors AS THEY STOOD then, never its
+  live ones); any other row shows nothing. **A high chance is a near target, not a
   better trade:** 60 and over won 63 in 100 and made no more money, and on the ASX a broker's
   A$6 minimum on A$2,500 takes 65 down to 45. So never colour it, make a high one stand out,
   or word it as if it paid more. On the deck "55% win" under the price (nearest 5), ODDS after
-  SCORE in the sort, all three in the opened row (`test/plan_odds.test.js`). Formula and floors
-  are frozen: a change is a new test. The test's table, `public/data/plan_odds_test.json`
-  (copied into the e2e fixtures), was written once, nothing writes it, and its figures are held
-  to the decision doc.
+  SCORE in the sort, the rest in the opened row (`test/plan_odds.test.js`). Formula and floors
+  are frozen: a change is a new test. The tests' table, `public/data/plan_odds_test.json`
+  (copied into the e2e fixtures), is written by hand, no scan writes it, and its figures are held
+  to the decision doc. **Coins and far stops** (over 25% away; the bot never buys those, the deck
+  lists them) sat their own two tests the same day (he: "I want the nubmers to run on crypto nasdaq
+  asap"; the decision doc, "the win number on coins"). A coin gets 28 trading days, not 21, and
+  0.28% in fees. Makes money, said and was: coins 49.0 and 44.8 over 1,392 setups (single
+  half-years up to 23 out), ASX far stops 48.7 and 43.0, NASDAQ far stops 49.0 and 49.3. Which of the
+  three passed where is `config.ODDS_SHOWN`; one that failed is not published there (no `t` on a
+  coin with a near stop, only `w` on an ASX plan with a far one). **The key** ("There needs to be a
+  key somewhere to indicate what 45% win acutally means"): `#odds-key` in index.html, one line over
+  the list and the rest on a tap; plain markup, its figures the tests' own.
 - **The published payload** is `scan.published()`: a COPY with caps/sectors on
   rows — never the rows the bot reads. Caps > 30 days old show their date.
 

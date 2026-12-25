@@ -6,6 +6,8 @@
  *   - ODDS sorts by the number on the row, equal ones in the SCORE order, none last;
  *   - the opened row says all three and what a high one means;
  *   - a row, a market or an older file without them looks as it always did;
+ *   - the key over the list says what "45% win" means ("There needs to be a key somewhere"),
+ *     in figures that are the test file's own; a coin's words say its number has run high;
  *   - the system page shows the test itself: every figure from data/plan_odds_test.json,
  *     and it says that no kind of setup earned a colour.
  * Functions are sliced out of the shipped files.
@@ -39,10 +41,12 @@ function run(name, env) {
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const near5 = run("near5", {});
 const page = (f) => fs.readFileSync(path.join(ROOT, "public", f), "utf8");
+const FILE = JSON.parse(page("data/plan_odds_test.json"));      // what the tests said
+const high = (c) => Math.round(c.said - c.made);               // how far too high it ran
 const row = (o) => ({ symbol: "AAA", name: "Alpha", grade: "A+", grade_raw: "A+", dir: "LONG", score: 9, score_max: 10, rr: 2, price: 10,
   entry: 10, stop: 9, risk: 1, tp1: 11, tp2: 12, tp3: 13, plans: {}, chips: [], ...o });
-function rowHtml(r) {
-  const state = { data: { results: [r] }, market: "asx", vkDir: "LONG", dimFunds: true };
+function rowHtml(r, market = "asx") {
+  const state = { data: { results: [r] }, market, vkDir: "LONG", dimFunds: true };
   return run("rowHtml", { state, esc, near5, _rowsPainted: true, VivekUtil: { heldRow: () => null }, alertSyms: new Set(), GRADE_VAR: {}, COLOR: {},
     mcapOf: () => 0, HOTCAP: 1, SMALLCAP: 2, dayPct: () => null, isFundReit: () => false, sectorCapped: () => false, fmtPrice: String, encodeURIComponent })(r, 0);
 }
@@ -58,6 +62,8 @@ test("the chance is a plain number to the nearest 5, and says what it is for", (
   assert.deepEqual(m.slice(1), ["rodds", "Bought at the last close, about 55 in 100 plans shaped like this one make money inside 28 days, after about 0.1% in fees. " +
     "A broker's minimum fee lowers it. A high chance is not a better trade: open the row.", "55% win"]);
   assert.ok(html.includes("long, about 55 in 100 make money — Enter for details"), "the row's own label says it to a screen reader");
+  assert.ok(rowHtml(row({ odds: { w: 57, s: 22 } }), "crypto").includes('title="Bought at the last close, about 55 in 100 plans shaped like this one make money inside ' +
+    `28 days, after about ${FILE.coins.fee}% in fees. On coins it has run about ${high(FILE.coins)} too high. A high chance is not a better trade: open the row.">55% win<`));
   assert.deepEqual([57, 58, 2, 0, null, undefined, "x"].map(near5), [55, 60, 0, 0, null, null, null]);
 });
 
@@ -80,6 +86,33 @@ test("the opened row says all three, and what a high one means", () => {
   const r = row({ odds: { w: 57, t: 36, s: 1 } });
   assert.equal(opened(r, "asx"), said + "A broker's minimum fee can eat them. How it was tested");
   assert.equal(opened(r, "nasdaq"), said + "How it was tested");
+});
+
+test("the opened row leaves out a chance that failed its test, and says where the number ran high", () => {
+  const tail = "A high win chance means TP1 is already close: more wins, but smaller ones, and no more money in the test. ";
+  assert.equal(opened(row({ odds: { w: 46, s: 42 } }), "crypto"), "Of 100 plans like this, bought at the last close, about 45 make money and 40 hit the stop first inside 28 days. " +
+    tail + `On coins the win number has run about ${high(FILE.coins)} too high. How it was tested`);
+  assert.equal(opened(row({ odds: { w: 48 } }), "asx"), "Of 100 plans like this, bought at the last close, about 50 make money inside 28 days. " +
+    tail + `With a stop this far away on the ASX it has run about ${high(FILE.later.find((c) => c.who === "asx"))} too high. How it was tested`);
+});
+
+test("the key over the list says what 45% win means, in the tests' own figures", () => {
+  const html = page("index.html"), at = html.indexOf('<details class="odds-key" id="odds-key">');
+  assert.ok(at > html.indexOf('id="toolbar"') && at < html.indexOf('id="results"'), "between the buttons and the list");
+  const key = html.slice(at, html.indexOf("</details>", at)), n0 = (v) => v.toLocaleString("en-AU"), pc = (v) => `${v > 0 ? "+" : "−"}${Math.abs(Math.round(v))}%`;
+  assert.deepEqual(words(key.replace(/<\/(summary|caption)>/g, "</p>")).replace(/ \|$/, "").split(" | "), [
+    "45% win = 45 of 100 plans like it make money in 28 days",
+    "Buy 100 plans like that one at the last close and sell by the scanner's rules. After fees, about 45 end up ahead and 55 behind. The number comes from how far away " +
+      "the stop and the first target (TP1) are, and how much the price moves in a day.",
+    `What ${n0(FILE.setups)} past ASX and NASDAQ plans did`, "On the row Made money Average win Average loss",
+    ...FILE.key.map((k) => `${k.on} ${k.made} of 100 ${pc(k.wins)} ${pc(k.losses)}`),
+    "Higher is not better. It means TP1 is close: more wins, but smaller ones. Added up, all three lines came out close to even.",
+    `Coins are rougher. On ${n0(FILE.coins.setups)} past coin plans it said ${FILE.coins.said} and ${Math.round(FILE.coins.made)} made money, so take a coin's number as a little high.`,
+    "No number on a row? Only armed A+ and A longs get one. Funds are left out, and so are names that are too new, trade too little, hardly move or are already at TP1. How it was tested",
+  ]);
+  assert.equal(FILE.key.reduce((n, k) => n + k.setups, 0), FILE.setups, "the three lines are the whole test");
+  assert.ok(FILE.key.every((k) => Math.abs(k.pct) <= 0.3), "close to even");
+  assert.equal(FILE.later.filter((c) => c.who === "coins").reduce((n, c) => n + c.setups, 0), FILE.coins.setups);
 });
 
 const rows = [["C", { w: 41 }, 10], ["A", { w: 65 }, 7], ["N", null, 10], ["B", { w: 63 }, 9], ["M", { w: 52 }, 6]]
@@ -113,6 +146,8 @@ const json = (x) => ({ ok: true, json: () => Promise.resolve(x) });
 const TEST = { v: 1, run: "2031-02-03", from: "2028-01", to: "2030-12", setups: 7777, said: 48.8, made: 49.9, t1: { said: 30.1, was: 29.2 }, stop: { said: 21, was: 22.6 },
   worst_half_year: 6, worst_before: 17, least_setups: 150, chance: [{ said: 45, made: 44, setups: 5000, pct: -0.3 }, { said: 60, made: 62, setups: 2777, pct: 0.0 }], high_from: 60,
   high: { made: 62, wins: 2.2, losses: -4.4 }, rest: { made: 44, wins: 7.1, losses: -6.9 }, broker_minimum: { asx: 9, on: 3000, asx_high_before: 66, asx_high_made: 41 },
+  later: [{ who: "coins", stop: "near", setups: 321, said: 51.2, made: 44 }, { who: "asx", stop: "far", setups: 1234, said: 48.04, made: 47.96 }],
+  coins: { names: 9, setups: 321, said: 51.2, made: 44, worst_half_year: 21, fee: 0.4 },
   pay: { tried: 1234, needed: 2.5, asx: { rule: "calm", r: 0.11, errors: 1.4 }, nasdaq: { rule: "crowd", r: -0.03, errors: 0.7 } } };
 const words = (html) => html.replace(/<\/(p|h3|tr)>/g, " | ").replace(/<\/t[dh]>/g, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
@@ -128,6 +163,12 @@ test("the system page shows the test, word for word, with the file's figures", a
     "A high chance did not pay more. The setups it put at 60 or more won 62 in 100, but the wins averaged +2.2% and the losses −4.4%. The rest won 44 in 100, " +
       "+7.1% against −6.9%. And a broker's minimum eats a small win: at A$9 a deal on A$3,000, the ASX setups it put at 60 or more made money 41 times in 100, not 66. " +
       "The whole market moves it too: single half-years were up to 6 in 100 out here, and up to 17 in the years before.",
+    "Coins, and plans with a stop more than 25% away, sat their own test the same day, on the same years. The formula is the same; a coin gets 28 trading days, not 21, " +
+      "and about 0.4% in fees.",
+    "Tested it said made money setups", "Coins, stop within 25% 51.2 in 100 44.0 321", "ASX, stop over 25% away 48.0 in 100 48.0 1,234",
+    "All four are inside the limits set beforehand, but a coin's number is a rougher one: it ran about 7 in 100 too high, and as coins rise and fall together, single " +
+      "half-years were up to 21 in 100 out. Coins that have died since are not in the test, which flatters it. A chance that failed its test (TP1 on coins with a near stop, " +
+      "TP1 and the stop on the ASX with a far one) is left out of the opened row.",
     "Which kind of setup pays best? None showed it. About 1,234 ideas were tried on the years before. The best one for each market was then tested once on these years: " +
       "on the ASX, the calmest fifth of the list against the wildest (+0.11R, 1.4 times its own error); on NASDAQ, the fifth furthest above the price of their year's " +
       "busiest days against the fifth furthest below it (−0.03R, 0.7 times its own error). The mark set beforehand was 2.5 times, so no row on the deck is coloured for it.",
