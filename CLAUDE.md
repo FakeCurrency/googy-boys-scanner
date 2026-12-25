@@ -133,8 +133,8 @@ breakout on crypto, ASX and NASDAQ.
   second program that must agree with the page; it is run after the result, never before. A YES changes
   nothing in the bot, the deck or the real-money bar: next come live charts, on paper, with their own pass mark.
   **26 Dec: a HINT after three rounds** (luck 5.7 in 100, both programs; a YES needs 1), never to be told or worded as
-  an edge. He asked to stop there and was given the totals; the page's "Stop here and show me everything" ends it as a
-  hint, for good. Until he taps it the silence holds for every chart; the second set stays sealed either way.
+  an edge. He stopped there and opened the results, so the test is over and the silence is lifted for the 180 charts he
+  judged. The second set (340 charts) was never opened: a new test on it needs its own pass mark, written first.
 - **Findings, not bugs — do not "fix"**: grade hysteresis never demoting an
   oscillating A+/A (TOP100 #70: each 8 re-earns A+); caching a blank sector
   (#65); the SUN/AFG sector-label divergence (owner decision).
