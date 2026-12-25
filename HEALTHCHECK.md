@@ -86,8 +86,9 @@ how to stop the scans.
     position(s) have had no price", "the cap of 6 positions per sector cannot
     see every name" or "... trades in a row were taken without knowing when the
     company reports". The line says what to do. Only the first may need your
-    hand: look the name up, and use the journal's Emergency close only if it
-    has gone for good;
+    hand: look the name up, and if it has gone for good ask Claude to close that
+    one trade (the journal's Emergency close closes every trade at once, or
+    the quiet ones you pick);
   - since the 22 Dec alarm change, the safety net working: a loss guard has
     halted new entries in a market, or the kill switch fired. Nothing to
     fix and nothing to click (OPERATIONS.md, Runbook 3);
@@ -124,8 +125,8 @@ freshness problem.
 ## One-time settings (owner side)
 
 - **Four switch-on steps wait in OPERATIONS.md, "Owner steps"**, about ten
-  minutes each: a phone alert (ntfy), a login on the close and scan buttons
-  (Cloudflare Access), the uptime monitor on `/api/health` (confirm the one
+  minutes each: a phone alert (ntfy), a stronger login on the close and scan
+  buttons (Cloudflare Access; closing already asks for your password), the uptime monitor on `/api/health` (confirm the one
   from August 2026 or set it up again), and the off-site copy of the book.
 - Uptime monitor: alert only after **2–3 consecutive failed checks** if the
   service offers it (deploy blips last one check; real outages last many).

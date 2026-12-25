@@ -15,6 +15,11 @@
  * Workers runtime: no imports, no Node builtins.
  */
 
+// The one address the site is used at: config.SITE_URL's host, held to it by
+// tests/test_close_password.py. Closing answers here and nowhere else (close.js:
+// Cloudflare also keeps every past deploy at <hash>.<this>, for good).
+export const SITE_HOST = "googy-boys-scanner.pages.dev";
+
 // The repository every dispatching endpoint targets unless GH_REPO overrides it.
 export const GH_REPO_DEFAULT = "FakeCurrency/googy-boys-scanner";
 export const GH_REF_DEFAULT = "main";
@@ -76,7 +81,7 @@ export const BOOK_MARKETS = ["asx", "nasdaq", "crypto"];
 
 /* PER-MARKET DAY COUNTERS (audit A2, owner ruling 2026-12-02). Workers KV has
  * no atomic increment, so every counter is a read-modify-write. ONE shared
- * blob per UTC day (ratelimit:scan:day:<date>, ratelimit:close:day:<date>)
+ * blob per UTC day (then ratelimit:scan:day:<date>, ratelimit:close:day:<date>)
  * let two markets' requests read the same value and one increment was lost.
  * Each scope now counts in its OWN key and a cap that is global by design
  * (SCAN_DAILY_CAP across all markets, CLOSE_DAILY_CAP closes a day) is checked

@@ -102,8 +102,6 @@
     min-height: 44px; padding-top: 0; padding-bottom: 0;
     display: inline-flex; align-items: center; justify-content: center;
   }
-  /* The bar's own controls sit under the same thumb. */
-  .st-go, .st-clear { min-height: 44px; }
 }
 
 /* The ticker is a link to its chart (2026-08-07). Deliberately inherits the
@@ -178,6 +176,12 @@
   padding: 6px 10px; min-height: 30px;
 }
 .st-clear:hover { color: var(--text, #e8e8ec); }
+/* Under a thumb. Down here because the two rules above used to undo it; and by
+   touch as well as by width, for a phone held sideways and a tablet. */
+@media (max-width: 640px), (pointer: coarse) { .st-go, .st-clear { min-height: 44px; } }
+@media (pointer: coarse) {
+  .st-x, .st-x-off { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}
 /* EMERGENCY CLOSE (2026-10-14, owner: "I'm no longer going to close anything
    by hand"). The per-row Close buttons and their bar live in this fold, shut
    by default, under the list: the stall rows read as information, and the

@@ -150,6 +150,7 @@ jobs that call two endpoints:
   1,392 setups. A high one did not pay more, and a broker's minimum fee eats
   small wins. No kind of setup showed that it pays best, so
   nothing on the deck is coloured for it.
-- **The site is public.** The manual scan and close endpoints accept same-origin
-  JSON only and are rate-limited, but are not authenticated; Cloudflare Access is
-  the real fix and is pending owner action.
+- **The site is public.** Closing a paper trade from it needs the owner's password
+  (since 25 Dec 2026). SCAN does not: it accepts same-origin JSON only and is
+  rate-limited, but anybody can press it. Cloudflare Access is the stronger lock
+  for both and is pending owner action.

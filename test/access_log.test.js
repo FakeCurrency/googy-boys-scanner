@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Tests for the endpoint access log (functions/api/_access_log.js) and its
- * wiring into the unauthenticated dispatch endpoints (close.js, scan.js) —
+ * wiring into the dispatch endpoints anybody can call (close.js, scan.js) —
  * 2026-08-20. (journal.js was the third until it went, 2026-09-21.)
  *
  * WHY THIS FILE EXISTS: after the 2026-08-20 bad-commit incident there was
@@ -233,13 +233,14 @@ const req = (url, init, headers = {}) => new Request(url, {
 
   const closeCall = (env, body) => loadClose(async () => new Response(null, { status: 204 }))({
     env,
-    request: req("https://x/api/close", { method: "POST", body: JSON.stringify(body) }),
+    request: req("https://googy-boys-scanner.pages.dev/api/close", { method: "POST", body: JSON.stringify(body) }),
   });
-  const batchOf = (symbol) => ({ journal_type: "bot", closes: [{ symbol, price: 42, market: "asx" }] });
+  // The password goes with every close (owner, 2026-12-25), and never into the log.
+  const batchOf = (symbol) => ({ journal_type: "bot", password: "open sesame", closes: [{ symbol, price: 42, market: "asx" }] });
 
   await test("an unconfigured close (503) is logged with its status", async () => {
     const kv = fakeKV();
-    const res = await closeCall({ JOURNAL_KV: kv }, batchOf("BHP"));
+    const res = await closeCall({ JOURNAL_KV: kv, CLOSE_PASSWORD: "open sesame" }, batchOf("BHP"));
     assert.equal(res.status, 503);
     const [, e] = alogEntries(kv)[0];
     assert.equal(e.p, "/api/close");
@@ -248,14 +249,15 @@ const req = (url, init, headers = {}) => new Request(url, {
 
   await test("a dispatched close (202) is logged ok — and the body is NOT in the log", async () => {
     const kv = fakeKV();
-    const res = await closeCall({ JOURNAL_KV: kv, GH_DISPATCH_TOKEN: "tok" }, batchOf("SECRETSYM"));
+    const res = await closeCall({ JOURNAL_KV: kv, GH_DISPATCH_TOKEN: "tok", CLOSE_PASSWORD: "open sesame" }, batchOf("SECRETSYM"));
     assert.equal(res.status, 202);
     const entries = alogEntries(kv);
     assert.equal(entries.length, 1);
     assert.equal(entries[0][1].o, "ok");
     for (const [k, v] of entries) {
-      assert.ok(!k.includes("SECRETSYM") && !JSON.stringify(v).includes("SECRETSYM"),
-        "request-body content must never reach the access log");
+      for (const word of ["SECRETSYM", "sesame"]) {
+        assert.ok(!k.includes(word) && !JSON.stringify(v).includes(word), "request-body content must never reach the access log");
+      }
     }
   });
 
@@ -269,7 +271,7 @@ const req = (url, init, headers = {}) => new Request(url, {
       put: async (k, v) => { if (k.startsWith("alog:")) throw new Error("kv write down"); store.set(k, String(v)); },
       delete: async () => {},
     };
-    const res = await closeCall({ JOURNAL_KV: kv, GH_DISPATCH_TOKEN: "tok" }, batchOf("BHP"));
+    const res = await closeCall({ JOURNAL_KV: kv, GH_DISPATCH_TOKEN: "tok", CLOSE_PASSWORD: "open sesame" }, batchOf("BHP"));
     assert.equal(res.status, 202, "the close dispatch must not be blocked by a log failure");
   });
 

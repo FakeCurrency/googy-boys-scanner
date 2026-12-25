@@ -38,12 +38,34 @@ on:
           multi-select - up to a whole book (was 30 until 2026-09-27). Max 60.
         required: false
         default: ""
+      # THE SITE'S PASSWORD, FROM THIS END (owner, 2026-12-25). /api/close asks
+      # for a password now, and sends CLOSE here once it was right. Cloudflare
+      # keeps every past deploy of the site at an address of its own, for good,
+      # and the copies from before that day run the code of theirs, which never
+      # asks. They send no `confirm`, so GitHub fills in the default and `close`
+      # below is skipped: a grey run in which no job ran.
+      # It HAS a default on purpose. Without one GitHub refuses such a dispatch
+      # (422), and a refusal makes the old copy give back its one-a-minute wait
+      # (functions/api/_dispatch.js): anybody could then call GitHub with the
+      # site's own key, and write to its KV, as fast as he liked.
+      # And it is a LIST: whatever is typed into a free box stands in a log that
+      # anybody can read, and somebody may type the password there.
+      # Pinned in tests/test_close_password.py.
+      confirm:
+        description: "Choose CLOSE to go ahead. On NO nothing is closed"
+        type: choice
+        options: ["NO", "CLOSE"]
+        default: "NO"
+        required: true
 
 permissions:
   contents: write
 
 jobs:
   close:
+    # See the `confirm` input. Skipped before it asks for the mutex below, as
+    # scan.yml's gated job is.
+    if: github.event.inputs.confirm == 'CLOSE'
     runs-on: ubuntu-latest
     # TOP100 #44 - this job holds the `scan` mutex. Without an explicit
     # timeout a hung step (a Yahoo socket that never returns, a push retry
@@ -295,7 +317,8 @@ jobs:
   redispatch:
     needs: close
     if: >-
-      always() && (needs.close.result == 'cancelled'
+      always() && github.event.inputs.confirm == 'CLOSE'
+      && (needs.close.result == 'cancelled'
       || needs.close.outputs.push_exhausted == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -428,6 +451,7 @@ jobs:
             -f exit_date="$EXIT_DATE" \
             -f journal_type="$JOURNAL_TYPE" \
             -f batch="$BATCH" \
+            -f confirm=CLOSE \
             -f attempt="$next"
           echo "Close $SYMBOL $DIRECTION @ $PRICE was evicted from the scan mutex and" \
             "re-dispatched automatically (attempt $next of 3)." >> "$GITHUB_STEP_SUMMARY"

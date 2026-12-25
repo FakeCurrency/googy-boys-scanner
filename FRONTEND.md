@@ -254,7 +254,9 @@ time out on screenshots — verify them via DOM checks, not screenshots.
   week review, R distribution and Exit quality read the rules' closes only; one
   line above them counts the hand closes. (Since 2026-09-21
   the journal is the bot book only; since 2026-10-14 its close buttons sit in
-  collapsed "Emergency close" folds — the owner no longer closes by hand.)
+  collapsed "Emergency close" folds — the owner no longer closes by hand; since
+  2026-12-25 each has a password box beside it (`.close-pass`): typed for every
+  press, checked by `/api/close`, and Enter in it does nothing.)
 - **Dashboard** — per-setup position sizing in the row detail (shares the
   chart's `gbs:mysize-*` store), row density modes (`body.density-compact`),
   SECTOR in the sort cycle (grouped headers; ODDS joined it on 2026-12-25), and a ⚠ partial-scan pill when

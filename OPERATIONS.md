@@ -369,7 +369,8 @@ reminders, until a run succeeds. Thresholds: `WATCHDOG_*` in config.
   at its last price, so its stop cannot be hit until it trades again, and its
   time stop would sell it at that price. Look up its announcements. A halt ends
   by itself, and the first run that sees a trade clears this. If it has stopped
-  for good, the journal's Emergency close is what closes it. The journal shows a
+  for good, ask Claude to close that one trade: the journal's Emergency close
+  closes every trade at once, or the quiet ones you pick. The journal shows a
   halted row as "no trade since <day>".
 - *"<MARKET>: N of M held names had no price from <day> at the latest run"*
   (`behind_asx` / `behind_nasdaq`, 2026-12-22; a WARNING from a quarter of that
@@ -400,7 +401,8 @@ reminders, until a run succeeds. Thresholds: `WATCHDOG_*` in config.
   anywhere else. If it still trades, the price feed is dropping it: tap SCAN
   for that market, and if it is still listed the next day ask Claude to look.
   If it has gone for good (taken over, renamed, delisted) no price will come
-  back, and this is what the journal page's "Emergency close" is for.
+  back: ask Claude to close that one trade. (The journal page's "Emergency
+  close" closes every trade at once, or the quiet ones you pick.)
 - *"NASDAQ: the last N trades in a row were taken without knowing when the
   company reports ..."* (`earnings_blind_nasdaq`, 2026-12-22; a WARNING at 3
   trades in a row, CRITICAL and one red run once they cover 2 days): Yahoo did
@@ -471,8 +473,9 @@ The kill switch drops such quotes the same way. Nothing to do if you see one.
 
 | Variable | Where | Purpose |
 |---|---|---|
-| `GH_DISPATCH_TOKEN` | Cloudflare Pages | fine-grained PAT, **this repo only**, "Actions: Read and write" — lets `/api/scan`, `/api/heartbeat` and `/api/morning_plays` dispatch workflows |
+| `GH_DISPATCH_TOKEN` | Cloudflare Pages | fine-grained PAT, **this repo only**, "Actions: Read and write" — lets `/api/scan`, `/api/close`, `/api/heartbeat` and `/api/morning_plays` dispatch workflows |
 | `MORNING_PLAYS_TRIGGER_SECRET` | Cloudflare Pages | the key the cron-job.org digest ladders pass to `/api/morning_plays` |
+| `CLOSE_PASSWORD` | Cloudflare Pages | the password the journal's Close buttons ask for (`/api/close`, since 25 Dec 2026; Runbook 4 says how to change it). The owner's word: never in the repository, a log or a commit. With none set, nothing can be closed from the site |
 | `DISCORD_MORNING_WEBHOOK_URL` | GitHub secret | the morning-plays digest's Discord webhook (absent = a green no-op) |
 | `CRONJOB_API_KEY` | GitHub secret | read by `ops.yml` and, once a day, by `clock_check.yml` |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub secrets | read only by `ops.yml` |
@@ -544,10 +547,13 @@ proves whether it is live.
 
 ### Step 2 — A login on the close and scan buttons (Cloudflare Access)
 
-What it gives you: today anyone on the internet who knows the address can ask
-the site to close paper positions or start a scan (rate-limited, never
-authenticated). After this, those two addresses ask for a code emailed to
-you. **Only these two paths get the login:** `/api/close` and `/api/scan`.
+What it gives you: closing trades from the site has needed your password since
+25 Dec 2026 (Runbook 4), so this step is the stronger lock on that, and the only
+one on SCAN, which anyone who opens the site can press (rate-limited; it starts
+an ordinary scan, in which the bot trades by its own rules as always). After
+this, those two addresses ask for a code emailed to you, and closing asks for the
+password as well.
+**Only these two paths get the login:** `/api/close` and `/api/scan`.
 Only the site's own buttons call them (SCAN, and the journal's emergency
 close), so nothing automated breaks. Everything else must stay open, because
 nobody is there to log in when it is called: `/api/heartbeat` and
@@ -635,8 +641,11 @@ site an address of its own (`https://<8 characters>.googy-boys-scanner.pages.dev
 and GitHub shows it beside each commit, which anyone can read. Cloudflare
 keeps those addresses open for good, each running the site as it was that day,
 and as far as is known the two buttons' addresses answer there too, without
-this login (not tried from a cloud session, which cannot reach them). It is a
-paper book, so this is a gap to know about, not an emergency.
+this login (not tried from a cloud session, which cannot reach them). Since
+25 Dec 2026 such a copy can still start a scan but not close a trade: the ones
+from before that day leave out the word the close job on GitHub asks for, and the
+ones made since refuse to close from any address but the main one. So this is a
+gap to know about, not an emergency.
 
 One more switch closes it, and it leaves the main address alone: **Workers &
 Pages** → the `googy-boys-scanner` project → **Settings** → **Enable access
@@ -873,16 +882,32 @@ Since 2026-10-14 the owner does not close positions by hand, so that each
 cycle is a clean test of the rules. For a genuine emergency: Actions → "Close
 position (manual)"
 → `journal_type=bot`, symbol, direction, market, exit price (the live quote),
-exit date blank for today; leave `attempt` at 1. The journal page's buttons do
-the same through `/api/close` (inside the collapsed "Emergency close" folds;
-the exit price must sit within ±50% of the published mark; 60 closes per UTC
-day). `swing`/`scalp` edit the RETIRED legacy journals — never use them.
+exit date blank for today; leave `attempt` at 1; choose CLOSE in the last box
+(`confirm`): left on NO, the run ends grey ("skipped") and nothing is closed.
+The journal page's buttons do the same through `/api/close`
+(inside the collapsed "Emergency close" folds, with your password in the box
+beside them; the exit price must sit within ±50% of the published mark; 60 closes
+per UTC day). `swing`/`scalp` edit the RETIRED legacy journals — never use them.
 
-It queues behind any running scan (the `scan` concurrency group; up to ~15
+A close queues behind any running scan (the `scan` concurrency group; up to ~15
 min). If a later arrival evicts it, it re-dispatches itself (up to 3 attempts;
 a fresh run appears with `attempt=2`). Attempt 3 failing is loud — close it by
 hand at a quieter time. A close that FAILED (red, not cancelled) is a real
 error, usually no matching open position; it is never retried.
+
+**The password** (since 25 Dec 2026) is asked for at every close from the site,
+by "Close all" and by the small Close buttons under the quiet trades. It is typed
+each time; the page never keeps it. It stands in one place, the secret
+`CLOSE_PASSWORD` on Cloudflare.
+- **To change it, or if it is forgotten:** tell Claude the new word (`ops.yml
+  cf-set-var`, type `secret_text`), or do it yourself: Cloudflare → **Workers &
+  Pages** → `googy-boys-scanner` → **Settings** → **Variables and secrets** →
+  `CLOSE_PASSWORD`. The new word counts, and the old one stops, with the site's
+  next update, which the next scan makes within the hour.
+- **Do not try a new word on the buttons:** if it is right, the trades close. Ask
+  Claude whether it is in place.
+- Wrong tries are not counted, so the word keeps people out only as well as it is
+  hard to guess. Step 2 of the Owner steps is the stronger lock.
 
 ### Runbook 5 — Frontend stale or site down
 1. `https://googy-boys-scanner.pages.dev/api/health` — 200 = the published book

@@ -65,8 +65,12 @@
        another way first (say a time-stop beat us to it) has left the book
        too, so it settles as closed like any landed close.
      * Still no localStorage, no sessionStorage, no KV, no second endpoint.
+     * THE PASSWORD (owner, 2026-12-25) goes with the POST and is checked by the
+       SERVER. This file cannot know the word: it carries what was typed, sends
+       nothing while the box is empty, and the press empties the box.
 
-   test/stalled.test.js pins every clause above against the shipped source. */
+   test/stalled.test.js pins the clauses above against the shipped source, the
+   password's in test/login_link.test.js. */
 (() => {
   "use strict";
 
@@ -495,8 +499,22 @@
     setTimeout(tick, POLL_MS);
   };
 
+  // One line at the head of the bar, over the picks, which stay as they are.
+  const say = (host, html) => {
+    paintBar(host);
+    const bar = host.querySelector(".st-bar");
+    if (bar) bar.insertAdjacentHTML("afterbegin", html);
+  };
+
   const send = (host) => {
     if (inFlight || !picked.size) return;
+    const box = host.querySelector("#st-close-pass"), pass = box ? box.value.trim() : "";
+    if (!pass) {
+      say(host, `<span class="st-bar-err">Type the password first. Nothing was sent.</span> `);
+      if (box) box.focus();
+      return;
+    }
+    box.value = "";
     const entries = Array.from(picked.values());
     inFlight = {
       pending: new Set(entries.map((e) => e.sym)),
@@ -529,7 +547,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json", ...VivekUtil.loginHeader },
       body: JSON.stringify({
-        journal_type: "bot",
+        journal_type: "bot", password: pass,
         closes: entries.map((e) => ({ symbol: e.sym, market: e.mkt, direction: e.dir, price: e.px })),
       }),
       signal: timeoutSignal(),
@@ -538,6 +556,7 @@
       .then((r) => r.json().catch(() => ({})).then((b) => ({ ok: r.ok, b, login: !r.ok && VivekUtil.loginAnswered("/api/close", r, b) })))
       .then(({ ok, b, login }) => {
         if (ok) { watchLanding(host); return; }
+        if (b && b.wrong_password) box.focus();
         // Not accepted. A 4xx/502 means nothing was dispatched; a 504 timeout
         // means the dispatch MAY have landed (close.js keeps its cooldown for
         // that case); the login page (util.js) means nothing got that far.
@@ -607,9 +626,10 @@
         </div>
         <details class="st-emerg">
           <summary>Emergency close</summary>
-          <p class="st-emerg-note">For the owner, and only if the bot itself has gone wrong. It closes these by its own rules, and a trade closed by hand spoils the test of them. Pick the trades, then press the one Close button that appears: each closes at its last price.</p>
-          <div class="st-bar" hidden></div>
+          <p class="st-emerg-note">For the owner, and only if the bot itself has gone wrong. It closes these by its own rules, and a trade closed by hand spoils the test of them. Press Close beside each trade you want gone: that only picks it. Then type the password under the list and press the red button that appears there. Each closes at its last price.</p>
           <div class="st-picks">${ordered.map(pickHTML).join("")}</div>
+          <label class="close-pass">Password <input type="password" id="st-close-pass" autocomplete="off"></label>
+          <div class="st-bar" hidden></div>
         </details>
       </details>
       <!-- The explainer moved into the strip's own tooltip (UI pass

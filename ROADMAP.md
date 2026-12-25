@@ -24,7 +24,7 @@ added 2026-12-22: the shut-day rule under P1.
 | Tests / CI | ✅ pytest + the JS suites + e2e run on **every push** (test.yml); no test reaches the network. Dependencies pinned exactly (`requirements.txt` production, `requirements-dev.txt` tooling). |
 | Data | 🟡 yfinance only: ~15 min delayed, no delisted history. Fine for operating; not fine for *publishable* backtest numbers. |
 | Strategy identity | ✅ Resolved: this is a **swing/position system** (the old "scalp on a 30-min cron" incoherence is dead). |
-| Site | 🟡 Public. Manual scan/close endpoints now rate-limited, but anyone can read positions. Cloudflare Access pending (owner action). |
+| Site | 🟡 Public. Closing a trade needs the owner's password (25 Dec 2026); SCAN is only rate-limited, and anyone can read positions. Cloudflare Access pending (owner action). |
 
 ---
 

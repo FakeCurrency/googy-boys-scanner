@@ -208,6 +208,28 @@ def test_cf_set_var_patches_the_production_config(monkeypatch):
     assert result == {"set": "NEW", "type": "secret_text", "env_vars": {"NEW": "secret_text"}}
 
 
+def test_a_short_value_is_masked_when_cf_set_var_does_not_go_through(monkeypatch, capsys):
+    """redact() leaves a value under six characters alone (masking it would blank
+    half of an ordinary text), and a refusal or an error may quote the request."""
+    for k, v in ENV.items():
+        monkeypatch.setenv(k, v)
+
+    def boom(*a, **k):
+        raise ValueError("cannot send abc")
+
+    args = '{"name":"NEW_VAR","value":"abc"}'
+    for answer in ((400, {"errors": [{"message": "bad value: abc"}]}), (400, "bad value: abc"), boom):
+        monkeypatch.setattr(ops, "call", answer if callable(answer) else lambda *a, _r=answer, **k: _r)
+        assert ops.main(["cf-set-var", args]) in (1, 4)
+        out = capsys.readouterr().out
+        assert "abc" not in out and "***" in out, out
+    # A good answer names what was set, whatever the word is.
+    monkeypatch.setattr(ops, "call", lambda *a, **k: (200, {"result": {"deployment_configs": {"production": {
+        "env_vars": {"NEW_VAR": {"type": "secret_text"}}}}}}))
+    assert ops.main(["cf-set-var", '{"name":"NEW_VAR","value":"NEW"}']) == 0
+    assert '"set": "NEW_VAR"' in capsys.readouterr().out
+
+
 def test_cf_delete_var_sends_null(monkeypatch):
     seen = {}
 

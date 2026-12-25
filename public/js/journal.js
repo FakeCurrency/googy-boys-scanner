@@ -3589,6 +3589,14 @@
   // A 202 from /api/close is an ACCEPTED DISPATCH, not a landed close (the gap
   // where six closes went missing on 2026-08-07), so the message says queued
   // and points at the book rather than claiming the positions are closed.
+  //
+  // THE PASSWORD (owner, 2026-12-25). The page asks for it, the SERVER checks it
+  // (/api/close): this file cannot know the word, so it only carries what was
+  // typed. Typed for every press and kept nowhere: the press empties the box,
+  // whatever comes of it. ENTER IN THE BOX DOES NOTHING, on purpose: when it
+  // pressed the button, the question opened with OK already lit, and a second
+  // Enter (or one held down) answered it before it could be read. In the test
+  // that found it, all 55 trades were sent 89 ms after the first.
 
   // /api/close's own batch ceiling = the 60-slot book cap (owner, 2026-09-27;
   // was 30), so a FULL book closes in one run. tests/test_close_ceiling_parity.py
@@ -3642,7 +3650,7 @@
   function closeAllControl(side, list) {
     if (!list.length) return "";
     return `<button type="button" class="jr-close-all" data-closeall="${side}"` +
-      ` title="Closes ${list.length === 1 ? "Claude's one open trade" : `all ${list.length} of Claude's open trades`}. It asks you to confirm the number first, and sends nothing until you do.">` +
+      ` title="Closes ${list.length === 1 ? "Claude's one open trade" : `all ${list.length} of Claude's open trades`}. It needs the password, asks you to confirm the number, and sends nothing until you do.">` +
       `Close all ${list.length}</button>` +
       (closeAllLogin ? `<span class="jr-login-note">Nothing was closed: this button needs you to log in first. ` +
         `Log in, come back here and press it again.${VivekUtil.loginLink("/api/close")}</span>` : "");
@@ -3669,6 +3677,16 @@
             `Nothing was sent. Close some of the quiet trades first (their own Close buttons are under this list).`);
       return;
     }
+    // An empty box never gets as far as the question. A wrong word is the
+    // server's to say, after it.
+    const box = $("#bot-close-pass"), pass = box ? box.value.trim() : "";
+    if (!pass) {
+      alert(box ? "Type the password first, in the box beside the button. Nothing was sent."
+        : "Reload this page first: the box for the password is missing from it. Nothing was sent.");
+      if (box) box.focus();
+      return;
+    }
+    box.value = "";
     const skipNote = noPx.length
       ? `\n\nLeft open, because they have no usable price: ${noPx.join(", ")}`
       : "";
@@ -3691,7 +3709,7 @@
     return fetch("/api/close", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...VivekUtil.loginHeader },
-      body: JSON.stringify({ journal_type: "bot", closes: entries }),
+      body: JSON.stringify({ journal_type: "bot", password: pass, closes: entries }),
       signal: timeoutSignal(),
       redirect: "manual",   // this and the header: so a login's answer is not a dead line (util.js)
     })
@@ -3705,6 +3723,7 @@
           return;
         }
         if (ok) landing = true;
+        if (!ok && b && b.wrong_password) box.focus();
         alert(ok
           ? `${one ? "1 close" : `${entries.length} closes`} queued as one run. This page updates when it has gone through, and the button stays locked until then (up to about 16 minutes if a scan is running).`
           : `The close was NOT queued.\n\n${(b && b.message) || "Unknown error."}`);

@@ -104,14 +104,14 @@ async function closeAll(answers, util = U) {
     between(JOURNAL, "function paintOpen(side) {", "\n  // ROOM + TIME STOP", "journal.js paintOpen") +
     between(JOURNAL, "const CLOSE_ALL_MAX =", "\n  // ── wire-up", "journal.js CLOSE ALL") +
     "\n;return { closeAllBot, paintOpen, busy: () => closeAllBusy };";
-  const posts = [], alerts = [], timers = [], host = el();
+  const posts = [], alerts = [], timers = [], host = el(), box = { value: "open sesame", focus() {} };
   const open = [{ symbol: "FPH", market: "asx", direction: "long", last_mark: 33.5 }, { symbol: "BTC", market: "crypto", direction: "long", last_mark: 9 }];
   const page = new Function("$", "state", "VivekUtil", "fetch", "alert", "confirm", "setTimeout", "botTried", "openRows", "openSortControl", "loadBot", "renderAll", src)(
-    (sel) => (sel === "#bot-close-all" ? host : null), { bot: { open, closed: [] } }, util, poster(answers, posts),
+    (sel) => ({ "#bot-close-all": host, "#bot-close-pass": box }[sel] || null), { bot: { open, closed: [] } }, util, poster(answers, posts),
     (m) => alerts.push(m), () => true, (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, true, () => "", () => "", async () => {}, () => {});
-  const press = async () => { await page.closeAllBot(); await settle(); return { said: alerts[alerts.length - 1], html: host.html }; };
+  const press = async () => { box.value = "open sesame"; await page.closeAllBot(); await settle(); return { said: alerts[alerts.length - 1], html: host.html }; };
   page.paintOpen("bot");
-  return { posts, alerts, timers, host, page, press };
+  return { posts, alerts, timers, host, page, press, box };
 }
 
 /* The stalled strip's batch close: two rows picked, one left alone. */
@@ -120,19 +120,19 @@ async function stalled(answers, util = U) {
     between(STALLED, "const FETCH_TIMEOUT_MS =", "\n  const BOOK_URL", "stalled.js helpers") +
     between(STALLED, "const picked = new Map();", "\n  function render(host", "stalled.js close control") +
     "\n;return { picked, send, flying: () => !!inFlight };";
-  const posts = [], timers = [], bar = el();
+  const posts = [], timers = [], bar = el(), box = { value: "open sesame", focused: 0, focus() { this.focused++; } };
   const rows = [["asx", "FPH", 33.5], ["nasdaq", "INCY", 61.2], ["crypto", "BNB", 600]].map(([mkt, sym, px]) => {
     const b = el(); b.dataset = { mkt, sym, px: String(px), dir: "long" }; return b;
   });
   const host = {
-    querySelector: (sel) => (sel === ".st-bar" ? bar : rows.find((b) => sel === `button.st-x[data-sym="${b.dataset.sym}"]`) || null),
+    querySelector: (sel) => (sel === ".st-bar" ? bar : sel === "#st-close-pass" ? box : rows.find((b) => sel === `button.st-x[data-sym="${b.dataset.sym}"]`) || null),
     querySelectorAll: (sel) => rows.filter((b) => sel === "button.st-x" || (sel === "button.st-x.st-wait" && b.cls.has("st-wait"))),
   };
   const page = new Function("VivekUtil", "fetch", "setTimeout", "fmtR", "tipFor", "readBook", src)(
     util, poster(answers, posts), (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, String, () => "tip", async () => null);
   rows.slice(0, 2).forEach((b) => page.picked.set(`${b.dataset.mkt}:${b.dataset.sym}`, { sym: b.dataset.sym, mkt: b.dataset.mkt, dir: "long", px: 1 }));
-  const press = async () => { page.send(host); await settle(); return { html: bar.html }; };
-  return { posts, timers, page, press, rows, picked: () => [...page.picked.keys()] };
+  const press = async (typed = "open sesame") => { box.value = typed; page.send(host); await settle(); return { html: bar.html }; };
+  return { posts, timers, page, press, rows, box, picked: () => [...page.picked.keys()] };
 }
 
 // ── the endpoints, whole ────────────────────────────────────────────────────
@@ -148,22 +148,28 @@ async function loadApi() {
 /* Every kind of answer the two POST endpoints give, from the endpoints. */
 async function ownAnswers(address) {
   const out = [], real = { fetch: globalThis.fetch, log: console.log };
-  const good = address === "/api/scan" ? { market: "asx" } : { journal_type: "bot", closes: [{ symbol: "FPH", market: "asx", direction: "long", price: 33.5 }] };
+  const good = address === "/api/scan" ? { market: "asx" } : { journal_type: "bot", password: "open sesame", closes: [{ symbol: "FPH", market: "asx", direction: "long", price: 33.5 }] };
   const kv = (o) => { const m = new Map(); return { get: async (k) => { if (o && o.down) throw new Error("down"); return o && o.day && k.includes(":day:") ? "9999" : m.has(k) ? m.get(k) : null; },
     put: async (k, v) => { if (o && o.down) throw new Error("down"); m.set(k, String(v)); }, delete: async (k) => { m.delete(k); }, list: async () => ({ keys: [], list_complete: true }) }; };
-  const ask = async (label, { body = good, env = {}, headers = {}, github = 204 } = {}) => {
+  const ask = async (label, { body = good, env = {}, headers = {}, github = 204, at } = {}) => {
     globalThis.fetch = async () => { if (github instanceof Error) throw github; return new Response(null, { status: github }); };
     console.log = () => {};
     try {
-      const request = new Request("https://site.example" + address, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
-      const res = await api.mw.onRequest({ next: () => api[address].onRequestPost({ request, env: { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv(), ...env } }) });
+      const request = new Request((at || "https://googy-boys-scanner.pages.dev") + address, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+      const res = await api.mw.onRequest({ next: () => api[address].onRequestPost({ request, env: { GH_DISPATCH_TOKEN: "t", CLOSE_PASSWORD: "open sesame", JOURNAL_KV: kv(), ...env } }) });
       out.push({ label, status: res.status, type: res.headers.get("content-type"), location: res.headers.get("location"), text: await res.text() });
     } finally { globalThis.fetch = real.fetch; console.log = real.log; }
   };
   await ask("accepted");
   await ask("cross-site", { headers: { Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" } });
   await ask("not JSON", { headers: { "Content-Type": "text/plain" } });
-  await ask("nonsense body", { body: {} });
+  await ask("nonsense body", { body: { password: "open sesame" } });
+  if (address === "/api/close") {
+    await ask("no password", { body: { ...good, password: undefined } });
+    await ask("wrong password", { body: { ...good, password: "sesame" } });
+    await ask("no password set", { env: { CLOSE_PASSWORD: "" } });
+    await ask("an old copy", { at: "https://0a1b2c3d.googy-boys-scanner.pages.dev" });
+  }
   await ask("not configured", { env: { GH_DISPATCH_TOKEN: "" } });
   await ask("KV down", { env: { JOURNAL_KV: kv({ down: true }) } });
   await ask("day cap", { env: { JOURNAL_KV: kv({ day: true }) } });
@@ -264,6 +270,33 @@ test("SCAN: the next ordinary message is an ordinary toast again", async () => {
   await s.press();
   const r = await s.press();
   assert.deepEqual([r.html, r.cls, r.stays], ["Give it a minute.", "scan-toast show warn", 6000]);
+});
+
+// ── the password on the strip's own Close (owner, 2026-12-25) ───────────────
+// The close-all's half is in test/close_all.test.js.
+test("the strip: an empty box sends nothing, says so once however often it is pressed, and keeps the picks", async () => {
+  const t = await stalled(J(202, { ok: true }));
+  for (const typed of ["", "  "]) {
+    const r = await t.press(typed);
+    assert.equal(r.html, '<span class="st-bar-err">Type the password first. Nothing was sent.</span> <span class="st-bar-msg"><b>2</b> picked.\n        Each closes at its last price.</span>\n' +
+      '      <button type="button" class="st-go" data-go="1">Close 2 now</button>\n      <button type="button" class="st-clear" data-clear="1">clear</button>');
+  }
+  assert.deepEqual([t.posts.length, t.box.focused, t.page.flying(), t.picked()], [0, 2, false, ["asx:FPH", "nasdaq:INCY"]]);
+  assert.ok(t.rows.every((b) => !b.disabled), "nothing is held for a batch that never went");
+});
+
+test("the strip: the press takes the word out of the box into the one POST, whatever comes of it; the picks stay until one goes", async () => {
+  const t = await stalled([J(403, { ok: false, wrong_password: true, message: "That is not the password, so nothing was closed." }),
+    J(429, { ok: false, message: "Give it a minute." }), J(202, { ok: true })]);
+  const r = await t.press(" open sesame ");
+  assert.ok(r.html.startsWith('<span class="st-bar-err">That is not the password, so nothing was closed.</span> '), r.html);
+  assert.deepEqual([t.box.value, t.box.focused, t.picked().length], ["", 1, 2], "back in the box for another try");
+  await t.press();
+  assert.deepEqual([t.box.value, t.box.focused, t.picked().length], ["", 1, 2]);
+  await t.press();
+  assert.deepEqual([t.box.value, t.picked().length], ["", 0]);
+  assert.deepEqual(t.posts.map((p) => JSON.parse(p.init.body).password), ["open sesame", "open sesame", "open sesame"]);
+  assert.deepEqual(Object.keys(JSON.parse(t.posts[0].init.body)).sort(), ["closes", "journal_type", "password"]);
 });
 
 // Two ways to be told, because nobody could try it on a phone: the redirect

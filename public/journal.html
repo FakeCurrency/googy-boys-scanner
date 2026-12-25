@@ -23,8 +23,8 @@
   <link rel="stylesheet" href="css/fonts.css?v=2" />
   <link rel="stylesheet" href="css/styles.css?v=144" />
   <link rel="stylesheet" href="css/status.css?v=8" />
-  <link rel="stylesheet" href="css/journal.css?v=59" />
-  <link rel="stylesheet" href="css/stalled.css?v=15" />
+  <link rel="stylesheet" href="css/journal.css?v=60" />
+  <link rel="stylesheet" href="css/stalled.css?v=16" />
   <script src="js/util.js?v=4"></script>
   <script src="js/nav.js?v=40"></script>
   <!-- Start the book download now, before the page body and journal.js are
@@ -146,11 +146,17 @@
            anything by hand"). The close-all button is folded here, shut by
            default; the write path (/api/close -> close_position.yml) stays for
            a genuine emergency. journal.js un-hides the fold while there is
-           anything open to close. -->
+           anything open to close.
+           THE PASSWORD (owner, 2026-12-25): anybody who opened this page could
+           press the button. It now needs the password, which only the server
+           knows (/api/close): nothing on this page or in its scripts says what
+           it is. The box stands outside #bot-close-all because that is painted
+           again every 3 minutes, which would empty it under his thumb. -->
       <details class="jr-emergency" id="bot-emergency" hidden>
         <summary>Emergency close</summary>
         <p class="jr-emergency-note">For the owner, and only if the bot itself has gone wrong. It sells by its own rules,
           and a trade closed by hand spoils the test of them.</p>
+        <label class="close-pass">Password <input type="password" id="bot-close-pass" autocomplete="off"></label>
         <span id="bot-close-all"></span>
       </details>
     </section>
@@ -289,7 +295,7 @@
   </footer>
 
   <script src="js/fx.js?v=2"></script>
-  <script src="js/journal.js?v=120"></script>
-  <script src="js/stalled.js?v=21"></script>
+  <script src="js/journal.js?v=121"></script>
+  <script src="js/stalled.js?v=22"></script>
 </body>
 </html>
