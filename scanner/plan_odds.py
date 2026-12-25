@@ -30,12 +30,15 @@ from .indicators import atr
 # ── the coin flip of a plan's shape ──────────────────────────────────────────
 # Constants measured on prices, never on trade results: a share's usual daily move is about two thirds of its
 # 14-day average true range; it spends about half its time 1.4 times as fast and half 1.4 times as slow; a liquid
-# share gained 0.03% a day; 28 calendar days hold 21 sessions.
-MOVE_PER_ATR, SPEED, DRIFT, SESSIONS = 0.68, 1.4, 0.0003, 21.0
+# share gained 0.03% a day.
+MOVE_PER_ATR, SPEED, DRIFT = 0.68, 1.4, 0.0003
+# What a coin changes, and nothing else: 28 calendar days hold 21 sessions of a share, and a coin trades on every one
+# of them; its round trip (the replay's) costs more.
+DAYS_HELD = {"asx": 21.0, "nasdaq": 21.0, "crypto": 28.0}
+FEES = {"asx": 0.0014, "nasdaq": 0.0010, "crypto": 0.0028}
 # A target 1 at the door banks less than the round trip costs: the share of such hits that still lose, and how fast
-# it fades as target 1 moves away. Fees are the replay's round trip.
+# it fades as target 1 moves away.
 GIVE_BACK, FADE = 0.30, 3.6
-FEES = {"asx": 0.0014, "nasdaq": 0.0010}
 _TERMS = range(-6, 7)
 
 
@@ -47,20 +50,20 @@ def _exp(x: float) -> float:
     return math.exp(min(50.0, max(-50.0, x)))
 
 
-def _first(near: float, far: float, sigma: float, mu: float) -> float:
-    """The chance that a wandering log price meets the line +near before the line -far within SESSIONS days."""
-    s, width, m, p = sigma * math.sqrt(SESSIONS), near + far, mu / sigma ** 2, 0.0
+def _first(near: float, far: float, sigma: float, mu: float, days: float) -> float:
+    """The chance that a wandering log price meets the line +near before the line -far within ``days`` days."""
+    s, width, m, p = sigma * math.sqrt(days), near + far, mu / sigma ** 2, 0.0
     for k in _TERMS:
         x = near + 2 * k * width
         ax = abs(x)
-        p += math.copysign(1.0, x) * (_exp(m * (near - ax)) * _cdf((mu * SESSIONS - ax) / s)
-                                      + _exp(m * (near + ax)) * _cdf((-ax - mu * SESSIONS) / s))
+        p += math.copysign(1.0, x) * (_exp(m * (near - ax)) * _cdf((mu * days - ax) / s)
+                                      + _exp(m * (near + ax)) * _cdf((-ax - mu * days) / s))
     return p
 
 
-def _neither_above(up: float, down: float, sigma: float, mu: float, floor: float) -> float:
+def _neither_above(up: float, down: float, sigma: float, mu: float, floor: float, days: float) -> float:
     """The chance that neither line is met and the last log price stands above ``floor``."""
-    s, width, m, gone, p = sigma * math.sqrt(SESSIONS), up + down, mu / sigma ** 2, mu * SESSIONS, 0.0
+    s, width, m, gone, p = sigma * math.sqrt(days), up + down, mu / sigma ** 2, mu * days, 0.0
     for k in _TERMS:
         for c, sign in ((2 * k * width, 1.0), (2 * up + 2 * k * width, -1.0)):
             p += sign * _exp(m * c) * (_cdf((up - c - gone) / s) - _cdf((floor - c - gone) / s))
@@ -82,17 +85,17 @@ def chances(stop_pct, t1_pct, atr_pct, market: str) -> dict | None:
     if not (stop_pct > 0 and t1_pct > 0 and atr_pct > 0):
         return None
     up, down = math.log1p(t1_pct / 100), -math.log1p(-min(float(stop_pct), 95.0) / 100)
-    fee, move = FEES[market], MOVE_PER_ATR * max(float(atr_pct), 2e-3)
+    fee, days, move = FEES[market], DAYS_HELD[market], MOVE_PER_ATR * max(float(atr_pct), 2e-3)
     win = hit = stop = 0.0
     for speed in (SPEED, 1 / SPEED):
         sigma = move * speed
         mu = DRIFT - sigma ** 2 / 2
-        t1 = _first(up, down, sigma, mu)
+        t1 = _first(up, down, sigma, mu, days)
         room = max(0.0, (t1_pct / 400 - fee) / (0.75 * sigma))
         win += (t1 * (1 - GIVE_BACK * math.exp(-FADE * room))
-                + _neither_above(up, down, sigma, mu, min(fee, up * 0.999))) / 2
+                + _neither_above(up, down, sigma, mu, min(fee, up * 0.999), days)) / 2
         hit += t1 / 2
-        stop += _first(down, up, sigma, -mu) / 2
+        stop += _first(down, up, sigma, -mu, days) / 2
     return {"win": min(0.99, max(0.01, win)), "t1": min(0.99, max(0.002, hit)), "stop": min(0.99, max(0.002, stop))}
 
 
@@ -116,7 +119,8 @@ def for_row(row: dict, frame, market_key: str) -> dict | None:
     lo, hi = config.ODDS_STOP_PCT
     if not (lo <= stop_pct <= hi and t1_pct >= config.ODDS_T1_MIN_PCT and t1_pct >= config.ODDS_T1_MIN_R * stop_pct):
         return None
-    turnover = float(np.mean(close[-20:] * volume[-20:]))
+    dollars = volume if config.MARKETS[market_key].volume_is_usd else close * volume     # a coin's volume is in US$
+    turnover = float(np.mean(dollars[-20:]))
     if not (price >= config.ODDS_MIN_PRICE[market_key] and turnover >= config.ODDS_MIN_TURNOVER[market_key]):
         return None
     year = close[-before - 1:]
