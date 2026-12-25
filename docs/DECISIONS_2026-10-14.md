@@ -3293,3 +3293,15 @@ rest.
 the live book since June are known. Half of these names were searched up to December 2022 on 23 Dec,
 so the gap from January 2023 on is printed apart. Only shares still listed today are in it, which is
 kind to jumpy, cheap and fallen shares.
+
+**Changes to the test after it was first written** (it was pushed on 25 Dec at 00:22 UTC; no
+later year has been opened):
+
+1. *Finished* means that the trade's day-29 close lies before the day of the fit, whatever became
+   of the trade earlier. Counting a stopped trade as finished sooner would teach the forecast from
+   the losers first.
+2. *The fifths* are cut from the finished setups signalled in the 396 days before the fit, which is
+   twelve months of them.
+3. *The next setup* of a share may come on the day of the last one's day-29 close, not before.
+4. *That day's other rows*, for the marks as he would see them, are the judged rows of the same
+   market and day that carry no mark. A share's marked row counts once until its day-29 close.
