@@ -1,3 +1,4 @@
+/* js/fx.js?v=3 */
 /* VivekFx — the site's ONE reader of the AUD/USD rate (audit S5, owner ruling
  * 2026-12-02). Loaded by the deck (app.js), the chart (chart.js) and the
  * journal (journal.js).

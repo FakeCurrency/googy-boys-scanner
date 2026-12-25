@@ -6,13 +6,15 @@
      data/*.json           → network-first (fresh data always wins; the last
                              good copy is the offline fallback)
      /api/*                → not intercepted, never cached
-     versioned assets ?v=  → cache-first (immutable: every edit bumps ?v=)
+     versioned assets ?v=  → cache-first (immutable: every edit bumps ?v=),
+                             and kept only if the file says it is that version
      fonts / icons / vendor→ cache-first
      HTML navigations      → network-first (deploys land immediately),
                              cache fallback offline
    Bump CACHE below to force-refresh every cached asset on a breaking change. */
 
-const CACHE = "vivek5-v15";  // v15 2026-12-06: the pre-2-Dec iOS dark palette is back and js/theme.js is gone, so no shell paints a TradingView page
+const CACHE = "vivek5-v16";  // v16 2026-12-25: a ?v= file is kept only when it says it is that version; the copies held until now were never checked
+// v15 2026-12-06: the pre-2-Dec iOS dark palette is back and js/theme.js is gone, so no shell paints a TradingView page
 // v14 2026-12-03: the TradingView Dark / Light palettes + solid grade badges, so no shell paints the old charcoal
 // v13 2026-12-03: Daylight is the default theme and Graphite gets its clean-list rules, so no shell paints the old dark default
 // v12 2026-12-03: the Graphite / Daylight palettes + js/theme.js on every page, so no shell paints the old near-black
@@ -29,6 +31,20 @@ const CACHE = "vivek5-v15";  // v15 2026-12-06: the pre-2-Dec iOS dark palette i
 // fetched it) and at most DATA_MAX of them; a ?v= asset evicts its older
 // versions when the new one lands.
 const DATA_MAX = 40;
+
+// Is this answer the file that was asked for? Every ?v= file opens with the
+// address its pages use, "/* js/nav.js?v=41 */". For half a minute after a deploy
+// Pages can answer a new address with the OLD file (it ignores the ?v=), and this
+// cache asks once and keeps the answer. So a wrong one is passed on but never
+// kept; js/telemetry.js sees it on the page, asks again and puts it right.
+const asAsked = async (url, res) => {
+  const want = /(?:js|css)\/[\w.-]+\?v=\d+$/.exec(url);
+  if (!want) return true;
+  try {
+    const head = await new Response((await res.clone().blob()).slice(0, 120)).text();
+    return head.startsWith(`/* ${want[0]} */`);
+  } catch (_) { return false; }
+};
 
 // #63: precache the app shell on install — read index.html and pull its
 // CURRENT versioned CSS/JS (so the list is always in sync with the deploy,
@@ -50,7 +66,7 @@ self.addEventListener("install", (e) => {
         const text = await html.text();
         const urls = [...text.matchAll(/(?:href|src)="([^"]+\.(?:css|js)\?v=\d+)"/g)].map((m) => m[1]);
         await Promise.all([...new Set(urls)].map((u) =>
-          fetch(u).then((r) => (r && r.ok ? c.put(u, r) : null)).catch(() => {})));
+          fetch(u).then(async (r) => (r && r.ok && await asAsked(u, r) ? c.put(u, r) : null)).catch(() => {})));
       }
     } catch (_) { /* offline at install / quota — fine, runtime caching still fills in */ }
     self.skipWaiting();
@@ -129,11 +145,18 @@ const networkFirst = async (req, mark) => {
   }
 };
 
+// "reload" is telemetry.js asking past every cache, this one included.
 const cacheFirst = async (req) => {
-  const hit = await caches.match(keyOf(req));
+  const hit = req.cache !== "reload" && await caches.match(keyOf(req));
   if (hit) return hit;
   const res = await fetch(req);
-  return res.ok ? put(req, res) : res;
+  if (!res.ok) return res;
+  if (await asAsked(req.url, res)) return put(req, res);
+  // The wrong file. It may be the browser's own year-long copy, so a script or
+  // stylesheet a page is loading gets one try past that. Not telemetry.js's look
+  // (a fetch has no destination): it asks what this page was given.
+  const again = req.destination ? await fetch(req.url, { cache: "reload" }).catch(() => res) : res;
+  return again.ok && await asAsked(req.url, again) ? put(req, again) : res;
 };
 
 self.addEventListener("fetch", (e) => {

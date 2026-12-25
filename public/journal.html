@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Journal — Vivek 5.0</title>
   <meta name="theme-color" content="#10141b" />
-  <script src="js/telemetry.js?v=3"></script>
+  <script src="js/telemetry.js?v=4"></script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Vivek 5.0" />
@@ -20,19 +20,19 @@
   <!-- UI100 review (2026-10-20): every journal table cell is mono 500. Fetched
        only once the rows painted, its swap grew each row 1px (CLS). -->
   <link rel="preload" as="font" type="font/woff2" href="fonts/jbmono-500.woff2" crossorigin />
-  <link rel="stylesheet" href="css/fonts.css?v=2" />
-  <link rel="stylesheet" href="css/styles.css?v=144" />
-  <link rel="stylesheet" href="css/status.css?v=8" />
-  <link rel="stylesheet" href="css/journal.css?v=60" />
-  <link rel="stylesheet" href="css/stalled.css?v=16" />
-  <script src="js/util.js?v=4"></script>
-  <script src="js/nav.js?v=40"></script>
+  <link rel="stylesheet" href="css/fonts.css?v=3" />
+  <link rel="stylesheet" href="css/styles.css?v=145" />
+  <link rel="stylesheet" href="css/status.css?v=9" />
+  <link rel="stylesheet" href="css/journal.css?v=61" />
+  <link rel="stylesheet" href="css/stalled.css?v=17" />
+  <script src="js/util.js?v=5"></script>
+  <script src="js/nav.js?v=41"></script>
   <!-- Start the book download now, before the page body and journal.js are
        read: journal.js shares this one request (nav.js VivekBook), and a
        failed first read is dropped and asked for again. -->
   <script>try { VivekBook.get().catch(function () {}); } catch (_) {}</script>
-  <script src="js/status.js?v=21"></script>
-  <script src="js/sw-register.js?v=6" defer></script>
+  <script src="js/status.js?v=22"></script>
+  <script src="js/sw-register.js?v=7" defer></script>
 </head>
 <!-- UI100 review (2026-10-20): .jr-loading holds the page still until the
      first book load settles, either way (journal.css; journal.js init lifts
@@ -59,7 +59,7 @@
       </div>
     </div>
   </header>
-  <script src="js/clocks.js?v=2"></script>
+  <script src="js/clocks.js?v=3"></script>
 
   <!-- UI100 #53/#56 (2026-10-20): the page centres at the shared page width,
        and the order is the one the owner reads in — P&L hero, the open
@@ -294,8 +294,8 @@
     <p class="credit">Vivek 5.0 · stocks ~15&nbsp;min delayed (Yahoo) · crypto from exchange bars</p>
   </footer>
 
-  <script src="js/fx.js?v=2"></script>
-  <script src="js/journal.js?v=122"></script>
-  <script src="js/stalled.js?v=25"></script>
+  <script src="js/fx.js?v=3"></script>
+  <script src="js/journal.js?v=123"></script>
+  <script src="js/stalled.js?v=26"></script>
 </body>
 </html>

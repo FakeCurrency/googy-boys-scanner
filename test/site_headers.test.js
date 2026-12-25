@@ -10,7 +10,7 @@
  * replaces a header must first detach the inherited one ("! Header"), which
  * Pages applies before that rule's own values.
  *
- * This suite resolves the file with those rules (combine() below) and pins the
+ * This suite resolves the file with those rules (_pages_headers.js) and pins the
  * headers each kind of path ends up with, plus the precondition the year-long
  * immutable cache stands on: every /js/ and /css/ reference carries a ?v=.
  */
@@ -28,38 +28,10 @@ function test(name, fn) {
   catch (e) { console.error(`  ✗  ${name}\n     ${e.message}`); failed++; }
 }
 
-/* Parse into [{path, regex, set: [[name, value]], unset: [name]}], file order. */
-function parse(text) {
-  const rules = [];
-  for (const raw of text.split("\n")) {
-    if (!raw.trim() || raw.trim().startsWith("#")) continue;
-    if (!/^\s/.test(raw)) {
-      const p = raw.trim();
-      const re = new RegExp("^" + p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$");
-      rules.push({ path: p, re, set: [], unset: [] });
-      continue;
-    }
-    const line = raw.trim();
-    assert.ok(rules.length, "a header line before any path: " + line);
-    const rule = rules[rules.length - 1];
-    if (line.startsWith("!")) { rule.unset.push(line.slice(1).trim().toLowerCase()); continue; }
-    const i = line.indexOf(":");
-    assert.ok(i > 0, "not a header line: " + line);
-    rule.set.push([line.slice(0, i).trim().toLowerCase(), line.slice(i + 1).trim()]);
-  }
-  return rules;
-}
+// The combination rules themselves live in _pages_headers.js.
+const { parse, combine: combineRules } = require("./_pages_headers.js");
 const RULES = parse(HEADERS);
-
-/* The headers Pages sends for `pathname`, by the documented combination rules. */
-function combine(pathname) {
-  const out = new Map();
-  for (const r of RULES.filter((x) => x.re.test(pathname))) {
-    for (const name of r.unset) out.delete(name);
-    for (const [name, value] of r.set) out.set(name, out.has(name) ? out.get(name) + ", " + value : value);
-  }
-  return out;
-}
+const combine = (pathname) => combineRules(RULES, pathname);
 
 const REVALIDATE = "public, max-age=0, must-revalidate";
 const IMMUTABLE = "public, max-age=31536000, immutable";

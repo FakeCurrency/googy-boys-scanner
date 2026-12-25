@@ -39,6 +39,26 @@
 # edited in place (a new font is a new file name). The service worker already
 # treats ?v= assets as cache-first, so this extends the same rule to the HTTP
 # cache. Forget a ?v= bump and a returning visitor keeps the old file.
+#
+# WHILE A DEPLOY LANDS, THE ?v= ALONE IS NOT ENOUGH (25 Dec 2026). Pages ignores
+# the query when it looks a file up, and for about half a minute (30 seconds,
+# measured on a live deploy) the edge answers each request from the old site or
+# the new one. So a new page could be handed the OLD journal.js, and this rule
+# kept it for a year under the NEW address, reload button included. That is why
+# every ?v= file opens with its own address, "/* js/journal.js?v=123 */":
+# js/telemetry.js reads it back once the page has loaded, asks again for a wrong
+# file and loads the page again; sw.js never keeps one (test/changeover.test.js,
+# test/e2e/changeover.e2e.js). A file the old site does not have at all, such as
+# a new vendor or font name, is a 404, which Pages sends as no-store.
+#
+# A short max-age with revalidation was weighed instead (ETags are sent) and not
+# taken. It did not cure this: the service worker kept the old file whatever this
+# header said. And without the worker it costs every single view 10 to 15 more
+# requests, one more round trip before the first paint and two before the scripts
+# are done (journal, 60 ms round trip: 92 -> 156 ms and 80 -> 202 ms). The check
+# above looks only in the browser's own copies, so an ordinary view costs no
+# request (but a private Safari window, which keeps none, asks a second time).
+# The Lighthouse gate sees neither: it measures one cold load, without these headers.
 /js/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable

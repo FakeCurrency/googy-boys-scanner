@@ -1,3 +1,4 @@
+/* js/cache.js?v=4 */
 /* Vivek 5.0 — dashboard scan cache (extracted from app.js 2026-07-24, #97).
  *
  * The stale-while-revalidate cache layer, pulled into its own module so it can

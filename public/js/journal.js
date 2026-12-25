@@ -1,3 +1,4 @@
+/* js/journal.js?v=123 */
 /* Paper-trade journal — Claude's paper book (data/vivek_bot_book.json),
  * written server-side every scan and read-only here. (The manual "Me" book
  * that sat beside it — localStorage + KV sync — was removed 2026-09-21.)

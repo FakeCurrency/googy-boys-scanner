@@ -185,7 +185,8 @@ one. Fix it:
 - `tvSymbolFor`: `NYSE:` / `TSX:` / `LSE:`.
 - The currency symbol in the header, the `tickerSession` / `MOM_SESSION`
   sessions, and the compare index.
-- Bump `chart.js?v=` in chart.html, then restamp version.json.
+- Bump `chart.js?v=` in chart.html and in chart.js's own first line, then restamp
+  version.json.
 
 ## 5. Fence tests (new file, e.g. `tests/test_ignition_only_markets.py`)
 

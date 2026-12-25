@@ -119,7 +119,8 @@ holidays; on a holiday it fails open and runs a spare re-screen.
    - `BAR_24_7` stays `["crypto"]`.
 2. Bump `js/ignition.js?v=` (and `css/ignition.css?v=` if touched) in EVERY
    page that loads them: today `public/index.html`, plus `public/ignition.html`
-   once it exists. Then restamp `public/version.json`:
+   once it exists; and in the file's own first line, which is the same address
+   (`test/changeover.test.js`). Then restamp `public/version.json`:
    `python3 -m pytest tests/test_version_stamp.py` prints the exact value.
 3. A NEW market has no deck. See `new-market.md` for the Ignition page and
    the chart.js changes.

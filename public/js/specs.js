@@ -1,3 +1,4 @@
+/* js/specs.js?v=25 */
 /* SPECS tab — volume-spike breakouts from a base (sub-$0.50 names).
    Deck layout (backlog #19-20, owner 2026-07-22): the page now uses the SAME
    command-bar + pill + row-card language as the SCAN dashboard — grade rail

@@ -99,9 +99,12 @@ Two house rules the suites enforce rather than document:
 - **Tests read the shipped file.** They slice real functions out of `public/js/*.js`
   and run them, because a re-typed fixture drifts in step with the bug.
 - **Any edit to a `public/js` or `public/css` asset bumps its `?v=` in every HTML
-  page that loads it.** `/js/*` and `/css/*` are served immutable for a year, so a
+  page that loads it, and in the file's own first line** (`/* js/journal.js?v=123 */`,
+  the same address). `/js/*` and `/css/*` are served immutable for a year, so a
   missed bump pins the old file for anyone who already visited. A skew across
-  pages is a bug in its own right and `test/cache.test.js` fails on it.
+  pages is a bug in its own right and `test/cache.test.js` fails on it; the first
+  line is how a page tells a wrong file while a deploy lands
+  (`test/changeover.test.js`).
 
 ## Layout
 

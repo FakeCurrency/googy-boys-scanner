@@ -1,3 +1,4 @@
+/* js/status.js?v=22 */
 /* Vivek 5.0 — STATUS control (2026-08-19, owner-ruled Session 1).
  *
  * One lamp in the top bar on every nav page, and a tap sheet behind it that

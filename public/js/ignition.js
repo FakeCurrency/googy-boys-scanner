@@ -1,3 +1,4 @@
+/* js/ignition.js?v=19 */
 /* ⚡ IGNITION — the coil -> ignition deck pill + panel. REPORT-ONLY.
 
    A name goes quiet for months (SMAs stacked tight, volatility and volume at

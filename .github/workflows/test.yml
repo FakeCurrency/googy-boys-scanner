@@ -256,6 +256,12 @@ jobs:
       - name: Site headers (cache rules / frame-ancestors / ?v= precondition)
         if: success() || failure()
         run: node test/site_headers.test.js
+      # A page load while a deploy is landing (25 Dec 2026): every ?v= file opens
+      # with the address its pages use, telemetry.js notices one that says another
+      # version, and sw.js never keeps it. The e2e job plays it in a browser.
+      - name: Deploy changeover (a wrong ?v= file is told apart, asked for again, never kept)
+        if: success() || failure()
+        run: node test/changeover.test.js
       # Sector-cap deck marking (2026-08-20): sectorKeyOf mirrors the bot's
       # _sector_key bucketing and the chip mirrors decide()'s sector_cap skip,
       # so the display can never disagree with what actually blocks a trade.
@@ -412,6 +418,13 @@ jobs:
       - name: Hang-probe (hung fetch -> timeout -> Tap to retry)
         if: (success() || failure()) && steps.toolchain.outcome == 'success'
         run: node test/e2e/hangprobe.e2e.js
+      # A page load while a deploy is landing (25 Dec 2026): the new page is handed
+      # the old journal.js under its new ?v= address, which _headers lets the browser
+      # keep for a year. The page has to notice and put itself right, with and
+      # without the service worker, and an ordinary visit must not cost a request.
+      - name: Deploy changeover (new page + old script -> the page recovers by itself)
+        if: (success() || failure()) && steps.toolchain.outcome == 'success'
+        run: node test/e2e/changeover.e2e.js
       # Mobile screenshot matrix (#40): every page x 360/390/430, asserts zero
       # overflow and uploads the shots so mobile layout is reviewable per run.
       - name: Mobile screenshot matrix (360/390/430)

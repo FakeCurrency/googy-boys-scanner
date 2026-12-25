@@ -144,18 +144,28 @@ Four cooperating layers keep paint instant without ever serving stale trades:
 4. **`sw.js`** — the service worker: network-first for `data/` + HTML (fresh
    data always wins; data keyed by PATH with the query dropped, `/data/` capped at
    40 entries), cache-first for `?v=` assets (immutable — every edit bumps `?v=`;
-   older `?v=` copies are evicted), never caches `/api/`. App-shell precached on
-   install. Bump its `CACHE` name (`vivek5-v15` since 2026-12-06) on a scheme
+   older `?v=` copies are evicted; a file whose first line names another version
+   is passed on, never kept), never caches `/api/`. App-shell precached on
+   install. Bump its `CACHE` name (`vivek5-v16` since 2026-12-25) on a scheme
    change. `public/_headers` serves `/js /css /vendor /fonts` immutable for a
    year, so a missed `?v=` bump pins the old file.
+
+**While a deploy lands** (about half a minute) Cloudflare answers from the old
+site and the new one at once, so a new page can be handed an old script under its
+new `?v=`. `js/telemetry.js` notices (each file's first line says which one it
+is), asks again until the site has the right one, and the page loads again by
+itself. The story, and why the year-long cache stays, is in `public/_headers`.
 
 ---
 
 ## Conventions
 
 - **Versioning** — every edit to a `public/js/*.js` or `public/css/*.css` bumps
-  its `?v=N` in EVERY referencing HTML page. Read the numbers from the HTML, not
-  from docs. `sw.js` cache-firsts on the `?v=` so a stale asset can't linger.
+  its `?v=N` in EVERY referencing HTML page and in its own first line, which is
+  the same address: `/* js/journal.js?v=123 */`. Replace the one string over
+  `public/`, then restamp `version.json` (`tests/test_version_stamp.py` prints
+  it). Read the numbers from the HTML, not from docs. `sw.js` cache-firsts on the
+  `?v=` so a stale asset can't linger.
 - **Design tokens** — colours/spacing live in `styles.css :root`
   (`--bg/panel/text/muted/green/red/blue/…`). Never hardcode a hex that a token
   covers. TEXT uses the `-ink` twins (`--blue-ink`, `--red-ink`,
@@ -191,7 +201,7 @@ Four cooperating layers keep paint instant without ever serving stale trades:
   page: a `window.onerror`/`unhandledrejection` beacon (ring buffer +
   `window.__gbsErrors()`), plus `version.json` skew detection (offers a refresh
   when a new deploy lands while a tab is open; the SW `controllerchange` is the
-  same signal).
+  same signal), plus the check above for a file from the wrong side of a deploy.
 - **Shared chrome** — `nav.js` owns the nav strip and the footer include; don't
   hand-roll either. The brand block is uniform across pages.
 - **Shared helpers** — `js/util.js` (`VivekUtil`, loaded non-deferred before

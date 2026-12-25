@@ -1,3 +1,4 @@
+/* js/nav.js?v=41 */
 /* Shared site navigation — one nav, every page.
  *
  * The app grew to 13 pages but navigation stayed hub-and-spoke (everything via
