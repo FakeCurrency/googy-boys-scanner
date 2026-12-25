@@ -124,6 +124,14 @@ breakout on crypto, ASX and NASDAQ.
   for it in the deck's own facts, prices and volumes, no re-tuning, and those years are used
   up: a next idea needs new data. How OFTEN a plan wins passed ("The win chance" below). A
   rainbow on the 60-and-over rows that says "most likely to win" and no more is his call.
+- **The blind chart test tests his eye, not the scanner** (2026-12-25, "Yeah build it"; the decision
+  doc, "the blind chart test"): a private claude.ai page of his, "Blind chart test", 340 old A+/A charts
+  with no name or date, one go, marked once. **Until the page has shown him the marking nobody, Claude
+  included, opens his saved answers except to count them, or tells him how he is doing, how a chart ended
+  or which kinds of chart did better**; no chart of it goes into a chat or a picture, and the page is not
+  republished while he is at it (that reloads it in his hand). `scripts/research/blind_test_marker.py` is the
+  second program that must agree with the page; it is run after the result, never before. A YES changes
+  nothing in the bot, the deck or the real-money bar: next come live charts, on paper, with their own pass mark.
 - **Findings, not bugs — do not "fix"**: grade hysteresis never demoting an
   oscillating A+/A (TOP100 #70: each 8 re-earns A+); caching a blank sector
   (#65); the SUN/AFG sector-label divergence (owner decision).
@@ -200,7 +208,8 @@ journal/            the bot book (canonical per-market files) + state
 data/               sector_map.json (a SIGNAL path), edge ledgers, history archive,
                     universe cache, research/ (parity/fill/confluence/light-run studies; not on the site)
 scripts/            CI-side tools (gates, edge pipeline, ops, digest, resize, decision pack);
-                    research/ (history studies run by hand: stdlib + the git CLI, no workflow)
+                    research/ (run by hand, stdlib + the git CLI, no workflow:
+                    history studies, the blind chart test's second marker)
 tests/ · test/      pytest · JS suites (+ test/e2e Playwright)
 docs/               claude-history.md · DECISIONS_2026-10-14.md · REFINE200 ledger ·
                     REPO_SIZE.md · archive/ (dated working notes)

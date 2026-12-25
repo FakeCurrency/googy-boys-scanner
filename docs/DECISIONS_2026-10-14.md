@@ -3616,3 +3616,90 @@ lost its number from about 11 am to 6 pm Melbourne whenever an exchange coin on 
 the scan's clock (its last closed day, or the one before). It also had the key say what it had left out: a broker's
 minimum, how much wider coins and far stops swing, that the ASX's far stops ran higher than coins did, and that an A
 held over from an earlier scan gets no number.
+
+## 25 Dec 2026: the blind chart test (does his eye beat the list?)
+
+Viv, 25 Dec: "There must be an edge ... These charts "collectively" most of them that are flagged as A
+and A+ are beautiful charts to trade from", and to a blind test of his own eye: "Yeah build it". **It tests him
+and not the scanner: no trade rule, grade, gate, order, book row or page of the site moves.** It is a private page
+of his on claude.ai ("Blind chart test"), not part of the site.
+
+**The question.** Of charts the scanner called A+ or A, do the ones he likes do better than the ones he does not, by
+more than a simple rule could explain? Every test so far picked by rule or at random. None asked him.
+
+### The rules, written before he saw a chart
+
+Four critics (a statistician, a chart trader, a phone designer and one told to break it) took a first draft apart, and four
+reviewers the finished page. These rules are what is left. They may be changed only before his first counted answer, and any
+change is logged at the end.
+
+1. **What he sees.** One old chart at a time, with no name, date, market or price: two years of weekly candles above six
+   months of daily ones (a tap swaps the two), the last close at zero and everything in % from it. On it are volume, the 20- and 43-day
+   averages, the average the setup itself stands on (200 weeks, 200 three-day bars or 200 days; for the 8 charts of a share with fewer
+   than 200 weeks, all its weeks so far), the stop, target 1 and target 2. Every bar is cut at the signal day before a week is
+   built. The question above the buttons is "Buy tomorrow, out in 4 weeks?", the answers No (1), Maybe (2), Buy (3) and Beautiful (4).
+   Four practice charts come first, never count and show no result.
+2. **Which charts.** 340 evenings a share was on the A+ or A list, half ASX and half NASDAQ, drawn by the random number 20261225
+   from 26,709 (7,502 and 19,207; 2 January 2019 to 30 April 2026, so before he had the scanner; July 2022 is a gap in the stored
+   tests). Month by month in turn, so the years count alike; a share comes once, at most one chart a market and evening; the
+   evening's list held 8 rows or more, and two years of prices come before it. Twenty of them come up a second time, in rounds 5 and 6. That
+   makes six rounds of 60. A second set of 340 other charts, twenty of them twice, is drawn and sealed the same day, and opens only after a hint. The 76 shares
+   looked at while the pictures were designed are left out of both.
+   *The evening's list*, here and in rules 3 and 6, is its A+ and A rows that can be marked: the bot's price and money-traded floors
+   passed, a stop 1% to 25% from the next open, target 1 at least 1% above the close, at least a quarter as far as the stop and still
+   above the next open, a usual daily range of 1% or more, stored prices long enough and sound. That is 64 in 100 of all A+ and A rows.
+3. **How a chart is marked.** Bought at the next open, run by the scanner's live rules, read at the close 29 days later, after the
+   replay's fees, in R, less the average of that evening's list of its market. Then what a simple rule could read off the picture is taken
+   out: in each market of a set, a straight line on eleven facts' places. Done once, before anything is sealed. The facts, exactly:
+   the usual daily range (Wilder's 14-day average range over the close); the close against the close 21, 125 and 250 sessions before; the close against the
+   highest high of the last 126 and of the last 504 sessions; how smooth six months were (r squared of the log close over the last 126
+   closes, minus when it fell); the day's volume over the average of the 20 sessions before; the stop and target 1 in % from
+   the close; target 2 against the stop. A place is the rank among that market's 170 charts of the set.
+4. **The one number, "luck".** For every chart, his answer less his average in that market and round, times the result less that
+   group's average, added up. Luck = (1 + how many of 100,000 shuffles of his answers inside each market and round add up to as much or
+   more) / 100,001, seed 20261225. The last answer he gives at a chart's first showing counts; the second showing never does. A chart
+   he marks "I know this share" is left out, both showings.
+5. **What it means.**
+
+   | At the end of a set | Then |
+   |---|---|
+   | **YES:** luck of 1 in 100 or less, and the same sum on the results in % is above zero | his eye sees something |
+   | **HINT:** luck above 1 and up to 20 in 100; or 1 or less with the % sum not above zero; or line 6 | the second set, then both sets marked together, once, as for YES. Until then he is told "a hint" and nothing else, and the page's own record says no more |
+   | **NO EDGE SHOWN:** anything else, and anything but a YES after the second set | said plainly, with how big an edge could have been missed |
+
+6. **"I would hold for months."** The same answers are also marked on a plain hold: 100 x ln(close of the 63rd session / the next
+   open), the day of the buy being session 1, less the same for the evening's list, the eleven facts taken out. It can never pass the first set. If its luck is 1 in
+   100 or less there, that is a hint; if it is 1 in 100 or less again on the second set alone, the answer is YES, AT THREE MONTHS.
+7. **One go, by him alone.** It is marked once: after the last chart, or, in the first set only, after round 3, 4 or 5 when he
+   taps "Finish here" (full rounds only). The second set is marked after its sixth round, or the answer stays a hint. Then it is locked,
+   on every device. Picking worse than the list is NO EDGE SHOWN and is never turned round into a rule. Every other reading (in %, by market, by button, an index fund, the
+   repeats, taps under a second) is printed beside the answer and cannot change it. After the marking has been seen nothing is marked
+   again; only code that does not do what this text says may be corrected. A second program, written from this text and not from the
+   page's code (`scripts/research/blind_test_marker.py`, run after the result and never before), must give the same answer, and the
+   same luck to within the shuffles' own noise. If the two part only because a luck stands within that noise of a line, the page's
+   answer stands.
+8. **What it can catch** (made-up eyes that see the result in R, on the real results; "his best quarter" is the 25 in 100 he likes most):
+
+   | His best quarter beats the list, a trade, by | 0 | 0.5% | 1.0% | 1.5% | 2.1% |
+   |---|---|---|---|---|---|
+   | YES at the first look | 1 in 100 | 6 | 23 | 53 | 84 |
+   | YES in the end | 1.7 in 100 | 13 | 50 | 86 | 98 |
+
+   An eye that sees only the % is caught less often: 5, 13, 30 and 57 at the first look, 10, 29, 59 and 87 in the end. With no eye, 19
+   in 100 are asked for the second half hour. A plain liking for one kind of chart, ten kinds tried, never passed. After a broker's
+   fees the list needs about 1% a trade to catch an index fund (0.8% on NASDAQ, 1.1% on the ASX, at 2,500 a trade).
+9. **Silence.** Until the marking is printed nobody, Claude included, opens his saved answers except to count them, or tells him how
+   he is doing, how a chart ended or which kinds of chart did better. No chart of either set goes into a chat or a picture.
+10. **A YES changes nothing by itself,** in the bot, the deck or the bar for real money. The next step is live charts, on paper, with
+    its own pass mark written before the first one.
+
+**Known limits.** Only shares still listed today. About one chart in four shows the crash of 2020 in its weekly picture. A share that
+stays on the list is counted at most once in 29 days, so a chart is not always its first evening. It tests picking from the list, not
+finding what the scanner misses, and the chart alone, not news or size.
+
+**Sealed before his first counted answer** (sha256):
+
+- sealed-a.json, the first set's answers: `761aa68d4f98767366a7e8b44df0870b5b763b4a3bf972d3b8da74be5dd0f555`
+- sealed-b.json, the second set's: `652875046c43d637a4f9efdeddc83b1690b215d117f647b89d47aa45b7a281d9`
+- mark.js, the page's marking: `55c5d81b8f6098bad8c78677fa6948e40ed04825a02a3af64d72ce1e692902be`
+- the 13 chart files as one (practice.json, then r1.json to r12.json): `656981c0bce3d82666a69adc5a0a849ec4ffc92e8faba1992a1d266adcfac34e`
