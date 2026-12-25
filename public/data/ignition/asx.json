@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-25T14:09:39+00:00",
+  "generated_at": "2026-12-25T14:59:55+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-24",
@@ -69,17 +69,17 @@
       "completed_last": "2026-12-24",
       "raw_last": "2026-12-24",
       "expected_completed": "2026-12-24",
-      "lagging": 137,
+      "lagging": 2,
       "screened": 1845,
       "completed_dist": {
-        "2026-12-24": 1708,
-        "2026-12-23": 137,
+        "2026-12-24": 1843,
+        "2026-12-23": 2,
         "2026-12-10": 1,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-24": 1708,
-        "2026-12-23": 137,
+        "2026-12-24": 1843,
+        "2026-12-23": 2,
         "2026-12-10": 1,
         "2026-11-12": 1
       },
@@ -88,7 +88,7 @@
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1378
+        "yahoo": 1847
       },
       "dead": {},
       "errors": {},
@@ -103,8 +103,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1378,
-      "reused": 469,
+      "fresh": 1847,
+      "reused": 0,
       "merged": 1847,
       "universe": 2063,
       "stale_dropped": 0,
@@ -114,7 +114,7 @@
       "rows": 10,
       "have": 10
     },
-    "elapsed_s": 282.9
+    "elapsed_s": 167.2
   },
   "results": [
     {
@@ -149,7 +149,7 @@
       "symbol": "TLX",
       "name": "Telix Pharmaceuticals Limited",
       "yf": "TLX.AX",
-      "source": "cache",
+      "source": "yahoo",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 10.33,
