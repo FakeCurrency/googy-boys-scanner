@@ -3357,4 +3357,42 @@ later year has been opened):
     stopped) or 10 (makes money). The first limits (4, 6 and 6) would have failed a right forecast
     about one time in three: in the open years the whole list did up to 12 in 100 better or worse
     than said in single half-years, because the market rose or fell, and no forecast can know that.
-
+14. **One test per market, and the forecast is a place on the evening's own list (25 Dec, 01:50
+    UTC; still nothing later than July 2022 opened).** An audit of luck read 94 facts on the open
+    years against 1,000 made-up tables. On the ASX one thing stands above luck: calm shares. On
+    NASDAQ nothing does. One verdict for both would hide the first or colour the second on borrowed
+    proof, so from here each market earns its own colour or none.
+    - *The forecast of pay, frozen.* **ASX: calm.** The usual daily range: Wilder's 14-day average
+      true range on the last close (the scan's own `indicators.atr`), divided by that close; the
+      smaller the better. **NASDAQ: the crowd's price.** The last close against the average price of
+      the share's ten busiest days (most shares traded) of the last 250 sessions, the signal day
+      among them, at least 200 needed; a day's price is (high + low + close) / 3, the average is
+      geometric, and of two days with the same volume the earlier counts first; the further above the
+      better. Nothing in either is fitted, so there is nothing to refit in January.
+    - *The place.* Each evening the judged rows of a market are ranked on that number, the best last:
+      place = (rank - 0.5) / how many, equal numbers sharing their average rank. The band is the whole
+      part of five times the place, so the top band is a place of 0.8 or more. This replaces the edges
+      cut from the past year's setups: the top band is simply the best fifth of tonight's list.
+      A setup counted once keeps the band of its first day. Marks: the top band, best first, at most
+      three.
+    - *Each market alone,* over the whole period and in each half. Full rainbow: the gap 3 errors or
+      more in R and 2 or more in %. On trial: 2.25 errors or more in R (it was 2: there are two chances
+      now) and 1 or more in %. Above zero in R and in % in both halves. Then that market's own rows
+      must meet the rest of the table: its top band's average (setups counted once) above that of all
+      its setups in R and in %, and above zero in % after the broker minimum; its marks ahead of that
+      day's other rows in R and in %.
+    - *The self-check,* in each market, on the gap's own lines (its errors, and its signs in both halves;
+      made-up results say nothing about a broker): 1,000 shuffles, no more than 10 earning the full
+      rainbow and no more than 40 a mark on trial; a planted 0.20R earning one at least 18 times in 20.
+      If it fails, that market has no answer. (The two copies read this line differently; that is all
+      they differed on. On 51 open months they found the same 53,691 judged rows and 12,793 setups, the
+      same band for every one, and results within 0.0002R of each other.)
+    - *Luck and power* (made-up numbers that stay with a share for a quarter, on the real open results
+      of 51 months, every line of the table applied): luck earns a mark 3 times in 1,000 on the ASX and
+      15 in 1,000 on NASDAQ. A true gap of 0.15R earns one 46 times in 100 on the ASX, where the broker
+      minimum is the hard line, and always on NASDAQ; one of 0.05R, once in 100 and 45 times.
+    - *What the open years said of it* (April 2018 to June 2022, 51 months, so these are flattered):
+      ASX +0.23R and +2.5% between the bands, 5.5 and 4.4 errors, above zero in every year; the calmest
+      fifth made money 59 times in 100, the jumpiest 44. NASDAQ +0.04R and +0.8%, 1.6 and 2.6 errors:
+      no colour there. The ASX band is the big steady companies (Suncorp, Transurban, Brambles, CSL),
+      138 different shares; no fund among them.
