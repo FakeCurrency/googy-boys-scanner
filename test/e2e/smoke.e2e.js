@@ -808,6 +808,20 @@ const check = (ok, label) => {
       for (let i = 0; i < 100 && !(await pg.evaluate(() => document.querySelector("#stalled-strip .st-fail"))); i++) { await pg.clock.runFor(10000); await new Promise((r) => setTimeout(r, 15)); }
       const failed = await pg.evaluate(() => (document.querySelector("#stalled-strip .st-fail") || {}).title || "");
       check(/^[A-Z0-9]+ is still open, so the close has probably not gone through\./.test(failed), `quiet trades: ... and in the end that the trade is still open (${failed})`);
+      // and says it for good: picking the other one used to write "Close" over it,
+      // and a close of the other one that was refused made it a live button again
+      const words = () => pg.evaluate(() => [...document.querySelectorAll("#stalled-strip button.st-x")].map((b) => b.textContent + (b.disabled ? " (off)" : "")).join(", "));
+      await pg.unroute("**/api/close");
+      await pg.route("**/api/close", (r) => r.fulfill({ status: 403, contentType: "application/json", body: '{"ok":false,"wrong_password":true,"message":"That is not the password, so nothing was closed."}' }));
+      const other = pg.locator("#stalled-strip button.st-x:not(.st-fail)");
+      await other.click();
+      const beside = await words();
+      await pg.fill("#st-close-pass", "not it");
+      await pg.click("#stalled-strip .st-go");
+      await until(async () => /^That is not the password/.test(await bar()));
+      const refused = await words();
+      check(beside === "check the book (off), ✓ picked" && refused === beside && /not the password.* 1 picked/.test(await bar()), `quiet trades: ... whatever is done to the other one (picked: ${beside} | refused: ${refused})`);
+      await other.click();
       book = later(6); book.open.splice(2, 1);
       await threeMinutes("+0.60R");
       check(same(await strip()) === px(book) && (await pg.evaluate(() => document.querySelectorAll("#stalled-strip .st-fail").length)) === 1, "quiet trades: ... which stays on its row while the numbers move on");

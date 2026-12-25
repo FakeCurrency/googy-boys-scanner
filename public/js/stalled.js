@@ -422,9 +422,15 @@
     bar.hidden = !inner;
   };
 
+  // Its close has been looked for in the book, and its button says what came of it:
+  // that word stands, and the button stays off, whatever is done to another trade.
+  // (Until 25 Dec 2026 a pick wrote "Close" over "check the book", and a later batch
+  // that was refused made it a live button again.)
+  const settled = (btn) => btn.classList.contains("st-sent") || btn.classList.contains("st-fail");
+
   const paintPicks = (host) => {
     host.querySelectorAll("button.st-x").forEach((b) => {
-      if (b.classList.contains("st-sent") || b.classList.contains("st-wait")) return;
+      if (settled(b) || b.classList.contains("st-wait")) return;
       const on = picked.has(keyOf(b));
       b.classList.toggle("st-pick", on);
       b.textContent = on ? "✓ picked" : "Close";
@@ -587,7 +593,7 @@
         const flight = inFlight; inFlight = null;
         entries.forEach((e) => picked.set(e.mkt + ":" + e.sym, e));
         host.querySelectorAll("button.st-x").forEach((btn) => {
-          if (btn.classList.contains("st-sent")) return;
+          if (settled(btn)) return;
           btn.disabled = false; btn.classList.remove("st-wait");
         });
         paintPicks(host);
@@ -609,7 +615,7 @@
         const flight = inFlight; inFlight = null;
         entries.forEach((e) => picked.set(e.mkt + ":" + e.sym, e));
         host.querySelectorAll("button.st-x").forEach((btn) => {
-          if (btn.classList.contains("st-sent")) return;
+          if (settled(btn)) return;
           btn.disabled = false; btn.classList.remove("st-wait");
         });
         paintPicks(host);
