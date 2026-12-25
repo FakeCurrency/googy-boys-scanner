@@ -35,7 +35,9 @@ on:
           MANY bot-book positions in THIS ONE RUN (one checkout, one commit,
           one deploy). When set, the single-close inputs above are display-only.
           Sent by /api/close for the journal's close-all and the stalled strip's
-          multi-select - up to a whole book (was 30 until 2026-09-27). Max 60.
+          multi-select - up to a whole book (was 30 until 2026-09-27). Each closes
+          at the book's own last price as this run books it; the price here only
+          stands in for a row that has none. Max 60.
         required: false
         default: ""
       # THE SITE'S PASSWORD, FROM THIS END (owner, 2026-12-25). /api/close asks

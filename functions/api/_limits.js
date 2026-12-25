@@ -33,8 +33,8 @@ export function ghRef(env) { return (env && env.GH_REF) || GH_REF_DEFAULT; }
 export const SCAN_COOLDOWN_SEC = 300;
 export const SCAN_DAILY_CAP = 40;
 
-// /api/close: exits must sit within 50% of the row's published last_mark; one
-// batch a minute; at most 60 CLOSES a UTC day and 60 per batch (the book cap).
+// /api/close: a price a page sends must sit within 50% of the row's published
+// last_mark (the close itself is booked at that mark); one batch a minute; at most 60 CLOSES a UTC day and 60 per batch (the book cap).
 export const CLOSE_PRICE_BAND = 0.5;
 export const CLOSE_COOLDOWN_SEC = 60;
 export const CLOSE_BATCH_MAX = 60;

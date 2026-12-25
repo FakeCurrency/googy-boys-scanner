@@ -898,8 +898,9 @@ exit date blank for today; leave `attempt` at 1; choose CLOSE in the last box
 (`confirm`): left on NO, the run ends grey ("skipped") and nothing is closed.
 The journal page's buttons do the same through `/api/close`
 (inside the collapsed "Emergency close" folds, with your password in the box
-beside them; the exit price must sit within ±50% of the published mark; 60 closes
-per UTC day). `swing`/`scalp` edit the RETIRED legacy journals — never use them.
+beside them; each trade closes at its last price in the book, however long the
+page has been open; if one price on the page is more than 50% off, nothing is
+closed: reload and press again; 60 closes per UTC day). `swing`/`scalp` edit the RETIRED legacy journals — never use them.
 
 A close queues behind any running scan (the `scan` concurrency group; up to ~15
 min). If a later arrival evicts it, it re-dispatches itself (up to 3 attempts;

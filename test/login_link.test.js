@@ -132,7 +132,7 @@ async function stalled(answers, util = U) {
     util, poster(answers, posts), (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, String, () => "tip", async () => null);
   rows.slice(0, 2).forEach((b) => page.picked.set(`${b.dataset.mkt}:${b.dataset.sym}`, { sym: b.dataset.sym, mkt: b.dataset.mkt, dir: "long", px: 1 }));
   const press = async (typed = "open sesame") => { box.value = typed; page.send(host); await settle(); return { html: bar.html }; };
-  return { posts, timers, page, press, rows, box, picked: () => [...page.picked.keys()] };
+  return { posts, timers, page, press, rows, box, bar, picked: () => [...page.picked.keys()] };
 }
 
 // ── the endpoints, whole ────────────────────────────────────────────────────
@@ -272,6 +272,20 @@ test("SCAN: the next ordinary message is an ordinary toast again", async () => {
   assert.deepEqual([r.html, r.cls, r.stays], ["Give it a minute.", "scan-toast show warn", 6000]);
 });
 
+test("a 504 is watched like a POST with no answer: the lock holds, nothing is sent again, the picks do not come back", async () => {
+  for (const answer of [J(504, { ok: false, message: "GitHub did not answer in time." }), H(504)]) {
+    const c = await closeAll(answer), t = await stalled(answer);
+    await c.press(); await t.press();
+    assert.deepEqual([c.page.busy(), c.timers.length, c.posts.length], ["landing", 1, 1]);
+    assert.deepEqual([t.page.flying(), t.timers.length, t.posts.length, t.picked()], [true, 1, 1, []]);
+    // ... and the strip goes on saying so while it watches: the first look at the
+    // book used to paint "landing…" over it, as if the close had been accepted
+    t.timers.shift().fn(); await settle();
+    assert.match(t.bar.html, /^<span class="st-bar-err">No answer in time/);
+    assert.ok(!/landing/.test(t.bar.html), t.bar.html);
+  }
+});
+
 // ── the password on the strip's own Close (owner, 2026-12-25) ───────────────
 // The close-all's half is in test/close_all.test.js.
 test("the strip: an empty box sends nothing, says so once however often it is pressed, and keeps the picks", async () => {
@@ -330,6 +344,13 @@ test("all that our endpoints answer: JSON with a true/false ok, no redirect, no 
       } else {
         const c = await (await closeAll(again)).press(), t = await (await stalled(again)).press();
         if (body.ok) { assert.match(c.said, /^2 closes queued as one run\./); assert.match(t.html, /^<span class="st-bar-msg">landing…/); continue; }
+        // GitHub too slow to answer our server: it may have gone, so neither
+        // control says it did not, and both watch the book for it.
+        if (a.status === 504) {
+          assert.match(c.said, /^No answer from the server in time — the close MAY have been queued\./);
+          assert.match(t.html, /^<span class="st-bar-err">No answer in time, so the close may still have gone\.<\/span>\s*<span class="st-bar-msg">Watching for it: 0s, 0 of 2 closed so far\./);
+          continue;
+        }
         assert.equal(c.said, "The close was NOT queued.\n\n" + body.message, a.label);
         assert.ok(t.html.startsWith(`<span class="st-bar-err">${esc(body.message)}</span> <span class="st-bar-msg"><b>2</b> picked`), a.label + t.html);
         assert.ok(!/login/.test(c.html + t.html), a.label);
@@ -354,7 +375,7 @@ test("an answer with no words of ours, a dead line and a timeout keep their own 
     "The button stays locked while this page watches for it; check the open trades before trying again.");
   assert.equal(await T(H(502)), "The batch was rejected — try again.");
   assert.equal(await T(fails(new TypeError("Failed to fetch"))), "Could not reach /api/close. Check the connection and try again.");
-  assert.equal(await T(fails(named("TimeoutError"))), "No answer from /api/close in time — the batch may have been queued; watching the book.");
+  assert.equal(await T(fails(named("TimeoutError"))), "No answer in time, so the close may still have gone.");
 });
 
 // The scripts are cached for a year by their ?v= number. With an older util.js

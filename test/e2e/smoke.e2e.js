@@ -16,7 +16,8 @@
  *      where it would have whatever was tapped before
  *   9. the journal in plain words, on a first visit and with everything open
  *  10. the password on both Close controls: nothing sent without one, a wrong
- *      one refused, the right one sent once and kept nowhere
+ *      one refused, the right one sent once and kept nowhere; and the quiet
+ *      trades' strip keeping up with the page's 3-minute refresh
  * Any uncaught page error on any page fails the run.
  *
  * FIXTURE DATA (REFINE200, 2026-10-14): every /data/ request is served from
@@ -734,6 +735,99 @@ const check = (ok, label) => {
         `quiet trades ${w}px: the right word closes the ones picked, once (${posts.length > 1 ? posts[1].closes.length : 0} closes | ${(await bar()).slice(0, 40)})`);
       check(!(await pg.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie, location.href]))).includes(WORD), `close ${w}px: the word is kept nowhere in the browser`);
       check(!said.length, `quiet trades ${w}px: no pop-up (${said.join(" | ") || "none"})`);
+      await pg.context().close();
+    }
+
+    // The strip is painted again with the page's own 3-minute refresh. It was
+    // painted once, when the page opened, so in a tab left open its R's, and the
+    // prices its buttons sent, were those of that moment.
+    {
+      const pg = await newPage({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
+      const later = (n) => { const b = JSON.parse(JSON.stringify(quiet)); b.open.slice(0, 3).forEach((p) => { p.last_mark = +(p.last_mark * (1 + n / 10)).toFixed(4); p.unreal_r = +(0.1 * n).toFixed(2); }); return b; };
+      let book = later(1);
+      const sent = [];
+      await pg.route("**/data/vivek_bot_book.json*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(book) }));
+      await pg.route("**/api/close", (r) => { sent.push(r.request().postDataJSON()); r.fulfill({ status: 202, contentType: "application/json", body: '{"ok":true}' }); });
+      await pg.clock.install();
+      await pg.goto(`${BASE}/journal.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg.waitForFunction(() => document.querySelectorAll("#stalled-strip button.st-x").length === 3, null, { timeout: 15000 }).catch(() => {});
+      await pg.evaluate(() => document.querySelectorAll("#stalled-strip details").forEach((d) => { d.open = true; }));
+      const strip = () => pg.evaluate(() => ({ open: [...document.querySelectorAll("#stalled-strip details")].map((d) => d.open).join(),
+        r: [...document.querySelectorAll("#stalled-strip .st-rows .st-r")].map((x) => x.textContent).join(" "),
+        px: [...document.querySelectorAll("#stalled-strip button.st-x")].map((x) => x.dataset.px).join(" ") }));
+      const px = (b) => b.open.filter((p) => p.stale_pinged).slice().sort((a, c) => Date.parse(a.entry_date) - Date.parse(c.entry_date)).map((p) => String(p.last_mark)).sort().join(" ");
+      const same = (v) => v.px.split(" ").sort().join(" ");
+      const threeMinutes = async (want, wait = 5000) => { await pg.clock.fastForward(181000);
+        await pg.waitForFunction((t) => (document.querySelector("#stalled-strip .st-rows .st-row:not(.st-cols) .st-r") || {}).textContent === t, want, { timeout: wait }).catch(() => {}); };
+      const first = await strip();
+      check(same(first) === px(book) && /\+0\.10R/.test(first.r), `quiet trades: painted off the book as the page opens (${first.r} | ${first.px})`);
+      await pg.evaluate(() => { document.querySelector("#stalled-strip .st-emerg").open = false; document.querySelector("#stalled-strip summary").focus({ preventScroll: true }); window.scrollTo(0, 0); });
+      book = later(3); book.open.splice(2, 1);
+      await threeMinutes("+0.30R");
+      const second = await strip();
+      check(same(second) === px(book) && second.px.split(" ").length === 2 && !/0\.10R/.test(second.r), `quiet trades: 3 minutes on, the new prices, and the trade the bot has closed is gone (${second.r} | ${second.px})`);
+      const still = await pg.evaluate(() => [document.activeElement.matches("#stalled-strip .st-fold > summary"), Math.round(window.scrollY)].join());
+      check(second.open === "true,false" && still === "true,0", `quiet trades: ... the folds, the keyboard and the page as they were (${second.open} | ${still})`);
+      // a trade picked and put back with the mouse leaves the focus on its button:
+      // the strip must not stand still for that
+      await pg.evaluate(() => { document.querySelector("#stalled-strip .st-emerg").open = true; });
+      const pick = pg.locator("#stalled-strip button.st-x").first();
+      await pick.click(); await pick.click();
+      book = later(4); book.open.splice(2, 1);
+      await threeMinutes("+0.40R");
+      const back = await strip();
+      check(same(back) === px(book) && back.open === "true,true", `quiet trades: ... nor does a pick taken back stop it (${back.r})`);
+      await pick.click();
+      await pg.fill("#st-close-pass", "open sesame");
+      book = later(5); book.open.splice(2, 1);
+      await threeMinutes("+0.50R", 1500);     // it must not come
+      const third = await strip();
+      check(third.px === back.px && (await pg.evaluate(() => document.querySelector("#st-close-pass").value)) === "open sesame" && (await pg.evaluate(() => document.querySelectorAll("#stalled-strip .st-pick").length)) === 1,
+        "quiet trades: in use, nothing is taken from under his hands: the pick and the password stay");
+      await pg.click("#stalled-strip .st-go");
+      for (let i = 0; i < 60 && !sent.length; i++) await new Promise((r) => setTimeout(r, 50));
+      check(sent.length === 1 && sent[0].closes.length === 1, `quiet trades: ... and the press goes once (${sent.length} sent)`);
+
+      // GitHub never answered: the strip says so for as long as it watches, the row
+      // says in the end that it is still open, and the others keep up with the book
+      await pg.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg.waitForFunction(() => document.querySelectorAll("#stalled-strip button.st-x").length === 2, null, { timeout: 15000 }).catch(() => {});
+      await pg.unroute("**/api/close");
+      await pg.route("**/api/close", (r) => r.fulfill({ status: 504, contentType: "application/json", body: '{"ok":false,"message":"slow"}' }));
+      await pg.evaluate(() => document.querySelectorAll("#stalled-strip details").forEach((d) => { d.open = true; }));
+      await pg.locator("#stalled-strip button.st-x").first().click();
+      await pg.fill("#st-close-pass", "open sesame");
+      await pg.click("#stalled-strip .st-go");
+      const bar = () => pg.evaluate(() => document.querySelector("#stalled-strip .st-bar").innerText.replace(/\s+/g, " "));
+      const until = async (fn) => { for (let i = 0; i < 60 && !(await fn()); i++) await new Promise((r) => setTimeout(r, 50)); };
+      await until(async () => /^No answer in time/.test(await bar()));
+      for (let i = 0; i < 8; i++) { await pg.clock.runFor(10000); await new Promise((r) => setTimeout(r, 15)); }
+      await until(async () => /1m/.test(await bar()));
+      check(/^No answer in time, so the close may still have gone\. Watching for it: 1m \d+s, 0 of 1 closed so far\./.test(await bar()), `quiet trades: a slow GitHub: a minute on it still says what is known (${await bar()})`);
+      for (let i = 0; i < 100 && !(await pg.evaluate(() => document.querySelector("#stalled-strip .st-fail"))); i++) { await pg.clock.runFor(10000); await new Promise((r) => setTimeout(r, 15)); }
+      const failed = await pg.evaluate(() => (document.querySelector("#stalled-strip .st-fail") || {}).title || "");
+      check(/^[A-Z0-9]+ is still open, so the close has probably not gone through\./.test(failed), `quiet trades: ... and in the end that the trade is still open (${failed})`);
+      book = later(6); book.open.splice(2, 1);
+      await threeMinutes("+0.60R");
+      check(same(await strip()) === px(book) && (await pg.evaluate(() => document.querySelectorAll("#stalled-strip .st-fail").length)) === 1, "quiet trades: ... which stays on its row while the numbers move on");
+
+      // hidden for a while, then back in front: read again at once, not up to 3
+      // minutes later (a fresh visit and 20 minutes: past 30 the service worker's
+      // own timer fires, and in this browser, which blocks it, has none to update)
+      const opened = async () => {
+        await pg.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+        await pg.waitForFunction(() => document.querySelectorAll("#stalled-strip button.st-x").length === 2, null, { timeout: 15000 }).catch(() => {});
+        await pg.evaluate(() => document.querySelectorAll("#stalled-strip details").forEach((d) => { d.open = true; }));
+      };
+      await opened();
+      const hide = (v) => pg.evaluate((h) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => h }); document.dispatchEvent(new Event("visibilitychange")); }, v);
+      await hide(true);
+      book = later(8); book.open.splice(2, 1);
+      await pg.clock.fastForward(20 * 60 * 1000);
+      const asleep = await strip();
+      await hide(false);
+      await pg.waitForFunction(() => /\+0\.80R/.test(document.querySelector("#stalled-strip .st-rows").innerText), null, { timeout: 5000 }).catch(() => {});
+      check(/0\.60R/.test(asleep.r) && same(await strip()) === px(book), `quiet trades: back in front after a while, the new prices at once (${asleep.r} -> ${(await strip()).r})`);
       await pg.context().close();
     }
 

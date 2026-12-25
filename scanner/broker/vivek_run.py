@@ -1756,7 +1756,7 @@ def _stamp_resting_stop(pos: dict, frame) -> None:
 
 def close_bot_position(symbol: str, market: str, price: float,
                        direction: str | None = None, day: str | None = None,
-                       reason: str = "manual") -> dict | None:
+                       reason: str = "manual", at_mark: bool = False) -> dict | None:
     """Close ONE open bot-book position at `price` and persist the book.
 
     The REAL manual close for the one-and-only track record (2026-07-20,
@@ -1767,6 +1767,10 @@ def close_bot_position(symbol: str, market: str, price: float,
     via the cost model), costs are applied, exit_* fields stamped. Returns
     the closed position, or None if no matching OPEN position exists — the
     book is then left untouched and unsaved.
+
+    `at_mark` (the site's closes, close_bot_batch): the price is the row's own
+    last mark in the book being edited, and `price` only stands in for a row
+    that has none.
     """
     price = float(price)
     # NaN and +inf are not <= 0 (CLAUDE.md, NaN discipline): either one closed
@@ -1790,6 +1794,12 @@ def close_bot_position(symbol: str, market: str, price: float,
         log.warning("close_bot_position: no open %s position for %s [%s] - book untouched",
                     direction or "any-direction", sym, market)
         return None
+    mark = _book_mark(match) if at_mark else None
+    if mark is not None and math.isfinite(mark):
+        if abs(mark / price - 1) > 1e-6:
+            log.info("close_bot_position: %s [%s] was sent at %g, the book has it at %g now",
+                     sym, market, price, mark)
+        price = mark
 
     # The exit RECORD is always "manual" (a market fill at the caller's price);
     # `reason` is only the trade-level label -- as it always was.
@@ -1829,6 +1839,14 @@ def close_bot_batch(entries: list[dict]) -> tuple[list[dict], list[dict]]:
     the UI's book-poll settles it as done; if it genuinely failed it stays
     open and the UI times out to "check the book". Honest per-row outcomes.
 
+    AT THE BOOK'S OWN PRICE (2026-12-25). Only the site sends a batch, and the
+    price in it is the mark of the moment the button was pressed. The run may
+    then wait up to ~15 minutes behind a scan, whose newer marks are in the
+    book this edits, or a split that scan restated: 14.93 booked over a row now
+    marked 7.47 is a win nobody had. So each row closes at the mark it carries
+    as it is closed. A deliberate price of one's own goes through the single
+    form (`--close`), which books what it is given.
+
     Returns (closed, failed) — failed entries carry a "why". The CLI wrapper
     exits 2 only when NOTHING closed, mirroring --close's loud-failure rule.
     """
@@ -1848,7 +1866,7 @@ def close_bot_batch(entries: list[dict]) -> tuple[list[dict], list[dict]]:
         try:
             row = close_bot_position(sym, market, price,
                                      direction=e.get("direction") or None,
-                                     day=e.get("day") or None)
+                                     day=e.get("day") or None, at_mark=True)
         except Exception as exc:                       # noqa: BLE001 — one bad
             # entry must not take down the rest; the book save for it never
             # happened (close_bot_position persists only on success).

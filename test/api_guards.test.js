@@ -508,6 +508,27 @@ const scanTests = async () => {
     }
   });
 
+  await test("every close is booked at the book's price AT THAT MOMENT, not at the one the page was painted with", async () => {
+    // The quiet trades' strip was painted once, when the journal opened: in a tab
+    // left open its buttons sent the prices of that hour, and they were booked.
+    // (an earlier trade of the same share, closed, and what was paid, are not it)
+    const book = { open: [...BOOK.open.map((p) => ({ ...p, entry: 3 })), { symbol: "AAA", market: "nasdaq", entry: 60, last_mark: 77.125 }, { symbol: "TINY", market: "crypto", last_mark: 4.1e-7 }],
+      closed: [{ symbol: "AAA", market: "asx", last_mark: 2.2, exit_price: 2.2 }, { symbol: "NEWSYM", market: "asx", last_mark: 8 }] };
+    const batch = [good("AAA", 5.5), good("BBB", 14.9), { ...good("AAA", 70), market: "nasdaq" }, { ...good("TINY", 5e-7), market: "crypto" }];
+    const booked = async (assetsOf, list) => {
+      const sent = [];
+      const S = loadC(async (url, opts) => { sent.push(JSON.parse(opts.body)); return ghFetchStub(204)(url, opts); });
+      const r = await callBatch(S, { GH_DISPATCH_TOKEN: "t", ASSETS: assetsOf }, list);
+      assert.equal(r.status, 202);
+      assert.equal(sent[0].inputs.price, JSON.parse(sent[0].inputs.batch)[0].price, "the form's own price box shows the same");
+      return JSON.parse(sent[0].inputs.batch).map((e) => `${e.market}:${e.symbol} ${Number(e.price)}`);
+    };
+    assert.deepEqual(await booked(assets(book), batch), ["asx:AAA 4", "asx:BBB 10", "nasdaq:AAA 77.125", "crypto:TINY 4.1e-7"]);
+    // ... and as sent where the book has no price to give, or cannot be read
+    assert.deepEqual(await booked(assets(book), [good("NOMARK", 5), good("NEWSYM", 999), good("BBB", 9)]), ["asx:NOMARK 5", "asx:NEWSYM 999", "asx:BBB 10"]);
+    for (const a of [assets(404), undefined]) assert.deepEqual(await booked(a, [good("AAA", 5.5)]), ["asx:AAA 5.5"]);
+  });
+
   await test("one off-band entry refuses the whole batch", async () => {
     const S = loadC(ghFetchStub(204));
     const r = await callBatch(S, { GH_DISPATCH_TOKEN: "t", ASSETS: assets(BOOK) },
@@ -525,7 +546,7 @@ const scanTests = async () => {
       const r = await callBatch(S, { GH_DISPATCH_TOKEN: "t", ASSETS: a },
         [good("NEWSYM", 999), good("NOMARK", 5)]);
       assert.equal(r.status, 202);
-      assert.ok(closeLogs.some((m) => /band NOT checked/.test(m)), "an unchecked close must leave a log line");
+      assert.ok(closeLogs.some((m) => /NOT taken from the book/.test(m)), "a close at an unchecked price must leave a log line");
     }
   });
 

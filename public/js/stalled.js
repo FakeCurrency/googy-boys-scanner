@@ -52,10 +52,15 @@
        hard-coded "bot". One request regardless of how many rows are picked.
        That endpoint is the pre-existing, validated, rate-limited dispatcher;
        this file adds a caller, not a capability.
-     * Each row books at its OWN last_mark — the number the Open R beside it
-       is computed from, so what you read is what you book — and the confirm
-       bar totals are derived from those same marks. A row with no usable
-       mark cannot be picked at all (fail-closed: no honest price, no pick).
+     * Each row books at its OWN last_mark in the book as the close is booked
+       (vivek_run.close_bot_batch, 2026-12-25; close.js already sends the one
+       of the moment the press arrives). Until then it booked the one this
+       strip was painted with, hours old in a tab left open. The one
+       sent from here is what the R beside it and the bar's total are computed
+       from: the strip is painted again with the page's own refresh, unless
+       somebody is using it, and then it keeps its numbers until they are done.
+       A row with no usable mark cannot be picked at all (fail-closed: no
+       honest price, no pick).
      * "closed ✓" is only ever claimed once the symbol is actually gone from
        the PUBLISHED book. A 202 is an accepted dispatch, not a landed close —
        that gap is where six closes went missing on 2026-08-07 — so the strip
@@ -286,10 +291,10 @@
     return (s.n === 1 ? "it takes" : "they take") + " <b>" + s.n + " of the " + s.maxOpen + "</b> places" + (s.atCap ? ", and the rest are <b>full</b>" : ", and " + s.free + " are free");
   };
 
-  // The price a close from this strip books at. The row's OWN last_mark, which
-  // is the number `unreal_r` beside it was computed from — so the R you are
-  // looking at when you decide is the R you get. FAIL-CLOSED: no finite
-  // positive mark means no honest price, which means no pick, not a guess.
+  // The price this strip sends: the row's OWN last_mark, the number `unreal_r`
+  // beside it was computed from. The server books the book's own at that moment
+  // and checks this one against it. FAIL-CLOSED: no finite positive mark means
+  // no honest price, which means no pick, not a guess.
   const closePrice = (pos) => {
     const v = pos && pos.last_mark;
     return (typeof v === "number" && isFinite(v) && v > 0) ? v : null;
@@ -382,6 +387,11 @@
       const secs = Math.round((Date.now() - inFlight.t0) / 1000);
       const mins = Math.floor(secs / 60);
       const landed = inFlight.total - inFlight.pending.size;
+      if (inFlight.unsure) {
+        return `<span class="st-bar-err">No answer in time, so the close may still have gone.</span>
+          <span class="st-bar-msg">Watching for it: ${mins ? mins + "m " : ""}${secs % 60}s, ${landed} of ${inFlight.total} closed so far.
+          Behind a scan this can take about 15 minutes.</span>`;
+      }
       return `<span class="st-bar-msg">landing… ${mins ? mins + "m " : ""}${secs % 60}s.
         One run closes all ${inFlight.total}, and each row is ticked off once it is in the record
         (${landed} of ${inFlight.total} so far). Behind a scan this can take about 15 minutes.</span>`;
@@ -433,10 +443,9 @@
     btn.classList.add(landed ? "st-sent" : "st-fail");
     btn.textContent = landed ? "closed ✓" : "check the book";
     btn.title = landed
-      ? sym + " is closed. It drops off this list on the next page load."
-      : "The request was accepted, but " + sym + " is still open in the record. If it had already " +
-        "closed another way, a reload clears this row; otherwise check the close_position run in " +
-        "GitHub's Actions.";
+      ? sym + " is closed. It leaves this list in a few minutes."
+      : sym + " is still open, so the close has probably not gone through. Reload the page to try again, " +
+        "or ask Claude to look.";
     if (landed) {
       const row = host.querySelector('.st-row[data-row="' + sym + '"]');
       if (row) { row.classList.add("st-gone"); setTimeout(() => { row.remove(); }, 900); }
@@ -553,13 +562,16 @@
       signal: timeoutSignal(),
       redirect: "manual",   // this and the header: so a login's answer is not a dead line (util.js)
     })
-      .then((r) => r.json().catch(() => ({})).then((b) => ({ ok: r.ok, b, login: !r.ok && VivekUtil.loginAnswered("/api/close", r, b) })))
+      .then((r) => {
+        // GitHub gave our server no answer in time: like a POST that gets none (below).
+        if (r.status === 504) throw Object.assign(new Error("504"), { timeout: true });
+        return r.json().catch(() => ({})).then((b) => ({ ok: r.ok, b, login: !r.ok && VivekUtil.loginAnswered("/api/close", r, b) }));
+      })
       .then(({ ok, b, login }) => {
         if (ok) { watchLanding(host); return; }
         if (b && b.wrong_password) box.focus();
-        // Not accepted. A 4xx/502 means nothing was dispatched; a 504 timeout
-        // means the dispatch MAY have landed (close.js keeps its cooldown for
-        // that case); the login page (util.js) means nothing got that far.
+        // Not accepted. A 4xx/502 means nothing was dispatched; the login page
+        // (util.js) means nothing got that far. (A 504 is not here: see above.)
         // Restore the picks either way so one fix (say, a rate-limit minute)
         // doesn't cost the whole selection.
         const flight = inFlight; inFlight = null;
@@ -579,9 +591,8 @@
         // No answer in time: the dispatch MAY have landed, so watch the book
         // exactly as for an accepted batch rather than re-arming a second send.
         if (isTimeoutErr(err)) {
-          const bar = host.querySelector(".st-bar");
-          if (bar) bar.insertAdjacentHTML("afterbegin",
-            `<span class="st-bar-err">No answer from /api/close in time — the batch may have been queued; watching the book.</span> `);
+          inFlight.unsure = true;          // the bar says so until it is settled
+          paintBar(host);
           watchLanding(host);
           return;
         }
@@ -639,6 +650,28 @@
            or long-press the STALLED tag. -->`;
   }
 
+  // The strip again off a newer book. As they were: the folds, the keyboard on one
+  // of their headings, and the word on a row whose close did not land.
+  function repaint(host, book, rules, fx) {
+    const folds = () => [...host.querySelectorAll("details")], heads = () => [...host.querySelectorAll("summary")];
+    const open = folds().map((d) => d.open), at = heads().indexOf(document.activeElement);
+    const failed = [...host.querySelectorAll("button.st-fail")].map((b) => b.dataset.sym);
+    render(host, book, rules, fx);
+    folds().forEach((d, i) => { d.open = !!open[i]; });
+    failed.forEach((sym) => settleRow(host, sym, false));
+    if (at >= 0 && heads()[at]) heads()[at].focus({ preventScroll: true });
+  }
+
+  // Is anybody busy in it? Then it is left alone: a trade picked, a batch on its
+  // way, a word in the password box, or the keyboard on anything but a fold's
+  // heading. The KEYBOARD: a mouse leaves the focus on a button it has un-picked,
+  // or on a ticker opened in a new tab, and the strip stood still for hours.
+  function inUse(host) {
+    const box = host.querySelector("#st-close-pass"), el = document.activeElement;
+    return !!inFlight || picked.size > 0 || !!(box && box.value) ||
+      (host.contains(el) && el.tagName !== "SUMMARY" && el.matches(":focus-visible"));
+  }
+
   // ── mount ──────────────────────────────────────────────────────────────────
   // #88 discipline: the catch is scoped to the fetch and parse only — hiding
   // the strip is the right answer to "the file is not there", and the wrong
@@ -676,8 +709,11 @@
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && !inFlight && picked.size) clearPicks(host);
     });
-    Promise.all([
-      readBook(),
+    // An answer that is not a book is a failed read, as journal.js has it
+    // (loadBot), not a book with no quiet trades in it.
+    const isBook = (b) => { if (!b || !Array.isArray(b.open)) throw new Error("not a book"); return b; };
+    const read = () => Promise.all([
+      readBook().then(isBook),
       // Rules are a degrade, not a dependency: without them the strip still
       // lists the cohort, it just cannot name the cap or the equity share.
       readRules().catch(() => null),
@@ -687,11 +723,27 @@
       (window.VivekFx
         ? window.VivekFx.load().then((f) => ({ rate: f.rate, caption: window.VivekFx.fxCaption(f) }))
         : Promise.resolve(null)).catch(() => null),
-    ])
+    ]);
+    const paint = (how, got) => {
+      try { how(host, got[0], got[1], got[2]); } catch (err) { host.hidden = true; report(err); }
+    };
+    read()
       .catch(() => { host.hidden = true; return null; })
-      .then((got) => {
-        if (!got) return;
-        try { render(host, got[0], got[1], got[2]); } catch (err) { host.hidden = true; report(err); }
-      });
+      .then((got) => { if (got) paint(render, got); });
+    // journal.js calls this after its own refresh, whose book is then the page's
+    // shared one. A read that fails keeps what is on screen. A strip that is not on
+    // screen waits for the next page load, as it always has. A trade that has closed
+    // meanwhile (the bot's doing, or "Close all") is nobody's pick any more: the
+    // strip used to go on offering it.
+    window.VivekStalled = { refresh: async () => {
+      if (host.hidden || inFlight) return;
+      const got = await read().catch(() => null);
+      if (!got || host.hidden || inFlight) return;
+      const open = new Set(got[0].open.filter((p) => p && p.status === "open")
+        .map((p) => String(p.market || "").toLowerCase() + ":" + String(p.symbol || "").toUpperCase()));
+      const had = picked.size;
+      Array.from(picked.keys()).forEach((k) => { if (!open.has(k)) picked.delete(k); });
+      if (!inUse(host)) paint(repaint, got); else if (picked.size !== had) paintPicks(host);
+    } };
   }
 })();
