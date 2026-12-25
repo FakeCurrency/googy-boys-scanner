@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-24T22:12:39+00:00",
+  "generated_at": "2026-12-25T05:52:25+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-23",
+  "last_closed_bar": "2026-12-24",
   "report_only": true,
   "regime": {
-    "btc_close": 47067.71,
-    "btc_sma200": 68639.31,
+    "btc_close": 49212.94,
+    "btc_sma200": 68568.71,
     "btc_above_200": false,
-    "btc_vs_200_pct": -31.4,
-    "as_of": "2026-12-23"
+    "btc_vs_200_pct": -28.2,
+    "as_of": "2026-12-24"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -63,16 +63,17 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-23",
-      "raw_last": "2026-12-24",
-      "expected_completed": "2026-12-23",
-      "lagging": 0,
+      "completed_last": "2026-12-24",
+      "raw_last": "2026-12-25",
+      "expected_completed": "2026-12-24",
+      "lagging": 34,
       "screened": 170,
       "completed_dist": {
-        "2026-12-23": 170
+        "2026-12-24": 136,
+        "2026-12-23": 34
       },
       "raw_dist": {
-        "2026-12-24": 170
+        "2026-12-25": 170
       },
       "rows_lagging": 0
     },
@@ -211,7 +212,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 112.1
+    "elapsed_s": 121.6
   },
   "results": [],
   "errors": []
