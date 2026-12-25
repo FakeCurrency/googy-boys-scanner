@@ -3703,3 +3703,29 @@ finding what the scanner misses, and the chart alone, not news or size.
 - sealed-b.json, the second set's: `652875046c43d637a4f9efdeddc83b1690b215d117f647b89d47aa45b7a281d9`
 - mark.js, the page's marking: `55c5d81b8f6098bad8c78677fa6948e40ed04825a02a3af64d72ce1e692902be`
 - the 13 chart files as one (practice.json, then r1.json to r12.json): `656981c0bce3d82666a69adc5a0a849ec4ffc92e8faba1992a1d266adcfac34e`
+
+### 26 Dec 2026: three rounds, and a hint
+
+He tapped "Finish here" after round 3. Marked once by the page: **HINT**, luck 0.0567 over 180 charts (none known, two taps under a
+second), the % sum above zero, three months 0.72. The second program: HINT, 0.0567. A YES needed 0.01 or less.
+
+| He said | Charts | Beside that evening's list, a trade |
+|---|---|---|
+| Beautiful | 39 | +2.6% |
+| Buy | 46 | +1.0% |
+| Maybe | 14 | -2.8% |
+| No | 81 | -1.4% |
+
+After a broker's minimum fee the 85 he would buy made +1.5% a trade, an index fund over the same days +0.5%, the 95 others -1.7%. Looked at
+afterwards, and deciding nothing: his buys led the rest by 9.0% a trade in round 1 (2.7 seconds a chart), 1.8% in round 2 (1.7) and -0.7% in round 3 (1.6).
+
+Then he said "I did 3 rounds, i want to stop here and get teh result to be honest". **Two things changed on that, after his first counted
+answer. Neither touches the pass mark, the marking code or a sealed file:**
+
+- He was told the totals above in the chat (rule 5 says "a hint" and nothing else). They say nothing about any one chart, and they
+  cannot make a false YES likelier: both sets together still need luck of 1 in 100 or less, as written, and stopping only gives chances away.
+- The page has a button at a hint, "Stop here and show me everything". It ends the test for good: the answer on record stays HINT, the first set's
+  charts are shown with names and outcomes, and the second set stays sealed and unmarked. Until he taps it, rule 9's silence holds
+  for every chart, and the second half can still be done.
+
+From here six more rounds would end in a YES 4 times in 100 with no eye, 55 with one worth 1.0% a trade on its best quarter and 85 at 1.5%.
