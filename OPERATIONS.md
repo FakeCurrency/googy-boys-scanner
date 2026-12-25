@@ -547,6 +547,12 @@ proves whether it is live.
 
 ### Step 2 — A login on the close and scan buttons (Cloudflare Access)
 
+**Where it stands (seen 25 Dec 2026):** the login is ON for `/api/close` and not
+for `/api/scan`. So closing trades from the site takes this login first and then
+your password (Runbook 4). To put it on SCAN too, add the second address (step 5
+below). To close with the password alone, take the login off (the undo at the end
+of this step).
+
 What it gives you: closing trades from the site has needed your password since
 25 Dec 2026 (Runbook 4), so this step is the stronger lock on that, and the only
 one on SCAN, which anyone who opens the site can press (rate-limited; it starts
