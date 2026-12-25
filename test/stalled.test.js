@@ -995,6 +995,13 @@ class El {
   closest(sel) { for (let el = this; el; el = el.up) if (el.matches(sel)) return el; return null; }
   contains(el) { for (; el; el = el.up) if (el === this) return true; return false; }
   remove() { this.up.kids.splice(this.up.kids.indexOf(this), 1); }
+  insertAdjacentHTML(where, html) {
+    assert.equal(where, "afterbegin");
+    const head = new El("div", ""); head.innerHTML = html;
+    head.kids.forEach((k) => { if (k instanceof El) k.up = this; });
+    this.kids.unshift(...head.kids);
+  }
+  focus() {}
   addEventListener(type, fn) { this.heard[type] = fn; }
 }
 
@@ -1002,11 +1009,12 @@ class El {
  * screen calls it, "CCP NASDAQ"; time passes only when a test says so. */
 async function strip(open) {
   const host = new El("section", "hidden"), win = {}, sent = [], timers = [];
-  let now = 0;
+  let now = 0, reply = 202;
+  const answer = (status, body) => { const text = JSON.stringify(body); return Promise.resolve({ ok: status < 300, status, json: async () => JSON.parse(text) }); };
   const fetch = (url, init) => {
-    if (url === "/api/close") sent.push(JSON.parse(init.body).closes);
-    const body = JSON.stringify(url.startsWith("data/vivek_bot_book.json") ? { open, closed: [], summary: { updated_day: "2026-08-01" } } : { ok: true });
-    return Promise.resolve({ ok: true, status: 200, json: async () => JSON.parse(body) });
+    if (url !== "/api/close") return answer(200, url.startsWith("data/vivek_bot_book.json") ? { open, closed: [], summary: { updated_day: "2026-08-01" } } : {});
+    sent.push(JSON.parse(init.body).closes);
+    return reply instanceof Error ? Promise.reject(reply) : answer(reply, reply < 300 ? { ok: true } : { ok: false, wrong_password: true, message: "That is not the password." });
   };
   new Function("document", "window", "fetch", "setTimeout", SRC)(
     { getElementById: () => host, addEventListener() {}, activeElement: null }, win, fetch, (fn, ms) => timers.push({ fn, at: now + ms }));
@@ -1019,9 +1027,11 @@ async function strip(open) {
     sent,
     rows: () => host.querySelectorAll(".st-rows .st-row").filter((r) => !r.cls.has("st-cols")).map((r) => `${name(r)} ${words(r.querySelector(".st-r"))}`),
     buttons: () => Object.fromEntries(host.querySelectorAll(".st-pick-row").map((r) => [name(r), words(r.querySelector(".st-x"))])),
+    live: () => host.querySelectorAll(".st-pick-row").filter((r) => !r.querySelector(".st-x").disabled).map(name),
     bar: () => words(host.querySelector(".st-bar")),
     press: (who) => click(host.querySelectorAll(".st-pick-row").find((r) => name(r) === who).querySelector(".st-x")),
     close: async () => { host.querySelector("#st-close-pass").value = "open sesame"; click(host.querySelector(".st-go")); await settle(); },
+    reply: (r) => { reply = r; },
     book: (rows) => { open = rows; },
     refresh: async () => { await win.VivekStalled.refresh(); await settle(); },
     wait: async (ms) => {
@@ -1087,6 +1097,42 @@ testLater("... one that never closes gets 'check the book' on its own button, an
   assert.deepEqual([p.rows(), p.buttons()], [["CCP ASX +0.20R", "CCP NASDAQ -0.30R", "PMV ASX +0.25R"], left]);
   p.book([ASX, OTHER]); await p.refresh();
   assert.deepEqual(p.buttons(), { "CCP ASX": "Close", "PMV ASX": "Close" }, "closed after all: its mark is not handed on");
+});
+
+// ── 8. a button that has its answer keeps it (2026-12-25) ───────────────────
+// A close that never landed leaves its button off, reading "check the book", until
+// the page is loaded again or the trade has left the book. Picking any other trade
+// wrote "Close" over it, and a later close that was refused made it a live button.
+const ANSWERED = { "CCP ASX": "closed ✓", "CCP NASDAQ": "check the book" };
+/* Three quiet trades: one close has landed, one never did, and one is untouched. */
+async function answered() {
+  const p = await strip([ASX, NASDAQ, OTHER]);
+  p.press("CCP ASX"); await p.close(); p.book([NASDAQ, OTHER]); await p.wait(LOOK);
+  p.press("CCP NASDAQ"); await p.close(); await p.wait(17 * 60 * 1000);
+  assert.deepEqual([p.buttons(), p.live()], [{ ...ANSWERED, "PMV ASX": "Close" }, ["PMV ASX"]]);
+  return p;
+}
+
+testLater("'check the book' and 'closed ✓' stand whatever is done to another trade: picked, put back, closed", async () => {
+  const p = await answered();
+  for (const word of ["✓ picked", "Close", "✓ picked"]) {
+    p.press("PMV ASX");
+    assert.deepEqual([p.buttons(), p.live()], [{ ...ANSWERED, "PMV ASX": word }, ["PMV ASX"]]);
+  }
+  await p.close();
+  assert.deepEqual([p.buttons(), p.live()], [{ ...ANSWERED, "PMV ASX": "queued…" }, []]);
+  p.book([NASDAQ]); await p.wait(LOOK);
+  assert.deepEqual([p.buttons(), p.live()], [{ ...ANSWERED, "PMV ASX": "closed ✓" }, []]);
+});
+
+testLater("... and another close that is refused, or never gets there, does not make them buttons to press again", async () => {
+  for (const [reply, said] of [[403, "That is not the password."], [new TypeError("Failed to fetch"), "Could not reach /api/close. Check the connection and try again."]]) {
+    const p = await answered();
+    p.press("PMV ASX"); p.reply(reply); await p.close();
+    assert.deepEqual([p.buttons(), p.live()], [{ ...ANSWERED, "PMV ASX": "✓ picked" }, ["PMV ASX"]], said);
+    p.press("CCP NASDAQ"); p.press("CCP ASX");
+    assert.ok(p.bar().startsWith(said + " 1 picked, +0.25R together."), p.bar());
+  }
 });
 
 // ─────────────────────────────── summary ─────────────────────────────────────
