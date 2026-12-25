@@ -549,9 +549,15 @@ proves whether it is live.
 
 **Where it stands (seen 25 Dec 2026):** the login is ON for `/api/close` and not
 for `/api/scan`. So closing trades from the site takes this login first and then
-your password (Runbook 4). To put it on SCAN too, add the second address (step 5
-below). To close with the password alone, take the login off (the undo at the end
-of this step).
+your password (Runbook 4), and you chose to keep both. To put it on SCAN too, add
+the second address (step 5 below).
+
+**To see that it lets you in** (it closes nothing): open
+`https://googy-boys-scanner.pages.dev/api/close`, give your email address and type
+the code it sends. You should land on a small dark page that begins "This is the
+address behind the journal's Emergency close". If it does not know your address,
+the policy in step 7 is the thing to change, or in an emergency use GitHub
+(Runbook 4).
 
 What it gives you: closing trades from the site has needed your password since
 25 Dec 2026 (Runbook 4), so this step is the stronger lock on that, and the only

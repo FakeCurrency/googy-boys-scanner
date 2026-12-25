@@ -81,7 +81,7 @@ All are GET pings to googy-boys-scanner.pages.dev, Mon to Fri unless noted.
 - **No alert channel is switched on.** A fired kill switch, a loss-guard halt and every other CRITICAL watchdog finding is a red run, so GitHub emails him. A phone push (ntfy) is built and waits for his NTFY_TOPIC secret (OPERATIONS.md, owner step 1). Stall and review alerts still reach nobody; the check-in is their delivery.
 - **Forward-return stamps.** The old worry about pre-5 Oct ASX stamps is closed: it does not reproduce (0 of 10,777 checkable stamps differ). Still open: 67 later stamps that read the 13 Oct bar differ. Pruning old weekend and wrong-token rows is his call.
 - **Refusing "proxied" A+ setups.** Their 200-SMA used fewer than 200 bars.
-- **Pending setup.** The data provider (EODHD or Norgate), Cloudflare Access on /api/scan (it is on for /api/close, seen 25 Dec 2026, which also asks for his password: never ask him what it is or write it down; if he wants a new one, OPERATIONS.md, Runbook 4), and deleting the orphaned secrets.
+- **Pending setup.** The data provider (EODHD or Norgate), Cloudflare Access on /api/scan (it is on for /api/close, which also asks for his password, and he keeps both, 25 Dec 2026: never ask him what it is or write it down; if he wants a new one, OPERATIONS.md, Runbook 4), and deleting the orphaned secrets.
 
 **Declined or settled. Never re-raise:**
 - FX sizing: kept, the notional is in each market's own currency.
