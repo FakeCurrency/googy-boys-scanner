@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-25T05:52:25+00:00",
+  "generated_at": "2026-12-25T12:37:31+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-24",
@@ -49,10 +49,10 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 170,
-    "screened": 144,
+    "downloaded": 171,
+    "screened": 146,
     "skipped": {
-      "short history": 26
+      "short history": 25
     },
     "counts": {
       "IGNITING": 0,
@@ -66,23 +66,22 @@
       "completed_last": "2026-12-24",
       "raw_last": "2026-12-25",
       "expected_completed": "2026-12-24",
-      "lagging": 34,
-      "screened": 170,
+      "lagging": 0,
+      "screened": 171,
       "completed_dist": {
-        "2026-12-24": 136,
-        "2026-12-23": 34
+        "2026-12-24": 171
       },
       "raw_dist": {
-        "2026-12-25": 170
+        "2026-12-25": 171
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 114,
-        "yahoo": 34,
-        "coinbase": 22
+        "binance_vision": 115,
+        "yahoo": 35,
+        "coinbase": 21
       },
       "dead": {
         "binance": "HTTP 451",
@@ -109,7 +108,6 @@
         "CC",
         "COCO",
         "CRCLX",
-        "CRX",
         "DGAI",
         "FLASH",
         "GOMINING",
@@ -143,6 +141,7 @@
         "QRL",
         "RAIN",
         "RLB",
+        "SKYAI",
         "SN51",
         "SOON",
         "SOSO",
@@ -151,7 +150,7 @@
         "ULTIMA",
         "VSN"
       ],
-      "yahoo_fallback": 34,
+      "yahoo_fallback": 35,
       "identity_rejected": {
         "BR": [
           "yahoo"
@@ -201,9 +200,9 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 170,
+      "fresh": 171,
       "reused": 0,
-      "merged": 170,
+      "merged": 171,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 6
@@ -212,7 +211,7 @@
       "rows": 0,
       "have": 0
     },
-    "elapsed_s": 121.6
+    "elapsed_s": 117.7
   },
   "results": [],
   "errors": []
