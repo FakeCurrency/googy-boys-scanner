@@ -1067,30 +1067,8 @@ test("the stalled strip's write controls clear a 44px tap target on mobile", () 
   assert.ok(/\.st-go[^{]*\{[^}]*min-height:\s*44px/.test(mob), ".st-go has no 44px floor on mobile");
 });
 
-test("the 1MB backtest fetch is idle work, and is called AFTER whenIdle exists", () => {
-  // vivek_backtest_longonly.json is 1,022 KB — larger than the scan payload —
-  // fetched on the boot path to read three numbers. Moving it is the easy half.
-  // The trap is that `whenIdle` is a const: calling it above its own
-  // declaration is a temporal-dead-zone ReferenceError at boot, which
-  // `node --check` passes cleanly because it is not a syntax error.
-  // "exactly once" is the load-bearing half. A first pass asserted only that a
-  // whenIdle(loadEntryQuality) call existed, and a mutation that ADDED a
-  // synchronous call back onto the boot path — the whole defect — passed it,
-  // because the idle call was still there beside it.
-  const calls = (codeOnly(APP).match(/(?<!function\s)\bloadEntryQuality\s*[(),]/g) || [])
-    .filter((c) => !c.startsWith("function"));
-  const idle = (codeOnly(APP).match(/whenIdle\(loadEntryQuality\)/g) || []).length;
-  assert.equal(idle, 1, "loadEntryQuality must be scheduled through whenIdle exactly once");
-  assert.equal(calls.length, 1,
-    `loadEntryQuality is referenced ${calls.length} times outside its declaration — a direct call is back on the boot path`);
-  const decl = APP.indexOf("const whenIdle =");
-  const call = APP.indexOf("whenIdle(loadEntryQuality)");
-  assert.ok(decl > 0 && call > decl,
-    "whenIdle(loadEntryQuality) is called before `const whenIdle` — that is a ReferenceError at boot");
-});
-
 // ---------------------------------------------------------------------------
-// FINE-TUNE PASS pins (2026-08-15): HELD chips, tint thresholds, spec guard.
+// FINE-TUNE PASS pins (2026-08-15): HELD chips, spec guard.
 // ---------------------------------------------------------------------------
 test("heldChip marks a row the bot holds in the CURRENT market only", () => {
   const src = fnSrc(APP, "heldChip");
@@ -1107,17 +1085,6 @@ test("the row template actually renders the chip, and the book load populates th
   assert.ok(/state\.heldSyms = held/.test(APP), "loadBotActivity no longer populates heldSyms");
   assert.ok(/if \(before !== after && state\.data\) renderRows\(\);/.test(APP),
     "the first-load repaint hook is gone — rows painted before the book arrives never get marked");
-});
-
-test("every entry-tint tier is REACHABLE against the file the chips read", () => {
-  // The old green bar was e > 0.3 against a payload whose best value is 0.178:
-  // a three-state colour code with one reachable state, i.e. a tint that said
-  // nothing. Green now starts at +0.10 (the pre-registered w3-1 mid band).
-  const m = APP.match(/tier: e >= ([0-9.]+) \? "green" : e >= 0 \? "amber" : "red"/);
-  assert.ok(m, "the tint ladder changed shape — re-derive this pin");
-  const green = parseFloat(m[1]);
-  assert.ok(green <= 0.178, `green threshold ${green} is above the best observed value again (unreachable)`);
-  assert.ok(green > 0, "green must still mean better-than-breakeven");
 });
 
 test("the crypto Specs fetch is guarded in BOTH remaining call sites", () => {

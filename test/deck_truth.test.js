@@ -831,7 +831,7 @@ function buttonsKit(stateOver, aligned) {
   } };
   const calls = [];
   const body = [
-    constSrc(APP, "viewKey"), constSrc(APP, "TAB_GRADES"), constSrc(APP, "VK_ENTRY"), constSrc(APP, "VK_ENTRY_Q"),
+    constSrc(APP, "viewKey"), constSrc(APP, "TAB_GRADES"), constSrc(APP, "VK_ENTRY"),
     ...["WEEKEND_TZ", "SESSION_STALE", "zonedInstant", "BAR_END_OFFSET_DAYS", "_barFinal", "barFinalMs", "triggerBarForming",
       "RECENT_DAYS", "FUND_NAME_KEYWORDS", "FUND_SECTOR_HINTS", "NON_OPERATING_SECTORS", "FUND_KW_RE", "deckCounts"].map((n) => constSrc(APP, n)),
     ...["scanDateMs", "triggerState", "triggeredRecently", "convictionCells", "isHighConviction", "isFundReit",

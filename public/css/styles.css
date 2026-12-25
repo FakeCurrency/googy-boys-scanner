@@ -481,24 +481,11 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 .vkf-chip b { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); }
 .vkf-chip.is-active { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: var(--shadow-pill); }
 .vkf-chip.is-active b { color: rgba(255,255,255,0.85); }
-/* Backtest quality on the entry-type chips: a small left dot (the data).
-   UI100 #28 (2026-10-20): every chip is NEUTRAL until active — no tinted
-   borders or text (five colour families sat in one strip); a chip takes its
-   colour only when it is on. Active (blue) still overrides the dot. */
-.vkf-chip.q-green::before, .vkf-chip.q-amber::before, .vkf-chip.q-red::before {
-  content: ""; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
-}
-.vkf-chip.q-green::before { background: var(--green); }
-.vkf-chip.q-amber::before { background: #ffb020; }
-.vkf-chip.q-red::before { background: var(--red); }
-.vkf-chip.is-active::before { background: #fff; }
-.vkf-legend { font: 600 11px/1 var(--sans); color: var(--muted); margin: 0 2px; white-space: nowrap; }
 /* thin divider between the entry-type chips and the toggles */
 .vkf-sep { width: 1px; align-self: stretch; background: var(--border); margin: 2px 4px; }
 .vkf-recent.is-active { background: var(--green); border-color: var(--green); }
 /* (.vkf-highconv's gold active state went with PR-6, 2026-11-02: the "Bot
    cells" filter is on like any other chip -- the default blue .is-active.) */
-@media (max-width: 560px) { .vkf-legend { display: none; } }
 @media (max-width: 560px) {
   .vkf-label { display: none; }
   .vkf-sep { display: none; }
@@ -1870,7 +1857,7 @@ body { letter-spacing: -0.012em; }
      mid-width screens — allowing shrink lets its internal wrap engage. */
   flex: 1 1 auto; min-width: 0; }
 #toolbar #vk-filters[hidden] { display: none; }
-#toolbar .vkf-label, #toolbar .vkf-legend { display: none; } /* tooltips carry these */
+#toolbar .vkf-label { display: none; } /* tooltips carry this */
 #toolbar .vkf-sep { width: 1px; height: 18px; background: var(--border); flex: 0 0 auto; }
 .tb-sort { display: inline-flex; margin-left: auto; border: 1px solid var(--border);
   border-radius: var(--radius-sm); overflow: hidden; background: var(--fill-2); }
@@ -2826,12 +2813,6 @@ body:has(.pm-retry) .deck-dot { background: var(--orange); box-shadow: 0 0 7px v
 }
 
 /* ---- touch: titles a finger cannot hover (hover-3 / hover-4 / hover-5) --- */
-@media (hover: none) and (max-width: 680px), (hover: none) and (max-height: 500px) {
-  /* the chip colour key was hidden at every width ("tooltips carry these").
-     Phone strip only: on a touch TABLET it landed mid-row and pushed the
-     sort control onto its own line. */
-  #toolbar #vk-filters .vkf-legend { display: inline-block; }
-}
 @media (hover: none) {
   /* the checklist's notes lived only in a title */
   .vk-chk[title]::after { content: " · " attr(title); font-weight: 500; opacity: 0.85; }

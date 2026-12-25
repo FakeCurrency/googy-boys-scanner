@@ -61,9 +61,9 @@ def _page_strings() -> str:
 
 
 def test_the_cards_replay_column_is_the_long_only_walk_forward_report():
-    assert run.ENTRY_QUALITY_SOURCE.name == "vivek_backtest_longonly.json"
+    assert run.LONGONLY_BACKTEST.name == "vivek_backtest_longonly.json"
     default = inspect.signature(run._evidence_by_market).parameters["bt_path"].default
-    assert default == run.ENTRY_QUALITY_SOURCE, (
+    assert default == run.LONGONLY_BACKTEST, (
         "the card's replay column changed source: the 'no time stop' label in "
         "public/js/system-backtest.js describes the long-only walk-forward report")
     # ...and that file is written by the walk-forward engine, never the parity

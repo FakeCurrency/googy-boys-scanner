@@ -2534,48 +2534,10 @@
     ["retest",  "Retest",  "Retest + confirmation"],
     ["break",   "Break",   "Break of small structure near 200 SMA"],
   ];
-  // Backtest quality per trigger — populated at RUNTIME from the live artifact
-  // (vivek_backtest_longonly.json → results.by_entry_type). Numbers are never
-  // hardcoded here: until the fetch lands (or if it fails) chips read "no
-  // backtest data" with no tint. Tint = expectancy_r: >= +0.10R green,
-  // 0–0.10R amber, <0 red (the bar moved from 0.3 on 2026-08-15, see below).
-  // REFINE200 #69: the three cohorts now arrive inside bot_rules.json
-  // (`entry_quality`, copied from the backtest at publish), so the deck no
-  // longer downloads a 1MB file to tint three chips. An older rules file
-  // without the block falls back to the backtest itself, fetched plainly:
-  // NEVER through sessFetch, which stashed the whole 1MB body in
-  // sessionStorage (most of the tab's ~5MB quota) for three numbers.
-  const VK_ENTRY_Q = {
-    reclaim: { tier: null, note: "no backtest data" },
-    retest:  { tier: null, note: "no backtest data" },
-    break:   { tier: null, note: "no backtest data" },
-  };
-  // by = {reclaim: {n, expectancy_r, win_rate, profit_factor}, ...}; returns
-  // true when at least one chip got real numbers.
-  function applyEntryQuality(by) {
-    let touched = false;
-    for (const code in VK_ENTRY_Q) {
-      const s = (by || {})[code];
-      if (!s || typeof s.expectancy_r !== "number") continue;
-      const e = s.expectancy_r;
-      // Thresholds rescaled 2026-08-15: the old green bar was e > 0.3
-      // against a file whose best-ever value is 0.178 — a three-state
-      // colour code with one unreachable state, so every chip rendered
-      // amber and the tint said nothing. Green now starts at +0.10R
-      // (the pre-registered w3-1 mid-band, a number this program already
-      // treats as "good"), amber is breakeven-to-good, red is negative.
-      VK_ENTRY_Q[code] = {
-        tier: e >= 0.10 ? "green" : e >= 0 ? "amber" : "red",
-        note: `Backtest (long-only): ${e >= 0 ? "+" : ""}${e.toFixed(2)}R avg over ${s.n} trades` +
-              (s.win_rate != null ? ` · ${s.win_rate}% win` : "") +
-              (s.profit_factor != null ? ` · PF ${s.profit_factor}` : ""),
-      };
-      touched = true;
-    }
-    return touched;
-  }
-  const getJSON = (url) => fetchT(url, { cache: "no-cache" })
-    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  // (The green / amber / red dots on these three went on 25 Dec 2026, with the
+  // odds study: they came from another, smaller replay without the 28-day
+  // clock, changed colour with nearly every monthly run, and could contradict
+  // the study's own mark on the row below them.)
   // UI100 #100 (2026-10-20): the book and the rules come through nav.js's
   // shared loader (window.VivekBook, REFINE200 #68), so a deck load reads each
   // file ONCE (it read the book twice and the rules three times). nav.js is
@@ -2591,17 +2553,6 @@
     ? (kind === "book" ? VB.get(opts) : VB.rules(opts))
     : fetchT(kind === "book" ? "data/vivek_bot_book.json" : "data/bot_rules.json", { cache: "no-cache" })
         .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })));
-  async function loadEntryQuality() {
-    try {
-      const rules = await readShared("rules").catch(() => null);
-      let by = rules && rules.entry_quality && rules.entry_quality.by_entry_type;
-      if (!by) {
-        const bt = await getJSON("data/vivek_backtest_longonly.json");
-        by = bt && bt.results && bt.results.by_entry_type;
-      }
-      if (applyEntryQuality(by) && state.data) renderEntryFilters(state.data);   // repaint chips with real numbers
-    } catch (_) { /* fetch failed — neutral wording stands, never stale claims */ }
-  }
   // Data freshness + version badge. Surfaces scan age, coverage and schema so a
   // stale/old-build dataset is visible at a glance instead of silently dropping
   // features. Turns amber when coverage is low, the scan is old, or the committed
@@ -2939,10 +2890,7 @@
     const sel = state.vkEntry;
     const chip = (code, label, full, n) => {
       const active = code === "all" ? sel.size === 0 : sel.has(code);
-      const q = VK_ENTRY_Q[code];
-      const cls = q && q.tier ? ` q-${q.tier}` : "";
-      const title = q ? `${full} — ${q.note}` : full;
-      return `<button class="vkf-chip${cls}${active ? " is-active" : ""}" data-type="${esc(code)}" title="${esc(title)}">${esc(label)} <b>${n}</b></button>`;
+      return `<button class="vkf-chip${active ? " is-active" : ""}" data-type="${esc(code)}" title="${esc(full)}">${esc(label)} <b>${n}</b></button>`;
     };
     // Direction chip. If a direction has 0 matches in the CURRENT view (common
     // once High conviction narrows things), render it disabled + dimmed so it
@@ -2963,7 +2911,6 @@
       `<span class="vkf-label">200 SMA interaction</span>` +
       chip("all", "All", "Every entry type", left({ entry: null })) +
       VK_ENTRY.map(([c, l, f]) => chip(c, l, f, left({ entry: new Set([c]) }))).join("") +
-      `<span class="vkf-legend" title="Chip colour = backtest edge (avg R)">🟢 best · 🟠 ok · 🔴 weak</span>` +
       `<span class="vkf-sep"></span>` +
       `<button class="vkf-chip vkf-highconv${state.vkHighConv ? " is-active" : ""}" data-high="1" ` +
         `title="Armed A/A+ rows in one of the bot's three entry cells (1W reclaim/break, 1D break; the 3D reclaim went on 2026-12-22), on the side shown. Funds and listed products are counted too; the bot takes none of them, and no shorts. Plain since PR-6 (2026-11-02)">Bot cells <b>${nHigh}</b></button>` +
@@ -4706,19 +4653,8 @@
     if (!MEASURE) whenIdle(prefetchMarkets);
     if (!MEASURE) whenIdle(renderSystemStatus);   // UX #2: status pill after first paint
     if (!MEASURE) whenIdle(maybeOnboard);         // UX #3: first-visit intro (once, ever)
-    // OFF THE BOOT PATH (2026-08-13). loadEntryQuality fetches
-    // vivek_backtest_longonly.json — 1,022 KB, the single largest item the
-    // deck requests, LARGER THAN THE SCAN PAYLOAD ITSELF — to read three
-    // numbers (~300 bytes) that tint three filter chips. It used to be called
-    // synchronously in the boot block above, so every first paint on every
-    // device paid a megabyte for a colour. It only ever re-tints chips that
-    // are already rendered and usable, so it is idle work by definition.
-    // Measured first-paint data before this move: 2.02 MB.
-    // It sits HERE, inside load().then(), and not fifteen lines earlier where
-    // it reads more naturally: `whenIdle` is a const, so calling it above its
-    // own declaration is a temporal-dead-zone ReferenceError at boot — which
-    // `node --check` passes cleanly, because it is not a syntax error.
-    if (!MEASURE) whenIdle(loadEntryQuality);
+    // `whenIdle` is a const: calling it above its own declaration is a
+    // temporal-dead-zone ReferenceError at boot, which `node --check` passes.
     // #69: first-paint→interactive timing beacon (console only) — before/after
     // evidence for the perf program, zero UI cost.
     try {

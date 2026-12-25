@@ -81,9 +81,8 @@ Top to bottom:
   alone (backlog #95). Large lists window at 300 rows (`state._showAll`).
 
 `app.js` is the dashboard controller: SWR paint, filtering, sort, rows, search,
-the deck pills, live clocks. The deck reads the entry-quality tints and the
-position cap from `data/bot_rules.json` (it no longer downloads a backtest file
-for three chips). Once idle it fetches the plans behind the rows
+the deck pills, live clocks. The deck reads the position cap from
+`data/bot_rules.json`. Once idle it fetches the plans behind the rows
 (`<market>_vivek_detail.json`, again after a market switch) and the other markets'
 lists; the search files are fetched when the search box gets the focus. On Data
 Saver none of this is fetched ahead. On nav pages `nav.js`'s `window.VivekBook` is the one shared
