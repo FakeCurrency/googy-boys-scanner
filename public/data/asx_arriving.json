@@ -1,26 +1,13 @@
 {
   "schema_version": 1,
   "market": "asx",
-  "generated_at": "2026-12-24T16:43:55+11:00",
+  "generated_at": "2026-12-25T11:14:49+11:00",
   "rule": {
     "floor": 100000,
     "min_rvol": 3.0,
     "note": "today's turnover alone >= floor AND today's volume >= min_rvol x own 20d avg; report-only, never traded"
   },
   "results": [
-    {
-      "symbol": "GLB",
-      "name": "Globe International Limited",
-      "sector": "Consumer Durables & Apparel",
-      "dir": "LONG",
-      "price": 2.61999989,
-      "turnover_avg20": 40701,
-      "turnover_today": 346565,
-      "rvol": 8.5,
-      "adv_usd": 40701.38,
-      "fund": false,
-      "is_product": false
-    },
     {
       "symbol": "ERD",
       "name": "EROAD Limited",
