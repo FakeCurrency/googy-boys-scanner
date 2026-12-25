@@ -60,7 +60,7 @@ function sliceConst(name) {
 
 // Same-realm sandbox (new Function, not vm) per the Tier 5 note: a vm context
 // is a separate realm and cross-realm deepStrictEqual fails on Array.prototype.
-const NAMES = ["esc", "stalledRows", "daysBetween", "bookDay", "journalStop", "journalDay", "framing", "isAsx",
+const NAMES = ["esc", "stalledRows", "daysBetween", "dayWord", "boughtDay", "bookDay", "journalStop", "journalDay", "framing", "isAsx",
                "summarize", "fmtR", "money", "MKT", "riskClause", "slotsClause", "closePrice",
                "fmtPx", "tipFor", "closeCell", "rowHTML", "pickHTML"];
 const body = NAMES.map(sliceConst).join("\n") +
@@ -160,24 +160,26 @@ test("slots blocked are counted against the GLOBAL cap from bot_rules", () => {
   assert.equal(s.atCap, false);
 });
 
-test("a full book reads FULL, and never that the stalled rows are the only slots", () => {
+test("a full book says so, and never that the quiet trades hold the only places", () => {
   const open = Array.from({ length: 30 }, (_, i) => row({ symbol: "S" + i, stale_pinged: i < 8 ? "2026-07-28" : undefined }));
   const s = summarize(stalledRows({ open }), { open }, RULES);
   assert.equal(s.atCap, true);
   assert.equal(s.free, 0);
   const clause = slotsClause(s);
-  assert.ok(clause.includes("8 of 30"), clause);
-  assert.ok(clause.includes("FULL"), clause);
-  assert.ok(clause.includes("book slots"), clause);
-  assert.ok(!clause.includes("A+ slots"), "the bot takes A and A+ since 2026-09-21 — the slots are the book's");
+  // "occupying 8 of 30 book slots — book FULL" until 25 Dec 2026
+  assert.equal(clause.replace(/<[^>]*>/g, ""), "they take 8 of the 30 places, and the rest are full");
+  assert.ok(!/A\+|slot/.test(clause), "the bot takes A and A+ since 2026-09-21 — the places are the book's");
   // 22 of the 30 rows here are not stalled, and any of them frees its slot
   // when the rules close it (29 of 81 rules closes since 2 Nov were never
   // stamped; five of the 17 time stops due by 29 Dec 2026 were not in the list).
   assert.ok(!/\bonly\b|can come from/.test(clause), "the strip claims these are the only slots again: " + clause);
-  assert.ok(/<b>FULL<\/b>$/.test(clause), "the line ends at FULL: " + clause);
+  assert.ok(/<b>full<\/b>$/.test(clause), "the line ends at full: " + clause);
+  // with room left it says how much
+  const part = summarize(stalledRows(BOOK), BOOK, RULES);
+  assert.equal(slotsClause(part).replace(/<[^>]*>/g, ""), "they take 2 of the 30 places, and 27 are free");
 });
 
-test("the dollars are named for what they add up: risked at entry, never at risk", () => {
+test("the dollars are named for what they add up: at risk WHEN THEY WERE BOUGHT, never now", () => {
   // 22 Dec 2026: the line said "US$6,966 at risk", which is risk_usd, what each
   // whole position stood to lose at its first stop. Eight of the 25 rows were
   // past TP1 with the stop at or above entry, and US$1,884 of it was theirs.
@@ -186,11 +188,11 @@ test("the dollars are named for what they add up: risked at entry, never at risk
   const runner = { risk_usd: 300, entry: 10, stop: 11, units: 300, booked_pct: 0.75, tp1_hit: true };
   const s = summarize([fresh, row(runner)], { open: [] }, RULES);
   assert.equal(s.riskUsd, 500, "the sum is each trade's opening risk, a runner's included");
-  assert.equal(plain(s), "US$500 risked at entry (0.3% of equity)");
+  assert.equal(plain(s), "US$500 at risk at their first stops (0.3% of the starting account)");
   const mixed = [fresh, row(Object.assign({ market: "asx" }, runner))];
   assert.equal(plain(summarize(mixed, { open: [] }, RULES, { rate: 0.7, caption: "AUDUSD 0.7000 (22 Dec)" })),
-    "US$410 risked at entry (0.3% of equity) · A$ risk at AUDUSD 0.7000 (22 Dec)");
-  assert.equal(plain(summarize(mixed, { open: [] }, RULES, null)), "US$200 + A$300 risked at entry");
+    "US$410 at risk at their first stops (0.3% of the starting account) · ASX ones at AUDUSD 0.7000 (22 Dec)");
+  assert.equal(plain(summarize(mixed, { open: [] }, RULES, null)), "US$200 + A$300 at risk at their first stops");
 });
 
 suite("currencies — A$ and US$ are never added at face value (REFINE200 #190)");
@@ -209,12 +211,12 @@ test("ASX risk is converted at fx.js's AUD/USD before it is summed, with the rat
   assert.ok(c.includes("US$410"), c);
   // Visible, not only a hover title: strip the tags and the caption is still there.
   const visible = c.replace(/<[^>]*>/g, "");
-  assert.ok(visible.includes("A$ risk at AUDUSD 0.7000 (2 Dec)"), "the rate and its date must be on screen: " + visible);
+  assert.ok(visible.includes("ASX ones at AUDUSD 0.7000 (2 Dec)"), "the rate and its date must be on screen: " + visible);
   const stale = riskClause(summarize(stalledRows(MIXED), MIXED, RULES,
     { rate: 0.6637, caption: "AUDUSD 0.6637 (27 Nov, stale)" }));
   assert.ok(stale.replace(/<[^>]*>/g, "").includes("(27 Nov, stale)"), "a stale rate must say so: " + stale);
   const noAud = riskClause(summarize(stalledRows(BOOK), BOOK, RULES, fx));
-  assert.ok(!/A\$ risk at/.test(noAud), "no ASX row = nothing converted = no caption: " + noAud);
+  assert.ok(!/ASX ones at/.test(noAud), "no ASX row = nothing converted = no caption: " + noAud);
 });
 
 test("without a rate the two currencies are reported apart, and no equity share is claimed", () => {
@@ -266,15 +268,15 @@ test("a NaN or missing unreal_r contributes zero, not NaN, to the totals", () =>
 });
 
 // ── 3. the framing ───────────────────────────────────────────────────────────
-suite("status — what closes the row, by the rules (headed \"Your call\" until UI100 #55)");
+suite("time limit — what closes the row, by the rules (headed \"Your call\" until UI100 #55, then \"Status\")");
 
-test("a pre-TP1 stall names the time-stop and the days remaining", () => {
+test("a trade before its first target names the days it has left", () => {
   // Day 29 is the first the engine closes on (vivek_run: held > max_hold),
   // so 23 days held is 6 days out, not 5 (2026-11-02).
   const f = framing(row(), 23, 28);
   assert.equal(f.kind, "timed");
-  assert.ok(f.label.includes("time-stop in 6d"), f.label);
-  assert.equal(f.detail, "Before TP1: the 28d time-stop closes it in 6 days, unless its stop or TP1 comes first.");
+  assert.equal(f.label, "6 days left");
+  assert.equal(f.detail, "It has not reached its first target, so the bot sells it on the first trading day after day 28, which is in 6 days, unless its stop or first target comes first.");
 });
 
 test("day 28 is the last day held, not the time-stop day", () => {
@@ -282,21 +284,22 @@ test("day 28 is the last day held, not the time-stop day", () => {
   // the strip used to say "due" here, a day early.
   const f = framing(row(), 28, 28);
   assert.equal(f.kind, "timed");
-  assert.ok(f.label.includes("time-stop in 1d"), f.label);
+  assert.equal(f.label, "1 day left");
   assert.equal(framing(row(), 29, 28).kind, "due");
 });
 
-test("a pre-TP1 stall past the hold limit reads due", () => {
+test("a trade past the hold limit is out of time, and goes at the next check in market hours", () => {
   const f = framing(row(), 30, 28);
   assert.equal(f.kind, "due");
-  assert.ok(f.label.includes("due"), f.label);
+  assert.equal(f.label, "out of time");
+  assert.equal(f.detail, "It has not reached its first target and its 28 days are up, so the bot sells it at the next check while the market is open.");
 });
 
-test("a runner past TP1 has no time-stop, and says what does close it: its trailing stop or its targets", () => {
+test("a runner past TP1 has no time-stop, and says what does close it: its trailing stop, the targets only sell parts", () => {
   const f = framing(row({ tp1_hit: true }), 33, 28);
   assert.equal(f.kind, "runner");
-  assert.equal(f.label, "runner · no time-stop");
-  assert.equal(f.detail, "Past TP1: its trailing stop or its targets close it.");
+  assert.equal(f.label, "no time limit");
+  assert.equal(f.detail, "It has reached its first target, so it has no time limit. Any targets left sell more of it, and its raised stop closes the rest.");
 });
 
 test("no row points at a hand close: the owner ended those on 14 Oct 2026, and the rules close every one", () => {
@@ -307,8 +310,8 @@ test("no row points at a hand close: the owner ended those on 14 Oct 2026, and t
       f.label + " / " + f.detail);
   }
   const tag = /class="st-tag" title="([^"]*)"/.exec(SRC);
-  assert.ok(tag, "the STALLED tag lost its tooltip");
-  assert.ok(/Before TP1 that is the stop or the \$\{maxHold\}-day time-stop; past TP1 the trailing stop or the targets\./.test(tag[1]), tag[1]);
+  assert.ok(tag, "the quiet-trades tag lost its tooltip");
+  assert.ok(/the bot closes these trades by its own rules, at the stop or when the time limit runs out \(\$\{maxHold\} days\)\./.test(tag[1]), tag[1]);
 });
 
 test("the framing never claims an action was or will be taken by this surface", () => {
@@ -365,22 +368,24 @@ function withJournal(api, fn) {
 }
 const statusOf = (html) => {
   const m = /<span class="st-call" title="([^"]*)">([^<]*)<\/span>/.exec(html);
-  assert.ok(m, "no Status cell in the row");
+  assert.ok(m, "no time-limit cell in the row");
   return { detail: m[1], label: m[2] };
 };
-const heldOf = (html) => (/>\s*(\d+)d <em>held<\/em>/.exec(html) || [])[1];
+const heldOf = (html) => (/<span class="st-days"[^>]*>\s*<i class="st-held">held <\/i>(\d+) days?<\/span>/.exec(html) || [])[1];
+// When the engine last flagged the row: in the tooltip only since 25 Dec 2026.
+const flaggedOf = (html) => (/Last noted as quiet (\d+|\?) days? ago\./.exec(html) || [])[1];
 const rulesFor = (c) => ({ max_hold_days: c.max_hold, market_holidays: TABLE.holidays });
 
 test("the journal's count wins over the calendar count; without it the old count stands", () => {
   // 29 calendar days held would read "due"; the journal says 3 days (a closure and a weekend ahead)
   const f = framing(row(), 29, 28, 3);
   assert.equal(f.kind, "timed");
-  assert.equal(f.label, "time-stop in 3d");
-  assert.ok(f.detail.includes("closes it in 3 days"), f.detail);
+  assert.equal(f.label, "3 days left");
+  assert.ok(f.detail.includes("which is in 3 days,"), f.detail);
   assert.equal(framing(row(), 26, 28, 0).kind, "due");                 // ... and "due" is the journal's too
-  assert.equal(framing(row(), 26, 28, 1).label, "time-stop in 1d");
+  assert.equal(framing(row(), 26, 28, 1).label, "1 day left");
   assert.ok(framing(row(), 26, 28, 1).detail.includes("in 1 day,"));
-  for (const none of [null, undefined]) assert.equal(framing(row(), 23, 28, none).label, "time-stop in 6d");
+  for (const none of [null, undefined]) assert.equal(framing(row(), 23, 28, none).label, "6 days left");
   assert.equal(framing(row({ tp1_hit: true }), 33, 28, 0).kind, "runner", "a runner has no time stop to be due");
 });
 
@@ -426,17 +431,17 @@ test("every case in the shared time-stop table: the strip says due exactly when 
         const ts = journalStop(pos, rulesFor(c), ms);
         const html = rowHTML(pos, "2000-01-01", c.max_hold, ts);     // a book day that is plainly wrong: it must not be read
         const got = statusOf(html), where = `${c.name} @ ${r.at}`;
-        if (c.tp1_hit) { assert.equal(got.label, "runner · no time-stop", where); continue; }
+        if (c.tp1_hit) { assert.equal(got.label, "no time limit", where); continue; }
         if (c.due === null) continue;                                 // the rule switched off: no day to name
         assert.equal(heldOf(html), String(r.held), `${where}: days held`);
         const left = Math.round((Date.parse(c.due) - Date.parse(marketDate)) / 864e5);
-        if (left <= 0) { assert.equal(got.label, "time-stop due", where); due++; }
-        else { assert.equal(got.label, `time-stop in ${left}d`, where); counted++; }
+        if (left <= 0) { assert.equal(got.label, "out of time", where); due++; }
+        else { assert.equal(got.label, `${left} day${left === 1 ? "" : "s"} left`, where); counted++; }
         // the engine closes only on a due day, and the strip never says due on a day it cannot
-        if (r.closes) assert.equal(got.label, "time-stop due", `${where}: the engine closes here`);
+        if (r.closes) assert.equal(got.label, "out of time", `${where}: the engine closes here`);
         if ((TABLE.holidays[c.market] || {})[marketDate]) {
-          assert.notEqual(got.label, "time-stop due", `${where}: nothing is booked on a closure`);
-          assert.ok(!/due now/.test(got.detail), where);
+          assert.notEqual(got.label, "out of time", `${where}: nothing is booked on a closure`);
+          assert.ok(!/at the next check/.test(got.detail), where);
           shutHeld++;
         }
       }
@@ -454,21 +459,26 @@ test("days held and days flagged are counted to one day: the market's own, not t
   withJournal({ timeStopOf: journalTimeStopOf }, () => {
     const ts = journalStop(pos, { max_hold_days: 28, market_holidays: TABLE.holidays }, Date.parse("2026-12-21T19:40:00Z"));
     const html = rowHTML(pos, "2026-12-21", 28, ts);
-    assert.equal(statusOf(html).label, "time-stop due");
+    assert.equal(statusOf(html).label, "out of time");
     const m = daysOf(html);
-    assert.ok(m[1].startsWith("Held 29 days since entry on 2026-11-23; the stale probe last flagged it 1 day(s) ago"), m[1]);
-    assert.ok(/flagged 1d ago/.test(html), html);
+    assert.equal(m[1], "Bought 29 days ago, on 23 Nov. Last noted as quiet 1 day ago.");
+    // the day as Melbourne had it, like the table over the strip: a New York
+    // morning is the next day there (HSTM read 26 Nov under a 27 Nov)
+    const hstm = Object.assign({}, pos, { symbol: "HSTM", market: "nasdaq", entry_date: "2026-11-26", opened_at: "2026-11-26T15:44:10+00:00" });
+    assert.ok(/^Bought \d+ days ago, on 27 Nov\. /.test(daysOf(rowHTML(hstm, "2026-12-21", 28,
+      journalStop(hstm, { max_hold_days: 28, market_holidays: TABLE.holidays }, Date.parse("2026-12-21T19:40:00Z"))))[1]));
   });
   // without journal.js both counts fall back to the book's day, together
   withJournal(null, () => {
     const html = rowHTML(pos, "2026-12-21", 28, journalStop(pos, null, 0));
-    assert.ok(daysOf(html)[1].startsWith("Held 28 days since entry on 2026-11-23; the stale probe last flagged it 0 day(s) ago"), html);
+    assert.equal(daysOf(html)[1], "Bought 28 days ago, on 23 Nov. Last noted as quiet 0 days ago.");
   });
-  // a row with no flag date keeps its dash, whoever counts
+  // a row with no flag date says it is not known, whoever counts
   withJournal({ timeStopOf: journalTimeStopOf }, () => {
     const bare = row({ market: "asx", entry_date: "2026-11-23", stale_pinged: "not a date" });
     const html = rowHTML(bare, "2026-12-21", 28, journalStop(bare, { max_hold_days: 28 }, Date.parse("2026-12-21T19:40:00Z")));
-    assert.ok(/flagged — ago/.test(html), html);
+    assert.equal(flaggedOf(html), "?", html);
+    assert.ok(!/NaN|null|undefined/.test(html), html);
   });
 });
 
@@ -481,7 +491,7 @@ test("a runner's row counts its days on the market's own date, like the row besi
   const pre = row({ symbol: "TNE", market: "asx", entry_date: "2026-11-25", stale_pinged: "2026-12-18" });
   const run = row({ symbol: "TNERUN", market: "asx", entry_date: "2026-11-25", stale_pinged: "2026-12-18", tp1_hit: true });
   const rules = { max_hold_days: 28, market_holidays: TABLE.holidays };
-  const days = (html) => [Number(heldOf(html)), Number((/flagged (\d+)d ago/.exec(html) || [])[1])];
+  const days = (html) => [Number(heldOf(html)), Number(flaggedOf(html))];
   const paint = (pos) => rowHTML(pos, journalDay(pos, now) || "2026-12-21", 28, journalStop(pos, rules, now));
   withJournal({ timeStopOf: journalTimeStopOf, marketDay: journalMarketDay }, () => {
     assert.equal(journalDay(pre, now), "2026-12-22");
@@ -490,7 +500,7 @@ test("a runner's row counts its days on the market's own date, like the row besi
     assert.equal(journalDay(row({ market: "crypto" }), now), "2026-12-21");        // UTC
     assert.deepEqual(days(paint(pre)), [27, 4]);
     assert.deepEqual(days(paint(run)), [27, 4], "the runner read the book's day: a day short of its twin");
-    assert.equal(statusOf(paint(run)).label, "runner \u00b7 no time-stop");
+    assert.equal(statusOf(paint(run)).label, "no time limit");
   });
   // journal.js absent, an older one without marketDay, or a bad answer: the book's day, as before
   withJournal(null, () => assert.equal(journalDay(run, now), undefined));
@@ -511,17 +521,17 @@ test("the four Thanksgiving rows over Christmas 2026: the strip and the engine a
     const noon = { asx: "T02:00:00Z", nasdaq: "T17:00:00Z", crypto: "T12:00:00Z" }[market];
     return statusOf(rowHTML(pos, iso, 28, journalStop(pos, rules, Date.parse(iso + noon)))).label;
   });
-  assert.equal(label("nasdaq", "2026-12-22"), "time-stop in 6d");       // Mon 28 Dec, not Fri 25
-  assert.equal(label("nasdaq", "2026-12-25"), "time-stop in 3d");       // Christmas Day: before, "time-stop due"
-  assert.equal(label("nasdaq", "2026-12-28"), "time-stop due");
-  assert.equal(label("asx", "2026-12-25"), "time-stop in 4d");          // ... and the ASX's Boxing Day (observed)
-  assert.equal(label("asx", "2026-12-28"), "time-stop in 1d");
-  assert.equal(label("asx", "2026-12-29"), "time-stop due");
-  assert.equal(label("crypto", "2026-12-25"), "time-stop due");         // a coin has no shut day
+  assert.equal(label("nasdaq", "2026-12-22"), "6 days left");       // Mon 28 Dec, not Fri 25
+  assert.equal(label("nasdaq", "2026-12-25"), "3 days left");       // Christmas Day: before, "time-stop due"
+  assert.equal(label("nasdaq", "2026-12-28"), "out of time");
+  assert.equal(label("asx", "2026-12-25"), "4 days left");          // ... and the ASX's Boxing Day (observed)
+  assert.equal(label("asx", "2026-12-28"), "1 day left");
+  assert.equal(label("asx", "2026-12-29"), "out of time");
+  assert.equal(label("crypto", "2026-12-25"), "out of time");         // a coin has no shut day
   // without journal.js on the page the strip still renders, on calendar days
   withJournal(null, () => {
     const pos = row({ market: "nasdaq", entry_date: "2026-11-26" });
-    assert.equal(statusOf(rowHTML(pos, "2026-12-25", 28, journalStop(pos, rules, 0))).label, "time-stop due");
+    assert.equal(statusOf(rowHTML(pos, "2026-12-25", 28, journalStop(pos, rules, 0))).label, "out of time");
   });
 });
 
@@ -771,24 +781,28 @@ test("the Close buttons live ONLY inside a folded 'Emergency close' section (REF
   assert.ok(/ordered\.map\(pickHTML\)/.test(fold), "the picks must render inside the fold");
 });
 
-test("the strip folds to ONE line — count and combined R — and ships shut (UI100 #54)", () => {
+test("the strip folds to ONE line, in words, and ships shut (UI100 #54)", () => {
   // The journal used to open on a 23-row table. The summary is the line; the
   // totals, the rows and the Emergency close fold open on a tap.
   assert.ok(/<details class="st-fold">\s*<summary class="st-head">/.test(CODE),
     "the strip is no longer a fold whose summary is the head line");
   assert.ok(!/<details class="st-fold"[^>]*\bopen\b/.test(CODE), "the stalled fold must ship shut");
   const summary = CODE.slice(CODE.indexOf('<summary class="st-head">'), CODE.indexOf("</summary>", CODE.indexOf('<summary class="st-head">')));
-  assert.ok(/\$\{s\.n\}<\/b> stalled/.test(summary), "the summary lost the count");
-  assert.ok(/fmtR\(s\.totalR\)\}<\/b> combined/.test(summary), "the summary lost the combined R");
+  assert.ok(/\$\{s\.n\}<\/b> quiet trade/.test(summary), "the summary lost the count");
+  // no R before anything has said what one is, and that nobody has to act: both
+  // test readers of 25 Dec 2026 took the egg timer and the amber edge for a warning
+  assert.ok(/open two weeks or more, and only a little up or down\. Nothing to do\./.test(summary) && !/fmtR/.test(summary), summary);
   // Everything else lives inside the fold, after the summary.
   const inner = CODE.slice(CODE.indexOf("</summary>", CODE.indexOf('<summary class="st-head">')));
+  // the total is inside, and is what is still HELD: the parts already sold have banked more (+2.58R, +11.38R in all)
+  assert.ok(/on what is still held: <b class="[^\n]*">\$\{fmtR\(s\.totalR\)\}<\/b> together\./.test(inner), "the fold lost the combined R");
   for (const part of ['class="st-sum"', 'class="st-rows"', '<details class="st-emerg">'])
     assert.ok(inner.includes(part), `${part} is no longer inside the fold`);
 });
 
-test("the column is headed Status, not Your call (no hand closes from 2026-10-14)", () => {
+test("the column is headed for what it says, not Your call (no hand closes from 2026-10-14)", () => {
   const cols = (CODE.match(/<div class="st-row st-cols">[\s\S]*?<\/div>/) || [""])[0];
-  assert.ok(/<span>Status<\/span><\/div>$/.test(cols), "the Status header is missing: " + cols);
+  assert.ok(/<span>Time limit<\/span><\/div>$/.test(cols), "the Time limit header is missing: " + cols);
   assert.ok(!/your call/i.test(cols), "'Your call' is back on the column header");
 });
 
@@ -819,7 +833,7 @@ test("the SHIPPED render counts each row on its market's own date, off the wall 
     finally { Date.now = realNow; }
     const out = {};
     for (const m of host.innerHTML.matchAll(/data-row="([^"]+)">([\s\S]*?)<\/div>/g)) {
-      out[m[1].split(":").pop()] = [Number(heldOf(m[2])), Number((/flagged (\d+)d ago/.exec(m[2]) || [])[1])];
+      out[m[1].split(":").pop()] = [Number(heldOf(m[2])), Number(flaggedOf(m[2]))];
     }
     return out;
   };

@@ -11,7 +11,7 @@
  *
  *   1. system.html's own rulebook hydrator, against the page's own data-r
  *      elements: one bot_rules.json fills the rule cell, the cells named in
- *      prose, the walk order, the cycle tag and the product row, and a key the
+ *      prose, the walk order, the day the rules started, the cycle tag and the product row, and a key the
  *      file does not carry leaves the static words (absent is not "allowed").
  *   2. status.js's sheet: the live cycle's closes are a count, with no target
  *      and no rule typed beside it.
@@ -23,6 +23,7 @@
 const assert = require("assert").strict;
 const fs = require("fs");
 const path = require("path");
+const VivekUtil = require("./_vivek_util.js").loadUtil();   // the shipped helper: what each set of rules is called
 
 const ROOT = path.resolve(__dirname, "..");
 let passed = 0, failed = 0;
@@ -57,7 +58,7 @@ function hydrator(document, window) {
   const close = body.lastIndexOf("})();");
   assert.ok(start > mark && close > 0, "could not slice the hydrator out of system.html");
   const noFetch = () => { throw new Error("the page fetched bot_rules.json itself instead of using VivekBook"); };
-  return new Function("document", "window", "fetch", `return ${body.slice(0, close)}});`)(document, window, noFetch);
+  return new Function("document", "window", "fetch", "VivekUtil", `return ${body.slice(0, close)}});`)(document, window, noFetch, VivekUtil);
 }
 
 // Every element the page marks for hydration, with its static (typed) text.
@@ -107,7 +108,10 @@ test("the page marks the cells in prose, the walk order, the cycle and the produ
   assert.equal(STATIC("entry_cells").length, 1, "one rule-table cell for the entry cells");
   assert.ok(STATIC("entry_cells_list").length >= 2, "the grading and evidence passages name the cells");
   assert.ok(STATIC("entry_cells_walk").length >= 2, "the rule row and the evidence passage give the walk order");
-  assert.ok(STATIC("cycle_tag").length >= 1, "the rulebook names its cycle");
+  // A reader's name for it is the day the rules started (25 Dec 2026); the filing
+  // code stands once, beside the heading, for whoever has to match it to the files.
+  assert.ok(STATIC("rules_day").length >= 2, "the rulebook and the evidence passage name the rules");
+  assert.equal(STATIC("cycle_tag").length, 1, "the filing code belongs in one place on the page");
   assert.equal(STATIC("exclude_products").length, 1, "one rule-table cell for the product exclusion");
 });
 
@@ -117,6 +121,7 @@ test("a three-cell table fills all of them, and the product row reads 'excluded'
   assert.deepEqual([...new Set(p.of("entry_cells_list"))], ["1W reclaim, 1W break, 1D break"]);
   assert.deepEqual([...new Set(p.of("entry_cells_walk"))], ["1W → 1D"]);
   assert.deepEqual([...new Set(p.of("cycle_tag"))], ["hc4-3"]);
+  assert.deepEqual([...new Set(p.of("rules_day"))], ["22 Dec"]);
   assert.deepEqual(p.of("exclude_products"), ["excluded"]);
   assert.deepEqual(p.of("exclude_funds"), ["excluded"]);
   assert.ok(/live values/.test(p.live.textContent) || /not refreshed/.test(p.live.textContent), p.live.textContent);
@@ -131,6 +136,7 @@ test("the next cycle's table moves EVERY span: no typed cell, order or tag is le
   assert.deepEqual([...new Set(p.of("entry_cells_list"))], ["1W reclaim, 3D reclaim, 1D break, 1D retest"]);
   assert.deepEqual([...new Set(p.of("entry_cells_walk"))], ["1W → 3D → 1D"]);
   assert.deepEqual([...new Set(p.of("cycle_tag"))], ["hc5-1"]);
+  assert.deepEqual([...new Set(p.of("rules_day"))], ["hc5-1"], "rules nobody has dated yet go by their code, never by another set's day");
   assert.deepEqual(p.of("exclude_products"), ["allowed"]);
   assert.deepEqual(p.of("exclude_funds"), ["allowed"]);
 });
@@ -182,10 +188,12 @@ test("a rules file from before hc4-3 keeps the typed product row and cycle: abse
   assert.deepEqual(p.of("exclude_products"), STATIC("exclude_products"), "an absent key rewrote the product row");
   assert.notDeepEqual(p.of("exclude_products"), ["allowed"]);
   assert.deepEqual(p.of("cycle_tag"), STATIC("cycle_tag"));
+  assert.deepEqual(p.of("rules_day"), STATIC("rules_day"));
   for (const bad of [null, "yes", 1]) {
     const q = await hydrate(rulesFile({ exclude_products: bad, cycle_tag: "  " }));
     assert.deepEqual(q.of("exclude_products"), STATIC("exclude_products"), `exclude_products ${JSON.stringify(bad)}`);
     assert.deepEqual(q.of("cycle_tag"), STATIC("cycle_tag"), "a blank tag blanked the page");
+    assert.deepEqual(q.of("rules_day"), STATIC("rules_day"), "a blank tag blanked the rules' day");
   }
 });
 
@@ -206,7 +214,7 @@ test("an empty or malformed cell table leaves the typed words, never a blank", a
 
 test("a failed rules read leaves the typed page and says so", async () => {
   const p = await hydrate(null, { fail: true });
-  for (const k of ["entry_cells", "entry_cells_list", "entry_cells_walk", "cycle_tag", "exclude_products"]) {
+  for (const k of ["entry_cells", "entry_cells_list", "entry_cells_walk", "cycle_tag", "rules_day", "exclude_products"]) {
     assert.deepEqual(p.of(k), STATIC(k), k);
   }
   assert.equal(p.drift.hidden, false, "the drift note must show");
@@ -243,7 +251,7 @@ test("the coverage table: names listed, how many were scanned, and FULL judged o
 });
 
 // ── 2. the status sheet's cycle section ─────────────────────────────────────
-suite("status.js: the live cycle's closes are a count, with no target and no typed rule");
+suite("status.js: the newest rules' closes are a count, with no target and no typed rule");
 
 const SRC = fs.readFileSync(path.join(ROOT, "public/js/status.js"), "utf8");
 
@@ -273,13 +281,14 @@ function sliceFn(name) {
 
 // Everything sheetHTML reads, as test/status.test.js slices it.
 const NAMES = ["HEALTH_MAX_H", "HEAL_STALE_MIN", "FALLBACK_CAP", "CYCLE_TAG", "MECHANICAL_EXITS",
-               "esc", "agoText", "bookState", "cycleTagOf", "rulesExitsOf", "cohort", "mergeStamps", "marketAges",
+               "esc", "agoText", "bookState", "cycleTagOf", "rulesDayOf", "rulesExitsOf", "cohort", "mergeStamps", "marketAges",
                "uptime", "overall", "triggerMix", "integrity", "healthBreaches",
                "healthStale", "staleText", "tokenWarning", "tokenText", "kvDownOf", "KV_DOWN_TEXT", "kvRowOf",
                "REPO", "pct1", "WORD"];
-const sheet = new Function(NAMES.map(sliceConst).join("\n") + "\nlet STATE = null;\n" +
+const mkSheet = (win) => new Function("window", NAMES.map(sliceConst).join("\n") + "\nlet STATE = null;\n" +
   sliceFn("row") + "\n" + sliceFn("sheetHTML") + "\n" +
-  "return { render: (st) => { STATE = st; return sheetHTML(); }, bookState };")();
+  "return { render: (st) => { STATE = st; return sheetHTML(); }, bookState };")(win);
+let sheet = mkSheet({ VivekUtil });
 
 function cycleSection(book, rules) {
   const h = sheet.render({
@@ -287,9 +296,9 @@ function cycleSection(book, rules) {
     book, rules, health: { ok: true, status: 200, json: { ok: true, age_h: 0.3, breached: [] } }, funnel: null,
     book_state: book ? sheet.bookState(book, 60) : null,
   });
-  const from = h.search(/<h3 class="sys-h">[^<]* cycle<\/h3>/);
+  const from = h.search(/<h3 class="sys-h">The bot's [^<]* rules<\/h3>/);
   const to = h.indexOf('<h3 class="sys-h">Not visible from here');
-  assert.ok(from > 0 && to > from, "the sheet no longer has a cycle section where this suite looks");
+  assert.ok(from > 0 && to > from, "the sheet no longer has the rules' section where this suite looks");
   return h.slice(from, to);
 }
 const rowOf = (sec, label) => {
@@ -304,9 +313,9 @@ const BOOK = (closed) => ({ updated_at: "2026-12-22T09:00:00Z",
 
 test("no closes yet: the count alone, 'none yet', and no target", () => {
   const sec = cycleSection(BOOK([{ cycle: "hc4-2", exit_reason: "stop", realized_r: -1 }]), { cycle_tag: "hc4-3" });
-  assert.ok(/^<h3 class="sys-h">hc4-3 cycle<\/h3>/.test(sec), sec);
-  assert.deepEqual(rowOf(sec, "Closes"), { value: "<b>0</b>", note: "none yet in this cycle" });
-  assert.equal(rowOf(sec, "Gated open").value, "<b>1</b>");
+  assert.ok(/^<h3 class="sys-h">The bot's 22 Dec rules<\/h3>/.test(sec), sec);
+  assert.deepEqual(rowOf(sec, "Closed"), { value: "<b>0</b>", note: "none yet under these rules" });
+  assert.equal(rowOf(sec, "Open").value, "<b>1</b>");
 });
 
 test("closes are counted and split rules / hand, still with no target", () => {
@@ -315,14 +324,14 @@ test("closes are counted and split rules / hand, still with no target", () => {
     { cycle: "hc4-3", exit_reason: "time", realized_r: 0.2 },
     { cycle: "hc4-3", exit_reason: "manual", realized_r: 1 },
     { cycle: "hc4-2", exit_reason: "stop", realized_r: -1 }]), { cycle_tag: "hc4-3" });
-  assert.deepEqual(rowOf(sec, "Closes"), { value: "<b>3</b>", note: "2 by the rules · 1 by you" });
+  assert.deepEqual(rowOf(sec, "Closed"), { value: "<b>3</b>", note: "2 by the bot · 1 by hand" });
 });
 
 test("whatever the count, the section states no 'of N' and no pre-registered read", () => {
   for (const n of [0, 1, 29, 30, 31, 80]) {
     const closed = Array.from({ length: n }, () => ({ cycle: "hc4-3", exit_reason: "stop", realized_r: -1 }));
     const sec = cycleSection(BOOK(closed), { cycle_tag: "hc4-3" });
-    assert.equal(rowOf(sec, "Closes").value, `<b>${n}</b>`, `n=${n}`);
+    assert.equal(rowOf(sec, "Closed").value, `<b>${n}</b>`, `n=${n}`);
     assert.ok(!/\bof \d/.test(sec) && !/pre-registered|readout/i.test(sec), `n=${n}: ${sec}`);
   }
 });
@@ -331,19 +340,33 @@ test("the section types no rule: no cell, no cell count, no grade", () => {
   const sec = cycleSection(BOOK([]), { cycle_tag: "hc4-3" });
   assert.ok(!/\b(1W|3D|1D|4H)\b|reclaim|break|retest/.test(sec), sec);
   assert.ok(!/\b(two|three|four|five)[- ]cell/i.test(sec) && !/A\/A\+|A\+/.test(sec), sec);
-  assert.ok(/System doc/.test(rowOf(sec, "Gated open").note), "the note points at the page that lists the rules");
+  assert.ok(/System page/.test(rowOf(sec, "Open").note), "the note points at the page that lists the rules");
 });
 
 test("the heading and the cohort follow bot_rules.json's cycle_tag", () => {
   const sec = cycleSection(BOOK([{ cycle: "hc4-2", exit_reason: "stop", realized_r: -1 }]), { cycle_tag: "hc4-2" });
-  assert.ok(/^<h3 class="sys-h">hc4-2 cycle<\/h3>/.test(sec), sec);
-  assert.deepEqual(rowOf(sec, "Closes"), { value: "<b>1</b>", note: "1 by the rules · 0 by you" });
+  assert.ok(/^<h3 class="sys-h">The bot's 2 Nov rules<\/h3>/.test(sec), sec);
+  assert.deepEqual(rowOf(sec, "Closed"), { value: "<b>1</b>", note: "1 by the bot · 0 by hand" });
+});
+
+test("the section names the rules by their day, never by a filing code, and without js/util.js the code stands", () => {
+  const book = BOOK([{ cycle: "hc4-3", exit_reason: "manual", realized_r: 1 }]);
+  const sec = cycleSection(book, { cycle_tag: "hc4-3" });
+  assert.ok(!/hc\d-\d|\bcycle\b|\bgated\b|\bby you\b/i.test(sec), sec);
+  assert.ok(/Every trade closed under these rules so far was closed by hand\./.test(sec), sec);
+  const was = sheet;
+  try {
+    for (const win of [undefined, {}, { VivekUtil: {} }]) {
+      sheet = mkSheet(win);
+      assert.ok(/^<h3 class="sys-h">The bot's hc4-3 rules<\/h3>/.test(cycleSection(book, { cycle_tag: "hc4-3" })));
+    }
+  } finally { sheet = was; }
 });
 
 test("a book that did not load is unknown, not zero", () => {
   const sec = cycleSection(null, { cycle_tag: "hc4-3" });
-  assert.deepEqual(rowOf(sec, "Closes"), { value: "<b>unknown</b>", note: "the book didn&#39;t load" });
-  assert.equal(rowOf(sec, "Gated open").value, "<b>unknown</b>");
+  assert.deepEqual(rowOf(sec, "Closed"), { value: "<b>unknown</b>", note: "the book didn&#39;t load" });
+  assert.equal(rowOf(sec, "Open").value, "<b>unknown</b>");
 });
 
 (async () => {

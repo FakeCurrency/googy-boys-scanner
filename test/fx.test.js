@@ -180,8 +180,8 @@ test("journal.js captions its combined US$ figures with VivekFx's caption (rate 
   const run = (info, win) => new Function("window", "FX_INFO", "FX_AUDUSD",
     sliceFn("fxNoteText") + "return fxNoteText();")(win, info, 0.66);
   assert.equal(run(FX.fxPick(PUB, null, NOW), { VivekFx: FX }),
-    " · $ figures in US$ — ASX P&L converted at AUDUSD 0.6637 (3 Dec)");
-  assert.equal(run(null, {}), " · $ figures in US$ — ASX P&L converted at AUD/USD 0.6600",
+    " Dollar results are in US dollars; ASX ones are converted from Australian dollars at AUDUSD 0.6637 (3 Dec).");
+  assert.equal(run(null, {}), " Dollar results are in US dollars; ASX ones are converted from Australian dollars at AUD/USD 0.6600.",
     "without fx.js the old caption stands");
   assert.match(JOURNAL, /if \(fxn\) fxn\.textContent = fxNoteText\(\);/);
   // The pages that convert load fx.js BEFORE the script that reads it.

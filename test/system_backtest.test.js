@@ -430,7 +430,7 @@ const LIVE_ANY = "the live book closes a trade that stalls short of TP1 on its t
 test("the card labels its replay column at the figure, and its caption says it is not the live exit rule", async () => {
   const { html } = await renderWithRules({ evidence_by_market: EV, max_hold_days: 28 });
   const card = cardOf(html);
-  assert.match(card, /<th>market<\/th><th>replay, no time stop, avg R<\/th><th>live rules closes, every cycle and setup, avg R<\/th>/,
+  assert.match(card, /<th>market<\/th><th>replay, no time stop, avg R<\/th><th>the bot's closed trades, all rules and setups, avg R<\/th>/,
     "the column heading itself says no time stop, beside the live column");
   assert.ok(!/<th>replay, avg R<\/th>/.test(html), "the bare heading is gone");
   assert.ok(card.includes(`<strong>The replay has no time stop, so it is not the live exit rule:</strong> ` +
@@ -445,13 +445,14 @@ test("the card labels its replay column at the figure, and its caption says it i
 /* Since hc4-3 (22 Dec) the replay is cut to the bot's three current setups and
  * the live column still holds every rules close of every cycle: 63 of 169 were
  * in those setups. Same row, two different sets of trades, so both are named. */
-test("the card says the replay is today's entry rule and the live closes are every cycle and setup", async () => {
+test("the card says the replay is today's entry rule and the bot's closed trades are all rules and setups", async () => {
   for (const hold of [28, 0]) {
     const card = cardOf((await renderWithRules({ evidence_by_market: EV, max_hold_days: hold })).html);
-    assert.ok(card.includes("replay of the bot's own entry rule as it stands now made a trade, what the live paper " +
-      "book's rules closes made in every cycle and every setup, dropped ones included, and how A+ longs did"), card.slice(0, 700));
-    assert.equal((card.match(/<th>live rules closes, every cycle and setup, avg R<\/th>/g) || []).length, 1);
-    assert.ok(!/<th>live rules closes, avg R<\/th>/.test(card), "the bare heading is gone");
+    assert.ok(card.includes("replay of the bot's own entry rule as it stands now, what one made among all the trades the paper bot " +
+      "has closed by its own rules (every set of them and every setup, dropped ones included), and how A+ longs did"), card.slice(0, 700));
+    assert.equal((card.match(/<th>the bot's closed trades, all rules and setups, avg R<\/th>/g) || []).length, 1);
+    assert.ok(!/<th>(?:live rules closes|the bot's closed trades), avg R<\/th>/.test(card), "the bare heading is gone");
+    assert.ok(!/\bcycle\b|rules closes/.test(card), "the engine's words are back on the card");
   }
 });
 

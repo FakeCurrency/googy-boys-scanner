@@ -52,8 +52,13 @@
   const DTF = (loc, o) => _memoFmt(Intl.DateTimeFormat, "d", loc, o);
   const NF = (loc, o) => _memoFmt(Intl.NumberFormat, "n", loc, o);
   const pcls = (v) => (v >= 0 ? "r-pos" : "r-neg");
-  const dfmt = (v) => (v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "-") + "$" + NF(undefined, { maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.abs(v)));
-  const d2   = (v) => (v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "-") + "$" + NF("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(v)));
+  // A trade that has not moved is neither green nor red: "+$0.00" in green read
+  // as a win. Judged at the two decimals the cell prints.
+  const zeroCls = (v, cls) => (v == null || isNaN(v) || !+(+v).toFixed(2) ? "" : cls(v));
+  // Signed money; a zero, at the precision printed, has no sign ("+$0.00" reads
+  // as a gain).
+  const dfmt = (v) => (v == null || isNaN(v) ? "—" : (!Math.round(v) ? "" : v >= 0 ? "+" : "-") + "$" + NF(undefined, { maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.abs(v)));
+  const d2   = (v) => (v == null || isNaN(v) ? "—" : (!+(+v).toFixed(2) ? "" : v >= 0 ? "+" : "-") + "$" + NF("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(v)));
   // PRICE FORMATTING (UI pass 2026-08-18). A flat `maximumFractionDigits: 6`
   // let every float artefact the engine produces reach the screen: entries as
   // 34.279999 / 182.589996, stops as 21.934136 / 108.716691. Six decimals on a
@@ -75,6 +80,25 @@
     return NF(undefined, { minimumFractionDigits: a >= 1 ? 2 : 0, maximumFractionDigits: dp }).format(n);
   };
   const round = (v, n) => +(+v).toFixed(n);
+
+  // PLAIN ENGLISH (owner, 2026-12-25: "These terms don't make sense to me. What
+  // is Hc4 ... easier for a random to look at and comprehend"). What this file
+  // PRINTS follows four rules since that day:
+  //   - a rules code (hc4-4) is never printed: a set of the bot's rules goes by
+  //     the day it started, "the 24 Dec rules" (js/util.js RULE_SETS);
+  //   - one idea, one word: a trade is open or closed, and a closed one was
+  //     closed "by the bot" (its rules) or "by hand";
+  //   - "the book", "cycle", "gated", "closes", "live" (it reads as real money)
+  //     and the checkpoint ids stay in the code, the docs and one opened fold;
+  //   - R is said in cents per $1 at risk wherever there is room for it.
+  // Not one figure's arithmetic moved with the words.
+  const rulesName = (tag) => VivekUtil.rulesName(tag);
+  const cap1 = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+  // Dates are written one way, "24 Dec" and "Thu 24 Dec". They followed the
+  // browser's own language, so one page read "24 Dec, 4:14 pm" in a row and
+  // "Dec 24" under the chart beside it. By hand, because ICU builds disagree on
+  // the comma, and the deck prints the same days.
+  const { MONTHS, dayMonth: prDate } = VivekUtil;
 
   // FETCH TIMEOUTS (audit 2026-12-02). A request that never answers used to
   // hold the page on "Loading…" for as long as the browser cared to wait.
@@ -119,7 +143,7 @@
   // the DAY the price is from and never a cause (staleNote).
   const scanAge = new Map();
   const ageOf = (key) => scanAge.get(key) || 0;
-  const staleWord = (d) => `${d} session${d === 1 ? "" : "s"}`;
+  const staleWord = (d) => `${d} day${d === 1 ? "" : "s"}`;
   // "market" → the market's own calendar date of the scan those ages were
   // measured on (the slim prices file's generated_at). shutAge and staleAge
   // (beside noSession, below) read it: a scan that ran on a day the exchange
@@ -407,10 +431,10 @@
     if (day(t.last_trade_day)) return `no trade since ${day(t.last_trade_day)}`;
     const mkt = marketOf(t), d = staleAge(mkt, t.symbol), from = day(t.last_mark_day);
     if (!d || (from && t.last_mark_day >= scanDay.get(mkt))) return "";
-    return from ? `price from ${from}` : `close ${staleWord(d)} old`;
+    return from ? `price from ${from}` : `price ${staleWord(d)} old`;
   }
-  // The headline's one note for it, e.g. "ASX + NASDAQ shut Fri, 25 Dec
-  // (Christmas Day): last session's closes" -- the stock markets among `rows`
+  // The headline's one note for it, e.g. "ASX + NASDAQ shut Fri 25 Dec
+  // (Christmas Day): prices from the last trading day" -- the stock markets among `rows`
   // whose latest scan ran on a listed closure ("" when none did).
   function shutScanNote(rows) {
     const by = new Map();
@@ -429,9 +453,9 @@
     // ONE tail: said per closure the line ran to five rows on a phone.
     const parts = Array.from(by.entries()).sort().map(([k, ms]) => {
       const [day, name] = k.split("|");
-      return `${ms.sort().join(" + ")} shut ${dueLabel(day)} (${name})`;
+      return `${ms.sort().join(" + ")} shut ${fmtDue(day)} (${name})`;
     });
-    return parts.length ? parts.join(" · ") + ": last session's closes" : "";
+    return parts.length ? parts.join(" · ") + ": prices from the last trading day" : "";
   }
   // THE TIME STOP, as the engine applies it (vivek_run.run_market): a row that
   // has not reached TP1 closes at the first IN-SESSION run whose market date
@@ -502,7 +526,7 @@
   function fxNoteText() {
     const VF = typeof window !== "undefined" ? window.VivekFx : null;
     const rate = VF && FX_INFO ? VF.fxCaption(FX_INFO) : `AUD/USD ${FX_AUDUSD.toFixed(4)}`;
-    return ` · $ figures in US$ — ASX P&L converted at ${rate}`;
+    return ` Dollar results are in US dollars; ASX ones are converted from Australian dollars at ${rate}.`;
   }
 
   // ── time helpers ──────────────────────────────────────────────────────────
@@ -616,61 +640,82 @@
     return pts;
   }
 
-  // THE RECORD TILES (finding #38, 22 Dec): the RULES' closes of the view the
-  // cycle switch has in force, never pooled with the hand closes (recordNote
+  // An average R as money: what each $1 at risk made or lost. Rounded as rfmt
+  // rounds, so the cents and the R beside them are one figure.
+  const centsOf = (avg) => { const c = Math.round(Math.abs(+(+avg).toFixed(2)) * 100); return c >= 100 ? `$${(c / 100).toFixed(2)}` : `${c}c`; };
+  const signOf = (v) => (!+(+v).toFixed(2) ? "" : v < 0 ? "-" : "+");
+  const perDollar = (avg) => (signOf(avg) ? `${centsOf(avg)} ${avg < 0 ? "lost" : "made"} for each $1 at risk` : "level: nothing made or lost");
+  // THE RESULT TILES (finding #38, 22 Dec): the trades the BOT closed, under the
+  // rules the switch has in force, never pooled with the hand closes (recordNote
   // prints those on their own line underneath). `s` is stats() over those
-  // rules closes, `rec` the same view through viewRecord (decision_pack's
-  // maths). Beside the rules' R a trade sits the same figure with every open
-  // row added at its mark: closes alone leave the runners out. An empty set
-  // reads as a dash, never a fake +0.00R. Inert: text only.
-  function statCards(host, s, rec) {
+  // closes, `rec` the same view through viewRecord (decision_pack's maths).
+  // Beside the bot's average sits the same figure with every open trade added at
+  // its latest price: closed trades alone leave the winners still running out.
+  // An empty set reads as a dash, never a fake +0.00R. Inert: text only.
+  // The plain page has four of them and no R: the two test readers of the finished
+  // page, 25 Dec 2026, followed the top and the lists and stopped at six boxes
+  // of it. `acct` (every trade in view) puts the figure at the top of the page
+  // beside the bot's own total, which is twice as low and read as a mistake.
+  function statCards(host, s, rec, acct) {
     const cell = (label, val, cls) =>
       `<div class="stat-card"><div class="stat-label">${label}</div><div class="stat-value ${cls || ""}">${val}</div></div>`;
     const note = (t) => `<span class="stat-note">${t}</span>`;
     // The pack's own three decimals, for checking a tile against its printout.
     const r3 = (v) => `${pyRound(v, 3) >= 0 ? "+" : ""}${pyRound(v, 3).toFixed(3)}R`;
     const any = rec.nRules > 0, anyOpen = rec.nOpen > 0;
-    // The exits are read off the list in force (config's, once the rules file
-    // has landed), never typed again here.
-    const ruleTip = `The average R of the closes the rules made (${esc(MECHANICAL_EXITS.join(", "))}) in this view. Hand closes are not in it.` +
-      (any ? ` ${rfmt(rec.rulesR)} over ${rec.nRules} = ${r3(rec.rulesAvg)} a trade.` : "");
-    const openTip = "The rules closes at their realised R plus every open row at its booked + open R (the last scan's marks), averaged over both, as the decision pack values an open row. Marks are not results." +
-      (rec.withOpenN ? ` ${rfmt(rec.withOpenR)} over ${rec.withOpenN} (${rec.nRules} closes + ${rec.nOpen} open) = ${r3(rec.withOpenAvg)} a trade.` : "");
-    host.innerHTML =
-      cell("Rules closes", `${rec.nRules}<span class="stat-sub">${any ? "" : " yet"} · ${rec.nOpen} open</span>`, "") +
-      cell(`<span title="${ruleTip}">R a trade</span>`, any ? rfmt(rec.rulesAvg) : "—", any ? rcls(rec.rulesAvg) : "") +
-      cell(`<span title="${openTip}">With open rows</span>`,
-        rec.withOpenN ? rfmt(rec.withOpenAvg) + note(anyOpen ? `at their marks, over ${rec.withOpenN}` : "no open rows left") : "—",
+    // The ways the bot closes a trade are read off the list in force (config's,
+    // once the rules file has landed), never typed again here.
+    const ruleTip = `Trades the bot closed by its own rules (${esc(MECHANICAL_EXITS.map(reasonWord).join(", "))}). Trades closed by hand are not in it.` +
+      (any ? ` ${rfmt(rec.rulesR)} over ${rec.nRules} = ${r3(rec.rulesAvg)} each.` : "");
+    const openTip = "The same trades plus every trade still open, counted at its latest price. An open trade's result can still change." +
+      (rec.withOpenN ? ` ${rfmt(rec.withOpenR)} over ${rec.withOpenN} (${rec.nRules} closed + ${rec.nOpen} open) = ${r3(rec.withOpenAvg)} each.` : "");
+    const made = cell("Made money", any ? `${pyRound(100 * rec.wins / rec.nRules, 0)}%` + note(`${rec.wins} of ${rec.nRules} trade${rec.nRules === 1 ? "" : "s"}`) : "—", "");
+    const count = cell("Closed by the bot", `${rec.nRules}<span class="stat-sub"> · ${rec.nOpen} open</span>`, "");
+    if (!detail) {
+      host.innerHTML = count + made +
+        cell(rec.nRules > 1 ? `Total of the ${rec.nRules}` : "Total", any ? dfmt(s.totalD) + (acct ? note(`the whole account: ${dfmt(acct.now - acct.start)}`) : "") : "—", any ? zeroCls(s.totalD, pcls) : "") +
+        cell(`<span title="${ruleTip}">On average</span>`, any ? signOf(rec.rulesAvg) + centsOf(rec.rulesAvg) + note("for each $1 at risk") : "—", any ? rcls(rec.rulesAvg) : "");
+      return;
+    }
+    host.innerHTML = count +
+      cell("Their total", any ? dfmt(s.totalD) + note(`${rfmt(rec.rulesR)} in all`) : "—", any ? zeroCls(s.totalD, pcls) : "") +
+      made +
+      cell(`<span title="${ruleTip}">Their average</span>`, any ? rfmt(rec.rulesAvg) + note(perDollar(rec.rulesAvg)) : "—", any ? rcls(rec.rulesAvg) : "") +
+      cell(`<span title="${openTip}">Average, open trades included</span>`,
+        rec.withOpenN ? rfmt(rec.withOpenAvg) + note(anyOpen ? `${rec.withOpenN} trade${rec.withOpenN === 1 ? "" : "s"}, at the latest prices` : "none are open") : "—",
         rec.withOpenN ? rcls(rec.withOpenAvg) : "") +
-      cell("Total R", any ? rfmt(rec.rulesR) + note(dfmt(s.totalD)) : "—", any ? rcls(rec.rulesR) : "") +
-      cell("Win rate", any ? `${pyRound(100 * rec.wins / rec.nRules, 0)}%` + note(`${rec.wins} of ${rec.nRules}`) : "—", "") +
-      cell(`<span title="Peak-to-trough of the rules closes' cumulative realised R, walked in exit order. In R, not dollars: position size changed across the book's sizing eras, so a $ drawdown would not be like-for-like.">Max drawdown (R)</span>`,
-        any ? rfmt(s.maxDDR) : "—", any && s.maxDDR < 0 ? "r-neg" : "");
+      cell(`<span title="The furthest the running total has dropped from its best point, trade by trade in closing order. In R, because the size of a trade has changed over time and dollars would not compare.">Biggest slide</span>`,
+        any ? rfmt(s.maxDDR) + note("in the running total") : "—", any && s.maxDDR < 0 ? "r-neg" : "");
   }
-  // Under the tiles: what they leave out. The hand closes of the view, kept
-  // apart, and the account value, which is the WHOLE book whatever the switch
-  // shows (start capital plus every realised close, rules and by hand). The
-  // hand closes carry their $ so that, with every cycle in view, the curve's
-  // closing $ plus this line's $ is the account value's change.
-  function recordNote(rec, book, view) {
-    const where = view === "all" ? "" : ` in ${esc(view)}`;
-    const hand = !(rec.nRules + rec.nHand + rec.nOpen) ? ""      // an empty view: recordEmpty has said it
-      : rec.nHand
-        ? `<div class="jr-rec-line">By hand${where}: <b>${rec.nHand}</b> close${rec.nHand === 1 ? "" : "s"} · ` +
-          `<b>${rfmt(rec.handR)}</b> (${dfmt(stats(rec.hand, 0).totalD)}) · ${rfmt(rec.handAvg)} a trade, ` +
-          `kept apart from the tiles and the curve.</div>`
-        : `<div class="jr-rec-line">By hand${where}: none.</div>`;
-    const all = stats(((book && book.closed) || []).filter(Boolean), 0);
-    return hand + `<div class="jr-rec-line">Account value <b>${money0(startCapital() + all.totalD)}</b> from ` +
-      `${money0(startCapital())}: every close in the book, rules and by hand.</div>`;
+  // Under the tiles, in sentences: why the average is what it is, whose trades
+  // the tiles leave out, and (`acct`, with every trade in view) how they fit the
+  // figure at the top of the page. All three test readers of 25 Dec 2026
+  // followed "See the results" from -$7,253 to -$15,259 and took one of the two
+  // for a mistake; all three asked whose hand "by hand" was; and the plainest
+  // sentence on the page, that the wins do not cover the losses, was in a fold.
+  function recordNote(rec, acct) {
+    const line = (html) => `<div class="jr-rec-line">${html}</div>`;
+    const won = rec.rules.filter((r) => prR(r) > 0), lost = rec.rules.filter((r) => !(prR(r) > 0));
+    const mean = (rows) => rows.reduce((s, r) => s + prR(r), 0) / rows.length, one1 = won.length === 1, oneL = lost.length === 1;
+    const why = won.length && lost.length ? line((detail
+      ? `The ${one1 ? "one" : won.length} that made money made <b>${rfmt(mean(won))}</b>${one1 ? "" : " each on average"}, ` +
+        `and the other ${oneL ? "one came to" : `${lost.length} averaged`} <b>${rfmt(mean(lost))}</b>. `
+      : `The ${one1 ? "one" : won.length} that made money made <b>${centsOf(mean(won))}</b> for each $1 at risk${one1 ? "" : ", on average"}, ` +
+        `and the other ${oneL ? "one" : lost.length} lost <b>${centsOf(mean(lost))}</b>. `) +
+      `So far the wins ${rec.rulesR < 0 ? "do not cover" : "cover"} the losses.`) : "";
+    const last = rec.hand.map(exitDay).filter(Boolean).sort().pop(), one = rec.nHand === 1;
+    const hand = rec.nHand
+      ? line(`The owner closed <b>${rec.nHand}</b> trade${one ? "" : "s"} by hand: <b>${dfmt(stats(rec.hand, 0).totalD)}</b>${detail ? ` (${rfmt(rec.handR)})` : ""}. ` +
+        `${last ? `${one ? "It" : "The last"} was on ${prDate(last)}. ` : ""}${one ? "It is" : "They are"} not in the numbers above.`) : "";
+    const rest = [rec.nHand && "the owner’s trades", acct && rec.nOpen
+      && `the open ones as they stand (${dfmt(acct.held)}) and ${acct.what === "parts" ? "the parts of them already sold, less costs" : "what it cost to buy them"} (${dfmt(acct.banked)})`].filter(Boolean).join(", ");
+    const whole = acct && rest ? line(`That is not the whole account. With ${rest}, it is at <b>${dfmt(acct.now - acct.start)}</b>, the figure at the top.`) : "";
+    return why + hand + whole;
   }
-  // A cycle with no row yet says so in words in place of six dashes, names
-  // what the open rows are instead (`mix` = openMix without its "none" tail)
-  // and where the other records are. Words only: the switch is the control.
-  function recordEmpty(view, mix) {
-    return `<div class="jr-rec-empty"><b>${esc(view)}</b> · 0 closes yet, 0 open.` +
-      (mix ? ` The open rows are ${esc(mix)}.` : "") +
-      ` Each earlier cycle, and All, is on the switch above.</div>`;
+  // Rules with no trade yet say so in words, in place of six dashes.
+  function recordEmpty(view) {
+    return `<div class="jr-rec-empty">The bot has not bought anything yet under <b>${esc(rulesName(view))}</b>. ` +
+      `${VivekUtil.rulesFrom(view) ? "Anything it bought earlier that day counts under the older ones. " : ""}The results appear here once there are some.</div>`;
   }
 
   // Dual-line equity chart: cumulative $ (filled) + cumulative R (line), each
@@ -678,8 +723,10 @@
   function drawEquity(elId, pts, label) {
     const el = $("#" + elId);
     if (!el) return;
+    // (renderSide hides the box while it has nothing to draw; the words are for
+    // a page whose markup is older than this file)
     if (!pts || pts.length < 2) {
-      el.innerHTML = `<div class="jr-empty">No rules closes yet${label ? ` in ${esc(label)}` : ""} — the curve appears here.</div>`;
+      el.innerHTML = `<div class="jr-empty">The bot has not closed a trade${label ? ` under ${esc(label)}` : ""} yet. The line starts with the first one.</div>`;
       return;
     }
     const w = 1000, h = 120, pad = 8;
@@ -698,9 +745,8 @@
     const col = endD >= 0 ? "#3fb784" : "#d07070";
     const gid = elId + "-g";
     const dated = pts.filter((p) => p.date);
-    const dlabel = (s) => s ? new Date(s + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
-    const first = dated.length ? dlabel(dated[0].date) : "";
-    const last = dated.length ? dlabel(dated[dated.length - 1].date) : "";
+    const first = dated.length ? prDate(dated[0].date) : "";
+    const last = dated.length ? prDate(dated[dated.length - 1].date) : "";
     el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="jr-eqsvg">
       <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="${col}" stop-opacity="0.16"/><stop offset="1" stop-color="${col}" stop-opacity="0"/>
@@ -708,29 +754,29 @@
       <line x1="0" y1="${yD(0).toFixed(1)}" x2="${w}" y2="${yD(0).toFixed(1)}" stroke="#222a38" stroke-width="1" stroke-dasharray="2 4"/>
       <polygon points="${area}" fill="url(#${gid})"/>
       <polyline points="${lineD}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>
-      <polyline points="${lineR}" fill="none" stroke="#7aa7e6" stroke-width="1.1" stroke-dasharray="4 5" opacity="0.5"/>
+      ${detail ? `<polyline points="${lineR}" fill="none" stroke="#7aa7e6" stroke-width="1.1" stroke-dasharray="4 5" opacity="0.5"/>` : ""}
     </svg>
     <div class="jr-eqaxis"><span>${first}</span><span>${last}</span></div>
-    <div class="jr-eqtags"><span class="${pcls(endD)}">${dfmt(endD)}</span><span class="lg-r">${rfmt(endR)}</span></div>`;
+    <div class="jr-eqtags"><span class="${pcls(endD)}">${dfmt(endD)}</span>${detail ? `<span class="lg-r">${rfmt(endR)}</span>` : ""}</div>`;
   }
 
-  // ── CUMULATIVE R · RULES vs BY HAND (owner item 7, 2026-11-02) ───────────
+  // ── THE RUNNING TOTAL · BY THE BOT, BY HAND (owner item 7, 2026-11-02) ────
   // The curve above draws the rules' closes of the view the cycle switch
   // shows (finding #38, 22 Dec; it pooled every close before). This one is
   // the WHOLE book whatever the switch shows, split the way the
   // decider line under "Closed trades" does (MECHANICAL_EXITS = the rules;
   // anything else, an absent reason included, is a hand close) and draws each
   // as its own cumulative-R step line on ONE R axis, by exit date, with a
-  // marker where each cycle's first entry landed (cycles read off the rows'
-  // own `cycle` tags, so a new cycle needs no edit here). R, not dollars:
+  // marker on the day each set of rules started (the sets are read off the
+  // rows' own `cycle` tags, so a new one needs no edit here). R, not dollars:
   // R is comparable across the 2026-07-28 and 2026-09-27 resizes; $ is not.
-  // Hover or arrow keys read both lines on any date; the fold under the
-  // chart is the same numbers as a table. Display only.
-  // RH_TOP: a band above the plotted range where the cycle labels sit, so a
+  // Hover or arrow keys read both lines on any date. The same numbers as a
+  // table were a fold under it until 25 Dec 2026; that table is "How each set of
+  // rules did" now, in plain sight above (setsTable). Display only.
+  // RH_TOP: a band above the plotted range where the dates sit, so a
   // label never prints over a line.
   const RH_W = 1000, RH_H = 150, RH_PAD = 10, RH_TOP = 26;
   let rhModel = null;          // the drawn chart, read by the crosshair handlers
-  let rhTableOpen = false;     // the table fold survives the 3-minute repaint
   const isMechanical = (t) => MECHANICAL_EXITS.includes(String(t.exit_reason || "").toLowerCase());
   // One point per exit DAY: both running totals after every close that day.
   function rulesHandSeries(closed) {
@@ -746,7 +792,8 @@
     }
     return pts;
   }
-  // Each cycle tag and the first entry date carrying it.
+  // Each set of rules in the book and the day it started: the table's own day
+  // (js/util.js RULE_SETS), else the first entry carrying its code.
   function cycleStarts(d) {
     const first = new Map();
     for (const r of [...((d && d.open) || []), ...((d && d.closed) || [])]) {
@@ -755,9 +802,9 @@
       if (!tag || !/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
       if (!first.has(tag) || day < first.get(tag)) first.set(tag, day);
     }
-    return [...first.entries()].map(([tag, day]) => ({ tag, day })).sort((a, b) => a.day.localeCompare(b.day));
+    return [...first.entries()].map(([tag, day]) => ({ tag, day: VivekUtil.rulesFrom(tag) || day })).sort((a, b) => a.day.localeCompare(b.day));
   }
-  // Per cycle (untagged rows = before the cycles): the table view.
+  // Per set of rules (untagged rows = before the first one): the sums of setsTable.
   function rulesHandByCycle(closed) {
     const by = new Map();
     for (const t of closed || []) {
@@ -769,15 +816,30 @@
     }
     return [...by.values()];
   }
+  // Which markers have room for their date, on a plot `px` wide: read from the
+  // newest back, a date is dropped when it would run into the one after it (22
+  // and 24 December 2026) and turned to the left of its line when it would run
+  // off the plot. The line itself is always drawn. A date stands 4px off its line
+  // (journal.css .rh-cyc-lbl), 6px a character.
+  const markerLabelPx = (m) => 4 + 6.1 * prDate(m.day).length;
+  function markerLabels(marks, xOf, px, wOf = markerLabelPx) {
+    const out = [];
+    let limit = px;
+    for (const m of marks.slice().reverse()) {
+      const x = (xOf(m.day) / RH_W) * px, w = wOf(m);
+      const right = x + w <= limit, left = !right && x <= limit && x - w >= 0 && limit === px;
+      out.unshift({ ...m, side: right ? "right" : left ? "left" : "" });
+      if (right) limit = x - 4; else if (left) limit = x - w - 4;
+    }
+    return out;
+  }
   function drawRulesHand(elId, d) {
     const el = $("#" + elId);
     if (!el) return;
-    const prior = el.querySelector(".rh-table");
-    if (prior) rhTableOpen = prior.open;
     const pts = rulesHandSeries(d.closed);
     if (pts.length < 2) {
       rhModel = null;
-      el.innerHTML = `<div class="jr-empty">Not enough closed trades yet - the rules and by-hand curves appear here.</div>`;
+      el.innerHTML = `<div class="jr-empty">Not enough closed trades yet. The two lines start here.</div>`;
       return;
     }
     const DAY = 864e5;
@@ -796,35 +858,30 @@
     const pct = (x) => `${((x / RH_W) * 100).toFixed(2)}%`;
     const last = pts[pts.length - 1];
     const fmt = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`;
-    const dl = (day) => new Date(day + "T00:00:00Z").toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
-    const marks = starts.filter((s) => Date.parse(s.day) >= t0 && Date.parse(s.day) <= t1);
-    rhModel = { pts, X, pct, fmt, dl, idx: null, el };
-    const cycles = rulesHandByCycle(d.closed);
-    const order = ["", ...starts.map((s) => s.tag)];
-    const cycRows = order.map((k) => cycles.find((c) => c.cycle === k)).filter(Boolean).map((c) =>
-      `<tr><td>${c.cycle ? esc(c.cycle) : "before the cycles"}</td>` +
-      `<td class="num">${c.rn}</td><td class="num">${c.rn ? fmt(c.rr) : "—"}</td>` +
-      `<td class="num">${c.hn}</td><td class="num">${c.hn ? fmt(c.hr) : "—"}</td></tr>`).join("");
+    // The first paint runs while the page still hides this card (.jr-loading),
+    // so the box has no width of its own yet: the page's stands in for it.
+    const wide = el.clientWidth || Math.min((typeof window !== "undefined" && window.innerWidth) || 360, 1320) - 64;
+    const marks = markerLabels(starts.filter((s) => Date.parse(s.day) >= t0 && Date.parse(s.day) <= t1), X, wide - 28);
+    rhModel = { pts, X, pct, fmt, dl: prDate, idx: null, el };
     el.innerHTML =
       `<div class="rh-legend">` +
-        `<span class="rh-item"><i class="rh-key rh-key-rules"></i>rules <b>${fmt(last.rules)}</b> <span class="rh-n">${last.rn} closes</span></span>` +
-        `<span class="rh-item"><i class="rh-key rh-key-hand"></i>by hand <b>${fmt(last.hand)}</b> <span class="rh-n">${last.hn} closes</span></span>` +
+        `<span class="rh-item"><i class="rh-key rh-key-rules"></i>by the bot <b>${fmt(last.rules)}</b> <span class="rh-n">${last.rn} trade${last.rn === 1 ? "" : "s"}</span></span>` +
+        `<span class="rh-item"><i class="rh-key rh-key-hand"></i>by hand <b>${fmt(last.hand)}</b> <span class="rh-n">${last.hn} trade${last.hn === 1 ? "" : "s"}</span></span>` +
+        (marks.length ? `<span class="rh-item"><i class="rh-key rh-key-cyc"></i>the bot’s rules changed</span>` : "") +
       `</div>` +
-      `<div class="rh-plot" tabindex="0" role="img" aria-label="${esc(`Cumulative R by exit date. Rules ${fmt(last.rules)} over ${last.rn} closes; by hand ${fmt(last.hand)} over ${last.hn}. Arrow keys step through the dates.`)}">` +
+      `<div class="rh-plot" tabindex="0" role="img" aria-label="${esc(`Running total in R by closing date. By the bot ${fmt(last.rules)} over ${last.rn} trades; by hand ${fmt(last.hand)} over ${last.hn}. Arrow keys step through the dates.`)}">` +
         `<svg viewBox="0 0 ${RH_W} ${RH_H}" preserveAspectRatio="none" class="rh-svg" aria-hidden="true">` +
           `<line class="rh-zero" x1="0" x2="${RH_W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" vector-effect="non-scaling-stroke"/>` +
           marks.map((s) => `<line class="rh-cyc" x1="${X(s.day).toFixed(1)}" x2="${X(s.day).toFixed(1)}" y1="0" y2="${RH_H}" vector-effect="non-scaling-stroke"/>`).join("") +
           `<path class="rh-line rh-hand" d="${path("hand")}" vector-effect="non-scaling-stroke"/>` +
           `<path class="rh-line rh-rules" d="${path("rules")}" vector-effect="non-scaling-stroke"/>` +
         `</svg>` +
-        marks.map((s) => `<span class="rh-cyc-lbl" style="left:${pct(X(s.day))}" title="${esc(`${s.tag}: first entry ${dl(s.day)}`)}">${esc(s.tag)}</span>`).join("") +
+        marks.filter((s) => s.side).map((s) => `<span class="rh-cyc-lbl${s.side === "left" ? " is-left" : ""}" style="left:${pct(X(s.day))}" ` +
+          `title="${esc(`New rules from ${prDate(s.day)}`)}">${esc(prDate(s.day))}</span>`).join("") +
         `<span class="rh-zero-lbl" style="top:${((Y(0) / RH_H) * 100).toFixed(2)}%">0R</span>` +
         `<span class="rh-cross" hidden></span><div class="rh-tip" hidden></div>` +
       `</div>` +
-      `<div class="jr-eqaxis"><span>${esc(dl(new Date(t0).toISOString().slice(0, 10)))}</span><span>${esc(dl(last.day))}</span></div>` +
-      `<details class="rh-table"${rhTableOpen ? " open" : ""}><summary>As a table, by cycle</summary>` +
-        `<div class="jr-hc-scroll"><table class="jr-hc-tbl"><thead><tr><th>Cycle</th><th class="num">Rules</th><th class="num">Rules R</th>` +
-        `<th class="num">By hand</th><th class="num">Hand R</th></tr></thead><tbody>${cycRows}</tbody></table></div></details>`;
+      `<div class="jr-eqaxis"><span>${esc(prDate(new Date(t0).toISOString().slice(0, 10)))}</span><span>${esc(prDate(last.day))}</span></div>`;
     wireRulesHand(el);
   }
   // The crosshair: snaps to the nearest exit day and reads BOTH lines there.
@@ -845,11 +902,11 @@
     tip.textContent = "";
     const head = document.createElement("div"); head.className = "rh-tip-d"; head.textContent = m.dl(p.day);
     tip.appendChild(head);
-    for (const [k, name, n] of [["rules", "rules", p.rn], ["hand", "by hand", p.hn]]) {
+    for (const [k, name, n] of [["rules", "by the bot", p.rn], ["hand", "by hand", p.hn]]) {
       const row = document.createElement("div"); row.className = "rh-tip-row";
       const key = document.createElement("i"); key.className = `rh-key rh-key-${k}`;
       const v = document.createElement("b"); v.textContent = m.fmt(p[k]);
-      const lbl = document.createElement("span"); lbl.textContent = ` ${name} · ${n}`;
+      const lbl = document.createElement("span"); lbl.textContent = ` ${name}, ${n} trade${n === 1 ? "" : "s"}`;
       row.append(key, v, lbl); tip.appendChild(row);
     }
     // keep the tip inside the plot: flip to the left of the line past midway
@@ -914,10 +971,17 @@
   const reviewChip = (t) => {
     const f = (t.review || [])[0];
     if (!f) return "";
-    const share = f.share_pct != null ? `${Math.round(f.share_pct)}% of the day` : "heavy";
-    const title = f.note ? String(f.note)
-      : "Flagged heavy at entry — a big share of the daily loss guard in one name";
-    return `<span class="jr-review" title="${esc(title)}">⚑ ${esc(share)}</span>`;
+    // "9% of the day" (until 25 Dec 2026) was read as a price move by all four
+    // test readers. It is a share of the loss in a day at which the bot stops
+    // buying (nothing caps what open trades can lose), so the chip says what the
+    // trade itself can lose, in the row's own currency, and the tooltip sets that
+    // against it. Past the first target the stop is at the price paid or higher,
+    // and it can no longer lose that.
+    const usd = typeof f.risk_usd === "number" && f.risk_usd > 0 ? faceMoney0(t, f.risk_usd) : "";
+    const share = `${f.share_pct != null ? `${Math.round(f.share_pct)}%` : "a large part"} of the loss in a day at which the bot stops buying on that market`;
+    const title = `Flagged for its size of risk: it stood to lose ${usd ? `${usd} at its first stop. That is ${share}` : share}. ` +
+      `Noted when it was bought. The flag changes nothing.`;
+    return `<span class="jr-review" title="${esc(title)}">⚑ ${usd ? `${t.status === "closed" || t.tp1_hit ? "risked" : "risks"} ${esc(usd)}` : "bigger risk"}</span>`;
   };
   // Warn chip when the CURRENT scan reads the opposite way to an open trade.
   // UI100 #60 (2026-10-20): "⚠ CHART NOW READS SHORT" (a pulsing 172px pill)
@@ -928,7 +992,8 @@
     if (!now) return "";
     const trade = String(t.direction || "long").toUpperCase() === "SHORT" ? "SHORT" : "LONG";
     if (String(now).toUpperCase() === trade) return "";
-    return `<span class="jr-flip" title="The scanner's read on this chart flipped AFTER entry — the position was taken as ${trade}">⚠ chart ${esc(String(now).toLowerCase())}</span>`;
+    const way = String(now).toUpperCase() === "SHORT" ? "down" : "up";
+    return `<span class="jr-flip" title="The scanner's reading of this chart has turned ${way} since the trade was opened${trade === "LONG" ? " (it was bought to go up)" : ""}. The trade still runs to its own stop, targets or time limit.">⚠ <span class="jr-wide">chart </span>turned ${way}</span>`;
   };
   // Grade + setup type: the bot logs both on every row. For a row that lacks a
   // grade, fall back to the live scan's grade for the symbol so it isn't blank
@@ -948,14 +1013,36 @@
     if (!et && !tf) return "";
     const tfn = TF_NAME[tf] || tf;
     const label = et ? `${tfn} ${et}` : tfn;
-    return `<span class="jr-setup" title="Setup">${esc(label)}</span>`;
+    return `<span class="jr-setup" title="${esc(setupTip(et, tfn))}">${esc(label)}</span>`;
+  }
+  // Why it was bought, in words: vivek.detect_trigger's three triggers. (The
+  // average is the 200-bar one, or a shorter one on a young name.)
+  function setupTip(et, tfn) {
+    const chart = `the ${String(tfn || "").toLowerCase()} chart`;
+    return et === "reclaim" ? `Why it was bought: on ${chart} the price fell to its long-term average, then came back above it.`
+      : et === "break" ? `Why it was bought: on ${chart}, near its long-term average, the price went above its last high on heavy trading.`
+      : et === "retest" ? `Why it was bought: on ${chart} the price came back to its long-term average and held.`
+      : `Why it was bought: a signal on ${chart}.`;
+  }
+  // PART SOLD: a trade past its first target has already banked some of its
+  // result, and its R and $ cells are what is still held (vivek_guard
+  // _unreal_r). Unsaid, a share 14% up on $2,500 read "+$75" (25 Dec 2026).
+  function partSold(t) {
+    const b = finiteOr(t.booked_pct);
+    return t.status !== "closed" && b != null && b > 0 && b < 1 ? { pct: Math.round(b * 100), r: finiteOr(t.realized_r) } : null;
+  }
+  function partChip(t) {
+    const p = partSold(t);
+    if (!p) return "";
+    return `<span class="jr-part" title="${esc(`The bot has already sold ${p.pct}% of this trade at its targets${p.r != null ? `, for ${rfmt(p.r)}` : ""}. ` +
+      `The R and $ on this line are for the ${100 - p.pct}% it still holds.`)}">${p.pct}% sold</span>`;
   }
   // Market tag: which book the ticker belongs to — ASX / NASDAQ / Crypto.
   // UI100 #64 (2026-10-20): muted text, not a coloured box.
   const MKT_LABEL = { asx: "ASX", nasdaq: "NASDAQ", crypto: "CRYPTO" };
   function marketChip(t) {
     const m = marketOf(t);
-    return `<span class="jr-mkt" title="Market">${MKT_LABEL[m] || up(m)}</span>`;
+    return `<span class="jr-mkt">${MKT_LABEL[m] || up(m)}</span>`;
   }
   // Held-plan passthrough (2026-08-20): the chart never recomputes a trade's
   // levels — it reads them from whatever it's given. Left to a bare s=/m=
@@ -979,23 +1066,37 @@
   }
   // Symbol cell links to the chart for that ticker, with the market + setup
   // tags and any review / flip flag after it.
-  const symCell = (t) =>
-    `<td class="jr-sym" data-label="Position"><a class="jr-symlink" href="chart.html?s=${esc(t.symbol)}&m=${marketOf(t)}&src=journal${heldPlanQS(t)}" title="Open ${up(t.symbol)} chart">` +
-    `${dirChip(t.direction)}${up(t.symbol)}</a>${marketChip(t)}${setupChip(t)}${reviewChip(t)}${flipChip(t)}</td>`;
+  // The company behind the ticker, for the link's tooltip: the issuer's part of
+  // the listing's name ("Walmart Inc. - Common Stock").
+  const nameOf = (t) => { const n = String(t.name || "").split(" - ")[0].trim(); return n && n.toUpperCase() !== String(t.symbol || "").toUpperCase() ? n : ""; };
+  // ... and on the row itself, short: "SkyWest, Inc." is "SkyWest". Nothing when
+  // what is left only repeats the ticker ("Evt Limited").
+  const LEGAL_END = /[,\s]+(?:inc|incorporated|corp|corporation|company|co|limited|ltd|plc|holdings?|n\.?v|s\.?a|ag)\.?$/i;
+  const shortName = (t) => {
+    let n = nameOf(t).replace(/^the\s+/i, "");
+    for (let m = n.replace(LEGAL_END, ""); m && m !== n; m = n.replace(LEGAL_END, "")) n = m;
+    return n.toUpperCase() === String(t.symbol || "").toUpperCase() ? "" : n;
+  };
+  const symCell = (t, plain) =>
+    `<td class="jr-sym" data-label="Trade"><a class="jr-symlink" href="chart.html?s=${esc(t.symbol)}&m=${marketOf(t)}&src=journal${heldPlanQS(t)}" title="${esc(nameOf(t) ? `${nameOf(t)}: open its chart` : `Open the ${String(t.symbol || "").toUpperCase()} chart`)}">` +
+    `${dirChip(t.direction)}${up(t.symbol)}</a>${shortName(t) ? `<span class="jr-co">${esc(shortName(t))}</span>` : ""}${marketChip(t)}${plain ? partChip(t) : setupChip(t) + partChip(t) + reviewChip(t) + flipChip(t)}</td>`;
   // Date + time stamp from a parsed epoch (opened_at is a real UTC instant).
   function stamp(ms) {
     if (ms == null) return "—";
     const d = new Date(ms); if (isNaN(d)) return "—";
     // Melbourne on screen, whatever clock the device keeps (it used to
     // follow the browser's own zone and date order).
-    return DTF("en-AU", { timeZone: "Australia/Melbourne", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(d);
+    const p = {};
+    for (const x of DTF("en-AU", { timeZone: "Australia/Melbourne", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit", hour12: true })
+      .formatToParts(d)) p[x.type] = x.value;
+    return `${+p.day} ${MONTHS[+p.month - 1]}, ${+p.hour}:${p.minute} ${String(p.dayPeriod || "").toLowerCase()}`;
   }
   // The Closed cell: a real closed_at gets date + time, a date-only close gets
   // the DATE alone — never an invented time (REFINE200 #187).
   function closeStamp(t) {
     if (!isNaN(Date.parse(t.closed_at || ""))) return stamp(Date.parse(t.closed_at));
     const ms = exitMs(t);
-    return ms == null ? "—" : DTF(undefined, { day: "numeric", month: "short" }).format(new Date(ms));
+    return ms == null ? "—" : prDate(ymd(new Date(ms)));
   }
 
   // Now / Unreal-R / Unreal-$ cells (returned as parts; liveCells joins them).
@@ -1023,14 +1124,18 @@
       const dist = (mark != null && t.stop != null && mark > 0)
         ? (isLong ? (mark - t.stop) / mark : (t.stop - mark) / mark) : null;
       const tip = old
-        ? ` title="${old[0].toUpperCase() + old.slice(1)}: the latest scan had no newer price for this name."`
+        ? ` title="${old[0].toUpperCase() + old.slice(1)}: there was no newer one at the last check."`
         : (dist != null && isFinite(dist)
-          ? ` title="Stop ${(dist * 100).toFixed(1)}% away from the last mark"` : "");
+          ? ` title="${dist < 0 ? "Already under its stop" : `It would have to ${isLong ? "fall" : "rise"} ${(dist * 100).toFixed(1)}% to hit its stop`}"` : "");
       // batch-100 item 25: the open trade's high-water (MFE) on the R cell —
       // an open +0.1R that has already been +1.2R is a different position.
-      const hw = typeof t.mfe_r === "number"
-        ? ` title="High-water ${t.mfe_r >= 0 ? "+" : ""}${t.mfe_r.toFixed(2)}R (best unrealized so far)"` +
-          ` data-note="high-water ${t.mfe_r >= 0 ? "+" : ""}${t.mfe_r.toFixed(2)}R"` : "";
+      // It is measured on the price, for the whole trade, so a part-sold row (ADP:
+      // +0.35R on the 10% still held, the price +3.47R, its best +3.87R) says both
+      // in the tooltip and prints none under the figure.
+      const part = partSold(t), at = part && now != null && t.risk > 0 ? (isLong ? now - t.entry : t.entry - now) / t.risk : null;
+      const hw = typeof t.mfe_r !== "number" ? ""
+        : part ? ` title="This is only the ${100 - part.pct}% still held. ${at != null ? `The price stands at ${rfmt(at)}, and its best was` : "At its best the price was at"} ${rfmt(t.mfe_r)}."`
+        : ` title="The best it has been: ${rfmt(t.mfe_r)}" data-note="best ${rfmt(t.mfe_r)}"`;
       // data-note: the same fact as the title, short enough to PRINT under the
       // value on a touch phone, where a title is unreachable (journal.css,
       // hover:none). A sentence-length title wraps to three lines in a card.
@@ -1038,8 +1143,8 @@
         : (dist != null && isFinite(dist) ? ` data-note="stop ${(dist * 100).toFixed(1)}% away"` : "");
       return {
         now: `<td class="${cls}" data-label="Now"${tip}${note}>${now != null ? px(now) : "—"}</td>`,
-        ur: `<td class="num jr-ur ${ur != null ? rcls(ur) : ""}" data-label="R"${hw}>${ur != null ? rfmt(ur) : "—"}</td>`,
-        ud: `<td class="num jr-ud ${ud != null ? pcls(ud) : ""}${legacyCell(t, side).cls}" data-label="$"${legacyCell(t, side).tip}>${ud != null ? d2(ud) : "—"}</td>`,
+        ur: `<td class="num jr-ur ${zeroCls(ur, rcls)}" data-label="R"${hw}>${ur != null ? rfmt(ur) : "—"}</td>`,
+        ud: `<td class="num jr-ud ${zeroCls(ud, pcls)}${legacyCell(t, side).cls}" data-label="$"${legacyCell(t, side).tip}>${ud != null ? d2(ud) : "—"}</td>`,
       };
     }
     return {
@@ -1069,14 +1174,14 @@
   // sort you chose weeks ago and no longer remember.
   //
   const OPEN_SORT_KEYS = ["opened", "r", "usd", "stop", "target", "time"];
-  const OPEN_SORT_LABELS = { opened: "Newest", r: "R", usd: "$", stop: "Stop", target: "Target", time: "Time" };
+  const OPEN_SORT_LABELS = { opened: "Newest", r: "R", usd: "$", stop: "Stop", target: "Target", time: "Days left" };
   const OPEN_SORT_TIPS = {
-    opened: "Most recently opened first",
-    r: "Biggest unrealised R first",
-    usd: "Biggest unrealised $ first",
-    stop: "Closest to its stop first (R from the last mark)",
-    target: "Closest to its next target first (R from the last mark)",
-    time: "Soonest 28-day time stop first (runners past TP1 have none and sit last)",
+    opened: "Newest first",
+    r: "Best result first, in R",
+    usd: "Best result first, in dollars",
+    stop: "Nearest to its stop first",
+    target: "Nearest to its next target first",
+    time: "Least time left first. Trades past their first target have no time limit and come last",
   };
   // The direction a column opens in (2026-11-02). The first three ask "what
   // is my best" (descending); the room and time-stop columns ask "what is
@@ -1087,6 +1192,23 @@
     const [k, d] = (sessionStorage.getItem("gbs:jr-sort") || "").split(":");
     if (OPEN_SORT_KEYS.includes(k)) openSort = { key: k, dir: d === "1" ? 1 : -1 };
   } catch (_) { /* storage blocked: the default order */ }
+
+  // THE TWO LISTS, PLAIN FIRST (owner, 25 Dec 2026: "easier for a random to look
+  // at"). Eleven columns and five tags a row said nothing to a newcomer. So each
+  // list opens with what anybody can read -- the company, the day, what it paid,
+  // the price now, the money -- and one press adds the stop, the targets, days
+  // left, R, the grade, the buying signal and the tags, to both at once, and puts
+  // the results in R. The press is remembered on this device. What changes the meaning of a figure is
+  // said in either view: a price that is old, a part already sold, a trade of
+  // another size.
+  const DETAIL_KEY = "gbs:jr-detail";
+  let detail = false;
+  try { detail = localStorage.getItem(DETAIL_KEY) === "1"; } catch (_) { /* private window */ }
+  // A sort picked on a column the plain list does not show waits for it.
+  const PLAIN_SORTS = ["opened", "usd"];
+  const sortNow = () => (detail || PLAIN_SORTS.includes(openSort.key) ? openSort : { key: "opened", dir: -1 });
+  const OPEN_PREVIEW = 10;
+  let openAll = false;                         // the plain open list, every row on show
 
   // The two numbers a row can be sorted by — ONE resolver, so the order can
   // never disagree with the cells it is ordering. It still takes `side`: the
@@ -1127,7 +1249,7 @@
   const { cmpNullLast } = VivekUtil;   // the one null-last comparator (js/util.js)
 
   function sortedOpen(list, side) {
-    const { key, dir } = openSort;
+    const { key, dir } = sortNow();
     const newestFirst = (a, b) => (openedMs(b) || 0) - (openedMs(a) || 0);
     return list.slice().sort((a, b) => {
       const va = openSortValue(a, side, key), vb = openSortValue(b, side, key);
@@ -1145,12 +1267,13 @@
   //      below 680px the clickable headers are physically unreachable. A
   //      control that disappears on a phone is not a control.
   function openSortControl() {
-    return `<span class="jr-osort">` + OPEN_SORT_KEYS.map((k) => {
-      const on = openSort.key === k;
-      const arrow = on ? (openSort.dir < 0 ? " ↓" : " ↑") : "";
+    const now = sortNow();
+    return `<span class="jr-osort${detail ? "" : " is-plain"}"><span class="jr-osort-by">Sort by</span>` + (detail ? OPEN_SORT_KEYS : PLAIN_SORTS).map((k) => {
+      const on = now.key === k;
+      const arrow = on ? (now.dir < 0 ? " ↓" : " ↑") : "";
       return `<button type="button" class="jr-osort-b${on ? " on" : ""}" data-osort="${k}"` +
-        ` title="${esc(OPEN_SORT_TIPS[k])}${on ? " — click again to reverse" : ""}">` +
-        `${OPEN_SORT_LABELS[k]}${arrow}</button>`;
+        ` title="${esc(OPEN_SORT_TIPS[k])}${on ? ". Press again to turn it round" : ""}">` +
+        `${k === "time" ? `Days<span class="jr-wide"> left</span>` : k === "usd" && !detail ? "Up or down" : OPEN_SORT_LABELS[k]}${arrow}</button>`;
     }).join("") + `</span>`;
   }
 
@@ -1159,8 +1282,10 @@
     // Re-clicking the live column reverses it; a NEW column always opens with
     // the answer to its question on top: best-first for R / $ / newest,
     // nearest-first for the stop, the target and the time stop.
-    if (openSort.key === key) openSort = { key, dir: -openSort.dir };
-    else openSort = { key, dir: OPEN_SORT_FIRST[key] || -1 };
+    // The live one is the one on screen: a sort the plain list cannot show is held
+    // behind "Newest", and the first press on that did nothing.
+    const now = sortNow();
+    openSort = { key, dir: now.key === key ? -now.dir : OPEN_SORT_FIRST[key] || -1 };
     try { sessionStorage.setItem("gbs:jr-sort", `${openSort.key}:${openSort.dir}`); } catch (_) { /* this page only */ }
     paintOpen("bot");
   }
@@ -1174,27 +1299,25 @@
   // ends on his Thursday morning) and a fold shows each market's GICS sector
   // load against the per-market cap. Both READ-ONLY: no control, no call.
   const fmtDue = (iso) => {
-    // By hand, not toLocaleDateString: ICU builds disagree on "Wed 11 Nov"
-    // vs "Wed, 11 Nov", and the deck's nextSlots prints the same day.
     const t = Date.parse(`${iso}T12:00:00Z`);
     if (!isFinite(t)) return String(iso);
-    const d = new Date(t);
-    return `${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[d.getUTCDay()]} ${d.getUTCDate()} ` +
-      `${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[d.getUTCMonth()]}`;
+    return `${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[new Date(t).getUTCDay()]} ${prDate(iso)}`;
   };
   // `begun`: the live cycle has taken a trade, so there is no first one to come.
   function capacityText(nOpen, begun) {
     if (!(MAX_OPEN > 0)) return "";
-    if (nOpen < MAX_OPEN) return `${MAX_OPEN - nOpen} of ${MAX_OPEN} slots free.`;
+    const room = MAX_OPEN - nOpen;
+    if (room > 0) return `${POSITION_NOTIONAL > 0 ? `Each new trade is ${money0(POSITION_NOTIONAL)} (A${money0(POSITION_NOTIONAL)} on the ASX). ` : ""}Room for ${room} more: ${MAX_OPEN} is the most it holds at once.`;
+    const full = `Full: ${nOpen} trades open, and ${MAX_OPEN} is the most it holds at once.`;
     const due = (CAPACITY && Array.isArray(CAPACITY.time_stops_due) ? CAPACITY.time_stops_due : [])
       .filter((d) => Array.isArray(d) && typeof d[0] === "string" && +d[1] > 0);
-    if (!due.length) return `${nOpen} of ${MAX_OPEN} slots · full.`;
+    const next = begun ? "" : ` ${cap1(rulesName(LIVE_CYCLE))} buy their first trade when there is room.`;
+    if (!due.length) return full + next;
     const head = due.slice(0, 4).map((d) => `${fmtDue(d[0])} (${d[1]})`).join(" · ");
     const rest = due.slice(4).reduce((a, d) => a + (+d[1]), 0);
-    return `${nOpen} of ${MAX_OPEN} slots · full. Slots free as time stops fall due (each market's own date): ${head}` +
+    return `${full} Trades that run out of time make room on ${head}` +
       (rest ? ` · ${rest} more by ${fmtDue(due[due.length - 1][0])}` : "") +
-      ", unless a stop or TP1 comes first." +
-      (begun ? "" : ` ${LIVE_CYCLE} takes its first trade in the first free slot.`);
+      `. A stop can make room sooner.${next}`;
   }
   function sectorLoadHTML() {
     const load = CAPACITY && CAPACITY.sector_load && typeof CAPACITY.sector_load === "object" ? CAPACITY.sector_load : null;
@@ -1251,7 +1374,7 @@
     }
     fold.hidden = false;
     fold.querySelector("summary").textContent =
-      `Sector load (GICS, ${SECTOR_CAP} per sector per market)` + (full ? ` · ${full} full` : "");
+      `Open trades by industry (${SECTOR_CAP} at most in each, per market)` + (full ? ` · ${full} full` : "");
     fold.querySelector(".jr-sec-body").innerHTML = html + earningsLineHTML(open, (state.bot || {}).closed);
   }
   // Finding #102 (22 Dec): the NASDAQ earnings buffer can only act on a date
@@ -1272,14 +1395,15 @@
   function earningsLineHTML(open, closed) {
     const o = earningsSeen(open), all = earningsSeen([...(open || []), ...(closed || [])]);
     if (!all.stamped) return "";
-    const how = [all.failed ? `lookup failed ${all.failed}` : "", all.noDate ? `no date listed ${all.noDate}` : ""]
+    const how = [all.failed ? `the look-up failed on ${all.failed}` : "", all.noDate ? `no date was listed for ${all.noDate}` : ""]
       .filter(Boolean).join(", ");
-    return `<div class="jr-sec-line jr-earn-line"><b>NASDAQ</b> earnings date unknown at the fill on ` +
-      (o.stamped ? `${o.unknown} of ${o.stamped} open position${o.stamped === 1 ? "" : "s"}, ` : "") +
-      `${all.unknown} of ${all.stamped} stamped fill${all.stamped === 1 ? "" : "s"} in all` +
-      (how ? ` (${how})` : "") + `.` + (all.unknown ? ` The earnings buffer had nothing to check on those.` : "") +
-      (o.unstamped ? ` ${o.unstamped} older open position${o.unstamped === 1 ? " carries" : "s carry"} no stamp.` : "") +
-      `</div>`;
+    // The counts are in the tooltip: seven numbers in two sentences lost every reader.
+    const tip = `The date was ${all.unknown ? "not known for" : "known for all"} ` + (all.unknown ? `${all.unknown} of ` : "") +
+      `${all.stamped} NASDAQ trade${all.stamped === 1 ? "" : "s"} bought since this was recorded${how ? ` (${how})` : ""}.` +
+      (o.unstamped ? ` ${o.unstamped} older open trade${o.unstamped === 1 ? " was" : "s were"} bought before that.` : "");
+    const said = o.unknown ? ` For ${o.unknown} of the ones it holds it could not find that date, so it bought without knowing.`
+      : all.unknown ? "" : ` It knew that date for all ${all.stamped} checked so far.`;
+    return `<div class="jr-sec-line jr-earn-line" title="${esc(tip)}"><b>NASDAQ</b> The bot tries not to buy a share just before the company reports its results.${said}</div>`;
   }
 
   function paintOpen(side) {
@@ -1320,34 +1444,34 @@
   // near either end" and "what is due this week" are one tap. Display only:
   // nothing here changes a stop, a target or the time stop.
   const fmtRoom = (x) => `${x.toFixed(2)}R`;
-  const dueLabel = (iso) => DTF(undefined,
-    { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T00:00:00Z"));
   function roomCells(t, nowMs) {
     const rm = roomOf(t);
-    const stopTip = rm.stop == null ? "No stop distance (the row has no mark or no risk)"
-      : rm.stop < 0 ? `The last mark is ${fmtRoom(-rm.stop)} through the stop - the rules close it at the next in-session scan`
-      : `${fmtRoom(rm.stop)} of price between the last mark and the stop (1R = the risk at entry)`;
+    const stopTip = rm.stop == null ? "Not known: there is no price for this trade yet"
+      : rm.stop < 0 ? `Already ${fmtRoom(-rm.stop)} under its stop. The bot sells it at the next check while the market is open`
+      : `How far it is from its stop: ${fmtRoom(rm.stop)}. 1R is what it stood to lose when it was bought`;
+    const rung = { TP1: "first", TP2: "second", TP3: "third" }[rm.tp] || "next", tpPx = rm.tp && finiteOr(t[rm.tp.toLowerCase()]);
     const tgtTip = rm.target == null
-      ? (t.tp3_hit ? "Past TP3 - no target left; the trail manages the rest" : "No target distance (the row has no mark or no target)")
-      : `${fmtRoom(rm.target)} from the last mark to ${rm.tp} (1R = the risk at entry)`;
+      ? (t.tp3_hit ? "Past its last target. The rest runs until it falls back to its raised stop" : "Not known: there is no price or no target for this trade")
+      : rm.target <= 0 ? `It has reached its ${rung} target, ${px(tpPx)}. The bot sells part of it at the next check while the market is open`
+      : `Its ${rung} target is ${px(tpPx)}, ${(100 * Math.abs(tpPx - markOf(t)) / markOf(t)).toFixed(1)}% from the price now: ${fmtRoom(rm.target)}. 1R is what it stood to lose when it was bought`;
     const ts = timeStopOf(t, nowMs);
     const tsTip = !ts
-      ? (t.tp1_hit ? "Past TP1 - a runner is exempt from the time stop"
-        : MAX_HOLD_DAYS > 0 ? "No entry date on this row" : "The time stop is switched off")
+      ? (t.tp1_hit ? "No time limit: it has reached its first target"
+        : MAX_HOLD_DAYS > 0 ? "Not known: this trade has no buying date" : "The time limit is switched off")
       : ts.left <= 0
-        ? `Past ${MAX_HOLD_DAYS} days without TP1 (held ${ts.held} days) - the rules close it at the next in-session scan`
-        : `Closes on or after ${dueLabel(ts.due)} unless TP1 is hit first - the ${MAX_HOLD_DAYS}-day time stop (held ${ts.held} days)` +
-          // An exchange holiday pushed the day back: say which, so day 29 on
-          // the calendar and the day named here are not a puzzle. Kept short
-          // (a phone shows a tapped tooltip for four seconds) and tenseless
-          // (it is still read after the day has passed); an observed day says
-          // so: "Mon, 28 Dec (Boxing Day observed)".
-          (ts.shut.length ? `. Shut ${ts.shut.map(([d, n]) => `${dueLabel(d)} (${n.replace(/ \(observed.*$/, " observed")})`).join(" and ")}: no trades on a shut day` : "");
+        ? `Held ${ts.held} days without reaching its first target. The bot sells it at the next check while the market is open`
+        : `Sold on or after ${fmtDue(ts.due)}, unless its stop or first target comes first. Held ${ts.held} day${ts.held === 1 ? "" : "s"} so far (${MAX_HOLD_DAYS} is the limit)` +
+          // An exchange holiday pushed the day back: say which, so the day
+          // named here is not a puzzle. Kept short (a phone shows a tapped
+          // tooltip for four seconds) and tenseless (it is still read after
+          // the day has passed); an observed day says so: "Mon 28 Dec (Boxing
+          // Day observed)".
+          (ts.shut.length ? `. No trading on ${ts.shut.map(([d, n]) => `${fmtDue(d)} (${n.replace(/ \(observed.*$/, " observed")})`).join(" and ")}` : "");
     // A week or less to go reads warmer: "what is due this week" at a glance.
     const tsCls = ts && ts.left <= 7 ? " jr-ts-soon" : "";
     return `<td class="num jr-rs" data-label="To stop" title="${esc(stopTip)}">${rm.stop == null ? "—" : fmtRoom(rm.stop)}</td>` +
-      `<td class="num jr-rt" data-label="To target"${rm.tp ? ` data-tp="${esc(rm.tp)}"` : ""} title="${esc(tgtTip)}">${rm.target == null ? "—" : fmtRoom(rm.target)}</td>` +
-      `<td class="num jr-ts${tsCls}" data-label="Time stop" title="${esc(tsTip)}">${!ts ? "—" : ts.left <= 0 ? "due" : `${ts.left}d`}${d14Sub(t)}</td>`;
+      `<td class="num jr-rt" data-label="To target"${rm.tp ? ` data-tp="to target"` : ""} title="${esc(tgtTip)}">${rm.target == null ? "—" : fmtRoom(rm.target)}</td>` +
+      `<td class="num jr-ts${tsCls}" data-label="Days left" title="${esc(tsTip)}">${!ts ? (t.tp1_hit ? "no limit" : "—") : ts.left <= 0 ? "due now" : `<span class="jr-dl">${ts.left}d</span>`}${d14Sub(t)}</td>`;
   }
   // THE DAY-14 STAMP on an open row (the owner's "20 more" #16): the engine's
   // report-only `d14` (vivek_run._stamp_d14) -- R and best R at day 14, and
@@ -1358,11 +1482,15 @@
     const pr = PREREG.find((x) => x.kind === "shadow") || { floor: 0.5 };
     const best = typeof d.mfe_r === "number" ? d.mfe_r : null;
     const cut = !d.tp1_hit && best != null && best < pr.floor;
-    const tip = `Day-14 stamp (report only): on ${d.day}, day ${d.held}, this position was ` +
-      `${rfmt(d.r)}; its best so far ${best == null ? "unknown" : rfmt(best)}; TP1 ${d.tp1_hit ? "hit" : "not hit"}. ` +
-      (cut ? `The day-14 cut PR-16 measures would have closed it here (best under +${pr.floor}R).`
-        : `The day-14 cut PR-16 measures would have kept it.`);
-    return `<span class="num-sub jr-d14${cut ? " jr-d14-cut" : ""}" title="${esc(tip)}">d14 ${rfmt(d.r)}${cut ? " ✂" : ""}</span>`;
+    // A reading first taken weeks late (past any run of shut days) can say a trade
+    // never got there, but not that it had by day 14.
+    const tip = `On day ${d.held} (${prDate(d.day)}) this trade stood at ${rfmt(d.r)}, counted on the whole of it, and the best it had been was ${best == null ? "not known" : rfmt(best)}. ` +
+      `The bot is testing whether to sell trades that have not reached +${pr.floor}R by day 14. ` +
+      (cut ? `That rule would have sold this one. ` : d.held <= 18 ? `That rule would have kept this one. ` : "") + `For the record only: the bot does not use that rule.`;
+    // The day it was written down is said as it was: a trade already past day 14
+    // when the stamp began (2 Nov 2026) was stamped late, and "d14" on it was
+    // the reading of day 26 or 42.
+    return `<span class="num-sub jr-d14${cut ? " jr-d14-cut" : ""}" title="${esc(tip)}">day ${esc(String(d.held))}: ${rfmt(d.r)}${cut ? " ✂" : ""}</span>`;
   }
 
   // The book's open-positions table: the essentials per row (the comparison
@@ -1370,20 +1498,39 @@
   // (journal.css, ≤680px) each row is two compact lines — symbol · market ·
   // R · $, then entry → now · stop · opened — instead of an 8-cell card
   // (UI100 #63); the Opened cell's stamp and age are separate spans for that.
+  // Sortable columns carry data-osort and are picked up by the same delegated
+  // click handler the control uses. No caret is drawn here on purpose: the
+  // section-title control is the single place the active sort is shown, so
+  // there is one visual source of truth rather than two that can disagree.
+  function sortTh(key, label) {
+    const { key: on, dir } = sortNow();
+    return `<th class="num jr-sortable" data-osort="${key}"` +
+      ` aria-sort="${on === key ? (dir < 0 ? "descending" : "ascending") : "none"}"` +
+      ` title="${esc(OPEN_SORT_TIPS[key])}">${label}</th>`;
+  }
+  // A list's own "show all": the rest of its rows are in the page, hidden (the
+  // share buttons index into them). `open` = printed already pressed.
+  const moreButton = (n, preview, what, open) => (n <= preview ? ""
+    : `<button class="jr-more-btn" type="button" data-more data-all="Show all ${n} ${what} trades " aria-expanded="${!!open}">` +
+      `${open ? "Show fewer " : `Show all ${n} ${what} trades `}<span class="jr-more-n">+${n - preview}</span></button>`);
+  // "24 Dec, 4:14 pm" as the day alone, for the plain lists.
+  const dayOnly = (s) => String(s).split(",")[0];
+  function plainOpen(list, side) {
+    const rows = sortedOpen(list, side).map((t, i) => {
+      const live = liveCellParts(t, side);
+      return `<tr data-tid="${esc(t.id)}" data-side="${side}"${i >= OPEN_PREVIEW ? ' class="jr-row-more"' : ""}>${symCell(t, true)}` +
+        `<td class="num jr-when" data-label="bought">${dayOnly(stamp(openedMs(t)))}</td>` +
+        `<td class="num jr-paid" data-label="paid">${px(t.entry)}</td>${live.now}${live.ud}</tr>`;
+    }).join("");
+    return `<div class="jr-open-wrap${openAll ? " is-open" : ""}"><table class="jr-table jr-plain-tbl"><thead><tr><th>Company</th>` +
+      `${sortTh("opened", "Bought")}<th class="num">Paid</th><th class="num">Price now</th>${sortTh("usd", "Up or down")}</tr></thead>` +
+      `<tbody>${rows}</tbody></table>${moreButton(list.length, OPEN_PREVIEW, "open", openAll)}</div>`;
+  }
   function openRows(list, side, nowMs) {
-    if (!list.length) return `<div class="jr-empty">No open positions.</div>`;
-    // Sortable columns carry data-osort and are picked up by the same delegated
-    // click handler the control uses. No caret is drawn here on purpose: the
-    // section-title control is the single place the active sort is shown, so
-    // there is one visual source of truth rather than two that can disagree.
-    const sortTh = (key, label) => {
-      const on = openSort.key === key;
-      return `<th class="num jr-sortable" data-osort="${key}"` +
-        ` aria-sort="${on ? (openSort.dir < 0 ? "descending" : "ascending") : "none"}"` +
-        ` title="${esc(OPEN_SORT_TIPS[key])}">${label}</th>`;
-    };
-    const head = `<tr><th>Symbol</th><th>Gr</th><th class="num">Entry</th><th class="num">Stop</th><th class="num">Now</th>
-      ${sortTh("r", "R")}${sortTh("usd", "$")}${sortTh("stop", "To stop")}${sortTh("target", "To target")}${sortTh("time", "Time stop")}${sortTh("opened", "Opened")}</tr>`;
+    if (!list.length) return `<div class="jr-empty">No open trades.</div>`;
+    if (!detail) return plainOpen(list, side);
+    const head = `<tr><th>Trade</th><th>Grade</th><th class="num">Paid</th><th class="num">Stop</th><th class="num">Now</th>
+      ${sortTh("r", "R")}${sortTh("usd", "$")}${sortTh("stop", "To stop")}${sortTh("target", "To target")}${sortTh("time", "Days left")}${sortTh("opened", "Opened")}</tr>`;
     const rows = sortedOpen(list, side).map((t) => {
       // jr-ts-on: a time stop applies. On a phone its countdown takes the
       // Opened slot (journal.css): days left and days held say the same thing.
@@ -1431,13 +1578,11 @@
     && t.notional > 0 && Math.abs(t.notional - POSITION_NOTIONAL) > 0.01 * POSITION_NOTIONAL;
   const legacySized = (t, side) => side === "bot"
     && (t.sizing_mode !== "fixed_notional" || offNotional(t));
-  const LEGACY_TIP = "Sized under the pre-2026-07-28 rules (risk-% of the old equity, ~$250 notional)"
-    + " - this row's dollars are a different scale from current fixed-notional rows and are not"
-    + " like-for-like. Compare R, not dollars.";
+  const LEGACY_TIP = "A much smaller trade, from before every trade was the same size (28 Jul 2026)."
+    + " Compare its R with other trades, not its dollars.";
   const faceMoney0 = (t, v) => (isAudRow(t) ? "A" : "") + money0(v);
-  const offScaleTip = (t) => `Held at ${faceMoney0(t, t.notional)} notional - the book now sizes each`
-    + ` position at ${faceMoney0(t, POSITION_NOTIONAL)}, so this row's dollars are a different scale`
-    + " and are not like-for-like. Compare R, not dollars.";
+  const offScaleTip = (t) => `This trade was ${faceMoney0(t, t.notional)}. Trades are now`
+    + ` ${faceMoney0(t, POSITION_NOTIONAL)} each, so compare its R with theirs, not its dollars.`;
   const legacyCell = (t, side) => !legacySized(t, side) ? { cls: "", tip: "" }
     : { cls: " jr-oldsize",
         tip: ` title="${esc(t.sizing_mode === "fixed_notional" ? offScaleTip(t) : LEGACY_TIP)}"` };
@@ -1493,15 +1638,36 @@
   function deciderHTML(list) {
     const s = deciderSplit(list);
     if (!s.n) return "";
+    if (!detail) return plainWhy(list, s.own);
     const fmt = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
     // Silent when there is nothing to disambiguate — a book closed entirely by
     // the rules needs no caveat, and a line that always shows stops being read.
-    if (!s.own || !s.bot) return exitMechHTML(list) + tfLineHTML(list);
-    return `<div class="jr-decider">` +
-      `<span class="jr-dec-bot">🤖 rules closed <b>${s.bot}</b> · <b>${fmt(s.botR)}</b></span>` +
-      `<span class="jr-dec-own">✋ you closed <b>${s.own}</b> · <b>${fmt(s.ownR)}</b></span>` +
-      `<span title="The tiles and the equity curve above read the rules' closes only (22 Dec), and so does the Performance fold, over every cycle; this list shows every close. They are different questions.">` +
-      `the tiles and curve above: rules closes only</span></div>` + exitMechHTML(list) + tfLineHTML(list);
+    const byChart = detail ? tfLineHTML(list) : "";
+    if (!s.own || !s.bot) return exitMechHTML(list) + byChart;
+    return `<div class="jr-decider" title="This list shows every closed trade. The results above and More numbers count only the ones the bot closed.">` +
+      `<span class="jr-dec-bot">🤖 closed by the bot <b>${s.bot}</b> · <b>${fmt(s.botR)}</b></span>` +
+      `<span class="jr-dec-own">✋ closed by hand <b>${s.own}</b> · <b>${fmt(s.ownR)}</b></span></div>` +
+      exitMechHTML(list) + byChart;
+  }
+
+  // The plain page's own: what became of them, in a sentence each. It is the best
+  // answer there is to "why is it losing", and as "stop hit 41 (0 won, 41 lost) ·
+  // -47.51R · about 18 days" nobody could use it (25 Dec 2026).
+  const PLAIN_END = {
+    stop: (n) => `fell to ${n === 1 ? "its" : "their"} stop, the price where the bot gives up`,
+    time: () => `ran out of time (${MAX_HOLD_DAYS} days)`,
+    trail: () => "reached a target, then fell back to the raised stop",
+    target: () => "reached all three targets",
+  };
+  function plainWhy(list, nOwn) {
+    const rows = exitMechSplit(list).map((b) => {
+      const level = b.n - b.wins - b.losses, how = PLAIN_END[b.reason] ? PLAIN_END[b.reason](b.n) : `closed as “${reasonWord(b.reason)}”`;
+      const end = b.n === 1 ? (b.wins ? "it made money" : b.losses ? "it lost" : "it came out level")
+        : b.wins === b.n ? "all made money" : b.losses === b.n ? "all lost"
+        : [b.wins && `${b.wins} made money`, b.losses && `${b.losses} lost`, level && `${level} came out level`].filter(Boolean).join(", ");
+      return `<li><b>${b.n}</b> ${esc(how)}: ${end}.</li>`;
+    }).join("");
+    return `<ul class="jr-why-plain">${rows}${nOwn ? `<li><b>${nOwn}</b> ${nOwn === 1 ? "was" : "were"} closed by hand, by the owner.</li>` : ""}</ul>`;
   }
 
   // EXIT MECHANISM SHAPE (2026-08-20). deciderSplit answers WHO closed; this
@@ -1557,9 +1723,9 @@
     if (keys.length < 2) return "";
     const fmt = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
     const cells = keys.map((k) =>
-      `<span class="jr-mech-cell">${esc(k)} <b>${by[k].n}</b> (${by[k].w}W–${by[k].l}L) · <b>${fmt(by[k].r)}</b></span>`);
-    return `<div class="jr-mech" title="The RULES' closes by ENTRY timeframe — where their R was made and lost, by the level the trade was taken on. Hand closes are not in it.">` +
-      `<span class="jr-mech-label">rules by timeframe:</span> ${cells.join(" ")}</div>`;
+      `<span class="jr-mech-cell">${esc(TF_NAME[k])} <b>${by[k].n}</b> (${by[k].w} won, ${by[k].l} lost) · <b>${fmt(by[k].r)}</b></span>`);
+    return `<div class="jr-mech" title="The trades the bot closed, by the chart that gave the signal to buy. Trades closed by hand are not in it.">` +
+      `<span class="jr-mech-label">by chart:</span> ${cells.join(" ")}</div>`;
   }
 
   function exitMechHTML(list) {
@@ -1568,9 +1734,9 @@
     if (mechs.length < 2) return "";
     const fmt = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
     const cells = mechs.map((b) =>
-      `<span class="jr-mech-cell">${esc(b.reason)} <b>${b.n}</b> (${b.wins}W–${b.losses}L) · <b>${fmt(b.r)}</b>${b.med_hold != null ? ` · ~${b.med_hold}d` : ""}</span>`);
-    return `<div class="jr-mech" title="How the RULES side closed — same rows the split above counts, broken down by exit mechanism.">` +
-      `<span class="jr-mech-label">rules by exit:</span> ${cells.join(" ")}</div>`;
+      `<span class="jr-mech-cell">${esc(reasonWord(b.reason))} <b>${b.n}</b> (${b.wins} won, ${b.losses} lost) · <b>${fmt(b.r)}</b>${b.med_hold != null ? ` · about ${b.med_hold} days` : ""}</span>`);
+    return `<div class="jr-mech" title="Why the bot closed them, and how long it had held them (the middle one of each group). Trades closed by hand are not in it.">` +
+      `<span class="jr-mech-label">why the bot closed:</span> ${cells.join(" ")}</div>`;
   }
 
   // CLOSED-TRADE PREVIEW (UI pass 2026-08-18). The closed table was the single
@@ -1590,8 +1756,8 @@
   // asks for ENTRY tuning or EXIT tuning.
   const excursionTip = (t) => {
     const bits = [];
-    if (typeof t.mfe_r === "number") bits.push(`high-water ${t.mfe_r >= 0 ? "+" : ""}${t.mfe_r.toFixed(2)}R`);
-    if (typeof t.mae_r === "number") bits.push(`worst ${t.mae_r.toFixed(2)}R`);
+    if (typeof t.mfe_r === "number") bits.push(`best ${rfmt(t.mfe_r)}`);
+    if (typeof t.mae_r === "number") bits.push(`worst ${rfmt(t.mae_r)}`);
     // data-note: printed under the R on a touch phone (journal.css, hover:none).
     return bits.length ? ` title="${esc(bits.join(" · "))}" data-note="${esc(bits.join(" · "))}"` : "";
   };
@@ -1599,28 +1765,31 @@
     String(t.exit_reason || "").toLowerCase() === "stop"
     && typeof t.mfe_r === "number" && t.mfe_r <= 0.01;
   const wfeMark = (t) => wrongFromEntry(t)
-    ? ` <span class="jr-wfe" title="Never ticked positive before the stop — wrong from entry, not a winner given back. Entry-quality evidence, not exit-tuning evidence.">†</span>`
+    ? ` · <span class="jr-wfe" title="At no check was it more than 0.01R ahead before it hit its stop">fell from the start</span>`
     : "";
-  // Static mechanism definitions (batch-100 item 29) — what each exit chip
-  // MEANS, deliberately free of any live numbers that could go stale.
+  // Why a trade was closed, in a reader's words. The keys are the book's own
+  // exit_reason values; one the table does not know is printed as it stands,
+  // and none at all is a human act (deciderSplit). Free of live numbers.
+  const { exitKey: reasonKey, exitWord: reasonWord } = VivekUtil;
   const REASON_TIP = {
-    stop: "Full stop-out - the plan's stop was hit (a rules exit)",
-    time: "28-day time-stop - the rules closed it for sitting still (a rules exit)",
-    trail: "Trailing stop after TP1 - the rules protected a partial winner",
-    target: "Final target hit - the rules banked the full ladder",
-    manual: "Closed by hand - a human decision, not a rules exit",
+    stop: "The price fell to its stop, so the bot sold to limit the loss",
+    time: "It had not reached its first target in 28 days, so the bot sold it",
+    trail: "It reached a target, so the bot raised its stop. The price came back to it and the rest was sold",
+    target: "It reached all three targets. What was left was sold when the price came back to the raised stop",
+    manual: "Closed by the owner, not by the bot's rules",
   };
-  const reasonTip = (r) => REASON_TIP[String(r || "manual").toLowerCase()] || "";
+  const reasonTip = (r) => REASON_TIP[reasonKey(r)] || "";
 
   const CLOSED_PREVIEW = 10;
   function closedRows(list, side) {
     // Under one cycle's view an empty list names the cycle: the book's other
     // closes are a tap away on the switch, not gone.
-    if (!list.length) return `<div class="jr-empty">No closed trades yet${cycleView === "all" ? "" : ` in ${esc(cycleView)}`}.</div>`;
-    const head = `<tr><th>Symbol</th><th>Gr</th><th class="num">R</th><th class="num">$</th>
-      <th class="num">Opened</th><th class="num">Closed</th><th>Reason</th></tr>`;
+    if (!list.length) return `<div class="jr-empty">No closed trades yet${cycleView === "all" ? "" : ` under ${esc(rulesName(cycleView))}`}.</div>`;
+    const head = `<tr><th>Trade</th><th>Grade</th><th class="num">R</th><th class="num">$</th>
+      <th class="num">Opened</th><th class="num">Closed</th><th>Why it closed</th></tr>`;
     const sorted = list.slice().sort((a, b) => (exitMs(b) || 0) - (exitMs(a) || 0));
     if (side) cardReg[side] = sorted;
+    if (!detail) return plainClosed(sorted, side);
     const rows = sorted.map((t, i) => {
       const d = dollarsOf(t);
       const lg = legacyCell(t, side);
@@ -1631,24 +1800,62 @@
         <td class="num ${d == null ? "" : pcls(d)}${lg.cls}" data-label="$"${lg.tip}>${d == null ? "—" : d2(d)}</td>
         <td class="num jr-stamp" data-label="Opened">${stamp(openedMs(t))}</td>
         <td class="num jr-stamp" data-label="Closed">${closeStamp(t)}<span class="num-sub"> · ${holdText(t)}</span></td>
-        <td data-label="Reason">${t.entry_type ? `<span class="jr-pat" title="Entry pattern">${esc(t.entry_type)}</span> ` : ""}<span class="jr-reason jr-reason-${esc(t.exit_reason || "manual")}" title="${esc(reasonTip(t.exit_reason))}">${esc(t.exit_reason || "manual")}</span>${wfeMark(t)}${t.note ? ` <span class="jr-note-tag" title="${esc(t.note)}">📝</span>` : ""}${side && t.realized_r != null ? ` <button class="jr-card-btn" type="button" data-card="${side}:${i}" title="Download this trade as a shareable card image" aria-label="Download trade card">📤</button>` : ""}</td></tr>`;
+        <td data-label="Why it closed"><span class="jr-reason jr-reason-${esc(t.exit_reason || "manual")}" title="${esc(reasonTip(t.exit_reason))}">${esc(reasonWord(t.exit_reason))}</span>${wfeMark(t)}${t.note ? ` <span class="jr-note-tag" title="${esc(t.note)}">📝</span>` : ""}${side && t.realized_r != null ? ` <button class="jr-card-btn" type="button" data-card="${side}:${i}" title="Save this trade as a picture to share" aria-label="Save this trade as a picture">📤</button>` : ""}</td></tr>`;
     }).join("");
-    const hidden = Math.max(0, sorted.length - CLOSED_PREVIEW);
-    const more = hidden
-      ? `<button class="jr-more-btn" type="button" data-more data-all="Show all ${sorted.length} closed trades " aria-expanded="false">` +
-        `Show all ${sorted.length} closed trades <span class="jr-more-n">+${hidden}</span></button>`
-      : "";
     return `<div class="jr-closed-wrap">` +
       `<table class="jr-table jr-cardable"><thead>${head}</thead><tbody>${rows}</tbody></table>` +
-      `${more}</div>`;
+      `${moreButton(sorted.length, CLOSED_PREVIEW, "closed")}</div>`;
+  }
+  // The same trades in five plain columns.
+  function plainClosed(sorted, side) {
+    const held = (t) => holdText(t).replace(/^(\d+)d$/, (_, n) => `${n} day${n === "1" ? "" : "s"}`);
+    const rows = sorted.map((t, i) => {
+      const d = dollarsOf(t), lg = legacyCell(t, side);
+      return `<tr${i >= CLOSED_PREVIEW ? ' class="jr-row-more"' : ""}>${symCell(t, true)}` +
+        `<td class="num jr-when" data-label="closed">${dayOnly(closeStamp(t))}</td>` +
+        `<td class="num jr-held" data-label="held">${held(t)}</td>` +
+        `<td class="num jr-why" title="${esc(reasonTip(t.exit_reason))}">${esc(reasonWord(t.exit_reason))}</td>` +
+        `<td class="num jr-ud ${zeroCls(d, pcls)}${lg.cls}" data-label="$"${lg.tip}>${d == null ? "—" : d2(d)}</td></tr>`;
+    }).join("");
+    return `<div class="jr-closed-wrap"><table class="jr-table jr-plain-tbl"><thead><tr><th>Company</th><th class="num">Closed</th>` +
+      `<th class="num">Held</th><th class="num">Why it closed</th><th class="num">Result</th></tr></thead><tbody>${rows}</tbody></table>` +
+      `${moreButton(sorted.length, CLOSED_PREVIEW, "closed")}</div>`;
   }
 
-  // The closed list's one fold: for the tap, and for a repaint that found it open.
-  function foldClosed(btn, open) {
-    if (!btn) return;                          // ten closes or fewer: nothing to fold
-    btn.closest(".jr-closed-wrap").classList.toggle("is-open", open);
+  // A list's one fold: for the tap, and for a repaint that found it open. The
+  // open list is repainted from openAll, the closed one by renderSide.
+  function foldList(btn, open) {
+    if (!btn) return;                          // ten trades or fewer: nothing to fold
+    const wrap = btn.closest(".jr-closed-wrap, .jr-open-wrap");
+    wrap.classList.toggle("is-open", open);
+    if (wrap.classList.contains("jr-open-wrap")) openAll = open;
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     btn.firstChild.nodeValue = open ? "Show fewer " : btn.dataset.all;
+  }
+  // One switch, in both lists' headings, each button named for what it adds to its
+  // own list ("More detail" told a test reader playing him nothing about the stop, which
+  // is what he looks for every day).
+  function paintDetail() {
+    document.body.classList.toggle("jr-full", detail);
+    document.querySelectorAll("[data-detail]").forEach((b) => { b.textContent = detail ? "Show less" : b.dataset.detail; });
+    // what an R is stands above the first one on the page
+    document.querySelectorAll("[data-r-line]").forEach((el) => { el.hidden = (el.dataset.rLine === "detail") !== detail; });
+  }
+  // What was pressed stays where it was on the screen while the page changes
+  // height around it.
+  function stayPut(btn, change) {
+    const was = btn.getBoundingClientRect().top;
+    change();
+    window.scrollBy(0, btn.getBoundingClientRect().top - was);
+  }
+  function toggleDetail(btn) {
+    detail = !detail;
+    try {
+      if (detail) localStorage.setItem(DETAIL_KEY, "1"); else localStorage.removeItem(DETAIL_KEY);
+    } catch (_) { /* this page only */ }
+    // the whole page, not the lists alone: a book that did not load has to go on
+    // saying so (it read "No open trades." after a press)
+    stayPut(btn, () => { renderAll(); paintDetail(); });
   }
 
   // UX-20 #13: render a closed trade as a 1000×525 dark PNG card (canvas —
@@ -1700,10 +1907,10 @@
     x.fillStyle = "#aab4c5"; x.font = `600 21px ${mono}`;
     x.fillText(`${fp(t.entry)}  →  ${fp(exit)}`, 48, 262);
     x.fillStyle = "#5b6577"; x.font = `600 15px ${sans}`;
-    x.fillText("entry → exit", 48, 288);
+    x.fillText("bought at → sold at", 48, 288);
     // dates + duration + reason
     x.fillStyle = "#8b96a9"; x.font = `600 16px ${mono}`;
-    x.fillText(`${stamp(openedMs(t))} → ${closeStamp(t)}  ·  ${holdText(t)}  ·  ${t.exit_reason || "manual"}`, 48, 344);
+    x.fillText(`${stamp(openedMs(t))} → ${closeStamp(t)}  ·  ${holdText(t)}  ·  ${reasonWord(t.exit_reason)}`, 48, 344);
     // the hero number: realised R (+ $ underneath when known)
     x.textAlign = "right";
     x.fillStyle = col; x.font = `800 96px ${mono}`;
@@ -1714,7 +1921,7 @@
     // footer rule + caption
     x.strokeStyle = "rgba(110,125,150,0.22)"; x.beginPath(); x.moveTo(48, H - 92); x.lineTo(W - 48, H - 92); x.stroke();
     x.fillStyle = "#5b6577"; x.font = `600 14px ${sans}`;
-    x.fillText("Three-lens 200-SMA scanner · paper journal — every trade logged, wins and losses alike.", 48, H - 58);
+    x.fillText("Pretend money, fixed rules, every trade kept: wins and losses alike.", 48, H - 58);
     cv.toBlob(async (blob) => {
       if (!blob) return;
       const doDownload = () => {
@@ -1790,15 +1997,13 @@
   // THE CYCLE ENDED 2026-09-21 AND ITS READOUT IS IN (REFINE200 #194). New
   // rows have carried hc4-1 since then; w3-1's still-open rows keep their tag
   // and keep closing. Past 30 closes the strip stopped counting toward a
-  // target it had passed and never printed the result, so it now says the
-  // cycle ended, names the current one, and prints the pre-registered readout
-  // — the FIRST 30 gated closes in exit order — against the band fixed at
+  // target it had passed and never printed the result, so it now prints the
+  // pre-registered readout — the FIRST 30 gated closes in exit order — against the band fixed at
   // sign-off (pess +0.056 / mid +0.10 R/trade; kill at or below -0.05,
   // scripts/evidence_brief.py's frozen protocol). It states where the number
   // landed; what to do about it stays the owner's call.
   const W3_TAG = "w3-1";
   const W3_TARGET = 30;
-  const W3_ENDED = "2026-09-21";
   const W3_BAND = { pess: 0.056, mid: 0.10, kill: -0.05 };
 
   // The readout, or null before the 30th gated close. Ties on the 30th exit
@@ -1817,12 +2022,13 @@
       rules: avg(rules), rulesN: rules.length,
     };
   }
-  // Where a per-trade figure sits against the pre-registered band, in words.
-  const w3Verdict = (x) => (x <= W3_BAND.kill
-    ? `below the band (pess +${W3_BAND.pess}) and at or past the ${W3_BAND.kill} kill line`
-    : x < W3_BAND.pess ? `below the band (pess +${W3_BAND.pess})`
-    : x < W3_BAND.mid ? `inside the band (pess +${W3_BAND.pess} to mid +${W3_BAND.mid.toFixed(2)})`
-    : `at or above the band's mid (+${W3_BAND.mid.toFixed(2)})`);
+  // Where a per-trade figure sits against the marks fixed at sign-off: past the
+  // fail line, short of what was hoped for, or within it. [word, class, words]
+  const w3Verdict = (x) => {
+    return x <= W3_BAND.kill ? ["Failed", "pr-trip", `The fail line was ${rfmt(W3_BAND.kill)}`]
+      : x < W3_BAND.pess ? ["Undecided", "pr-hold", `Above the fail line of ${rfmt(W3_BAND.kill)}, short of the ${rfmt(W3_BAND.pess)} hoped for`]
+      : ["Passed", "pr-clear", `The hope was ${rfmt(W3_BAND.pess)} to ${rfmt(W3_BAND.mid)}`];
+  };
 
   // Who took the exit. MECHANICAL_EXITS is the same list deciderSplit uses
   // (defined above), so the strip and the closed-table caption can never disagree
@@ -1836,8 +2042,8 @@
       return {
         symbol: String(r.symbol || "?"),
         market: String(r.market || ""),
-        who: mech ? "rules" : "you",
-        path: reason || "unrecorded",
+        who: mech ? "bot" : "hand",
+        path: reason || "",
         r: typeof r.realized_r === "number" ? r.realized_r : null,
         held: typeof r.hold_days === "number" ? r.hold_days : null,
         exit: String(r.exit_date || ""),
@@ -1845,43 +2051,36 @@
     }).sort((a, b) => String(b.exit).localeCompare(String(a.exit)));
   }
 
-  // TIDE LINE (batch-100 WS-D, 2026-08-20). The 2026-08-20 edge research
-  // measured that a mere reversion of breadth to its 6-month mean (~a -3%
-  // tape) erases over half the book's unrealized R without firing one stop —
-  // and the only place that fact lived was a chat log. The daily
-  // book_stress.json publishes the stress table; this renders its first two
-  // shocks as ONE quiet line so "how much of this profit is tide" is on the
-  // page the profit is on. INERT like the w3 strip: no control, no verb, and
-  // hidden entirely until the artefact exists. Unpriced rows are named (the
-  // report skips-and-counts them; hiding that count would overstate safety).
-  // The file is written once a day, so the line ends with when it was made
-  // (22 Dec 2026): the counts and the marks around it are live, and its base
-  // can be 1R to 2R behind them late in a day.
+  // IF EVERY PRICE FELL AT ONCE (batch-100 WS-D, 2026-08-20; the "tide check"
+  // line until 25 Dec 2026). The 2026-08-20 edge research measured that a mere
+  // reversion of breadth to its 6-month mean (~a -3% market) erases over half
+  // the open trades' gain without firing one stop, and the only place that fact
+  // lived was a chat log. The daily book_stress.json publishes the table; this
+  // prints it, one row a fall. INERT: no control, no verb, and hidden entirely
+  // until the file exists. Trades with no price are counted out loud (hiding
+  // them would overstate safety), and the file is written once a day, so it
+  // says when it was made and on how many trades.
   let TIDE = null, TIDE_REQ = false;
-  function tideHTML(t, open) {
-    if (!t || !Array.isArray(t.shocks) || !t.shocks.length || !t.n_long) return "";
+  function tideHTML(t) {
+    const nLong = finiteOr(t && t.n_long), nSkip = finiteOr(t && t.n_skipped_unpriced);
+    if (!t || !Array.isArray(t.shocks) || !t.shocks.length || !nLong) return "";
     const fmtR = (x) => `${x >= 0 ? "+" : ""}${(+x).toFixed(1)}R`;
-    // batch-100 item 26: the winners/losers split of the SAME unrealized total
-    // (17 winners can hide 13 losers behind one green number).
-    const rs = (open || []).map((p) => p && p.unreal_r).filter((r) => typeof r === "number" && isFinite(r));
-    const wl = rs.length ? ` (${rs.filter((r) => r > 0).length}W/${rs.filter((r) => r <= 0).length}L)` : "";
-    const cells = t.shocks.slice(0, 2).map((s) =>
-      `−${s.shock_pct}% tape ⇒ <b>${fmtR(s.unreal_r)}</b> (${s.stopped} stop${s.stopped === 1 ? "" : "s"})`);
-    const skipped = t.n_skipped_unpriced
-      ? ` · <span class="jr-tide-warn">${t.n_skipped_unpriced} unpriced row${t.n_skipped_unpriced === 1 ? "" : "s"} uncounted</span>` : "";
-    const full = (t.shocks || []).map((s) =>
-      `-${s.shock_pct}%: ${fmtR(s.unreal_r)} unrealized, ${s.stopped} stopped, gives back ${fmtR(s.given_back_r)}`).join("; ");
+    const rows = t.shocks.map((s) =>
+      `<tr><td>${esc(String(s.shock_pct))}%</td><td class="num ${rcls(s.unreal_r)}">${fmtR(s.unreal_r)}</td>` +
+      `<td class="num">${esc(String(s.stopped))}</td></tr>`).join("");
     const made = Date.parse(t.generated_at || "");
-    const asOf = isFinite(made) ? ` · as of ${stamp(made)}` : "";
-    return `<div class="jr-tide" id="bot-tide" title="Uniform pullback applied to every long's mark against its REAL stop (${esc(t.method || "")}). Full table: ${esc(full)}.">` +
-      `<span class="jr-tide-label">tide check:</span> base <b>${fmtR(t.base_unreal_r)}</b> unrealized over ${t.n_long} longs${wl} · ` +
-      cells.join(" · ") + skipped + asOf + `</div>`;
+    const skipped = nSkip
+      ? ` ${nSkip} trade${nSkip === 1 ? " has" : "s have"} no price and ${nSkip === 1 ? "is" : "are"} left out.` : "";
+    return `<div class="jr-digest-hd">📉 If every price fell at once</div>` +
+      `<div class="jr-hc-scroll"><table class="jr-hc-tbl"><thead><tr><th>Prices fall by</th><th class="num">Open trades would stand at</th>` +
+      `<th class="num">Sold at their stops</th></tr></thead><tbody>${rows}</tbody></table></div>` +
+      `<p class="jr-rdist-note">They stood at ${fmtR(t.base_unreal_r)} over ${nLong} trades` +
+      `${isFinite(made) ? ` when this was worked out (${stamp(made)})` : ""}.${skipped}</p>`;
   }
   function renderTide() {
-    document.querySelectorAll("#bot-tide").forEach((el) => el.remove());
-    const host = $("#bot-stats");
+    const host = $("#bot-fall");
     if (!host) return;
-    if (TIDE) { host.insertAdjacentHTML("beforebegin", tideHTML(TIDE, (state.bot || {}).open)); return; }
+    if (TIDE) { host.innerHTML = tideHTML(TIDE); host.hidden = !host.innerHTML; return; }
     if (TIDE_REQ) return;
     TIDE_REQ = true;
     fetchT("data/book_stress.json", { cache: "no-cache" })
@@ -1898,53 +2097,45 @@
     const rows = w3Rows(d);
     const closedN = rows.length;
     if (!openN && !closedN) return "";
-    const byRules = rows.filter((x) => x.who === "rules").length;
+    const byRules = rows.filter((x) => x.who === "bot").length;
     const byOwner = closedN - byRules;
-
-    // The counts clause is omitted at zero closes: "0 by the rules · 0 by you"
-    // is noise before the cycle has produced anything to attribute.
-    const split = closedN
-      ? ` · <b>${byRules}</b> by the rules · <b>${byOwner}</b> by you` : "";
-
-    // The plain-words zero case. Only when closes EXIST and none are the
-    // rules' — a cycle with no closes yet has nothing to disclaim.
-    const flag = (closedN && !byRules)
-      ? `<p class="jr-w3-flag">Every gated close so far is one you took by hand — ` +
-        `<b>${byOwner}</b> of ${byOwner}. Until the rules take an exit of their own, ` +
-        `this sample measures your timing, not the ruleset's.</p>`
-      : "";
-
+    const name = rulesName(W3_TAG);
     const fmt = (x) => (x == null ? "—" : `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`);
+    const ro = w3Readout(d);
+
+    // The plain-words zero case. Only when closed trades EXIST and none are the
+    // bot's: rules with none yet have nothing to disclaim.
+    const flag = (closedN && !byRules)
+      ? `<p class="jr-w3-flag">Every trade closed under ${esc(name)} so far was closed by hand. Until the bot closes one, ` +
+        `this says nothing about them.</p>`
+      : "";
     const list = closedN
-      ? `<details class="jr-w3-fold"><summary>The ${closedN} gated exit${closedN === 1 ? "" : "s"}</summary>` +
+      ? `<details class="jr-w3-fold"><summary>The ${closedN} trade${closedN === 1 ? "" : "s"} closed under ${esc(name)}</summary>` +
         `<ul class="jr-w3-list">` +
         rows.map((x) =>
           `<li>` +
           `<span class="w3-sym">${esc(x.symbol)}</span>` +
           `<span class="w3-mkt">${esc(x.market.toUpperCase())}</span>` +
-          `<span class="w3-who w3-who-${x.who === "rules" ? "bot" : "own"}">` +
-            `${x.who === "rules" ? "🤖 rules" : "✋ you"} · ${esc(x.path)}</span>` +
+          `<span class="w3-who w3-who-${x.who === "bot" ? "bot" : "own"}">` +
+            `${x.who === "bot" ? `🤖 ${esc(reasonWord(x.path))}` : "✋ by hand"}</span>` +
           `<span class="w3-r ${x.r != null && x.r >= 0 ? "pos" : "neg"}">${fmt(x.r)}</span>` +
           `<span class="w3-held">${x.held == null ? "" : x.held + "d"}</span>` +
           `</li>`).join("") +
         `</ul></details>`
       : "";
 
-    // Past the target the counter becomes the readout (REFINE200 #194).
-    const ro = w3Readout(d);
-    const count = ro ? `<b>${closedN}</b> closes` : `<b>${closedN}/${W3_TARGET}</b> closes`;
-    const readout = ro
-      ? `<p class="jr-w3-readout">Readout at ${W3_TARGET} closes (${esc(ro.at)}): <b>${fmt(ro.readout)}</b> a trade — ` +
-        `${w3Verdict(ro.readout)}. All ${ro.n} closes to date: ${fmt(ro.all)}` +
-        `${ro.rulesN ? `; the rules' own ${ro.rulesN} exit${ro.rulesN === 1 ? "" : "s"}: ${fmt(ro.rules)}` : ""}.</p>`
-      : "";
-
+    // The test: the first 30 closed trades, in closing order (REFINE200 #194).
+    const [word, cls, why] = ro ? w3Verdict(ro.readout) : ["Too early", "pr-wait", ""];
+    const read = ro
+      ? `Checked ${esc(prDate(ro.at))}: ${fmt(ro.readout)} a trade over its first ${W3_TARGET}. ${esc(why)}. ` +
+        `All ${ro.n} closed trades: ${fmt(ro.all)} each` +
+        `${ro.rulesN ? `. The ${ro.rulesN} the bot closed itself: ${fmt(ro.rules)} each` : ""}.`
+      : `${closedN} of the ${W3_TARGET} closed trades it is judged on.`;
+    const split = closedN ? `, ${byRules} closed by the bot and ${byOwner} by hand` : "";
     return `<div class="jr-w3" id="bot-w3">` +
-      `<div class="jr-w3-hd" title="Pre-registered live cycle w3-1 (owner-signed 2026-08-02): rules frozen, readout at ${W3_TARGET} gated closes against the pre-registered band. It ended ${W3_ENDED} when the bot moved to the four-cell rules; its still-open rows keep the tag and keep closing. This strip tracks the experiment only; the tiles below read whichever cycle the switch shows, and All takes in the pre-cycle history.">` +
-        `🔬 w3-1 · <span class="jr-w3-ended">ended ${W3_ENDED} · ${esc(LIVE_CYCLE)} is current</span> · ` +
-        `<b>${openN}</b> ${ro ? "still open" : "gated open"} · ${count}${split}</div>` +
-      readout + flag + list +
-      `<div class="jr-w3-band">band pess +0.056 / mid +0.10 R · kill ≤ −0.05</div></div>`;
+      `<h4 class="jr-check-h">${esc(cap1(name))} <span class="pr-frozen">${openN} open${split}</span></h4>` +
+      `<ul class="jr-pr-list"><li><b class="pr-v ${cls}">${word}</b><span class="pr-what">All trades</span>` +
+      `<span class="pr-read">${read}</span></li></ul>` + flag + list + `</div>`;
   }
 
   // ── CURRENT-CYCLE SCOREBOARD, PER ENTRY CELL (REFINE200 #37) ──────────────
@@ -2001,19 +2192,18 @@
     const openN = sum("open"), closedN = sum("closed"), rulesN = sum("rules"), handN = sum("hand");
     if (!openN && !closedN) return "";
     const fmt = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`;
-    const label = (c) => (c.tf ? `${TF_NAME[c.tf] || c.tf} ${c.et}` : "outside the cells");
+    const label = (c) => (c.tf ? `${TF_NAME[c.tf] || c.tf} ${c.et}` : "any other");
     const rowsHTML = cells.map((c) =>
       `<tr><td>${esc(label(c))}</td>` +
-      `<td class="num">${c.open}</td><td class="num">${c.closed}</td>` +
-      `<td class="num">${c.rules ? `<span class="${rcls(c.rulesR)}">${fmt(c.rulesR)}</span>` : "—"}</td>` +
+      `<td class="num">${c.open}</td><td class="num">${c.rules}</td>` +
       `<td class="num">${c.rules ? `<span class="${rcls(c.rulesR / c.rules)}">${fmt(c.rulesR / c.rules)}</span>` : "—"}</td>` +
+      `<td class="num">${c.rules ? `<span class="${rcls(c.rulesR)}">${fmt(c.rulesR)}</span>` : "—"}</td>` +
       `<td class="num">${c.hand ? `${c.hand} · ${fmt(c.handR)}` : "0"}</td></tr>`).join("");
     return `<div class="jr-hc" id="bot-hc">` +
-      `<div class="jr-hc-hd" title="The cycle the bot is in now (bot_rules.json cycle_tag), counted per entry cell. Rules exits are stops, time-stops, trails and targets; a hand close is counted apart because it measures timing, not the cell.">` +
-        `🧪 ${esc(tag)} · current cycle · <b>${openN}</b> open · <b>${closedN}</b> closed` +
-        `${closedN ? ` · <b>${rulesN}</b> by the rules${handN ? ` · <b>${handN}</b> by hand` : ""}` : ""}</div>` +
-      `<div class="jr-hc-scroll"><table class="jr-hc-tbl"><thead><tr><th>Cell</th><th class="num">Open</th><th class="num">Closed</th>` +
-        `<th class="num">Rules R</th><th class="num">Avg R</th><th class="num">By hand</th></tr></thead>` +
+      `<h4 class="jr-check-h">${esc(cap1(rulesName(tag)))} so far, by kind of trade <span class="pr-frozen">${openN} open, ${rulesN} closed by the bot` +
+        `${handN ? `, ${handN} by hand` : ""}</span></h4>` +
+      `<div class="jr-hc-scroll"><table class="jr-hc-tbl"><thead><tr><th>Kind</th><th class="num">Open</th><th class="num">Closed</th>` +
+        `<th class="num">Average</th><th class="num">Total</th><th class="num">By hand</th></tr></thead>` +
         `<tbody>${rowsHTML}</tbody></table></div></div>`;
   }
 
@@ -2388,178 +2578,214 @@
     return out;
   }
 
-  // decision_pack.out_of_reach: what to say of a line whose cycle ended with
-  // too few rows for the read it waits for ("" for any other line).
+  // decision_pack.out_of_reach: a line whose rules ended with too few trades for
+  // the read it waits for, as { most, need } (null for any other line). The pack
+  // words it for its printout; checkpointFold words it for a reader.
   function prOutOfReach(pr, verdict, closed, open) {
     const tag = prCycle(pr), entry = prMode(pr) === "entry";
     const due = verdict === "NOT DUE" ? pr : verdict === "HOLD" ? pr.then : null;
-    if (!due || tag === LIVE_CYCLE) return "";
+    if (!due || tag === LIVE_CYCLE) return null;
     const mine = (r) => r && r.cycle === tag;
     const rows = entry ? prEntries(tag, closed, open).map((e) => e.r)
       : (closed || []).filter((r) => mine(r) && prIsRules(r)).concat((open || []).filter(mine));
     const most = prSelect(rows, pr.cohort || "all").length;
-    if (!rows.length || most >= due.min_n) return "";
-    return `at most ${most} of the ${due.min_n} ${entry ? "entries" : "closes"} its next read needs: ${tag} has ended, `
-      + `so the verdict stays ${verdict}`;
+    return !rows.length || most >= due.min_n ? null : { most, need: due.min_n };
   }
 
-  const OFF_BOOK = { replay: "the decision replay", rosters: "the A+ rosters", forward: "Ignition's forward test" };
-  const prDate = (iso) => (iso ? new Date(iso + "T00:00:00Z").toLocaleDateString(undefined,
-    { day: "numeric", month: "short", timeZone: "UTC" }) : "");
-  // When each cycle's register was frozen (display only; decision_pack's own
+  // ── THE CHECKPOINTS IN A READER'S WORDS (owner, 25 Dec 2026) ─────────────
+  // The strip printed the register as it is filed ("PR-9 HOLD cycle ended"),
+  // and all four test readers named it the part they understood least. The
+  // verdicts, the figures and the frozen register are what they were; only the
+  // words differ, and they are worked out from the register's own fields, so a
+  // later register's lines need no edit here. The id is in the line's tooltip, for
+  // the decision document and the pack, which go by it; it is never printed.
+  // When each register was frozen (display only; decision_pack's own
   // comments carry the dates).
-  const PREREG_FROZEN = { "hc4-1": "14 Oct", "hc4-2": "2 Nov", "hc4-4": "24 Dec" };
-  // One fold per cycle, newest first; a cycle's fold appears once a row
-  // carries its tag (hc4-1's keeps reading as its open rows close).
+  const PREREG_FROZEN = { "hc4-1": "14 Oct, after 6 of its trades had closed", "hc4-2": "2 Nov", "hc4-4": "24 Dec" };
+  const cohortOf = (spec) => { const [k, v] = [String(spec || "").split(":")[0], String(spec || "").split(":").pop()]; return { k, v }; };
+  const cellName = (cell) => { const [tf, et] = cell.split(" "); return `${TF_NAME[tf] || tf} ${et}s`; };
+  // [what is tested, what happens if it fails]
+  function prPlain(p) {
+    const { k, v } = cohortOf(p.cohort);
+    if (p.kind === "go") return ["Proof that it works", `not passed by ${p.max_n} trades: the rules are replaced, not adjusted`];
+    if (p.kind === "shadow") return [`Selling weak trades on day ${p.day}`, `propose it for the next rules: sell any trade that has not reached +${p.floor}R by day ${p.day}`];
+    if (k === "cell") return [cellName(v), `stop buying ${cellName(v)}`];
+    if (k === "cells") { const n = v.split("|").map(cellName).join(" and "); return [n, `stop buying ${n}`]; }
+    if (k === "market") return [`${v.toUpperCase()} against ${cohortOf(p.versus).v.toUpperCase()}`, `stop buying on the ${v.toUpperCase()}, and let its open trades run`];
+    if (k === "grade") return [`${v} grades against ${cohortOf(p.versus).v}`, `buy ${cohortOf(p.versus).v} only`];
+    return ["All trades", "stop and review every rule before changing anything else"];
+  }
+  // [the word, its colour]. HOLD is a trader's word for "keep the shares".
+  function prWord(p, v, out) {
+    if (p.kind === "shadow") return { "TRIPPED": ["Yes", "pr-hold"], "CLEAR": ["No", "pr-clear"] }[v.verdict] || [out ? "Not tested" : "Too early", "pr-wait"];
+    // CLEAR is a line that was not crossed, not a success: "Passed" stood over
+    // -0.23R a trade, and read as the one thing here that works.
+    return { "TRIPPED": ["Failed", "pr-trip"], "NOT PASSED": ["Not passed", "pr-trip"], "CLEAR": ["Did not fail", "pr-wait"], "PASS": ["Passed", "pr-clear"],
+      "HOLD": [p.kind === "go" ? "Not yet" : "Undecided", "pr-hold"], "NO READ": ["Can’t tell", "pr-wait"] }[v.verdict] || [out ? "Not tested" : "Too early", "pr-wait"];
+  }
+  // Every line of one set of rules that is judged on its own trades: [line, verdict,
+  // out of reach]. `day` (ISO) is handed to the one line that has a deadline
+  // (PR-19); left out, that line asks the clock for the UTC date.
+  const prOnBook = (p) => p.kind === "live" || p.kind === "shadow" || p.kind === "go";
+  const prJudged = (d, tag, day) => PREREG.filter((p) => prCycle(p) === tag && prOnBook(p)).map((p) => {
+    const v = p.kind === "shadow" ? prEvaluateShadow(p, d.closed)
+      : p.kind === "go" ? prEvaluateGo(p, d.closed, d.open) : prEvaluate(p, d.closed, d.open, day);
+    return [p, v, prOutOfReach(p, v.verdict, d.closed, d.open)];
+  });
+  // "1 passed" stood over a line that had lost 0.23R a trade and read as the one
+  // thing here that works; "1 did not fail" read as a riddle. So: how many, how
+  // many of them failed, and whether any has passed outright.
+  const tallyText = (words) => {
+    const n = (...of) => words.filter((w) => of.includes(w)).length, failed = n("Failed", "Not passed"), passed = n("Passed");
+    return `${failed || "none"} of ${words.length} failed, ${passed ? `${passed} passed` : "none has passed"}`;
+  };
+  // Newest rules first; a list appears once a trade carries its tag (that of
+  // rules that have ended goes on reading as their open trades close).
   function checkpointLine(d) {
     const cycles = [];
     for (const p of PREREG) if (!cycles.includes(prCycle(p))) cycles.push(prCycle(p));
-    const folds = cycles.slice().reverse().map((tag) => checkpointFold(d, tag)).join("");
-    return folds ? `<div class="jr-pr" id="bot-pr">${folds}</div>` : "";
+    const lists = cycles.slice().reverse().map((tag) => checkpointFold(d, tag)).join("");
+    if (!lists) return "";
+    const veto = PREREG.find((p) => p.veto);
+    return `<div class="jr-pr" id="bot-pr">` +
+      `<p class="jr-pr-note">Each pass mark was written down before the trades it is judged on were all in, with what happens if it is missed. ` +
+        `It is checked once it has the number of trades it needs, and most get a second check later, unless the first settles it. ` +
+        `“Did not fail” does not mean it made money.` +
+        (veto ? ` If a mark is missed but the same kind of trade did well on past prices (${rfmt(veto.veto.min_avg)} each or better), it gets one last check before anything changes.` : "") +
+      `</p>${lists}</div>`;
   }
-  // `day` (ISO) is handed to the one line that has a deadline (PR-19); left
-  // out, that line asks the clock for the UTC date.
   function checkpointFold(d, tag, day) {
     const tagged = (r) => r && r.cycle === tag;
     if (!((d && d.open) || []).some(tagged) && !((d && d.closed) || []).some(tagged)) return "";
-    const fmt = (x) => (x == null ? "—" : `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`);
-    const vCls = { "TRIPPED": "pr-trip", "HOLD": "pr-hold", "CLEAR": "pr-clear", "NOT DUE": "pr-wait",
-                   "NO READ": "pr-wait", "PASS": "pr-clear", "NOT PASSED": "pr-trip" };
-    const mine = PREREG.filter((p) => prCycle(p) === tag);
-    const onBook = (p) => p.kind === "live" || p.kind === "shadow" || p.kind === "go";
-    const judged = mine.filter(onBook)
-      .map((p) => [p, p.kind === "shadow" ? prEvaluateShadow(p, d.closed)
-        : p.kind === "go" ? prEvaluateGo(p, d.closed, d.open) : prEvaluate(p, d.closed, d.open, day)]);
-    const off = mine.filter((p) => !onBook(p));
-    const vsName = (p) => String(p.versus || "").split(":").pop().toUpperCase();
-    // An entry-cohort line (hc4-2, NEXT100 #5) counts entries, a close-order
-    // line closes; a trip the replay veto holds waits for its final re-read.
+    const judged = prJudged(d, tag, day), off = PREREG.filter((p) => prCycle(p) === tag && !prOnBook(p));
+    const vsName = (p) => cohortOf(p.versus).v.toUpperCase();
+    // An entry line (NEXT100 #5) reads the first n trades once each has
+    // closed or reached its time limit; a close-order line counts closed ones.
     const byEntry = (p) => prMode(p) === "entry";
-    const got = (p, v) => (byEntry(p) ? v.entries : v.n);
-    // What an entry-cohort line waits for: its first n entries at their time-stop
-    // horizon. How many of them are in, and how many are there (decision_pack
-    // entry_wait). A held line counted every entry taken instead, so PR-12
-    // read "2nd read 51/40", overdue, with 22 of the 40 at day 29.
+    // How many of an entry line's first n trades have been bought, and how many
+    // of those are there (decision_pack entry_wait). A held line counted every
+    // trade taken instead, so PR-12 read "51/40", overdue, with 22 of the 40 in.
     const horizonDay = MAX_HOLD_DAYS + 1;
     const cohortAt = (p, n) => {
       const ents = prEntries(tag, d.closed, d.open);
       const there = new Set(ents.filter((e) => e.v != null).map((e) => e.r));
       const all = ents.map((e) => e.r), first = prSelect(all, p.cohort).slice(0, n);
       const at = (rows) => rows.filter((r) => there.has(r)).length;
-      // a two-sided line waits for the other side's entries up to the same day
-      // too (prEntryReader): an ASX row gets there a session before NASDAQ's
+      // a two-sided line waits for the other side's trades up to the same day
+      // too (prEntryReader): an ASX one gets there a session before NASDAQ's
       const last = first.length === n ? prEntryDay(first[n - 1]) : "";
       const wks = new Set(first.map((r) => prIsoWeek(prEntryDay(r))));
       const vs = last && p.versus ? prSelect(all, p.versus).filter((r) => (p.pair === "week"
         ? wks.has(prIsoWeek(prEntryDay(r))) : prEntryDay(r) <= last)) : [];
       return { entered: first.length, there: at(first),
-        vs: vs.length ? `and ${at(vs)} of the ${vs.length} ${vsName(p)} entries over the same ${p.pair === "week" ? "weeks" : "days"}` : "" };
+        vs: vs.length ? ` It also waits for the ${vsName(p)} trades bought over the same ${p.pair === "week" ? "weeks" : "days"}: ${at(vs)} of ${vs.length} so far.` : "" };
     };
-    const over = (p, v) => prOutOfReach(p, v.verdict, d.closed, d.open);
-    const status = (p, v) => (over(p, v) ? "cycle ended"
-      : p.kind === "go" ? (v.verdict === "NOT DUE" ? `${Math.min(v.entries, p.min_n)}/${p.min_n} in`
-        : v.verdict === "HOLD" ? `final read ${Math.min(v.n, p.max_n)}/${p.max_n} at day ${horizonDay}` : "")
-      : v.verdict === "NOT DUE" ? `${Math.min(got(p, v), p.min_n)}/${p.min_n}${byEntry(p) ? " in" : ""}`
-      : v.verdict === "HOLD" && p.then ? `${v.reason ? "re-read" : "2nd read"} `
-        + (byEntry(p) ? `${cohortAt(p, p.then.min_n).there}/${p.then.min_n} at day ${horizonDay}` : `${got(p, v)}/${p.then.min_n}`) : "");
-    const summary = judged.map(([p, v]) =>
-      `<span class="pr-cell">${esc(p.id)} <b class="${vCls[v.verdict]}">${esc(v.verdict)}</b>` +
-      `${status(p, v) ? ` <span class="pr-n">${esc(status(p, v))}</span>` : ""}</span>`).join("") +
-      (off.length ? `<span class="pr-cell pr-offbook">${esc(off.map((p) => p.id).join(" · "))} off the book</span>` : "");
-    const goBar = (p) => `PASS needs the average R, less ${p.se_mult} standard errors taken from entry weeks, above 0, `
-      + `over ${p.min_weeks} or more entry weeks, and no market with ${p.market_min_n} or more entries under ${fmt(p.market_floor)}`;
-    const readText = (p, v) => {
-      const ended = over(p, v);
+    const goBar = (p) => ` To pass, the average has to be too high to be luck (above zero after taking off ${p.se_mult} standard errors), ` +
+      `over ${p.min_weeks} or more weeks of buying, with no market of ${p.market_min_n} trades or more under ${rfmt(p.market_floor)}.`;
+    const early = (p) => `Selling early has to win by ${p.min_gain.toFixed(2)}R a trade on ${SHADOW_MARKETS.map((m) => m.toUpperCase()).join(" and on ")}.`;
+    const readText = (p, v, out) => {
+      const ended = out ? ` ${v.verdict === "HOLD" ? "A second check" : "This"} needed ${out.need} trades, and the rules were changed after ${out.most}, ` +
+        `so it ${v.verdict === "HOLD" ? "stays undecided" : "cannot be tested"}.` : "";
       if (p.kind === "go") {
         if (v.verdict === "NOT DUE") {
-          return `${v.entries} of the first ${p.min_n} entries in, ${v.n} at their day-${horizonDay} horizon, `
-            + `over ${v.weeks} entry week${v.weeks === 1 ? "" : "s"} · ${goBar(p)} · `
-            + (ended || `read once at ${p.min_n} entries over ${p.min_weeks} or more entry weeks, and once more at ${p.max_n}`);
+          return `Judged at ${p.min_n} trades, and once more at ${p.max_n}. So far ${v.entries} bought over ${v.weeks} week${v.weeks === 1 ? "" : "s"}, ` +
+            `${v.n} closed or at day ${horizonDay}.${goBar(p)}${ended}`;
         }
-        const low = v.lower == null ? "—" : fmt(v.lower);
-        let s = `read ${prDate(v.read_on)}: ${fmt(v.read_avg)} over ${v.read_n} entries at their horizon, `
-          + `${v.read_weeks} entry weeks, standard error ${v.read_se == null ? "—" : v.read_se.toFixed(2) + "R"}, `
-          + `average less ${p.se_mult} errors ${low}`;
-        if (v.under.length) s += ` · under ${fmt(p.market_floor)}: ${v.under.map((m) => m.toUpperCase()).join(", ")}`;
-        s += ` · ${goBar(p)}`;
-        if (ended) s += ` · ${ended}`;
-        else if (v.verdict === "HOLD") s += ` · final read once the first ${p.max_n} entries are at day ${horizonDay} (${v.n} now)`;
-        return s;
+        return `Checked ${prDate(v.read_on)}: ${rfmt(v.read_avg)} a trade over ${v.read_n} trades and ${v.read_weeks} weeks, ${rfmt(v.lower)} after the standard errors.` +
+          (v.under.length ? ` Under ${rfmt(p.market_floor)}: ${v.under.map((m) => m.toUpperCase()).join(", ")}.` : "") + goBar(p) +
+          (ended || (v.verdict === "HOLD" ? ` Last check at ${p.max_n} trades: ${v.n} so far.` : ""));
       }
       if (v.verdict === "NO READ") {
-        return `${v.by_deadline} entries by ${prDate(p.deadline)}, under the ${p.deadline_min_n} a read needs · ${v.reason}`;
+        return `Only ${v.by_deadline} trade${v.by_deadline === 1 ? "" : "s"} by ${prDate(p.deadline)}, under the ${p.deadline_min_n} it needs, so past prices decide instead.`;
       }
-      if (v.verdict === "NOT DUE" && byEntry(p)) {
+      if (v.verdict === "NOT DUE") {
+        if (ended) return ended.trim();
+        if (!byEntry(p)) return `Judged at ${p.min_n} closed trades: ${v.n} so far.${p.kind === "shadow" ? ` ${early(p)}` : ""}`;
         const c = cohortAt(p, p.min_n);
-        return `${c.entered} of the first ${p.min_n} entries in, ${c.there}`
-          + ` at their day-${horizonDay} horizon${c.vs ? ` (${c.vs})` : ""} · `
-          + (ended || `read once ${c.vs ? "all" : `the first ${p.min_n} all`} are`)
-          + (p.deadline && !ended ? `, or on the entries taken by ${prDate(p.deadline)} if that comes first (under ${p.deadline_min_n} by then: ${PR_NO_READ})` : "");
+        return `Judged on its first ${p.min_n} trades, once each has closed or reached day ${horizonDay}: ` +
+          (c.entered < p.min_n ? `${c.entered} bought, ${c.there} there so far.` : `${c.there} so far.`) + c.vs +
+          (p.deadline ? ` If they are not in by ${prDate(p.deadline)}, it is judged on the trades bought by then; under ${p.deadline_min_n}, past prices decide instead.` : "");
       }
-      if (v.verdict === "NOT DUE") return `${v.n} of ${p.min_n} rules closes so far${ended ? ` · ${ended}` : ""}`;
       if (p.kind === "shadow") {
-        return `read ${prDate(v.read_on)} over ${v.read_n} closes: ` + SHADOW_MARKETS.map((m) => {
+        return `Checked ${prDate(v.read_on)} over ${v.read_n} closed trades. ` + SHADOW_MARKETS.map((m) => {
           const b = v.by_market[m];
-          return `${m.toUpperCase()} rules ${fmt(b.rules_avg)} vs cut ${fmt(b.cut_avg)}`;
-        }).join(" · ") + ` · the cut must win by +${p.min_gain.toFixed(2)}R in each`;
+          return `${m.toUpperCase()}: ${rfmt(b.rules_avg)} each as it was, ${rfmt(b.cut_avg)} sold early`;
+        }).join(". ") + `. ${early(p)}`;
       }
-      let s = `read ${prDate(v.read_on)}: ${fmt(v.read_avg)} over ${v.read_n} ${byEntry(p) ? "entries at their horizon" : "closes"}`;
-      if (v.versus_avg != null) s += ` vs ${vsName(p)} ${fmt(v.versus_avg)}`;
       const line = v.second ? p.then.line : p.line;
-      s += line == null ? ` · trips ${p.gap.toFixed(2)}R or more below ${vsName(p)}`
-        : ` · line ${fmt(line)}${p.versus ? ` and ${p.gap.toFixed(2)}R below ${vsName(p)}` : ""}`;
-      if (v.reason) s += ` · ${v.reason}`;
-      if (ended) s += ` · ${ended}`;
-      else if (v.verdict === "HOLD" && p.then) {
-        const c = byEntry(p) ? cohortAt(p, p.then.min_n) : { there: got(p, v) };
-        const now = `(${c.there} now${c.vs ? `, ${c.vs}` : ""})`;
-        s += v.reason ? ` ${now}`
-          : byEntry(p) ? ` · second read once the first ${p.then.min_n} entries are at day ${horizonDay} ${now}`
-          : ` · second read at ${p.then.min_n} closes ${now}`;
+      let s = `Checked ${prDate(v.read_on)}: ${rfmt(v.read_avg)} a trade over ${v.read_n} trades`;
+      if (v.versus_avg != null) s += `, against ${rfmt(v.versus_avg)} for ${vsName(p)}`;
+      s += line == null ? `. It fails if it is ${p.gap.toFixed(2)}R or more behind ${vsName(p)}.`
+        : `. It fails at ${rfmt(line)} or worse${p.versus ? ` if that is also ${p.gap.toFixed(2)}R or more behind ${vsName(p)}` : ""}.`;
+      if (v.reason && v.second) s += ` This was its last check, given because the same kind of trade did well on past prices.`;
+      if (ended) return s + ended;
+      if (v.verdict === "HOLD" && p.then) {
+        const c = byEntry(p) ? cohortAt(p, p.then.min_n) : { there: v.n, vs: "" };
+        s += v.reason ? ` It failed that, but the same kind of trade did well on past prices (${rfmt(p.veto.replay_avg)} each over ${p.veto.replay_n}), ` +
+            `so it gets one last check at ${p.then.min_n} trades, failing at ${rfmt(p.then.line)}: ${c.there} so far.`
+          // only a line with a mark to pass can be a close call; one without gets
+          // its second check however good the first was. A stricter second mark is
+          // said: PR-12 stood at -0.16R, safe by its first mark, failing its second.
+          : ` ${p.pass != null ? "Too close to call: a" : "It did not fail. A"} second check comes at ${p.then.min_n} trades${byEntry(p) ? `, once each has closed or reached day ${horizonDay}` : ""}` +
+            `${p.then.line !== p.line ? `, and fails at ${rfmt(p.then.line)} or worse` : ""}: ${c.there} so far.${c.vs}`;
       }
       return s;
     };
     // A line whose answer the rules already carry says so (PR-1 and PR-12: the
-    // 3D reclaim left the entry cells with hc4-3 on 22 Dec 2026, and both went
-    // on asking for it). Read off the cells bot_rules.json publishes, so the
-    // next cell dropped needs no edit here; display only, the register's own
+    // 3-Day reclaim left the bot's setups with hc4-3 on 22 Dec 2026, and both
+    // went on asking for it). Read off the setups bot_rules.json publishes, so
+    // the next one dropped needs no edit here; display only, the register's own
     // words and verdicts stay as frozen.
     const alreadyDone = (p) => String(p.cohort || "").startsWith("cell:")
       && !ENTRY_CELLS.some(([tf, et]) => p.cohort === `cell:${tf} ${et}`);
-    const judgedItems = judged.map(([p, v]) =>
-      `<li><span class="pr-id">${esc(p.id)}</span><span class="pr-what">${esc(p.label)}</span>` +
-      `<b class="pr-v ${vCls[v.verdict]}">${esc(v.verdict)}</b>` +
-      `<span class="pr-read">${esc(readText(p, v))}</span>` +
-      `<span class="pr-act">${p.kind === "go" ? "Written down" : "Pre-registered response"}: ${esc(p.action)}` +
-      `${alreadyDone(p) ? " · already done: the live cycle no longer trades this setup" : ""}</span></li>`).join("");
-    const offItems = off.map((p) =>
-      `<li><span class="pr-id">${esc(p.id)}</span><span class="pr-what">${esc(p.label)}</span>` +
-      `<span class="pr-v pr-wait">off the book</span>` +
-      `<span class="pr-read">decided by ${esc(OFF_BOOK[p.kind] || p.kind)}, not by closes</span>` +
-      `<span class="pr-act">${esc(p.action)}</span></li>`).join("");
+    const item = (p, word, cls, read, act) =>
+      `<li data-pr="${esc(p.id)}" title="${esc(p.id)} in the decision document"><b class="pr-v ${cls}">${esc(word)}</b><span class="pr-what">${esc(prPlain(p)[0])}</span>` +
+      `<span class="pr-read">${esc(read)}</span><span class="pr-act">${esc(act)}</span></li>`;
+    const judgedItems = judged.map(([p, v, out]) => {
+      const [word, cls] = prWord(p, v, out), act = prPlain(p)[1];
+      return item(p, word, cls, readText(p, v, out),
+        `${p.kind === "go" ? "If" : p.kind === "shadow" ? "If yes:" : word === "Failed" ? "The plan if it failed:" : "If it fails:"} ${act}.${alreadyDone(p) ? " Done: the bot no longer buys these." : ""}`);
+    }).join("");
+    // The questions these trades do not answer are one line: they are about past
+    // prices and other pages, and five rows of them told a reader nothing.
+    const offItems = !off.length ? "" : `<li class="pr-off" title="${esc(off.map((p) => p.id).join(", "))} in the decision document">` +
+      `${off.length} more question${off.length === 1 ? " is" : "s are"} judged on past prices and other records, not on the trades on this page.</li>`;
     const frozen = PREREG_FROZEN[tag] || "";
-    const howRead = mine.some(byEntry)
-      ? `Each live line is read once, over the cycle's first n ${esc(tag)} entries, on the day the last of them reaches its time-stop horizon (set 3 Nov) - never as a rolling number.`
-      : `Each is read once, on the day its n-th ${esc(tag)} rules close lands - never as a rolling number.`;
-    return `<details class="jr-pr-fold" data-cycle="${esc(tag)}"><summary title="The checkpoints the owner's decision pack froze${frozen ? ` on ${esc(frozen)}` : ""} (docs/DECISIONS_2026-10-14.md). ${howRead} Mirrors scripts/decision_pack.py.">` +
-        `📋 ${esc(tag)} checkpoints${frozen ? ` <span class="pr-frozen">frozen ${esc(frozen)}</span>` : ""}${summary}</summary>` +
-        `<ul class="jr-pr-list">${judgedItems}${offItems}</ul>` +
-        `<p class="jr-pr-note">A verdict is the frozen line's. Before acting on a trip the register's replay veto is read: ` +
-        `if the decision replay shows the same cohort at +0.05R a trade or better (stocks, with the time stop), it holds for one more read at the line's second n, and that read is final (PR-1: re-read at 40 closes, set 3 Nov).</p>` +
-      `</details>`;
+    return `<section class="jr-check" data-cycle="${esc(tag)}">` +
+      `<h4 class="jr-check-h">${esc(cap1(rulesName(tag)))} <span class="pr-frozen">${frozen ? `pass marks set ${esc(frozen)} · ` : ""}` +
+        `${esc(tallyText(judged.map(([p, v, out]) => prWord(p, v, out)[0])))}</span></h4>` +
+      `<ul class="jr-pr-list">${judgedItems}${offItems}</ul></section>`;
+  }
+  // The fold's own line: how many marks were missed and met across every set of
+  // rules with a trade, the first one's own test included. The misses are said
+  // with the fold shut.
+  function checksTally(d) {
+    const has = (tag) => [...(d.open || []), ...(d.closed || [])].some((r) => r && r.cycle === tag);
+    const words = [];
+    for (const tag of new Set(PREREG.map(prCycle))) if (has(tag)) for (const [p, v, out] of prJudged(d, tag)) words.push(prWord(p, v, out)[0]);
+    const ro = w3Readout(d);
+    if (ro) words.push(w3Verdict(ro.readout)[0]);
+    return words.length ? tallyText(words) : "";
   }
 
-  // THE CYCLE SWITCH (the owner's "20 more" #15, 2 Nov): the record tiles,
-  // the equity curve and the closed trades for one cycle or for all of them,
-  // so a new cycle's record is not read through the old one's. The cycle
-  // lines, checkpoints and the rules-vs-hand chart above stay whole.
-  // Finding #38 (22 Dec): with nothing saved the page opens on the LIVE cycle
-  // (bot_rules.json cycle_tag), which has a pill before its first fill; "All"
-  // stays one tap away. The choice is a per-viewer convenience (localStorage,
-  // try/catch) and a saved one wins while the switch still offers it.
-  // cycleSaved is what this viewer picked ("" = nothing); cycleView is the
-  // view in force, resolved by cyclePick on every paint because the live
-  // cycle arrives with the rules file and the book's cycles with the book.
+  // THE SWITCH (the owner's "20 more" #15, 2 Nov): the result tiles, the running
+  // total and the closed trades under one set of rules or under all of them, so
+  // new rules' record is not read through the old ones'. The table of the sets,
+  // the bot-against-by-hand chart and the tests stay whole.
+  // WHAT IT OPENS ON, with nothing saved (defaultView): the rules in force
+  // (bot_rules.json cycle_tag) once the bot has closed CELL_MIN_N of their
+  // trades, the count at which one group of trades is first judged anywhere
+  // here; until then everything, and the line under the pills says why. From 22
+  // to 25 Dec 2026 it opened on the newest rules whatever they held (finding
+  // #38), so their first weeks were three empty boxes over 250 closed trades
+  // (owner: "What is no rules closes yet in HC4-4"). The table underneath keeps
+  // #38's point: each set's own record is in plain sight beside the others.
+  // The choice is a per-viewer convenience (localStorage, try/catch) and a saved
+  // one wins while the switch still offers it. cycleSaved is what this viewer
+  // picked ("" = nothing; "live" = the rules in force, whichever they are by
+  // then); cycleView is the view in force, resolved by cyclePick on every paint
+  // because the rules in force arrive with the rules file and the rest with the
+  // book.
   const CYC_KEY = "gbs:jr-cycle";
   let cycleSaved = "";
   try { cycleSaved = localStorage.getItem(CYC_KEY) || ""; } catch (_) { /* private window */ }
@@ -2573,34 +2799,89 @@
     }
     return Object.keys(first).sort((a, b) => (first[a] < first[b] ? -1 : 1));
   }
-  // The pills: the book's cycles oldest first, then the live cycle when no
-  // row carries it yet.
+  // The pills: the sets of rules in the book, oldest first, then the ones in
+  // force when no trade carries them yet.
   function cycleTags(d) {
     const tags = cyclesIn(d);
     if (LIVE_CYCLE && !tags.includes(LIVE_CYCLE)) tags.push(LIVE_CYCLE);
     return tags;
   }
+  const liveClosed = (d) => ((d && d.closed) || []).filter((r) => r && r.cycle === LIVE_CYCLE && prIsRules(r)).length;
+  const defaultView = (d) => (liveClosed(d) >= CELL_MIN_N ? LIVE_CYCLE : "all");
   function cyclePick(d) {
     const tags = cycleTags(d);
     // An empty book has nothing to narrow: no switch, every row in view.
     if (!((d.closed || []).length + (d.open || []).length)) { cycleView = "all"; return ""; }
-    cycleView = cycleSaved === "all" || tags.includes(cycleSaved) ? cycleSaved : LIVE_CYCLE;
+    const want = cycleSaved === "live" ? LIVE_CYCLE : cycleSaved;
+    cycleView = want === "all" || tags.includes(want) ? want : defaultView(d);
     const btn = (v, label) => `<button type="button" class="jr-cyc-b${cycleView === v ? " is-on" : ""}" ` +
       `data-cyc="${esc(v)}" aria-pressed="${cycleView === v}">${esc(label)}</button>`;
-    return `<span class="jr-cyc" role="group" aria-label="Show one cycle">` +
-      btn("all", "All") + tags.map((t) => btn(t, t === LIVE_CYCLE ? `${t} · live` : t)).join("") + `</span>`;
+    return `<span class="jr-cyc" role="group" aria-label="Show the trades of one set of rules">` +
+      btn("all", "All trades") + `<span class="jr-cyc-lbl">or only the rules from</span>` +
+      tags.map((t) => btn(t, `${VivekUtil.rulesDay(t)}${t === LIVE_CYCLE ? " (now)" : ""}`)).join("") + `</span>`;
   }
   const inView = (rows) => cycleView === "all" ? rows : rows.filter((r) => r && r.cycle === cycleView);
-  // A pill was tapped. The live cycle IS the default, so picking it clears
-  // the saved choice: the page then follows the next cycle when this one ends
-  // instead of staying on an ended one. "All" or an older cycle is a choice
-  // and is kept.
+  // A pill was tapped. The view the page would open on anyway clears the saved
+  // choice, and the rules in force are kept as "live", never by their code:
+  // either way the page follows the next rules when these end. Any other set, or
+  // All while a set is the default, is a choice and is kept.
   function pickCycle(pick) {
-    cycleSaved = pick === LIVE_CYCLE ? "" : pick;
+    cycleSaved = pick === defaultView(state.bot) ? "" : pick === LIVE_CYCLE ? "live" : pick;
     try {
       if (cycleSaved) localStorage.setItem(CYC_KEY, cycleSaved); else localStorage.removeItem(CYC_KEY);
     } catch (_) { /* per-viewer only */ }
     renderSide("bot", true);
+  }
+  // What the dates on the pills are, and which trades the numbers below are for:
+  // one paragraph under them, for somebody who has never seen the page.
+  function whichText(d) {
+    if (!((d.closed || []).length + (d.open || []).length)) return "";
+    const lead = "The bot’s rules change from time to time, and each trade counts under the rules it was bought with.";
+    if (cycleView !== "all") {
+      // "ran until", never "bought from .. to ..": a trade bought earlier on the
+      // day of a change belongs to the older rules (AMC, 24 Dec 2026)
+      const tags = cycleTags(d), from = VivekUtil.rulesFrom(cycleView), next = VivekUtil.rulesFrom(tags[tags.indexOf(cycleView) + 1]);
+      return `${lead} This shows only what was bought under ${rulesName(cycleView)}${from ? (next ? `, which ran until ${prDate(next)}` : ", the ones it uses now") : ""}.`;
+    }
+    const n = liveClosed(d);
+    if (n >= CELL_MIN_N) return `${lead} This shows every trade it has closed.`;
+    return `${lead} The newest rules, from ${VivekUtil.rulesDay(LIVE_CYCLE)}, have ${n ? `only ${n} closed trade${n === 1 ? "" : "s"} so far` : "no closed trades yet"}, so this shows every trade it has closed.`;
+  }
+  // HOW EACH SET OF RULES DID: every set beside the others, oldest first, with
+  // what changed in it, whatever the switch shows. It was a fold under the chart
+  // ("As a table, by cycle") and is in the open since 25 Dec 2026, with the open
+  // trades of each set in it: that is where "4 hc4-3 · 41 hc4-2 · 10 hc4-1"
+  // under the headline went. The trades from before the first set carry no code
+  // and have a line of their own. An average over fewer than CELL_MIN_N trades
+  // is printed grey: it is there to be seen, not judged.
+  function setsTable(d) {
+    const sums = rulesHandByCycle(d.closed), rows = [...(d.closed || []), ...(d.open || [])].filter(Boolean);
+    const tags = cycleTags(d);
+    const line = (tag, i) => {
+      const c = sums.find((x) => x.cycle === tag) || { rn: 0, rr: 0, hn: 0, hr: 0 };
+      const mine = rows.filter((r) => String(r.cycle || "") === tag);
+      if (!tag && !mine.length) return "";
+      const nOpen = mine.length - c.rn - c.hn - (d.closed || []).filter((r) => r && String(r.cycle || "") === tag
+        && !(typeof r.realized_r === "number" && isFinite(r.realized_r))).length;
+      // Under the day: how far it runs. The next set's first day, or "now".
+      const next = VivekUtil.rulesFrom(tags[i]), first = mine.map((r) => String(r.entry_date || "")).filter(Boolean).sort()[0];
+      const span = !tag ? (first ? `from ${prDate(first)}` : "") : tag === LIVE_CYCLE ? "now" : next ? `to ${prDate(next)}` : "";
+      const few = c.rn < CELL_MIN_N;
+      const num = (v, text, grey) => `<td class="num${grey ? " is-few" : ` ${zeroCls(v, rcls)}`}"${grey ? ` title="Fewer than ${CELL_MIN_N} trades: too few to judge"` : ""}>${text}</td>`;
+      // Plain: cents and dollars, whose columns add up to the figures above them.
+      const usd = (keep) => (d.closed || []).reduce((s, r) => s + (r && String(r.cycle || "") === tag && isMechanical(r) === keep ? dollarsOf(r) || 0 : 0), 0);
+      const bot = usd(true), own = usd(false), avg = c.rr / c.rn;
+      return `<tr data-set="${esc(tag)}"><td class="jr-set-day">${tag ? esc(VivekUtil.rulesDay(tag)) : `Before ${esc(VivekUtil.rulesDay(tags[0]))}`}` +
+        `${span ? `<small>${esc(span)}</small>` : ""}</td>` +
+        `<td class="jr-set-what">${tag ? esc(VivekUtil.rulesWhat(tag)) : "The first rules."}</td>` +
+        `<td class="num">${nOpen}</td><td class="num">${c.rn}</td>` +
+        `${!c.rn ? `<td class="num">—</td><td class="num">—</td>` : detail ? num(avg, rfmt(avg), few) + num(c.rr, rfmt(c.rr)) : num(avg, signOf(avg) + centsOf(avg), few) + num(bot, dfmt(bot))}` +
+        `<td class="num">${c.hn ? `${detail ? rfmt(c.hr) : dfmt(own)}<small>${c.hn} trade${c.hn === 1 ? "" : "s"}</small>` : "—"}</td></tr>`;
+    };
+    const body = ["", ...tags].map(line).join("");
+    return rows.length ? `<table class="jr-hc-tbl jr-sets-tbl"><thead><tr><th>Rules from</th><th class="jr-set-what">What changed</th><th class="num">Open now</th>` +
+      `<th class="num">Closed by the bot</th><th class="num">${detail ? "Average" : "For each $1 at risk"}</th><th class="num">Total</th><th class="num">Closed by hand</th></tr></thead>` +
+      `<tbody>${body}</tbody></table>` : "";
   }
 
   // THE RECORD the tiles print (finding #38, 22 Dec): the view's closes the
@@ -2624,82 +2905,120 @@
       nOpen: open.length, withOpenN: n, withOpenR, withOpenAvg: n ? withOpenR / n : null,
     };
   }
-  // The open rows by the cycle that took them, newest cycle first, and (unless
-  // `tail` is false) the live cycle named even at none: the open book is not
-  // the live cycle's until its rows have turned over. "" when no open row
-  // carries a cycle: there is no mix to state.
-  function openMix(open, tail) {
-    const rows = (open || []).filter(Boolean);
-    const n = {};
-    for (const r of rows) { const k = r.cycle ? String(r.cycle) : ""; n[k] = (n[k] || 0) + 1; }
-    const parts = cyclesIn({ open: rows }).reverse().map((t) => `${n[t]} ${t}`);
-    if (!parts.length) return "";
-    if (n[""]) parts.push(`${n[""]} untagged`);
-    if (tail !== false && LIVE_CYCLE && !n[LIVE_CYCLE]) parts.push(`none ${LIVE_CYCLE}`);
-    return parts.join(" · ");
+  // THE WHOLE ACCOUNT (25 Dec 2026): what it started with, plus every closed
+  // trade (by the bot and by hand), plus what the open trades have banked at
+  // their targets (less their buying costs, which realized_r carries from the
+  // fill on), plus what they are up or down now. The last two are the
+  // engine's own reading of an open trade (vivek_guard: _unreal_r plus
+  // realized_r, times risk_usd). The page said each part somewhere and the sum
+  // nowhere, and led with the last one, in green: on 25 Dec it read +$2,830
+  // over an account that was down $7,253. All in US$ (fxOf).
+  function accountNow(book) {
+    const closed = ((book && book.closed) || []).filter(Boolean), open = ((book && book.open) || []).filter(Boolean);
+    const done = closed.reduce((s, t) => s + (dollarsOf(t) || 0), 0);
+    const banked = open.reduce((s, t) => s + (dollarsOf(t) || 0), 0);
+    const held = open.reduce((s, t) => s + (t.unreal_usd != null ? t.unreal_usd * fxOf(t) : 0), 0);
+    // `banked` carries every open trade's buying costs: with no part of any sold,
+    // it is those alone, a small loss that was never a sale
+    const what = open.some(partSold) ? "parts" : "costs";
+    return { start: startCapital(), done, banked, held, what, now: startCapital() + done + banked + held };
+  }
+  // The same sum line by line, in the fold at the foot of the page: "how can it
+  // be down when the number at the top is green?" was every test reader's next
+  // question, and the headline's tooltip is a long read on a phone. Each line is
+  // rounded to the cent first, so the column adds up to its own last line. []
+  // while there is no trade to add up (a book that did not load is not $150,000).
+  function accountLines(book) {
+    const { hand, nHand, nOpen, nRules } = viewRecord(book);
+    if (!(nRules + nHand + nOpen)) return [];
+    const cents = (v) => Math.round(v * 100) / 100, a = accountNow(book);
+    const byHand = hand.reduce((s, t) => s + (dollarsOf(t) || 0), 0);
+    const rows = [["It is counted from", cents(a.start)], ["Trades the bot closed", cents(a.done - byHand)]]
+      .concat(nHand ? [["Trades closed by hand", cents(byHand)]] : [])
+      .concat(nOpen ? [[a.what === "parts" ? "Parts already sold of open trades, less costs" : "What it cost to buy the open trades", cents(a.banked)], ["What is still held of open trades", cents(a.held)]] : []);
+    return rows.concat([["The whole account now", rows.reduce((s, r) => s + r[1], 0)]]);
+  }
+  function renderAccountSum() {
+    const box = $("#jr-sum");
+    if (!box) return;
+    const rows = accountLines(state.bot), end = rows.length - 1;
+    box.innerHTML = rows.map(([what, v], i) => `<div><dt>${what}</dt>` +
+      `<dd${i > 0 && i < end ? ` class="${zeroCls(v, pcls)}"` : ""}>${i > 0 && i < end ? d2(v) : d2(v).replace(/^\+/, "")}</dd></div>`).join("");
   }
 
-  // `viewOnly` = a cycle pill was tapped: redraw what follows the chosen cycle
-  // (the pills, the record and its note, the curve, the closed list) and leave
-  // what reads the whole book as it is (the boards above the tiles, the
-  // rules-v-hand chart, the open table and its folds).
+  // `viewOnly` = a pill was tapped: redraw what follows the chosen rules (the
+  // pills and the line under them, the record and its note, the running total,
+  // the closed list) and leave what reads the whole book as it is (the table of
+  // the sets, the tests, the bot-against-by-hand chart, the open table and its
+  // folds).
   function renderSide(side, viewOnly) {
     const d0 = state[side], pre = side;
     // The switch is resolved BEFORE the rows are narrowed: cyclePick settles
-    // which view is in force (a saved choice, else the live cycle).
+    // which view is in force (a saved choice, else defaultView's).
     const pickHTML = side === "bot" ? cyclePick(d0) : "";
-    // The bot side reads through the cycle switch; the record, the curve and
-    // the closed table below see only the chosen cycle.
+    // The bot side reads through the switch; the record, the running total and
+    // the closed table below see only the chosen rules' trades.
     const d = side === "bot" ? { ...d0, closed: inView(d0.closed || []), open: inView(d0.open || []) } : d0;
     if (side === "bot") {
-      const pick = $("#bot-cycle-pick") || (() => {
-        const hd = document.querySelector("#sec-bot .side-hd");
-        if (!hd) return null;
-        hd.insertAdjacentHTML("beforeend", `<span id="bot-cycle-pick"></span>`);
-        return $("#bot-cycle-pick");
-      })();
+      const pick = $("#bot-cycle-pick");
       if (pick) pick.innerHTML = pickHTML;
+      const say = $("#bot-which");
+      if (say) say.textContent = whichText(d0);
     }
-    // The record is the RULES' closes of the view (finding #38): the tiles
-    // and the curve read them alone, and the hand closes print apart.
+    // The record is the BOT's closed trades of the view (finding #38): the tiles
+    // and the running total read them alone, and the hand closes print apart.
     const rec = viewRecord(d);
     const s = stats(rec.rules, d.open.length);
     const tiles = $("#" + pre + "-stats"), noteEl = $("#" + pre + "-rec");
-    if (rec.nRules + rec.nHand + rec.nOpen || cycleView === "all") statCards(tiles, s, rec);
-    else tiles.innerHTML = recordEmpty(cycleView, openMix(d0.open, false));
-    if (noteEl) noteEl.innerHTML = d0.open.length || d0.closed.length ? recordNote(rec, d0, cycleView) : "";
+    const acct = cycleView === "all" && (d0.closed || []).length + (d0.open || []).length ? accountNow(d0) : null;
+    if (rec.nRules + rec.nHand + rec.nOpen || cycleView === "all") statCards(tiles, s, rec, acct);
+    else tiles.innerHTML = recordEmpty(cycleView);
+    if (noteEl) noteEl.innerHTML = recordNote(rec, acct);
     if (side === "bot" && !viewOnly) {
-      const host = $("#bot-stats");
-      // The checkpoint folds and the old cycle's list of exits keep their
-      // open/shut state across the 3-minute repaint: a re-render must not snap
-      // shut what the owner is reading.
-      const w3Open = !!document.querySelector("#bot-w3 details[open]");
-      document.querySelectorAll("#bot-w3, #bot-hc").forEach((el) => el.remove());
-      const prOpen = [...document.querySelectorAll("#bot-pr details[open]")].map((f) => f.dataset.cycle);
-      document.querySelectorAll("#bot-pr").forEach((el) => el.remove());
-      // The current cycle first, its checkpoints, then the ended cycle
-      // (REFINE200 #37/#194; owner item 6).
-      if (host) host.insertAdjacentHTML("beforebegin", cycleLine(d0));
-      if (host) host.insertAdjacentHTML("beforebegin", checkpointLine(d0));
-      for (const f of document.querySelectorAll("#bot-pr details")) if (prOpen.includes(f.dataset.cycle)) f.open = true;
-      if (host) host.insertAdjacentHTML("beforebegin", w3Line(d0));
-      if (w3Open) document.querySelectorAll("#bot-w3 details").forEach((f) => { f.open = true; });
+      const table = $("#bot-sets");
+      if (table) table.innerHTML = setsTable(d0);
+      // The tests, in the one fold at the end of the card. The fold itself is in
+      // the page's markup, so it stays as the reader left it over the 3-minute
+      // repaint; the 2 Aug rules' list of trades inside it is drawn again each
+      // time and has its open/shut state carried over.
+      const box = $("#bot-checks"), body = $("#bot-checks-body"), tally = $("#bot-checks-n");
+      if (box && body) {
+        const w3Open = !!document.querySelector("#bot-w3 details[open]");
+        // The rules in force by kind of trade, then each set's pass marks, then
+        // the 2 Aug rules' own test (REFINE200 #37/#194; owner item 6).
+        body.innerHTML = cycleLine(d0) + checkpointLine(d0) + w3Line(d0);
+        box.hidden = !body.innerHTML;
+        if (tally) tally.textContent = checksTally(d0);
+        if (w3Open) document.querySelectorAll("#bot-w3 details").forEach((f) => { f.open = true; });
+      }
       renderTide();
     }
-    // The same rules closes as the tiles, in the same exit order, so the Max
-    // drawdown tile and this curve cannot describe different sets (TOP100 #30).
-    drawEquity(pre + "-equity", series(rec.rules), cycleView === "all" ? "" : cycleView);
+    if (side === "bot") {
+      // The table's line for the rules on the switch is lit.
+      document.querySelectorAll("#bot-sets tr[data-set]").forEach((tr) => {
+        tr.classList.toggle("is-on", cycleView !== "all" && tr.dataset.set === cycleView);
+      });
+      // One set's running total, drawn when one set is on the switch and has
+      // something to draw. Over all of them it would be the blue line of the
+      // chart under it a second time.
+      const of = $("#bot-equity-of");
+      if (of) of.textContent = cycleView === "all" ? "" : `${rulesName(cycleView)}, closed by the bot, in dollars${detail ? " and in R" : ""}`;
+      document.querySelectorAll("#sec-bot .jr-one-set").forEach((el) => { el.hidden = cycleView === "all" || !rec.nRules; });
+    }
+    // The same closed trades as the tiles, in the same order, so the Worst fall
+    // tile and this line cannot describe different sets (TOP100 #30).
+    drawEquity(pre + "-equity", series(rec.rules), cycleView === "all" ? "" : rulesName(cycleView));
     if (!viewOnly) {
       if (side === "bot") drawRulesHand("bot-rchart", d0);
       paintOpen(side);
     }
-    // So does the closed list: until 22 Dec 2026 the repaint folded it and threw
-    // whoever was reading it up the page, every three minutes. A tap on another
-    // cycle starts it shut, because that is another list.
+    // The closed list keeps its fold too: until 22 Dec 2026 the repaint folded it
+    // and threw whoever was reading it up the page, every three minutes. A tap on
+    // another set of rules starts it shut, because that is another list.
     const box = $("#" + pre + "-closed");
     const wasOpen = !viewOnly && !!box.querySelector(".jr-closed-wrap.is-open");
     box.innerHTML = deciderHTML(d.closed) + closedRows(d.closed, side);
-    if (wasOpen) foldClosed(box.querySelector("[data-more]"), true);
+    if (wasOpen) foldList(box.querySelector("[data-more]"), true);
     $("#" + pre + "-open-n").textContent = d0.open.length ? `(${d0.open.length})` : "";
     $("#" + pre + "-closed-n").textContent = d.closed.length ? `(${d.closed.length})` : "";
     return s;
@@ -2734,16 +3053,16 @@
     const avg = (c) => c.sumR / c.n;
     const read = all.filter((c) => c.n >= CELL_MIN_N).sort((a, b) => avg(b) - avg(a));
     const few = all.filter((c) => c.n < CELL_MIN_N).map((c) => `${c.key} (${c.n})`).join(", ");
-    const lbl = (words) => `<span class="jr-ec-lbl" title="The rules' closes only, every cycle, in the setups the bot trades now. A setup is read from ${CELL_MIN_N} closes.">${words}</span>`;
-    if (!read.length) return lbl("Too few closes to read a setup") + `<span class="jr-ec-sub">${esc(few)} of ${CELL_MIN_N} each</span>`;
+    const lbl = (words) => `<span class="jr-ec-lbl" title="Trades the bot closed, under every set of rules, of the kinds it buys now. A kind is judged once it has ${CELL_MIN_N}.">${words}</span>`;
+    if (!read.length) return lbl("No kind of trade has enough yet to judge") + `<span class="jr-ec-sub">${esc(few)} of ${CELL_MIN_N} each</span>`;
     const best = read[0], worst = read[read.length - 1];
-    return lbl(+avg(best).toFixed(2) > 0 ? "📈 What's working" : "No setup is ahead yet") +
+    return lbl(+avg(best).toFixed(2) > 0 ? "📈 Best kind of trade" : "No kind with enough trades to judge is making money yet. The best of them:") +
       `<span class="jr-ec-cell">${esc(best.key)}</span>` +
-      `<b class="jr-ec-r ${rcls(avg(best))}">${rfmt(avg(best))} avg</b>` +
-      `<span class="jr-ec-sub">${Math.round(100 * best.wins / best.n)}% win · ${best.n} rules closes` +
-        `${few ? ` · too few to read: ${esc(few)}` : ""}</span>` +
+      `<b class="jr-ec-r ${rcls(avg(best))}">${rfmt(avg(best))} each</b>` +
+      `<span class="jr-ec-sub">${Math.round(100 * best.wins / best.n)}% made money · ${best.n} trades` +
+        `${few ? ` · too few to judge: ${esc(few)}` : ""}</span>` +
       (worst !== best && avg(worst) < -0.2
-        ? `<span class="jr-ec-warn">⚠ leaking: ${esc(worst.key)} ${rfmt(avg(worst))} over ${worst.n}</span>` : "");
+        ? `<span class="jr-ec-warn">⚠ losing: ${esc(worst.key)} ${rfmt(avg(worst))} each over ${worst.n}</span>` : "");
   }
   function renderEdgeCard() {
     const box = $("#jr-edge-card");
@@ -2789,8 +3108,8 @@
     }
     const crypto = known.find((k) => k.mkt === "crypto");
     const line = (ages) => known.length
-      ? `marked ${ages} ago` + (unknown.length ? ` (${unknown.join(", ")} unknown)` : "")
-      : book != null ? `book updated ${say(book)} ago` : "";
+      ? `prices checked ${ages} ago` + (unknown.length ? ` (${unknown.join(", ")} not known)` : "")
+      : book != null ? `updated ${say(book)} ago` : "";
     const ms = known.map((k) => k.m);
     return {
       text: line(known.map((k) => `${k.name} ${say(k.m)}`).join(", ")),
@@ -2806,41 +3125,60 @@
   function renderPnlHeadline() {
     const box = $("#jr-pnl");
     if (!box) return;
-    const botOpen = state.bot.open || [];
-    const total = botOpen.reduce((s, t) => s + (t.unreal_usd != null ? t.unreal_usd * fxOf(t) : 0), 0);
-    const nOpen = botOpen.length;
-    // style.display as well as `hidden`: journal.css's `.jr-pnl { display:flex }`
-    // outranks the [hidden] UA rule, so the attribute alone never hid it. The
-    // card is deliberately ON SCREEN from first paint (its "—" placeholder and
-    // the phone min-height reserve the space the figures will fill — UI review
-    // 2026-10-13, CLS); it only goes once a load has been TRIED and the book
-    // has no positions.
-    if (!nOpen) { box.hidden = true; if (botTried) box.style.display = "none"; return; }
+    const botOpen = state.bot.open || [], nOpen = botOpen.length;
+    const usd = (t) => (t.unreal_usd != null ? t.unreal_usd * fxOf(t) : 0);
+    const total = botOpen.reduce((s, t) => s + usd(t), 0);
+    // style.display as well as `hidden`: a cached stylesheet's `.jr-pnl {
+    // display:flex }` outranks the [hidden] UA rule, so the attribute alone
+    // never hid it. The card is deliberately ON SCREEN from first paint (its
+    // "—" placeholders and the min-height reserve the space the figures will
+    // fill — UI review 2026-10-13, CLS); it only goes once a load has been TRIED
+    // and there is no trade at all to speak of.
+    if (!nOpen && !(state.bot.closed || []).length) { box.hidden = true; if (botTried) box.style.display = "none"; return; }
     box.hidden = false; box.style.display = "";
-    const totEl = $("#jr-pnl-total");
-    totEl.textContent = d2(total);
-    totEl.className = "jr-pnl-total " + pcls(total);
+    const paint = (id, v, text) => {
+      const el = $(id);
+      if (el) { el.textContent = text; el.className = "jr-pnl-total " + zeroCls(v, pcls); }
+    };
+    paint("#jr-pnl-total", total, d2(total));
+    // How many are up and how many down: the total alone hides the losers.
+    const at = (sign) => botOpen.filter((t) => t.unreal_usd != null && Math.sign(+usd(t).toFixed(2)) === sign).length;
+    const up = at(1), down = at(-1), level = at(0), bare = nOpen - up - down - level;
+    const openNote = $("#jr-pnl-open");
+    if (openNote) openNote.textContent = !nOpen ? "Nothing is open right now"
+      : `${nOpen} trade${nOpen === 1 ? "" : "s"}: ${up} up, ${down} down${level ? `, ${level} level` : ""}${bare ? `, ${bare} with no price yet` : ""}`;
+    // The whole account beside it (accountNow), in whole dollars like the two it
+    // sits between. The parts are in the tooltip, and line by line, to the cent,
+    // in the fold at the foot of the page.
+    const acct = $("#jr-pnl-acct"), from = $("#jr-pnl-from");
+    if (acct && from) {
+      const a = accountNow(state.bot);
+      paint("#jr-pnl-acct", a.now - a.start, dfmt(a.now - a.start));
+      const pct = a.start > 0 ? pyRound(100 * (a.now - a.start) / a.start, 1) : 0;
+      // "counted from", with no date: it has been one $150,000 pool since 28 Jul
+      // 2026, and three $10,000 ones before that
+      from.innerHTML = `<b>${money0(a.now)}</b> now, counted from ${money0(a.start)}${pct ? ` (${pct > 0 ? "+" : "-"}${Math.abs(pct).toFixed(1)}%)` : ""}. <a href="#sec-bot">See the results</a>`;
+      acct.title = `${money0(a.start)} to start, ${dfmt(a.done)} from closed trades, ${dfmt(a.banked)} ${a.what === "parts" ? "already banked from selling part of open trades, less costs" : "of buying costs on open trades"}, ` +
+        `${dfmt(a.held)} on what is still held.`;
+    }
     const marks = marksAge(botOpen, Date.now()), age = marks.span ? ` · ${marks.span}` : "";
     // TOP100 #24. Surfaced here as well as on the row, because this headline is
     // the one number on the page that gets read every time, and a total summed
     // partly from week-old closes should not present itself as today's P&L in
     // silence.
-    const fossil = botOpen.filter(staleNote).length;
+    const fossil = botOpen.filter(staleNote);
     // ... and a scan that ran on a shut exchange is said once, here, instead
     // of on every row (staleAge leaves the last session's close unbadged).
     const shutNote = shutScanNote(botOpen);
-    // Which cycle's rules took the open rows (finding #38): the figure above
-    // is not the live cycle's until its rows have turned over.
-    const mix = openMix(botOpen);
     // A failed REFRESH over a good copy (TOP100 #29) is said here too: the open
-    // table sits straight under this line since UI100 #53, above the book
-    // card's own note, and its marks are as old as the last good load.
+    // table sits straight under this line since UI100 #53, above the results
+    // card's own note, and its prices are as old as the last good load.
     $("#jr-pnl-sub").title = marks.text;
-    $("#jr-pnl-sub").textContent =
-      `${nOpen} open position${nOpen === 1 ? "" : "s"}${mix ? ` (${mix})` : ""} · US$${age}` +
+    $("#jr-pnl-sub").textContent = `Totals in US dollars${age}` +
       (shutNote ? ` · ${shutNote}` : "") +
-      (fossil > 0 ? ` · ${fossil} priced off a stale close` : "") +
-      (botLoadErr ? ` · ⚠ refresh failed (${botLoadErr}) — marks frozen` : "");
+      (fossil.length === 1 ? ` · one old price: ${shortName(fossil[0]) || String(fossil[0].symbol || "").toUpperCase()} (${staleNote(fossil[0])})`
+        : fossil.length ? ` · ${fossil.length} with an old price` : "") +
+      (botLoadErr ? ` · ⚠ could not refresh (${botLoadErr}), so these are the last good prices` : "");
     // The realised mini-sparkline was retired from this header (UI pass
     // 2026-08-18) - see journal.html. drawEquity still draws the full
     // per-book equity curves, so nothing else changes; this block simply stops
@@ -2863,8 +3201,7 @@
     if (!el) return;
     const { nHand, handAvg } = viewRecord(state.bot);
     el.textContent = !nHand ? ""
-      : nHand === 1 ? `1 closed by hand is not in here: ${rfmt(handAvg)}.`
-      : `${nHand} closed by hand are not in here: ${rfmt(handAvg)} a trade.`;
+      : `Every set of rules, and only trades the bot closed. Left out: ${nHand === 1 ? "one trade" : `${nHand} trades`} closed by hand, ${rfmt(handAvg)}${nHand === 1 ? "" : " each"}.`;
   }
 
   // UX-20 #11 (supersedes #84's rolling bot digest): WEEK REVIEW — calendar
@@ -2889,19 +3226,18 @@
     const rules = foldCloses();
     if (!rules.length) { box.hidden = true; return; }
     box.hidden = false;
-    const { start, mon, days: weekDays } = weekBounds(wkOffset);
+    const { days: weekDays } = weekBounds(wkOffset);
     const closes = rules.filter((t) => weekDays.includes(exitDay(t)));
-    const fmtD = (d) => d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
     const range = $("#jr-digest-range");
     if (range) range.textContent = wkOffset === 0
-      ? `this week · from ${fmtD(mon)}`
-      : `${fmtD(mon)} – ${fmtD(new Date(start + 6 * 86400e3))}`;
+      ? `this week, from ${prDate(weekDays[0])}`
+      : `${prDate(weekDays[0])} to ${prDate(weekDays[6])}`;
     const nextB = $("#jr-wk-next");
     if (nextB) nextB.disabled = wkOffset === 0;
     const grid = $("#jr-digest-grid");
     const days = $("#jr-wk-days");
     if (!closes.length) {
-      grid.innerHTML = `<div class="jr-empty jr-wk-empty">No rules closes this week${wkOffset ? "" : " yet"} — ‹ pages back through past weeks.</div>`;
+      grid.innerHTML = `<div class="jr-empty jr-wk-empty">The bot closed nothing this week${wkOffset ? "" : " yet"}. Press ‹ for earlier weeks.</div>`;
       if (days) days.innerHTML = "";
       return;
     }
@@ -2913,10 +3249,10 @@
     const cell = (label, val, cls) =>
       `<div class="jr-dg-cell"><span class="jr-dg-label">${label}</span><span class="jr-dg-val ${cls || ""}">${val}</span></div>`;
     grid.innerHTML =
-      cell("Rules closes", `${closes.length}`, "") +
-      cell("Net R", rfmt(totalR), rcls(totalR)) +
-      cell("Net $", dfmt(totalD), pcls(totalD)) +
-      cell("Win rate", Math.round((wins / closes.length) * 100) + "%", "") +
+      cell("Closed by the bot", `${closes.length}`, "") +
+      cell("Total in R", rfmt(totalR), rcls(totalR)) +
+      cell("Total in $", dfmt(totalD), pcls(totalD)) +
+      cell("Made money", `${wins} of ${closes.length}`, "") +
       (best ? cell("Best", up(best.symbol) + " " + rfmt(best.realized_r), rcls(best.realized_r)) : "") +
       (worst && worst !== best ? cell("Worst", up(worst.symbol) + " " + rfmt(worst.realized_r), rcls(worst.realized_r)) : "");
     if (days) {
@@ -2944,30 +3280,29 @@
   function renderExitQuality() {
     const box = $("#jr-xq");
     if (!box) return;
-    const closed = foldCloses().filter((t) => t.mfe_r != null && t.mae_r != null);
+    const every = foldCloses(), closed = every.filter((t) => t.mfe_r != null && t.mae_r != null);
     if (closed.length < 4) { box.hidden = true; return; }
     const winners = closed.filter((t) => t.realized_r > 0);
     const losers = closed.filter((t) => t.realized_r < 0);
     const avg = (arr, f) => arr.length ? arr.reduce((s, t) => s + f(t), 0) / arr.length : null;
     const cell = (label, val, cls, title) =>
-      `<div class="jr-dg-cell" title="${esc(title || "")}"><span class="jr-dg-label">${label}</span><span class="jr-dg-val ${cls || ""}">${val}</span></div>`;
+      `<div class="jr-dg-cell"${title ? ` title="${esc(title)}"` : ""}><span class="jr-dg-label">${label}</span><span class="jr-dg-val ${cls || ""}">${val}</span></div>`;
     let cells = "", verdicts = [];
-    // winners: peak vs booked
+    // winners: the best they were, against what was kept
     if (winners.length) {
       const wR = avg(winners, (t) => t.realized_r), wMFE = avg(winners, (t) => t.mfe_r);
       const giveback = wMFE - wR;
       const kept = wMFE > 0 ? `${Math.round((wR / wMFE) * 100)}%` : "";
-      cells += cell("Winners", `${winners.length} · avg ${rfmt(wR)}`, rcls(wR));
-      cells += cell("Peak vs booked", `${rfmt(wMFE)} → ${rfmt(wR)}`, giveback > 0.8 ? "neg" : "",
-        "Average best excursion (MFE) vs what the exits actually booked");
-      if (kept) cells += cell("Capture", kept, "",
-        "Booked R as a share of the average peak — 100% would mean top-ticking every exit");
+      cells += cell("Made money", `${winners.length} · ${rfmt(wR)} each`, rcls(wR));
+      cells += cell("Best point, then sold", `${rfmt(wMFE)} → ${rfmt(wR)}`, giveback > 0.8 ? "neg" : "",
+        "The best the winning trades had been, on average, and what they were sold for");
+      if (kept) cells += cell("Kept", kept, "", "How much of its best point a winning trade kept");
       // The share itself (22 Dec 2026). It said "capturing most of the winners'
       // move" at anything under 0.8R given back, 50% included, and past that it
       // argued for a wider trail.
-      verdicts.push(`Winners peaked at ${rfmt(wMFE)} on average and booked ${rfmt(wR)}${kept ? `, ${kept} of it` : ""}.`);
+      verdicts.push(`Winning trades were up ${rfmt(wMFE)} at their best and were sold for ${rfmt(wR)}${kept ? `, ${kept} of it` : ""}.`);
     } else {
-      cells += cell("Winners", "0 yet", "");
+      cells += cell("Made money", "0 yet", "");
     }
     // losers: stop honesty + saveable. The average alone lies when one gap
     // dominates (six exits near -1R plus a single -2.1R read as "-1.15R avg",
@@ -2982,25 +3317,25 @@
       // time-stops and trails close well inside -1R — so the cell
       // read "≈none" beside a count of 15 stop breaches. A stop exit's
       // distance past -1R is the only thing slippage means.
-      const why = (t) => String(t.exit_reason).trim().toLowerCase();
+      const why = (t) => reasonKey(t.exit_reason);
       const stops = losers.filter((t) => why(t) === "stop");
       const sR = stops.length ? avg(stops, (t) => t.realized_r) : null;
       const slip = sR == null ? null : -1 - sR;    // how far past -1R the average STOP lands
       const worst = losers.reduce((w, t) => (t.realized_r < w.realized_r ? t : w), losers[0]);
       const breached = losers.filter((t) => t.realized_r < -1 - SLIP_EPS);
       const saveable = losers.filter((t) => t.mfe_r >= 0.5);
-      cells += cell("Losers", `${losers.length} · avg ${rfmt(lR)}`, rcls(lR));
-      cells += cell("Stop slippage",
-        slip == null ? "no stop exits yet" : slip <= SLIP_EPS ? "≈none" : `${rfmt(-slip)} avg past plan`,
+      cells += cell("Lost money", `${losers.length} · ${rfmt(lR)} each`, rcls(lR));
+      cells += cell("Lost past the stop price",
+        slip == null ? "no stop hit yet" : slip <= SLIP_EPS ? "hardly any" : `${slip.toFixed(2)}R more on average`,
         slip != null && slip > SLIP_EPS ? "neg" : "",
-        sR == null ? "No loser has closed at its stop yet"
-          : `Stop exits only (${stops.length}, average ${rfmt(sR)}) against the -1R plan — gaps/slippage land a stop beyond it. Time-stops and trails are not stops.`);
+        sR == null ? "No losing trade has hit its stop yet"
+          : `A trade that hits its stop should lose 1R. These ${stops.length} lost ${rfmt(sR)} on average, because the price can fall past the stop before the bot sells.`);
       cells += cell("Worst loss", `${up(worst.symbol)} ${rfmt(worst.realized_r)}`, rcls(worst.realized_r),
-        "The single deepest close — the tail the average hides");
-      cells += cell("Past the stop", `${breached.length}/${losers.length}`, breached.length ? "neg" : "",
-        `Losers that closed more than ${SLIP_EPS.toFixed(2)}R past -1R. Anything nearer than that counts as at the stop.`);
-      cells += cell("Were green first", `${saveable.length}/${losers.length} ≥ +0.5R`, "",
-        "Losers that had been up +0.5R or more at their best");
+        "The one trade that lost the most");
+      cells += cell("Lost more than planned", `${breached.length} of ${losers.length}`, breached.length ? "neg" : "",
+        `Trades that lost more than ${(1 + SLIP_EPS).toFixed(2)}R. The plan is to lose 1R at most, give or take ${SLIP_EPS.toFixed(2)}R.`);
+      cells += cell("Were ahead first", `${saveable.length} of ${losers.length}`, "",
+        "Losing trades that had been up +0.5R or more at their best");
       if (breached.length) {
         // Driven off the same stop-exit average as the cell, so the two can
         // never disagree about whether stops are slipping. How far, not why
@@ -3009,29 +3344,29 @@
         // of what it can measure (ASX stops) down to waiting for the next scan.
         const stopClause = sR == null ? ""
           : slip > SLIP_EPS
-            ? ` Stop exits average ${rfmt(sR)} over ${stops.length} — about ${slip.toFixed(2)}R past plan.`
-            : ` Stop exits average ${rfmt(sR)} over ${stops.length} — at the plan.`;
-        // The allowance is in the sentence: the R distribution above counts
-        // every close at or past −1R (40 when this said "29 past the stop").
-        verdicts.push(`${breached.length} of ${losers.length} losers closed more than ${SLIP_EPS.toFixed(2)}R past −1R` +
-          ` (worst ${up(worst.symbol)} at ${rfmt(worst.realized_r)}).${stopClause}` +
-          ` The average loser is ${rfmt(lR)}.`);
+            ? ` The ${stops.length} that hit their stop lost ${rfmt(sR)} on average, ${slip.toFixed(2)}R more than planned.`
+            : ` The ${stops.length} that hit their stop lost ${rfmt(sR)} on average, as planned.`;
+        // The allowance is in the sentence: the spread of results above counts
+        // every trade at or past −1R (40 when this said "29 past the stop").
+        verdicts.push(`${breached.length} of ${losers.length} losing trades lost more than ${(1 + SLIP_EPS).toFixed(2)}R` +
+          ` (the worst, ${up(worst.symbol)}, ${rfmt(worst.realized_r)}).${stopClause}`);
       } else {
-        verdicts.push(`No loser closed more than ${SLIP_EPS.toFixed(2)}R past −1R (average ${rfmt(lR)}).`);
+        verdicts.push(`No losing trade lost more than ${(1 + SLIP_EPS).toFixed(2)}R.`);
       }
       // By what closed them (22 Dec 2026): it said all 12 were up "before
       // stopping" when 5 had stopped and 7 had run out of time, and called that
       // evidence for an earlier break-even move, which the winners such a stop
       // would have cut were never counted against.
       if (saveable.length >= 2) {
-        const HOW = { stop: "at the stop", time: "on the time stop", trail: "on the trailing stop", target: "at a target" };
-        const parts = MECHANICAL_EXITS.map((x) => [HOW[x] || `on ${x}`, saveable.filter((t) => why(t) === x).length])
-          .filter(([, n]) => n).map(([how, n], i) => `${n} ${i ? "" : "closed "}${how}`);
-        verdicts.push(`${saveable.length} losers were up +0.5R or more first: ${parts.join(", ")}.`);
+        const HOW = { stop: "hit the stop", time: "ran out of time", trail: "hit a raised stop", target: "hit every target" };
+        const parts = MECHANICAL_EXITS.map((x) => [HOW[x] || `closed on ${x}`, saveable.filter((t) => why(t) === x).length])
+          .filter(([, n]) => n).map(([how, n]) => `${n} ${how}`);
+        verdicts.push(`${saveable.length} losing trades had been up +0.5R or more first: ${parts.join(", ")}.`);
       }
     }
     const sub = $("#jr-xq-sub");
-    if (sub) sub.textContent = `${closed.length} rules closes with excursion marks`;
+    if (sub) sub.textContent = closed.length === every.length ? `${closed.length} trades closed by the bot`
+      : `${closed.length} of ${every.length} trades closed by the bot, the ones with a record of their best and worst`;
     $("#jr-xq-grid").innerHTML = cells;
     $("#jr-xq-verdict").textContent = verdicts.join(" ");
     box.hidden = false;
@@ -3045,21 +3380,21 @@
     const closed = foldCloses();
     if (closed.length < 5) { box.hidden = true; return; }
     const BUCKETS = [
-      { lbl: "≤−2R", lo: -Infinity, hi: -2 }, { lbl: "−2…−1", lo: -2, hi: -1 },
-      { lbl: "−1…0", lo: -1, hi: 0 }, { lbl: "0…1", lo: 0, hi: 1 },
-      { lbl: "1…2", lo: 1, hi: 2 }, { lbl: "2…3", lo: 2, hi: 3 }, { lbl: ">3R", lo: 3, hi: Infinity },
+      { lbl: "−2R or worse", lo: -Infinity, hi: -2 }, { lbl: "−2 to −1", lo: -2, hi: -1 },
+      { lbl: "−1 to 0", lo: -1, hi: 0 }, { lbl: "0 to 1", lo: 0, hi: 1 },
+      { lbl: "1 to 2", lo: 1, hi: 2 }, { lbl: "2 to 3", lo: 2, hi: 3 }, { lbl: "over 3R", lo: 3, hi: Infinity },
     ];
     const counts = BUCKETS.map((b) => closed.filter((t) => t.realized_r > b.lo && t.realized_r <= b.hi).length);
     const max = Math.max(...counts, 1);
     const avg = closed.reduce((s, t) => s + t.realized_r, 0) / closed.length;
     const sub = $("#jr-rdist-sub");
-    // "every cycle": the tiles below follow the cycle switch, this does not.
+    // (Every set of rules: the line at the top of the fold says so for all its cards.)
     // The average is said once, in the caption: here it took a phone's header
     // to a second line.
-    if (sub) sub.textContent = `${closed.length} rules closes, every cycle`;
+    if (sub) sub.textContent = `${closed.length} trades closed by the bot, in R`;
     $("#jr-rdist-bars").innerHTML = BUCKETS.map((b, i) => {
       const h = counts[i] ? Math.max(6, Math.round((counts[i] / max) * 64)) : 2;
-      return `<div class="jr-rd-col" title="${counts[i]} trade${counts[i] === 1 ? "" : "s"} closed ${b.lbl}">
+      return `<div class="jr-rd-col" title="${counts[i]} trade${counts[i] === 1 ? "" : "s"}: ${b.lbl}">
         <span class="jr-rd-n">${counts[i] || ""}</span>
         <i class="jr-rd-bar ${b.hi <= 0 ? "neg" : "pos"}" style="height:${h}px"></i>
         <span class="jr-rd-lbl">${b.lbl}</span></div>`;
@@ -3079,41 +3414,23 @@
   // this caption would contradict the exit-quality panel's past-the-stop count
   // directly below it.
   //
-  // The approving sentence ("the shape the rules are built to produce") is
-  // only ever printed for a book whose average close is POSITIVE: it used to
-  // fire on any book with one >+1R winner and a thin left tail, and a book
+  // The approving sentence ("The big winners are paying for the losses") is only
+  // ever printed for a book whose average close is POSITIVE: its forerunner
+  // fired on any book with one >+1R winner and a thin left tail, and a book
   // averaging -0.13R a trade was told it had the intended shape. Losses are
   // described by bucket, literally (REFINE200 #186).
   function rdistNote(counts, n, avg) {
     const deepLoss = counts[0], nearStop = counts[1], insideStop = counts[2];
-    const losses = deepLoss + nearStop + insideStop;
     const wins = counts[3] + counts[4] + counts[5] + counts[6];
-    const rightTail = counts[4] + counts[5] + counts[6];   // better than +1R
-    const want = " A healthy curve clusters losses at −1R and earns a right tail past +2R.";
+    const big = counts[4] + counts[5] + counts[6];   // better than +1R
     const avgOk = typeof avg === "number" && isFinite(avg);
     const each = avgOk ? `${rfmt(avg)} a trade on average. ` : "";
-    if (!wins) {
-      const parts = [];
-      if (insideStop) parts.push(`${insideStop} closed inside −1R`);
-      if (nearStop) parts.push(`${nearStop} at or just past it`);
-      if (deepLoss) parts.push(`${deepLoss} beyond −2R`);
-      return each + `All ${n} closes sit left of zero — ${parts.join(", ")}.` +
-        ` There is no right tail yet, and the right tail is where the expectancy lives:` +
-        ` this system's edge assumes a handful of +2R and better winners pay for a majority of −1R losses.`;
-    }
-    if (!rightTail) {
-      return each + `${wins} of ${n} closes are green but none has cleared +1R, against ${losses} losses` +
-        `${deepLoss ? ` (${deepLoss} deeper than −2R)` : ""}.` +
-        ` Winners are being booked before they can pay for a full loss.` + want;
-    }
-    if (deepLoss >= Math.max(1, Math.round(losses * 0.25))) {
-      return each + `${deepLoss} of ${losses} losses landed past −2R — a fat left tail means stops are being` +
-        ` overrun, and each one costs two-plus winners to repair.` + want;
-    }
-    return each + `${deepLoss + nearStop} closed at or past −1R and ${insideStop} between −1R and 0,` +
-      ` against ${rightTail} winner${rightTail === 1 ? "" : "s"} past +1R` +
-      (!avgOk ? "." : avg > 0 ? " — that is the shape the rules are built to produce."
-        : ": the right tail is not yet paying for the losses.");
+    const lost = `${deepLoss + nearStop} lost 1R or more and ${insideStop} lost less than that`;
+    if (!wins) return `${each}None of the ${n} made money: ${lost}.`;
+    if (!big) return `${each}${wins} of ${n} made money, but none made more than 1R. ${lost}.`;
+    return `${each}${lost}. ${big} made more than 1R.` + (!avgOk ? ""
+      : avg > 0 ? " The big winners are paying for the losses."
+      : " The big winners are too few to pay for the losses.");
   }
 
   function renderAll() {
@@ -3133,21 +3450,24 @@
         // SUCCESSFUL load, not as old as that field claims.
         const stale = state.bot.open.length || state.bot.closed.length;
         note.textContent = stale
-          ? `⚠ bot book failed to load (${botLoadErr}) — showing the last good copy, marks are frozen`
-          : `⚠ bot book failed to load (${botLoadErr})`;
+          ? `⚠ Could not refresh (${botLoadErr}). These are the last good figures.`
+          : `⚠ The trades could not be loaded (${botLoadErr}).`;
         note.style.color = "var(--red)";
       } else if (state.bot.open.length || state.bot.closed.length) {
-        // Freshness instead of blank: how old are the bot's marks, per market?
+        // How old the prices are is the headline's to say (and per market, its
+        // tooltip's): this card is about closed trades. It speaks up here only
+        // when something that has no closing bell to excuse it is late.
         const marks = marksAge(state.bot.open, Date.now());
-        note.textContent = marks.text;
+        note.textContent = marks.late ? marks.text : "";
         note.style.color = marks.late ? "var(--orange)" : "";
       } else {
-        note.textContent = "No trades in the book yet — the bot\u2019s paper trades appear here as it takes them.";
+        note.textContent = "No trades yet. They appear here as the bot makes them.";
       }
     }
     // UI100 #58 (2026-10-20): the topbar's "$145,094 · 60 open" stamp is gone —
-    // the P&L hero and the Account value line under the tiles say both.
+    // the headline says both.
     paintLoadFailure();
+    renderAccountSum();
     const fxn = $("#fx-note");
     if (fxn) fxn.textContent = fxNoteText();
     // (The "Strategy review checkpoint: n/30" line that sat here wrote into
@@ -3170,8 +3490,8 @@
     if (!failed) return;
     const host = $("#bot-open");
     if (host) {
-      host.innerHTML = `<div class="jr-empty jr-load-err" role="alert">Couldn't load Claude's book ` +
-        `(${esc(botLoadErr)}). Check your connection and reload — any zero figures are not real.</div>`;
+      host.innerHTML = `<div class="jr-empty jr-load-err" role="alert">The trades could not be loaded ` +
+        `(${esc(botLoadErr)}). Check your connection and reload the page. Any zero on it now is not real.</div>`;
     }
   }
 
@@ -3321,9 +3641,8 @@
 
   function closeAllControl(side, list) {
     if (!list.length) return "";
-    const who = side === "bot" ? "Claude's" : "your";
     return `<button type="button" class="jr-close-all" data-closeall="${side}"` +
-      ` title="Close all ${list.length} of ${who} open positions. The exact count is confirmed first; nothing is sent until then.">` +
+      ` title="Closes ${list.length === 1 ? "Claude's one open trade" : `all ${list.length} of Claude's open trades`}. It asks you to confirm the number first, and sends nothing until you do.">` +
       `Close all ${list.length}</button>` +
       (closeAllLogin ? `<span class="jr-login-note">Nothing was closed: this button needs you to log in first. ` +
         `Log in, come back here and press it again.${VivekUtil.loginLink("/api/close")}</span>` : "");
@@ -3339,23 +3658,24 @@
     }
     if (!entries.length) {
       alert(open.length
-        ? `None of Claude's ${open.length} open position(s) carry a usable last mark, so there is no honest price to book them at. Close them via close_position.yml (journal_type=bot) instead.`
-        : "Claude holds no open positions.");
+        ? `No open trade has a usable last price (${noPx.join(", ")}), so nothing was sent. They can still be closed on GitHub: close_position.yml, journal_type bot.`
+        : "Nothing is open.");
       return;
     }
     // Deliberately REFUSE rather than truncate: silently sending the first 60 of
     // 64 is the same failure as the six closes that went missing in 2026-08-07.
     if (entries.length > CLOSE_ALL_MAX) {
-      alert(`${entries.length} closable positions is over the ${CLOSE_ALL_MAX}-per-run limit of /api/close.\n\n` +
-            `Nothing was sent. Close them in batches from the stalled strip — that is safer than silently sending only the first ${CLOSE_ALL_MAX}.`);
+      alert(`${entries.length} trades is more than the ${CLOSE_ALL_MAX} that can be closed at once.\n\n` +
+            `Nothing was sent. Close some of the quiet trades first (their own Close buttons are under this list).`);
       return;
     }
     const skipNote = noPx.length
-      ? `\n\nSKIPPED, left open (no usable mark): ${noPx.join(", ")}`
+      ? `\n\nLeft open, because they have no usable price: ${noPx.join(", ")}`
       : "";
-    if (!confirm(`Close ALL ${entries.length} of Claude's open positions?\n\n` +
-                 `They are queued as ONE workflow run. Each books at its own last mark — the price the Open R beside it is computed from.\n\n` +
-                 `This writes the bot book, which is the real track record, and cannot be undone from this page.${skipNote}`)) return;
+    const one = entries.length === 1;
+    if (!confirm((one ? `Close the one open trade (${String(entries[0].symbol).toUpperCase()}) now, at its last price?\n\n`
+      : `Close ALL ${entries.length} open trades now?\n\nEach closes at its last price, all in one go.\n\n`) +
+                 `This changes the bot's record for good. It cannot be undone from this page.${skipNote}`)) return;
     if (closeAllBusy) return;
     closeAllBusy = "sending";
     closeAllLogin = false;
@@ -3386,7 +3706,7 @@
         }
         if (ok) landing = true;
         alert(ok
-          ? `${entries.length} closes queued as one run. The book updates when that run lands — the button stays locked until it does (up to ~16 minutes behind a scan).`
+          ? `${one ? "1 close" : `${entries.length} closes`} queued as one run. This page updates when it has gone through, and the button stays locked until then (up to about 16 minutes if a scan is running).`
           : `The close was NOT queued.\n\n${(b && b.message) || "Unknown error."}`);
       })
       .catch((e) => {
@@ -3395,7 +3715,7 @@
         if (isTimeoutErr(e)) {
           landing = true;
           alert("No answer from the server in time — the close MAY have been queued. " +
-                "The button stays locked while the book is watched; check Claude's open positions before trying again.");
+                "The button stays locked while this page watches for it; check the open trades before trying again.");
           return;
         }
         alert("The close was NOT queued — the request could not reach the server.");
@@ -3410,6 +3730,12 @@
 
 
   // ── wire-up ───────────────────────────────────────────────────────────────
+  // A press on a sort or a set of rules redraws those very buttons: the new one
+  // takes the keyboard's place, which would otherwise fall back to the page's top.
+  function refocus(sel) {
+    const b = document.activeElement === document.body && document.querySelector(sel);
+    if (b) b.focus({ preventScroll: true });
+  }
   function wire() {
     document.addEventListener("click", (e) => {
       const card = e.target.closest("[data-card]");
@@ -3418,13 +3744,20 @@
       // re-rendered on every refresh, so a bound listener would die on the next
       // paint (renderSide opens the new one again when this one was open).
       const more = e.target.closest("[data-more]");
-      if (more) { foldClosed(more, more.getAttribute("aria-expanded") !== "true"); return; }
+      if (more) {
+        // Folded, the open list goes from above the button: it dropped the reader
+        // 2,700px down the page. Unfolded, the rows come where the button was.
+        if (more.getAttribute("aria-expanded") === "true") stayPut(more, () => foldList(more, false)); else foldList(more, true);
+        return;
+      }
+      const det = e.target.closest("[data-detail]");
+      if (det) { toggleDetail(det); return; }
       // Both affordances — the section-title buttons and the clickable column
       // headers — are the same attribute, so they cannot drift apart.
       const osort = e.target.closest("[data-osort]");
-      if (osort) { setOpenSort(osort.getAttribute("data-osort")); return; }
+      if (osort) { setOpenSort(osort.getAttribute("data-osort")); refocus(`button[data-osort="${osort.getAttribute("data-osort")}"]`); return; }
       const cyc = e.target.closest("[data-cyc]");
-      if (cyc) { pickCycle(cyc.getAttribute("data-cyc") || "all"); return; }
+      if (cyc) { pickCycle(cyc.getAttribute("data-cyc") || "all"); refocus(`[data-cyc="${cyc.getAttribute("data-cyc")}"]`); return; }
       const all = e.target.closest("[data-closeall]");
       if (all) { closeAllBot(); return; }
     });
@@ -3450,7 +3783,9 @@
     // Back from a chart (js/util.js): the place on the list, and the closed
     // trades unfolded if they were.
     const back = VivekUtil.keepPlace({ list: "#bot-open, #bot-closed",
-      view: () => ({ closed: !!document.querySelector("#bot-closed .jr-closed-wrap.is-open") }) });
+      view: () => ({ closed: !!document.querySelector("#bot-closed .jr-closed-wrap.is-open"), open: openAll }) });
+    openAll = !!(back && back.open);
+    paintDetail();                             // before the book lands, so nothing moves when it does
     // ONE paint, once everything it reads has settled, and all of it asked for
     // at once. The rules are in that list (#40): a paint without them would
     // print every $ figure off the FALLBACK constants. Until 22 Dec 2026 a

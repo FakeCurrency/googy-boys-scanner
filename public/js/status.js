@@ -147,6 +147,14 @@
   const cycleTagOf = (rules) =>
     (rules && typeof rules.cycle_tag === "string" && rules.cycle_tag.trim()) || CYCLE_TAG;
 
+  // The rules in force as the journal names them ("24 Dec"), from js/util.js's
+  // one table. This file loads with nothing but itself (the lamp), so without
+  // that helper on the page the tag stands as it is.
+  const rulesDayOf = (tag) => {
+    const U = typeof window !== "undefined" ? window.VivekUtil : null;
+    return U && typeof U.rulesDay === "function" ? U.rulesDay(tag) : tag;
+  };
+
   // Which closes are the rules': bot_rules.json's rules_exits, else the
   // fallback. An empty or malformed list is the fallback, never "none".
   const rulesExitsOf = (rules) => {
@@ -615,18 +623,18 @@
     const guards = book ? bs.breached : healthBreaches(STATE.health && STATE.health.json);
     h += `<h3 class="sys-h">Book</h3>`;
     if (book) {
-      h += row("Open", `<b>${bs.open}</b> / ${bs.cap}`, `${bs.free} slot${bs.free === 1 ? "" : "s"} free · ${bs.closed} closed`);
+      h += row("Open", `<b>${bs.open}</b> / ${bs.cap}`, `${bs.free} place${bs.free === 1 ? "" : "s"} free · ${bs.closed} closed`);
       // Information, not a warning (REFINE200 #189). Split by tp1_hit: until
       // 22 Dec 2026 the line gave all 25 to the time stop, which does not
       // apply past TP1 (8 of them).
-      const held = [[bs.stalledTimed, "waiting on the time stop"],
-                    [bs.stalledRunners, "past TP1, on a trailing stop or targets"]]
+      const held = [[bs.stalledTimed, "waiting on the time limit"],
+                    [bs.stalledRunners, "past the first target, on a raised stop"]]
         .filter(([names]) => names.length)
         .map(([names, how]) => `${names.length} ${how}: ${names.join(", ")}`);
-      h += row("Stalled", `<b>${bs.stalled.length}</b>`,
-        held.length ? `routine · ${held.join(" · ")}` : "no positions stamped by the stale probe");
+      h += row("Quiet", `<b>${bs.stalled.length}</b>`,
+        held.length ? `routine · ${held.join(" · ")}` : "no trade has gone quiet");
     } else {
-      h += row("Open", unknown, "the book file didn't load here — open positions, stalls and the cycle can't be read");
+      h += row("Open", unknown, "the book file didn't load here, so open trades, quiet ones and the rules' own count can't be read");
     }
     h += row("Loss guards", !guards ? unknown : guards.length
       ? `<b class="sys-amber">${guards.map((b) => esc(b.market) + " " + esc(b.kind)).join(", ")}</b>`
@@ -634,7 +642,7 @@
     const iv = integrity(book, now);
     h += row("Integrity", iv.passed ? `<b>passed</b>` : unknown, iv.why);
 
-    h += `<h3 class="sys-h">${esc(tag)} cycle</h3>`;
+    h += `<h3 class="sys-h">The bot's ${esc(rulesDayOf(tag))} rules</h3>`;
     // What the sheet can vouch for, and no more (2026-12-22). The note named
     // "the A/A+ four-cell rules" after hc4-3 went to three cells, and the
     // closes read "of 30 ... readout at the pre-registered count": 30 was
@@ -642,14 +650,14 @@
     // pointed at (the System doc fills them from bot_rules.json) rather than
     // re-typed here, and the closes are a count with no target. A cycle's
     // checkpoint lines, when it has them, are the journal's strip.
-    h += row("Gated open", book ? `<b>${ch.open}</b>` : unknown, "opened under this cycle's rules; the System doc lists the rules");
-    h += row("Closes", book ? `<b>${ch.closed}</b>` : unknown,
-      !book ? "the book didn't load" : ch.closed ? `${ch.byRules} by the rules · ${ch.byOwner} by you` : "none yet in this cycle");
+    h += row("Open", book ? `<b>${ch.open}</b>` : unknown, "bought under these rules, which the System page lists");
+    h += row("Closed", book ? `<b>${ch.closed}</b>` : unknown,
+      !book ? "the book didn't load" : ch.closed ? `${ch.byRules} by the bot · ${ch.byOwner} by hand` : "none yet under these rules");
     if (book && ch.closed && !ch.byRules) {
       // Same sentence the journal's w3-1 strip uses, deliberately, so the two
       // surfaces read alike. Note the cohorts differ since 2026-09-21: this
       // line is the LIVE cycle, the journal's strip lists w3-1 exits.
-      h += `<p class="sys-flag">Every gated close so far is one you took by hand. Until the rules take an exit of their own, this sample measures your timing, not the ruleset's.</p>`;
+      h += `<p class="sys-flag">Every trade closed under these rules so far was closed by hand. Until the bot closes one, this says nothing about them.</p>`;
     }
 
     h += `<h3 class="sys-h">Not visible from here</h3>`;

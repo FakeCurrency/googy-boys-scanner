@@ -156,7 +156,7 @@ test("declining the confirm sends NOTHING", async () => {
 test("the confirm names the exact count before anything is sent", async () => {
   const { ctx, log } = load({ botOpen: [botRow(), botRow({ symbol: "BHP" })], confirmAnswer: false });
   await ctx.closeAllBot();
-  assert.match(log.confirms[0], /Close ALL 2 of Claude's open positions/);
+  assert.match(log.confirms[0], /^Close ALL 2 open trades now\?\n\nEach closes at its last price, all in one go\.\n\nThis changes the bot's record for good\. It cannot be undone from this page\.$/);
 });
 
 test("it posts ONE batch to /api/close, journal_type bot, each at its own last_mark", async () => {
@@ -176,14 +176,14 @@ test("it posts ONE batch to /api/close, journal_type bot, each at its own last_m
   ]);
 });
 
-test("a row with no usable mark is SKIPPED, NAMED in the confirm, and left open", async () => {
+test("a row with no usable mark is NAMED in the confirm, and left open", async () => {
   const { ctx, log } = load({ botOpen: [
     botRow({ symbol: "FPH", last_mark: 33.5 }),
     botRow({ symbol: "GHOST", last_mark: null }),
   ] });
   await ctx.closeAllBot();
-  assert.match(log.confirms[0], /SKIPPED/);
-  assert.match(log.confirms[0], /GHOST/);
+  assert.match(log.confirms[0], /^Close the one open trade \(FPH\) now, at its last price\?\n\nThis changes/);
+  assert.match(log.confirms[0], /\n\nLeft open, because they have no usable price: GHOST$/);
   assert.deepEqual(log.posts[0].body.closes.map((c) => c.symbol), ["FPH"]);
 });
 
@@ -192,14 +192,14 @@ test("when NOTHING is closable it says so and sends nothing", async () => {
   await ctx.closeAllBot();
   assert.equal(log.posts.length, 0);
   assert.equal(log.confirms.length, 0, "never ask about a close it cannot make");
-  assert.match(log.alerts[0], /usable last mark/);
+  assert.match(log.alerts[0], /^No open trade has a usable last price \([A-Z]+\), so nothing was sent\./);
 });
 
-test("an empty book says Claude holds nothing, and sends nothing", async () => {
+test("an empty book says nothing is open, and sends nothing", async () => {
   const { ctx, log } = load({ botOpen: [] });
   await ctx.closeAllBot();
   assert.equal(log.posts.length, 0);
-  assert.match(log.alerts[0], /no open positions/);
+  assert.equal(log.alerts[0], "Nothing is open.");
 });
 
 test("over the batch ceiling it REFUSES rather than truncating", async () => {
@@ -210,7 +210,7 @@ test("over the batch ceiling it REFUSES rather than truncating", async () => {
   await ctx.closeAllBot();
   assert.equal(log.posts.length, 0, "nothing may be sent");
   assert.equal(log.confirms.length, 0);
-  assert.match(log.alerts[0], /61 closable positions is over the 60-per-run limit/);
+  assert.match(log.alerts[0], /^61 trades is more than the 60 that can be closed at once\./);
   assert.match(log.alerts[0], /Nothing was sent/);
 });
 

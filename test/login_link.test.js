@@ -318,7 +318,7 @@ test("an answer with no words of ours, a dead line and a timeout keep their own 
   assert.equal(await C(H(403)), "The close was NOT queued.\n\nUnknown error.");
   assert.equal(await C(fails(new TypeError("Failed to fetch"))), "The close was NOT queued — the request could not reach the server.");
   assert.equal(await C(fails(named("TimeoutError"))), "No answer from the server in time — the close MAY have been queued. " +
-    "The button stays locked while the book is watched; check Claude's open positions before trying again.");
+    "The button stays locked while this page watches for it; check the open trades before trying again.");
   assert.equal(await T(H(502)), "The batch was rejected — try again.");
   assert.equal(await T(fails(new TypeError("Failed to fetch"))), "Could not reach /api/close. Check the connection and try again.");
   assert.equal(await T(fails(named("TimeoutError"))), "No answer from /api/close in time — the batch may have been queued; watching the book.");

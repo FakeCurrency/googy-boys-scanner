@@ -238,7 +238,15 @@ time out on screenshots — verify them via DOM checks, not screenshots.
   scan), ▶ REPLAY bar-by-bar scrubber, ⚖ VS relative-strength overlay (rebased
   dashed line, persisted per market), and session/weekend shading (hidden-scale
   histogram under the flash bands).
-- **Journal** — calendar week review with ‹ › paging, the R-distribution
+- **Journal** — written in plain words for a first-time reader since 2026-12-25
+  (what binds new text there: CLAUDE.md, Frontend rules). Top to bottom: one line on
+  what it is and a fold with the words explained; the open trades' total beside the
+  whole account; the open trades (five plain columns; one switch, `gbs:jr-detail`,
+  adds the rest to both lists and puts the results in R); quiet trades; more numbers; the results, for all
+  trades or one set of rules (named by its start date, `js/util.js` `RULE_SETS`),
+  the sets side by side, the bot against closes by hand, the closed list, how the
+  rules were tested; how the money works and the account added up.
+  Also: calendar week review with ‹ › paging, the R-distribution
   histogram, and per-row 📤 trade-card PNG export (canvas). Since 2026-12-22 the
   week review, R distribution and Exit quality read the rules' closes only; one
   line above them counts the hand closes. (Since 2026-09-21

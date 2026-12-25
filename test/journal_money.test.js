@@ -77,6 +77,11 @@ Object.assign(globalThis, new Function(
 // suite is about the arithmetic, not about the fetch. They are set to the
 // file's own fallbacks so a test that reasons about dollars reasons about the
 // same numbers the offline page would show.
+// Everything a date, a set of rules or a reason is written with (25 Dec 2026), for
+// every context below that prints one.
+const WORDS = slice("const rulesName = ", ";\n") + "\n" + slice("const cap1 = ", ";\n") + "\n" + slice("const { MONTHS, dayMonth: prDate", ";\n") + "\n"
+  + slice("const TF_NAME =", ";\n") + "\n"
+  + slice("const { exitKey: reasonKey", ";\n") + "\n";
 const ctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console, VivekUtil: globalThis.VivekUtil });
 vm.runInContext(
   "let EQUITY = 150000, POSITION_NOTIONAL = 2500, RISK_PCT = 0.35;\n"
@@ -104,6 +109,7 @@ vm.runInContext(
   + slice("const OPEN_SORT_KEYS =", ";\n") + "\n"
   + slice("const OPEN_SORT_FIRST =", ";\n") + "\n"
   + slice("let openSort = {", ";") + "\n"
+  + "let detail = true;\n" + slice("const PLAIN_SORTS =", ";\n") + "\n" + slice("const sortNow = ", ";\n") + "\n"
   + slice("function openMetric(t, side) {", "\n  }") + "\n"
   + slice("const openSortValue = (t, side, key) =>", ";\n") + "\n"
   + slice("function sortedOpen(list, side) {", "\n  }") + "\n"
@@ -115,12 +121,12 @@ vm.runInContext(
   + "this.bumpGen = () => { RULES_GEN++; }; this.gen = () => RULES_GEN;"
   + "this.openMetric = openMetric; this.sortedOpen = sortedOpen;"
   + "this.setOpenSort = setOpenSort; this.scanPrice = scanPrice;"
-  + "this.sortState = () => ({ ...openSort });"
+  + "this.sortState = () => ({ ...openSort }); this.setDetail = (on) => { detail = on; };"
   + "this.resetSort = () => { openSort = { key: 'opened', dir: -1 }; painted = []; };"
   + "this.painted = () => painted.slice();",
   ctx);
 const { stats, byExit, openedMs, cmpNullLast, rfmt } = ctx;
-const { openMetric, sortedOpen, setOpenSort, scanPrice, sortState, resetSort, painted } = ctx;
+const { openMetric, sortedOpen, setOpenSort, scanPrice, sortState, resetSort, painted, setDetail } = ctx;
 
 // CODE-only view of the source. A substring ban that reads its own explanatory
 // comment as the offence passes forever against the bug it describes — this
@@ -182,7 +188,8 @@ test("B22: the drawdown is in R, so a sizing era change cannot move it", () => {
   assert.equal(stats(big, 0).maxDDR, -4);
   assert.ok(!("maxDD" in stats(big, 0)), "a $ drawdown is back on stats()");
   // The card prints it as R and says so.
-  assert.ok(/Max drawdown \(R\)/.test(SRC), "the card no longer labels the drawdown as R");
+  assert.ok(/In R, because the size of a trade has changed over time and dollars would not compare\.">Biggest slide<\/span>/.test(SRC),
+    "the tile no longer says why its fall is in R");
   assert.ok(/rfmt\(s\.maxDDR\)/.test(SRC), "the card no longer prints the R drawdown");
   assert.ok(!/dfmt\(s\.maxDD\)/.test(SRC), "the card prints a $ drawdown again");
 });
@@ -388,6 +395,22 @@ test("ties break by newest, so the order cannot jitter between renders", () => {
   assert.equal(ids(sortedOpen(same, "me")), "new,old");
 });
 
+test("a sort on a column the plain list does not show waits for the detail; the two it shows hold in both", () => {
+  resetSort(); const b = book();
+  try {
+    setOpenSort("r"); setDetail(false);
+    assert.equal(ids(sortedOpen(b, "me")), "dark,lose,big,win", "the plain list was put in the order of a column it does not have");
+    setDetail(true);
+    assert.equal(ids(sortedOpen(b, "me")), "win,big,lose,dark", "the sort he had picked is gone");
+    // "Newest" is what is on screen then: the first press on it turns it round
+    // (it did nothing: the held sort was still the live one)
+    setDetail(false); setOpenSort("opened");
+    assert.equal(ids(sortedOpen(b, "me")), "win,big,lose,dark");
+    setDetail(true); setOpenSort("usd"); setDetail(false);
+    assert.equal(ids(sortedOpen(b, "me")), "big,win,lose,dark");
+  } finally { setDetail(true); }
+});
+
 test("sortedOpen does not mutate the caller's array", () => {
   // Same house rule byExit is held to above: state.bot.open is the LIVE book,
   // and reordering it reorders every other surface that reads it — silently,
@@ -524,7 +547,7 @@ test("the header cell is reachable by a screen reader as a sort control", () => 
 function loadSort(sessionStorage) {
   return new Function("sessionStorage", "paintOpen",
     slice("const OPEN_SORT_KEYS =", ";\n") + slice("const OPEN_SORT_FIRST =", ";\n")
-    + slice("let openSort = {", "the default order */ }") + "\n"
+    + slice("let openSort = {", "the default order */ }") + "\nlet detail = true;\n" + slice("const PLAIN_SORTS =", ";\n") + slice("const sortNow = ", ";\n") + "\n"
     + slice("function setOpenSort(key) {", "\n  }")
     + "\nreturn { tap: setOpenSort, now: () => openSort.key + ':' + openSort.dir };")(sessionStorage, () => {});
 }
@@ -550,7 +573,8 @@ test("the sort lasts the tab's session: a chart and back keeps it, a new visit d
   const s = loadSort(denied);
   s.tap("usd");
   assert.equal(s.now(), "usd:-1", "with storage refused the control still sorts this page");
-  assert.ok(!/openSort[\s\S]{0,200}localStorage|localStorage[^\n]*sort/i.test(CODE),
+  const uses = CODE.split("\n").filter((l) => l.includes("gbs:jr-sort"));
+  assert.ok(uses.length === 2 && uses.every((l) => l.includes("sessionStorage.")) && !/localStorage[^\n]*sort/i.test(CODE),
     "the open sort is kept past the session — see the note on openSort for why it is not");
 });
 
@@ -710,19 +734,19 @@ function capacityCtx({ tried, err = null, open = [], closed = [], shipped = true
   const title = { after: (n) => { els["#" + n.id] = n; } };
   els["#sec-open"] = { querySelector: () => title, prepend: (n) => { els["#" + n.id] = n; }, append: (n) => { els["#" + n.id] = n; } };
   els["#bot-emergency"] = { before: (n) => { els["#" + n.id] = n; } };
-  const cctx = vm.createContext({ console, ELS: els, MK: el });
+  const cctx = vm.createContext({ console, ELS: els, MK: el, NF: globalThis.NF, VivekUtil: globalThis.VivekUtil });
   vm.runInContext(
     `let botTried = ${tried}, botLoadErr = ${JSON.stringify(err)};\n`
     + `const state = { bot: { open: ${JSON.stringify(open)}, closed: ${JSON.stringify(closed)} } };\n`
     + "const $ = (s) => ELS[s] || null;\n"
     + "const document = { createElement: (t) => MK(t) };\n"
-    + "let MAX_OPEN = 60, SECTOR_CAP = 6, LIVE_CYCLE = 'hc4-3';\n"
+    + "let MAX_OPEN = 60, SECTOR_CAP = 6, LIVE_CYCLE = 'hc4-3', POSITION_NOTIONAL = 2500;\n" + slice("const money0 = (v) =>", ";\n") + "\n"
     + "let CAPACITY = { time_stops_due: [['2026-12-23', 1], ['2026-12-24', 6]],"
     + " sector_load: { nasdaq: { 'health care': 6, financials: 4 }, asx: { financials: 5 } } };\n"
     + slice("const esc = (s) =>", ";\n") + "\n"
     + slice("const STOCK_TYPES = ", ";\n") + "\n" + slice("const NONCRYPTO = ", ";\n") + "\n"
     + slice("function isCryptoTrade(t) {", "\n  }") + "\n" + slice("function marketOf(t) {", "\n  }") + "\n"
-    + slice("const fmtDue = (iso) => {", "\n  };") + "\n"
+    + WORDS + slice("const fmtDue = (iso) => {", "\n  };") + "\n"
     + slice("function capacityText(nOpen, begun) {", "\n  }") + "\n"
     + slice("function sectorLoadHTML() {", "\n  }") + "\n"
     + slice("function earningsSeen(rows) {", "\n  }") + "\n"
@@ -741,7 +765,7 @@ test("before the book has been read the slots line is a blank and there is no se
   assert.equal(line.textContent, "\u00a0", `the line spoke before the book was read: "${line.textContent}"`);
   assert.equal(line.hidden, false, "the blank must keep its line, or the sentence that lands pushes the table down");
   assert.equal(fold, null, "the sector fold was painted under 'Loading…': the rows then shove it off the screen");
-  assert.ok(!/slots|free|full|Sector load/.test(all()), all());
+  assert.ok(!/Room for|Full|full|industry/.test(all()), all());
   // an older journal.html without the line: paintCapacity makes it, blank too
   const old = capacityCtx({ tried: false, shipped: false });
   assert.equal(old.line.textContent, "\u00a0");
@@ -750,22 +774,22 @@ test("before the book has been read the slots line is a blank and there is no se
 
 test("once the book is read the line and the fold say what the book holds", () => {
   const full = capacityCtx({ tried: true, open: sixty });
-  assert.ok(full.line.textContent.startsWith("60 of 60 slots · full. Slots free as time stops fall due (each market's own date): Wed 23 Dec (1) · Thu 24 Dec (6)"), full.line.textContent);
+  assert.ok(full.line.textContent.startsWith("Full: 60 trades open, and 60 is the most it holds at once. Trades that run out of time make room on Wed 23 Dec (1) · Thu 24 Dec (6)."), full.line.textContent);
   assert.equal(full.line.hidden, false);
   // hc4-3's first trade was bought on 23 Dec 2026 (OPRA) and the line went on promising it, one row above
-  const promise = /hc4-3 takes its first trade in the first free slot\.$/;
+  const promise = /The 22 Dec rules buy their first trade when there is room\.$/;
   assert.ok(promise.test(full.line.textContent), "no trade of the live cycle yet: the next free slot is its first");
   for (const has of [{ open: [...sixty.slice(1), { symbol: "OPRA", market: "nasdaq", cycle: "hc4-3" }] },
     { open: sixty, closed: [{ symbol: "OPRA", market: "nasdaq", cycle: "hc4-3" }] }]) {
     const { line } = capacityCtx({ tried: true, ...has });
-    assert.ok(/60 of 60 slots · full\..* unless a stop or TP1 comes first\.$/.test(line.textContent), line.textContent);
+    assert.ok(/^Full: 60 trades open.* A stop can make room sooner\.$/.test(line.textContent), line.textContent);
   }
   assert.ok(full.fold && full.fold.hidden === false, "no sector fold over a book that loaded");
-  assert.equal(full.fold.querySelector("summary").textContent, "Sector load (GICS, 6 per sector per market) · 1 full");
+  assert.equal(full.fold.querySelector("summary").textContent, "Open trades by industry (6 at most in each, per market) · 1 full");
   assert.ok(/health care 6\/6/.test(full.fold.querySelector(".jr-sec-body").innerHTML));
   // a book that loaded and is EMPTY really has every slot free
   const empty = capacityCtx({ tried: true });
-  assert.equal(empty.line.textContent, "60 of 60 slots free.");
+  assert.equal(empty.line.textContent, "Each new trade is $2,500 (A$2,500 on the ASX). Room for 60 more: 60 is the most it holds at once.");
   assert.ok(empty.fold && empty.fold.hidden === false);
 });
 
@@ -774,7 +798,7 @@ test("a first load that failed states no slot count and no sector load beside th
   assert.equal(line.textContent, "", `a count was printed over a book that never loaded: "${line.textContent}"`);
   assert.equal(line.hidden, true, "the blank placeholder outlived the load");
   assert.equal(fold, null);
-  assert.ok(!/slots|Sector load/.test(all()), all());
+  assert.ok(!/Room for|Full|industry/.test(all()), all());
   // the same test paintLoadFailure applies: the error AND nothing in hand
   assert.ok(slice("function paintLoadFailure() {", "\n  }").includes("const failed = !!botLoadErr && !state.bot.open.length && !state.bot.closed.length;"));
   assert.ok(slice("function paintCapacity(open) {", "\n  }").includes("const failed = !!botLoadErr && !open.length && !((state.bot || {}).closed || []).length;"),
@@ -783,20 +807,89 @@ test("a first load that failed states no slot count and no sector load beside th
 
 test("a failed REFRESH keeps the last good book, and with it the line and the fold (TOP100 #29)", () => {
   const { line, fold } = capacityCtx({ tried: true, err: "timed out", open: sixty });
-  assert.ok(line.textContent.startsWith("60 of 60 slots · full."), line.textContent);
+  assert.ok(line.textContent.startsWith("Full: 60 trades open"), line.textContent);
   assert.ok(fold && fold.hidden === false);
   // ... and a book with only closed trades in hand is still a book that loaded
   const closedOnly = capacityCtx({ tried: true, err: "timed out", closed: [{ symbol: "A" }] });
-  assert.equal(closedOnly.line.textContent, "60 of 60 slots free.");
+  assert.equal(closedOnly.line.textContent, "Each new trade is $2,500 (A$2,500 on the ASX). Room for 60 more: 60 is the most it holds at once.");
+});
+
+test("a row names the company behind the ticker, short, and only when that says more than the ticker", () => {
+  // "SKYW" says nothing to somebody who has never traded it (25 Dec 2026).
+  const ctx = vm.createContext({ up: (s) => String(s).toUpperCase(), dirChip: () => "", marketChip: () => "[M]", setupChip: () => "[S]", partChip: () => "",
+    reviewChip: () => "", flipChip: () => "", marketOf: (t) => t.market, heldPlanQS: () => "" });
+  vm.runInContext(slice("const esc = (s) =>", ";\n") + "\n" + slice("const nameOf = (t) =>", "; };\n") + "\n" + slice("const LEGAL_END = ", ";\n") + "\n"
+    + slice("const shortName = (t) => {", "\n  };") + "\n" + slice("const symCell = (t, plain) =>", "</td>`;") + "\nthis.S = { nameOf, shortName, symCell };", ctx);
+  const { shortName, symCell } = ctx.S;
+  const co = (symbol, name) => shortName({ symbol, name });
+  assert.deepEqual([["SKYW", "SkyWest, Inc. - Common Stock"], ["AMC", "Amcor PLC"], ["AEP", "American Electric Power Company, Inc. - Common Stock"],
+    ["FTRE", "Fortrea Holdings Inc. - Common Stock"], ["YORW", "The York Water Company - Common Stock"], ["CHDN", "Churchill Downs, Incorporated - Common Stock"],
+    ["PPT", "Perpetual Limited"], ["GIII", "G-III Apparel Group, LTD. - Common Stock"], ["LFG", "Liberty Financial Group"], ["GOMINING", "GoMining Token"],
+    ["CMCSA", "Comcast Corporation - Class A Common Stock"]].map(([s, n]) => co(s, n)),
+    ["SkyWest", "Amcor", "American Electric Power", "Fortrea", "York Water", "Churchill Downs", "Perpetual", "G-III Apparel Group", "Liberty Financial Group", "GoMining Token", "Comcast"]);
+  // nothing where it would only repeat the ticker, and never an empty tag
+  for (const [s, n] of [["EVT", "Evt Limited"], ["ASX", "Asx Limited"], ["BTC", "BTC"], ["X", ""], ["X", null], ["X", undefined]]) assert.equal(co(s, n), "", `${s} ${n}`);
+  assert.equal(co("CO", "Company"), "Company", "a name that is nothing but a legal word is kept whole");
+  const cell = symCell({ symbol: "skyw", market: "nasdaq", name: "SkyWest, Inc. - Common Stock" });
+  assert.ok(cell.includes('title="SkyWest, Inc.: open its chart">SKYW</a><span class="jr-co">SkyWest</span>[M][S]'), cell);
+  // the plain lists: the company and its market, no buying signal and no flags
+  const plain = symCell({ symbol: "skyw", market: "nasdaq", name: "SkyWest, Inc. - Common Stock" }, true);
+  assert.ok(plain.includes("[M]") && !plain.includes("[S]"), plain);
+  assert.ok(symCell({ symbol: "EVT", market: "asx", name: "Evt Limited" }).includes("EVT</a>[M]"));
+  assert.ok(!/<img/.test(symCell({ symbol: "X", market: "asx", name: '"><img src=x onerror=1>' })), "a hostile name reached the page as markup");
+});
+
+test("a part-sold trade says what its line is for, a zero has no colour, and each reason for buying has its own words", () => {
+  const cx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, Intl, VivekUtil: globalThis.VivekUtil, marketOf: (t) => t.market, staleNote: () => "", legacyCell: () => ({ cls: "", tip: "" }) });
+  vm.runInContext(["const esc = (s) =>", "const rfmt = (r) =>", "const rcls = (r) =>", "const pcls = (v) =>", "const zeroCls = ", "const finiteOr = ", "const d2   = (v) =>", "const isAudRow = (t) =>"].map((m) => slice(m, ";\n")).join("\n")
+    + "\nlet FX_AUDUSD = 0.5; const px = String;\n" + slice("const fxOf = (t) =>", ";\n") + "\n" + slice("function partSold(t) {", "\n  }") + "\n" + slice("function partChip(t) {", "\n  }") + "\n"
+    + slice("function setupTip(et, tfn) {", "\n  }") + "\n" + slice("function markOf(t) {", "\n  }") + "\n" + slice("function liveCellParts(t, side) {", "\n  }")
+    + "\nthis.S = { partChip, setupTip, liveCellParts };", cx);
+  const { partChip, setupTip, liveCellParts } = cx.S;
+  // ADP, 25 Dec 2026: the money beside it is the 25% it still holds
+  assert.equal(partChip({ booked_pct: 0.75, realized_r: 1.52 }), '<span class="jr-part" title="The bot has already sold 75% of this trade at its targets, for +1.52R. '
+    + 'The R and $ on this line are for the 25% it still holds.">75% sold</span>');
+  for (const t of [{ booked_pct: 0 }, { booked_pct: 1 }, {}, { booked_pct: "0.75" }, { booked_pct: 0.75, status: "closed" }]) assert.equal(partChip(t), "", JSON.stringify(t));
+  // a flat trade is neither green nor red, in R or in dollars (AMC, +0.00R in green)
+  const cls = (r, usd) => ["ur", "ud"].map((k) => /class="num jr-u[rd] ([^"]*)"/.exec(liveCellParts({ market: "nasdaq", direction: "long", unreal_r: r, unreal_usd: usd, last_mark: 5, stop: 4 }, "bot")[k])[1].trim());
+  assert.deepEqual([cls(0, 0), cls(0.004, 0.004), cls(-0.01, -0.01), cls(0.01, 0.01)], [["", ""], ["", ""], ["r-neg", "r-neg"], ["r-pos", "r-pos"]]);
+  // most are bought before the week or the 3 days are over, so none says "closed"
+  assert.deepEqual(["reclaim", "break", "retest", "other"].map((e) => setupTip(e, "Weekly")), [
+    "Why it was bought: on the weekly chart the price fell to its long-term average, then came back above it.",
+    "Why it was bought: on the weekly chart, near its long-term average, the price went above its last high on heavy trading.",
+    "Why it was bought: on the weekly chart the price came back to its long-term average and held.",
+    "Why it was bought: a signal on the weekly chart."]);
+});
+
+test("what R is stands straight above the first column of it, and what a phone's figures are", () => {
+  // All four test readers (AI, playing strangers) met "+0.05R" before any word on what an R is, and on a
+  // phone, where the table has no headings, none could read "63.26 → 63.26"
+  // (25 Dec 2026).
+  const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
+  const lines = [...html.matchAll(/<p class="jr-read-line" data-r-line="(\w+)"( hidden)?>([\s\S]*?)<\/p>/g)]
+    .map((m) => [m[1], !!m[2], m[3].replace(/<[^>]*>/g, "").replace(/\s+/g, " "), m.index]);
+  const SAYS = "efore it buys, the bot sets the price where it would give up, so it knows what the trade could lose. Losing that much is −1R, making that much is +1R.";
+  // with the detail on, over the open list; on the plain page, which has no R but
+  // on its chart, there, and under its tiles what "at risk" is
+  assert.deepEqual(lines.map((l) => l.slice(0, 3)), [
+    ["detail", true, "R: b" + SAYS + " Under each name: price paid → price now, its stop, how far to its next target, days left."],
+    ["plain", false, "“At risk” is what a trade would lose if it fell to its stop, not all the money put into it: usually a few hundred dollars of the $2,500."],
+    ["plain", false, "The chart counts in R. B" + SAYS]]);
+  assert.ok(lines[2][3] > html.indexOf("Closed by the bot, closed by hand") && lines[2][3] < html.indexOf('id="bot-rchart"'));
+  assert.ok(lines[0][3] < html.indexOf('id="bot-open"') && lines[1][3] > html.indexOf('id="bot-stats"') && lines[1][3] < html.indexOf('id="bot-rec"'));
+  assert.ok(/<span class="jr-read-phone"> Under each\s+name/.test(html));
+  assert.ok(SRC.includes('el.hidden = (el.dataset.rLine === "detail") !== detail;'), "the two lines no longer follow the switch");
+  const css = fs.readFileSync(path.resolve(__dirname, "../public/css/journal.css"), "utf8");
+  assert.ok(/@media \(min-width: 681px\) \{ \.jr-read-phone \{ display: none; \} \}/.test(css), "a computer has headings: the second sentence is the phone's");
 });
 
 test("journal.html ships the slots line as a blank, between the title and the table", () => {
   const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
-  assert.ok(/<div class="jr-cap-line" id="bot-capacity">&nbsp;<\/div>\s*<div class="jr-table-wrap" id="bot-open">/.test(html),
+  assert.ok(/<div class="jr-cap-line" id="bot-capacity">&nbsp;<\/div>\s*<p class="jr-read-line" data-r-line="detail" hidden>[\s\S]*?<\/p>\s*<div class="jr-table-wrap" id="bot-open">/.test(html),
     "the line is no longer in the page from the first byte: made at the first paint, it pushes 'Loading…' down a line");
   assert.equal(html.split('id="bot-capacity"').length - 1, 1);
   // where paintCapacity would have put it: straight after the section's title
-  assert.ok(/<div class="jr-section-title">Open positions[^\n]*<\/div>\s*(?:<!--[\s\S]*?-->\s*)?<div class="jr-cap-line" id="bot-capacity">/.test(html));
+  assert.ok(/<div class="jr-section-title">Open trades[^\n]*<\/div>\s*(?:<!--[\s\S]*?-->\s*)?<div class="jr-cap-line" id="bot-capacity">/.test(html));
   assert.ok(slice("function paintOpen(side) {", "\n  }").includes('paintCapacity(state.bot.open || [])'), "paintOpen no longer paints the slots line");
 });
 
@@ -861,7 +954,7 @@ test("the closed-trade card's chart link reaches 44px too (finding #96)", () => 
   // The closed list is a card per trade at this width and its link sits on a
   // 15px line (12px type): the phone rule above left it at 43px.
   const phone = mediaBodies(/^@media \(max-width: 680px\)\s*$/);
-  const m = /\.jr-closed-wrap \.jr-symlink::before\s*\{([^}]*)\}/.exec(phone);
+  const m = /\.jr-closed-wrap \.jr-cardable \.jr-symlink::before\s*\{([^}]*)\}/.exec(phone);
   assert.ok(m, "no hit area of its own on the closed card's chart link");
   const px = (k) => { const v = new RegExp(`(?:^|;|\\s)${k}:\\s*(-?\\d+)px`).exec(m[1]); return v ? -Number(v[1]) : 0; };
   assert.ok(15 + px("top") + px("bottom") >= 44,
@@ -879,43 +972,37 @@ test("the taller edges are the CLOSED list's alone: an open card keeps the base 
   const rules = [...phone.matchAll(/([^{}]*)\.jr-symlink::before\s*\{([^}]*)\}/g)].map((x) => [x[1].trim(), x[2]]);
   assert.equal(rules.length, 2, `the phone block should carry the base rule and the closed list's: ${rules.map((r) => r[0]).join(" | ")}`);
   assert.equal(rules[0][0], "", "the base rule is no longer a bare .jr-symlink::before");
-  assert.equal(rules[1][0], ".jr-closed-wrap", "the second rule must name the closed list, never .jr-cardable (the open table is one too)");
+  assert.equal(rules[1][0], ".jr-closed-wrap .jr-cardable", "the second rule must name the closed CARDS: never .jr-cardable alone (the open table is one too), nor the plain list's rows (10px over their ticker, as an open card has)");
   const top = (body) => -Number((/(?:^|;|\s)top:\s*(-?\d+)px/.exec(body) || [0, 0])[1]);
   assert.ok(top(rules[0][1]) <= 11, `the open card has 10px over its ticker: ${top(rules[0][1])}px above reaches into the card above`);
   // ... and the classes mean what the rule assumes: the closed table sits in
   // .jr-closed-wrap, the open table does not.
   assert.ok(SRC.includes('`<div class="jr-closed-wrap">` +\n      `<table class="jr-table jr-cardable">'), "closedRows no longer wraps its table in .jr-closed-wrap");
   assert.ok(SRC.includes('`<table class="jr-table jr-cardable jr-open-tbl">'), "the open table lost its own class");
-  assert.equal(SRC.split('class="jr-closed-wrap"').length - 1, 1, "another list now sits in .jr-closed-wrap: re-measure its chart link");
+  // (the closed trades twice: the detailed table, a card each on a phone, and the plain one)
+  assert.equal(SRC.split('class="jr-closed-wrap"').length - 1, 2, "another list now sits in .jr-closed-wrap: re-measure its chart link");
 });
 
-test("the P&L headline reserves its filled height at every width up to 1023px (review, 22 Dec)", () => {
-  // The headline is on screen before the book lands, so any height it gains
-  // when filled shoves the page down. With the cycle mix in its sub-line
-  // (finding #38) that line is ~430px long and wraps at far more widths than
-  // the two old reserves (<=420, 421-680) covered: measured that day, the page
-  // jumped 42px on a 430px phone and 31px on a 768px tablet. Each band below
-  // was measured filled in a browser (the figures are in journal.css); this
-  // pins that the bands are still there, still meet, and still hold their
-  // layout from the first paint.
-  const band = (q) => mediaBodies(new RegExp(`^@media ${q.replace(/[()]/g, "\\$&")}\\s*$`));
-  const minH = (body) => Number((/\.jr-pnl\s*\{[^}]*min-height:\s*(\d+)px/.exec(body) || [0, 0])[1]);
-  const ownRow = (body, sel) => new RegExp(`${sel.replace(/[.]/g, "\\.")}\\s*\\{[^}]*flex-basis:\\s*100%`).test(body);
-  const phone = band("(max-width: 500px)"), mid = band("(min-width: 501px) and (max-width: 600px)"),
-    wide = band("(min-width: 601px) and (max-width: 1023px)");
-  assert.ok(phone && mid && wide, "a reserve band is gone, or its edges moved: re-measure the headline at every width");
-  assert.deepEqual([minH(phone), minH(mid), minH(wide)], [129, 87, 101]);
-  for (const [name, body] of [["phone", phone], ["mid", mid], ["wide", wide]])
-    assert.ok(/\.jr-pnl\s*\{[^}]*align-content:\s*flex-start/.test(body), `${name}: the reserve would centre the placeholder, and it would move when filled`);
-  // the stacked phone layout and the wide band's second row exist before the book lands
-  assert.ok(/\.jr-pnl-label,\s*\.jr-pnl-sub\s*\{[^}]*flex-basis:\s*100%/.test(phone), "the phone headline no longer stacks label / total / sub from the first paint");
-  assert.ok(ownRow(wide, ".jr-pnl-sub"), "from 601 to 1023px the sub-line must take the second row from the first paint");
-  assert.ok(!ownRow(mid, ".jr-pnl-sub") && !ownRow(mid, ".jr-pnl-label"), "501-600px keeps the label and the total on one line");
-  // no other block still sets a reserve for the headline (the old 421-680 one is gone)
-  const reserves = [...JCSS.matchAll(/@media ([^{]*)\{\s*\.jr-pnl\s*\{[^}]*min-height/g)].map((x) => x[1].trim());
-  assert.deepEqual(reserves, ["(max-width: 500px)", "(min-width: 501px) and (max-width: 600px)", "(min-width: 601px) and (max-width: 1023px)"]);
-  // the empty sub-line still holds its line, or the placeholder is 17px short
-  assert.ok(/\.jr-pnl-sub:empty::before\s*\{\s*content:\s*"\\00a0"/.test(JCSS), "the empty sub-line lost its no-break space");
+test("the top card reserves its filled height at every width where filling it would grow it", () => {
+  // It is on screen before the book lands, so any height it gains when filled
+  // shoves the page down (42px on a 430px phone on 22 Dec 2026, when a line in it
+  // grew and its reserves did not). Each band below was measured filled in a
+  // browser (the figures are in journal.css); this pins that the bands are still
+  // there, still meet, and that nothing in them is laid out later than the first
+  // paint.
+  const reserves = [...JCSS.matchAll(/@media ([^{]*)\{\s*\.jr-pnl\s*\{[^}]*min-height:\s*(\d+)px/g)].map((x) => [x[1].trim(), Number(x[2])]);
+  assert.deepEqual(reserves, [["(max-width: 329px)", 205], ["(min-width: 330px) and (max-width: 359px)", 189], ["(min-width: 360px) and (max-width: 379px)", 174],
+    ["(min-width: 380px) and (max-width: 499px)", 160], ["(min-width: 500px) and (max-width: 769px)", 147]],
+    "a reserve band is gone, or its edges moved: re-measure the card at every width");
+  // the empty notes and the empty last line hold their line, or the placeholder is short
+  assert.ok(/\.jr-pnl-note:empty::before, \.jr-pnl-sub:empty::before \{ content: "\\00a0"; \}/.test(JCSS), "an empty line lost its no-break space");
+  const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
+  for (const id of ["jr-pnl-open", "jr-pnl-from"]) assert.ok(html.includes(`<span class="jr-pnl-note" id="${id}"></span>`), `${id} is not in the page from the first byte`);
+  assert.equal((html.match(/<span class="jr-pnl-total" id="jr-pnl-(?:total|acct)">—<\/span>/g) || []).length, 2, "a figure has no placeholder");
+  // it stood `hidden` until 25 Dec 2026, which only a display:flex on .jr-pnl had
+  // kept from working: without that rule the card had no height until the book
+  // landed, and pushed the whole page down on every visit
+  assert.ok(html.includes('<section class="jr-pnl" id="jr-pnl">'), "the card is not on screen from the first byte");
 });
 
 test("a touch screen in table mode gets the row's height, and a mouse gets nothing new (finding #96)", () => {
@@ -947,10 +1034,11 @@ test("the record's new lines have styles: muted tokens, tabular figures, no colo
   }
   for (const [sel, cls] of [[".stat-note", "stat-note"], [".jr-rec-line", "jr-rec-line"], [".jr-rec-empty", "jr-rec-empty"], [".jr-earn-line", "jr-earn-line"]])
     assert.ok(SRC.includes(`class="${cls}"`) || SRC.includes(` ${cls}"`), `journal.js no longer emits ${sel}`);
-  // muted, never an accent: these are notes, not alarms (finding #89)
+  // plain text, never an accent: these are notes, not alarms (finding #89). The
+  // sentences under the tiles carry the reasons, so they are not muted.
   const tone = (sel) => (new RegExp(`${sel.replace(/[.>]/g, "\\$&")}\\s*\\{[^}]*?(?:^|;|\\s)color:\\s*var\\((--[a-z0-9-]+)\\)`).exec(JCSS) || [])[1];
   assert.equal(tone(".stat-note"), "--muted");
-  assert.equal(tone(".jr-rec-line"), "--muted-2");
+  assert.equal(tone(".jr-rec-line"), "--text-2");
   assert.equal(tone(".stats > .jr-rec-empty"), "--muted-2");
 });
 
@@ -960,7 +1048,10 @@ test("a touch phone prints the open row's high-water under its R", () => {
   const touch = mediaBodies(/max-width: 680px\) and \(hover: none\)/);
   assert.ok(/\.jr-open-tbl td\.jr-ur\[data-note\]::after\s*\{[^}]*content:\s*attr\(data-note\)/.test(touch),
     "the high-water note is hidden on touch phones again");
-  assert.ok(/data-label="R"\$\{hw\}/.test(SRC) && /data-note="high-water /.test(SRC),
+  // the best point is measured on the price, for the whole trade: once a part is
+  // sold it is not the best of the figure beside it (Origin: +0.38R now, +4.81R),
+  // so only a whole trade prints it (test/journal_stale.test.js has the other)
+  assert.ok(/data-label="R"\$\{hw\}/.test(SRC) && SRC.includes(': ` title="The best it has been: ${rfmt(t.mfe_r)}" data-note="best ${rfmt(t.mfe_r)}"`;'),
     "the R cell no longer carries the high-water data-note");
 });
 
@@ -984,12 +1075,14 @@ test("the flip chip sits inside the line the muted tags make (no taller flagged 
 // stats() returns. What must not silently regress is the classification.
 suite("who decided the exit");
 
-const dctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console });
+const dctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console, VivekUtil: globalThis.VivekUtil });
 vm.runInContext(
-  "const esc = (s) => String(s);\n"
+  "const esc = (s) => String(s); let detail = true;\n" + WORDS
+  + slice("const rcls = (r) =>", ";\n") + "\n" + slice("const rfmt = (r) =>", ";\n") + "\n"
   + slice("const MECHANICAL_EXITS =", "];\n") + "\n"
   + slice("function deciderSplit(list) {", "\n  }") + "\n"
   + slice("function deciderHTML(list) {", "\n  }") + "\n"
+  + slice("let MAX_HOLD_DAYS =", ";\n") + "\n" + slice("const PLAIN_END = {", "\n  };") + "\n" + slice("function plainWhy(list, nOwn) {", "\n  }") + "\n"
   + slice("function exitMechSplit(list) {", "\n  }") + "\n"
   + slice("function exitMechHTML(list) {", "\n  }") + "\n"
   + slice("function tfSplit(list) {", "\n  }") + "\n"
@@ -997,19 +1090,19 @@ vm.runInContext(
   + slice("const excursionTip = (t)", "\n  };") + "\n"
   + slice("const wrongFromEntry = (t)", ";\n") + "\n"
   + slice("const wfeMark = (t)", ";\n") + "\n"
-  + slice("const REASON_TIP = {", "};\n") + "\n"
+  + slice("const REASON_TIP = {", "  };\n") + "\n"
   + slice("const reasonTip = (r)", ";\n") + "\n"
-  + slice("let TIDE = null", ";\n") + "\n"
+  + slice("let TIDE = null", ";\n") + "\n" + slice("const finiteOr = ", ";\n") + "\n"
   + slice("function stamp(ms) {", "\n  }") + "\n"
-  + slice("function tideHTML(t, open) {", "\n  }") + "\n"
+  + slice("function tideHTML(t) {", "\n  }") + "\n"
   + "this.deciderSplit = deciderSplit; this.deciderHTML = deciderHTML;\n"
   + "this.exitMechSplit = exitMechSplit; this.exitMechHTML = exitMechHTML;\n"
   + "this.tfSplit = tfSplit; this.tfLineHTML = tfLineHTML;\n"
   + "this.wrongFromEntry = wrongFromEntry; this.excursionTip = excursionTip;\n"
-  + "this.reasonTip = reasonTip; this.tideHTML = tideHTML;\n"
-  + "this.MECHANICAL_EXITS = MECHANICAL_EXITS;\n", dctx);
+  + "this.reasonTip = reasonTip; this.reasonWord = reasonWord; this.tideHTML = tideHTML;\n"
+  + "this.MECHANICAL_EXITS = MECHANICAL_EXITS; this.setDetail = (on) => { detail = on; };\n", dctx);
 const { deciderSplit, deciderHTML, exitMechSplit, exitMechHTML, MECHANICAL_EXITS } = dctx;
-const { tfSplit, tfLineHTML, wrongFromEntry, excursionTip, reasonTip, tideHTML } = dctx;
+const { tfSplit, tfLineHTML, wrongFromEntry, excursionTip, reasonTip, reasonWord, tideHTML } = dctx;
 
 const cl = (reason, r) => ({ status: "closed", exit_reason: reason, realized_r: r });
 
@@ -1078,12 +1171,31 @@ test("and it SPEAKS, with both counts and both R totals, when they are mixed", (
   const h = deciderHTML([cl("stop", -3), cl("stop", -1), cl("manual", 0.5)]);
   assert.ok(h.includes("<b>2</b>") && h.includes("-4.00R"), `bot side missing: ${h}`);
   assert.ok(h.includes("<b>1</b>") && h.includes("+0.50R"), `owner side missing: ${h}`);
-  // 22 Dec (finding #38, NEXT100 #55): the tiles, the curve and then the
-  // Performance fold stopped pooling, so the line and its title say so.
-  assert.ok(/the tiles and curve above: rules closes only<\/span>/.test(h), "must say what the tiles and the curve read");
-  assert.ok(!/pools? both/.test(h), "nothing on the page pools the two any more: " + h);
-  assert.ok(/title="[^"]*rules' closes only[^"]*so does the Performance fold, over every cycle; this list shows every close\./.test(h),
-    "the title no longer says what the fold reads and that the closed list shows every close: " + h);
+  // 25 Dec 2026: "by hand", never "you": the page is read by people who closed nothing
+  assert.ok(h.includes("🤖 closed by the bot <b>2</b>") && h.includes("✋ closed by hand <b>1</b>") && !/\byou\b/.test(h), h);
+  // the list shows every closed trade, the results above it the bot's alone
+  // (finding #38, NEXT100 #55): the line's tooltip says so
+  assert.ok(/title="This list shows every closed trade\. The results above and More numbers count only the ones the bot closed\."/.test(h), h);
+});
+
+test("on the plain page: what became of them, a sentence each, with no R and nobody left out", () => {
+  dctx.setDetail(false);
+  try {
+    const say = (rows) => (deciderHTML(rows).match(/<li>.*?<\/li>/g) || []).map((l) => l.replace(/<[^>]+>/g, ""));
+    const rows = [cl("stop", -3), cl("stop", -1), cl("time", 1), cl("time", -1), cl("time", 0), cl("trail", 0.4), cl("target", 2), cl("target", 1), cl("d14", -0.1), cl("manual", 0.5), cl(undefined, 1)];
+    assert.deepEqual(say(rows), [
+      "2 fell to their stop, the price where the bot gives up: all lost.",
+      "3 ran out of time (28 days): 1 made money, 1 lost, 1 came out level.",
+      "1 reached a target, then fell back to the raised stop: it made money.",
+      "2 reached all three targets: all made money.",
+      "3 were closed by hand, by the owner."], "a reason that is not yet one of the rules' own is a hand close, as everywhere on the page");
+    MECHANICAL_EXITS.push("d14");
+    try { assert.ok(say(rows).includes("1 closed as “d14”: it lost."), "a reason with no words of its own is still counted"); } finally { MECHANICAL_EXITS.pop(); }
+    assert.deepEqual(say([cl("time", -1), cl("time", 0)]), ["2 ran out of time (28 days): 1 lost, 1 came out level."], "a trade that came out level did not lose");
+    assert.deepEqual(say([cl("stop", -1)]), ["1 fell to its stop, the price where the bot gives up: it lost."]);
+    assert.deepEqual(say([cl("manual", 1)]), ["1 was closed by hand, by the owner."]);
+    assert.equal(deciderHTML([]), "");
+  } finally { dctx.setDetail(true); }
 });
 
 test("renderSide actually prints it above the closed table", () => {
@@ -1103,9 +1215,9 @@ test("renderSide actually prints it above the closed table", () => {
 // test/journal_checkpoints.test.js; these pins are about what is PRINTED.
 suite("finding #38 — the record tiles print the rules' closes, never the pool");
 
-const recx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console, Intl, BigInt });
+const recx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console, Intl, BigInt, VivekUtil: globalThis.VivekUtil });
 vm.runInContext(
-  "let EQUITY = 150000, FX_AUDUSD = 0.66;\n"
+  "let EQUITY = 150000, FX_AUDUSD = 0.66;\n" + WORDS
   + slice("const esc = (s) =>", ";\n") + "\n"
   + slice("const rcls = (r) =>", ";\n") + "\n"
   + slice("const rfmt = (r) =>", ";\n") + "\n"
@@ -1129,17 +1241,24 @@ vm.runInContext(
   + slice("const prIsRules = ", ";\n") + "\n"
   + slice("const openRowR = ", ";\n") + "\n"
   + slice("function viewRecord(d) {", "\n  }") + "\n"
-  + slice("function statCards(host, s, rec) {", "\n  }") + "\n"
-  + slice("function recordNote(rec, book, view) {", "\n  }") + "\n"
-  + slice("function recordEmpty(view, mix) {", "\n  }") + "\n"
-  + "this.REC = { stats, series, viewRecord, statCards, recordNote, recordEmpty, money0, MECHANICAL_EXITS };\n", recx);
+  + "let detail = true;\n" + slice("const centsOf = (avg) =>", "; };\n") + "\n" + slice("const signOf = ", ";\n") + "\n" + slice("const perDollar = ", ";\n") + "\n" + slice("const zeroCls = ", ";\n") + "\n"
+  + slice("function statCards(host, s, rec, acct) {", "\n  }") + "\n"
+  + slice("function recordNote(rec, acct) {", "\n  }") + "\n"
+  + slice("function recordEmpty(view) {", "\n  }") + "\n"
+  + slice("const finiteOr = ", ";\n") + "\n" + slice("function partSold(t) {", "\n  }") + "\n" + slice("function accountNow(book) {", "\n  }") + "\n"
+  + slice("function accountLines(book) {", "\n  }") + "\n"
+  // the painter of the sum at the foot of the page, over a stand-in for its element
+  + slice("const d2   = (v) =>", ";\n") + "\n"
+  + "const paintSum = (bot) => { const state = { bot }, box = { innerHTML: '' }, $ = (s) => (s === '#jr-sum' ? box : null);\n"
+  + slice("function renderAccountSum() {", "\n  }") + "\nrenderAccountSum(); return box.innerHTML; };\n"
+  + "this.REC = { stats, series, viewRecord, statCards, recordNote, recordEmpty, perDollar, accountNow, accountLines, paintSum, money0, MECHANICAL_EXITS, setDetail: (on) => { detail = on; } };\n", recx);
 const REC = recx.REC;
 
 // What renderSide does with a view, minus the DOM: the tiles' HTML and text.
-function recTiles(view) {
+function recTiles(view, acct) {
   const rec = REC.viewRecord(view);
   const host = { innerHTML: "" };
-  REC.statCards(host, REC.stats(rec.rules, view.open.length), rec);
+  REC.statCards(host, REC.stats(rec.rules, view.open.length), rec, acct);
   const cards = host.innerHTML.split('<div class="stat-card">').slice(1).map((c) => {
     const label = /<div class="stat-label">([\s\S]*?)<\/div><div class="stat-value/.exec(c)[1];
     const val = /<div class="stat-value ([^"]*)">([\s\S]*)<\/div><\/div>$/.exec(c);
@@ -1163,12 +1282,35 @@ const REC_MIXED = {
 test("six tiles, in the order the page reads: the rules record first", () => {
   const t = recTiles(REC_MIXED);
   assert.deepEqual(t.cards.map((c) => c.label),
-    ["Rules closes", "R a trade", "With open rows", "Total R", "Win rate", "Max drawdown (R)"]);
-  assert.equal(t.by["Rules closes"].text, "3| · 2 open");
-  assert.equal(t.by["R a trade"].text, "-0.17R");
-  assert.equal(t.by["Total R"].text, "-0.50R|-$50");
-  assert.equal(t.by["Win rate"].text, "33%|1 of 3");
-  assert.equal(t.by["Max drawdown (R)"].text, "-2.50R");
+    ["Closed by the bot", "Their total", "Made money", "Their average", "Average, open trades included", "Biggest slide"],
+    "what anybody can read comes first: how many, what they came to in dollars, how many made money");
+  assert.equal(t.by["Closed by the bot"].text, "3| · 2 open");
+  assert.equal(t.by["Their total"].text, "-$50|-0.50R in all");
+  assert.equal(t.by["Made money"].text, "33%|1 of 3 trades");
+  assert.equal(t.by["Their average"].text, "-0.17R|17c lost for each $1 at risk");
+  assert.equal(t.by["Biggest slide"].text, "-2.50R|in the running total");
+});
+
+test("the plain page has four of them, in dollars and cents, and the way to the figure at the top", () => {
+  // Two test readers of the finished page, 25 Dec 2026: "I followed the top and the
+  // lists; I started closing the page at the six boxes."
+  const acct = REC.accountNow(REC_MIXED);
+  REC.setDetail(false);
+  try {
+    const t = recTiles(REC_MIXED, acct);
+    assert.deepEqual(t.cards.map((c) => [c.label, c.text, c.cls]), [
+      ["Closed by the bot", "3| · 2 open", ""], ["Made money", "33%|1 of 3 trades", ""],
+      ["Total of the 3", "-$50|the whole account: +$300", "r-neg"], ["On average", "-17c|for each $1 at risk", "r-neg"]]);
+    assert.ok(!/\dR\b/.test(t.cards.map((c) => c.text).join(" ")), "an R is on the plain page's tiles");
+    // one set of rules picked: its own total, and nothing about the account
+    assert.equal(recTiles(REC_MIXED).by["Total of the 3"].text, "-$50");
+    const one = recTiles({ closed: [recClose("a", "stop", -1, "2026-11-10")], open: [] });
+    assert.deepEqual(one.cards.map((c) => c.text), ["1| · 0 open", "0%|0 of 1 trade", "-$100", "-$1.00|for each $1 at risk"]);
+    assert.deepEqual(recTiles({ closed: [], open: [] }).cards.map((c) => c.text), ["0| · 0 open", "—", "—", "—"]);
+    const words = REC.recordNote(t.rec, acct).replace(/<[^>]+>/g, "");
+    assert.ok(words.startsWith("The one that made money made $2.00 for each $1 at risk, and the other 2 lost $1.25. So far the wins do not cover the losses.The owner closed 2 trades by hand: +$350. The last was on 16 Nov."), words);
+    assert.ok(!/\dR\b/.test(words), words);
+  } finally { REC.setDetail(true); }
 });
 
 test("the hand closes are in none of them", () => {
@@ -1176,20 +1318,27 @@ test("the hand closes are in none of them", () => {
   const t = recTiles(REC_MIXED), all = t.cards.map((c) => c.text).join(" ");
   assert.ok(!/\+3\.00R|\+0\.60R|60%|\+\$300/.test(all), `a pooled figure is on a tile: ${all}`);
   const handOnly = recTiles({ closed: [recClose("d", "manual", 3, "2026-11-15")], open: [] });
-  assert.deepEqual(handOnly.cards.map((c) => c.text), ["0| yet · 0 open", "—", "—", "—", "—", "—"],
+  assert.deepEqual(handOnly.cards.map((c) => c.text), ["0| · 0 open", "—", "—", "—", "—", "—"],
     "a view with hand closes alone has no rules record to print");
 });
 
 test("beside the rules figure: the same closes plus the open rows at their marks, labelled plainly", () => {
-  const t = recTiles(REC_MIXED), w = t.by["With open rows"];
-  assert.equal(w.text, "+0.16R|at their marks, over 5");
+  const t = recTiles(REC_MIXED), w = t.by["Average, open trades included"];
+  assert.equal(w.text, "+0.16R|5 trades, at the latest prices");
   assert.equal(w.cls, "r-pos");
-  assert.equal(t.by["R a trade"].cls, "r-neg", "the two figures can sit on opposite sides of zero, and say so");
+  assert.equal(t.by["Their average"].cls, "r-neg", "the two figures can sit on opposite sides of zero, and say so");
   // the title carries the pack's own three decimals, for checking against its printout
-  assert.match(w.title, /\+0\.80R over 5 \(3 closes \+ 2 open\) = \+0\.160R a trade\.$/);
-  assert.match(w.title, /booked \+ open R/);
-  assert.match(t.by["R a trade"].title, /-0\.50R over 3 = -0\.167R a trade\.$/);
-  assert.match(t.by["R a trade"].title, /Hand closes are not in it\./);
+  assert.match(w.title, /\+0\.80R over 5 \(3 closed \+ 2 open\) = \+0\.160R each\.$/);
+  assert.match(w.title, /An open trade's result can still change\./);
+  assert.match(t.by["Their average"].title, /-0\.50R over 3 = -0\.167R each\.$/);
+  assert.match(t.by["Their average"].title, /Trades closed by hand are not in it\./);
+});
+
+test("an average R is also said in money: the same two digits, a win, a loss, level, and past a dollar", () => {
+  assert.equal(REC.perDollar(-0.2849), "28c lost for each $1 at risk", "-0.28R beside it: one figure, rounded one way");
+  assert.equal(REC.perDollar(0.05), "5c made for each $1 at risk");
+  assert.equal(REC.perDollar(-1.2), "$1.20 lost for each $1 at risk");
+  for (const v of [0, 0.004, -0.004]) assert.equal(REC.perDollar(v), "level: nothing made or lost");
 });
 
 test("the tiles follow the rules-exit list in force, the way loadBotRules adopts it (in place)", () => {
@@ -1197,36 +1346,36 @@ test("the tiles follow the rules-exit list in force, the way loadBotRules adopts
   // bot_rules.json; a new reason must move the tiles and their title with no
   // edit here (NEXT100 #9).
   const book = { closed: [recClose("a", "stop", -1, "2026-11-10"), recClose("b", "d14", 0.5, "2026-11-12")], open: [] };
-  assert.match(recTiles(book).by["R a trade"].title, /closes the rules made \(stop, time, trail, target\) in this view\./);
-  assert.equal(recTiles(book).by["Rules closes"].text, "1| · 0 open");
+  assert.match(recTiles(book).by["Their average"].title, /by its own rules \(stop hit, time limit, raised stop hit, all targets hit\)\./);
+  assert.equal(recTiles(book).by["Closed by the bot"].text, "1| · 0 open");
   REC.MECHANICAL_EXITS.push("d14");
   try {
-    assert.match(recTiles(book).by["R a trade"].title, /\(stop, time, trail, target, d14\) in this view\./);
-    assert.equal(recTiles(book).by["Rules closes"].text, "2| · 0 open");
-    assert.equal(recTiles(book).by["R a trade"].text, "-0.25R");
+    assert.match(recTiles(book).by["Their average"].title, /\(stop hit, time limit, raised stop hit, all targets hit, d14\)\./);
+    assert.equal(recTiles(book).by["Closed by the bot"].text, "2| · 0 open");
+    assert.equal(recTiles(book).by["Their average"].text, "-0.25R|25c lost for each $1 at risk");
   } finally { REC.MECHANICAL_EXITS.pop(); }
 });
 
 test("an ended cycle with no open row says so instead of repeating itself silently", () => {
   const t = recTiles({ closed: REC_MIXED.closed, open: [] });
-  assert.equal(t.by["With open rows"].text, "-0.17R|no open rows left");
-  assert.equal(t.by["Rules closes"].text, "3| · 0 open");
+  assert.equal(t.by["Average, open trades included"].text, "-0.17R|none are open");
+  assert.equal(t.by["Closed by the bot"].text, "3| · 0 open");
 });
 
 test("open rows and no rules close yet: dashes, never a fake +0.00R, and the open figure still reads", () => {
   const t = recTiles({ closed: [], open: REC_MIXED.open });
-  assert.equal(t.by["Rules closes"].text, "0| yet · 2 open");
-  assert.deepEqual(["R a trade", "Total R", "Win rate", "Max drawdown (R)"].map((k) => t.by[k].text), ["—", "—", "—", "—"]);
-  assert.deepEqual(["R a trade", "Total R", "Win rate", "Max drawdown (R)"].map((k) => t.by[k].cls), ["", "", "", ""],
+  assert.equal(t.by["Closed by the bot"].text, "0| · 2 open");
+  assert.deepEqual(["Their average", "Their total", "Made money", "Biggest slide"].map((k) => t.by[k].text), ["—", "—", "—", "—"]);
+  assert.deepEqual(["Their average", "Their total", "Made money", "Biggest slide"].map((k) => t.by[k].cls), ["", "", "", ""],
     "a dash carries no green or red");
-  assert.equal(t.by["With open rows"].text, "+0.65R|at their marks, over 2");
+  assert.equal(t.by["Average, open trades included"].text, "+0.65R|2 trades, at the latest prices");
   assert.ok(!/\+0\.00R/.test(t.html));
 });
 
 test("the win rate rounds as the decision pack's does (half to even), and the tiles are text only", () => {
   // 1 of 8 = 12.5%: Python's round() gives 12, toFixed(0) would print 13.
   const eight = Array.from({ length: 8 }, (_, i) => recClose("w" + i, "stop", i ? -1 : 1, "2026-11-1" + i));
-  assert.equal(recTiles({ closed: eight, open: [] }).by["Win rate"].text, "12%|1 of 8");
+  assert.equal(recTiles({ closed: eight, open: [] }).by["Made money"].text, "12%|1 of 8 trades");
   const html = recTiles(REC_MIXED).html;
   assert.ok(!/<button|<a |<input|onclick|data-cyc|href=/.test(html), "a control or a link is on the evidence tiles");
 });
@@ -1240,39 +1389,143 @@ test("the curve and the drawdown tile describe the same rows (TOP100 #30)", () =
   assert.equal(REC.stats(rec.rules, 0).maxDDR, -2.5);
 });
 
-test("under the tiles: the hand closes kept apart, then the whole book's account value", () => {
+test("under the tiles, in sentences: why, whose trades are left out, and how it fits the figure at the top", () => {
+  // Three test readers of 25 Dec 2026 followed "See the results" from -$7,253 to
+  // -$15,259 and took one of them for a mistake; the plainest sentence on the page
+  // (the wins do not cover the losses) was in a fold, and no word said whose hand.
+  const words = (rec, acct) => (REC.recordNote(rec, acct).match(/<div class="jr-rec-line">.*?<\/div>/g) || []).map((l) => l.replace(/<[^>]+>/g, ""));
   const rec = REC.viewRecord(REC_MIXED);
-  const note = REC.recordNote(rec, REC_MIXED, "all").replace(/<\/?b>/g, "").replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
-  // every close in the book: (+2 -1 -1.5 +3 +0.5) x $100 = +$300
-  assert.equal(note, "|By hand: 2 closes · +3.50R (+$350) · +1.75R a trade, kept apart from the tiles and the curve.|" +
-    `Account value ${REC.money0(150300)} from ${REC.money0(150000)}: every close in the book, rules and by hand.|`);
-  // ... and the three $ figures reconcile: the curve's close (the rules'
-  // -$50) plus the hand closes' +$350 is the account value's +$300.
-  const pts = REC.series(rec.rules);
-  assert.equal(pts[pts.length - 1].d + REC.stats(rec.hand, 0).totalD, 300);
-  const one = REC.recordNote(REC.viewRecord({ closed: [recClose("d", "manual", 3, "2026-11-15", { cycle: "hc4-2" })], open: [] }), REC_MIXED, "hc4-2");
-  assert.match(one, /By hand in hc4-2: <b>1<\/b> close · <b>\+3\.00R<\/b> \(\+\$300\) · \+3\.00R a trade,/);
-  const none = REC.recordNote(REC.viewRecord({ closed: [recClose("a", "stop", -1, "2026-11-10")], open: [] }), REC_MIXED, "hc4-2");
-  assert.match(none, /^<div class="jr-rec-line">By hand in hc4-2: none\.<\/div>/);
+  const WHY = "The one that made money made +2.00R, and the other 2 averaged -1.25R. So far the wins do not cover the losses.";
+  const HAND = "The owner closed 2 trades by hand: +$350 (+3.50R). The last was on 16 Nov. They are not in the numbers above.";
+  assert.deepEqual(words(rec), [WHY, HAND]);
+  // with every trade in view (`acct`): the way from the tiles to the top of the page
+  const acct = REC.accountNow({ closed: REC_MIXED.closed, open: [recOpen("f", 1.2, 0.4, { booked_pct: 0.75, risk_usd: 100, unreal_usd: 40 })] });
+  assert.equal(words(rec, acct)[2], "That is not the whole account. With the owner’s trades, the open ones as they stand (+$40) and the parts of them already sold, less costs (+$120), it is at +$460, the figure at the top.");
+  assert.equal(REC.stats(rec.rules, 0).totalD + REC.stats(rec.hand, 0).totalD + 40 + 120, acct.now - acct.start, "the sentence does not add up");
+  const bot = REC.viewRecord({ closed: rec.rules, open: rec.nOpen ? REC_MIXED.open : [] });
+  assert.ok(words(bot, acct)[1].startsWith("That is not the whole account. With the open ones as they stand (+$40) and the parts"), words(bot, acct)[1]);
+  assert.ok(words(REC.viewRecord({ closed: REC_MIXED.closed, open: [] }), acct)[2].startsWith("That is not the whole account. With the owner’s trades, it is at "));
+  // plurals, the other way round, and nothing said where there is nothing to say
+  const many = REC.viewRecord({ closed: [recClose("a", "stop", 1, "2026-11-10"), recClose("b", "stop", 2, "2026-11-11"), recClose("c", "time", -1, "2026-11-12")], open: [] });
+  assert.deepEqual(words(many), ["The 2 that made money made +1.50R each on average, and the other one came to -1.00R. So far the wins cover the losses."]);
+  assert.deepEqual(words(many, REC.accountNow({ closed: many.rules, open: [] })), words(many), "nothing open and nothing by hand: the tiles are the whole account");
+  assert.deepEqual(words(REC.viewRecord({ closed: [recClose("d", "manual", 3, "2026-11-15")], open: [] })),
+    ["The owner closed 1 trade by hand: +$300 (+3.00R). It was on 15 Nov. It is not in the numbers above."]);
+  assert.deepEqual(words(REC.viewRecord({ closed: [recClose("a", "stop", -1, "2026-11-10")], open: [] })), []);
+  assert.deepEqual(words(REC.viewRecord({ closed: [], open: [] })), []);
+  assert.ok(/const acct = cycleView === "all" && [^\n]* \? accountNow\(d0\) : null;/.test(SRC), "one set of rules is no part of the whole account's sum");
 });
 
-test("the account value is the WHOLE book whatever the switch shows, and an empty view adds no hand line", () => {
-  const empty = REC.recordNote(REC.viewRecord({ closed: [], open: [] }), REC_MIXED, "hc4-3");
-  assert.ok(!/By hand/.test(empty), "recordEmpty has already said the view is empty");
-  assert.ok(empty.includes(`Account value <b>${REC.money0(150300)}</b> from ${REC.money0(150000)}`), empty);
-  assert.ok(!/<button|<a |onclick|data-cyc/.test(empty));
-  // a hostile cycle tag cannot reach the page as markup
-  assert.ok(!/<img/.test(REC.recordNote(REC.viewRecord(REC_MIXED), REC_MIXED, '<img src=x onerror=1>')));
+// ── THE WHOLE ACCOUNT (owner, 25 Dec 2026) ──────────────────────────────────
+// Four AI readers playing strangers read the page cold: every one took the green
+// total of the open trades for the result. The account was down $7,253 that day,
+// and the page said so nowhere: its "account value" was the closed trades alone.
+test("with no part of any open trade sold, the banked line is what buying them cost, and says so", () => {
+  // it holds every open trade's buying costs: "the parts of them already sold (-$1)" of trades that have sold nothing
+  const book = { closed: [recClose("a", "stop", -1, "2026-11-10")], open: [recOpen("g", -0.01, 0.2, { risk_usd: 100, unreal_usd: 20 })] };
+  assert.equal(REC.accountNow(book).what, "costs");
+  assert.ok(REC.recordNote(REC.viewRecord(book), REC.accountNow(book)).includes("the open ones as they stand (+$20) and what it cost to buy them (-$1), it is at <b>-$81</b>"), REC.recordNote(REC.viewRecord(book), REC.accountNow(book)));
+  assert.deepEqual(Array.from(REC.accountLines(book), (l) => l[0])[2], "What it cost to buy the open trades");
+});
+test("the whole account: the start, every closed trade, what open trades have banked, and what they stand at", () => {
+  const open = [recOpen("f", 1.2, 0.4, { booked_pct: 0.75, risk_usd: 100, unreal_usd: 40, entry_date: "2026-09-01" }),   // a part-sold trade: $120 banked, $40 still open
+    recOpen("g", 0, -0.28, { risk_usd: 100, unreal_usd: -28 }), recOpen("h", 0, null, { risk_usd: 100 })];   // one with no price yet adds nothing
+  const a = REC.accountNow({ closed: REC_MIXED.closed.concat([null]), open: open.concat([null]) });
+  assert.deepEqual([a.start, a.done, a.banked, a.held, a.now], [150000, 300, 120, 12, 150432]);
+  // ASX trades are in A$ and are converted, on every one of the three parts
+  const asx = (t) => Object.assign({}, t, { market: "asx" });
+  const b = REC.accountNow({ closed: [asx(recClose("a", "stop", -1, "2026-11-10"))], open: [asx(open[0])] });
+  assert.deepEqual([b.done, b.banked, b.held], [-66, 79.2, 40 * 0.66]);
+  assert.equal(REC.accountNow({}).now, 150000);
 });
 
-test("a cycle with no row yet says so in words, names what the open rows are, and points at the switch", () => {
-  assert.equal(REC.recordEmpty("hc4-3", "50 hc4-2 · 10 hc4-1"),
-    `<div class="jr-rec-empty"><b>hc4-3</b> · 0 closes yet, 0 open. The open rows are 50 hc4-2 · 10 hc4-1. ` +
-    `Each earlier cycle, and All, is on the switch above.</div>`);
-  assert.equal(REC.recordEmpty("hc4-3", ""),
-    `<div class="jr-rec-empty"><b>hc4-3</b> · 0 closes yet, 0 open. Each earlier cycle, and All, is on the switch above.</div>`);
-  assert.ok(!/<img/.test(REC.recordEmpty("<img src=x>", "<img src=y>")), "the tag and the mix are escaped");
-  assert.ok(!/<button|<a |onclick|data-cyc/.test(REC.recordEmpty("hc4-3", "x")), "words only: the switch is the control");
+test("the sum at the foot of the page adds up, line by line, to the cent, out of figures the page prints elsewhere", () => {
+  const open = [recOpen("f", 1.2, 0.4, { booked_pct: 0.75, risk_usd: 100.33, unreal_usd: 40.126 }), recOpen("g", 0, -0.28, { risk_usd: 100, unreal_usd: -28.005 })];
+  const book = { closed: REC_MIXED.closed, open }, rec = REC.viewRecord(book);
+  const linesOf = (b) => Array.from(REC.accountLines(b), (l) => Array.from(l));   // out of the vm's own realm
+  const lines = linesOf(book), of = Object.fromEntries(lines);
+  assert.deepEqual(lines.map((l) => l[0]), ["It is counted from", "Trades the bot closed", "Trades closed by hand",
+    "Parts already sold of open trades, less costs", "What is still held of open trades", "The whole account now"]);
+  assert.equal(of["Trades the bot closed"], REC.stats(rec.rules, 0).totalD, "not the Their total tile's dollars");
+  assert.equal(of["Trades closed by hand"], REC.stats(rec.hand, 0).totalD, "not the by-hand line's dollars");
+  const cents = (v) => Math.round(v * 100);
+  assert.equal(lines.slice(0, -1).reduce((s, l) => s + cents(l[1]), 0), cents(of["The whole account now"]), "the column does not add up");
+  assert.ok(Math.abs(of["The whole account now"] - REC.accountNow(book).now) < 0.03, "the foot and the headline disagree");
+  // no line for what there is none of, and no $150,000 for a book that did not load
+  assert.deepEqual(linesOf({ closed: [recClose("a", "stop", -1, "2026-11-10")], open: [] }).map((l) => l[0]),
+    ["It is counted from", "Trades the bot closed", "The whole account now"]);
+  for (const none of [{ closed: [], open: [] }, {}, undefined, null]) assert.deepEqual(linesOf(none), [], JSON.stringify(none));
+  // as painted: the ends are amounts, the parts are signed and coloured, a zero is neither
+  const html = REC.paintSum({ closed: REC_MIXED.closed, open: [recOpen("z", 0, 0, { risk_usd: 100, unreal_usd: 0 })] });
+  assert.ok(html.startsWith("<div><dt>It is counted from</dt><dd>$150,000.00</dd></div>"), html);
+  assert.ok(html.includes('<dt>Trades the bot closed</dt><dd class="r-neg">-$50.00</dd>') && html.includes('<dt>Trades closed by hand</dt><dd class="r-pos">+$350.00</dd>'), html);
+  assert.ok(html.includes('<dt>What is still held of open trades</dt><dd class="">$0.00</dd>'), html);
+  assert.ok(html.endsWith("<div><dt>The whole account now</dt><dd>$150,300.00</dd></div>"), html);
+  assert.equal(REC.paintSum({ closed: [], open: [] }), "");
+});
+
+test("an open trade is worth to the account what the engine's own guard says it is worth", () => {
+  // vivek_guard: (_unreal_r(p, price) + realized_r) * risk_usd, summed over the open rows
+  const guard = fs.readFileSync(path.resolve(__dirname, "../scanner/broker/vivek_guard.py"), "utf8");
+  assert.ok(/total \+= \(_unreal_r\(p, price\) \+ _num\(p\.get\("realized_r"\)\)\) \* risk_usd/.test(guard), "the guard values an open trade another way now: re-read accountNow");
+  const book = JSON.parse(fs.readFileSync(path.resolve(__dirname, "e2e/fixtures/data/vivek_bot_book.json"), "utf8"));
+  const a = REC.accountNow(book), num = (v) => (typeof v === "number" ? v : 0), fx = (t) => (t.market === "asx" ? 0.66 : 1);
+  const want = book.open.reduce((s, t) => s + (num(t.unreal_r) + num(t.realized_r)) * num(t.risk_usd) * fx(t), 0);
+  assert.ok(Math.abs(a.banked + a.held - want) < 0.05 * book.open.length, `${a.banked + a.held} vs ${want}`);
+});
+
+// The shipped painter over a stand-in for the card.
+function topCard(book, over) {
+  const els = {}, el = (id) => (els[id] = els[id] || { hidden: true, style: {}, textContent: "", innerHTML: "", className: "", title: "" });
+  const cx = vm.createContext(Object.assign({ DTF: globalThis.DTF, NF: globalThis.NF, Intl, VivekUtil: globalThis.VivekUtil, $: el, state: { bot: book }, botTried: true, botLoadErr: null,
+    marksAge: () => ({ text: "", span: "" }), staleNote: () => "", shutScanNote: () => "" }, over || {}));
+  vm.runInContext("let EQUITY = 150000, FX_AUDUSD = 0.5;\n" + WORDS + ["const pcls = (v) =>", "const zeroCls = ", "const dfmt = (v) =>", "const d2   = (v) =>", "const money0 = (v) =>",
+    "const startCapital = () =>", "const isAudRow = (t) =>", "const fxOf = (t) =>", "const dollarsOf = (t) =>"].map((m) => slice(m, ";\n")).join("\n") + "\n"
+    + slice("function pyRound(x, nd) {", "\n  }") + "\n" + ["const nameOf = (t) =>", "const LEGAL_END = "].map((m) => slice(m, "\n")).join("\n") + "\n" + slice("const shortName = (t) => {", "\n  };") + "\n"
+    + slice("const finiteOr = ", ";\n") + "\n" + slice("function partSold(t) {", "\n  }") + "\n" + slice("function accountNow(book) {", "\n  }") + "\n" + slice("function renderPnlHeadline() {", "\n  }") + "\nrenderPnlHeadline();", cx);
+  const words = (id) => (els[id] ? (els[id].innerHTML || els[id].textContent).replace(/<[^>]*>/g, "") : null);
+  return { open: words("#jr-pnl-total"), openCls: els["#jr-pnl-total"] && els["#jr-pnl-total"].className, note: words("#jr-pnl-open"),
+    acct: words("#jr-pnl-acct"), acctCls: els["#jr-pnl-acct"] && els["#jr-pnl-acct"].className, from: words("#jr-pnl-from"), box: els["#jr-pnl"], els };
+}
+test("the top card: what the open trades are up, and beside it the whole account, a loss as plainly as a gain", () => {
+  const row = (usd, more) => Object.assign({ market: "nasdaq", unreal_usd: usd, risk_usd: 100, realized_r: 0, entry_date: "2026-07-01" }, more);
+  const c = topCard({ open: [row(300), row(-100), row(0.001), row(null), row(50, { market: "asx" })],
+    closed: [Object.assign(recClose("a", "stop", -5, "2026-11-10"), { risk_usd: 1000, entry_date: "2026-06-28" })] });
+  // A$50 at 0.50 is US$25: the total and the count are both in US dollars
+  assert.deepEqual([c.open, c.openCls.trim()], ["+$225.00", "jr-pnl-total r-pos"]);
+  assert.equal(c.note, "5 trades: 2 up, 1 down, 1 level, 1 with no price yet");
+  assert.deepEqual([c.acct, c.acctCls.trim()], ["-$4,775", "jr-pnl-total r-neg"]);
+  assert.equal(c.from, "$145,225 now, counted from $150,000 (-3.2%). See the results");
+  assert.ok(/<a href="#sec-bot">See the results<\/a>/.test(c.els["#jr-pnl-from"].innerHTML));
+  assert.equal(c.els["#jr-pnl-acct"].title, "$150,000 to start, -$5,000 from closed trades, $0 of buying costs on open trades, +$225 on what is still held.");
+  assert.equal(topCard({ open: [row(10)], closed: [] }).note, "1 trade: 1 up, 0 down");
+  // a book with nothing open still shows the account; one with no trade at all shows no card
+  const none = topCard({ open: [], closed: [recClose("a", "stop", -1, "2026-11-10")] });
+  assert.deepEqual([none.open, none.openCls.trim(), none.note, none.acct], ["$0.00", "jr-pnl-total", "Nothing is open right now", "-$100"]);
+  const empty = topCard({ open: [], closed: [] });
+  assert.deepEqual([empty.box.hidden, empty.box.style.display, empty.open], [true, "none", null]);
+  assert.equal(topCard({ open: [], closed: [] }, { botTried: false }).box.style.display, undefined, "the card must stand until a load has been tried");
+});
+
+test("the open trades' total stays the first number on the page, and what the money is comes before any of it", () => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
+  // owner, 2026-07-22
+  const at = ["jr-pnl-total", "jr-pnl-acct", "jr-pnl-sub", "bot-open"].map((id) => html.indexOf(`id="${id}"`));
+  assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), String(at));
+  const intro = html.indexOf('<p class="jr-intro">');
+  assert.ok(intro > 0 && intro < html.indexOf('id="jr-pnl"') && /pretend money/.test(html.slice(intro, html.indexOf("</p>", intro))));
+  // the two figures are one size: the loss reads as loudly as the gain
+  assert.equal((JCSS.match(/\.jr-pnl-total\s*\{[^}]*font/g) || []).length, 2, "one rule for a computer and one for a phone, both figures under each");
+});
+
+test("rules with no trade yet say so in words, by the day they began", () => {
+  // three trades were bought earlier on 24 Dec: under the older rules
+  assert.equal(REC.recordEmpty("hc4-4"),
+    `<div class="jr-rec-empty">The bot has not bought anything yet under <b>the 24 Dec rules</b>. Anything it bought earlier that day counts under the older ones. The results appear here once there are some.</div>`);
+  assert.equal(REC.recordEmpty("hc9-1"),
+    `<div class="jr-rec-empty">The bot has not bought anything yet under <b>the hc9-1 rules</b>. The results appear here once there are some.</div>`, "rules this page does not know have no date to give");
+  assert.ok(!/<img/.test(REC.recordEmpty("<img src=x>")), "the code is escaped");
+  assert.ok(!/<button|<a |onclick|data-cyc/.test(REC.recordEmpty("hc4-4")), "words only: the switch is the control");
 });
 
 test("the page has the note's host under the tiles, and the curve's title says what it draws", () => {
@@ -1281,11 +1534,12 @@ test("the page has the note's host under the tiles, and the curve's title says w
   const iNote = html.indexOf('<div class="jr-rec-note" id="bot-rec"></div>');
   const iCurve = html.indexOf('id="bot-equity"');
   assert.ok(iTiles >= 0 && iNote > iTiles && iCurve > iNote, "the record note must sit between the tiles and the curve");
-  assert.ok(/Equity curve <span class="muted">\(rules closes · cumulative R · \$\)<\/span>/.test(html),
-    "the curve's title no longer says it draws the rules closes");
-  // an empty curve names the set it would draw, and an empty closed list its cycle
-  assert.ok(SRC.includes("`<div class=\"jr-empty\">No rules closes yet${label ? ` in ${esc(label)}` : \"\"} — the curve appears here.</div>`"));
-  assert.ok(SRC.includes("`<div class=\"jr-empty\">No closed trades yet${cycleView === \"all\" ? \"\" : ` in ${esc(cycleView)}`}.</div>`"));
+  // the title of one set's running total names the rules and whose trades it draws
+  assert.ok(/<div class="jr-section-title jr-one-set">Running total <span class="muted" id="bot-equity-of"><\/span><\/div>\s*<div id="bot-equity" class="jr-equity-chart jr-one-set"><\/div>/.test(html));
+  assert.ok(SRC.includes("`${rulesName(cycleView)}, closed by the bot, in dollars${detail ? \" and in R\" : \"\"}`"), "the title no longer says it draws the bot's own trades");
+  // an empty line names the set it would draw, and an empty closed list its rules
+  assert.ok(SRC.includes("`<div class=\"jr-empty\">The bot has not closed a trade${label ? ` under ${esc(label)}` : \"\"} yet. The line starts with the first one.</div>`"));
+  assert.ok(SRC.includes("`<div class=\"jr-empty\">No closed trades yet${cycleView === \"all\" ? \"\" : ` under ${esc(rulesName(cycleView))}`}.</div>`"));
 });
 
 // ── the rules-by-exit shape (2026-08-20) ─────────────────────────────────────
@@ -1326,9 +1580,10 @@ test("one mechanism is not a shape — the line stays silent below two", () => {
 test("with two or more mechanisms every bucket is printed with its count, W-L and R", () => {
   const h = exitMechHTML([cl("stop", -1), cl("stop", -3), cl("time", 0.5), cl("target", 2)]);
   assert.ok(h.includes("jr-mech"), h);
-  assert.ok(h.includes("stop <b>2</b> (0W–2L)") && h.includes("-4.00R"), `stop bucket: ${h}`);
-  assert.ok(h.includes("time <b>1</b> (1W–0L)") && h.includes("+0.50R"), `time bucket: ${h}`);
-  assert.ok(h.includes("target <b>1</b>") && h.includes("+2.00R"), `target bucket: ${h}`);
+  assert.ok(h.includes("stop hit <b>2</b> (0 won, 2 lost)") && h.includes("-4.00R"), `stop bucket: ${h}`);
+  assert.ok(h.includes("time limit <b>1</b> (1 won, 0 lost)") && h.includes("+0.50R"), `time bucket: ${h}`);
+  assert.ok(h.includes("all targets hit <b>1</b>") && h.includes("+2.00R"), `target bucket: ${h}`);
+  assert.ok(h.includes(">why the bot closed:</span>"), h);
 });
 
 // ── batch-100 WS-C/WS-D: excursions, timeframe line, tide line ──────────────
@@ -1342,9 +1597,9 @@ test("wrong-from-entry fires ONLY on a stop whose MFE never cleared the noise fl
   assert.equal(wrongFromEntry({ exit_reason: "stop" }), false, "no MFE recorded -> no claim made");
 });
 
-test("the excursion tooltip carries high-water and worst, and vanishes without data", () => {
+test("the excursion tooltip carries the best and the worst, and vanishes without data", () => {
   const tip = excursionTip({ mfe_r: 0.683, mae_r: -0.21 });
-  assert.ok(tip.includes("+0.68R") && tip.includes("-0.21R"));
+  assert.equal(tip, ' title="best +0.68R · worst -0.21R" data-note="best +0.68R · worst -0.21R"');
   assert.equal(excursionTip({}), "");
 });
 
@@ -1353,7 +1608,20 @@ test("every mechanism chip has a static definition and none names a live number"
     const tip = reasonTip(r);
     assert.ok(tip.length > 10, `${r} needs a definition`);
     assert.ok(!/\d+\.\d+R|[+-]\d+R/.test(tip), `${r} tip must not embed a live figure that can stale: ${tip}`);
+    // ... and a word of its own on the row: none of the book's own codes is printed
+    assert.ok(reasonWord(r) !== r && !/\btp|trail|manual/i.test(reasonWord(r) + tip), `${r}: "${reasonWord(r)}"`);
   }
+  assert.equal(reasonWord(undefined), "by hand", "no reason on file is a human act, as deciderSplit counts it");
+  assert.equal(reasonWord(" Stop "), "stop hit");
+  assert.equal(reasonWord("d14"), "d14", "a reason the table does not know is printed as it stands, never dropped");
+});
+
+test("the time limit a closed trade's tooltip names is the bot's own", () => {
+  const cfg = fs.readFileSync(path.resolve(__dirname, "../scanner/config.py"), "utf8");
+  const days = /^VIVEK_BOT_MAX_HOLD_DAYS\s*=\s*(\d+)/m.exec(cfg)[1];
+  assert.ok(reasonTip("time").includes(`in ${days} days`), reasonTip("time"));
+  const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
+  assert.ok(html.replace(/\s+/g, " ").includes(`A trade that has not reached its first target after ${days} days is sold on the next trading day.`), "the word list names another limit");
 });
 
 test("tfSplit conserves R — the timeframe buckets sum to the book's own total", () => {
@@ -1375,9 +1643,9 @@ test("the timeframe line is silent below two timeframes and speaks above", () =>
     { status: "closed", timeframe: "1W", realized_r: 0.5, exit_reason: "time" },
   ];
   const h = tfLineHTML(rows);
-  assert.ok(h.includes("rules by timeframe:"), h);
-  assert.ok(h.includes("1W") && h.includes("1D"));
-  assert.ok(h.indexOf("1W") < h.indexOf("1D"), "canonical 1W/3D/1D order");
+  assert.ok(h.includes(">by chart:</span>"), h);
+  assert.ok(h.includes("Weekly") && h.includes("Daily") && !/1W|1D/.test(h));
+  assert.ok(h.indexOf("Weekly") < h.indexOf("Daily"), "canonical weekly / 3-day / daily order");
   assert.ok(h.includes("-1.00R") && h.includes("+0.50R"));
 });
 
@@ -1387,9 +1655,9 @@ test("the timeframe line counts the rules' closes only, and says so", () => {
   const t = (timeframe, exit_reason, realized_r) => ({ status: "closed", timeframe, exit_reason, realized_r });
   const h = tfLineHTML([t("1D", "stop", -1), t("1D", "time", -0.5), t("1D", "manual", 3), t("1D", undefined, 2),
     t("1W", "trail", 0.4), t("1W", "Manual", 5), null]);
-  assert.ok(/1W <b>1<\/b> \(1W–0L\) · <b>\+0\.40R<\/b>/.test(h), h);
-  assert.ok(/1D <b>2<\/b> \(0W–2L\) · <b>-1\.50R<\/b>/.test(h), h);
-  assert.ok(/title="The RULES' closes by ENTRY timeframe[^"]*Hand closes are not in it\."/.test(h), h);
+  assert.ok(/Weekly <b>1<\/b> \(1 won, 0 lost\) · <b>\+0\.40R<\/b>/.test(h), h);
+  assert.ok(/Daily <b>2<\/b> \(0 won, 2 lost\) · <b>-1\.50R<\/b>/.test(h), h);
+  assert.ok(/title="The trades the bot closed, by the chart that gave the signal to buy\. Trades closed by hand are not in it\."/.test(h), h);
   // one timeframe left once the hand closes are out: not a split
   assert.equal(tfLineHTML([t("1D", "stop", -1), t("1W", "manual", 1)]), "");
   // tfSplit itself still counts every close (the parity test above)
@@ -1403,8 +1671,8 @@ test("the mech line now carries the median hold in days", () => {
     { status: "closed", exit_reason: "time", realized_r: 0.2, hold_days: 29 },
   ];
   const h = dctx.exitMechHTML(rows);
-  assert.ok(h.includes("~22d") || h.includes("~9d"), `stop bucket median hold missing: ${h}`);
-  assert.ok(h.includes("~29d"), `time bucket hold missing: ${h}`);
+  assert.ok(h.includes("about 22 days") || h.includes("about 9 days"), `stop bucket median hold missing: ${h}`);
+  assert.ok(h.includes("about 29 days"), `time bucket hold missing: ${h}`);
 });
 
 const TIDE_FIXTURE = {
@@ -1417,37 +1685,39 @@ const TIDE_FIXTURE = {
   ],
 };
 
-test("the tide line states base, W/L split, the first two shocks, and unpriced rows", () => {
-  const open = [{ unreal_r: 1 }, { unreal_r: -0.2 }, { unreal_r: 0.4 }];
-  const h = tideHTML(TIDE_FIXTURE, open);
-  assert.ok(h.includes("tide check:"), h);
-  assert.ok(h.includes("+8.7R") && h.includes("30 longs"));
-  assert.ok(h.includes("(2W/1L)"), "the winners/losers split of the same total");
-  assert.ok(h.includes("+3.7R") && h.includes("(0 stops)"));
-  assert.ok(h.includes("−0.9R") || h.includes("-0.9R"));
-  assert.ok(h.includes("2 unpriced rows uncounted"), "skipped rows are named, never hidden");
-  assert.ok(h.includes("-8%:"), "the full table rides the tooltip");
+test("if every price fell: every fall in the file, what the open trades would stand at, how many would be sold, and the ones with no price", () => {
+  const h = tideHTML(TIDE_FIXTURE);
+  const rows = (h.match(/<tr><td>.*?<\/tr>/g) || []).map((r) => (r.match(/<td.*?<\/td>/g) || []).map((c) => c.replace(/<[^>]+>/g, "")));
+  assert.deepEqual(rows, [["3%", "+3.7R", "0"], ["5%", "-0.9R", "2"], ["8%", "-7.2R", "3"]]);
+  assert.ok(/<td class="num r-neg">-0\.9R<\/td>/.test(h) && /<td class="num r-pos">\+3\.7R<\/td>/.test(h));
+  assert.ok(h.includes("They stood at +8.7R over 30 trades"), h);
+  assert.ok(h.includes("2 trades have no price and are left out."), "left-out trades are named, never hidden: " + h);
+  assert.ok(tideHTML({ ...TIDE_FIXTURE, n_skipped_unpriced: 1 }).includes("1 trade has no price and is left out."));
+  assert.ok(!/tide|unrealized|longs|shock|beta/i.test(h), h);
 });
 
-test("the tide line ends with when its file was made: the counts around it are live", () => {
+test("the falling-price table says when it was worked out: the counts around it are live", () => {
   // The daily file of 22 Dec 2026 was written at 03:24Z (2:24 pm Melbourne)
   // and read, undated, beside marks nine hours newer.
   const h = tideHTML(Object.assign({ generated_at: "2026-12-22T03:24:29+00:00", book_updated_at: "2026-12-22T03:15:42+00:00" },
-    TIDE_FIXTURE), []);
-  // \u202f: the narrow space some ICU builds put before am/pm
-  assert.ok(/uncounted<\/span> · as of 22 Dec,? 2:24[ \u202f]pm<\/div>$/.test(h), h);
+    TIDE_FIXTURE));
+  assert.ok(h.includes(" when this was worked out (22 Dec, 2:24 pm)."), h);
   // no stamp, or one that does not parse: nothing, never "Invalid Date" or a dash
   for (const bad of [undefined, null, "", "soon"]) {
-    const g = tideHTML(Object.assign({ generated_at: bad }, TIDE_FIXTURE), []);
-    assert.ok(!/as of|Invalid|NaN|—/.test(g.replace(/title="[^"]*"/, "")), `${bad}: ${g}`);
+    const g = tideHTML(Object.assign({ generated_at: bad }, TIDE_FIXTURE));
+    assert.ok(!/worked out|Invalid|NaN|undefined|—/.test(g), `${bad}: ${g}`);
   }
 });
 
-test("the tide line is INERT and hides without the artefact", () => {
-  const h = tideHTML(TIDE_FIXTURE, []);
-  assert.ok(!/<button|<a |href=/.test(h), "no control, no link - reporting, not advice");
-  assert.equal(tideHTML(null, []), "");
-  assert.equal(tideHTML({ shocks: [], n_long: 0 }, []), "");
+test("the falling-price table is INERT and hides without the file", () => {
+  assert.ok(!/<button|<a |href=/.test(tideHTML(TIDE_FIXTURE)), "no control, no link - reporting, not advice");
+  assert.equal(tideHTML(null), "");
+  assert.equal(tideHTML({ shocks: [], n_long: 0 }), "");
+  // its box is in the page's markup, hidden, inside the fold of extra numbers
+  const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
+  const at = html.indexOf('<div class="jr-fall" id="bot-fall" hidden></div>');
+  assert.ok(at > html.indexOf('id="jr-perf-fold"') && at < html.indexOf("</details>", html.indexOf('id="jr-edge-card"')), "the box left the fold");
+  assert.ok(/host\.innerHTML = tideHTML\(TIDE\); host\.hidden = !host\.innerHTML;/.test(SRC));
 });
 
 test("the mixed-book decider line carries the shape BESIDE the split, not instead of it", () => {
@@ -1507,16 +1777,16 @@ test("a fixed_notional row held at a DIFFERENT notional is marked (owner, 2026-0
     "still bot rows only");
 });
 
-test("the off-scale tip names BOTH figures and is not the pre-2026-07-28 wording", () => {
+test("the off-scale tip names BOTH figures and is not the older, smaller trades' wording", () => {
   const m = lctx.legacyCell({ sizing_mode: "fixed_notional", notional: 5000 }, "bot");
   assert.ok(m.cls.includes("jr-oldsize"), "same quiet class as the pre-resize cohort");
   assert.ok(m.tip.includes("$5,000") && m.tip.includes("$2,500"), m.tip);
-  assert.ok(m.tip.includes("Compare R"), "the tip must say what IS comparable");
-  assert.ok(!m.tip.includes("pre-2026-07-28"), "a $5,000 row was not sized under the risk-% rules");
+  assert.ok(/compare its R with theirs, not its dollars/.test(m.tip), "the tip must say what IS comparable: " + m.tip);
+  assert.ok(!m.tip.includes("28 Jul 2026"), "a $5,000 row was not sized under the risk-% rules");
   // ...while a risk-% row keeps the old explanation, which must not claim the
   // current rows are $5,000 any more.
   const old = lctx.legacyCell({ sizing_mode: "risk_pct" }, "bot");
-  assert.ok(old.tip.includes("pre-2026-07-28"), old.tip);
+  assert.ok(old.tip.includes("from before every trade was the same size (28 Jul 2026)"), old.tip);
   assert.ok(!/\$5,000/.test(lctx.LEGACY_TIP), "LEGACY_TIP still states $5,000 as the current size");
 });
 
@@ -1529,8 +1799,8 @@ test("an ASX row's off-scale tip labels BOTH figures A$ - they are face value, n
   for (const row of [{ market: "asx" }, { asset_type: "asx" }]) {
     const m = lctx.legacyCell({ ...row, sizing_mode: "fixed_notional", notional: 5000 }, "bot");
     assert.ok(m.cls.includes("jr-oldsize"), JSON.stringify(row));
-    assert.ok(m.tip.includes("Held at A$5,000 notional"), m.tip);
-    assert.ok(m.tip.includes("position at A$2,500,"), `the PUBLISHED size is A$ on an ASX row too: ${m.tip}`);
+    assert.ok(m.tip.includes("This trade was A$5,000."), m.tip);
+    assert.ok(m.tip.includes("Trades are now A$2,500 each,"), `the PUBLISHED size is A$ on an ASX row too: ${m.tip}`);
     assert.ok(!/[^A]\$\d/.test(m.tip), `a bare $ figure survived on an ASX row: ${m.tip}`);
   }
 });
@@ -1538,8 +1808,8 @@ test("an ASX row's off-scale tip labels BOTH figures A$ - they are face value, n
 test("a NASDAQ (or crypto) row's off-scale tip keeps a bare $ - its figures ARE US$", () => {
   for (const market of ["nasdaq", "crypto"]) {
     const m = lctx.legacyCell({ market, sizing_mode: "fixed_notional", notional: 5000 }, "bot");
-    assert.ok(m.tip.includes("Held at $5,000 notional"), m.tip);
-    assert.ok(m.tip.includes("position at $2,500,"), m.tip);
+    assert.ok(m.tip.includes("This trade was $5,000."), m.tip);
+    assert.ok(m.tip.includes("Trades are now $2,500 each,"), m.tip);
     assert.ok(!m.tip.includes("A$"), `a ${market} row is not A$: ${m.tip}`);
   }
 });
@@ -1582,8 +1852,7 @@ test("manual ('me') rows are hand-sized and NEVER marked", () => {
 test("the marked cell carries the class and the why, an unmarked cell carries neither", () => {
   const m = lctx.legacyCell({ sizing_mode: "risk_pct" }, "bot");
   assert.ok(m.cls.includes("jr-oldsize"));
-  assert.ok(m.tip.includes("not") && m.tip.includes("like-for-like"));
-  assert.ok(m.tip.includes("Compare R"), "the tip must say what IS comparable");
+  assert.ok(m.tip.includes("Compare its R with other trades, not its dollars."), "the tip must say what IS comparable: " + m.tip);
   const clean = lctx.legacyCell({ sizing_mode: "fixed_notional" }, "bot");
   assert.equal(clean.cls, ""); assert.equal(clean.tip, "");
 });
@@ -1627,31 +1896,32 @@ suite("w3-1 progress line");
 // constants and the row builder. All four are sliced from the shipped file —
 // re-typing the classifier here is exactly the drift this suite exists to
 // catch, since a mirrored copy would agree with a broken original.
-const w3ctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console });
+const w3ctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console, VivekUtil: globalThis.VivekUtil });
 vm.runInContext(
-  slice("const MECHANICAL_EXITS =", "];")
-  + "\n" + slice("const W3_TAG =", ";")
+  WORDS + slice("const MECHANICAL_EXITS =", "];")
+  + "\n" + slice("const rfmt = (r) =>", ";\n") + "\n" + slice("const W3_TAG =", ";")
   + "\n" + slice("const W3_TARGET =", ";")
-  + "\n" + slice("const W3_ENDED =", ";")
   + "\n" + slice("const W3_BAND =", ";")
-  + "\nlet LIVE_CYCLE = 'hc4-1';"
   + "\n" + slice("const esc =", "[c]));")
   + "\n" + slice("function w3Readout(d) {", "\n  }")
-  + "\n" + slice("const w3Verdict = (x) =>", ");\n")
+  + "\n" + slice("const w3Verdict = (x) => {", "\n  };")
   + "\n" + slice("function w3Rows(d) {", "\n  }")
   + "\n" + slice("function w3Line(d) {", "\n  }")
-  + "\nthis.w3Line = w3Line; this.w3Rows = w3Rows; this.w3Readout = w3Readout;"
-  + "\nthis.setCycle = (t) => { LIVE_CYCLE = t; };", w3ctx);
+  + "\nthis.w3Line = w3Line; this.w3Rows = w3Rows; this.w3Readout = w3Readout;", w3ctx);
 const { w3Line, w3Rows, w3Readout } = w3ctx;
 const w3row = (cycle) => (cycle ? { cycle } : {});
 const w3close = (o) => Object.assign(
   { cycle: "w3-1", symbol: "SGP", market: "asx", exit_reason: "manual",
     realized_r: -0.077, hold_days: 15, exit_date: "2026-08-18" }, o || {});
 
-test("counts stamped open and stamped closes, and states the /30 target", () => {
-  const h = w3Line({ open: [w3row("w3-1"), w3row("w3-1"), w3row()], closed: [w3row("w3-1"), w3row()] });
-  assert.ok(h.includes("<b>2</b>"), "stamped-open count wrong");
-  assert.ok(h.includes("<b>1/30</b>"), "gated-close count must be stated against the 30-close readout");
+// What the block says: its heading, its verdict and what was read.
+const w3say = (h) => ({ head: /<h4 class="jr-check-h">(.*?)<\/h4>/.exec(h)[1].replace(/<[^>]+>/g, ""),
+  word: /<b class="pr-v [^"]*">(.*?)<\/b>/.exec(h)[1], read: /<span class="pr-read">(.*?)<\/span>/.exec(h)[1] });
+
+test("counts its open and closed trades, and says how many it is judged on", () => {
+  const t = w3say(w3Line({ open: [w3row("w3-1"), w3row("w3-1"), w3row()], closed: [w3row("w3-1"), w3row()] }));
+  assert.equal(t.head, "The 2 Aug rules 2 open, 0 closed by the bot and 1 by hand");
+  assert.deepEqual([t.word, t.read], ["Too early", "1 of the 30 closed trades it is judged on."]);
 });
 
 test("SILENT when nothing carries the stamp — fixtures, pre-cycle books, the manual side", () => {
@@ -1666,14 +1936,13 @@ test("a different cycle tag is not counted as w3-1", () => {
   assert.equal(w3Line({ open: [w3row("w4-1")], closed: [] }), "");
 });
 
-test("renderSide injects it above the bot stats, and re-render does not duplicate", () => {
-  assert.ok(/document\.querySelectorAll\("#bot-w3, #bot-hc"\)\.forEach\(\(el\) => el\.remove\(\)\);/.test(SRC),
-    "the remove-before-insert guard is gone - every refresh would stack another line");
-  // d0 = the whole book (the cycle switch narrows the stats, never the board)
-  assert.ok(/host\.insertAdjacentHTML\("beforebegin", cycleLine\(d0\)\)/.test(SRC),
-    "renderSide no longer renders the current-cycle scoreboard");
-  assert.ok(/host\.insertAdjacentHTML\("beforebegin", w3Line\(d0\)\)/.test(SRC),
-    "renderSide no longer renders the w3 line");
+test("renderSide draws it at the end of the card, over the whole book, and a re-render does not duplicate it", () => {
+  // d0 = the whole book (the switch narrows the tiles, never these). One
+  // assignment of the fold's whole body: a refresh cannot stack another copy.
+  assert.ok(/body\.innerHTML = cycleLine\(d0\) \+ checkpointLine\(d0\) \+ w3Line\(d0\);/.test(SRC),
+    "renderSide no longer draws the rules in force by kind of trade, the pass marks and the 2 Aug rules' own test");
+  const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
+  assert.ok(html.indexOf('id="bot-checks-body"') > html.indexOf('id="bot-closed"'), "the tests lead the card again: they were the first thing every test reader gave up on");
 });
 
 // ---------------------------------------------------------------------------
@@ -1688,8 +1957,7 @@ test("the dead n/30 review line is gone; the decision pack's checkpoints replace
   const src = fs.readFileSync(path.join(__dirname, "..", "public", "js", "journal.js"), "utf8");
   const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   assert.ok(!/review-checkpoint/.test(code), "the hostless #review-checkpoint writer is back");
-  assert.ok(/host\.insertAdjacentHTML\("beforebegin", checkpointLine\(d0\)\)/.test(code),
-    "renderSide no longer draws the checkpoint strip");
+  assert.ok(/checkpointLine\(d0\)/.test(code), "renderSide no longer draws the checkpoints");
   assert.ok(/deciderHTML\(d\.closed\)/.test(code), "the rules/you split left the closed table");
 });
 
@@ -1732,7 +2000,7 @@ test("the closed table previews 10 and keeps every row in the DOM", () => {
   assert.ok(!/sorted\.slice\(0, CLOSED_PREVIEW\)/.test(src),
     "slicing the array would desync every share-card button");
   assert.ok(/jr-closed-wrap/.test(src) && /data-more/.test(src), "the reveal control is gone");
-  assert.ok(/Show all \$\{sorted\.length\} closed trades/.test(src),
+  assert.ok(src.includes('moreButton(sorted.length, CLOSED_PREVIEW, "closed")') && src.includes("Show all ${n} ${what} trades "),
     "the button must say how many are behind it");
 });
 
@@ -1741,8 +2009,132 @@ test("the reveal toggles in place and never re-renders the table", () => {
   // list again: that it comes back open is tested on the shipped renderSide in
   // test/journal_checkpoints.test.js.)
   const code = SRC.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  assert.ok(/btn\.closest\("\.jr-closed-wrap"\)\.classList\.toggle\("is-open", open\)/.test(code), "must toggle, not re-render");
+  assert.ok(/const wrap = btn\.closest\("\.jr-closed-wrap, \.jr-open-wrap"\);\s*wrap\.classList\.toggle\("is-open", open\);/.test(code), "must toggle, not re-render");
   assert.ok(/btn\.setAttribute\("aria-expanded"/.test(code), "state must reach assistive tech");
+});
+
+// ── the plain lists, and the switch that adds the rest (owner, 25 Dec 2026) ──
+// "I need this to be ... easier for a random to look at an comprehend". Eleven
+// columns and five tags a row said nothing to a newcomer, so both lists open on
+// five columns anybody can read; one press adds the others, and is remembered.
+const PLAIN = (over) => {
+  const els = [], stored = Object.assign({}, (over || {}).stored), calls = [];
+  const btn = (top, adds) => ({ textContent: "", dataset: { detail: adds }, top, getBoundingClientRect() { return { top: this.top }; } });
+  const body = {}, buttons = [btn(400, "Show stop, target, days left"), btn(900, "Show R, grade, times")], lines = [{ dataset: { rLine: "detail" }, hidden: true }, { dataset: { rLine: "plain" }, hidden: false }];
+  const page = new Function("env", "with (env) {\n" + slice("const DETAIL_KEY =", "let openAll = false;") + "\n"
+    + slice("const OPEN_SORT_KEYS =", ";\n") + "\n" + slice("const OPEN_SORT_FIRST =", ";\n") + "\n" + slice("const OPEN_SORT_LABELS =", ";\n") + "\n"
+    + slice("let openSort = {", "the default order */ }") + "\n" + slice("const esc = (s) =>", ";\n") + "\n"
+    + slice("function openSortControl() {", "\n  }") + "\n" + slice("function sortTh(key, label) {", "\n  }") + "\n"
+    + slice("const moreButton = ", "</button>`);") + "\n" + slice("const dayOnly = ", ";\n") + "\n"
+    + slice("function plainOpen(list, side) {", "\n  }") + "\n" + slice("function plainClosed(sorted, side) {", "\n  }") + "\n"
+    + slice("function foldList(btn, open) {", "\n  }") + "\n" + slice("function paintDetail() {", "\n  }") + "\n" + slice("function toggleDetail(btn) {", "\n  }") + "\n"
+    + slice("function stayPut(btn, change) {", "\n  }") + "\n"
+    + "return { plainOpen, plainClosed, openSortControl, foldList, paintDetail, toggleDetail, detail: () => detail, all: () => openAll, sort: (k, d) => { openSort = { key: k, dir: d }; } };\n}")(Object.assign({
+    localStorage: { getItem: (k) => (k in stored ? stored[k] : null), setItem: (k, v) => { stored[k] = v; }, removeItem: (k) => { delete stored[k]; } },
+    sessionStorage: { getItem: () => null }, OPEN_SORT_TIPS: { opened: "t", usd: "t", r: "t", stop: "t", target: "t", time: "t" }, CLOSED_PREVIEW: 10,
+    sortedOpen: (l) => l, liveCellParts: () => ({ now: "<td>NOW</td>", ur: "<td>R!</td>", ud: "<td>UD</td>" }), symCell: (t, plain) => `<td>${plain ? "plain" : "FULL"} ${t.symbol}</td>`,
+    stamp: () => "24 Dec, 4:14 pm", openedMs: () => 0, px: String, dollarsOf: (t) => t.usd, legacyCell: () => ({ cls: "", tip: "" }), closeStamp: () => "25 Dec, 2:43 am",
+    holdText: (t) => t.held, reasonTip: () => "tip", reasonWord: () => "time limit", zeroCls: () => "", pcls: () => "", d2: (v) => "$" + v,
+    document: { body: { classList: { toggle: (c, on) => { body[c] = on; } } }, querySelectorAll: (s) => (s === "[data-detail]" ? buttons : lines) }, window: { scrollBy: (x, y) => calls.push(`scroll ${y}`) },
+    renderAll: () => { calls.push("paint the page"); buttons[1].top = 2400; } }, over));
+  return { page, stored, calls, buttons, lines, body };
+};
+const NAMED = (n, more) => Array.from({ length: n }, (_, i) => Object.assign({ id: "t" + i, symbol: "S" + i, entry: 1.5, usd: 5, held: "29d" }, more));
+
+test("the plain lists: five columns anybody can read, ten rows on show and every other one behind the button", () => {
+  const { page } = PLAIN();
+  const heads = (h) => [...h.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
+  const open = page.plainOpen(NAMED(55), "bot"), closed = page.plainClosed(NAMED(250), "bot");
+  assert.deepEqual(heads(open), ["Company", "Bought", "Paid", "Price now", "Up or down"]);
+  assert.deepEqual(heads(closed), ["Company", "Closed", "Held", "Why it closed", "Result"]);
+  for (const [h, n, what] of [[open, 55, "open"], [closed, 250, "closed"]]) {
+    const rows = h.match(/<tr[ >].*?<\/tr>/g).filter((r) => /<td/.test(r));
+    assert.equal(rows.length, n, `${what}: a row is out of the page (the counts and the chart's arrows read them)`);
+    assert.ok(rows.every((r) => (r.match(/<td/g) || []).length === 5 && !/R!|FULL/.test(r)), `${what}: a row carries more than the plain columns`);
+    assert.equal(rows.filter((r) => r.includes('class="jr-row-more"')).length, n - 10);
+    assert.ok(h.includes(`aria-expanded="false">Show all ${n} ${what} trades <span class="jr-more-n">+${n - 10}</span></button>`), h.slice(-300));
+  }
+  // the day alone, and days in words
+  assert.ok(open.includes('data-label="bought">24 Dec</td>') && closed.includes('data-label="closed">25 Dec</td>'));
+  assert.ok(closed.includes('data-label="held">29 days</td>') && page.plainClosed(NAMED(1, { held: "1d" }), "bot").includes(">1 day</td>")
+    && page.plainClosed(NAMED(1, { held: "—" }), "bot").includes(">—</td>"));
+  // ten or fewer: no button; and the sorts offered are the two columns' own
+  assert.ok(!/<button/.test(page.plainOpen(NAMED(10), "bot")) && !/<button/.test(page.plainClosed(NAMED(10), "bot")));
+  assert.deepEqual([...page.openSortControl().matchAll(/data-osort="(\w+)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]), [["opened", "Newest ↓"], ["usd", "Up or down"]]);
+});
+
+test("a plain row says what the detailed row of the same trade says: what was paid, the price, the money, the part sold", () => {
+  // Every one of these could be swapped for its neighbour with the suites green
+  // (25 Dec 2026): what was paid for the stop, dollars for R.
+  const cx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, Intl, console, VivekUtil: globalThis.VivekUtil });
+  const one = (m) => slice(m, ";\n"), fn = (m) => slice(m, "\n  }");
+  vm.runInContext("let detail = false, openAll = false, FX_AUDUSD = 0.5, MAX_HOLD_DAYS = 28; const OPEN_PREVIEW = 10, CLOSED_PREVIEW = 10, cardReg = {}, NOTIONAL_LIVE = false, POSITION_NOTIONAL = 2500;\n"
+    + ["const esc = (s) =>", "const up  = (s) =>", "const rfmt = (r) =>", "const rcls = (r) =>", "const pcls = (v) =>", "const zeroCls = ", "const finiteOr = ", "const d2   = (v) =>", "const isAudRow = (t) =>", "const fxOf = (t) =>", "const dollarsOf = (t) =>", "const dayOnly = "].map(one).join("\n") + "\n"
+    + WORDS + slice("const px   = (v) => {", "\n  };") + "\n" + slice("const MKT_LABEL = {", ";\n") + "\n" + slice("const LEGAL_END = ", "\n") + "\n" + slice("const nameOf = (t) =>", "\n") + "\n" + slice("const shortName = (t) => {", "\n  };") + "\n"
+    + slice("const STOCK_TYPES = ", ";\n") + "\n" + slice("const NONCRYPTO = ", ";\n") + "\n" + ["function isCryptoTrade(t) {", "function marketOf(t) {", "function markOf(t) {", "function partSold(t) {", "function partChip(t) {", "function marketChip(t) {", "function liveCellParts(t, side) {", "function stamp(ms) {",
+      "function openedMs(t) {", "function exitMs(t) {", "function closeStamp(t) {", "function holdText(t) {", "function plainOpen(list, side) {", "function plainClosed(sorted, side) {", "function closedRows(list, side) {"].map(fn).join("\n") + "\n"
+    + slice("const ymd = (d) =>", ";\n") + "\n" + slice("const MARKET_TZ =", ";\n") + "\n" + slice("const REASON_TIP = {", "  };\n") + "\n" + slice("const reasonTip = (r)", ";\n") + "\n" + slice("const symCell = (t, plain) =>", "</td>`;") + "\n"
+    + "const sortedOpen = (l) => l, sortTh = (k, l) => `<th>${l}</th>`, moreButton = () => '', staleNote = () => '', legacyCell = () => ({ cls: '', tip: '' }), dirChip = () => '', setupChip = () => '', reviewChip = () => '', flipChip = () => '', heldPlanQS = () => '',\n"
+    + "  cycleView = 'all', gradeChip = String, gradeOf = () => 'A', excursionTip = () => '', rChip = (r) => rfmt(r), wfeMark = () => '';\n"
+    + "this.L = { plainOpen, liveCellParts, plainClosed, closedRows, symCell, setDetail: (on) => { detail = on; } };", cx);
+  const L = cx.L, cells = (h) => [...h.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1].replace(/<[^>]*>/g, "").trim());
+  const open = { id: "o", symbol: "ADP", market: "nasdaq", name: "ADP Inc", direction: "long", entry: 100.5, stop: 88.25, risk: 10, last_mark: 134.7, unreal_r: 0.35, unreal_usd: 129.4, booked_pct: 0.25, opened_at: "2026-11-26T15:44:10+00:00" };
+  const live = L.liveCellParts(open, "bot"), row = L.plainOpen([open], "bot");
+  assert.deepEqual(cells(row).slice(1), ["27 Nov", "100.50", ...cells(live.now), ...cells(live.ud)]);
+  assert.deepEqual(cells(row).slice(1), ["27 Nov", "100.50", "134.70", "+$129.40"], "bought, paid, price now, up or down");
+  assert.ok(row.includes('>25% sold</span>') && L.symCell(open).includes('>25% sold</span>'), "a part-sold row does not say so in both views");
+  // an ASX close: A$ at 0.50, so the money is not the R and not the A$
+  const shut = { id: "c", symbol: "PPC", market: "asx", status: "closed", exit_reason: "time", realized_r: -0.41, risk_usd: 400, hold_days: 29, closed_at: "2026-12-24T15:43:00+00:00", opened_at: "2026-11-26T15:44:10+00:00" };
+  const plain = cells(L.closedRows([shut], "bot")); L.setDetail(true);
+  const full = cells(L.closedRows([shut], "bot"));
+  assert.deepEqual(plain.slice(1), ["25 Dec", "29 days", "time limit", "-$82.00"]);
+  assert.ok(full.includes("-$82.00") && full.includes("-0.41R") && full.some((x) => x.startsWith("25 Dec, 2:43 am")), full.join(" | "));
+});
+
+test("the whole open list, once asked for, is still there after the 3-minute repaint", () => {
+  const { page } = PLAIN(), kinds = new Set(["jr-open-wrap"]);
+  const wrap = { classList: { toggle: (c, on) => (on ? kinds.add(c) : kinds.delete(c)), contains: (c) => kinds.has(c) } };
+  const b = { closest: () => wrap, dataset: { all: "Show all 55 open trades " }, firstChild: {}, setAttribute() {} };
+  page.foldList(b, true);
+  assert.ok(page.all() && page.plainOpen(NAMED(55), "bot").startsWith('<div class="jr-open-wrap is-open">'));
+  assert.ok(page.plainOpen(NAMED(55), "bot").includes('aria-expanded="true">Show fewer <span'));
+  page.foldList(b, false);
+  assert.ok(page.plainOpen(NAMED(55), "bot").startsWith('<div class="jr-open-wrap">'));
+  // and after a chart and back (keepPlace's own view)
+  assert.ok(SRC.includes('open: openAll }) });') && SRC.includes("openAll = !!(back && back.open);"));
+});
+
+test("one switch for both lists and the results: off on a first visit, remembered, and the button pressed stays put", () => {
+  const p = PLAIN();
+  assert.equal(p.page.detail(), false, "a stranger's first visit is the plain page");
+  p.page.toggleDetail(p.buttons[1]);
+  assert.ok(p.page.detail());
+  assert.deepEqual(p.stored, { "gbs:jr-detail": "1" });
+  // the whole page is drawn again (both lists, the results, and what a book that
+  // did not load has to go on saying), and it follows the button the open list
+  // pushed down
+  assert.deepEqual(p.calls, ["paint the page", "scroll 1500"]);
+  assert.ok(slice("function renderAll() {", "\n  }").includes("paintLoadFailure();"), "after a failed load the switch would paint a false 'No open trades.'");
+  assert.deepEqual([p.buttons.map((b) => b.textContent), p.body], [["Show less", "Show less"], { "jr-full": true }]);
+  assert.deepEqual(p.lines.map((l) => l.hidden), [false, true], "what an R is moves to the first R on the page");
+  assert.equal((p.page.openSortControl().match(/data-osort=/g) || []).length, 6, "every sort is back");
+  // the next visit opens on it; a second press forgets it
+  assert.ok(PLAIN({ stored: { "gbs:jr-detail": "1" } }).page.detail());
+  p.page.toggleDetail(p.buttons[0]);
+  assert.deepEqual([p.page.detail(), p.stored, p.lines.map((l) => l.hidden)], [false, {}, [true, false]]);
+  // each button says what it adds to its own list: he looks for the stop every day,
+  // and "More detail" did not say it was behind there
+  assert.deepEqual([p.buttons.map((b) => b.textContent), p.body], [["Show stop, target, days left", "Show R, grade, times"], { "jr-full": false }]);
+  // storage refused (a private window): it still works for this page
+  const deny = () => { throw new Error("denied"); };
+  const q = PLAIN({ localStorage: { getItem: deny, setItem: deny, removeItem: deny } });
+  q.page.toggleDetail(q.buttons[0]);
+  assert.ok(q.page.detail());
+  // both headings carry it, from the first byte, and it keeps its room while the page loads
+  const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
+  assert.equal((html.match(/<div class="jr-section-title">(?:Open|Closed) trades .*<button type="button" class="jr-detail-btn" data-detail="([^"]+)" title="[^"]+">\1<\/button><\/div>/g) || []).length, 2);
+  assert.ok(/\.jr-loading \.jr-detail-btn \{ visibility: hidden; \}/.test(JCSS));
+  assert.ok(SRC.includes('if (det) { toggleDetail(det); return; }') && /openAll = !!\(back && back\.open\);\s*paintDetail\(\);/.test(SRC), "the page no longer says which view it is in before the book lands");
 });
 
 test("the realised figure is said ONCE — the header sparkline is retired", () => {
@@ -1790,8 +2182,8 @@ test("what must stay visible WITHOUT a click stays visible", () => {
 test("the stalled explainer moved to a tooltip — words kept, weight gone", () => {
   const st = fs.readFileSync(path.join(__dirname, "..", "public", "js", "stalled.js"), "utf8");
   assert.ok(!/class="st-foot"/.test(st), "the permanent paragraph is back");
-  assert.ok(/class="st-tag" title="/.test(st), "the explainer did not land in the tooltip");
-  assert.ok(/stale probe/.test(st), "the words themselves must survive somewhere");
+  const tip = (/class="st-tag" title="([^"]*)"/.exec(st) || [])[1] || "";
+  assert.ok(/^Open for two weeks or more/.test(tip) && /the bot closes these trades by its own rules/.test(tip), `the explainer is not in the tooltip: "${tip}"`);
 });
 
 
@@ -1804,29 +2196,27 @@ test("the stalled explainer moved to a tooltip — words kept, weight gone", () 
 // very confound it exists to report.
 suite("w3-1 exit evidence");
 
-test("the headline states WHO closed, not just how many", () => {
+test("the heading states WHO closed, not just how many", () => {
   const h = w3Line({
     open: [w3row("w3-1"), w3row("w3-1")],
     closed: [w3close({ symbol: "SGP" }), w3close({ symbol: "XYZ", exit_reason: "stop" })],
   });
-  assert.ok(h.includes("<b>2</b> gated open"), "open count missing");
-  assert.ok(h.includes("<b>2/30</b>"), "close count missing");
-  assert.ok(/<b>1<\/b> by the rules/.test(h), "rules-side count missing");
-  assert.ok(/<b>1<\/b> by you/.test(h), "owner-side count missing");
+  assert.equal(w3say(h).head, "The 2 Aug rules 2 open, 1 closed by the bot and 1 by hand");
+  assert.ok(w3say(h).read.startsWith("2 of the 30"), h);
 });
 
-test("no closes yet -> the split clause is OMITTED, not printed as two zeros", () => {
-  // "0 by the rules · 0 by you" before anything has closed is noise that
+test("no closed trade yet -> the split is OMITTED, not printed as two zeros", () => {
+  // "0 by the bot and 0 by hand" before anything has closed is noise that
   // teaches the eye to skip the line it will later need to read.
-  const h = w3Line({ open: [w3row("w3-1")], closed: [] });
-  assert.ok(h.includes("<b>0/30</b>"), "the progress must still show");
-  assert.ok(!/by the rules/.test(h), "the split clause must not render at zero closes");
+  const t = w3say(w3Line({ open: [w3row("w3-1")], closed: [] }));
+  assert.equal(t.head, "The 2 Aug rules 1 open");
+  assert.equal(t.read, "0 of the 30 closed trades it is judged on.");
 });
 
-test("ZERO RULES-SIDE CLOSES IS SAID IN WORDS — the whole reason this exists", () => {
+test("NOT ONE CLOSED BY THE BOT IS SAID IN WORDS — the whole reason this exists", () => {
   const h = w3Line({ open: [], closed: [w3close(), w3close({ symbol: "AIA" })] });
-  assert.ok(/jr-w3-flag/.test(h), "the zero-rules callout is missing");
-  assert.ok(/measures your timing, not the ruleset/.test(h),
+  assert.ok(/jr-w3-flag/.test(h), "the callout is missing");
+  assert.ok(/Every trade closed under the 2 Aug rules so far was closed by hand\. Until the bot closes one, this says nothing about them\./.test(h),
     "the callout must name what the sample can and cannot support");
 });
 
@@ -1835,12 +2225,12 @@ test("one rules-side close and the callout goes away", () => {
   assert.ok(!/jr-w3-flag/.test(h), "the callout must not survive a real rules exit");
 });
 
-test("an ABSENT exit_reason counts as yours, exactly as deciderSplit reads it", () => {
+test("an ABSENT exit_reason counts as a hand close, exactly as deciderSplit reads it", () => {
   // Two readers of the same field must not disagree about a row: a close with
   // no recorded mechanism was not closed by one.
   const rows = w3Rows({ closed: [w3close({ exit_reason: undefined }), w3close({ exit_reason: "" })] });
-  assert.deepEqual(rows.map((r) => r.who), ["you", "you"]);
-  assert.deepEqual(rows.map((r) => r.path), ["unrecorded", "unrecorded"]);
+  assert.deepEqual(rows.map((r) => r.who), ["hand", "hand"]);
+  assert.ok(w3Line({ open: [], closed: [w3close({ exit_reason: undefined })] }).includes("✋ by hand</span>"));
 });
 
 test("only stamped CLOSED rows are listed — opens and other cycles are not exits", () => {
@@ -1898,23 +2288,13 @@ const w3book = (n, rOf, extra) => ({ open: [w3row("w3-1")], closed: Array.from({
   w3close(Object.assign({ symbol: "S" + i, exit_date: `2026-09-${String(1 + Math.floor(i / 3)).padStart(2, "0")}`,
     realized_r: rOf(i), exit_reason: i % 4 === 0 ? "stop" : "manual" }, (extra || {})[i] || {}))) });
 
-test("the strip says the cycle ENDED and names the current one", () => {
-  const h = w3Line({ open: [w3row("w3-1")], closed: [w3close()] });
-  assert.ok(/ended 2026-09-21/.test(h), "the strip still reads like a live cycle");
-  assert.ok(/hc4-1 is current/.test(h), "the current cycle is not named");
-  w3ctx.setCycle("hc5-1");
-  try { assert.ok(/hc5-1 is current/.test(w3Line({ open: [w3row("w3-1")], closed: [] })),
-    "the current cycle must follow the published tag, not a literal"); }
-  finally { w3ctx.setCycle("hc4-1"); }
-});
-
-test("below 30 closes there is no readout, only the counter", () => {
+test("below 30 closed trades there is no verdict, only the count", () => {
   const h = w3Line(w3book(29, () => -0.2));
   assert.equal(w3Readout(w3book(29, () => -0.2)), null);
-  assert.ok(/<b>29\/30<\/b>/.test(h) && !/jr-w3-readout/.test(h));
+  assert.deepEqual([w3say(h).word, w3say(h).read], ["Too early", "29 of the 30 closed trades it is judged on."]);
 });
 
-test("past 30 closes the counter becomes the readout, measured on the FIRST 30 in exit order", () => {
+test("past 30 the count becomes the verdict, measured on the FIRST 30 in closing order", () => {
   // First 30 average -0.20R; the 10 later closes are +1R each, so the all-close
   // average (+0.10R) differs and a readout computed on everything would show.
   const book = w3book(40, (i) => (i < 30 ? -0.2 : 1));
@@ -1923,20 +2303,18 @@ test("past 30 closes the counter becomes the readout, measured on the FIRST 30 i
   assert.ok(Math.abs(ro.readout - -0.2) < 1e-9, `readout ${ro.readout} is not the first 30's average`);
   assert.ok(Math.abs(ro.all - ((30 * -0.2 + 10) / 40)) < 1e-9, String(ro.all));
   assert.equal(ro.at, "2026-09-10", "the readout date is the 30th close's exit date");
-  const h = w3Line(shuffled);
-  assert.ok(!/\/30<\/b> closes/.test(h), "the strip still counts toward a target it passed");
-  assert.ok(/<b>40<\/b> closes/.test(h));
-  assert.ok(/Readout at 30 closes \(2026-09-10\): <b>-0\.20R<\/b> a trade/.test(h), h);
-  assert.ok(/at or past the -0\.05 kill line/.test(h), "the band verdict is missing");
-  assert.ok(/All 40 closes to date: \+0\.10R/.test(h), h);
-  assert.ok(/the rules' own 10 exits/.test(h), "the rules-only figure is missing");
+  const t = w3say(w3Line(shuffled));
+  assert.equal(t.word, "Failed");
+  assert.equal(t.head, "The 2 Aug rules 1 open, 10 closed by the bot and 30 by hand");
+  assert.equal(t.read, "Checked 10 Sep: -0.20R a trade over its first 30. The fail line was -0.05R. All 40 closed trades: +0.10R each. "
+    + "The 10 the bot closed itself: +0.04R each.");   // eight at -0.20R, two at +1R
 });
 
-test("the readout is placed against the band in plain words, at every level", () => {
-  const at = (r) => w3Line(w3book(30, () => r));
-  assert.ok(/below the band \(pess \+0\.056\)\./.test(at(0.0)), at(0.0));
-  assert.ok(/inside the band/.test(at(0.08)));
-  assert.ok(/at or above the band's mid/.test(at(0.2)));
+test("the verdict is placed against the marks fixed at sign-off, at every level", () => {
+  const at = (r) => { const t = w3say(w3Line(w3book(30, () => r))); return [t.word, /over its first 30\. (.*?)\. All/.exec(t.read)[1]]; };
+  assert.deepEqual(at(-0.05), ["Failed", "The fail line was -0.05R"], "at the line is past it");
+  assert.deepEqual(at(0.0), ["Undecided", "Above the fail line of -0.05R, short of the +0.06R hoped for"]);
+  for (const r of [0.06, 0.08, 0.2]) assert.deepEqual(at(r), ["Passed", "The hope was +0.06R to +0.10R"]);
 });
 
 test("the readout is still inert — a result, not an instruction", () => {
@@ -1948,12 +2326,11 @@ test("the readout is still inert — a result, not an instruction", () => {
 // ── the current cycle's per-cell scoreboard (REFINE200 #37) ─────────────────
 suite("current-cycle scoreboard — per entry cell");
 
-const hcctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console });
+const hcctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console, VivekUtil: globalThis.VivekUtil });
 vm.runInContext(
-  slice("const MECHANICAL_EXITS =", "];")
+  WORDS + slice("const MECHANICAL_EXITS =", "];")
   + "\n" + slice("const esc =", "[c]));")
   + "\n" + slice("const rcls = (r) =>", ";\n")
-  + "\n" + slice("const TF_NAME =", ";\n")
   + "\n" + slice("const CYCLE_TAG =", ";")
   + "\n" + slice("let LIVE_CYCLE =", ";")
   + "\n" + slice("let ENTRY_CELLS =", ";\n")
@@ -2006,9 +2383,9 @@ test("the board renders per cell with avg R, and is INERT", () => {
   // cells explicitly.
   hcctx.setLive("hc4-1", CELLS4);
   const h = hcctx.cycleLine(HC_BOOK);
-  assert.ok(/hc4-1 · current cycle · <b>3<\/b> open · <b>4<\/b> closed · <b>3<\/b> by the rules · <b>1<\/b> by hand/.test(h), h);
-  assert.ok(/3-Day reclaim<\/td><td class="num">1<\/td><td class="num">3<\/td>/.test(h), h);
-  assert.ok(/-0\.53R/.test(h), "the 3D reclaim rules average (-1.05 / 2) is missing");
+  assert.ok(/The 21 Sep rules so far, by kind of trade <span class="pr-frozen">3 open, 3 closed by the bot, 1 by hand<\/span>/.test(h), h);
+  // open, closed by the bot, their average and total, and the hand close on its own
+  assert.ok(/3-Day reclaim<\/td><td class="num">1<\/td><td class="num">2<\/td><td class="num"><span class="r-neg">-0\.53R<\/span><\/td><td class="num"><span class="r-neg">-1\.05R<\/span><\/td><td class="num">1 · \+0\.30R<\/td>/.test(h), h);
   assert.ok(/Weekly break<\/td><td class="num">0<\/td><td class="num">0<\/td><td class="num">—<\/td>/.test(h),
     "an empty cell must read as a dash, never a fake +0.00R");
   assert.ok(!/<button|<a\s|<form|onclick=|<details[^>]*\bopen\b/i.test(h), "the scoreboard grew a control");
@@ -2027,7 +2404,7 @@ test("the tag and the cells come from bot_rules.json when published", () => {
   hcctx.setLive("hc5-1", [["3D", "reclaim"]]);
   try {
     const h = hcctx.cycleLine({ open: [hcRow({ cycle: "hc5-1" })], closed: [] });
-    assert.ok(/hc5-1 · current cycle/.test(h), h);
+    assert.ok(/The hc5-1 rules so far, by kind of trade/.test(h), h);
     assert.equal((h.match(/<tr><td>/g) || []).length, 1, "the board must follow the published cells");
   } finally { hcctx.setLive("hc4-1", CELLS4); }
 });
@@ -2050,9 +2427,9 @@ test("the fallback cells equal config's VIVEK_BOT_ENTRY_CELLS (order included)",
 // NASDAQ closes alike — and the hold column was measured to that invented time.
 suite("close time — the date only, holds counted in days from dates");
 
-const tctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console });
+const tctx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF, console, VivekUtil: globalThis.VivekUtil });
 vm.runInContext(
-  slice("function exitMs(t) {", "\n  }") + "\n"
+  WORDS + slice("function exitMs(t) {", "\n  }") + "\n"
   + slice("const ymd = (d) =>", ";\n") + "\n"
   + slice("function exitDay(t) {", "\n  }") + "\n"
   + slice("function holdText(t) {", "\n  }") + "\n"
@@ -2071,16 +2448,14 @@ test("a date-only close is ordered at its local midnight — never at an invente
 });
 
 test("the Closed cell prints the DATE alone for a date-only row", () => {
-  const txt = tctx.closeStamp({ exit_date: "2026-09-17" });
-  assert.ok(/17/.test(txt), txt);
-  assert.ok(!/:|AM|PM|04/.test(txt), `an invented time is back on the close: "${txt}"`);
+  assert.equal(tctx.closeStamp({ exit_date: "2026-09-17" }), "17 Sep", "the date alone: no invented time, and one way of writing it in every browser");
   assert.equal(tctx.closeStamp({}), "—");
 });
 
 test("a row that DOES carry closed_at keeps its real time", () => {
   const at = "2026-09-17T05:30:00Z";
   assert.equal(tctx.exitMs({ closed_at: at, exit_date: "2026-09-17" }), Date.parse(at));
-  assert.ok(/:/.test(tctx.closeStamp({ closed_at: at })), "a real close time must still be shown");
+  assert.equal(tctx.closeStamp({ closed_at: at }), "17 Sep, 3:30 pm", "a real close time must still be shown, in Melbourne time");
 });
 
 test("hold is whole days from the dates — the engine's hold_days first", () => {
@@ -2133,7 +2508,7 @@ vm.runInContext(
   + slice("function renderExitQuality() {", "\n  }") + "\n"
   + slice("function renderRDist() {", "\n  }") + "\n"
   + slice("function rdistNote(counts, n, avg) {", "\n  }") + "\n"
-  + "const renderSide = () => {}, renderPnlHeadline = renderSide, renderEdgeCard = renderSide, paintLoadFailure = renderSide,\n"
+  + "const renderSide = () => {}, renderPnlHeadline = renderSide, renderEdgeCard = renderSide, renderAccountSum = renderSide, paintLoadFailure = renderSide,\n"
   + "  fxNoteText = () => '', marksAge = () => ({ text: '', late: false });\n"
   + slice("function renderAll() {", "\n  }") + "\n"
   + "this.rdistNote = rdistNote;\n"
@@ -2151,7 +2526,7 @@ function fold(closed, week) {
       cells: cells($("#jr-digest-grid").innerHTML), text: strip($("#jr-digest-grid").innerHTML),
       dots: $("#jr-wk-days").innerHTML.split("jr-wk-day\"").slice(1).map((d) => (d.match(/dot-(win|loss|flat)/g) || []).length) },
     rdist: $("#jr-rdist").hidden ? null : { sub: $("#jr-rdist-sub").textContent, note: $("#jr-rdist-note").textContent,
-      bars: [...$("#jr-rdist-bars").innerHTML.matchAll(/title="(\d+) trades? closed/g)].map((m) => +m[1]) },
+      bars: [...$("#jr-rdist-bars").innerHTML.matchAll(/title="(\d+) trades?: /g)].map((m) => +m[1]) },
     xq: $("#jr-xq").hidden ? null : { sub: $("#jr-xq-sub").textContent, grid: $("#jr-xq-grid").innerHTML,
       cells: cells($("#jr-xq-grid").innerHTML), verdict: $("#jr-xq-verdict").textContent },
   };
@@ -2163,32 +2538,31 @@ const xc = (reason, r, o) => Object.assign({ symbol: "S", market: "nasdaq", stat
 const XQ = [xc("stop", -1.2), xc("stop", -1.25), xc("stop", -1.15), xc("stop", -1.2, { symbol: "WHC" }),
   ...Array.from({ length: 13 }, () => xc("time", -0.2)), xc("target", 2.1)];
 
-test("slippage reads off the stop exits — not '≈none' beside a column of stop breaches", () => {
-  const { grid, verdict } = xq(XQ);
-  assert.ok(!/≈none/.test(grid), "the stop exits average -1.20R; slippage is not 'none'");
-  assert.ok(/Stop slippage<\/span><span class="jr-dg-val neg">-0\.20R avg past plan/.test(grid), grid);
-  assert.ok(/Stop exits only \(4, average -1\.20R\)/.test(grid), "the cell must say what it averaged");
-  assert.ok(/4 of 17 losers closed more than 0\.05R past −1R \(worst S at -1\.25R\)/.test(verdict), verdict);
-  assert.ok(/Stop exits average -1\.20R over 4 — about 0\.20R past plan\. /.test(verdict), verdict);
+test("losing past the stop reads off the trades that hit one — not 'hardly any' beside a column of breaches", () => {
+  const { grid, cells, verdict } = xq(XQ);
+  assert.equal(cells["Lost past the stop price"], "0.20R more on average", "the stop exits average -1.20R; that is not 'hardly any'");
+  assert.ok(/These 4 lost -1\.20R on average/.test(grid), "the cell must say what it averaged");
+  assert.ok(/4 of 17 losing trades lost more than 1\.05R \(the worst, S, -1\.25R\)\./.test(verdict), verdict);
+  assert.ok(/ The 4 that hit their stop lost -1\.20R on average, 0\.20R more than planned\./.test(verdict), verdict);
   assert.ok(!/× the planned 1R/.test(verdict), "the all-losers risk multiple is back");
   // how far, never why: "gap/slippage rather than a rule problem" stood here
   // while the decision pack put about half of it down to waiting for the scan
   assert.ok(!/gap|slippage|rule problem/.test(verdict), "nothing on this card measures why a stop filled late: " + verdict);
 });
 
-test("stops that land AT the plan read ≈none, and the verdict agrees", () => {
+test("stops that land AT the plan read 'hardly any', and the sentence agrees", () => {
   // A time stop past -1R is a breach, but it is not slippage: the stop exits
   // themselves average -1.02R, inside the 0.05R noise band.
-  const { grid, verdict } = xq([xc("stop", -1.0), xc("stop", -1.02), xc("stop", -1.03),
+  const { cells, verdict } = xq([xc("stop", -1.0), xc("stop", -1.02), xc("stop", -1.03),
     xc("time", -1.3), xc("target", 2)]);
-  assert.ok(/Stop slippage<\/span><span class="jr-dg-val ">≈none/.test(grid), grid);
-  assert.ok(/Stop exits average -1\.02R over 3 — at the plan\./.test(verdict), verdict);
-  assert.ok(!/past plan/.test(verdict), "the verdict contradicts the ≈none cell");
+  assert.equal(cells["Lost past the stop price"], "hardly any");
+  assert.ok(/ The 3 that hit their stop lost -1\.02R on average, as planned\./.test(verdict), verdict);
+  assert.ok(!/more than planned/.test(verdict), "the sentence contradicts the cell");
 });
 
 test("no stop exit yet says so instead of inventing a slippage figure", () => {
-  const { grid } = xq([xc("trail", -0.3), xc("time", -0.2), xc("time", -0.1), xc("target", 1.5)]);
-  assert.ok(/no stop exits yet/.test(grid), grid);
+  const { cells } = xq([xc("trail", -0.3), xc("time", -0.2), xc("time", -0.1), xc("target", 1.5)]);
+  assert.equal(cells["Lost past the stop price"], "no stop hit yet");
 });
 
 test("losers that had been up are counted by what closed them, and argue for nothing", () => {
@@ -2197,32 +2571,32 @@ test("losers that had been up are counted by what closed them, and argue for not
   const was = (reason, r) => xc(reason, r, { mfe_r: 0.8 });
   const run = (rows) => xq(rows.concat([xc("target", 2)])).verdict;
   const live = [...Array.from({ length: 5 }, () => was("stop", -1)), ...Array.from({ length: 7 }, () => was("time", -0.3))];
-  assert.ok(run(live).endsWith(" 12 losers were up +0.5R or more first: 5 closed at the stop, 7 on the time stop."), run(live));
+  assert.ok(run(live).endsWith(" 12 losing trades had been up +0.5R or more first: 5 hit the stop, 7 ran out of time."), run(live));
   assert.ok(!/before stopping|break-even|evidence/.test(run(live)), run(live));
   // in the rules' own order whatever order they closed in, and no hand close among them
   assert.ok(run([was("", -0.2), was("time", -0.3), was("Trail", -0.1), was("stop", -1), was("manual", -0.4)])
-    .endsWith(" 3 losers were up +0.5R or more first: 1 closed at the stop, 1 on the time stop, 1 on the trailing stop."));
-  assert.ok(run([was("time", -0.3), was("time", -0.2), xc("stop", -1)]).endsWith("2 losers were up +0.5R or more first: 2 closed on the time stop."));
+    .endsWith(" 3 losing trades had been up +0.5R or more first: 1 hit the stop, 1 ran out of time, 1 hit a raised stop."));
+  assert.ok(run([was("time", -0.3), was("time", -0.2), xc("stop", -1)]).endsWith("2 losing trades had been up +0.5R or more first: 2 ran out of time."));
   // one is not a pattern: the sentence stays out, as it did
-  assert.ok(!/were up/.test(run([was("time", -0.3), xc("stop", -1), xc("stop", -1)])));
+  assert.ok(!/had been up/.test(run([was("time", -0.3), xc("stop", -1), xc("stop", -1)])));
   // the tile beside it no longer says they stopped out
   const { grid } = xq(live);
-  assert.ok(/title="Losers that had been up \+0\.5R or more at their best"><span class="jr-dg-label">Were green first</.test(grid), grid);
+  assert.ok(/title="Losing trades that had been up \+0\.5R or more at their best"><span class="jr-dg-label">Were ahead first</.test(grid), grid);
 });
 
-test("the Past the stop tile and its sentence name the allowance they count from", () => {
+test("the 'lost more than planned' tile and its sentence name the allowance they count from", () => {
   // 22 Dec 2026: "29 losers closed past the −1R stop" stood under a caption
   // counting 40 at or past −1R. The 29 leaves out anything within SLIP_EPS.
-  const eps = Number(/const SLIP_EPS = ([\d.]+);/.exec(SRC)[1]).toFixed(2);
+  const eps = Number(/const SLIP_EPS = ([\d.]+);/.exec(SRC)[1]).toFixed(2), past = (1 + Number(eps)).toFixed(2);
   const book = [xc("stop", -1.04), xc("stop", -1.2), xc("stop", -1), xc("time", 0.1), xc("target", 2)];
   const f = fold(book);
-  assert.ok(f.xq.grid.includes(`title="Losers that closed more than ${eps}R past -1R. Anything nearer than that counts as at the stop."`), f.xq.grid);
-  assert.ok(/Past the stop<\/span><span class="jr-dg-val neg">1\/3</.test(f.xq.grid), "-1.04R is inside the allowance: " + f.xq.grid);
-  assert.ok(f.rdist.note.includes("3 closed at or past −1R"), f.rdist.note);
-  assert.ok(f.xq.verdict.includes(`1 of 3 losers closed more than ${eps}R past −1R (worst S at -1.20R).`), f.xq.verdict);
+  assert.ok(f.xq.grid.includes(`title="Trades that lost more than ${past}R. The plan is to lose 1R at most, give or take ${eps}R."`), f.xq.grid);
+  assert.equal(f.xq.cells["Lost more than planned"], "1 of 3", "-1.04R is inside the allowance: " + f.xq.grid);
+  assert.ok(f.rdist.note.includes("3 lost 1R or more"), f.rdist.note);
+  assert.ok(f.xq.verdict.includes(`1 of 3 losing trades lost more than ${past}R (the worst, S, -1.20R).`), f.xq.verdict);
   // none past the allowance: -1.04R is still past -1R, so nothing says "inside" it
   const none = xq([xc("stop", -1.04), xc("stop", -1), xc("time", -0.2), xc("target", 2)]).verdict;
-  assert.ok(none.includes(`No loser closed more than ${eps}R past −1R (average -0.75R).`), none);
+  assert.ok(none.includes(`No losing trade lost more than ${past}R.`), none);
   assert.ok(!/at or inside|where the plan says/.test(none), none);
 });
 
@@ -2230,30 +2604,34 @@ test("the winners' sentence states the share kept, the tile's own figure, and pu
   // It said the exits "are capturing most of the winners' move" at anything
   // under 0.8R given back, and past that "a wider trail past TP2 may pay".
   const run = (r, peak) => xq([xc("target", r, { mfe_r: peak }), xc("trail", r, { mfe_r: peak }), xc("stop", -1), xc("time", -0.1)]);
-  for (const [r, peak, say] of [[0.37, 0.74, "Winners peaked at +0.74R on average and booked +0.37R, 50% of it."],
-                                [0.1, 0.8, "Winners peaked at +0.80R on average and booked +0.10R, 13% of it."],
-                                [2, 3.2, "Winners peaked at +3.20R on average and booked +2.00R, 63% of it."]]) {
+  for (const [r, peak, say] of [[0.37, 0.74, "Winning trades were up +0.74R at their best and were sold for +0.37R, 50% of it."],
+                                [0.1, 0.8, "Winning trades were up +0.80R at their best and were sold for +0.10R, 13% of it."],
+                                [2, 3.2, "Winning trades were up +3.20R at their best and were sold for +2.00R, 63% of it."]]) {
     const x = run(r, peak);
     assert.ok(x.verdict.startsWith(say + " "), x.verdict);
-    assert.equal(x.cells.Capture, /(\d+%) of it/.exec(say)[1], "the tile and the sentence must be one figure");
+    assert.equal(x.cells.Kept, /(\d+%) of it/.exec(say)[1], "the tile and the sentence must be one figure");
     assert.ok(!/most of|may pay|giving back|wider/.test(x.verdict), x.verdict);
   }
   // a winner with no peak on file: no share to state, and nothing divided by zero
   const flat = run(0.3, 0);
-  assert.ok(flat.verdict.startsWith("Winners peaked at +0.00R on average and booked +0.30R. "), flat.verdict);
-  assert.ok(!("Capture" in flat.cells));
+  assert.ok(flat.verdict.startsWith("Winning trades were up +0.00R at their best and were sold for +0.30R. "), flat.verdict);
+  assert.ok(!("Kept" in flat.cells));
 });
 
 test("the R-distribution caption never approves a book that loses money on average", () => {
   // counts: <=-2, -2..-1, -1..0, 0..1, 1..2, 2..3, >3
   const counts = [0, 19, 49, 37, 3, 2, 1];
   const neg = recx.rdistNote(counts, 111, -0.13);
-  assert.equal(neg, "-0.13R a trade on average. 19 closed at or past −1R and 49 between −1R and 0, against 6 winners past +1R: the right tail is not yet paying for the losses.");
+  assert.equal(neg, "-0.13R a trade on average. 19 lost 1R or more and 49 lost less than that. 6 made more than 1R. The big winners are too few to pay for the losses.");
+  const OK = / The big winners are paying for the losses\.$/;
   const pos = recx.rdistNote(counts, 111, 0.21);
-  assert.ok(/^\+0\.21R a trade on average\. .* — that is the shape the rules are built to produce\.$/.test(pos), "a positive book keeps the approving sentence: " + pos);
-  assert.ok(!/built to produce/.test(recx.rdistNote(counts, 111, 0)), "breaking even is not the shape either");
+  assert.ok(/^\+0\.21R a trade on average\. /.test(pos) && OK.test(pos), "a book that makes money says what is paying for it: " + pos);
+  assert.ok(!OK.test(recx.rdistNote(counts, 111, 0)), "breaking even is not that");
   const unknown = recx.rdistNote(counts, 111);
-  assert.ok(!/built to produce|a trade|undefined|NaN/.test(unknown), "no average, no approval: " + unknown);
+  assert.ok(!/big winners|a trade|undefined|NaN/.test(unknown), "no average, no verdict: " + unknown);
+  // no winner at all, and none past 1R, each in its own words
+  assert.equal(recx.rdistNote([1, 3, 4, 0, 0, 0, 0], 8, -0.4), "-0.40R a trade on average. None of the 8 made money: 4 lost 1R or more and 4 lost less than that.");
+  assert.equal(recx.rdistNote([0, 3, 4, 5, 0, 0, 0], 12, -0.4), "-0.40R a trade on average. 5 of 12 made money, but none made more than 1R. 3 lost 1R or more and 4 lost less than that.");
   // whatever the shape, the average is there: the card's header no longer has it
   for (const shape of [[1, 3, 4, 0, 0, 0, 0], [0, 3, 4, 5, 0, 0, 0], [4, 1, 1, 5, 1, 0, 0]])
     assert.ok(recx.rdistNote(shape, shape.reduce((a, b) => a + b), -0.4).startsWith("-0.40R a trade on average. "), String(shape));
@@ -2272,21 +2650,21 @@ const FOLD_BOOK = [...FOLD_HAND.slice(0, 2), ...FOLD_RULES, ...FOLD_HAND.slice(2
 
 test("a hand close is in none of the three cards, and one line says what was left out", () => {
   const f = fold(FOLD_BOOK);
-  assert.equal(f.hand, "4 closed by hand are not in here: +0.10R a trade.");
-  // R distribution
-  assert.equal(f.rdist.sub, "6 rules closes, every cycle");
+  assert.equal(f.hand, "Every set of rules, and only trades the bot closed. Left out: 4 trades closed by hand, +0.10R each.");
+  // how the results spread
+  assert.equal(f.rdist.sub, "6 trades closed by the bot, in R");
   assert.deepEqual(f.rdist.bars, [0, 2, 2, 1, 1, 0, 0]);
-  assert.equal(f.rdist.note, "-0.10R a trade on average. 2 closed at or past −1R and 2 between −1R and 0, against 1 winner past +1R: the right tail is not yet paying for the losses.");
-  // Exit quality
-  assert.equal(f.xq.sub, "6 rules closes with excursion marks");
-  assert.deepEqual(f.xq.cells, { Winners: "2 · avg +1.10R", "Peak vs booked": "+1.50R → +1.10R", Capture: "73%", Losers: "4 · avg -0.70R",
-    "Stop slippage": "-0.10R avg past plan", "Worst loss": "WHC -1.20R", "Past the stop": "1/4", "Were green first": "2/4 ≥ +0.5R" });
-  assert.equal(f.xq.verdict, "Winners peaked at +1.50R on average and booked +1.10R, 73% of it. 1 of 4 losers closed more than 0.05R past −1R (worst WHC at -1.20R)."
-    + " Stop exits average -1.10R over 2 — about 0.10R past plan. The average loser is -0.70R."
-    + " 2 losers were up +0.5R or more first: 2 closed on the time stop.");
+  assert.equal(f.rdist.note, "-0.10R a trade on average. 2 lost 1R or more and 2 lost less than that. 1 made more than 1R. The big winners are too few to pay for the losses.");
+  // how the exits went
+  assert.equal(f.xq.sub, "6 trades closed by the bot");
+  assert.deepEqual(f.xq.cells, { "Made money": "2 · +1.10R each", "Best point, then sold": "+1.50R → +1.10R", Kept: "73%", "Lost money": "4 · -0.70R each",
+    "Lost past the stop price": "0.10R more on average", "Worst loss": "WHC -1.20R", "Lost more than planned": "1 of 4", "Were ahead first": "2 of 4" });
+  assert.equal(f.xq.verdict, "Winning trades were up +1.50R at their best and were sold for +1.10R, 73% of it. 1 of 4 losing trades lost more than 1.05R (the worst, WHC, -1.20R)."
+    + " The 2 that hit their stop lost -1.10R on average, 0.10R more than planned."
+    + " 2 losing trades had been up +0.5R or more first: 2 ran out of time.");
   assert.ok(!/hand/i.test(f.xq.grid + f.xq.verdict + f.rdist.note), "a card is still talking about hand closes");
   // the week they all closed in
-  assert.deepEqual(f.week.cells, { "Rules closes": "6", "Net R": "-0.60R", "Net $": "-$60", "Win rate": "33%", Best: "AUE +1.80R", Worst: "WHC -1.20R" });
+  assert.deepEqual(f.week.cells, { "Closed by the bot": "6", "Total in R": "-0.60R", "Total in $": "-$60", "Made money": "2 of 6", Best: "AUE +1.80R", Worst: "WHC -1.20R" });
   assert.deepEqual(f.week.dots, [1, 4, 1, 0, 0, 0, 0], "Sunday's close was not the rules'");
 });
 
@@ -2300,26 +2678,28 @@ test("the fold and the tiles above it give one answer, whatever is odd about the
     "a row that is not there": [null, ...FOLD_BOOK] };
   for (const [name, closed] of Object.entries(books)) {
     const book = { closed, open: [] }, t = recTiles(book), f = fold(closed);
-    const n = t.by["Rules closes"].text.split("|")[0], [, wins] = /\|(\d+) of/.exec(t.by["Win rate"].text);
-    assert.equal(f.rdist.sub, `${n} rules closes, every cycle`, name);
+    const n = t.by["Closed by the bot"].text.split("|")[0], [, wins] = /\|(\d+) of/.exec(t.by["Made money"].text);
+    assert.equal(f.rdist.sub, `${n} trades closed by the bot, in R`, name);
     assert.equal(f.rdist.bars.reduce((a, b) => a + b), +n, `${name}: a close is in no bar`);
-    assert.ok(f.rdist.note.startsWith(`${t.by["R a trade"].text} a trade on average. `), `${name}: ${f.rdist.note}`);
-    assert.equal(f.xq.sub, `${n} rules closes with excursion marks`, name);
-    assert.ok(f.xq.cells.Winners.startsWith(`${wins} · `), `${name}: ${f.xq.cells.Winners}`);
-    assert.equal(f.week.cells["Rules closes"], n, name);
-    assert.equal(f.week.cells["Net R"], t.by["Total R"].text.split("|")[0], name);
-    const under = REC.recordNote(t.rec, book, "all").replace(/<[^>]+>/g, "");
-    if (!t.rec.nHand) { assert.equal(f.hand, "", name); assert.ok(under.startsWith("By hand: none."), under); continue; }
-    const [, h, avg] = /^By hand: (\d+) closes · .* · (\S+R) a trade/.exec(under);
-    assert.equal(f.hand, `${h} closed by hand are not in here: ${avg} a trade.`, name);
+    assert.ok(f.rdist.note.startsWith(`${t.by["Their average"].text.split("|")[0]} a trade on average. `), `${name}: ${f.rdist.note}`);
+    assert.equal(f.xq.sub, `${n} trades closed by the bot`, name);
+    assert.ok(f.xq.cells["Made money"].startsWith(`${wins} · `), `${name}: ${f.xq.cells["Made money"]}`);
+    assert.equal(f.week.cells["Closed by the bot"], n, name);
+    assert.equal(f.week.cells["Total in R"], t.by["Their total"].text.split("|")[1].replace(" in all", ""), name);
+    const under = REC.recordNote(t.rec).replace(/<[^>]+>/g, "");
+    if (!t.rec.nHand) { assert.ok(f.hand === "" && !/by hand/.test(under), `${name}: ${f.hand}${under}`); continue; }
+    const [, h, total] = /The owner closed (\d+) trades by hand: \S+ \((\S+)R\)\./.exec(under);
+    const [, left, avg] = /^Every set of rules, and only trades the bot closed\. Left out: (\d+) trades closed by hand, (\S+)R each\.$/.exec(f.hand);
+    assert.equal(left, h, name);
+    assert.ok(Math.abs(avg * h - total) <= 0.005 * h + 0.005, `${name}: ${avg}R each over ${h}, and ${total}R in all`);
   }
 });
 
 test("exit quality counts the closes that carry both excursions, and says that is what it counts", () => {
   const f = fold([...FOLD_BOOK, xc("time", -0.1, { mfe_r: null }), xc("time", -0.1, { mae_r: undefined })]);
-  assert.equal(f.rdist.sub, "8 rules closes, every cycle");
-  assert.equal(f.xq.sub, "6 rules closes with excursion marks");
-  assert.equal(f.xq.cells.Losers, "4 · avg -0.70R");
+  assert.equal(f.rdist.sub, "8 trades closed by the bot, in R");
+  assert.equal(f.xq.sub, "6 of 8 trades closed by the bot, the ones with a record of their best and worst");
+  assert.equal(f.xq.cells["Lost money"], "4 · -0.70R each");
 });
 
 test("a reason the rules file adds is a rules close in the fold at the same moment", () => {
@@ -2328,47 +2708,49 @@ test("a reason the rules file adds is a rules close in the fold at the same mome
   REC.MECHANICAL_EXITS.push("d14");
   try {
     const f = fold(FOLD_BOOK);
-    assert.equal(before.rdist.sub, "6 rules closes, every cycle");
-    assert.equal(f.rdist.sub, "7 rules closes, every cycle");
-    assert.equal(f.xq.sub, "7 rules closes with excursion marks");
-    assert.equal(f.week.cells["Rules closes"], "7");
-    assert.equal(f.hand, "3 closed by hand are not in here: -0.10R a trade.");
+    assert.equal(before.rdist.sub, "6 trades closed by the bot, in R");
+    assert.equal(f.rdist.sub, "7 trades closed by the bot, in R");
+    assert.equal(f.xq.sub, "7 trades closed by the bot");
+    assert.equal(f.week.cells["Closed by the bot"], "7");
+    assert.equal(f.hand, "Every set of rules, and only trades the bot closed. Left out: 3 trades closed by hand, -0.10R each.");
   } finally { REC.MECHANICAL_EXITS.pop(); }
 });
 
-test("the fold reads every cycle, whatever the cycle switch shows", () => {
-  // Its header says "every cycle" over tiles that follow the switch, and the
-  // page opens on the live cycle, which can hold no close at all.
+test("the fold reads every set of rules, whatever the switch shows", () => {
+  // Its first line says "Every set of rules" over tiles that follow the switch,
+  // and the rules on the switch can hold no closed trade at all.
   const tags = ["w3-1", "hc4-1", undefined];
   const book = FOLD_BOOK.map((t, i) => ({ ...t, cycle: tags[i % 3] }));
   try {
     for (const view of ["hc4-3", "w3-1", "all"]) {
       recx.pickView(view);
       assert.deepEqual(fold(book), fold(FOLD_BOOK), view);
-      assert.equal(fold(book).rdist.sub, "6 rules closes, every cycle", view);
+      assert.equal(fold(book).rdist.sub, "6 trades closed by the bot, in R", view);
     }
   } finally { recx.pickView("all"); }
 });
 
 test("the line about the hand closes: one, none, and nothing but hand closes", () => {
-  assert.equal(fold([...FOLD_RULES, xc("manual", 0.4)]).hand, "1 closed by hand is not in here: +0.40R.");
+  assert.equal(fold([...FOLD_RULES, xc("manual", 0.4)]).hand, "Every set of rules, and only trades the bot closed. Left out: one trade closed by hand, +0.40R.");
   assert.equal(fold(FOLD_RULES).hand, "", "a book closed by the rules alone has nothing to add");
   assert.deepEqual(fold([]), { hand: "", week: null, rdist: null, xq: null });
   // a book of hand closes only: no card pretends to a rules record, and the line still finds them
-  assert.deepEqual(fold(FOLD_HAND), { hand: "4 closed by hand are not in here: +0.10R a trade.", week: null, rdist: null, xq: null });
+  assert.deepEqual(fold(FOLD_HAND), { hand: "Every set of rules, and only trades the bot closed. Left out: 4 trades closed by hand, +0.10R each.", week: null, rdist: null, xq: null });
   // one rules close is a week, not a distribution
   const one = fold([xc("time", 0.3)]);
-  assert.deepEqual([one.week.text, one.rdist, one.xq], ["Rules closes|1|Net R|+0.30R|Net $|+$30|Win rate|100%|Best|S +0.30R", null, null]);
+  assert.deepEqual([one.week.text, one.rdist, one.xq], ["Closed by the bot|1|Total in R|+0.30R|Total in $|+$30|Made money|1 of 1|Best|S +0.30R", null, null]);
 });
 
-test("a week with nothing but hand closes says it had no rules closes, and a mixed week counts the rules' alone", () => {
+test("a week with nothing but hand closes says the bot closed nothing, and a mixed week counts the bot's alone", () => {
   const day = (d) => ({ exit_date: d });
   const closed = [xc("time", 0.2, day("2026-11-03")), xc("manual", 1, day("2026-10-28")), xc("manual", 1, day("2026-10-30")),
     xc("stop", -1, day("2026-10-22")), xc("manual", 2, day("2026-10-22"))];
-  assert.equal(fold(closed).week.cells["Rules closes"], "1");
-  assert.equal(fold(closed, 1).week.text, "No rules closes this week — ‹ pages back through past weeks.");
-  assert.deepEqual(fold(closed, 2).week.cells, { "Rules closes": "1", "Net R": "-1.00R", "Net $": "-$100", "Win rate": "0%", Best: "S -1.00R" });
-  assert.equal(fold([xc("time", 0.2, day("2026-10-22"))]).week.text, "No rules closes this week yet — ‹ pages back through past weeks.");
+  assert.equal(fold(closed).week.cells["Closed by the bot"], "1");
+  assert.equal(fold(closed, 1).week.text, "The bot closed nothing this week. Press ‹ for earlier weeks.");
+  assert.deepEqual(fold(closed, 2).week.cells, { "Closed by the bot": "1", "Total in R": "-1.00R", "Total in $": "-$100", "Made money": "0 of 1", Best: "S -1.00R" });
+  assert.equal(fold([xc("time", 0.2, day("2026-10-22"))]).week.text, "The bot closed nothing this week yet. Press ‹ for earlier weeks.");
+  // the weeks are named one way in every browser
+  assert.deepEqual([fold(closed).week.range, fold(closed, 1).week.range], ["this week, from 2 Nov", "26 Oct to 1 Nov"]);
 });
 
 test("the line sits at the top of the fold, above the cards it speaks for", () => {
@@ -2376,7 +2758,7 @@ test("the line sits at the top of the fold, above the cards it speaks for", () =
   const inside = html.slice(html.indexOf('id="jr-perf-fold"'), html.indexOf("</details>", html.indexOf('id="jr-perf-fold"')));
   const at = inside.indexOf('id="jr-perf-hand"');
   assert.ok(at > inside.indexOf("</summary>") && at < inside.indexOf('id="jr-digest"'), "the hand closes left the top of the fold");
-  assert.ok(/id="jr-wk-days" title="Rules closes per day/.test(inside), "the day dots are the rules' closes");
+  assert.ok(/id="jr-wk-days" title="One dot for each trade the bot closed that day/.test(inside), "the day dots are the bot's own closes");
 });
 
 
@@ -2420,37 +2802,37 @@ const BOOK_NOW = [...setup("1W", "reclaim", 58, -0.144), ...setup("1W", "break",
 test("the live book: nothing is 'working', the best readable setup is named with its loss, on one line", () => {
   const e = edge(BOOK_NOW);
   assert.equal(e.hidden, false);
-  assert.equal(e.text, "No setup is ahead yet|Weekly reclaim|-0.14R avg|0% win · 58 rules closes · too few to read: Weekly break (1), Daily break (4)");
-  assert.ok(!/working|leaking|Daily reclaim|3-Day/.test(e.html), "a losing best, a dropped setup or a hand close is back: " + e.html);
+  assert.equal(e.text, "No kind with enough trades to judge is making money yet. The best of them:|Weekly reclaim|-0.14R each|0% made money · 58 trades · too few to judge: Weekly break (1), Daily break (4)");
+  assert.ok(!/📈|⚠|Daily reclaim|3-Day/.test(e.html), "a losing best, a dropped setup or a hand close is back: " + e.html);
   assert.ok(/class="jr-ec-r r-neg"/.test(e.html), "a loss is red");
 });
 
 test("a setup is called working only when the rules' own closes are above zero", () => {
   const e = edge([...setup("1W", "break", 20, 0.21), ...setup("1W", "reclaim", 25, -0.05), ...setup("1D", "break", 25, -0.31)]);
-  assert.equal(e.text, "📈 What's working|Weekly break|+0.21R avg|100% win · 20 rules closes|⚠ leaking: Daily break -0.31R over 25");
+  assert.equal(e.text, "📈 Best kind of trade|Weekly break|+0.21R each|100% made money · 20 trades|⚠ losing: Daily break -0.31R each over 25");
   // the owner's winners cannot lift a losing setup over the line, nor to the count
-  assert.ok(edge([...setup("1W", "break", 20, -0.2), ...setup("1W", "break", 40, 2, "manual")]).text.startsWith("No setup is ahead yet|Weekly break|-0.20R avg"));
-  assert.ok(edge([...setup("1W", "break", 19, 0.5), ...setup("1W", "break", 40, 2, "")]).text.startsWith("Too few closes to read a setup"));
+  assert.ok(edge([...setup("1W", "break", 20, -0.2), ...setup("1W", "break", 40, 2, "manual")]).text.startsWith("No kind with enough trades to judge is making money yet. The best of them:|Weekly break|-0.20R each"));
+  assert.ok(edge([...setup("1W", "break", 19, 0.5), ...setup("1W", "break", 40, 2, "")]).text.startsWith("No kind of trade has enough yet to judge"));
   // an average that prints as +0.00R is not ahead
-  assert.ok(edge(setup("1W", "break", 20, 0.004)).text.startsWith("No setup is ahead yet|Weekly break|+0.00R avg"));
+  assert.ok(edge(setup("1W", "break", 20, 0.004)).text.startsWith("No kind with enough trades to judge is making money yet. The best of them:|Weekly break|+0.00R each"));
 });
 
 test("a setup short of the count is too few to read, however well it has done", () => {
   const e = edge([...setup("1W", "reclaim", 3, 2), ...setup("1D", "break", 19, 1.5)]);
-  assert.equal(e.text, "Too few closes to read a setup|Weekly reclaim (3), Weekly break (0), Daily break (19) of 20 each");
-  assert.ok(!/working|avg/.test(e.text), e.text);
+  assert.equal(e.text, "No kind of trade has enough yet to judge|Weekly reclaim (3), Weekly break (0), Daily break (19) of 20 each");
+  assert.ok(!/📈|R each/.test(e.text), e.text);
 });
 
 test("the count is the System page's own, and the register's first read of a cell", () => {
   const html = fs.readFileSync(path.resolve(__dirname, "../public/system.html"), "utf8");
-  const m = /it needs ~(\d+)\s+per cell to mean anything/.exec(html);
+  const m = /a kind\s+needs about (\d+) to mean anything/.exec(html);
   assert.ok(m, "the System page no longer says how many closes this card needs: re-point this pin");
   assert.equal(ectx.CELL_MIN_N, Number(m[1]));
 });
 
 test("the setups are the bot's own, live from the rules file, and no rules close in them hides the card", () => {
   assert.equal(edge([...BOOK_NOW, ...setup("3D", "retest", 21, 0.4)], [["1D", "reclaim"], ["3D", "retest"]]).text,
-    "📈 What's working|3-Day retest|+0.40R avg|100% win · 21 rules closes · too few to read: Daily reclaim (12)");
+    "📈 Best kind of trade|3-Day retest|+0.40R each|100% made money · 21 trades · too few to judge: Daily reclaim (12)");
   assert.ok(/box\.innerHTML = edgeHTML\(state\.bot\.closed, ENTRY_CELLS\);/.test(CODE), "the card no longer follows bot_rules.json's cells");
   for (const none of [[], setup("3D", "reclaim", 40, 1), setup("1W", "reclaim", 40, 1, "manual"), [null, { realized_r: null }]]) {
     const e = edge(none);
@@ -2507,7 +2889,7 @@ function initCtx({ fault = false, rules = Promise.resolve() } = {}) {
   const classes = new Set(["jr-loading"]);
   const log = { paints: [], wired: 0, asked: [] };
   const ictx = vm.createContext({ DTF: globalThis.DTF, NF: globalThis.NF,
-    setTimeout, Promise, VivekUtil: { keepPlace: () => null },   // a first visit: nothing to put back
+    setTimeout, Promise, paintDetail() {}, VivekUtil: { keepPlace: () => null },   // a first visit: nothing to put back
     document: { body: { classList: { remove: (c) => classes.delete(c), contains: (c) => classes.has(c) } } },
     loadBotRules: () => { log.asked.push("rules"); return rules.then(() => { log.ruled = true; }); },
     loadScanMeta: async () => { log.asked.push("prices"); }, loadFx: async () => { log.asked.push("fx"); },

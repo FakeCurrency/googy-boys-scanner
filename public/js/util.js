@@ -377,6 +377,45 @@ window.VivekUtil = (() => {
     writeKept(PLACE_KEY, { ...p, row, nth: (above || []).filter((h) => stemOf(h) === row).length });
   }
 
+  /* THE BOT'S RULES, SET BY SET (owner, 2026-12-25: "These terms don't make
+   * sense to me. What is Hc4"). Every trade in the book carries the code of the
+   * rules it was bought under ("hc4-4"). The codes belong to the files, the docs
+   * and the tests; a reader gets the day those rules started, "the 24 Dec
+   * rules", which needs no explaining. (Not a number: hc4-3 would be the fourth
+   * set and hc4-4 the fifth.) One row a set: its code, its first day, and what
+   * changed with it. This is the ONE browser copy of config VIVEK_BOT_CYCLES, in
+   * its order: held to it by tests/test_js_config_mirrors.py, which also fails
+   * when the live code is not the last row, so new rules cannot ship without
+   * their line here. */
+  const RULE_SETS = [
+    ["w3-1", "2026-08-02", "It buys only when the price is close to its long-term average."],
+    ["hc4-1", "2026-09-21", "It makes only the four kinds of buy that had done best on past prices."],
+    ["hc4-2", "2026-11-02", "One trade per company at a time, and a few smaller checks."],
+    ["hc4-3", "2026-12-22", "It dropped one of the four kinds of buy, which had failed its test."],
+    ["hc4-4", "2026-12-24", "It buys a share only on a price from that same day, and never after the closing bell."]
+  ];
+  const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+  // "25 Nov" out of "2026-11-25 ...", "" out of anything that is not a day.
+  const dayMonth = (iso) => {
+    const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    return m && MONTHS[+m[1] - 1] ? `${+m[2]} ${MONTHS[+m[1] - 1]}` : "";
+  };
+  const ruleSet = (tag) => RULE_SETS.find(([t]) => t === String(tag == null ? "" : tag).trim()) || null;
+  // Its first day: "2026-12-24", and as it is printed, "24 Dec". A code this
+  // table does not know can only reach a tab that was open before the next
+  // rules' pages were published: it has no day, and is named by itself.
+  const rulesFrom = (tag) => { const s = ruleSet(tag); return s ? s[1] : null; };
+  const rulesDay = (tag) => dayMonth(rulesFrom(tag)) || String(tag);
+  const rulesName = (tag) => `the ${rulesDay(tag)} rules`;
+  const rulesWhat = (tag) => { const s = ruleSet(tag); return s ? s[2] : ""; };
+
+  /* Why a trade was closed, in a reader's words (25 Dec 2026): the book's own
+   * exit_reason says "time" and "trail". No reason on file is a hand close; one
+   * this table does not know is printed as it stands, never dropped. */
+  const EXIT_WORD = { stop: "stop hit", time: "time limit", trail: "raised stop hit", target: "all targets hit", manual: "by hand" };
+  const exitKey = (r) => String(r || "manual").trim().toLowerCase();
+  const exitWord = (r) => EXIT_WORD[exitKey(r)] || exitKey(r);
+
   // An address that names a market (?m=asx) follows a switch made on the page,
   // so a reload or the way back does not undo it.
   function nameMarket(m) {
@@ -389,5 +428,6 @@ window.VivekUtil = (() => {
   }
 
   return { isMissingSortVal, cmpNullLast, DEFAULT_TIMEOUT_MS, deadlineSignal, timeoutSignal, timedInit, withTimeout,
-    loginHeader, loginAnswered, loginLink, keepPlace, fromChart, keptList, stepList, chartSeen, heldRow: () => held, nameMarket };
+    loginHeader, loginAnswered, loginLink, keepPlace, fromChart, keptList, stepList, chartSeen, heldRow: () => held, nameMarket,
+    MONTHS, dayMonth, rulesFrom, rulesDay, rulesName, rulesWhat, exitKey, exitWord };
 })();

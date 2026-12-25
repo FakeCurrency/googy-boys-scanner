@@ -19,10 +19,17 @@
          apart, rules closes plus open rows at booked + open R) is held to
          scripts/decision_pack.py by a second shared file,
          tests/fixtures/record_cases.json (tests/test_journal_record_mirror.py
-         re-derives it in Python); the open rows' cycle mix in the header.
+         re-derives it in Python).
    #102  the sector fold's line counting NASDAQ fills with no earnings date
          known.
    What the tiles PRINT is pinned in test/journal_money.test.js.
+
+   25 Dec 2026 (owner: "These terms don't make sense to me. What is Hc4 ...
+   easier for a random to look at and comprehend"): the page prints dates, not
+   codes, and the checkpoints in a reader's words. The verdicts, the figures and
+   the register are what they were; the pins below moved to the new words and
+   hold them to the same books. The switch opens on every round until the newest
+   one has enough closed trades to judge.
 
    Every function is sliced out of public/js/journal.js -- re-typing them here
    would test a copy.
@@ -34,6 +41,8 @@ const assert = require("assert").strict;
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+const { loadUtil } = require("./_vivek_util.js");
+const VivekUtil = loadUtil();          // the shipped helper: what each set of rules is called
 
 const SRC = fs.readFileSync(path.resolve(__dirname, "../public/js/journal.js"), "utf8");
 const CASES = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../tests/fixtures/checkpoint_cases.json"), "utf8"));
@@ -52,7 +61,10 @@ function slice(startMarker, endMarker) {
   return SRC.slice(a, b + endMarker.length);
 }
 
-const ctx = vm.createContext({ console, Intl, Date, Math, Number, String, JSON, BigInt });
+const ctx = vm.createContext({ console, Intl, Date, Math, Number, String, JSON, BigInt, VivekUtil });
+// Everything a date or a set of rules is written with, for every context below.
+const WORDS = slice("const rulesName = ", ";\n") + "\n" + slice("const cap1 = ", ";\n") + "\n" + slice("const { MONTHS, dayMonth: prDate", ";\n") + "\n"
+  + slice("const TF_NAME = ", ";\n") + "\n";
 vm.runInContext(
   // the shipped formatter memo (DTF / NF), which the sliced functions call
   slice("const _fmtMemo = new Map();", "const NF = (loc, o) => _memoFmt(Intl.NumberFormat, \"n\", loc, o);") + "\n"
@@ -97,10 +109,20 @@ vm.runInContext(
   + slice("const cellsOf = (ec) => {", "\n  };") + "\n"
   + slice("const esc = (s) =>", ";\n") + "\n"
   + slice("function prOutOfReach(pr, verdict, closed, open) {", "\n  }") + "\n"
-  + slice("const OFF_BOOK = ", ";\n") + "\n"
-  + slice("const prDate = ", ";\n") + "\n"
-  + slice("const PREREG_FROZEN = ", ";\n") + "\n"
+  + WORDS
+  + slice("const rfmt = (r) =>", ";\n") + "\n" + slice("const PREREG_FROZEN = ", ";\n") + "\n"
+  + slice("const cohortOf = ", "; };\n") + "\n"
+  + slice("const cellName = ", "; };\n") + "\n"
+  + slice("function prPlain(p) {", "\n  }") + "\n"
+  + slice("function prWord(p, v, out) {", "\n  }") + "\n"
+  + slice("const prOnBook = ", ";\n") + "\n"
+  + slice("const prJudged = ", "\n  });") + "\n"
+  + slice("const tallyText = ", "\n  };") + "\n"
+  + slice("function checkpointLine(d) {", "\n  }") + "\n"
   + slice("function checkpointFold(d, tag, day) {", "\n  }") + "\n"
+  + slice("const W3_TAG =", ";\n") + "\n" + slice("const W3_TARGET =", ";\n") + "\n" + slice("const W3_BAND =", ";\n") + "\n"
+  + slice("function w3Readout(d) {", "\n  }") + "\n" + slice("const w3Verdict = (x) => {", "\n  };") + "\n"
+  + slice("function checksTally(d) {", "\n  }") + "\n"
   // items 8/9 + the chart's series
   + "let MAX_HOLD_DAYS = 28;\n"
   + slice("let HOLIDAYS =", ";\n") + "\n"
@@ -126,7 +148,7 @@ vm.runInContext(
   + slice("function rulesHandSeries(closed) {", "\n  }") + "\n"
   + slice("function cycleStarts(d) {", "\n  }") + "\n"
   + slice("function rulesHandByCycle(closed) {", "\n  }") + "\n"
-  + "this.api = { PREREG, PREREG_COHORT, pyRound, prEvaluate, prEvaluateShadow, prEvaluateGo, prIsoWeek, prClusteredSe, checkpointFold, markOf, roomOf, timeStopOf, marketDay, ageText,"
+  + "this.api = { PREREG, PREREG_COHORT, pyRound, prEvaluate, prEvaluateShadow, prEvaluateGo, prIsoWeek, prClusteredSe, prPlain, prWord, prOnBook, checkpointLine, checkpointFold, checksTally, tallyText, markOf, roomOf, timeStopOf, marketDay, ageText,"
   + " rulesHandSeries, cycleStarts, rulesHandByCycle, setHold: (n) => { MAX_HOLD_DAYS = n; }, setLive: (t) => { LIVE_CYCLE = t; },"
   // the published cells, taken in the way loadBotRules takes them
   + " adopt: (j) => { ENTRY_CELLS = cellsOf(j.entry_cells); } };",
@@ -189,16 +211,18 @@ test("the strip is inert: no button, link or handler in checkpointLine", () => {
   const body = slice("function checkpointLine(d) {", "\n  }") + slice("function checkpointFold(d, tag, day) {", "\n  }");
   assert.ok(!/<button|<a\s|onclick|data-osort|data-closeall|addEventListener/.test(body),
     "a control appeared in the checkpoint strip — it must stay a record, never a prompt");
-  assert.ok(/<details class="jr-pr-fold" data-cycle=/.test(body) && !/<details[^>]*\bopen\b/.test(body), "the fold must ship shut");
+  // the one fold they sit in is in the page's markup, shut, and named in words
+  const html = fs.readFileSync(path.resolve(__dirname, "../public/journal.html"), "utf8");
+  assert.ok(/<details class="jr-fold jr-fold-quiet jr-checks" id="bot-checks" hidden>\s*<summary>How the rules were tested: /.test(html), "the fold must ship shut");
 });
 
 test("the strip hands the open rows to prEvaluate: an entry-cohort line counts a runner's horizon stamp", () => {
   // NEXT100 #5 (3 Nov): hc4-2's lines read the first n entries at their
   // horizon, and a runner still open there is valued from its stamp -- a
   // strip that passed only the closed rows would wait on it forever.
-  const body = slice("function checkpointFold(d, tag, day) {", "\n  }");
+  const body = slice("const prJudged = ", "\n  });");
   assert.ok(/prEvaluate\(p, d\.closed, d\.open, day\)/.test(body) && /prEvaluateGo\(p, d\.closed, d\.open\)/.test(body),
-    "checkpointFold no longer passes the open rows");
+    "prJudged no longer passes the open rows");
   const live = J.PREREG.filter((p) => p.kind === "live");
   // compared as JSON: arrays built inside the vm carry its realm's prototype
   assert.equal(JSON.stringify(live.filter((p) => p.read === "entry").map((p) => p.id)),
@@ -209,12 +233,14 @@ test("the strip hands the open rows to prEvaluate: an entry-cohort line counts a
   assert.equal(J.prEvaluate(J.PREREG[10], [], []).n, 0);
 });
 
-// What one checkpoint says in its fold: [the summary cell, the line's own text].
+// What one checkpoint says on its line: [the verdict's word, what it read].
+const linesOf = (html) => html.match(/<li data-pr=.*?<\/li>/g) || [], idOf = (li) => /^<li data-pr="([^"]*)"/.exec(li)[1];
+const lineOf = (html, id) => linesOf(html).find((li) => idOf(li) === id) || "";
 const words = (html, id) => {
-  const text = (re) => ((html.match(re) || [])[1] || "").replace(/<[^>]+>/g, "").trim();
-  return [text(new RegExp(`<span class="pr-cell">(${id} .*?)</span>(?=<span class="pr-cell|</summary>)`)),
-    text(new RegExp(`<span class="pr-id">${id}</span>.*?<span class="pr-read">(.*?)</span>`))];
+  const li = lineOf(html, id), text = (re) => ((li.match(re) || [])[1] || "").replace(/<[^>]+>/g, "").trim();
+  return [text(/<b class="pr-v [^"]*">(.*?)<\/b>/), text(/<span class="pr-read">(.*?)<\/span>/)];
 };
+const wordsOf = (li, cls) => ((li.match(new RegExp(`<span class="${cls}">(.*?)</span>`)) || [])[1] || "");
 const h2 = (i, o) => Object.assign({ symbol: "E" + String(i).padStart(2, "0"), cycle: "hc4-2", timeframe: "1W",
   entry_type: "reclaim", market: "asx", grade: "A+", entry_date: i < 40 ? "2026-11-03" : "2026-12-01" }, o || {});
 
@@ -227,9 +253,9 @@ test("a waiting line counts its own first entries at the horizon, not every entr
                    { exit_reason: "stop", realized_r: -1, exit_date: "2026-12-10" })),
                  open: all.filter((_, i) => !done(i)) };
   assert.equal(J.prEvaluate(J.PREREG[9], book.closed, book.open).n, 31);
-  const [cell, text] = words(J.checkpointFold(book, "hc4-2"), "PR-9");
-  assert.equal(text, "40 of the first 40 entries in, 29 at their day-29 horizon · read once the first 40 all are");
-  assert.equal(cell, "PR-9 NOT DUE 40/40 in");
+  const [word, text] = words(J.checkpointFold(book, "hc4-2"), "PR-9");
+  assert.equal(text, "Judged on its first 40 trades, once each has closed or reached day 29: 29 so far.");
+  assert.equal(word, "Too early");
 });
 
 test("a line whose cycle ended short of its next read says so instead of waiting", () => {
@@ -238,15 +264,19 @@ test("a line whose cycle ended short of its next read says so instead of waiting
   const a = (i, o) => Object.assign(h2(i), { cycle: "hc4-1", grade: "A", entry_date: "2026-10-12" }, o);
   const shut = (n) => Array.from({ length: n }, (_, i) => a(i, { exit_reason: "time", realized_r: -0.1, exit_date: "2026-11-16" }));
   const book = { closed: shut(25), open: [a(98), a(99)] };
-  const [cell, text] = words(J.checkpointFold(book, "hc4-1"), "PR-3");
-  assert.equal(cell, "PR-3 HOLD cycle ended");
-  assert.ok(text.endsWith(" · at most 27 of the 30 closes its next read needs: hc4-1 has ended, so the verdict stays HOLD"), text);
+  const [word, text] = words(J.checkpointFold(book, "hc4-1"), "PR-3");
+  assert.equal(word, "Undecided");
+  assert.ok(text.endsWith(" A second check needed 30 trades, and the rules were changed after 27, so it stays undecided."), text);
   // three more open rows could still make it: it goes on waiting
   const near = words(J.checkpointFold({ closed: shut(25), open: [a(95), a(96), a(97), a(98), a(99)] }, "hc4-1"), "PR-3");
-  assert.equal(near[0], "PR-3 HOLD 2nd read 25/30");
-  assert.ok(near[1].endsWith(" · second read at 30 closes (25 now)"), near[1]);
-  // and the cycle that is running is never called ended
-  assert.equal(words(J.checkpointFold({ closed: [], open: [h2(0)] }, "hc4-2"), "PR-11")[0], "PR-11 NOT DUE 0/20 in");
+  assert.equal(near[0], "Undecided");
+  assert.ok(near[1].endsWith(" It did not fail. A second check comes at 30 trades: 25 so far."), near[1]);
+  // one that never got its first read says that instead, and is not "too early"
+  const never = words(J.checkpointFold({ closed: [], open: [Object.assign(h2(0), { cycle: "hc4-1" })] }, "hc4-1"), "PR-1");
+  assert.deepEqual(never, ["Not tested", "This needed 20 trades, and the rules were changed after 0, so it cannot be tested."]);
+  // and the rules in force are never called ended
+  assert.deepEqual(words(J.checkpointFold({ closed: [], open: [h2(0)] }, "hc4-2"), "PR-11"),
+    ["Too early", "Judged on its first 20 trades, once each has closed or reached day 29: 0 bought, 0 there so far."]);
 });
 
 test("an entry line on HOLD counts its first n entries at day 29, not every entry taken", () => {
@@ -265,13 +295,14 @@ test("an entry line on HOLD counts its first n entries at day 29, not every entr
   const v = J.prEvaluate(pr12, book.closed, book.open);
   assert.equal(v.verdict, "HOLD");
   assert.equal(v.entries, 51);
-  const [cell, text] = words(J.checkpointFold(book, "hc4-2"), "PR-12");
-  assert.equal(cell, "PR-12 HOLD 2nd read 22/40 at day 29");
-  assert.ok(text.endsWith(" · second read once the first 40 entries are at day 29 (22 now)"), text);
-  assert.ok(!/51/.test(cell + text), "the entries taken are back in the count: " + cell + " / " + text);
+  const [word, text] = words(J.checkpointFold(book, "hc4-2"), "PR-12");
+  assert.equal(word, "Undecided", "HOLD is a trader's word for keeping the shares: it is not printed");
+  // the second mark is the stricter one, and is said: -0.20R is safe by the first and fails it
+  assert.ok(text.endsWith(" Too close to call: a second check comes at 40 trades, once each has closed or reached day 29, and fails at -0.15R or worse: 22 so far."), text);
+  assert.ok(!/51/.test(text), "the entries taken are back in the count: " + text);
   // fewer than 40 in: still the ones that got there, out of the 40 it needs
   const early = { closed: book.closed.slice(0, 21), open: [] };
-  assert.equal(words(J.checkpointFold(early, "hc4-2"), "PR-12")[0], "PR-12 HOLD 2nd read 21/40 at day 29");
+  assert.ok(words(J.checkpointFold(early, "hc4-2"), "PR-12")[1].endsWith("reached day 29, and fails at -0.15R or worse: 21 so far."));
 });
 
 test("a two-sided entry line says how the other side stands too: it is read only once both are there", () => {
@@ -291,16 +322,18 @@ test("a two-sided entry line says how the other side stands too: it is read only
   const at = (book) => words(J.checkpointFold(book, "hc4-2"), "PR-14");
   const book = two(15, 3), pr14 = J.PREREG.find((p) => p.id === "PR-14");
   assert.equal(J.prEvaluate(pr14, book.closed, book.open).verdict, "NOT DUE");
-  assert.equal(at(book)[1], "15 of the first 15 entries in, 15 at their day-29 horizon "
-    + "(and 11 of the 14 NASDAQ entries over the same days) \u00b7 read once all are");
+  assert.equal(at(book)[1], "Judged on its first 15 trades, once each has closed or reached day 29: 15 so far. "
+    + "It also waits for the NASDAQ trades bought over the same days: 11 of 14 so far.");
   // the last of them there, it is read; and the second read waits the same way
   assert.equal(J.prEvaluate(pr14, two(15, 0).closed, two(15, 0).open).verdict, "HOLD");
-  const [cell, text] = at(two(30, 5));
-  assert.equal(cell, "PR-14 HOLD 2nd read 30/30 at day 29");
-  assert.ok(text.endsWith(" \u00b7 second read once the first 30 entries are at day 29 "
-    + "(30 now, and 24 of the 29 NASDAQ entries over the same days)"), text);
+  const [word, text] = at(two(30, 5));
+  assert.equal(word, "Undecided");
+  // no mark to pass on this line: it gets its second check however good the first
+  // was, so it is never "too close to call" (+0.10R against -0.30R read so)
+  assert.ok(text.endsWith(" It did not fail. A second check comes at 30 trades, once each has closed or reached day 29: 30 so far. "
+    + "It also waits for the NASDAQ trades bought over the same days: 24 of 29 so far."), text);
   // short of its first n entries there is no last day to count the other side up to
-  assert.ok(!/NASDAQ entries/.test(at({ closed: [], open: book.open })[1]));
+  assert.ok(!/NASDAQ trades/.test(at({ closed: [], open: book.open })[1]));
 });
 
 test("a line whose response the published rules already carry says so, and no other line does", () => {
@@ -308,27 +341,27 @@ test("a line whose response the published rules already carry says so, and no ot
   // him to drop it: PR-1 TRIPPED, PR-12 waiting for its second read. The note
   // comes off bot_rules.json entry_cells, so it follows the next cell change.
   const book = { closed: [], open: [h2(0), h2(1, { cycle: "hc4-1" }), h2(2, { cycle: "hc4-4" })] };
-  const NOTE = " \u00b7 already done: the live cycle no longer trades this setup";
+  const NOTE = " Done: the bot no longer buys these.";
   const asks = (entry_cells) => {
     J.adopt({ entry_cells });
     const out = {};
     for (const tag of ["hc4-1", "hc4-2", "hc4-4"]) {
-      for (const m of J.checkpointFold(book, tag, CASES.today).matchAll(/<span class="pr-id">([^<]+)<\/span>.*?<span class="pr-act">(.*?)<\/span>/g)) out[m[1]] = m[2];
+      for (const li of linesOf(J.checkpointFold(book, tag, CASES.today))) out[idOf(li)] = wordsOf(li, "pr-act");
     }
     return out;
   };
   const noted = (cells) => Object.entries(asks(cells)).filter(([, t]) => t.endsWith(NOTE)).map(([id]) => id).join(",");
   const hc43 = { "1W": ["reclaim", "break"], "1D": ["break"] };
   try {
-    const got = asks(hc43), want = "Pre-registered response: drop 3D reclaim from the entry cells for new entries" + NOTE;
+    const got = asks(hc43), want = "If it fails: stop buying 3-Day reclaims." + NOTE;
     assert.equal(got["PR-1"], want);
     assert.equal(got["PR-12"], want);
     assert.equal(noted(hc43), "PR-1,PR-12");
-    assert.equal(Object.keys(got).length, J.PREREG.length, "a checkpoint is no longer drawn");
+    assert.equal(Object.keys(got).join(), J.PREREG.filter(J.prOnBook).map((p) => p.id).join(), "a checkpoint is no longer drawn");
     // the cell still traded, or back in the rules: the line asks as it was frozen
     const back = { "1W": ["reclaim", "break"], "3D": ["reclaim"], "1D": ["break"] };
     assert.equal(noted(back), "");
-    assert.equal(asks(back)["PR-1"], "Pre-registered response: drop 3D reclaim from the entry cells for new entries");
+    assert.equal(asks(back)["PR-1"], "If it fails: stop buying 3-Day reclaims.");
     // the next change: another cell goes, and its own line says so
     assert.equal(noted({ "1W": ["reclaim", "break"], "3D": ["reclaim"] }), "PR-13");
     // a line about anything else (the ASX, the A grade, the whole cycle) never carries it
@@ -373,17 +406,16 @@ test("hc4-4's five lines are the register's, read by entry, and their fold waits
 
 test("the hc4-4 fold says what each waiting line waits for, in its own words", () => live4(() => {
   const html = J.checkpointFold({ closed: [], open: [h2(0, { cycle: "hc4-4", entry_date: "2026-12-28" })] }, "hc4-4", CASES.today);
-  assert.ok(html.includes('hc4-4 checkpoints <span class="pr-frozen">frozen 24 Dec</span>'), "the fold lost its frozen date");
-  assert.equal(words(html, "PR-17")[0], "PR-17 NOT DUE 1/40 in");
-  // (the date is printed in the reader's own locale: "31 Mar" or "Mar 31")
-  assert.ok(/^0 of the first 15 entries in, 0 at their day-29 horizon \u00b7 read once the first 15 all are, or on the entries taken by (31 Mar|Mar 31) if that comes first \(under 10 by then: cannot be read live, decide from the replay\)$/.test(words(html, "PR-19")[1]), words(html, "PR-19")[1]);
-  assert.equal(words(html, "PR-20")[0], "PR-20 NOT DUE 1/15 in");
-  const [cell, text] = words(html, "PR-21");
-  assert.equal(cell, "PR-21 NOT DUE 1/150 in");
-  assert.equal(text, "1 of the first 150 entries in, 0 at their day-29 horizon, over 1 entry week \u00b7 PASS needs the average R, "
-    + "less 2.5 standard errors taken from entry weeks, above 0, over 20 or more entry weeks, and no market with 40 or more entries "
-    + "under -0.10R \u00b7 read once at 150 entries over 20 or more entry weeks, and once more at 300");
-  assert.ok(html.includes("Written down: not passed by 300 entries: the rule set is replaced, not tuned"));
+  assert.ok(html.includes('The 24 Dec rules <span class="pr-frozen">pass marks set 24 Dec · none of 5 failed, none has passed</span>'), html.slice(0, 200));
+  const WAIT = (n, bought) => `Judged on its first ${n} trades, once each has closed or reached day 29: ${bought} bought, 0 there so far.`;
+  assert.deepEqual(words(html, "PR-17"), ["Too early", WAIT(40, 1)]);
+  assert.deepEqual(words(html, "PR-19"), ["Too early", WAIT(15, 0) + " If they are not in by 31 Mar, it is judged on the trades bought by then; "
+    + "under 10, past prices decide instead."]);
+  assert.deepEqual(words(html, "PR-20"), ["Too early", WAIT(15, 1)]);
+  assert.deepEqual(words(html, "PR-21"), ["Too early", "Judged at 150 trades, and once more at 300. So far 1 bought over 1 week, 0 closed or at day 29. "
+    + "To pass, the average has to be too high to be luck (above zero after taking off 2.5 standard errors), over 20 or more weeks of buying, "
+    + "with no market of 40 trades or more under -0.10R."]);
+  assert.equal(wordsOf(lineOf(html, "PR-21"), "pr-act"), "If not passed by 300 trades: the rules are replaced, not adjusted.");
 }));
 
 test("PR-19's deadline is judged on the day it is handed, never on the clock", () => live4(() => {
@@ -392,25 +424,99 @@ test("PR-19's deadline is judged on the day it is handed, never on the clock", (
   const at = (day) => J.prEvaluate(pr, c.closed, [], day).verdict;
   assert.equal(at("2027-03-31"), "NOT DUE", "on 31 Mar itself the deadline has not passed");
   assert.equal(at("2027-04-01"), "NO READ");
-  const [cell, text] = words(foldOf("PR-19 past its deadline with 9 entries cannot be read live"), "PR-19");
-  assert.equal(cell, "PR-19 NO READ");
-  assert.ok(/^9 entries by (31 Mar|Mar 31), under the 10 a read needs \u00b7 cannot be read live, decide from the replay$/.test(text), text);
-  assert.equal(words(foldOf("PR-19 past its deadline reads the 12 entries taken by 31 Mar, later ones left out"), "PR-19")[0], "PR-19 TRIPPED");
+  assert.deepEqual(words(foldOf("PR-19 past its deadline with 9 entries cannot be read live"), "PR-19"),
+    ["Can’t tell", "Only 9 trades by 31 Mar, under the 10 it needs, so past prices decide instead."]);
+  assert.equal(words(foldOf("PR-19 past its deadline reads the 12 entries taken by 31 Mar, later ones left out"), "PR-19")[0], "Failed");
 }));
 
 test("PR-20 trips on the gap alone and says so; the GO line prints its read", () => live4(() => {
-  const [cell, text] = words(foldOf("PR-20 trips on the gap alone: ASX above -0.30R and 0.30R behind NASDAQ of the same weeks"), "PR-20");
-  assert.equal(cell, "PR-20 TRIPPED");
-  assert.ok(/: -0\.10R over 15 entries at their horizon vs NASDAQ \+0\.20R \u00b7 trips 0\.30R or more below NASDAQ$/.test(text), text);
-  assert.ok(!/line/.test(text), "a gap-only line printed a line it does not have");
+  const [word, text] = words(foldOf("PR-20 trips on the gap alone: ASX above -0.30R and 0.30R behind NASDAQ of the same weeks"), "PR-20");
+  assert.equal(word, "Failed");
+  assert.ok(/: -0\.10R a trade over 15 trades, against \+0\.20R for NASDAQ\. It fails if it is 0\.30R or more behind NASDAQ\.$/.test(text), text);
+  assert.ok(!/or worse/.test(text), "a gap-only line printed a line it does not have");
   const pass = words(foldOf("PR-21 passes at 150 entries over 22 entry weeks"), "PR-21");
-  assert.equal(pass[0], "PR-21 PASS");
-  assert.ok(/: \+0\.49R over 150 entries at their horizon, 22 entry weeks, standard error 0\.01R, average less 2\.5 errors \+0\.46R/.test(pass[1]), pass[1]);
+  assert.equal(pass[0], "Passed");
+  assert.ok(/: \+0\.49R a trade over 150 trades and 22 weeks, \+0\.46R after the standard errors\. To pass, /.test(pass[1]), pass[1]);
   const hold = words(foldOf("PR-21 a market with 40 entries under -0.10R stops a pass"), "PR-21");
-  assert.equal(hold[0], "PR-21 HOLD final read 150/300 at day 29");
-  assert.ok(hold[1].includes(" \u00b7 under -0.10R: ASX \u00b7 ") && hold[1].endsWith("final read once the first 300 entries are at day 29 (150 now)"), hold[1]);
-  assert.equal(words(foldOf("PR-21 not passed at 300 entries"), "PR-21")[0], "PR-21 NOT PASSED");
+  assert.equal(hold[0], "Not yet");
+  assert.ok(hold[1].includes(" Under -0.10R: ASX. ") && hold[1].endsWith(" Last check at 300 trades: 150 so far."), hold[1]);
+  assert.equal(words(foldOf("PR-21 not passed at 300 entries"), "PR-21")[0], "Not passed");
 }));
+
+// ── in a reader's words (owner, 25 Dec 2026) ────────────────────────────────
+test("every line of the register has plain words that say what its own frozen words say", () => {
+  // [what is tested, what a miss means], against decision_pack's `action`.
+  const MEANS = {
+    "PR-0": [/^All trades$/, /review every rule/, /owner review of the whole rule set/],
+    "PR-1": [/^3-Day reclaims$/, /^stop buying 3-Day reclaims$/, /drop 3D reclaim .* for new entries/],
+    "PR-2": [/^ASX against NASDAQ$/, /^stop buying on the ASX, and let its open trades run$/, /stop NEW ASX entries; open ASX positions run/],
+    "PR-3": [/^A grades against A\+$/, /^buy A\+ only$/, /bot back to A\+ only/],
+    "PR-16": [/^Selling weak trades on day 14$/, /next rules: sell any trade that has not reached \+0\.5R by day 14/, /day-14 cut for the next cycle .* under \+0\.5R/],
+    "PR-19": [/^Weekly breaks and Daily breaks$/, /^stop buying Weekly breaks and Daily breaks$/, /drop 1W break and 1D break/],
+    "PR-21": [/^Proof that it works$/, /not passed by 300 trades: the rules are replaced, not adjusted/, /not passed by 300 entries: the rule set is replaced, not tuned/],
+  };
+  Object.assign(MEANS, { "PR-9": MEANS["PR-0"], "PR-17": MEANS["PR-0"], "PR-12": MEANS["PR-1"], "PR-14": MEANS["PR-2"], "PR-20": MEANS["PR-2"], "PR-15": MEANS["PR-3"] });
+  for (const [id, cell] of [["PR-10", "Weekly reclaims:1W reclaim"], ["PR-18", "Weekly reclaims:1W reclaim"], ["PR-11", "Weekly breaks:1W break"], ["PR-13", "Daily breaks:1D break"]]) {
+    const [say, code] = cell.split(":");
+    MEANS[id] = [new RegExp(`^${say}$`), new RegExp(`^stop buying ${say}$`), new RegExp(`drop ${code} from the entry cells`)];
+  }
+  for (const p of J.PREREG.filter(J.prOnBook)) {
+    const [what, act] = J.prPlain(p), [w, a, frozen] = MEANS[p.id] || [];
+    assert.ok(w, `${p.id} is new: say here what its plain words must mean`);
+    assert.ok(frozen.test(p.action), `${p.id}: the register says "${p.action}"`);
+    assert.ok(w.test(what) && a.test(act), `${p.id}: "${what}" / "${act}"`);
+  }
+});
+
+test("no filing code, no shorthand: the id is in a line's tooltip, for the decision document, and never printed", () => {
+  const all = CASES.cases.flatMap((c) => ["hc4-1", "hc4-2", "hc4-4"].map((t) => J.checkpointFold({ closed: c.closed, open: c.open || [] }, t, c.today || CASES.today)));
+  const text = all.join("\n").replace(/<[^>]+>/g, " ");
+  assert.ok(text.length > 50000, "nothing was drawn");
+  const bad = text.match(/hc\d-\d|\bw3-1\b|PR-\d+|TRIPPED|HOLD|NOT DUE|\bcohort|\bhorizon|\bentr(?:y|ies)\b|\bcloses\b|\breplay|\bcells?\b|\bTP[123]\b|\b[13]D\b|\b1W\b/g);
+  assert.equal(bad, null, `a reader meets ${[...new Set(bad || [])].join(", ")}`);
+  assert.ok(all[0].includes('<li data-pr="PR-0" title="PR-0 in the decision document">'), all[0].slice(0, 400));
+  // the five questions these trades do not answer are one line with no verdict
+  const off = all[0].match(/<li class="pr-off".*?<\/li>/g);
+  assert.deepEqual(off, ['<li class="pr-off" title="PR-4, PR-5, PR-6, PR-7, PR-8 in the decision document">5 more questions are judged on past prices and other records, not on the trades on this page.</li>']);
+});
+
+test("a verdict is one of a few words, and a yes-or-no question is answered yes or no", () => {
+  const seen = new Set(CASES.cases.flatMap((c) => ["hc4-1", "hc4-2", "hc4-4"].flatMap((t) =>
+    (J.checkpointFold({ closed: c.closed, open: c.open || [] }, t, c.today || CASES.today).match(/<b class="pr-v [^"]*">.*?<\/b>/g) || []))).map((m) => m.replace(/<[^>]+>/g, "")));
+  for (const w of seen) assert.ok(["Failed", "Did not fail", "Passed", "Undecided", "Too early", "Not tested", "Can’t tell", "Not yet", "Not passed", "Yes", "No"].includes(w), w);
+  // a line that was not crossed is no success: "Passed" stood over -0.23R a trade (PR-2)
+  assert.equal(J.prWord(J.PREREG[2], { verdict: "CLEAR" }, null)[0], "Did not fail");
+  assert.equal(J.prWord(J.PREREG.find((p) => p.kind === "go"), { verdict: "PASS" }, null)[0], "Passed", "the one line that asks for proof");
+  const day14 = J.PREREG.find((p) => p.kind === "shadow");
+  assert.equal(J.prWord(day14, { verdict: "TRIPPED" }, null)[0], "Yes", "selling early won: that is not a failure of the rules");
+  assert.equal(J.prWord(day14, { verdict: "CLEAR" }, null)[0], "No");
+});
+
+test("the fold's own line says how many marks were missed, every set of rules counted, with the fold shut", () => {
+  assert.equal(J.tallyText(["Failed", "Passed", "Undecided", "Not passed", "Too early", "Can’t tell"]), "2 of 6 failed, 1 passed");
+  // a line that was not crossed is no pass: it had lost 0.23R a trade (PR-2), and
+  // "1 passed" read as the one thing here that works
+  assert.equal(J.tallyText(["Failed", "Did not fail", "Undecided"]), "1 of 3 failed, none has passed");
+  assert.equal(J.tallyText(["Yes", "Too early"]), "none of 2 failed, none has passed");
+  const live = CASES.cases.find((c) => c.name.startsWith("live book"));
+  const d = { closed: live.closed, open: live.open || [] };
+  // PR-0 failed; the other three of the 21 Sep rules were not settled on 2 Nov
+  assert.equal(J.checksTally({ closed: d.closed.filter((r) => r.cycle === "hc4-1"), open: [] }), "1 of 4 failed, none has passed");
+  // the 2 Aug rules' own test counts too: their first 30 closed trades, against the marks fixed at sign-off
+  const w3 = (r) => Array.from({ length: 30 }, (_, i) => ({ cycle: "w3-1", symbol: "W" + i, exit_reason: "stop", exit_date: "2026-09-16", realized_r: r }));
+  assert.equal(J.checksTally({ closed: w3(-0.19), open: [] }), "1 of 1 failed, none has passed");
+  assert.equal(J.checksTally({ closed: w3(0.06), open: [] }), "none of 1 failed, 1 passed");
+  assert.equal(J.checksTally({ closed: w3(-0.19).slice(1), open: [] }), "", "29 closed trades are no result yet");
+  assert.equal(J.checksTally({ closed: [], open: [] }), "");
+});
+
+test("the rule about past prices is said once, over every list, and with the register's own figure", () => {
+  const html = J.checkpointLine({ closed: [], open: [h2(0), h2(1, { cycle: "hc4-1" })] });
+  assert.equal((html.match(/did well on past prices/g) || []).length, 1);
+  assert.ok(html.includes("did well on past prices (+0.05R each or better), it gets one last check before anything changes."), html.slice(0, 600));
+  assert.ok(/<section class="jr-check" data-cycle="hc4-2">.*<section class="jr-check" data-cycle="hc4-1">/.test(html), "newest rules first");
+  assert.equal(J.checkpointLine({ closed: [], open: [{ cycle: "w3-1" }] }), "", "no rules with a register have a trade: no list and no paragraph");
+});
 
 test("the week helpers are Python's: ISO weeks over a year end, and the week-clustered error", () => {
   const wk = { "2026-12-28": "2026-W53", "2027-01-03": "2026-W53", "2027-01-04": "2027-W01", "2024-12-30": "2025-W01",
@@ -424,20 +530,21 @@ test("the week helpers are Python's: ISO weeks over a year end, and the week-clu
 });
 
 test("no hc4-4 string says 'today', and the strip stays a record", () => {
-  const body = slice("function checkpointFold(d, tag, day) {", "\n  }") + slice("/* PREREG-BEGIN */", "/* PREREG-END */");
+  const body = slice("function checkpointFold(d, tag, day) {", "\n  }") + slice("/* PREREG-BEGIN */", "/* PREREG-END */") + slice("function prPlain(p) {", "\n  }");
   const strings = body.match(/(["'`])(?:\\.|(?!\1).)*\1/g) || [];
   assert.ok(strings.length > 50 && !strings.some((t) => /\btoday\b/i.test(t)), "a checkpoint string says today");
 });
 
-test("renderSide draws it beside the cycle board and keeps the fold's state over a repaint", () => {
+test("renderSide draws them in the one fold at the end of the card, over the whole book, and never opens or shuts it", () => {
   const body = slice("function renderSide(side, viewOnly) {", "\n  }");
-  // d0 = the whole book: the cycle switch (2 Nov) narrows the stats, the
-  // curve and the closed table, never the checkpoints.
-  assert.ok(/host\.insertAdjacentHTML\("beforebegin", checkpointLine\(d0\)\)/.test(body), "renderSide no longer draws the strip");
-  assert.ok(/document\.querySelectorAll\("#bot-pr"\)\.forEach\(\(el\) => el\.remove\(\)\)/.test(body),
-    "no remove-before-insert for #bot-pr — every 3-minute refresh would stack another strip");
-  assert.ok(/const prOpen = \[\.\.\.document\.querySelectorAll\("#bot-pr details\[open\]"\)\]\.map\(\(f\) => f\.dataset\.cycle\)/.test(body),
-    "an open fold would snap shut on every repaint");
+  // d0 = the whole book: the round switch (2 Nov) narrows the tiles, the
+  // running total and the closed table, never the checkpoints.
+  assert.ok(/body\.innerHTML = cycleLine\(d0\) \+ checkpointLine\(d0\) \+ w3Line\(d0\);/.test(body), "renderSide no longer draws the tests");
+  assert.ok(/box\.hidden = !body\.innerHTML;/.test(body), "an empty fold is left on the page");
+  assert.ok(/tally\.textContent = checksTally\(d0\);/.test(body), "the shut fold no longer says how many marks were missed");
+  assert.ok(!/box\.open\s*=/.test(body), "a repaint must leave the fold as the reader left it");
+  // it writes the whole body each time, so a refresh cannot stack a second copy
+  assert.ok(!/insertAdjacentHTML\("beforebegin"/.test(body), "a block is inserted beside the last one again");
 });
 
 test("the dead n/30 review line is gone, host and all", () => {
@@ -577,11 +684,13 @@ test("one point per exit day, both running totals, the journal's own rules/hand 
     ["2026-09-01", -1, 0.5, 1, 1], ["2026-09-03", -0.75, 0.5, 2, 1], ["2026-09-04", -0.75, 1.5, 2, 2]]));
 });
 
-test("cycle starts are each tag's first entry date, read off the rows", () => {
-  const s = J.cycleStarts({ open: [{ cycle: "hc4-1", entry_date: "2026-09-22" }],
+test("a set of rules starts on its own day; one nobody has dated yet, on its first trade's", () => {
+  // The line on the chart carries the day the rules are named by (25 Dec 2026),
+  // so it stands on that day: hc4-2's first trade came two days after 2 Nov.
+  const s = J.cycleStarts({ open: [{ cycle: "hc4-1", entry_date: "2026-09-22" }, { cycle: "hc4-2", entry_date: "2026-11-04" }, { cycle: "hc9-1", entry_date: "2027-03-02" }],
     closed: [cl("A", 0, "stop", "2026-09-30", "hc4-1", "2026-09-21"), cl("B", 0, "stop", "2026-08-20", "w3-1", "2026-08-03"),
              cl("C", 0, "stop", "2026-07-20", null, "2026-07-01")] });
-  assert.equal(JSON.stringify(s.map((x) => [x.tag, x.day])), JSON.stringify([["w3-1", "2026-08-03"], ["hc4-1", "2026-09-21"]]));
+  assert.equal(JSON.stringify(s.map((x) => [x.tag, x.day])), JSON.stringify([["w3-1", "2026-08-02"], ["hc4-1", "2026-09-21"], ["hc4-2", "2026-11-02"], ["hc9-1", "2027-03-02"]]));
 });
 
 test("the table view totals each cycle (untagged rows = before the cycles)", () => {
@@ -592,6 +701,28 @@ test("the table view totals each cycle (untagged rows = before the cycles)", () 
   assert.deepEqual([pre.rn, pre.rr], [1, 0.5]);
 });
 
+test("a marker's date is dropped before it runs into the next one's, and turned inward at the edge", () => {
+  // Rules began on 22 and 24 Dec 2026: side by side on a phone the two dates
+  // printed over each other, and the last ran off the plot.
+  const { markerLabels, markerLabelPx } = new Function("RH_W", "VivekUtil", slice("const { MONTHS, dayMonth: prDate", ";\n") + "\n"
+    + slice("const markerLabelPx = ", ";\n") + slice("function markerLabels(marks, xOf, px, wOf = markerLabelPx) {", "\n  }") + "\nreturn { markerLabels, markerLabelPx };")(1000, VivekUtil);
+  const at = (xs, px) => markerLabels(xs.map((x, i) => ({ tag: "R" + (i + 1), day: x })), (x) => x, px, () => 46).map((m) => m.side);
+  assert.deepEqual(at([100, 400, 700], 1200), ["right", "right", "right"], "room for all");
+  assert.deepEqual(at([100, 400, 985], 300), ["right", "right", "left"], "the last one turns to the left of its line at the edge");
+  assert.deepEqual(at([100, 400, 978, 985], 300), ["right", "right", "", "left"], "two days apart: the newer date is kept");
+  assert.deepEqual(at([100, 160], 300), ["", "right"], "too close: the newer date again, and every line is still drawn");
+  assert.equal(at([5], 300).length, 1);
+  // each date is as wide as its own letters: taken as one width for all, "2 Nov" went
+  // missing beside "22 Dec" on a 390px phone with 10px to spare (25 Dec 2026)
+  assert.ok(markerLabelPx({ day: "2026-11-02" }) < markerLabelPx({ day: "2026-12-22" }));
+  const phone = { "2026-08-02": 162, "2026-09-21": 443, "2026-11-02": 679, "2026-12-22": 960 };   // where they stood that day, of 1000
+  assert.deepEqual(markerLabels(Object.keys(phone).map((day) => ({ day })), (day) => phone[day], 294).map((m) => m.side), ["right", "right", "right", "left"]);
+  const body = slice("function drawRulesHand(elId, d) {", "\n  }");
+  assert.ok(/marks\.map\(\(s\) => `<line class="rh-cyc"/.test(body) && /marks\.filter\(\(s\) => s\.side\)\.map/.test(body), "a line went with its date");
+  // what the upright lines are is said in the legend, and only when there is one
+  assert.ok(/\(marks\.length \? `<span class="rh-item"><i class="rh-key rh-key-cyc"><\/i>the bot’s rules changed<\/span>` : ""\)/.test(body));
+});
+
 test("one R axis: the chart draws no $ and no second scale", () => {
   const body = slice("function drawRulesHand(elId, d) {", "\n  }");
   assert.ok(!/dollarsOf|risk_usd|unreal_usd/.test(body), "a $ series crept into the R chart");
@@ -600,7 +731,7 @@ test("one R axis: the chart draws no $ and no second scale", () => {
 
 test("the hover layer reads both lines, and builds its text with textContent", () => {
   const body = slice("function rhShow(i) {", "\n  }");
-  assert.ok(/\["rules", "rules"/.test(body) && /\["hand", "by hand"/.test(body));
+  assert.ok(/\["rules", "by the bot"/.test(body) && /\["hand", "by hand"/.test(body));
   assert.ok(!/innerHTML/.test(body), "the tooltip must not build markup from strings");
 });
 
@@ -645,6 +776,13 @@ test("app.js cellRecord counts exactly what journal.js cycleCells counts, cell b
 test("the record rides the High-conviction badge's title and the expanded panel, not the chip strip", () => {
   const badge = sliceFrom(APP, "function hiconvBadge(r) {", "\n  }");
   assert.ok(/cellRecordNote\(cell\)/.test(badge), "the badge title no longer carries the live record");
+  // ... and names the rules as the journal does, never by their filing code
+  const note = new Function("state", "VivekUtil", sliceFrom(APP, "function cellRecordNote(cell, short) {", "\n  }") + "\nreturn cellRecordNote;");
+  const say = (cells) => note({ cellRec: { tag: "hc4-4", cells } }, VivekUtil);
+  assert.equal(say({})("1W reclaim"), "1W reclaim · none closed yet under the 24 Dec rules");
+  assert.equal(say({ "1W reclaim": { n: 30, r: -10.8 } })("1W reclaim"), "1W reclaim · -0.36R avg over 30 trades under the 24 Dec rules");
+  assert.equal(say({ "1W reclaim": { n: 1, r: 0.5 } })("1W reclaim", true), "1W reclaim · 24 Dec rules +0.50R · 1 trade");
+  assert.equal(note({ cellRec: null }, VivekUtil)("1W reclaim"), null, "no rules file: no rules are guessed");
   // PR-6 (owner, 2026-11-02): the badge is a plain "Bot cell" tag -- no gold,
   // no stacked marks -- and it is SHORTER than the old label, so the phone's
   // two-whole-chip fit (UI100 #32) only gets easier.
@@ -688,10 +826,14 @@ test("the deck's cell record counts the PUBLISHED rules exits (NEXT100 #9)", () 
 // ── the owner's "20 more" (2 Nov): slots, sectors, day 14, the cycle switch ──
 suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the cycle switch");
 {
-  const cx = vm.createContext({ console, Intl, Date, Math, Number, String, JSON, Object, Array, isFinite });
+  const cx = vm.createContext({ console, Intl, Date, Math, Number, String, JSON, Object, Array, isFinite, VivekUtil });
   vm.runInContext(
-    slice("const esc = (s) =>", ";\n") + "\n" + slice("const rfmt = (r) =>", ";\n") + "\n"
-    + slice("/* PREREG-BEGIN */", "/* PREREG-END */") + "\n"
+    slice("const esc = (s) =>", ";\n") + "\n" + slice("const rfmt = (r) =>", ";\n") + "\n" + slice("const rcls = (r) =>", ";\n") + "\n"
+    + WORDS + slice("/* PREREG-BEGIN */", "/* PREREG-END */") + "\n" + slice("const CELL_MIN_N =", ";\n") + "\n"
+    + "var POSITION_NOTIONAL = 2500, NF = VivekUtil.NF || ((l, o) => Intl.NumberFormat(l, o));\n" + slice("const money0 = (v) =>", ";\n") + "\n"
+    // the page with the detail asked for; its plain face is tested beside it
+    + "var detail = true, FX_AUDUSD = 0.5;\n" + ["const isAudRow = (t) =>", "const fxOf = (t) =>", "const dollarsOf = (t) =>", "const dfmt = (v) =>", "const zeroCls = ", "const signOf = "].map((m) => slice(m, ";\n")).join("\n")
+    + "\n" + slice("const centsOf = (avg) =>", "; };\n") + "\n"
     + "var MAX_OPEN = 60, CAPACITY = null, SECTOR_CAP = 6, LIVE_CYCLE = 'hc4-2', cycleView = 'all', cycleSaved = '';\n"
     // the switch's memory and its repaint, stubbed: a plain object for
     // localStorage (throwing on demand, as a private window does) and a
@@ -706,9 +848,14 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     + slice("function d14Sub(t) {", "\n  }") + "\n"
     + slice("function cyclesIn(d) {", "\n  }") + "\n"
     + slice("function cycleTags(d) {", "\n  }") + "\n"
+    + "var state = { bot: { open: [], closed: [] } };\n"
+    + slice("const liveClosed = ", ";\n") + "\n" + slice("const defaultView = ", ";\n") + "\n"
     + slice("function cyclePick(d) {", "\n  }") + "\n"
     + slice("const inView = ", ";\n") + "\n"
     + slice("function pickCycle(pick) {", "\n  }") + "\n"
+    + slice("function whichText(d) {", "\n  }") + "\n"
+    + slice("const isMechanical = ", ";\n") + "\n" + slice("function rulesHandByCycle(closed) {", "\n  }") + "\n"
+    + slice("function setsTable(d) {", "\n  }") + "\n"
     // the record: decision_pack's mirrors, then the page's own reading of them
     + slice("const MECHANICAL_EXITS =", ";\n") + "\n"
     + slice("function pyRound(x, nd) {", "\n  }") + "\n"
@@ -716,7 +863,6 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     + slice("const prIsRules = ", ";\n") + "\n"
     + slice("const openRowR = ", ";\n") + "\n"
     + slice("function viewRecord(d) {", "\n  }") + "\n"
-    + slice("function openMix(open, tail) {", "\n  }") + "\n"
     // the earnings line in the sector fold
     + slice("const STOCK_TYPES = ", ";\n") + "\n"
     + slice("const NONCRYPTO = ", ";\n") + "\n"
@@ -724,8 +870,8 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     + slice("function marketOf(t) {", "\n  }") + "\n"
     + slice("function earningsSeen(rows) {", "\n  }") + "\n"
     + slice("function earningsLineHTML(open, closed) {", "\n  }") + "\n"
-    + "this.J2 = { capacityText, sectorLoadHTML, d14Sub, cyclesIn, cycleTags, cyclePick, inView, pickCycle,"
-    + " pyRound, viewRecord, openRowR, openMix, earningsSeen, earningsLineHTML,"
+    + "this.J2 = { capacityText, sectorLoadHTML, d14Sub, cyclesIn, cycleTags, cyclePick, inView, pickCycle, whichText, setsTable, CELL_MIN_N,"
+    + " pyRound, viewRecord, openRowR, earningsSeen, earningsLineHTML,"
     + " view: () => cycleView, saved: () => cycleSaved, store: () => ({ ...store }), paints: () => paints.slice(),"
     + " set: (k, v) => { eval(k + ' = v'); } };", cx);
   const J2 = cx.J2;
@@ -734,13 +880,17 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
   test("a full book says when slots free, on the engine's days, and what takes the first one", () => {
     J2.set("CAPACITY", { time_stops_due: DUE });
     const t = J2.capacityText(60);
-    assert.ok(t.startsWith("60 of 60 slots · full. Slots free as time stops fall due (each market's own date): Wed 11 Nov (2) · Thu 12 Nov (1) · Mon 16 Nov (9) · Wed 18 Nov (3) · 12 more by Wed 25 Nov"), t);
-    assert.ok(/unless a stop or TP1 comes first\. hc4-2 takes its first trade in the first free slot\.$/.test(t), t);
-    assert.equal(J2.capacityText(60, true), t.replace(" hc4-2 takes its first trade in the first free slot.", ""),
-      "once the cycle has a trade there is no first one to come");
-    assert.equal(J2.capacityText(57), "3 of 60 slots free.");
+    assert.equal(t, "Full: 60 trades open, and 60 is the most it holds at once. Trades that run out of time make room on "
+      + "Wed 11 Nov (2) · Thu 12 Nov (1) · Mon 16 Nov (9) · Wed 18 Nov (3) · 12 more by Wed 25 Nov. A stop can make room sooner. "
+      + "The 2 Nov rules buy their first trade when there is room.");
+    assert.equal(J2.capacityText(60, true), t.replace(" The 2 Nov rules buy their first trade when there is room.", ""),
+      "once the rules in force have a trade there is no first one to come");
+    assert.equal(J2.capacityText(57), "Each new trade is $2,500 (A$2,500 on the ASX). Room for 3 more: 60 is the most it holds at once.");
+    J2.set("POSITION_NOTIONAL", 0);
+    assert.equal(J2.capacityText(59), "Room for 1 more: 60 is the most it holds at once.", "sized by risk: no one amount to name");
+    J2.set("POSITION_NOTIONAL", 2500);
     J2.set("CAPACITY", null);
-    assert.equal(J2.capacityText(60), "60 of 60 slots · full.", "no capacity block: no guessed day");
+    assert.equal(J2.capacityText(60, true), "Full: 60 trades open, and 60 is the most it holds at once.", "no capacity block: no guessed day");
     J2.set("MAX_OPEN", null);
     assert.equal(J2.capacityText(60), "", "no cap known: nothing at all");
     J2.set("MAX_OPEN", 60);
@@ -757,63 +907,106 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     J2.set("SECTOR_CAP", 6);
   });
 
-  test("the day-14 sub-line reads the engine's stamp and says whether PR-16's cut would have closed it", () => {
+  test("the day-14 sub-line reads the engine's stamp, names the day it was read on, and says what the tested rule would have done", () => {
     assert.equal(J2.d14Sub({}), "");
     const kept = J2.d14Sub({ d14: { day: "2026-11-02", held: 15, mfe_r: 0.624, r: 0.596, tp1_hit: false } });
-    assert.match(kept, /^<span class="num-sub jr-d14" title="[^"]*would have kept it\.">d14 \+0\.60R<\/span>$/);
+    assert.match(kept, /^<span class="num-sub jr-d14" title="[^"]*That rule would have kept this one\. For the record only: the bot does not use that rule\.">day 15: \+0\.60R<\/span>$/);
+    assert.match(kept, /title="On day 15 \(2 Nov\) this trade stood at \+0\.60R, counted on the whole of it, and the best it had been was \+0\.62R\./);
     const cut = J2.d14Sub({ d14: { day: "2026-11-02", held: 14, mfe_r: 0.31, r: -0.2, tp1_hit: false } });
     assert.match(cut, /jr-d14 jr-d14-cut/);
-    assert.match(cut, /best under \+0\.5R/);
-    assert.ok(!/jr-d14-cut/.test(J2.d14Sub({ d14: { day: "x", held: 14, mfe_r: 0.2, r: 1.1, tp1_hit: true } })),
-      "past TP1 the cut never applies");
+    assert.match(cut, /have not reached \+0\.5R by day 14\. That rule would have sold this one\./);
+    assert.match(cut, />day 14: -0\.20R ✂<\/span>$/);
+    // a trade already past day 14 when the stamp began was read late: "d14 +3.28R" was day 35's reading
+    const late = J2.d14Sub({ d14: { day: "2026-11-03", held: 35, mfe_r: 3.67, r: 3.28, tp1_hit: true } });
+    assert.match(late, />day 35: \+3\.28R<\/span>$/);
+    // ... and a reading weeks late cannot say where the trade stood by day 14: never "would have kept"
+    assert.ok(!/would have/.test(late), late);
+    assert.match(J2.d14Sub({ d14: { day: "2026-11-03", held: 35, mfe_r: 0.2, r: -0.3, tp1_hit: false } }), /That rule would have sold this one\./,
+      "a best that is still short on day 35 was short on day 14");
+    assert.match(J2.d14Sub({ d14: { day: "2026-12-29", held: 18, mfe_r: 0.9, r: 0.8, tp1_hit: false } }), /would have kept this one\./,
+      "day 14 on a long weekend's Friday is read on day 18, the first day it can be");
+    assert.ok(!/jr-d14-cut/.test(J2.d14Sub({ d14: { day: "2026-11-02", held: 14, mfe_r: 0.2, r: 1.1, tp1_hit: true } })),
+      "past the first target the rule never applies");
   });
 
-  // Finding #38 (22 Dec): with nothing saved the page opens on the LIVE cycle.
+  // WHAT THE SWITCH OPENS ON (25 Dec 2026, owner: "What is no rules closes yet
+  // in HC4-4"). Finding #38 (22 Dec) opened it on the newest rules whatever they
+  // held; rules a day old were three empty boxes over 250 closed trades. Now:
+  // the newest rules once they have enough closed trades to judge, until then
+  // every trade -- and the table of the sets keeps each one's record apart.
   const BOOK = { closed: [{ cycle: "hc4-1", entry_date: "2026-09-22" }, { cycle: "w3-1", entry_date: "2026-08-02" }, { entry_date: "2026-07-01" }],
                  open: [{ cycle: "hc4-2", entry_date: "2026-11-03" }] };
+  const MIN = J2.CELL_MIN_N;
+  const byBot = (cycle, n, r) => Array.from({ length: n }, () => ({ cycle, entry_date: "2026-11-05", exit_reason: "stop", realized_r: r == null ? -1 : r }));
   const pressed = (html) => (html.match(/data-cyc="([^"]*)" aria-pressed="true"/g) || []).map((m) => m.split('"')[1]);
   const pills = (html) => (html.match(/aria-pressed="(?:true|false)">([^<]*)</g) || []).map((m) => m.replace(/^[^>]*>|<$/g, ""));
-  const fresh = (live, saved) => { J2.set("LIVE_CYCLE", live); J2.set("cycleSaved", saved || ""); J2.set("cycleView", "all"); };
+  const fresh = (live, saved, book) => { J2.set("LIVE_CYCLE", live); J2.set("cycleSaved", saved || ""); J2.set("cycleView", "all"); J2.set("state", { bot: book || BOOK }); };
   // values built inside the vm realm carry its prototypes: compare plain copies
   const plain = (v) => JSON.parse(JSON.stringify(v));
 
-  test("with nothing saved the switch opens on the live cycle, and filters to it", () => {
-    fresh("hc4-2");
-    assert.deepEqual(plain(J2.cyclesIn(BOOK)), ["w3-1", "hc4-1", "hc4-2"]);
-    const pick = J2.cyclePick(BOOK);
-    assert.deepEqual(pills(pick), ["All", "w3-1", "hc4-1", "hc4-2 · live"], "oldest first, the live one named");
-    assert.deepEqual(pressed(pick), ["hc4-2"], "exactly one pill pressed: the live cycle");
-    assert.equal(J2.view(), "hc4-2");
-    assert.equal(J2.inView(BOOK.closed).length, 0);
-    assert.equal(J2.inView(BOOK.open).length, 1);
-  });
-
-  test("the live cycle has a pill, and is the default, before its first row", () => {
+  test("the pills are the days the rules started, oldest first, and the newest is marked: no code is printed", () => {
     fresh("hc4-3");
-    assert.deepEqual(plain(J2.cycleTags(BOOK)), ["w3-1", "hc4-1", "hc4-2", "hc4-3"]);
-    assert.deepEqual(plain(J2.cyclesIn(BOOK)), ["w3-1", "hc4-1", "hc4-2"], "cyclesIn stays the book's own cycles");
     const pick = J2.cyclePick(BOOK);
-    assert.deepEqual(pills(pick), ["All", "w3-1", "hc4-1", "hc4-2", "hc4-3 · live"]);
-    assert.deepEqual(pressed(pick), ["hc4-3"]);
-    assert.equal(J2.inView(BOOK.closed).length + J2.inView(BOOK.open).length, 0, "an empty view, said in words by recordEmpty");
-    // one cycle in the book and it is the live one: still a switch, All beside it
-    fresh("hc4-1");
-    assert.deepEqual(pills(J2.cyclePick({ closed: [{ cycle: "hc4-1" }], open: [] })), ["All", "hc4-1 · live"]);
+    assert.deepEqual(pills(pick), ["All trades", "2 Aug", "21 Sep", "2 Nov", "22 Dec (now)"], "the newest rules have a pill before their first trade");
+    // a date on a pill reads as that day's trades without the words before it
+    assert.ok(/>All trades<\/button><span class="jr-cyc-lbl">or only the rules from<\/span><button/.test(pick), pick);
+    assert.ok(!/hc4|w3-1|\blive\b/.test(pick.replace(/data-cyc="[^"]*"/g, "")), "a code, or 'live' (it reads as real money), is on a pill: " + pick);
+    assert.deepEqual(plain(J2.cycleTags(BOOK)), ["w3-1", "hc4-1", "hc4-2", "hc4-3"]);
+    assert.deepEqual(plain(J2.cyclesIn(BOOK)), ["w3-1", "hc4-1", "hc4-2"], "cyclesIn stays the book's own sets");
   });
 
-  test("a saved choice still wins: All, or a cycle the switch offers", () => {
-    fresh("hc4-3", "all");
+  test("with nothing saved it opens on every trade while the newest rules are too new to judge, and says so", () => {
+    fresh("hc4-3");
     assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["all"]);
-    assert.equal(J2.inView(BOOK.closed).length, 3, "All shows every row, the untagged ones too");
+    assert.equal(J2.view(), "all");
+    assert.equal(J2.inView(BOOK.closed).length, 3, "every closed trade, the ones from before the first set too");
+    assert.equal(J2.whichText(BOOK), "The bot’s rules change from time to time, and each trade counts under the rules it was bought with. "
+      + "The newest rules, from 22 Dec, have no closed trades yet, so this shows every trade it has closed.");
+    const few = { closed: byBot("hc4-3", MIN - 1), open: [] };
+    fresh("hc4-3", "", few);
+    assert.deepEqual(pressed(J2.cyclePick(few)), ["all"]);
+    assert.ok(J2.whichText(few).endsWith(` The newest rules, from 22 Dec, have only ${MIN - 1} closed trades so far, so this shows every trade it has closed.`), J2.whichText(few));
+    assert.ok(J2.whichText({ closed: byBot("hc4-3", 1), open: [] }).includes(" have only 1 closed trade so far, so "));
+  });
+
+  test("... and on the newest rules from the count at which a group of trades is first judged; a hand close is not one of them", () => {
+    const hand = { cycle: "hc4-3", entry_date: "2026-12-23", exit_reason: "manual", realized_r: 5 };
+    const almost = { closed: [...byBot("hc4-3", MIN - 1), hand, hand], open: [] };
+    fresh("hc4-3", "", almost);
+    assert.deepEqual(pressed(J2.cyclePick(almost)), ["all"], "trades closed by hand say nothing about the rules");
+    const enough = { closed: byBot("hc4-3", MIN).concat(BOOK.closed), open: [] };
+    fresh("hc4-3", "", enough);
+    assert.deepEqual(pressed(J2.cyclePick(enough)), ["hc4-3"]);
+    assert.equal(J2.inView(enough.closed).length, MIN);
+    assert.equal(J2.whichText(enough), "The bot’s rules change from time to time, and each trade counts under the rules it was bought with. "
+      + "This shows only what was bought under the 22 Dec rules, the ones it uses now.");
+  });
+
+  test("the line under the pills says which trades the numbers are for, and when those rules ran", () => {
+    fresh("hc4-3", "hc4-1");
+    J2.cyclePick(BOOK);
+    // "ran until", never "bought from .. to ..": a trade bought earlier on the day of
+    // a change is the older rules' (AMC, SKYW and CHRD, 24 Dec 2026)
+    assert.ok(J2.whichText(BOOK).endsWith(" This shows only what was bought under the 21 Sep rules, which ran until 2 Nov."), J2.whichText(BOOK));
+    const enough = { closed: byBot("hc4-3", MIN).concat(BOOK.closed), open: [] };
+    fresh("hc4-3", "all", enough);
+    J2.cyclePick(enough);
+    assert.ok(J2.whichText(enough).endsWith(" it was bought with. This shows every trade it has closed."), J2.whichText(enough));
+    assert.equal(J2.whichText({ closed: [], open: [] }), "", "an empty book has nothing to explain");
+  });
+
+  test("a saved choice still wins: All, or a set the switch offers", () => {
+    const enough = { closed: byBot("hc4-3", MIN).concat(BOOK.closed), open: [] };
+    fresh("hc4-3", "all", enough);
+    assert.deepEqual(pressed(J2.cyclePick(enough)), ["all"]);
     fresh("hc4-3", "hc4-1");
     assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["hc4-1"]);
     assert.equal(J2.inView(BOOK.closed).length, 1);
   });
 
-  test("a saved cycle the switch no longer offers falls back to the live cycle, not to All", () => {
+  test("a saved set the switch no longer offers falls back to what the page would open on", () => {
     fresh("hc4-3", "gone");
-    assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["hc4-3"]);
-    assert.equal(J2.view(), "hc4-3");
+    assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["all"]);
     assert.equal(J2.saved(), "gone", "the stored choice itself is left alone: only a tap rewrites it");
   });
 
@@ -824,21 +1017,28 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     assert.equal(J2.cyclePick({}), "", "a book with no lists at all");
   });
 
-  test("a tap is remembered, except the live cycle: that clears the memory so the page follows the next cycle", () => {
+  test("a tap is remembered; the newest rules are remembered as the newest, never by their code, so the page follows the next ones", () => {
     fresh("hc4-3");
     J2.set("store", {}); J2.set("paints", []);
     J2.pickCycle("hc4-1");
     assert.deepEqual(plain(J2.store()), { "gbs:jr-cycle": "hc4-1" });
-    assert.equal(J2.saved(), "hc4-1");
+    J2.pickCycle("all");
+    assert.deepEqual(plain(J2.store()), {}, "All is what the page opens on today: nothing to remember");
+    J2.pickCycle("hc4-3");
+    assert.deepEqual(plain(J2.store()), { "gbs:jr-cycle": "live" });
+    assert.equal(J2.saved(), "live");
+    assert.deepEqual(plain(J2.paints()), ["bot", "bot", "bot"], "every tap repaints what follows the switch, once");
+    assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["hc4-3"]);
+    // ... so when the next rules start, a viewer who last tapped the newest pill is on it
+    J2.set("LIVE_CYCLE", "hc4-4");
+    assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["hc4-4"]);
+    // once the newest rules are what the page opens on, All is a choice and is kept, and they are not
+    const enough = { closed: byBot("hc4-3", MIN).concat(BOOK.closed), open: [] };
+    fresh("hc4-3", "", enough); J2.set("store", {});
     J2.pickCycle("all");
     assert.deepEqual(plain(J2.store()), { "gbs:jr-cycle": "all" });
     J2.pickCycle("hc4-3");
-    assert.deepEqual(plain(J2.store()), {}, "the live cycle is the default, so nothing is stored for it");
-    assert.equal(J2.saved(), "");
-    assert.deepEqual(plain(J2.paints()), ["bot", "bot", "bot"], "every tap repaints what follows the cycle, once");
-    // ... so when hc4-4 starts, a viewer who last tapped the live pill is on hc4-4
-    J2.set("LIVE_CYCLE", "hc4-4");
-    assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["hc4-4"]);
+    assert.deepEqual(plain(J2.store()), {});
     // storage refused (a private window): the tap still takes effect for this page
     fresh("hc4-3");
     J2.set("storeThrows", true);
@@ -846,6 +1046,76 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     assert.equal(J2.saved(), "hc4-2");
     assert.deepEqual(pressed(J2.cyclePick(BOOK)), ["hc4-2"]);
     J2.set("storeThrows", false);
+  });
+
+  // ── the sets of rules side by side (25 Dec 2026) ──
+  const tableRows = (d) => (J2.setsTable(d).match(/<tr data-set.*?<\/tr>/g) || []).map((tr) =>
+    [/data-set="([^"]*)"/.exec(tr)[1], ...(tr.match(/<td.*?<\/td>/g) || []).map((td) => td.replace(/<small>/g, " | ").replace(/<[^>]+>/g, ""))]);
+  const what = (tag) => VivekUtil.rulesWhat(tag).replace(/'/g, "&#39;");
+
+  test("the table of the sets: what changed, open now, closed by the bot, their average and total, and the hand closes apart", () => {
+    fresh("hc4-3");
+    const c = (cycle, reason, r, day) => ({ cycle, exit_reason: reason, realized_r: r, entry_date: day });
+    const d = { closed: [c(undefined, "stop", -1, "2026-06-28"), c(undefined, "manual", 2, "2026-07-01"), c("w3-1", "manual", 0.5, "2026-08-03"),
+        ...byBot("hc4-1", MIN, -0.2), c("hc4-2", "time", 0.3, "2026-11-04"), null],
+      open: [{ cycle: "hc4-1", entry_date: "2026-10-01" }, { cycle: "hc4-2", entry_date: "2026-11-04" }, { cycle: "hc4-2", entry_date: "2026-11-05" }] };
+    assert.deepEqual(tableRows(d), [
+      ["", "Before 2 Aug | from 28 Jun", "The first rules.", "0", "1", "-1.00R", "-1.00R", "+2.00R | 1 trade"],
+      ["w3-1", "2 Aug | to 21 Sep", what("w3-1"), "0", "0", "—", "—", "+0.50R | 1 trade"],
+      ["hc4-1", "21 Sep | to 2 Nov", what("hc4-1"), "1", String(MIN), "-0.20R", "-4.00R", "—"],
+      ["hc4-2", "2 Nov | to 22 Dec", what("hc4-2"), "2", "1", "+0.30R", "+0.30R", "—"],
+      ["hc4-3", "22 Dec | now", what("hc4-3"), "0", "0", "—", "—", "—"]]);
+    // an average over too few trades is grey and says why; one that can be judged has its colour
+    const html = J2.setsTable(d);
+    assert.equal((html.match(/is-few" title="Fewer than 20 trades: too few to judge"/g) || []).length, 2);
+    assert.ok(/<td class="num r-neg">-0\.20R<\/td>/.test(html));
+    assert.ok(!/hc4|w3-1|\bcycle\b/.test(html.replace(/data-set="[^"]*"/g, "")), "a filing code is printed: " + html);
+  });
+
+  test("the table in dollars and cents, with no R in it: its columns add up to the tiles above it", () => {
+    fresh("hc4-3");
+    const c = (cycle, reason, r, usd, more) => Object.assign({ cycle, exit_reason: reason, realized_r: r, risk_usd: usd, market: "nasdaq", entry_date: "2026-10-01" }, more);
+    const d = { closed: [c("hc4-1", "stop", -1, 300), c("hc4-1", "time", 0.5, 100), c("hc4-1", "manual", 2, 50), c("hc4-2", "stop", -1.2, 200, { market: "asx" }), c("hc4-2", "trail", 0.001, 100)], open: [] };
+    J2.set("detail", false);
+    try {
+      const rows = tableRows(d).filter((r) => r[4] !== "0").map((r) => [r[0], ...r.slice(4)]);
+      assert.deepEqual(rows, [
+        ["hc4-1", "2", "-25c", "-$250", "+$100 | 1 trade"],      // -300 + 50, and 2R of $50 by hand
+        ["hc4-2", "2", "-60c", "-$120", "—"]]);                  // A$240 at 0.50, and 10 cents
+      const html = J2.setsTable(d);
+      assert.ok(html.includes('<th class="num">For each $1 at risk</th><th class="num">Total</th>') && !/\dR\b/.test(html), html);
+      assert.ok(J2.setsTable({ closed: [c("hc4-1", "stop", -1.2, 300)], open: [] }).includes(">-$1.20</td>"), "past a dollar it is said in dollars");
+    } finally { J2.set("detail", true); }
+  });
+
+  test("rules nobody has written a line for yet still get their row, named by their code", () => {
+    // only a tab opened before the next rules' pages were published can meet one
+    fresh("hc9-1", "", { closed: [], open: [{ cycle: "hc9-1", entry_date: "2027-03-02" }] });
+    const row = tableRows({ closed: [], open: [{ cycle: "hc9-1", entry_date: "2027-03-02" }] });
+    assert.deepEqual(row, [["hc9-1", "hc9-1 | now", "", "1", "0", "—", "—", "—"]]);
+  });
+
+  test("the table counts every trade once, whatever is odd about it, and is only a table", () => {
+    fresh("hc4-3");
+    const d = { closed: [...byBot("hc4-1", 3), { cycle: "hc4-1", exit_reason: "stop", realized_r: null, entry_date: "2026-10-01" }], open: [{ cycle: "hc4-1", entry_date: "2026-10-01" }, null] };
+    const r2 = tableRows(d).find((r) => r[0] === "hc4-1");
+    assert.deepEqual(r2.slice(3, 5), ["1", "3"], "a closed trade with no R on file is not an open one");
+    assert.equal(tableRows(d)[0][0], "hc4-1", "no trade from before the first set: no line for it");
+    assert.equal(J2.setsTable({ closed: [], open: [] }), "");
+    assert.ok(!/<button|<a |<input|onclick|data-cyc/.test(J2.setsTable(BOOK)), "the switch is the control: the table is a record");
+    fresh('"><img src=x>', "", BOOK);
+    assert.ok(!/<img/.test(J2.setsTable(BOOK)) && !/<img/.test(J2.cyclePick(BOOK)), "a hostile code reached the page as markup");
+    // (the line under the pills is written as text)
+    assert.ok(/if \(say\) say\.textContent = whichText\(d0\);/.test(SRC));
+  });
+
+  test("the table and the rules-against-hand chart give one answer, and it is every trade's whatever the switch shows", () => {
+    const live = CASES.cases.find((c) => c.name.startsWith("live book"));
+    fresh("hc4-2", "hc4-1", live);
+    J2.cyclePick(live);
+    const rows = tableRows(live), pts = J.rulesHandSeries(live.closed), last = pts[pts.length - 1];
+    assert.equal(rows.reduce((n, r) => n + Number(r[4]), 0), last.rn);
+    assert.ok(Math.abs(rows.reduce((n, r) => n + (parseFloat(r[6]) || 0), 0) - last.rules) < 0.02);
   });
 
   test("renderSide settles the switch before it narrows the rows, and the tiles and the curve read the rules closes alone", () => {
@@ -856,12 +1126,16 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     assert.ok(body.includes("const rec = viewRecord(d);"), "the record must be worked out on the narrowed rows");
     assert.ok(body.includes("const s = stats(rec.rules, d.open.length);"), "the tiles' drawdown and $ must read the rules closes");
     assert.ok(/drawEquity\(pre \+ "-equity", series\(rec\.rules\),/.test(body), "the curve must read the same rules closes as the tiles");
-    assert.ok(body.includes("statCards(tiles, s, rec)") && body.includes("recordEmpty(cycleView, openMix(d0.open, false))"),
-      "an empty cycle is said in words, any other view gets the tiles");
-    assert.ok(body.includes("recordNote(rec, d0, cycleView)"), "the hand closes and the account value print under the tiles");
+    assert.ok(body.includes("statCards(tiles, s, rec, acct)") && body.includes("recordEmpty(cycleView)"),
+      "rules with no trade are said in words, any other view gets the tiles");
+    assert.ok(body.includes('noteEl.innerHTML = recordNote(rec, acct)') && /const acct = cycleView === "all" && [^\n]* \? accountNow\(d0\) : null;/.test(body), "the reasons, the hand closes and the way to the whole account print under the tiles");
+    assert.ok(body.includes("whichText(d0)") && body.indexOf("whichText(d0)") > iPick, "the line under the pills must be written after the switch is settled");
+    // one set's running total is drawn for a set that has something to draw,
+    // never a second copy of the chart under it, and never an empty box
+    assert.ok(/querySelectorAll\("#sec-bot \.jr-one-set"\)\.forEach\(\(el\) => \{ el\.hidden = cycleView === "all" \|\| !rec\.nRules; \}\)/.test(body));
     // and the boot reads the saved choice without assuming storage works
     assert.ok(/let cycleSaved = "";\n  try \{ cycleSaved = localStorage\.getItem\(CYC_KEY\) \|\| ""; \} catch \(_\) \{/.test(SRC));
-    assert.ok(/if \(cyc\) \{ pickCycle\(cyc\.getAttribute\("data-cyc"\) \|\| "all"\); return; \}/.test(SRC), "the pills are not wired to pickCycle");
+    assert.ok(/if \(cyc\) \{ pickCycle\(cyc\.getAttribute\("data-cyc"\) \|\| "all"\); refocus\(/.test(SRC), "the pills are not wired to pickCycle");
   });
 
   // The SHIPPED renderSide on a stub page: which blocks one paint draws. A tap
@@ -878,17 +1152,18 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     const block = (name) => () => name;
     const book = { closed: [{ cycle: "hc4-2" }, { cycle: "hc4-3" }], open: [{ cycle: "hc4-3" }] };
     const args = {
-      state: { bot: book }, $: el, document: doc, cycleView: "hc4-2",
+      state: { bot: book }, $: el, document: doc, cycleView: "hc4-2", detail: true,
       cyclePick: () => "", inView: (rows) => rows.filter((r) => r.cycle === "hc4-2"),
-      viewRecord: (d) => ({ rules: d.closed, nRules: d.closed.length, nHand: 0, nOpen: d.open.length }),
-      stats: () => ({}), statCards: () => { drew.push("#bot-stats"); }, recordEmpty: () => "", openMix: () => "", recordNote: () => "",
-      cycleLine: block("#bot-hc"), checkpointLine: block("#bot-pr"), w3Line: block("#bot-w3"), renderTide: said("#bot-tide"),
+      viewRecord: (d) => ({ rules: d.closed, nRules: d.closed.length, nHand: 0, nOpen: d.open.length }), rulesName: (t) => t,
+      whichText: () => "", setsTable: () => "", checksTally: () => "",
+      stats: () => ({}), statCards: () => { drew.push("#bot-stats"); }, recordEmpty: () => "", recordNote: () => "",
+      cycleLine: block("#bot-hc"), checkpointLine: block("#bot-pr"), w3Line: block("#bot-w3"), renderTide: said("#bot-fall"),
       series: () => [], drawEquity: (id) => { drew.push("#" + id); }, drawRulesHand: (id) => { drew.push("#" + id); },
       paintOpen: said("#bot-open"), deciderHTML: () => "", closedRows: () => "" };
     const renderSide = new Function(...Object.keys(args),
       slice("function renderSide(side, viewOnly) {", "\n  }") + "\nreturn renderSide;")(...Object.values(args));
-    const FOLLOWS = ["#bot-cycle-pick", "#bot-stats", "#bot-rec", "#bot-equity", "#bot-closed", "#bot-closed-n"];
-    const WHOLE_BOOK = ["#bot-hc", "#bot-pr", "#bot-w3", "#bot-tide", "#bot-rchart", "#bot-open"];
+    const FOLLOWS = ["#bot-cycle-pick", "#bot-which", "#bot-stats", "#bot-rec", "#bot-equity", "#bot-equity-of", "#bot-closed", "#bot-closed-n"];
+    const WHOLE_BOOK = ["#bot-sets", "#bot-checks-body", "#bot-checks-n", "#bot-fall", "#bot-rchart", "#bot-open"];
     renderSide("bot", true);
     assert.deepEqual([...new Set(drew)].filter((x) => x !== "#bot-open-n").sort(), [...FOLLOWS].sort());
     drew.length = 0;
@@ -896,7 +1171,7 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     assert.deepEqual([...new Set(drew)].filter((x) => x !== "#bot-open-n").sort(), [...FOLLOWS, ...WHOLE_BOOK].sort(),
       "the load and the 3-minute refresh still draw every block");
     // and none of the blocks a tap leaves standing reads the chosen cycle
-    for (const fn of ["cycleLine", "checkpointLine", "w3Line", "renderTide", "drawRulesHand", "paintOpen"]) {
+    for (const fn of ["cycleLine", "checkpointLine", "w3Line", "checksTally", "setsTable", "renderTide", "drawRulesHand", "paintOpen"]) {
       assert.ok(!/\b(cycleView|inView)\b/.test(slice(`function ${fn}(`, "\n  }")), `${fn} reads the chosen cycle: a tap must redraw it`);
     }
   });
@@ -915,7 +1190,7 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
         setAttribute: (k, v) => { attrs[k] = v; }, getAttribute: (k) => attrs[k] } };
     };
     let list = { wrap: null, btn: null }, w3 = { open: false };
-    const plainEl = { insertAdjacentHTML(where, html) { if (html === "W3") w3 = { open: false }; }, set innerHTML(v) {}, set textContent(v) {} };
+    const plainEl = { set innerHTML(v) { if (/W3/.test(v)) w3 = { open: false }; }, set textContent(v) {} };
     const box = { set innerHTML(v) { list = mkList(v); },
       querySelector: (s) => (s === "[data-more]" ? list.btn : list.wrap && list.wrap.classList.contains("is-open") ? list.wrap : null) };
     const doc = { querySelector: (s) => (s === "#bot-w3 details[open]" && w3.open ? w3 : null),
@@ -925,20 +1200,26 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     const args = {
       state: { bot: { closed: closes(241), open: [] } }, $: (s) => (s === "#bot-closed" ? box : plainEl), document: doc, cycleView: "all",
       cyclePick: nil, inView: (rows) => rows, viewRecord: () => ({ rules: [], nRules: 1, nHand: 0, nOpen: 0 }), stats: () => ({}), statCards: nil,
-      recordEmpty: nil, openMix: nil, recordNote: nil, cycleLine: nil, checkpointLine: nil, w3Line: () => "W3", renderTide: nil,
+      rulesName: nil, whichText: nil, setsTable: nil, checksTally: nil, accountNow: nil,
+      recordEmpty: nil, recordNote: nil, cycleLine: nil, checkpointLine: nil, w3Line: () => "W3", renderTide: nil,
       series: () => [], drawEquity: nil, drawRulesHand: nil, paintOpen: nil, deciderHTML: nil,
       CLOSED_PREVIEW: 10, cardReg: {}, esc: String, exitMs: () => 0, dollarsOf: () => null, legacyCell: () => ({ cls: "", tip: "" }),
-      symCell: nil, gradeChip: nil, gradeOf: nil, excursionTip: nil, rChip: nil, pcls: nil, d2: nil, stamp: nil, openedMs: nil, closeStamp: nil,
+      zeroCls: nil, reasonWord: nil, symCell: nil, gradeChip: nil, gradeOf: nil, excursionTip: nil, rChip: nil, pcls: nil, d2: nil, stamp: nil, openedMs: nil, closeStamp: nil,
       holdText: nil, reasonTip: nil, wfeMark: nil };
-    const fns = new Function(...Object.keys(args), slice("function closedRows(list, side) {", "\n  }") + "\n" +
-      slice("function foldClosed(btn, open) {", "\n  }") + "\n" + slice("function renderSide(side, viewOnly) {", "\n  }") +
-      "\nreturn { renderSide, foldClosed };")(...Object.values(args));
+    // `detail` as it is on a page where the full columns were asked for; the
+    // plain list of the same trades folds through the same function
+    for (const detail of [true, false]) {
+    list = { wrap: null, btn: null }; w3 = { open: false }; args.state.bot.closed = closes(241);
+    const fns = new Function(...Object.keys(args), `let detail = ${detail}, openAll = false;\n` + slice("function closedRows(list, side) {", "\n  }") + "\n" +
+      slice("function plainClosed(sorted, side) {", "\n  }") + "\n" + slice("const moreButton = ", "</button>`);") + "\n" + slice("const dayOnly = ", ";\n") + "\n" +
+      slice("function foldList(btn, open) {", "\n  }") + "\n" + slice("function renderSide(side, viewOnly) {", "\n  }") +
+      "\nreturn { renderSide, foldList };")(...Object.values(args));
     const isOpen = () => !!(list.wrap && list.wrap.classList.contains("is-open"));
     fns.renderSide("bot");
     assert.ok(list.btn && !isOpen(), "the list starts shut");
     fns.renderSide("bot");
     assert.ok(!isOpen() && !w3.open, "a repaint opens nothing by itself");
-    fns.foldClosed(list.btn, true); w3.open = true;
+    fns.foldList(list.btn, true); w3.open = true;
     const before = list.btn;
     fns.renderSide("bot");
     assert.notEqual(list.btn, before, "the repaint draws a new list");
@@ -946,11 +1227,11 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     assert.equal(list.btn.getAttribute("aria-expanded"), "true");
     assert.equal(list.btn.firstChild.nodeValue, "Show fewer ");
     assert.ok(w3.open, "the refresh folded the old cycle's exits");
-    fns.foldClosed(list.btn, false);
+    fns.foldList(list.btn, false);
     assert.equal(list.btn.firstChild.nodeValue, "Show all 241 closed trades ", "shut again, the button says how many there are");
     fns.renderSide("bot");
     assert.ok(!isOpen(), "a list he shut stays shut");
-    fns.foldClosed(list.btn, true);
+    fns.foldList(list.btn, true);
     fns.renderSide("bot", true);
     assert.ok(!isOpen(), "another cycle is another list");
     args.state.bot.closed.length = 3;          // ten or fewer: no button, and nothing to open
@@ -958,8 +1239,9 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     list.wrap.classList.toggle("is-open", true);
     fns.renderSide("bot");
     assert.equal(list.btn, null);
+    }
     // the tap goes through the same fold
-    assert.ok(SRC.includes('if (more) { foldClosed(more, more.getAttribute("aria-expanded") !== "true"); return; }'));
+    assert.ok(/if \(more\.getAttribute\("aria-expanded"\) === "true"\) stayPut\(more, \(\) => foldList\(more, false\)\); else foldList\(more, true\);/.test(SRC));
   });
 
   // ── finding #38: the record the tiles print is the decision pack's maths ──
@@ -1011,33 +1293,6 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     assert.deepEqual([none.nRules, none.rulesAvg, none.nHand, none.handAvg, none.withOpenN, none.withOpenAvg], [0, null, 0, null, 0, null]);
   });
 
-  // ── finding #38: the open rows' cycle mix in the header ──
-  suite("finding #38 · the open rows' cycle mix");
-  const rowsOf = (spec) => Object.entries(spec).flatMap(([tag, [n, day]]) =>
-    Array.from({ length: n }, () => (tag === "-" ? { entry_date: day } : { cycle: tag, entry_date: day })));
-
-  test("newest cycle first, and the live cycle is named even at none", () => {
-    J2.set("LIVE_CYCLE", "hc4-3");
-    const open = rowsOf({ "hc4-1": [10, "2026-10-01"], "hc4-2": [50, "2026-11-10"] });
-    assert.equal(J2.openMix(open), "50 hc4-2 · 10 hc4-1 · none hc4-3");
-    assert.equal(J2.openMix(open, false), "50 hc4-2 · 10 hc4-1", "the empty view's own sentence drops the tail it already said");
-  });
-
-  test("once the live cycle holds rows it leads and the 'none' goes", () => {
-    J2.set("LIVE_CYCLE", "hc4-3");
-    const open = rowsOf({ "hc4-2": [41, "2026-11-10"], "hc4-3": [7, "2026-12-23"], "hc4-1": [2, "2026-10-01"] });
-    assert.equal(J2.openMix(open), "7 hc4-3 · 41 hc4-2 · 2 hc4-1");
-  });
-
-  test("untagged rows are counted last, and a book with no cycle at all states no mix", () => {
-    J2.set("LIVE_CYCLE", "hc4-1");
-    assert.equal(J2.openMix(rowsOf({ "w3-1": [8, "2026-08-10"], "-": [16, "2026-07-01"] })), "8 w3-1 · 16 untagged · none hc4-1");
-    assert.equal(J2.openMix(rowsOf({ "-": [3, "2026-07-01"] })), "", "nothing to state: the headline keeps its old words");
-    assert.equal(J2.openMix([]), "");
-    assert.equal(J2.openMix(undefined), "");
-    assert.equal(J2.openMix([null, { cycle: "hc4-2", entry_date: "2026-11-10" }]), "1 hc4-2 · none hc4-1", "a null row is skipped");
-  });
-
   // ── finding #102: the earnings date known at the fill ──
   suite("finding #102 · NASDAQ fills with no earnings date known");
   const nas = (earnings) => (earnings === undefined ? { market: "nasdaq" } : { market: "nasdaq", earnings });
@@ -1061,21 +1316,25 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
     const open = [...many(OK, 23), ...many(NODATE, 6), ...many(FAILED, 2), ...many(nas(), 6), { market: "asx" }];
     const closed = [...many(OK, 7), ...many(NODATE, 10), ...many(nas(), 40), { market: "asx" }];
     const html = J2.earningsLineHTML(open, closed);
-    assert.equal(html, `<div class="jr-sec-line jr-earn-line"><b>NASDAQ</b> earnings date unknown at the fill on ` +
-      `8 of 31 open positions, 18 of 48 stamped fills in all (lookup failed 2, no date listed 16). ` +
-      `The earnings buffer had nothing to check on those. 6 older open positions carry no stamp.</div>`);
+    assert.equal(html, `<div class="jr-sec-line jr-earn-line" title="The date was not known for 18 of 48 NASDAQ trades bought since this was recorded ` +
+      `(the look-up failed on 2, no date was listed for 16). 6 older open trades were bought before that."><b>NASDAQ</b> ` +
+      `The bot tries not to buy a share just before the company reports its results. For 8 of the ones it holds it could not find that date, so it bought without knowing.</div>`,
+      "one number a reader can use in the sentence, the rest in the tooltip");
   });
 
   test("the line shrinks to what is true: no cause list at zero, no stamp note at none, nothing before the first stamp", () => {
-    assert.equal(J2.earningsLineHTML(many(OK, 4), []), `<div class="jr-sec-line jr-earn-line"><b>NASDAQ</b> earnings date unknown at the fill on ` +
-      `0 of 4 open positions, 0 of 4 stamped fills in all.</div>`, "nothing unknown: no sentence about 'those'");
-    assert.match(J2.earningsLineHTML([...many(FAILED, 1), ...many(nas(), 1)], undefined),
-      /on 1 of 1 open position, 1 of 1 stamped fill in all \(lookup failed 1\)\. The earnings buffer had nothing to check on those\. 1 older open position carries no stamp\.<\/div>$/);
+    const LEAD = (tip) => `<div class="jr-sec-line jr-earn-line" title="${tip}"><b>NASDAQ</b> The bot tries not to buy a share just before the company reports its results.`;
+    assert.equal(J2.earningsLineHTML(many(OK, 4), []),
+      `${LEAD("The date was known for all 4 NASDAQ trades bought since this was recorded.")} It knew that date for all 4 checked so far.</div>`, "nothing unknown: no count of nothing");
+    assert.equal(J2.earningsLineHTML([...many(FAILED, 1), ...many(nas(), 1)], undefined),
+      `${LEAD("The date was not known for 1 of 1 NASDAQ trade bought since this was recorded (the look-up failed on 1). 1 older open trade was bought before that.")} ` +
+      `For 1 of the ones it holds it could not find that date, so it bought without knowing.</div>`);
     assert.equal(J2.earningsLineHTML(many(nas(), 9), many(nas(), 3)), "", "no fill stamped yet: no line");
     assert.equal(J2.earningsLineHTML([{ market: "asx" }, { market: "crypto" }], []), "", "no NASDAQ row: no line");
     assert.equal(J2.earningsLineHTML(undefined, undefined), "");
-    // closed fills stamped, none open: no "0 of 0", the total alone
-    assert.match(J2.earningsLineHTML([], many(NODATE, 2)), /at the fill on 2 of 2 stamped fills in all \(no date listed 2\)\. The earnings buffer had nothing to check on those\.<\/div>$/);
+    // unknown on closed trades alone: nothing is claimed of the open ones
+    assert.equal(J2.earningsLineHTML([], many(NODATE, 2)),
+      `${LEAD("The date was not known for 2 of 2 NASDAQ trades bought since this was recorded (no date was listed for 2).")}</div>`);
   });
 
   test("the line rides in the sector fold that already exists: no new box, no badge", () => {
@@ -1090,11 +1349,11 @@ suite("20 more · the slots line, the sector-load fold, the day-14 sub-line, the
   test("the four displays are inert: no call, no fetch, no storage beyond the switch's own memory", () => {
     const body = slice("function capacityText(nOpen, begun) {", "\n  }") + slice("function sectorLoadHTML() {", "\n  }")
       + slice("function paintCapacity(open) {", "\n  }") + slice("function d14Sub(t) {", "\n  }")
-      // 22 Dec: the earnings line, the record tiles and their notes, the cycle mix
+      // 22 Dec: the earnings line, the record tiles and their notes; 25 Dec: the table of the sets
       + slice("function earningsSeen(rows) {", "\n  }") + slice("function earningsLineHTML(open, closed) {", "\n  }")
-      + slice("function statCards(host, s, rec) {", "\n  }") + slice("function recordNote(rec, book, view) {", "\n  }")
-      + slice("function recordEmpty(view, mix) {", "\n  }") + slice("function viewRecord(d) {", "\n  }")
-      + slice("function openMix(open, tail) {", "\n  }");
+      + slice("function statCards(host, s, rec, acct) {", "\n  }") + slice("function recordNote(rec, acct) {", "\n  }")
+      + slice("function recordEmpty(view) {", "\n  }") + slice("function viewRecord(d) {", "\n  }")
+      + slice("function setsTable(d) {", "\n  }") + slice("function whichText(d) {", "\n  }");
     assert.ok(!/fetch\(|\/api\/|localStorage|<button|<a |<input|<select|onclick|data-cyc/.test(body), body.slice(0, 200));
   });
 }

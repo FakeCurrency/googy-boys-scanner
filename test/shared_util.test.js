@@ -83,6 +83,24 @@ test("withTimeout rejects a promise it does not own with a `timeout` error; a se
 });
 
 const PAGES = fs.readdirSync(JS_DIR).filter((f) => f.endsWith(".js") && f !== "util.js");
+// Owner, 25 Dec 2026: "What is Hc4 ... I need this to be more easier to understand".
+// A set of the bot's rules goes by the day it started; its filing code stays in the files.
+test("rulesDay, rulesName, rulesFrom and rulesWhat: rules by their first day, a code nobody has dated by itself", () => {
+  const { rulesDay, rulesName, rulesFrom, rulesWhat } = loadUtil();
+  const tags = ["w3-1", "hc4-1", "hc4-2", "hc4-3", "hc4-4"];
+  assert.deepEqual(tags.map(rulesFrom), ["2026-08-02", "2026-09-21", "2026-11-02", "2026-12-22", "2026-12-24"]);
+  assert.deepEqual(tags.map(rulesDay), ["2 Aug", "21 Sep", "2 Nov", "22 Dec", "24 Dec"]);
+  assert.equal(rulesName("hc4-4"), "the 24 Dec rules");
+  assert.equal(rulesName(" hc4-4 "), "the 24 Dec rules", "the rules file's own spacing is not a new code");
+  for (const t of tags) assert.ok(/^[A-Z].*\.$/.test(rulesWhat(t)), `${t}: ${rulesWhat(t)}`);
+  // the next rules' code can only reach a tab opened before their pages were
+  // published: never another set's day
+  for (const tag of ["hc4-5", "HC4-4", "hc4", "constructor", "0", 0]) {
+    assert.deepEqual([rulesFrom(tag), rulesDay(tag), rulesName(tag), rulesWhat(tag)], [null, String(tag), `the ${tag} rules`, ""], String(tag));
+  }
+  assert.deepEqual([rulesFrom(null), rulesFrom(undefined), rulesFrom("")], [null, null, null]);
+});
+
 test("ONE copy: no page script defines its own comparator or its own deadline", () => {
   assert.equal((UTIL_SRC.match(/function cmpNullLast\(/g) || []).length, 1);
   for (const f of PAGES) {

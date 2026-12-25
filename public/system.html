@@ -236,7 +236,7 @@
       <p>Low R:R demotes a grade. <strong>High Conviction</strong> = an A/A+ setup with an ARMED plan in one of
         the bot’s entry cells — <strong data-r="entry_cells_list">1W reclaim, 1W break, 1D break</strong>. The rule
         was widened on 2026-09-20 from “weekly reclaim only” to four cells (the old “strong structure” branch
-        measured negative and was dropped), and the 3D reclaim came out on 2026-12-22 with cycle hc4-3.
+        measured negative and was dropped), and the 3D reclaim came out on 2026-12-22.
         A name can sit in more than one cell, one per timeframe; the deck and the chart mark it with a plain
         <em>Bot cell</em> tag (<em>×2</em> for two cells), which replaced the 🎯 on 2026-11-02. The Discord digest
         still calls these names High Conviction. So does the backtest in <a href="#backtest">section 8</a>, where each
@@ -246,16 +246,16 @@
 
     <!-- ═══════════════ 5 · BOT RULEBOOK ═══════════════ -->
     <section class="sys" id="bot">
-      <h2>5 · Autonomous bot rulebook <span class="who">(live from bot_rules.json · cycle <span data-r="cycle_tag">hc4-4</span>)</span></h2>
+      <h2>5 · Autonomous bot rulebook <span class="who">(live from bot_rules.json · the <span data-r="rules_day">24 Dec</span> rules, filed as <code data-r="cycle_tag">hc4-4</code>)</span></h2>
       <table class="sys-t">
         <tr><th>Rule</th><th>Value</th><th>Why</th></tr>
         <tr><td>Grade</td><td class="rule" data-r="grades">A+ / A</td><td>Aligned to HIGH CONVICTION 🎯 (2026-09-21): in the 600-name replay of 2026-09-20 (not published) grade A matched A+ inside the four cells the rule had then, with 70% more trades. Today’s numbers: <a href="#backtest">§8</a></td></tr>
         <tr><td>Direction</td><td class="rule" data-r="allow_shorts">long-only</td><td>Shorts lost on every cell and every market in that replay; the owner ruled them out (2026-09-21)</td></tr>
-        <tr><td>Entry cells</td><td class="rule blue" data-r="entry_cells">1W reclaim/break · 1D break</td><td>Walked <span data-r="entry_cells_walk">1W → 1D</span>; the first armed plan whose trigger sits in its cell is traded. Retest is in no cell (worst trigger on every timeframe). The 3D reclaim was a cell until 2026-12-22, dropped after its live checkpoint tripped</td></tr>
-        <tr><td>Level gate</td><td class="rule blue">weekly / 3d</td><td>Rows reacting at the Weekly or 3-Day 200 only. Older replays favoured these rows three times; live, the first cycle that traded only them lost 0.19R a trade over its 30 closes</td></tr>
-        <tr><td>Minimum R:R (to TP2)</td><td class="rule"><span data-r="min_rr">1.5</span><span data-r="fill_recheck_triggers">, again at the fill on a break or reclaim</span></td><td>Skip poor-reward setups. A fill can land above its plan price, so the reward left is measured again from the real fill (breaks since 2026-11-02, reclaims too since cycle hc4-4, 2026-12-24)</td></tr>
-        <tr><td>Funds / REITs / ETFs / LICs</td><td class="rule red" data-r="exclude_funds">excluded</td><td>They hug the 200-SMA (false reactions) and CFD brokers don’t list them. Since cycle hc4-4 (2026-12-24) the fund words are matched as whole words, so a company whose name only contains one (Netflix, Wintrust) is an ordinary share, and eight NASDAQ REITs that are listed as common stock are refused by ticker</td></tr>
-        <tr><td>Listed products: preferred shares / notes / warrants / LICs</td><td class="rule red" data-r="exclude_products">excluded</td><td>Not ordinary company shares. Matched on the listing’s name, so it catches the ones the fund rule above misses. New entries only, since cycle hc4-3 (2026-12-22); positions already open stay. Since cycle hc4-4 (2026-12-24): a line listed as a business development company, or listed only as “Depositary Shares”, is refused too (American Depositary Shares still trade), four more by ticker, and an “Investments Limited” name counts as a listed investment company only when its sector is blank or financial services</td></tr>
+        <tr><td>Entry cells</td><td class="rule blue" data-r="entry_cells">1W reclaim/break · 1D break</td><td>Walked <span data-r="entry_cells_walk">1W → 1D</span>; the first armed plan whose trigger sits in its cell is traded. Retest is in no cell (worst trigger on every timeframe). The 3D reclaim was a cell until 2026-12-22, dropped after it failed the test written down for it</td></tr>
+        <tr><td>Level gate</td><td class="rule blue">weekly / 3d</td><td>Rows reacting at the Weekly or 3-Day 200 only. Older replays favoured these rows three times; live, the first set of rules to trade only them (2 Aug to 21 Sep 2026) lost 0.19R a trade over its first 30 closed trades</td></tr>
+        <tr><td>Minimum R:R (to TP2)</td><td class="rule"><span data-r="min_rr">1.5</span><span data-r="fill_recheck_triggers">, again at the fill on a break or reclaim</span></td><td>Skip poor-reward setups. A fill can land above its plan price, so the reward left is measured again from the real fill (breaks since 2026-11-02, reclaims too since 2026-12-24)</td></tr>
+        <tr><td>Funds / REITs / ETFs / LICs</td><td class="rule red" data-r="exclude_funds">excluded</td><td>They hug the 200-SMA (false reactions) and CFD brokers don’t list them. Since 2026-12-24 the fund words are matched as whole words, so a company whose name only contains one (Netflix, Wintrust) is an ordinary share, and eight NASDAQ REITs that are listed as common stock are refused by ticker</td></tr>
+        <tr><td>Listed products: preferred shares / notes / warrants / LICs</td><td class="rule red" data-r="exclude_products">excluded</td><td>Not ordinary company shares. Matched on the listing’s name, so it catches the ones the fund rule above misses. New entries only, since 2026-12-22; positions already open stay. Since 2026-12-24: a line listed as a business development company, or listed only as “Depositary Shares”, is refused too (American Depositary Shares still trade), four more by ticker, and an “Investments Limited” name counts as a listed investment company only when its sector is blank or financial services</td></tr>
         <tr><td>Open positions (all markets)</td><td class="rule" data-r="max_open_total">60</td><td>The binding book cap — ASX, NASDAQ and crypto share it, so the book concentrates wherever the A+ setups are instead of holding a fixed slice each. A full book benches new setups until something closes</td></tr>
         <tr><td>Positions per market</td><td class="rule" data-r="max_positions">60</td><td>Set equal to the total, so one market <em>can</em> hold the whole book — the shared cap above is what actually binds</td></tr>
         <tr><td>One per symbol</td><td class="rule" data-r="one_per_company">always, and one per company</td><td>No pyramiding, and two share classes of one company are the same bet (crypto exempt)</td></tr>
@@ -273,8 +273,8 @@
         <tr><td>Daily-loss guard</td><td class="rule red" data-r="max_daily_loss_pct">−3% / market / day</td><td>Halts NEW entries for the session; open positions still managed</td></tr>
         <tr><td>Weekly circuit breaker</td><td class="rule red" data-r="max_weekly_loss_pct">−6% / market / trailing 7 days</td><td>Five max-loss days in a row can’t sail through the daily reset</td></tr>
         <tr><td>Entry timing</td><td class="rule">market session only</td><td>Fills at the real session price, never a stale pre-market print<span data-r="max_data_age_days"> or prices over 3 days old</span>. On a day the exchange is shut (a weekend or a listed public holiday<span data-r="skip_no_bar_today">, or a day when no name on it has a price bar</span>) the bot opens, closes and time-stops nothing</td></tr>
-        <tr><td>A signal after the bell</td><td class="rule blue" data-r="post_bell_next_open">bought at the next session’s open</td><td>A stock scan that lands after the closing bell reads the day’s close, a price no order sent then could get. Since cycle hc4-4 (2026-12-24) the bot notes the buy and fills it at the next session’s open, from the share’s own daily bar, after reading every rule again there: the stop and reward from the open, the caps, the sector, the company, the cooldown, earnings and the loss guard. A noted buy holds no slot. An open at or under the stop, or at or past the first target, is refused, and a buy not filled in that session is dropped</td></tr>
-        <tr><td>The share’s own price bar</td><td class="rule blue" data-r="own_bar">needed to buy and to sell</td><td>Since cycle hc4-4 (2026-12-24) a share is bought, and a stop, target, trail or time stop is booked, only when the share itself has a price bar for the day. Without one the price on hand is an earlier day’s close. One way out: after <span data-r="stale_sale_sessions">2</span> full sessions without a trade, a sale that is due is booked at the last traded price and the row is marked. Hand closes are never held back. Stocks only</td></tr>
+        <tr><td>A signal after the bell</td><td class="rule blue" data-r="post_bell_next_open">bought at the next session’s open</td><td>A stock scan that lands after the closing bell reads the day’s close, a price no order sent then could get. Since 2026-12-24 the bot notes the buy and fills it at the next session’s open, from the share’s own daily bar, after reading every rule again there: the stop and reward from the open, the caps, the sector, the company, the cooldown, earnings and the loss guard. A noted buy holds no slot. An open at or under the stop, or at or past the first target, is refused, and a buy not filled in that session is dropped</td></tr>
+        <tr><td>The share’s own price bar</td><td class="rule blue" data-r="own_bar">needed to buy and to sell</td><td>Since 2026-12-24 a share is bought, and a stop, target, trail or time stop is booked, only when the share itself has a price bar for the day. Without one the price on hand is an earlier day’s close. One way out: after <span data-r="stale_sale_sessions">2</span> full sessions without a trade, a sale that is due is booked at the last traded price and the row is marked. Hand closes are never held back. Stocks only</td></tr>
         <tr><td>Fill measurement</td><td class="rule">signal vs fill logged</td><td>Every fill records the plan entry vs actual fill (bps) — scan-cadence slippage is measured, not assumed</td></tr>
       </table>
       <p class="sys-note" id="sys-drift" hidden>⚠ This page couldn’t load <code>bot_rules.json</code> — the values above
@@ -387,8 +387,8 @@
         <li><strong>Long only.</strong> Shorts ran negative in every cell on every market, so the bot takes none.</li>
         <li><strong>The entry cells.</strong> In that replay four cells carried the edge — 1W reclaim, 1W break,
           3D reclaim and 1D break — and from 2026-09-21 they were the only cells the bot traded. Live, the 3D
-          reclaim did not hold up: its pre-registered checkpoint (PR-1) tripped, and it was dropped for new
-          entries on 2026-12-22. Now, in cycle <span data-r="cycle_tag">hc4-4</span>, the bot trades
+          reclaim did not hold up: it failed the test written down for it, and it was dropped for new
+          entries on 2026-12-22. Now, under the <span data-r="rules_day">24 Dec</span> rules, the bot trades
           <span data-r="entry_cells_list">1W reclaim, 1W break, 1D break</span>, walked
           <span data-r="entry_cells_walk">1W → 1D</span>, and High Conviction selects the same cells.</li>
         <li><strong>A and A+ both, retests never.</strong> Inside those four cells grade A carried the same edge
@@ -399,8 +399,8 @@
         also that the original long-only claim was made <em>excluding NASDAQ</em>, while the published replay
         includes it, so the two were never measuring the same population.</p>
       <p>Forward evidence accrues in the paper book on the <a href="journal.html">journal</a> page (the
-        Performance fold’s setup card reads each setup the bot trades by the rules’ own closes; it needs ~20
-        per cell to mean anything). The replays refresh automatically: weekly (canonical) + monthly (long-only).</p>
+        “More numbers” fold there names the best kind of trade so far, from the trades the bot closed; a kind
+        needs about 20 to mean anything). The replays refresh automatically: weekly (canonical) + monthly (long-only).</p>
     </section>
 
     <!-- ═══════════════ 12 · LIMITS ═══════════════ -->
@@ -418,10 +418,10 @@
     <footer class="site-footer"><p class="credit">Vivek 5.0 · stocks ~15&nbsp;min delayed (Yahoo) · crypto from exchange bars</p></footer>
   </main>
 
-  <script src="js/util.js?v=3"></script>
+  <script src="js/util.js?v=4"></script>
   <script src="js/nav.js?v=40"></script>
-  <script src="js/status.js?v=20"></script>
-  <script src="js/system-backtest.js?v=12"></script>
+  <script src="js/status.js?v=21"></script>
+  <script src="js/system-backtest.js?v=13"></script>
   <script>
   /* Contents jumps: publish the sticky top bar's height as --sys-bar so
      section.sys's scroll-margin-top clears it at every width (the bar wraps
@@ -522,7 +522,12 @@
           set("entry_cells_walk", tfs.join(" → "));
         }
       }
-      if (typeof j.cycle_tag === "string" && j.cycle_tag.trim()) set("cycle_tag", j.cycle_tag.trim());
+      // The round is named as the journal names it (js/util.js); its filing code
+      // is printed once, in the heading above, for whoever reads the files.
+      if (typeof j.cycle_tag === "string" && j.cycle_tag.trim()) {
+        set("cycle_tag", j.cycle_tag.trim());
+        set("rules_day", VivekUtil.rulesDay(j.cycle_tag.trim()));
+      }
       set("min_rr", j.min_rr);
       // Entry rules the page left out until 2026-12-22. As below: a key the
       // file does not carry leaves the static words.

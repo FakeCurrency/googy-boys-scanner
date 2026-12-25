@@ -125,6 +125,15 @@
     return Math.round((tb - ta) / 86400000);
   };
 
+  // "25 Nov", the way the journal writes its days (journal.js prDate).
+  const dayWord = (iso) => VivekUtil.dayMonth(iso) || "a day the book does not give";
+  // The day it was bought as Melbourne had it, like the table above the strip: a
+  // New York buy is the next morning there (HSTM read 26 Nov under a 27 Nov).
+  const boughtDay = (pos) => {
+    const at = Date.parse(pos.opened_at || "");
+    return isFinite(at) ? new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne", year: "numeric", month: "2-digit", day: "2-digit" }).format(at) : pos.entry_date;
+  };
+
   const bookDay = (book) => {
     const d = book && book.summary && book.summary.updated_day;
     if (d && isFinite(Date.parse(d))) return d;
@@ -178,8 +187,8 @@
     if (pos.tp1_hit) {
       return {
         kind: "runner",
-        label: "runner · no time-stop",
-        detail: "Past TP1: its trailing stop or its targets close it.",
+        label: "no time limit",
+        detail: "It has reached its first target, so it has no time limit. Any targets left sell more of it, and its raised stop closes the rest.",
       };
     }
     // The engine closes on the first in-session day held is MORE than
@@ -190,12 +199,13 @@
     const left = dueIn != null ? dueIn
       : (maxHold != null && held != null) ? maxHold + 1 - held : null;
     const due = left != null && left <= 0;
+    if (left == null) return { kind: "timed", label: "—", detail: "The day it was bought cannot be read, so the days it has left are not known." };
     return {
       kind: due ? "due" : "timed",
-      label: due ? "time-stop due" : ("time-stop in " + left + "d"),
-      detail: "Before TP1: the " + (maxHold || 28) + "d time-stop closes it " +
-        (due ? "at the next scan in market hours (due now)."
-          : "in " + left + " day" + (left === 1 ? "" : "s") + ", unless its stop or TP1 comes first."),
+      label: due ? "out of time" : (left + " day" + (left === 1 ? "" : "s") + " left"),
+      detail: due ? "It has not reached its first target and its " + (maxHold || 28) + " days are up, so the bot sells it at the next check while the market is open."
+        : "It has not reached its first target, so the bot sells it on the first trading day after day " + (maxHold || 28) + ", which is in " + left + " day" + (left === 1 ? "" : "s") +
+          ", unless its stop or first target comes first.",
     };
   };
 
@@ -257,20 +267,19 @@
   const riskClause = (s) => {
     if (s.riskUsd != null) {
       const conv = !!(s.riskAud && s.rate != null);
-      const how = conv ? ` title="ASX risk converted to US$ at ${esc(s.fxCaption)}"` : "";
-      return `<b${how}>US${money(s.riskUsd)}</b> risked at entry` +
-        (s.riskPct != null ? " (" + s.riskPct.toFixed(1) + "% of equity)" : "") +
-        (conv ? ` <small class="st-fx">· A$ risk at ${esc(s.fxCaption)}</small>` : "");
+      const how = conv ? ` title="ASX trades converted to US dollars at ${esc(s.fxCaption)}"` : "";
+      return `<b${how}>US${money(s.riskUsd)}</b> at risk at their first stops` +
+        (s.riskPct != null ? " (" + s.riskPct.toFixed(1) + "% of the starting account)" : "") +
+        (conv ? ` <small class="st-fx">· ASX ones at ${esc(s.fxCaption)}</small>` : "");
     }
-    return `<b>US${money(s.riskUs)}</b> + <b>A${money(s.riskAud)}</b> risked at entry`;
+    return `<b>US${money(s.riskUs)}</b> + <b>A${money(s.riskAud)}</b> at risk at their first stops`;
   };
 
-  // "book slots", not "A+ slots": the bot has taken A and A+ since 2026-09-21,
-  // and the slot cap is the whole book's (REFINE200 #190).
+  // "places", the deck strip's word too ("book slots" until 25 Dec 2026): the
+  // cap is the whole book's, and the bot takes A and A+ (REFINE200 #190).
   const slotsClause = (s) => {
-    if (s.maxOpen == null) return "occupying " + s.n + " book slot" + (s.n === 1 ? "" : "s");
-    const base = "occupying <b>" + s.n + " of " + s.maxOpen + "</b> book slots";
-    return base + (s.atCap ? " — book <b>FULL</b>" : " (" + s.free + " free besides)");
+    if (s.maxOpen == null) return "";
+    return (s.n === 1 ? "it takes" : "they take") + " <b>" + s.n + " of the " + s.maxOpen + "</b> places" + (s.atCap ? ", and the rest are <b>full</b>" : ", and " + s.free + " are free");
   };
 
   // The price a close from this strip books at. The row's OWN last_mark, which
@@ -288,9 +297,9 @@
   const fmtPx = (v, mkt) => (String(mkt || "").toLowerCase() === "asx" ? "A$" : "US$") +
     (v >= 1 ? v.toFixed(2) : v.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v))))));
 
-  const tipFor = (sym, px, mkt) => "Pick " + sym + " to close in the bot book at its last mark, " +
-    fmtPx(px, mkt) + ". Nothing is sent by picking - only the Close bar's confirm sends, " +
-    "as ONE batch for everything picked.";
+  const tipFor = (sym, px, mkt) => "Pick " + sym + " to close at its last price, " +
+    fmtPx(px, mkt) + ". Picking sends nothing: only the Close button in the bar does, " +
+    "once, for everything picked.";
 
   const closeCell = (pos) => {
     const px = closePrice(pos);
@@ -326,8 +335,8 @@
     return `<div class="st-row st-${f.kind}" data-row="${esc(sym)}">
       <span class="st-sym"><a class="st-chart" href="${esc(href)}" title="Open the ${esc(sym)} chart"><b>${esc(sym)}</b></a>
         <em>${esc(MKT[pos.market] || String(pos.market || "").toUpperCase())}</em></span>
-      <span class="st-days" title="Held ${held == null ? "?" : held} days since entry on ${esc(pos.entry_date || "?")}; the stale probe last flagged it ${marked == null ? "?" : marked} day(s) ago (${esc(pos.stale_pinged)}).">
-        ${held == null ? "—" : held + "d"} <em>held</em> · flagged ${marked == null ? "—" : marked + "d"} ago</span>
+      <span class="st-days" title="Bought ${held == null ? "?" : held} day${held === 1 ? "" : "s"} ago, on ${esc(dayWord(boughtDay(pos)))}. Last noted as quiet ${marked == null ? "?" : marked} day${marked === 1 ? "" : "s"} ago.">
+        ${held == null ? "—" : `<i class="st-held">held </i>${held} day${held === 1 ? "" : "s"}`}</span>
       <span class="st-r ${ur == null ? "" : ur >= 0 ? "st-up" : "st-down"}">${fmtR(ur)}</span>
       <span class="st-grade">${esc(pos.grade || "—")}</span>
       <span class="st-call" title="${esc(f.detail)}">${esc(f.label)}</span>
@@ -369,16 +378,16 @@
       const secs = Math.round((Date.now() - inFlight.t0) / 1000);
       const mins = Math.floor(secs / 60);
       const landed = inFlight.total - inFlight.pending.size;
-      return `<span class="st-bar-msg">landing… ${mins ? mins + "m " : ""}${secs % 60}s
-        — one run closes all ${inFlight.total}; each row confirms against the published book
-        (${landed}/${inFlight.total} landed). A run queued behind a scan can take ~15 min.</span>`;
+      return `<span class="st-bar-msg">landing… ${mins ? mins + "m " : ""}${secs % 60}s.
+        One run closes all ${inFlight.total}, and each row is ticked off once it is in the record
+        (${landed} of ${inFlight.total} so far). Behind a scan this can take about 15 minutes.</span>`;
     }
     const n = picked.size;
     if (!n) return "";
     const r = pickedR(host);
-    return `<span class="st-bar-msg"><b>${n}</b> picked${r == null ? "" : " · combined <b>" + fmtR(r) + "</b>"}
-        · books each at its own last mark</span>
-      <button type="button" class="st-go" data-go="1">Close ${n} now — one run</button>
+    return `<span class="st-bar-msg"><b>${n}</b> picked${r == null ? "" : ", <b>" + fmtR(r) + "</b> together"}.
+        Each closes at its last price.</span>
+      <button type="button" class="st-go" data-go="1">Close ${n} now</button>
       <button type="button" class="st-clear" data-clear="1">clear</button>`;
   };
 
@@ -420,10 +429,10 @@
     btn.classList.add(landed ? "st-sent" : "st-fail");
     btn.textContent = landed ? "closed ✓" : "check the book";
     btn.title = landed
-      ? sym + " is closed in the bot book. It drops off this list on the next page load."
-      : "The batch was accepted but " + sym + " is still in the published book. If the " +
-        "close_position run skipped it (already closed another way) this row resolves on " +
-        "reload; otherwise check the run in Actions.";
+      ? sym + " is closed. It drops off this list on the next page load."
+      : "The request was accepted, but " + sym + " is still open in the record. If it had already " +
+        "closed another way, a reload clears this row; otherwise check the close_position run in " +
+        "GitHub's Actions.";
     if (landed) {
       const row = host.querySelector('.st-row[data-row="' + sym + '"]');
       if (row) { row.classList.add("st-gone"); setTimeout(() => { row.remove(); }, 900); }
@@ -470,7 +479,7 @@
             inFlight = null;
             releaseHolds(host);
             const bar = host.querySelector(".st-bar");
-            if (bar) bar.innerHTML = `<span class="st-bar-msg">all <b>${total}</b> closed ✓ — slots freed.</span>`;
+            if (bar) bar.innerHTML = `<span class="st-bar-msg">all <b>${total}</b> closed ✓ Their places are free.</span>`;
             return;
           }
           paintBar(host);   // elapsed + landed count stay live
@@ -588,18 +597,17 @@
     // opens on a tap. Shut on every load; nothing is remembered.
     host.innerHTML = `
       <details class="st-fold">
-        <summary class="st-head"><span class="st-tag" title="Flagged by the stale probe (≥2 weeks open, minimal movement). Routine: the rules close these. Before TP1 that is the stop or the ${maxHold}-day time-stop; past TP1 the trailing stop or the targets. Tap a ticker for its chart. The only write is folded under Emergency close: pick rows there, then its bar's Close N now sends them as ONE run — one commit, one deploy, every row booked at its own last mark (the price its Open R uses). Nothing is sent by picking, and a row only reads closed ✓ once it is actually gone from the published book. Nothing here closes anything on its own.">⏳ <b>${s.n}</b> stalled</span>
-          <span class="st-head-r">· <b class="${s.totalR >= 0 ? "st-up" : "st-down"}">${fmtR(s.totalR)}</b> combined</span></summary>
-        <p class="st-sum"><b>${s.n}</b> position${s.n === 1 ? "" : "s"} stalled
-          · ${riskClause(s)}
-          · ${slotsClause(s)}</p>
+        <summary class="st-head"><span class="st-tag" title="Open for two weeks or more, and up or down by less than half an R on what is still held. This is normal and needs nothing from anyone: the bot closes these trades by its own rules, at the stop or when the time limit runs out (${maxHold} days).">💤 <b>${s.n}</b> quiet trade${s.n === 1 ? "" : "s"}:</span>
+          <span class="st-head-r">open two weeks or more, and only a little up or down. Nothing to do.</span></summary>
+        <p class="st-sum">Open for two weeks or more, and up or down by less than half an R on what is still held: <b class="${s.totalR >= 0 ? "st-up" : "st-down"}">${fmtR(s.totalR)}</b> together. The bot closes them by its own rules.
+          ${riskClause(s)}${slotsClause(s) ? " · " + slotsClause(s) : ""}.</p>
         <div class="st-rows">
-          <div class="st-row st-cols"><span>Name</span><span>Stall</span><span>Open R</span><span>Grade</span><span>Status</span></div>
+          <div class="st-row st-cols"><span>Trade</span><span>Held</span><span>R</span><span>Grade</span><span>Time limit</span></div>
           ${ordered.map((p) => rowHTML(p, journalDay(p, now) || day, maxHold, journalStop(p, rules, now))).join("")}
         </div>
         <details class="st-emerg">
           <summary>Emergency close</summary>
-          <p class="st-emerg-note">The rules manage these positions; a stall is routine and nothing here needs a click. Use this only to take a position out of the book by hand in an emergency — a hand close in the current cycle's sample measures your timing, not the rules'.</p>
+          <p class="st-emerg-note">For the owner, and only if the bot itself has gone wrong. It closes these by its own rules, and a trade closed by hand spoils the test of them. Pick the trades, then press the one Close button that appears: each closes at its last price.</p>
           <div class="st-bar" hidden></div>
           <div class="st-picks">${ordered.map(pickHTML).join("")}</div>
         </details>

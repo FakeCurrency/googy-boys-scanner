@@ -592,7 +592,7 @@ every word comes from config or the script.
   session's for any name, so the journal's stale badge waives exactly that
   much (`staleAge` against `shutAge`, measured from the prices file's
   `generated_at`) and the headline says once "ASX shut Fri, 25 Dec (Christmas
-  Day): last session's closes". The check-in script carries its own copy of
+  Day): prices from the last trading day". The check-in script carries its own copy of
   the roll (`time_stop_day`, held to the engine by
   `tests/test_vivek5_checkin.py`) and prints "was SHUT all day" under that
   market's scans.
@@ -606,8 +606,7 @@ every word comes from config or the script.
   the same run with the table emptied books everything), the case table,
   `test/time_stop_cases.test.js`. Known gaps on 22 Dec, none of which
   decides a trade: the deck does not say a market is shut (the Discord
-  digest does); the
-  journal's stale badge calls calendar days "sessions"; nothing on the
+  digest does); nothing on the
   journal says a market is shut before that day's first scan. Two limits DO
   decide trades and are the owner's call (the decision record's "Not
   covered"): half days and one-off closures are not in the table.
@@ -679,7 +678,11 @@ in and are read on 24 Dec, PR-10 on 30 Dec, PR-12 on 11 Jan 2027 (first read
 read; PR-16 stands at 29 of 40. Never pooled with a later cycle's.
 **hc4-3** (2026-12-22 → 2026-12-24) ENDED on the owner's ruling, with no lines of its own.
 **hc4-4** (`VIVEK_BOT_CYCLE_TAG`) is live from 24 Dec; the journal's per-cell
-board reads `cycle_tag` + `entry_cells` from `bot_rules.json`.
+board reads `cycle_tag` + `entry_cells` from `bot_rules.json`. **A new cycle
+adds its row to `config.VIVEK_BOT_CYCLES` (tag, first day) and to `RULE_SETS` in
+`public/js/util.js` (the same, plus one plain sentence on what changed) in the
+commit that changes the tag**: the pages print the day, never the tag (the System page once)
+(`tests/test_js_config_mirrors.py`).
 `docs/DECISIONS_2026-10-14.md` holds the OWNER items and a frozen register
 PR-0..PR-21, pinned to `PREREG` in `scripts/decision_pack.py`
 (`tests/test_decision_pack.py`; moving a line means editing both). Every line
@@ -722,12 +725,16 @@ booked + open R (`realized_r` + `unreal_r`) and dates time stops with
 scanner.time_stop and scripts/alert_edge_report.py, all stdlib);
 `python scripts/decision_pack.py` prints verdicts. The journal's checkpoint
 strip is its JS mirror (`journal.js` `PREREG` + `prEvaluate` +
-`prEvaluateShadow`), one fold per cycle, newest first: the register literal is
+`prEvaluateShadow`), one list per cycle, newest first: the register literal is
 pinned key for key and both evaluators run `tests/fixtures/checkpoint_cases.json`
 (`tests/test_checkpoint_mirror.py`, `test/journal_checkpoints.test.js`), so a
-register change edits the doc, the script and the JS together. A line whose cell
-is no longer in `bot_rules.json` `entry_cells` ends "already done: the live cycle no
-longer trades this setup" (display only, outside the pinned register). Items 1 (drop
+register change edits the doc, the script and the JS together. On screen the
+register is said in plain words worked out from its own fields (`prPlain`,
+`prWord`, `checkpointFold`: "Failed", "Undecided", "Too early"; the id small at
+the end of the line), inside one shut fold at the foot of the results card that
+counts its failures on its own line. A line whose cell is no longer in
+`bot_rules.json` `entry_cells` ends "Done: the bot no longer buys these."
+(display only, outside the pinned register). Items 1 (drop
 the 3D reclaim; it waited for the replay-veto figure, and PR-1 has since
 tripped for good) and 5 (crypto slots) were NOT approved. The 3 Nov replay on hc4-2 code (the decision pack's "What the 3
 Nov replay said"): stock 3D reclaims +0.054R/trade over 689 (over the veto's
@@ -1355,21 +1362,61 @@ block unchanged).
   clocks and Ignition's coil rows, one field per line (owner, 2026-12-15:
   "Coil rows too"). With breaks kept on every title, Ignition's caveat note
   ran off a short screen (`test/header_clocks.test.js` holds the list).
+- **The journal is written for somebody who has never seen it** (owner, 2026-12-25:
+  "These terms don't make sense to me ... What is Hc4 ... easier for a random to
+  look at an comprehend"). Nine AI readers, told to play strangers, read it cold,
+  four of them the old page: every one took the green total of the open trades for
+  the result, on a day the account was down $7,253. What binds any new text there:
+  - **No filing code on screen.** A set of rules goes by the day it started, "the
+    24 Dec rules" (`VivekUtil.rulesDay` / `rulesName` / `rulesWhat`, table
+    `RULE_SETS`); not by a number, because hc4-3 would be the fourth and hc4-4 the
+    fifth. A PR id is in a line's tooltip and is never printed. The deck's cell
+    record, the status sheet and system.html use the same names (system.html gives
+    the tag once, beside its heading). The browser smoke test reads the journal with
+    every set picked and every fold open, and the deck with its tooltips.
+  - **Plain first.** Both lists open on five columns anybody can read, ten rows and a
+    "Show all", and the results are in dollars and cents ("-28c for each $1 at
+    risk"). One switch (`toggleDetail`, `gbs:jr-detail`, kept on this device), a button
+    in either list's heading named for what it adds there, brings the stop, the
+    targets, days left, the grade, the buying signal, the tags and every R. A new
+    column, tag or R goes behind it unless a stranger can read it; what changes the
+    meaning of a figure (an old price, a part already sold) is said in both. The one
+    R on the plain page is the by-hand chart's, with what an R is above it.
+  - **One idea, one word:** open / closed; closed "by the bot" or "by hand" (never
+    "you"); quiet (was stalled), places (was book slots; the deck's strip and the
+    status sheet say the same words), time limit, set of rules (was cycle). Why a
+    trade closed is `VivekUtil.exitWord` on every page. Not on screen: the book,
+    gated, rules closes, live (it reads as real money), HOLD (it reads as keep the
+    shares), TP1, d14. A test line that was not crossed "Did not fail"; "Passed" is
+    for the GO line alone.
+  - **Two figures of one size on top:** the open trades' total, first (his ruling of
+    22 Jul), and beside it the whole account (`accountNow`: every closed trade, what
+    open trades have banked at their targets, what they stand at; an open trade is
+    worth what `vivek_guard` says), "counted from $150,000" and with no start date:
+    until 28 Jul 2026 it was three pots of $10,000. `accountLines` adds it up line by
+    line, to the cent, in the fold at the foot of the page, and `recordNote` leads
+    from the results' total to it, in figures the page prints elsewhere.
+  - What an R is stands straight above the first one on the page. A reclaim "came back above"
+    its average and a break "went above" its last high, never "closed": most are
+    bought before the week or the 3 days are over, and closed means sold here.
+  - Companies are named beside their tickers (`shortName`), but in the detailed list
+    at widths of 681 to 1259px, where eleven columns leave no room.
 - **The journal is the bot book only**; a failed book load says so, never a
-  fake empty book. Its STALLED strip lists exactly the rows the engine stamped
-  `stale_pinged` (no stall logic of its own); it is a one-line fold, shut by
-  default, under the open positions (UI100). Its dollars are `risk_usd`, what
+  fake empty book. Its QUIET TRADES strip (`stalled.js`) lists exactly the rows the
+  engine stamped `stale_pinged` (no stall logic of its own); it is a one-line fold,
+  shut by default, under the open trades (UI100). Its dollars are `risk_usd`, what
   each whole position stood to lose at its first stop (a resized row's is restated
-  with its size), so the line says "risked at entry", never "at risk". The journal
-  draws it once on open, when the book,
-  prices, FX rate and rules have all settled (asked for together). A tap on a cycle
-  redraws only the record, its note, the curve and the closed list
-  (`renderSide(side, viewOnly)`): a block that starts reading the chosen cycle must
+  with its size), so the line says "at risk at their first stops", never "at risk".
+  About half are part-sold winners, so never "barely moved": it is what is still held that
+  is within half an R. The journal draws it once on open, when the book,
+  prices, FX rate and rules have all settled (asked for together). A tap on a set of
+  rules redraws only the record, its note, the curve and the closed list
+  (`renderSide(side, viewOnly)`): a block that starts reading the chosen set must
   move into that group (`test/journal_checkpoints.test.js`). The open-table sort is
   kept for the tab's session only (`gbs:jr-sort`), never as a setting.
 - **A page that redraws itself keeps what the reader opened** (22 Dec): the
   journal's 3-minute refresh used to fold the closed list and throw him up the
-  page (`foldClosed`), and the deck's 5-minute re-read, a filter or a sort shut
+  page (`foldList`), and the deck's 5-minute re-read, a filter or a sort shut
   the row he had open (`openedRows` / `reopenRows`, one market only).
 - **An ASX or NASDAQ chart asks for its prices beside the scan file**
   (`startStockPrices`, 22 Dec; FRONTEND.md): an early reply is used once, by the
@@ -1403,7 +1450,7 @@ block unchanged).
   `public/js/*.js` (`new Function(body)()`, one realm; `fnSrc()` lets the parser
   find a function's end). Mutation-verify new pins.
 - **Screenshot gate**: clock frozen to the fixtures' `FROZEN_MS`; the key
-  digests the fixtures + Playwright version (`screenshot-baselines-v38`); a
+  digests the fixtures + Playwright version (`screenshot-baselines-v39`); a
   `.clock` sentinel discards (never fails) a foreign baseline; NO
   `restore-keys`; > 2% drift on a deliberate change → bump the key, record it.
 - **Lighthouse gate** serves a STAGED root on the fixtures: 1.7 MB transfer,
@@ -1679,9 +1726,10 @@ next-cycle candidates H1–H4). No trade rule, grade, gate or book row moved.
   needs its words in app.js `NOT_TAKEN` (pinned).
 - **Site:** deck — the Bot-cell tag carries the bot's own "not taken"
   reason (`NOT_TAKEN`, inside the tag, never a new chip) and the book fold the
-  next slot day; journal — slots-free line, GICS sector-load fold, day-14
-  sub-line in the time-stop cell, cycle switch (stats/curve/closed only;
-  `gbs:jr-cycle`); system page — the by-market evidence card (via
+  next slot day; journal — room-for-more line, GICS industry fold, the day-14
+  reading under "Days left" (with the day it was really taken: rows already past
+  day 14 when the stamp began were read late), the switch between sets of rules
+  (tiles/running total/closed list only; `gbs:jr-cycle`); system page — the by-market evidence card (via
   `VivekBook.rules()`, never a third download); Ignition — the forward
   bucket's count beside the replay's.
 - **Digest:** one line under the header when the book is full, with the
@@ -1792,22 +1840,26 @@ or book row moved in these phases. Phase 4's main run, the full replay, ran on
   `vivek_run._trigger_bar_forming` (one case table,
   `tests/test_trigger_bar_forming_mirror.py`). The SMA-proxy chip covers
   every shown plan measured on a short history (`proxyPlans()`).
-- **Journal (phase 1):** the cycle switch opens on the LIVE cycle
-  (`bot_rules.json` `cycle_tag`; its pill says "live"); a saved
-  `gbs:jr-cycle` still wins, tapping the live pill clears it, All stays one
-  tap away. The six tiles and the equity curve are the RULES' closes of the
-  view (`viewRecord`, built on `prIsRules` / `prR` / `pyRound`); "With open
-  rows" = rules closes at realised R plus every open row at `realized_r +
-  unreal_r`; hand closes (R and $) and the whole book's account value print
-  on lines under the tiles. The Performance fold's week review, R distribution
+- **Journal (phase 1; what it opens on changed 25 Dec):** the switch opens on
+  All trades until the bot has closed `CELL_MIN_N` (20) trades of the cycle in force
+  (`defaultView`; opening on the new cycle whatever it held put three empty boxes
+  over 250 closed trades), then on that cycle; the line under the pills says which
+  and why. A saved `gbs:jr-cycle` still wins ("live" = the cycle in force, whichever
+  it is by then; tapping what the page would open on anyway clears it). `setsTable`
+  sets every cycle side by side, open trades and hand closes included, with what
+  changed in each. The six tiles and one set's running total are the RULES' closes of the
+  view (`viewRecord`, built on `prIsRules` / `prR` / `pyRound`); "Average, open
+  trades included" = rules closes at realised R plus every open row at `realized_r +
+  unreal_r`; under the tiles, in sentences: why the average is what it is, the hand
+  closes (R and $), and the way to the whole account (`recordNote`). The Performance fold's week review, R distribution
   and Exit quality read the rules' closes of EVERY cycle through the same
   `viewRecord` (`foldCloses`); one line at its top (`renderFoldHand`) counts the
   hand closes they leave out (NEXT100 #55). One case table, `tests/fixtures/record_cases.json`,
   holds `viewRecord` to the decision pack's own helpers
   (`tests/test_journal_record_mirror.py`, `test/journal_checkpoints.test.js`):
-  changing either side means editing both. The header sub-line carries the
-  open rows' cycle mix (the phone and tablet headline reserve is three
-  measured bands in journal.css); the slots line and the sector fold wait
+  changing either side means editing both. The top card's reserved height is
+  four measured bands in journal.css (re-measure when its words change); the
+  room-for-more line and the industry fold wait
   for the book like the table above them, never "60 of 60 slots free" over
   a full book; the fold's last line counts NASDAQ fills with no earnings
   date known at the fill (report only).
@@ -1886,9 +1938,9 @@ or book row moved in these phases. Phase 4's main run, the full replay, ran on
   2026, overnight: the live changes were reviewed again"). The fix
   for a REAL late-session halving booked as a share split came in on his yes.
 - **Rule words on screen follow the rules file:** system.html fills the entry
-  cells (`entry_cells`, `entry_cells_list`, `entry_cells_walk`), the cycle tag
-  and the listed-product row from `bot_rules.json`; the typed words are the
+  cells (`entry_cells`, `entry_cells_list`, `entry_cells_walk`), the day the rules
+  started, the cycle tag and the listed-product row from `bot_rules.json`; the typed words are the
   offline fallback, held to config by `tests/test_rule_wording.py`
   (`test/rule_wording.test.js` runs the page's own hydrator). The status sheet
   counts a cycle's closes with no target: a cycle's checkpoint lines, when it
-  has them, are the journal's strip.
+  has them, are the journal's "How the rules were tested" fold.
