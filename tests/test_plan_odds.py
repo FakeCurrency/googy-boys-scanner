@@ -308,23 +308,40 @@ def test_the_floors_are_the_ones_the_test_used():
 # ── the test's figures: one file for the page, one record in the decision doc ─
 
 def test_the_page_and_the_record_give_the_same_figures():
-    """public/data/plan_odds_test.json was written once, from the one run; no scan and no workflow writes it."""
+    """public/data/plan_odds_test.json was written once, from the one run; no scan and no workflow writes it. Every
+    figure in it stands in the record's own words, so neither can move alone."""
     got = json.loads((ROOT / "public" / "data" / "plan_odds_test.json").read_text(encoding="utf-8"))
     doc = (ROOT / "docs" / "DECISIONS_2026-10-14.md").read_text(encoding="utf-8")
-    doc = doc[doc.index("### What it said (opened once, 25 Dec 2026"):]
+    section = doc[doc.index("## 25 Dec 2026: which setups pay best?"):]
+    doc = section[section.index("### What it said (opened once, 25 Dec 2026"):]
+    flat, before = " ".join(doc.split()), " ".join(section.split())
 
     def table(name):
-        line = next(x for x in doc.splitlines() if x.startswith(f"| {name} |"))
-        return [float(c.strip().rstrip("%").replace(",", "")) for c in line.split("|")[2:-1]]
+        lines = [x for x in doc.splitlines() if x.startswith(f"| {name} |")]
+        assert len(lines) == 1, name
+        return [float(c.strip().rstrip("%").replace(",", "")) for c in lines[0].split("|")[2:-1]]
     for name, key in (("It said, in 100", "said"), ("Made money", "made"), ("Setups", "setups"),
                       ("Average a trade after fees", "pct")):
-        rows = [x for x in doc.splitlines() if x.startswith(f"| {name} |")]
-        assert len(rows) == 1 and table(name) == [c[key] for c in got["chance"]], name
-    assert f"{got['setups']:,} setups" in doc and f"said {got['said']}, was {got['made']}" in doc
-    hi, lo = got["high"], got["rest"]
-    flat = " ".join(doc.split())
-    assert (f"The {hi['setups']:,} setups it put at 60 or more won {hi['made']} times in 100, but the wins were small: "
-            f"+{hi['wins']}% against losses of {-hi['losses']}%, +{hi['pct']}% a trade. The rest won {lo['made']} in 100, "
-            f"+{lo['wins']}% against {-lo['losses']}%, +{lo['pct']}% a trade.") in flat
+        assert table(name) == [c[key] for c in got["chance"]], name
+    hi, lo, fee, pay = got["high"], got["rest"], got["broker_minimum"], got["pay"]
+    for said in (
+        f"{got['setups']:,} setups (ASX 5,413, NASDAQ 13,399)",
+        f"*Makes money:* said {got['said']}, was {got['made']}.",
+        f"*Reaches target 1:* said {got['t1']['said']}, was {got['t1']['was']};",
+        f"*Stopped first:* said {got['stop']['said']}, was {got['stop']['was']};",
+        f"The worst half-year was {got['worst_half_year']} apart (up to {got['worst_before']} in the open years,",
+        f"The {hi['setups']:,} setups it put at {got['high_from']} or more won {hi['made']} times in 100, but the wins were "
+        f"small: +{hi['wins']}% against losses of {-hi['losses']}%, +{hi['pct']}% a trade. The rest won {lo['made']} in 100, "
+        f"+{lo['wins']}% against {-lo['losses']}%, +{lo['pct']}% a trade.",
+        f"At the assumed minimum of A${fee['asx']} a deal on A${fee['on']:,}, the ASX setups it put at {got['high_from']} or "
+        f"more made money {fee['asx_high_made']} times in 100, not {fee['asx_high_before']},",
+        f"{pay['asx']['errors']} errors, {pay['needed']} needed", f"{pay['nasdaq']['errors']} errors |",
+        f"about {pay['tried']:,} forms were tried",
+    ):
+        assert said in flat, said
+    row = next(x for x in doc.splitlines() if x.startswith("| In R (error) |"))
+    assert [float(c.split("(")[0]) for c in row.split("|")[2:4]] == pytest.approx([pay["asx"]["r"], pay["nasdaq"]["r"]], abs=0.0051)
+    assert "Locked: 1 Aug 2022 to 31 Oct 2026" in before and (got["from"], got["to"]) == ("2022-08", "2026-10")
+    assert got["least_setups"] == 200 <= min(c["setups"] for c in got["chance"]) and got["run"] == "2026-12-25"
     for path in [*(ROOT / "scanner").rglob("*.py"), *(ROOT / "scripts").rglob("*.py"), *(ROOT / ".github").rglob("*.yml")]:
         assert "plan_odds_test" not in path.read_text(encoding="utf-8"), path.name

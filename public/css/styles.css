@@ -1920,10 +1920,9 @@ body { letter-spacing: -0.012em; }
 .rday.up { color: var(--green); }
 .rday.down { color: var(--red-ink); }
 .rday.est { opacity: 0.9; }   /* an estimate (its title says so; UI100 #33 dropped the "~") */
-/* The chance of making money (owner, 2026-12-25): a plain number, never a colour
-   (a high one is a near target, not a better trade). 60 and over stands out. */
+/* The chance of making money (owner, 2026-12-25): one plain style for every number.
+   A high one is a near target, not a better trade, so nothing makes it stand out. */
 .rodds { font: 600 11px/1 var(--mono); color: var(--muted); white-space: nowrap; }
-.rodds.hi { color: var(--text); font-weight: 800; }
 .skeleton { height: 76px; }
 @media (max-width: 680px) {
   .row-price { min-width: 68px; padding: 0 2px; }

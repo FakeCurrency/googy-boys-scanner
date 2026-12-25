@@ -215,26 +215,32 @@
    * the formula had never seen (docs/DECISIONS_2026-10-14.md, "which setups pay
    * best?"). It is not rerun, so the file never changes. The same test found no
    * kind of setup that paid best: said here, and nowhere drawn as a colour. */
-  const PAY_RULE = { calm: "the calmest shares, against the wildest", crowd: "shares above the price of their year's busiest days, against those below it" };
+  const PAY_RULE = { calm: "the calmest fifth of the list against the wildest",
+    crowd: "the fifth furthest above the price of their year's busiest days against the fifth furthest below it" };
   function oddsCard(t) {
     if (!t || t.v !== 1 || !Array.isArray(t.chance)) return "";
     const month = (ym) => { const [y, m] = String(ym).split("-"); return `${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[m - 1]} ${y}`; };
     const p1 = (v) => (num(v) == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`);
     const n0 = (v) => (num(v) == null ? "—" : Math.round(v).toLocaleString("en-AU"));
-    const hi = t.high || {}, lo = t.rest || {}, pay = t.pay || {};
-    const one = (m, name) => (pay[m] ? `on ${name}, ${PAY_RULE[pay[m].rule] || "the best rule"} (${pay[m].r > 0 ? "+" : ""}${pay[m].r}R, ${pay[m].errors.toFixed(1)} times its own error)` : "");
+    const hi = t.high || {}, lo = t.rest || {}, pay = t.pay || {}, fee = t.broker_minimum, two = [["t1", "Target 1"], ["stop", "The stop first"]];
+    const one = (m, name) => (pay[m] ? `on ${name}, ${PAY_RULE[pay[m].rule] || "the best rule"} (${pay[m].r < 0 ? "−" : "+"}${Math.abs(pay[m].r)}R, ${pay[m].errors.toFixed(1)} times its own error)` : "");
     return `<h3 class="bt-h">How often a plan like this wins <span class="bt-when">tested once, ${esc(t.run)}</span></h3>` +
-      `<p class="bt-lead">The “% win” on the deck: how many in 100 plans of that shape make money inside 28 days, after fees. It comes from how far ` +
-      `the stop and target 1 are and how much the share moves in a day. Nothing in it was fitted to results. On ${n0(t.setups)} ASX and NASDAQ ` +
-      `setups it had never seen, ${esc(month(t.from))} to ${esc(month(t.to))}, it said ${t.said} in 100 and ${t.made} made money.</p>` +
+      `<p class="bt-lead">The “% win” on the deck: how many in 100 plans of that shape make money inside 28 days when bought at the last close, after ` +
+      `about 0.1% in fees. It comes from how far the stop and target 1 are and how much the share moves in a day. Nothing in it was fitted to results. ` +
+      `On ${n0(t.setups)} ASX and NASDAQ setups it had never seen, ${esc(month(t.from))} to ${esc(month(t.to))}, it said ${t.said.toFixed(1)} in 100 and ${t.made.toFixed(1)} made money. ` +
+      two.map(([k, name]) => (t[k] ? `${name}: said ${t[k].said.toFixed(1)}, was ${t[k].was.toFixed(1)}. ` : "")).join("") +
+      `No number on a row means its kind was not tested, not that the chance is low.</p>` +
       `<table class="sys-t bt-t"><tr><th>It said</th><th>made money</th><th>setups</th><th>average a trade</th></tr>` +
       t.chance.map((c) => `<tr><td>${int(c.said)} in 100</td><td>${int(c.made)}</td><td>${n0(c.setups)}</td><td>${p1(c.pct)}</td></tr>`).join("") + `</table>` +
+      `<p class="bt-cov">Steps with fewer than ${int(t.least_setups)} setups are left out.</p>` +
       `<p class="bt-lead"><strong>A high chance did not pay more.</strong> The setups it put at ${int(t.high_from)} or more won ${int(hi.made)} in 100, but the wins ` +
       `averaged ${p1(hi.wins)} and the losses ${p1(hi.losses)}. The rest won ${int(lo.made)} in 100, ${p1(lo.wins)} against ${p1(lo.losses)}. ` +
+      (fee ? `And a broker's minimum eats a small win: at A$${fee.asx} a deal on A$${n0(fee.on)}, the ASX setups it put at ${int(t.high_from)} or more made money ` +
+        `${int(fee.asx_high_made)} times in 100, not ${int(fee.asx_high_before)}. ` : "") +
       `The whole market moves it too: single half-years were up to ${int(t.worst_half_year)} in 100 out here, and up to ${int(t.worst_before)} in the years before.</p>` +
       `<p class="bt-lead"><strong>Which kind of setup pays best? None showed it.</strong> About ${n0(pay.tried)} ideas were tried on the years before. The best one ` +
       `for each market was then tested once on these years: ${[one("asx", "the ASX"), one("nasdaq", "NASDAQ")].filter(Boolean).join("; ")}. ` +
-      `It takes ${pay.needed} times to rule out luck, so no row on the deck is coloured for it.</p>`;
+      `The mark set beforehand was ${pay.needed} times, so no row on the deck is coloured for it.</p>`;
   }
   function showOdds() {
     const el = $("#sys-odds");
@@ -271,7 +277,7 @@
   function wireRetry() {
     const b = typeof document.getElementById === "function" ? document.getElementById(RETRY_ID) : null;
     if (b && typeof b.addEventListener === "function") {
-      b.addEventListener("click", () => { b.disabled = true; show(); });
+      b.addEventListener("click", () => { b.disabled = true; showOdds(); show(); });
     }
   }
 

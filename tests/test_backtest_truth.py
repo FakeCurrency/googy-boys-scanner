@@ -457,9 +457,9 @@ def test_no_page_renders_a_dollar_figure_off_a_BACKTEST_artefact():
 
     `total_usd` is a legitimate field on the LIVE book (`vivek_bot_book.json`,
     written by `vivek_guard`) and a trap on the backtest, and the two look
-    identical at a call site. Today the Insights page reads `total_r` and the
-    entry chips read `expectancy_r` — both ratios, both basis-free — and no
-    client file touches the dollars at all. This pins that, scoped to the files
+    identical at a call site. Today the Insights page reads `total_r`, a ratio
+    and basis-free, and no client file touches the dollars at all (the deck's
+    entry chips read `expectancy_r` until 25 Dec 2026). This pins that, scoped to the files
     that actually fetch a backtest artefact so it cannot go red on an unrelated
     live-book render elsewhere.
 
@@ -514,7 +514,7 @@ def test_long_only_blocks_split_by_direction_correctly():
 
 
 def test_the_new_blocks_are_ADDITIVE_nothing_renamed_or_removed():
-    # loadEntryQuality reads results.by_entry_type; every pre-existing block
+    # The system page reads results.by_entry_type; every pre-existing block
     # must survive byte-named so no consumer anywhere changes behaviour.
     agg = bt.aggregate([_trade()])
     for key in ("overall", "by_entry_type", "by_timeframe", "by_market",
