@@ -3305,3 +3305,19 @@ later year has been opened):
 3. *The next setup* of a share may come on the day of the last one's day-29 close, not before.
 4. *That day's other rows*, for the marks as he would see them, are the judged rows of the same
    market and day that carry no mark. A share's marked row counts once until its day-29 close.
+5. **The yardstick was wrong, and is replaced (25 Dec, 01:15 UTC).** A setup was to be measured
+   against the average of its market's MONTH. That average holds days after the signal, so any score
+   that only knows "the market has just fallen" looks good by arithmetic. Six of the eleven agents
+   searching the open years found it by themselves and showed it on made-up prices with nothing in
+   them (3 to 6 errors, where the truth is zero). Each setup is now measured against the average of
+   THAT DAY's judged rows of its market, itself included: the list he would have been looking at.
+   On the same made-up prices that reads zero. The errors still come from the months.
+6. *July 2022* does not exist for the exam: its rows are neither judged, nor hold a share's place,
+   nor teach a forecast.
+7. *A share already marked keeps its place* among the day's three, and is not counted again.
+8. *An exact touch counts.* Bars and levels sit on one grid (steps of 0.005%), so a low equal to the
+   stop, or a high equal to a target, is a touch. The price floor is asked at the close and again at
+   the price paid.
+9. *The shuffles* hand the setups' results, each already measured against its own day, to other
+   setups of the same market and month.
+
