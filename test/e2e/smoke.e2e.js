@@ -14,6 +14,9 @@
  *      own colour; on a touch tablet a tap shows them one city per line, a
  *      title with no data-tip-lines as one paragraph, and a popover goes
  *      where it would have whatever was tapped before
+ *   9. the journal in plain words, on a first visit and with everything open
+ *  10. the password on both Close controls: nothing sent without one, a wrong
+ *      one refused, the right one sent once and kept nowhere
  * Any uncaught page error on any page fails the run.
  *
  * FIXTURE DATA (REFINE200, 2026-10-14): every /data/ request is served from
@@ -637,6 +640,100 @@ const check = (ok, label) => {
       await pg.waitForFunction(() => document.querySelectorAll("#rows .row, .row[data-sym]").length > 0, null, { timeout: 15000 }).catch(() => {});
       const deck = await pg.evaluate(() => document.body.innerText + " " + [...document.querySelectorAll("[title]")].map((el) => el.title).join(" "));
       check(deck.length > 2000 && !codes(deck, ANY), `deck ${w}px: no filing code on screen or in a tooltip (${codes(deck, ANY) || "none"})`);
+      await pg.context().close();
+    }
+
+    // ── 10. THE PASSWORD ON THE CLOSE BUTTONS (owner, 2026-12-25) ───────────
+    // Real presses, on both controls. Nothing leaves the page: every POST to
+    // /api/close is answered here, and counted. The fixture book has no quiet
+    // trade in it, so three of its rows are marked as quiet on the way.
+    const quiet = JSON.parse(fs.readFileSync(fixture("vivek_bot_book.json"), "utf8"));
+    quiet.open.slice(0, 3).forEach((p) => { p.stale_pinged = quiet.summary.updated_day; });
+    for (const [w, h, touch] of [[390, 844, true], [844, 390, true], [1280, 900, false]]) {
+      const pg = await newPage({ width: w, height: h }, touch ? { hasTouch: true, isMobile: true } : {});
+      const posts = [], said = [], WORD = "open sesame";
+      const no = { ok: false, wrong_password: true, message: "That is not the password, so nothing was closed." };
+      await pg.route("**/api/close", (r) => {
+        const sent = r.request().postDataJSON(), right = sent.password === WORD;
+        posts.push(sent);
+        r.fulfill({ status: right ? 202 : 403, contentType: "application/json", body: JSON.stringify(right ? { ok: true, message: "queued" } : no) });
+      });
+      await pg.route("**/data/vivek_bot_book.json*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(quiet) }));
+      pg.on("dialog", (d) => { said.push(`${d.type()}: ${d.message()}`); d.accept(); });
+      const visit = async () => {
+        await pg.goto(`${BASE}/journal.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
+        await pg.waitForFunction(() => document.querySelectorAll("#bot-open tbody tr").length && document.querySelector("#stalled-strip details"), null, { timeout: 15000 }).catch(() => {});
+        await pg.evaluate(() => { document.querySelector("#bot-emergency").open = true; document.querySelectorAll("#stalled-strip details").forEach((d) => { d.open = true; }); });
+      };
+      const box = (id) => pg.evaluate((i) => { const b = document.getElementById(i), r = b.getBoundingClientRect(), c = getComputedStyle(b);
+        return { value: b.value, focus: document.activeElement === b, type: b.type, h: Math.round(r.height), px: parseFloat(c.fontSize), label: b.closest("label").textContent.trim() }; }, id);
+      const until = async (fn) => { for (let i = 0; i < 60 && !fn(); i++) await pg.waitForTimeout(50); };
+      const bar = () => pg.evaluate(() => document.querySelector("#stalled-strip .st-bar").innerText.replace(/\s+/g, " "));
+      const tall = (sel) => pg.evaluate((q) => Math.round(document.querySelector(q).getBoundingClientRect().height), sel);
+
+      // "Close all"
+      await visit();
+      const open = await pg.evaluate(() => document.querySelectorAll("#bot-open tbody tr").length);
+      for (const b of [await box("bot-close-pass"), await box("st-close-pass")]) {
+        check(b.type === "password" && b.label === "Password" && b.h >= (touch ? 44 : 36) && (!touch || b.px >= 16), `close ${w}px: a masked, labelled password box a thumb can hit (${JSON.stringify(b)})`);
+      }
+      check(!touch || (await tall("[data-closeall]")) >= 44, `close all ${w}px: so is the button (${await tall("[data-closeall]")}px)`);
+      check(!(await pg.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)), `close ${w}px: no sideways scroll with both boxes on show`);
+      await pg.click("[data-closeall]");
+      check(!posts.length && said.length === 1 && /^alert: Type the password first/.test(said[0]) && (await box("bot-close-pass")).focus,
+        `close all ${w}px: no password, nothing sent (${said.join(" | ")})`);
+      // Enter closes nothing and asks nothing: the question opens with OK lit, so
+      // a second Enter, or one held down, would answer it before it can be read
+      said.length = 0;
+      await pg.fill("#bot-close-pass", WORD);
+      await pg.keyboard.press("Enter"); await pg.keyboard.press("Enter");
+      await pg.waitForTimeout(150);
+      check(!posts.length && !said.length && (await box("bot-close-pass")).value === WORD, `close all ${w}px: Enter twice in the box closes nothing (${posts.length} sent, ${said.length} questions)`);
+      await pg.fill("#bot-close-pass", "not it");
+      await pg.click("[data-closeall]");
+      await until(() => said.length > 1);
+      check(posts.length === 1 && posts[0].password === "not it" && posts[0].closes.length === open &&
+        said[0].startsWith(`confirm: Close ALL ${open} open trades now?`) && said[1] === `alert: The close was NOT queued.\n\n${no.message}`,
+      `close all ${w}px: it asks first, and a wrong word is refused (${posts.length} sent | ${said.join(" | ").replace(/\n+/g, " / ")})`);
+      const after = await box("bot-close-pass");
+      check(after.value === "" && after.focus && (await pg.evaluate(() => !!document.querySelector("[data-closeall]"))), `close all ${w}px: ... the box is empty for another try and the button is free`);
+      said.length = 0;
+      await pg.fill("#bot-close-pass", WORD);
+      await pg.click("[data-closeall]");
+      await until(() => said.length > 1);
+      check(posts.length === 2 && posts[1].password === WORD && /^alert: \d+ closes queued as one run/.test(said[1]) && (await box("bot-close-pass")).value === "" &&
+        (await pg.evaluate(() => document.querySelector("#bot-close-all").innerText)).toUpperCase() === "LANDING…",
+      `close all ${w}px: the right word goes once, leaves the box, and the button waits (${posts.length} sent)`);
+
+      // the small Close buttons under the quiet trades
+      posts.length = said.length = 0;
+      await visit();
+      const rowAt = () => pg.evaluate(() => Math.round(document.querySelector("#stalled-strip .st-picks").getBoundingClientRect().top + window.scrollY));
+      const listAt = await rowAt();
+      const picks = await pg.evaluate(() => [...document.querySelectorAll("#stalled-strip button.st-x")].slice(0, 2).map((b) => { b.click(); return b.dataset.sym; }));
+      check((await rowAt()) === listAt, `quiet trades ${w}px: a pick moves nothing under the finger (${listAt} -> ${await rowAt()})`);
+      check(!touch || Math.min(await tall("#stalled-strip .st-go"), await tall("#stalled-strip .st-clear"), await tall("#stalled-strip button.st-x")) >= 44, `quiet trades ${w}px: every button is a thumb high`);
+      await pg.click("#stalled-strip .st-go");
+      check(picks.length === 2 && !posts.length && /^Type the password first\. Nothing was sent\. 2 picked/.test(await bar()) && (await box("st-close-pass")).focus,
+        `quiet trades ${w}px: no password, nothing sent, the picks stay (${await bar()})`);
+      await pg.fill("#st-close-pass", WORD);
+      await pg.keyboard.press("Enter"); await pg.keyboard.press("Enter");
+      await pg.waitForTimeout(150);
+      check(!posts.length, `quiet trades ${w}px: Enter in the box closes nothing either (${posts.length} sent)`);
+      await pg.fill("#st-close-pass", "not it");
+      await pg.click("#stalled-strip .st-go");
+      await until(() => posts.length);
+      await pg.waitForFunction(() => /not the password/.test(document.querySelector("#stalled-strip .st-bar").innerText), null, { timeout: 5000 }).catch(() => {});
+      check(posts.length === 1 && posts[0].password === "not it" && /^That is not the password, so nothing was closed\. 2 picked/.test(await bar()) && (await box("st-close-pass")).value === "",
+        `quiet trades ${w}px: a wrong word is refused, the box emptied, the picks stay (${await bar()})`);
+      await pg.fill("#st-close-pass", WORD);
+      await pg.click("#stalled-strip .st-go");
+      await until(() => posts.length > 1);
+      await pg.waitForFunction(() => /^landing/.test(document.querySelector("#stalled-strip .st-bar").innerText), null, { timeout: 5000 }).catch(() => {});
+      check(posts.length === 2 && posts[1].password === WORD && posts[1].closes.map((c) => c.symbol).join() === picks.join() && /^landing…/.test(await bar()) && (await box("st-close-pass")).value === "",
+        `quiet trades ${w}px: the right word closes the ones picked, once (${posts.length > 1 ? posts[1].closes.length : 0} closes | ${(await bar()).slice(0, 40)})`);
+      check(!(await pg.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie, location.href]))).includes(WORD), `close ${w}px: the word is kept nowhere in the browser`);
+      check(!said.length, `quiet trades ${w}px: no pop-up (${said.join(" | ") || "none"})`);
       await pg.context().close();
     }
 

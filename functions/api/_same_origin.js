@@ -5,8 +5,10 @@
  * journal's close-all and the stalled strip), and both used to accept any POST
  * from anywhere: a page on another site could submit a form at them and spend
  * a GitHub Actions run, or close bot-book positions, using the visitor's
- * browser. Cloudflare Access is the real fix and is the owner's to switch on
- * (REFINE200 #55); this is the part code can do.
+ * browser. Closing has asked for the owner's password since 2026-12-25
+ * (close.js), and this stays in front of it; SCAN has this and its own limits.
+ * Cloudflare Access is the stronger lock on both and the owner's to switch on
+ * (REFINE200 #55).
  *
  * Two independent checks, either of which stops a cross-site browser request:
  *
@@ -22,9 +24,9 @@
  *
  * A request carrying NEITHER provenance header is not from a browser (every
  * current browser sends Origin on a POST), so it cannot be a cross-site forgery
- * and is let through to the endpoint's own rate limits. Forging these headers
- * is trivial for a non-browser client, which is why they protect only against
- * CSRF and why Cloudflare Access is still the item that matters.
+ * and is let through: for a close to the password, for a scan to its rate
+ * limits. Forging these headers is trivial for a non-browser client, which is
+ * why they protect only against CSRF.
  *
  * Returns null when the request may proceed, else { status, message } for the
  * caller to wrap in its own JSON shape (each endpoint answers a different UI).

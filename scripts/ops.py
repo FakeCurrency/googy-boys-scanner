@@ -40,7 +40,9 @@ SECRETS (GitHub Actions secrets, read from env -- never printed)
 
 REDACTION IS THE ONLY SECURITY PROPERTY HERE and it is pinned in
 tests/test_ops.py: any secret value present in the environment or passed in the
-args is masked out of everything printed, `key=...` query values in job URLs are
+args is masked out of everything printed (from six characters up, since masking
+a shorter one would blank half of an ordinary text; the value of a cf-set-var
+that did not go through at any length), `key=...` query values in job URLs are
 masked, and cf-list-vars prints names and types but NEVER values -- Cloudflare
 returns plain_text values in the clear, and a run log is a public artefact on a
 public repo. `GH_DISPATCH_TOKEN` was stored as plain Text at the time of
@@ -96,10 +98,11 @@ def _secret_values(env=None):
     return vals
 
 
-def redact(text, env=None, extra=()):
-    """Mask every secret value and every `key=<value>` query parameter."""
+def redact(text, env=None, extra=(), always=()):
+    """Mask every secret value and every `key=<value>` query parameter. A value
+    in `extra` is masked from six characters up, one in `always` at any length."""
     out = str(text)
-    for v in list(_secret_values(env)) + [e for e in extra if e and len(str(e)) >= 6]:
+    for v in list(_secret_values(env)) + [e for e in extra if e and len(str(e)) >= 6] + [e for e in always if e]:
         for form in (str(v), json.dumps(str(v))[1:-1]):      # as it is, and as JSON prints it
             out = out.replace(form, "***")
     out = re.sub(r"([?&](?:key|token|secret)=)[^&\s\"']+", r"\1***", out)
@@ -398,22 +401,26 @@ def main(argv=None):
     # Values the caller passed in (a var value, a job URL with a key) are
     # secrets too, whatever the env says.
     extra = [v for k, v in args.items() if isinstance(v, str) and k not in _PLAIN_ARGS]
+    # A refusal or an error may quote the value being set, and redact() leaves the
+    # shortest alone unless told. A 200 prints names and types only.
+    always = [str(args["value"])] if action == "cf-set-var" and args.get("value") else []
     try:
         status, result = run(action, args)
     except OpsError as e:
         print(f"ops: {redact(e, extra=extra)}")
         return 2
     except urllib.error.URLError as e:
-        print(f"ops: network error: {redact(e, extra=extra)}")
+        print(f"ops: network error: {redact(e, extra=extra, always=always)}")
         return 3
     except Exception as e:  # noqa: BLE001 -- a raw traceback would skip redact()
         # e.g. http.client.InvalidURL quotes the whole path, key= and all.
-        print(f"ops: {type(e).__name__}: {redact(e, extra=extra)}")
+        print(f"ops: {type(e).__name__}: {redact(e, extra=extra, always=always)}")
         return 4
     text = json.dumps(result, indent=2, sort_keys=True) if not isinstance(result, str) else result
     print(f"ops: {action} -> HTTP {status}")
-    print(redact(text, extra=extra))
-    return 0 if 200 <= int(status) < 300 else 1
+    done = 200 <= int(status) < 300
+    print(redact(text, extra=extra, always=() if done else always))
+    return 0 if done else 1
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-/* Best-effort access logging for the unauthenticated dispatch endpoints
+/* Best-effort access logging for the dispatch endpoints anybody can call
  * (/api/close, /api/scan, and the heals /api/heartbeat dispatches) — 2026-08-20.
  *
  * WHY: after the 2026-08-20 bad-commit incident there was nothing to read to
@@ -10,8 +10,8 @@
  *   - BEST-EFFORT ONLY. Every KV touch is inside try/catch; a logging failure
  *     must never block or fail the close/scan action it describes.
  *     Callers route through ctx.waitUntil() so it does not even add latency.
- *   - NO REQUEST BODIES. Close bodies carry trade details; only the envelope
- *     is recorded.
+ *   - NO REQUEST BODIES. Close bodies carry trade details and the password
+ *     (close.js); only the envelope is recorded.
  *   - WRITES STAY PROPORTIONAL TO RARE EVENTS. KV writes are the scarce
  *     resource (~1k/day free vs 100k reads), so nothing a caller can repeat at
  *     will may cost a write per request.

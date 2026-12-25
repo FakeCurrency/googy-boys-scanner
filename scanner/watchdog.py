@@ -776,8 +776,8 @@ def _no_trade_finding(key: str, market: str, rows: list, at: dt.datetime,
         f"feed gave, so its stop cannot be hit until it trades again, and a time stop would "
         f"sell it at that price. What to do: look up its announcements. A trading halt ends by "
         f"itself, and the first run that sees a trade clears this. If it has stopped for good "
-        f"(taken over, suspended, delisted), closing it is what the journal page's Emergency "
-        f"close is for")
+        f"(taken over, suspended, delisted), ask Claude to close that one trade: the journal "
+        f"page's Emergency close closes every trade at once, or the quiet ones you pick")
 
 
 def _behind_finding(key: str, market: str, rows: list, at: dt.datetime,
@@ -1025,8 +1025,8 @@ def _unpriced_finding(market: str, rows) -> dict | None:
         f"to do: look the name up. If it still trades, the price feed is dropping it: "
         f"tap SCAN for that market, and ask Claude to look if it is still listed the "
         f"next day. If it has stopped trading for good (taken over, renamed, delisted) "
-        f"no price will come back, and closing it is what the journal page's Emergency "
-        f"close is for")
+        f"no price will come back: ask Claude to close that one trade. The journal page's "
+        f"Emergency close closes every trade at once, or the quiet ones you pick")
     found["names"] = stuck              # who is past the red line: raise_alarm reads it
     return found
 

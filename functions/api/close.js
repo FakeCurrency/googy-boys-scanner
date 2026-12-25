@@ -8,7 +8,32 @@
  *
  * Request: POST, Content-Type application/json, same-origin (_same_origin.js,
  * REFINE200 #52), body
- *   { journal_type: "bot", closes: [{symbol, market, direction, price}, ...] }
+ *   { journal_type: "bot", password, closes: [{symbol, market, direction, price}, ...] }
+ *
+ * THE PASSWORD (owner, 2026-12-25: "I like this option: you keep the button,
+ * with a login on"). The site is public and so was this button. The word is the
+ * Cloudflare secret CLOSE_PASSWORD and nothing else: it is his, and it is never
+ * written in this repository (which anybody can read), a log or a message. It is
+ * checked before what to close is looked at: only the other-site check, the
+ * address check and reading the JSON come first. So a wrong one touches no
+ * limiter, sends nothing, and writes nothing but the access log's one marker an
+ * hour for each caller. No secret set = 503, never an open button.
+ *   A wrong or missing password is a 403 and never a 401, which the page may take
+ *   for Cloudflare's own login (js/util.js loginAnswered).
+ *   There is no count of wrong tries: a counter would let a stranger spend the KV
+ *   writes the limiters live on.
+ *
+ * THE OLD COPIES OF THE SITE. Cloudflare keeps every past deploy, for good, at an
+ * address of its own (<hash>.googy-boys-scanner.pages.dev), running the code and
+ * the settings of its day. Three things keep them out:
+ *   - the copies from before the password never ask for it, so close_position.yml
+ *     closes nothing unless its `confirm` list says CLOSE, which only this version
+ *     sends (tests/test_close_password.py);
+ *   - the copies made from now on would go on taking the word of their day after
+ *     he has changed it, so this answers at the site's own address alone;
+ *   - they all share this KV, so the limiter's keys here are its own
+ *     (ratelimit:pwclose:*). A stranger at an old copy's button would otherwise
+ *     take the owner's minute and use up his day.
  *
  * ONE SHAPE (REFINE200 #172, 2026-10-14). This is the BATCH shape (2026-08-13):
  * N bot-book closes in ONE workflow run -- nine closes as nine serial runs was
@@ -37,9 +62,9 @@
 import { withAccessLog } from "./_access_log.js";
 import { dispatchWorkflow } from "./_dispatch.js";
 import { crossSiteRefusal } from "./_same_origin.js";
-import { cleanSecret } from "./_secrets.js";
+import { cleanSecret, secretEquals } from "./_secrets.js";
 import { loginPage } from "./_login_page.js";
-import { CLOSE_PRICE_BAND, CLOSE_DAILY_CAP, CLOSE_BATCH_MAX, CLOSE_COOLDOWN_SEC,
+import { SITE_HOST, CLOSE_PRICE_BAND, CLOSE_DAILY_CAP, CLOSE_BATCH_MAX, CLOSE_COOLDOWN_SEC,
          CLOSE_REPEAT_SEC, BOOK_MARKETS, dayKey, readDayCounts, claimNonce,
          ghRepo, ghRef } from "./_limits.js";
 
@@ -50,6 +75,7 @@ import { CLOSE_PRICE_BAND, CLOSE_DAILY_CAP, CLOSE_BATCH_MAX, CLOSE_COOLDOWN_SEC,
 // requests, per UTC day, REFINE200 #53: one full-book close-all is 60, the book
 // cap), CLOSE_BATCH_MAX (the batch gate below) and CLOSE_COOLDOWN_SEC.
 const BOOK = "/data/vivek_bot_book.json";
+const DAY = "ratelimit:pwclose:day:";   // the limiter's own keys: see THE OLD COPIES above
 
 const json = (status, body) =>
   new Response(JSON.stringify(body), {
@@ -59,15 +85,38 @@ const json = (status, body) =>
 
 export const onRequestGet = () => loginPage("/api/close");
 
+/* Null when the password is right, else the answer that refuses the request (see
+ * the header). Ends are trimmed on both sides, as every secret's are; only a
+ * string is a password. `wrong_password` puts the page's cursor back in its box.
+ * The word typed is never echoed, logged or sent on: the dispatch below is built
+ * from the validated closes alone.
+ * The last message is for a page that sent no word: a tab left open since before
+ * there was one (reload), or a browser that kept an old script under the new
+ * page's name (a private window is the way round that). */
+function passwordRefusal(env, typed) {
+  const password = cleanSecret(env.CLOSE_PASSWORD);
+  if (!password) {
+    return json(503, { ok: false,
+      message: "No password has been set for closing trades, so nothing was closed. Ask Claude to set one, " +
+        "or close them on GitHub: Actions, Close position (manual)." });
+  }
+  const said = typeof typed === "string" ? cleanSecret(typed) : "";
+  if (secretEquals(said, password)) return null;
+  return json(403, { ok: false, wrong_password: true,
+    message: said ? "That is not the password, so nothing was closed. Type it again, or ask Claude for a new one if it is forgotten."
+      : "Closing trades needs the password, so nothing was closed. Reload this page and type it in the box beside the button. " +
+        "If it still says this, open the page in a private window." });
+}
+
 export const onRequestPost = withAccessLog("/api/close", async ({ request, env }) => {
   const refused = crossSiteRefusal(request);
   if (refused) return json(refused.status, { ok: false, message: refused.message });
 
-  if (!cleanSecret(env.GH_DISPATCH_TOKEN)) {
-    return json(503, {
-      ok: false,
-      message: "GH_DISPATCH_TOKEN not configured — add it to Cloudflare Pages env vars.",
-    });
+  // Cloudflare sends a request to a copy by its host name, so this cannot be
+  // talked round: no request that reaches an old copy names the main address.
+  if (new URL(request.url).host !== SITE_HOST) {
+    return json(403, { ok: false,
+      message: `This is an old copy of the site, so nothing was closed. Open https://${SITE_HOST}/journal instead.` });
   }
 
   let body;
@@ -77,11 +126,21 @@ export const onRequestPost = withAccessLog("/api/close", async ({ request, env }
     return json(400, { ok: false, message: "Invalid JSON body." });
   }
 
+  const locked = passwordRefusal(env, body?.password);
+  if (locked) return locked;
+
+  if (!cleanSecret(env.GH_DISPATCH_TOKEN)) {
+    return json(503, {
+      ok: false,
+      message: "GH_DISPATCH_TOKEN not configured — add it to Cloudflare Pages env vars.",
+    });
+  }
+
   // Validated entry-by-entry and then RE-SERIALISED from the validated fields
   // only — the raw client JSON never reaches the workflow input, so nothing
   // unvalidated can ride along in it.
   if (!Array.isArray(body?.closes)) {
-    return json(400, { ok: false, message: 'Send {"journal_type": "bot", "closes": [...]}; a single close is a one-entry batch.' });
+    return json(400, { ok: false, message: 'Send {"journal_type": "bot", "password": "...", "closes": [...]}; a single close is a one-entry batch.' });
   }
   if (body.journal_type !== "bot") {
     return json(400, { ok: false, message: "Batch close is bot-book only." });
@@ -133,6 +192,7 @@ export const onRequestPost = withAccessLog("/api/close", async ({ request, env }
     exit_date: "",
     journal_type: "bot",
     batch: JSON.stringify(entries),
+    confirm: "CLOSE",   // the password was right (the header: what the older copies cannot say)
   }, entries.length, batchFingerprint(entries), perMarketCount(entries));
 });
 
@@ -230,7 +290,7 @@ async function priceBandRefusal(env, request, entries) {
 //
 // PER-MARKET DAY COUNTERS (audit A2, owner ruling 2026-12-02). The 60-closes
 // cap stays GLOBAL (one full-book close-all is one day's allowance), but it is
-// now the SUM of three per-market counters (ratelimit:close:day:<market>:<date>,
+// now the SUM of three per-market counters (ratelimit:pwclose:day:<market>:<date>,
 // _limits.js dayKey/readDayCounts): a batch adds each market's share to that
 // market's own key, so no market's write overwrites another's count. The batch
 // cooldown and the repeat guard stay ONE key each on purpose: they are claims
@@ -244,8 +304,8 @@ async function dispatchClose(env, inputs, nCloses, fingerprint = "", byMarket = 
 
   let refundGuard = null;
   if (env.JOURNAL_KV) {
-    const cdKey = "ratelimit:close:batch";
-    const repeatKey = "ratelimit:close:last";
+    const cdKey = "ratelimit:pwclose:batch";
+    const repeatKey = "ratelimit:pwclose:last";
     const today = new Date().toISOString().slice(0, 10);
     const markets = Object.keys(byMarket).filter((m) => BOOK_MARKETS.includes(m));
     let per = {};
@@ -262,7 +322,7 @@ async function dispatchClose(env, inputs, nCloses, fingerprint = "", byMarket = 
           message: "These exact closes were requested in the last few minutes and that run is still landing — " +
             "the book updates when it does. Nothing new was sent." });
       }
-      const counts = await readDayCounts(env.JOURNAL_KV, "ratelimit:close:day:", BOOK_MARKETS, today);
+      const counts = await readDayCounts(env.JOURNAL_KV, DAY, BOOK_MARKETS, today);
       per = counts.per;
       const used = counts.total;
       if (used + nCloses > CLOSE_DAILY_CAP) {
@@ -289,7 +349,7 @@ async function dispatchClose(env, inputs, nCloses, fingerprint = "", byMarket = 
         wroteRepeat = true;
       }
       for (const m of markets) {
-        await env.JOURNAL_KV.put(dayKey("ratelimit:close:day:", m, today),
+        await env.JOURNAL_KV.put(dayKey(DAY, m, today),
           String(per[m] + byMarket[m]), { expirationTtl: 172800 });
         wroteDay.push(m);
       }
@@ -302,7 +362,7 @@ async function dispatchClose(env, inputs, nCloses, fingerprint = "", byMarket = 
       }
       for (const m of wroteDay) {
         try {
-          await env.JOURNAL_KV.put(dayKey("ratelimit:close:day:", m, today), String(per[m]), { expirationTtl: 172800 });
+          await env.JOURNAL_KV.put(dayKey(DAY, m, today), String(per[m]), { expirationTtl: 172800 });
         } catch (_) { /* best-effort */ }
       }
       return json(503, { ok: false, kv_ok: false,
@@ -314,7 +374,7 @@ async function dispatchClose(env, inputs, nCloses, fingerprint = "", byMarket = 
         await env.JOURNAL_KV.delete(cdKey);
         if (wroteRepeat) await env.JOURNAL_KV.delete(repeatKey);
         for (const m of wroteDay) {
-          await env.JOURNAL_KV.put(dayKey("ratelimit:close:day:", m, today), String(per[m]), { expirationTtl: 172800 });
+          await env.JOURNAL_KV.put(dayKey(DAY, m, today), String(per[m]), { expirationTtl: 172800 });
         }
       } catch (_) { /* refund is best-effort */ }
     };

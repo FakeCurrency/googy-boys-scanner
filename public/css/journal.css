@@ -988,6 +988,25 @@ details.jr-fold.jr-fold-quiet > summary {
 .jr-emergency > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 3px; }
 .jr-emergency-note { margin: 4px 0 8px; font: 500 12px/1.45 var(--sans); color: var(--muted); max-width: 620px; }
 .jr-emergency .jr-close-all { margin-left: 0; }
+/* The password box (owner, 2026-12-25), beside this button and under the quiet
+   trades' list (stalled.js draws the same label). 16px wherever it is touched:
+   under that iOS zooms the page in on it, and styles.css sees to it only up to
+   680px, not on a phone held sideways or a tablet. */
+.close-pass {
+  display: inline-flex; align-items: center; gap: 8px; margin: 4px 10px 4px 0;
+  font: 600 13px/1.4 var(--sans); color: var(--text); vertical-align: middle;
+}
+.close-pass input {
+  width: 130px; min-height: 36px; box-sizing: border-box; padding: 6px 10px;
+  border: 1px solid var(--muted-2); border-radius: 8px;
+  background: var(--panel-2); color: var(--text); font: 600 14px/1.2 var(--sans);
+}
+.close-pass input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.st-picks + .close-pass { margin-top: 14px; }
+@media (max-width: 680px), (pointer: coarse) {
+  .close-pass input { font-size: 16px; min-height: 44px; }
+  .jr-emergency .jr-close-all { min-height: 44px; padding: 9px 12px; }
+}
 /* The way in when the login answered the button (journal.js closeAllLogin). */
 .jr-login-note { display: block; margin: 10px 0 0; font: 600 13px/1.5 var(--sans); color: var(--red-ink); max-width: 620px; }
 .jr-login-note .login-link { display: flex; width: max-content; margin-top: 8px; }

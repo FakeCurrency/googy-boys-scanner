@@ -127,12 +127,16 @@ function ghFetchStub(status) {
 
 // What the site's own pages send (app.js SCAN button, journal.js close-all,
 // stalled.js): a same-origin JSON POST. Every call below starts from this.
-const SITE = "https://x";
+const SITE = "https://googy-boys-scanner.pages.dev";   // closing answers at no other address
 const browserPost = (path, body, headers = {}) => new Request(SITE + path, {
   method: "POST",
   headers: { "Content-Type": "application/json", Origin: SITE, "Sec-Fetch-Site": "same-origin", ...headers },
   body: typeof body === "string" ? body : JSON.stringify(body),
 });
+
+// The password /api/close asks for (owner, 2026-12-25). Any word does here: the
+// real one is a Cloudflare secret, and no example below is a guess at it.
+const PASS = "open sesame";
 
 /* A KV whose writes all throw: what Cloudflare does once the free daily write
  * quota (1,000) is spent. Reads still work. */
@@ -331,7 +335,8 @@ const scanTests = async () => {
   });
   const good = (sym, price = 4.2) => ({ symbol: sym, market: "asx", direction: "long", price });
   const callBatch = (S, env, closes, jt = "bot", headers) =>
-    S.onRequestPost({ env, request: browserPost("/api/close", { journal_type: jt, closes }, headers) });
+    S.onRequestPost({ env: { CLOSE_PASSWORD: PASS, ...env },
+      request: browserPost("/api/close", { journal_type: jt, password: PASS, closes }, headers) });
   const callC = (S, env) => callBatch(S, env, [good("WES", 71.5)]);
 
   await test("close: failed dispatch refunds the cooldown and the closes it counted", async () => {
@@ -339,8 +344,8 @@ const scanTests = async () => {
     const S = loadC(ghFetchStub(403));
     const r = await callC(S, { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv });
     assert.equal(r.status, 502);
-    assert.ok(!kv.store.has("ratelimit:close:batch"));
-    const day = [...kv.store].find(([k]) => k.startsWith("ratelimit:close:day:"));
+    assert.ok(!kv.store.has("ratelimit:pwclose:batch"));
+    const day = [...kv.store].find(([k]) => k.startsWith("ratelimit:pwclose:day:"));
     assert.equal(day && day[1], "0");
   });
 
@@ -350,7 +355,7 @@ const scanTests = async () => {
       const S = loadC(ghFetchStub(status));
       const r = await callC(S, { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv });
       assert.equal(r.status, want);
-      assert.ok(kv.store.has("ratelimit:close:batch"), `cooldown must persist on ${status}`);
+      assert.ok(kv.store.has("ratelimit:pwclose:batch"), `cooldown must persist on ${status}`);
     }
   });
 
@@ -409,9 +414,9 @@ const scanTests = async () => {
     const S = loadC(ghFetchStub(204));
     const r = await callBatch(S, { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv }, [good("AAA"), good("BBB"), good("CCC")]);
     assert.equal(r.status, 202);
-    const dayKey = [...kv.store.keys()].find((k) => k.startsWith("ratelimit:close:day:"));
+    const dayKey = [...kv.store.keys()].find((k) => k.startsWith("ratelimit:pwclose:day:"));
     assert.equal(kv.store.get(dayKey), "3", "a 3-close batch is three closes against the day's 60");
-    assert.ok(kv.store.has("ratelimit:close:batch"), "the batch cooldown key is missing");
+    assert.ok(kv.store.has("ratelimit:pwclose:batch"), "the batch cooldown key is missing");
     // 58 already today: a 3-close batch would make 61 -- refused whole, nothing dispatched.
     let hits = 0;
     const S58 = loadC(async (...a) => { hits++; return ghFetchStub(204)(...a); });
@@ -427,7 +432,7 @@ const scanTests = async () => {
     const kv2 = fakeKV();
     const S2 = loadC(ghFetchStub(500));
     await callBatch(S2, { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv2 }, [good("AAA")]);
-    assert.ok(!kv2.store.has("ratelimit:close:batch"), "failed dispatch must refund the batch cooldown");
+    assert.ok(!kv2.store.has("ratelimit:pwclose:batch"), "failed dispatch must refund the batch cooldown");
   });
 
   suite("close.js — one shape, same-origin JSON, a sane exit price (REFINE200 #52 / #53 / #172)");
@@ -442,7 +447,8 @@ const scanTests = async () => {
       { symbol: "WES", market: "", price: 71.5, journal_type: "swing" },
       { symbol: "BTC", market: "scalp", price: 1, journal_type: "scalp" },
     ]) {
-      const r = await S.onRequestPost({ env: { GH_DISPATCH_TOKEN: "t" }, request: browserPost("/api/close", body) });
+      const r = await S.onRequestPost({ env: { GH_DISPATCH_TOKEN: "t", CLOSE_PASSWORD: PASS },
+        request: browserPost("/api/close", { ...body, password: PASS }) });
       assert.equal(r.status, 400, JSON.stringify(body));
     }
     assert.equal(hits, 0);
@@ -458,6 +464,7 @@ const scanTests = async () => {
       const c = js.slice(i, i + 400);
       assert.match(c, /"Content-Type": "application\/json"/, f + " must send JSON");
       assert.match(c, /journal_type: "bot"/, f);
+      assert.match(c, /password: pass/, f + " must send what was typed in the password box");
       assert.match(c, /closes:/, f + " must post the batch shape");
     }
   });
@@ -532,6 +539,133 @@ const scanTests = async () => {
   });
 };
 
+// ═════════ the password on every close (owner, 2026-12-25) ═══════════════════
+const passwordTests = async () => {
+  suite("close.js — the password: no word, no close, and it goes nowhere");
+
+  const said = [];                                   // whatever the endpoint logs
+  /* One POST. `typed` is what the box held (NONE = the page sent none, as every
+   * page loaded before the password did); `sent` collects the dispatches; `at`
+   * is the address it was posted to, `kv` the store it finds. */
+  const NONE = Symbol("no password in the body");
+  async function post(typed, { env = {}, body, headers, github = 204, at = SITE, kv = fakeKV() } = {}) {
+    const sent = [];
+    const S = loadModule("close.js", {
+      strip: [[/export const onRequestPost/, "globalThis.onRequestPost"]],
+      sandboxExtra: { console: { ...console, log: (m) => said.push(String(m)) },
+        fetch: async (url, opts) => { sent.push(JSON.parse(opts.body)); return ghFetchStub(github)(url, opts); } },
+    });
+    const send = body !== undefined ? body : { journal_type: "bot", closes: [{ symbol: "WES", market: "asx", direction: "long", price: 71.5 }] };
+    if (typed !== NONE && send && typeof send === "object") send.password = typed;
+    const res = await S.onRequestPost({ env: { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv, CLOSE_PASSWORD: PASS, ...env },
+      request: new Request(at + "/api/close", { method: "POST", body: typeof send === "string" ? send : JSON.stringify(send),
+        headers: { "Content-Type": "application/json", Origin: at, "Sec-Fetch-Site": "same-origin", ...headers } }) });
+    return { status: res.status, body: await res.json(), sent, kv };
+  }
+  const limiter = (kv) => kv.ops.filter(([, k]) => k.startsWith("ratelimit:"));
+
+  await test("the right word closes; blanks around it, typed or pasted into Cloudflare, do not matter", async () => {
+    for (const [typed, stored] of [[PASS, PASS], [` ${PASS} `, PASS], [PASS, `\ufeff${PASS}\r\n`]]) {
+      const r = await post(typed, { env: { CLOSE_PASSWORD: stored } });
+      assert.equal(r.status, 202, JSON.stringify([typed, stored]));
+      assert.equal(r.sent.length, 1);
+    }
+  });
+
+  await test("a wrong word is refused with nothing sent, nothing counted, and says so", async () => {
+    for (const typed of ["not it", PASS.slice(0, -1), PASS + "x", PASS.toUpperCase(), PASS.split("").reverse().join("")]) {
+      const r = await post(typed);
+      assert.equal(r.status, 403, typed);
+      assert.deepEqual(r.body, { ok: false, wrong_password: true, message: "That is not the password, so nothing was closed. Type it again, or ask Claude for a new one if it is forgotten." });
+      assert.equal(r.sent.length, 0);
+      assert.deepEqual(limiter(r.kv), [], "a wrong word may not touch the cooldown or the day's count");
+      assert.equal(r.kv.writes(), 1, "the access log's one marker an hour, and no more");
+    }
+  });
+
+  await test("no word at all (a page loaded before the password) says what to do; anything but text is no word", async () => {
+    for (const typed of [NONE, "", "   ", "\ufeff", null, true, 0, 7, [PASS], { 0: PASS }]) {
+      const r = await post(typed);
+      assert.equal(r.status, 403, String(typed && typed.toString()));
+      assert.match(r.body.message, /^Closing trades needs the password, so nothing was closed\. Reload this page .* private window\.$/);
+      assert.equal(r.sent.length, 0);
+    }
+  });
+
+  await test("with NO password set on Cloudflare nobody closes anything, whatever they type", async () => {
+    for (const stored of [undefined, "", "  \ufeff\n"]) for (const typed of [NONE, "", "undefined", "null", PASS, " "]) {
+      const r = await post(typed, { env: { CLOSE_PASSWORD: stored } });
+      assert.equal(r.status, 503, JSON.stringify([String(stored), String(typed && typed.toString())]));
+      assert.match(r.body.message, /^No password has been set .* nothing was closed\. Ask Claude .* GitHub: Actions, Close position \(manual\)\.$/);
+      assert.equal(r.sent.length, 0);
+      assert.deepEqual(limiter(r.kv), []);
+    }
+  });
+
+  await test("it is asked before what to close is looked at: a guesser learns nothing from the rest of the request", async () => {
+    for (const body of [{ journal_type: "swing", closes: [] }, { closes: "x" }, {}, [], '"text"', 5, null]) {
+      const r = await post("wrong", { body, env: { GH_DISPATCH_TOKEN: "" } });
+      assert.equal(r.status, 403, JSON.stringify(body));
+    }
+    // ... and the right word is told exactly what is wrong with the request, as before
+    assert.equal((await post(PASS, { body: { journal_type: "bot", closes: [] } })).status, 400);
+    assert.equal((await post(PASS, { env: { GH_DISPATCH_TOKEN: "" } })).status, 503);
+  });
+
+  await test("the right word does not open the door to another site, or to a form", async () => {
+    assert.equal((await post(PASS, { headers: { Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" } })).status, 403);
+    assert.equal((await post(PASS, { headers: { "Content-Type": "text/plain" } })).status, 415);
+  });
+
+  await test("an old copy of the site closes nothing, whatever word it was built with: this answers at one address", async () => {
+    // Cloudflare keeps every past deploy, with the settings of its day: after he
+    // has changed the word, a copy made before that would still take the old one.
+    for (const at of ["https://0a1b2c3d.googy-boys-scanner.pages.dev", "https://claude-some-branch.googy-boys-scanner.pages.dev", "https://evil.example"]) {
+      for (const typed of [PASS, "not it", NONE]) {
+        const r = await post(typed, { at });
+        assert.deepEqual([r.status, r.sent.length, limiter(r.kv).length], [403, 0, 0], at);
+        assert.equal(r.body.message, "This is an old copy of the site, so nothing was closed. Open https://googy-boys-scanner.pages.dev/journal instead.");
+        assert.ok(!r.body.wrong_password, "it must not say whether the word was right");
+      }
+    }
+  });
+
+  await test("a stranger at an older copy's button cannot take the owner's minute, his day, or make his close a repeat", async () => {
+    // Those copies share this KV and write the old key names.
+    const day = new Date().toISOString().slice(0, 10);
+    const kv = fakeKV({ "ratelimit:close:batch": "x", "ratelimit:close:last": "asx:WES",
+      [`ratelimit:close:day:asx:${day}`]: "60", [`ratelimit:close:day:nasdaq:${day}`]: "60" });
+    assert.equal((await post(PASS, { kv })).status, 202);
+    const code = SRC("close.js").split("\n").filter((l) => !/^\s*(\*|\/\*|\/\/)/.test(l)).join("\n");
+    assert.ok(!/ratelimit:close:/.test(code), "close.js went back to a key the old copies write");
+  });
+
+  await test("neither the word typed nor the word stored reaches GitHub, the access log, an answer or a console line", async () => {
+    said.length = 0;
+    for (const [typed, want] of [[PASS, 202], ["my other secret", 403], [PASS, 502]]) {
+      const r = await post(typed, { github: want === 502 ? 500 : 204 });
+      assert.equal(r.status, want);
+      const all = JSON.stringify([r.body, r.sent, [...r.kv.store], r.kv.ops, said]);
+      for (const word of [PASS, "my other secret"]) assert.ok(!all.includes(word), `${want}: the password leaked: ${all}`);
+    }
+  });
+
+  await test("the close it sends carries the word close_position.yml insists on, which the site's old copies cannot send", async () => {
+    const { sent } = await post(PASS);
+    assert.equal(sent[0].inputs.confirm, "CLOSE");
+    // held to the workflow itself by tests/test_close_password.py
+    assert.deepEqual(Object.keys(sent[0].inputs).sort(),
+      ["batch", "confirm", "direction", "exit_date", "journal_type", "market", "price", "symbol"]);
+  });
+
+  await test("the word is compared in constant time, and this file never types one", () => {
+    const code = SRC("close.js").split("\n").filter((l) => !/^\s*(\*|\/\*|\/\/)/.test(l)).join("\n");
+    assert.match(code, /if \(secretEquals\(said, password\)\) return null;/);
+    assert.ok(!/password\s*(===|!==|==|!=)|(===|!==|==|!=)\s*password\b/.test(code), "a plain comparison of the password");
+    assert.ok(!/CLOSE_PASSWORD\s*(\|\||\?\?)/.test(code), "a fallback password: the word would stand in a public file");
+  });
+};
+
 // ═════════════ secrets: every Cloudflare secret is read clean (#164) ═════════
 const secretTests = async () => {
   suite("_secrets.js — the trim is config.clean_secret's, and nothing reads a secret raw");
@@ -560,7 +694,7 @@ const secretTests = async () => {
   });
 
   await test("no endpoint reads a Cloudflare secret raw", () => {
-    const SECRET = /env\.(GH_DISPATCH_TOKEN|MORNING_PLAYS_TRIGGER_SECRET|EODHD_API_TOKEN)\b/;
+    const SECRET = /env\.(GH_DISPATCH_TOKEN|MORNING_PLAYS_TRIGGER_SECRET|EODHD_API_TOKEN|CLOSE_PASSWORD)\b/;
     let reads = 0;
     for (const f of fs.readdirSync(path.join(__dirname, "..", "functions", "api"))) {
       if (!f.endsWith(".js")) continue;
@@ -1085,8 +1219,8 @@ const auditTests = async () => {
     strip: [[/export const onRequestPost/, "globalThis.onRequestPost"]],
     sandboxExtra: { fetch: fetchImpl, console: { ...console, log: () => {} } },
   });
-  const close = (S, kv, closes) => S.onRequestPost({ env: { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv },
-    request: browserPost("/api/close", { journal_type: "bot", closes }) });
+  const close = (S, kv, closes) => S.onRequestPost({ env: { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv, CLOSE_PASSWORD: PASS },
+    request: browserPost("/api/close", { journal_type: "bot", password: PASS, closes }) });
   const row = (symbol, price, market = "asx") => ({ symbol, market, direction: "long", price });
 
   await test("junk, arrays, exponents-in-strings, signs and blanks are refused before any dispatch", async () => {
@@ -1115,7 +1249,7 @@ const auditTests = async () => {
     const kv = fakeKV();
     const put = kv.put.bind(kv);
     // A racing request writes its own nonce right after ours.
-    kv.put = async (k, v, o) => { await put(k, v, o); if (k === "ratelimit:close:batch") await put(k, "someone-else", o); };
+    kv.put = async (k, v, o) => { await put(k, v, o); if (k === "ratelimit:pwclose:batch") await put(k, "someone-else", o); };
     const r = await close(S, kv, [row("BHP", 41)]);
     assert.equal(r.status, 429);
     assert.equal(hits, 0, "the loser must not dispatch");
@@ -1127,7 +1261,7 @@ const auditTests = async () => {
     const kv = fakeKV();
     const get = kv.get.bind(kv);
     // Eventual consistency: the cooldown key reads null even after our own put.
-    kv.get = async (k) => (k === "ratelimit:close:batch" ? null : get(k));
+    kv.get = async (k) => (k === "ratelimit:pwclose:batch" ? null : get(k));
     const r = await close(S, kv, [row("BHP", 41)]);
     assert.equal(r.status, 202, "an uncontended close was refused on a stale null read-back");
     assert.equal(hits, 1);
@@ -1138,11 +1272,11 @@ const auditTests = async () => {
     const S = loadC(async (...a) => { hits++; return ghFetchStub(204)(...a); });
     const kv = fakeKV();
     assert.equal((await close(S, kv, [row("BHP", 41), row("CBA", 120)])).status, 202);
-    kv.store.delete("ratelimit:close:batch");                        // the 60 s cooldown expired
+    kv.store.delete("ratelimit:pwclose:batch");                        // the 60 s cooldown expired
     const again = await close(S, kv, [row("CBA", 121), row("BHP", 40)]);   // same set, re-marked
     assert.equal(again.status, 429);
     assert.match((await again.json()).message, /exact closes/);
-    kv.store.delete("ratelimit:close:batch");
+    kv.store.delete("ratelimit:pwclose:batch");
     assert.equal((await close(S, kv, [row("WES", 70)])).status, 202, "a different batch is not a repeat");
     assert.equal(hits, 2);
   });
@@ -1152,7 +1286,7 @@ const auditTests = async () => {
     const S = loadC(async (...a) => ghFetchStub(status)(...a));
     const kv = fakeKV();
     assert.equal((await close(S, kv, [row("BHP", 41)])).status, 502);
-    assert.ok(!kv.store.has("ratelimit:close:last"));
+    assert.ok(!kv.store.has("ratelimit:pwclose:last"));
     status = 204;
     assert.equal((await close(S, kv, [row("BHP", 41)])).status, 202);
   });
@@ -1329,44 +1463,44 @@ const rulingTests = async () => {
     strip: [[/export const onRequestPost/, "globalThis.onRequestPost"]],
     sandboxExtra: { fetch: fetchImpl, console: { ...console, log: () => {} } },
   });
-  const close = (S, kv, closes) => S.onRequestPost({ env: { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv },
-    request: browserPost("/api/close", { journal_type: "bot", closes }) });
+  const close = (S, kv, closes) => S.onRequestPost({ env: { GH_DISPATCH_TOKEN: "t", JOURNAL_KV: kv, CLOSE_PASSWORD: PASS },
+    request: browserPost("/api/close", { journal_type: "bot", password: PASS, closes }) });
   const row = (symbol, market) => ({ symbol, market, direction: "long", price: 4.2 });
 
   await test("close: a mixed batch adds each market's share to that market's key; the 60 reads the sum", async () => {
-    const kv = fakeKV({ [`ratelimit:close:day:crypto:${today()}`]: "4" });
+    const kv = fakeKV({ [`ratelimit:pwclose:day:crypto:${today()}`]: "4" });
     const r = await close(loadC(ghFetchStub(204)), kv, [row("BHP", "asx"), row("CBA", "asx"), row("AAPL", "nasdaq")]);
     assert.equal(r.status, 202);
-    assert.equal(kv.store.get(`ratelimit:close:day:asx:${today()}`), "2");
-    assert.equal(kv.store.get(`ratelimit:close:day:nasdaq:${today()}`), "1");
-    assert.equal(kv.store.get(`ratelimit:close:day:crypto:${today()}`), "4", "an untouched market was rewritten");
-    assert.ok(!kv.store.has(`ratelimit:close:day:${today()}`), "the shared blob is still written");
-    const kv2 = fakeKV({ [`ratelimit:close:day:asx:${today()}`]: "30", [`ratelimit:close:day:nasdaq:${today()}`]: "29" });
+    assert.equal(kv.store.get(`ratelimit:pwclose:day:asx:${today()}`), "2");
+    assert.equal(kv.store.get(`ratelimit:pwclose:day:nasdaq:${today()}`), "1");
+    assert.equal(kv.store.get(`ratelimit:pwclose:day:crypto:${today()}`), "4", "an untouched market was rewritten");
+    assert.ok(!kv.store.has(`ratelimit:pwclose:day:${today()}`), "the shared blob is still written");
+    const kv2 = fakeKV({ [`ratelimit:pwclose:day:asx:${today()}`]: "30", [`ratelimit:pwclose:day:nasdaq:${today()}`]: "29" });
     assert.equal((await close(loadC(ghFetchStub(204)), kv2, [row("A", "crypto"), row("B", "crypto")])).status, 429,
       "59 + 2 is past the global 60");
   });
 
   await test("close: a failed dispatch restores each market's counter to what it read", async () => {
-    const kv = fakeKV({ [`ratelimit:close:day:nasdaq:${today()}`]: "7" });
+    const kv = fakeKV({ [`ratelimit:pwclose:day:nasdaq:${today()}`]: "7" });
     const r = await close(loadC(ghFetchStub(401)), kv, [row("BHP", "asx"), row("AAPL", "nasdaq")]);
     assert.equal(r.status, 502);
-    assert.equal(kv.store.get(`ratelimit:close:day:asx:${today()}`), "0");
-    assert.equal(kv.store.get(`ratelimit:close:day:nasdaq:${today()}`), "7");
-    assert.ok(!kv.store.has("ratelimit:close:batch"));
+    assert.equal(kv.store.get(`ratelimit:pwclose:day:asx:${today()}`), "0");
+    assert.equal(kv.store.get(`ratelimit:pwclose:day:nasdaq:${today()}`), "7");
+    assert.ok(!kv.store.has("ratelimit:pwclose:batch"));
   });
 
   await test("close: a day-counter put that throws fails closed and undoes what it took", async () => {
-    const kv = fakeKV({ [`ratelimit:close:day:nasdaq:${today()}`]: "7" });
+    const kv = fakeKV({ [`ratelimit:pwclose:day:nasdaq:${today()}`]: "7" });
     const put = kv.put.bind(kv);
-    kv.put = async (k, v, o) => { if (k === `ratelimit:close:day:nasdaq:${today()}`) throw new Error("quota"); return put(k, v, o); };
+    kv.put = async (k, v, o) => { if (k === `ratelimit:pwclose:day:nasdaq:${today()}`) throw new Error("quota"); return put(k, v, o); };
     let hits = 0;
     const r = await close(loadC(async (...a) => { hits++; return ghFetchStub(204)(...a); }), kv,
       [row("BHP", "asx"), row("AAPL", "nasdaq")]);
     assert.equal(r.status, 503);
     assert.equal((await r.json()).kv_ok, false);
     assert.equal(hits, 0);
-    assert.equal(kv.store.get(`ratelimit:close:day:asx:${today()}`), "0", "the asx share was not undone");
-    assert.ok(!kv.store.has("ratelimit:close:batch") && !kv.store.has("ratelimit:close:last"));
+    assert.equal(kv.store.get(`ratelimit:pwclose:day:asx:${today()}`), "0", "the asx share was not undone");
+    assert.ok(!kv.store.has("ratelimit:pwclose:batch") && !kv.store.has("ratelimit:pwclose:last"));
   });
 
   await test("no endpoint writes a shared (market-less) day counter any more", () => {
@@ -1380,6 +1514,7 @@ const rulingTests = async () => {
 // ── summary (sequential so the suite headers stay attached to their tests) ───
 (async () => {
   await scanTests();
+  await passwordTests();
   await secretTests();
   await tokenTests();
   await hbTests();

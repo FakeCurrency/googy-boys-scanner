@@ -235,7 +235,7 @@ def test_an_evicted_close_is_really_re_sent(tmp_path):
                 "github.ref_name": "main", "github.event.inputs.attempt": "1",
                 "needs.close.outputs.push_exhausted": ""}
     inputs = {"symbol": "ZZZ", "direction": "LONG", "market": "asx", "price": "1.23",
-              "exit_date": "", "journal_type": "bot", "batch": ""}
+              "exit_date": "", "journal_type": "bot", "batch": "", "confirm": "CLOSE"}
     contexts.update({f"github.event.inputs.{k}": v for k, v in inputs.items()})
     env = {k: re.sub(r"\$\{\{ (.+?) \}\}", lambda m: contexts[m.group(1)], v)
            for k, v in step["env"].items()}

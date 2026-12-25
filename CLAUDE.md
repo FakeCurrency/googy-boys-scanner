@@ -128,7 +128,8 @@ breakout on crypto, ASX and NASDAQ.
   oscillating A+/A (TOP100 #70: each 8 re-earns A+); caching a blank sector
   (#65); the SUN/AFG sector-label divergence (owner decision).
 - **Open owner decisions** (do not decide them): data provider (EODHD/Norgate),
-  Cloudflare Access on `/api/close` + `/api/scan`, an alert channel (the ntfy push is built;
+  Cloudflare Access on `/api/scan` + `/api/close` (closing has its own password since
+  2026-12-25, under "Site and Functions"), an alert channel (the ntfy push is built;
   he only has to set `NTFY_TOPIC`),
   yfinance 1.4.1 → 1.7.0, widening Ignition NASDAQ past Global Select, every
   OWNER item in the decision pack.
@@ -220,7 +221,7 @@ them.
 | `scan.yml` | heartbeat dispatches (cron-job.org) + superset crons; gate `scripts/scan_gate.py` | VIVEK scan of the market(s) in hours + their book slice + confluence alert. Hours = `config.MARKET_SCAN_WINDOWS` (ASX 11:00–16:45 Sydney, NASDAQ 10:30–16:45 NY, weekdays) + a missed closing scan; ≤1 stock market per scheduled run, never crypto; gate crash fails open |
 | `crypto_bot.yml` | GitHub's `:22` + `:52`, the backup clock (cron-job.org's 8587599 runs the hourly crypto scan through `scan.yml`) | crypto scan + crypto book slice; hosts the watchdog |
 | `kill_switch.yml` | every completed `scan.yml`/`crypto_bot.yml` run (`workflow_run`, since 2026-12-21: cron-job.org's clock) + `15,45 * * * *` as the fallback | job `check`: per-market session-loss check + watchdog; job `watchdog-alarm`: one red run per CRITICAL episode, which since 2026-12-22 includes a fired kill switch (`kill_switch_<market>`), a loss-guard halt (`loss_guard_<market>`) and the GitHub key's expiry (the holiday-list and key alarms repeat every 7 days, `WATCHDOG_ALARM_REPEAT_DAYS`) |
-| `close_position.yml` | manual | `journal_type=bot` closes (batch ≤ 60); re-dispatches itself (max 3) if the mutex evicts it |
+| `close_position.yml` | manual | `journal_type=bot` closes (batch ≤ 60), only with `confirm` = CLOSE (left on NO: a grey run in which no job ran; "Site and Functions"); re-dispatches itself (max 3) if the mutex evicts it |
 | `resize_book.yml` | push touching `.github/resize-kick`; manual (dry by default) | one-shot open-book restatement + `bot_rules.json`, one commit |
 | `confluence.yml` | `workflow_run` after the nightly PhaseMap run + `45 8` backstop | the confluence pass over fresh PhaseMap files (alert log + signed state). A run the Actions token started (every after-close one) does NOT wake it (seen 22 Dec): the pass inside the next `scan.yml`, hourly day and night, picks those alignments up |
 | `phasemap.yml` | one market after its close (started by `phasemap_due.yml`); all three at `30 8` UTC (lands hours late) | PhaseMap + schema gate, Specs with the ASX; healthy markets always land. An after-close run (`after_close`) only WARNS on thin coverage or a failed scan: the nightly is the red alarm |
@@ -1225,11 +1226,12 @@ block unchanged).
   `partial: true, missing_windows: n`, `no-store`, never edge-cached; the
   chart shows a muted "partial history" note.
 - **`/api/scan`, `/api/close`** — same-origin JSON POST only (415 non-JSON, 403
-  cross-site; no Origin/Sec-Fetch-Site = non-browser, allowed to the limits).
+  cross-site; no Origin/Sec-Fetch-Site = non-browser, let through to the password
+  (closing) and the limits).
   `/api/scan` needs `market` ∈ asx|nasdaq|crypto|all. `/api/close` takes
-  `{journal_type:"bot", closes:[...]}`, exit within ±50% of `last_mark`, 60
+  `{journal_type:"bot", password, closes:[...]}`, exit within ±50% of `last_mark`, 60
   closes per UTC day. Limiters refuse 503 on a KV error. Day counters are
-  per market (`ratelimit:<scan|close>:day:<market>:<date>`), the global caps
+  per market (`ratelimit:<scan|pwclose>:day:<market>:<date>`), the global caps
   read their sum; an "all" scan or heal writes every market's cooldown
   (`_limits.js` `cooldownWriteKeys`, A2/A3, 2 Dec). The access log keeps
   every 2xx and one refused marker per IP per hour, never bodies. A GET of
@@ -1238,7 +1240,34 @@ block unchanged).
   is dispatched; HEAD and other methods fall through as before). When a login
   page answers a POST in place of the endpoint, the three callers (SCAN, close
   all, the stalled strip) say so and show a "Log in" link; nothing is resent
-  (`test/login_link.test.js`). Cloudflare Access is the real auth (pending).
+  (`test/login_link.test.js`). Cloudflare Access is the stronger lock, and the only
+  one SCAN would have (pending).
+- **Closing needs his password** (owner, 2026-12-25: "I like this option: you keep the
+  button, with a login on"; the smaller Close buttons under the quiet trades too). The word
+  is the Cloudflare secret `CLOSE_PASSWORD`. It is his choice and settled, and **never
+  written down**, nor described, in this public repository, a log, a commit or a message.
+  `/api/close` checks it before it looks at what to close: constant time; 403 with
+  `wrong_password` for a wrong or missing one (never a 401, which the page may take for
+  Cloudflare's login); 503 with none set; no fallback word in the code; no count of wrong
+  tries. The page has a box for it at each control (`.close-pass`), outside what it repaints;
+  the press empties the box, and **Enter in it does nothing**, on purpose (when it pressed
+  the button, a second Enter answered the question, which opens with OK lit, before it could
+  be read: all 55 trades sent in 89 ms, in a test).
+  - **The site's old copies** (Cloudflare keeps every past deploy at an address of its own,
+    with the code and settings of its day). Those from before the password never ask, so
+    `close_position.yml` runs `close` only when its list `confirm` says CLOSE, which only this
+    version sends; its default, NO, is there on purpose (without one GitHub refuses them, the
+    old copy gives back its one-a-minute wait, and anybody can call GitHub with the site's key
+    without a brake). Those made since would go on taking an old word, so `/api/close` answers at
+    `SITE_HOST` alone (`_limits.js`, `config.SITE_URL`'s host: a new domain changes both). All
+    of them share the KV, so the limiter's keys are `ratelimit:pwclose:*`, not the old names.
+  - **To check it live** POST an EMPTY `closes` list to the main address: a wrong word reads
+    403 with `wrong_password`, the right one 400 "Batch must contain 1-60 closes.", and
+    neither can close anything. Never send the right word from a workflow (its log is public)
+    or try one on the button. To change it: `ops.yml cf-set-var`, type `secret_text`; it
+    counts from the next deploy.
+  - Pins: `test/api_guards.test.js`, `test/close_all.test.js`, `test/login_link.test.js`,
+    `tests/test_close_password.py`, section 10 of the browser smoke test.
 - **`/api/price`, `/api/quote`**: one upstream round; never cache an empty
   (→ 502 no-store); bare tickers are stocks.
 - **`public/_headers`**: `/js /css /vendor /fonts` immutable for a year;
@@ -1485,7 +1514,8 @@ is never typed into a file, a log, a commit or a chat, and the script never
 prints it. Cloudflare: `GH_DISPATCH_TOKEN` (repo-scoped PAT; stored as Text —
 never print values; its expiry shows on /api/health and the lamp, and a renewed
 token updates the date on the next dispatch), `MORNING_PLAYS_TRIGGER_SECRET` (SET; the ladders use it
-daily). **Orphaned, safe to delete:** the old Discord alert webhook secret,
+daily), `CLOSE_PASSWORD` (SET 2026-12-25: the word the journal's Close buttons ask for; his alone,
+never typed into a file, a log or a commit). **Orphaned, safe to delete:** the old Discord alert webhook secret,
 `TICK_SECRET`, `GBS_SYNC_CODE`. **Pending owner:** a data-provider key,
 the four switch-on steps in OPERATIONS.md "Owner steps" (phone alert,
 Cloudflare Access, uptime monitor, off-site backup).
@@ -1868,7 +1898,7 @@ or book row moved in these phases. Phase 4's main run, the full replay, ran on
   holds `viewRecord` to the decision pack's own helpers
   (`tests/test_journal_record_mirror.py`, `test/journal_checkpoints.test.js`):
   changing either side means editing both. The top card's reserved height is
-  four measured bands in journal.css (re-measure when its words change); the
+  five measured bands in journal.css (re-measure when its words change); the
   room-for-more line and the industry fold wait
   for the book like the table above them, never "60 of 60 slots free" over
   a full book; the fold's last line counts NASDAQ fills with no earnings

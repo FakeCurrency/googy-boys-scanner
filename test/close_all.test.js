@@ -69,8 +69,10 @@ const BLOCK = between("const CLOSE_ALL_MAX =", "\n  // \u2500\u2500 wire-up");
 const FETCH_HELPERS = between("const FETCH_TIMEOUT_MS =", "\n  // The same cap on a promise")
   + between("const isTimeoutErr = (e) =>", ";\n") + ";\n";
 
-function load({ botOpen = [], confirmAnswer = true, fetchImpl, loadBotImpl } = {}) {
-  const log = { alerts: [], confirms: [], posts: [], painted: [], loads: 0 };
+/* `typed` is what stands in the password box; null = the page has no such box. */
+function load({ botOpen = [], confirmAnswer = true, fetchImpl, loadBotImpl, typed = "open sesame" } = {}) {
+  const log = { alerts: [], confirms: [], posts: [], painted: [], loads: 0, focused: 0 };
+  const box = typed == null ? null : { value: typed, focus: () => { log.focused++; } };
   // Timers are QUEUED, never run on their own: a test steps the landing watch
   // one poll at a time with flushTimer().
   const timers = [];
@@ -80,6 +82,7 @@ function load({ botOpen = [], confirmAnswer = true, fetchImpl, loadBotImpl } = {
     JSON, Date, Number, String, Object, Array, Promise, Set, isFinite, parseFloat, Error,
     AbortSignal, AbortController, VivekUtil: globalThis.VivekUtil,
     state,
+    $: (sel) => (sel === "#bot-close-pass" ? box : null),
     alert: (m) => log.alerts.push(String(m)),
     confirm: (m) => { log.confirms.push(String(m)); return confirmAnswer; },
     paintOpen: (side) => log.painted.push(side),
@@ -103,7 +106,7 @@ function load({ botOpen = [], confirmAnswer = true, fetchImpl, loadBotImpl } = {
     t.fn();
     for (let i = 0; i < 5; i++) await settle();
   };
-  return { ctx, log, timers, flushTimer, state };
+  return { ctx, log, timers, flushTimer, state, box };
 }
 
 const botRow = (over) => Object.assign(
@@ -245,6 +248,70 @@ test("success says QUEUED, not closed — a 202 is a dispatch, not a landed clos
   assert.ok(!/\bclosed\b/.test(log.alerts[0]), log.alerts[0]);
 });
 
+// ═══════════════════════════ the password (owner, 2026-12-25) ═════════════════
+suite("the password — typed every time, checked by the server, never kept");
+
+test("an empty box sends NOTHING, asks nothing else, and says which box", async () => {
+  for (const typed of ["", "   "]) {
+    const { ctx, log } = load({ botOpen: [botRow()], typed });
+    await ctx.closeAllBot();
+    assert.deepEqual([log.posts.length, log.confirms.length, log.focused], [0, 0, 1], JSON.stringify(typed));
+    assert.deepEqual(log.alerts, ["Type the password first, in the box beside the button. Nothing was sent."]);
+    assert.equal(ctx.busy(), false);
+  }
+});
+
+test("a page with no box yet (its script landed first) sends nothing either, and does not break", async () => {
+  const { ctx, log } = load({ botOpen: [botRow()], typed: null });
+  await ctx.closeAllBot();
+  assert.equal(log.posts.length, 0);
+  assert.deepEqual(log.alerts, ["Reload this page first: the box for the password is missing from it. Nothing was sent."]);
+});
+
+test("what was typed goes with the one POST, blanks off, and into no message on the page", async () => {
+  const { ctx, log } = load({ botOpen: [botRow()], typed: " open sesame " });
+  await ctx.closeAllBot();
+  assert.equal(log.posts.length, 1);
+  assert.deepEqual(Object.keys(log.posts[0].body).sort(), ["closes", "journal_type", "password"]);
+  assert.equal(log.posts[0].body.password, "open sesame");
+  assert.ok(!/sesame/.test(log.alerts.concat(log.confirms).join("\n")));
+});
+
+test("typed for EVERY press: the box is empty after it, whatever came of it", async () => {
+  const says = (status, body) => () => Promise.resolve({ ok: status === 202, status, json: () => Promise.resolve(body) });
+  const ways = { gone: {}, "may have gone": { fetchImpl: () => Promise.reject(Object.assign(new Error("t"), { name: "TimeoutError" })) },
+    "told to wait": { fetchImpl: says(429, { ok: false, message: "Give it a minute." }) }, "no words of ours": { fetchImpl: says(502, null) },
+    "no network": { fetchImpl: () => Promise.reject(new TypeError("Failed to fetch")) }, "said no to the question": { confirmAnswer: false } };
+  for (const [what, opts] of Object.entries(ways)) {
+    const { ctx, box } = load({ botOpen: [botRow()], ...opts });
+    await ctx.closeAllBot();
+    assert.equal(box.value, "", what);
+  }
+});
+
+test("a wrong word: the server's sentence, an empty box to try again in, and the button free", async () => {
+  const { ctx, log, box, timers } = load({ botOpen: [botRow()], fetchImpl: () => Promise.resolve({ ok: false, status: 403,
+    json: () => Promise.resolve({ ok: false, wrong_password: true, message: "That is not the password, so nothing was closed." }) }) });
+  await ctx.closeAllBot();
+  assert.deepEqual(log.alerts, ["The close was NOT queued.\n\nThat is not the password, so nothing was closed."]);
+  assert.deepEqual([box.value, log.focused, ctx.busy(), timers.length], ["", 1, false, 0]);
+});
+
+test("Enter in the box is no way to close: twice, or held down, it answered the question before it could be read", () => {
+  // Seen in a test run on 25 Dec 2026: the question opened with OK already lit,
+  // and the second Enter sent all 55 trades 89 ms later. The browser test presses
+  // the key for real.
+  const wire = between("function wire() {", "\n  async function init()");
+  assert.ok(!/bot-close-pass/.test(wire), "the password box is wired to a key again");
+  assert.equal((SRC.match(/closeAllBot\(\)/g) || []).length, 2, "one definition, one caller: the button");
+});
+
+test("the page never keeps it: no storage, no address, no other request, in the whole CLOSE ALL block", () => {
+  const code = BLOCK.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
+  assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie|location|console\./.test(code));
+  assert.equal((code.match(/(?<!-)\bpass\b/g) || []).length, 3, "read once, tested once, sent once");
+});
+
 // ═══════════════════════════ the landing lock (audit R13) ═════════════════════
 suite("the lock holds until the book reflects the closes (audit R13, 2026-12-02)");
 
@@ -356,6 +423,9 @@ test("the button sits in a folded 'Emergency close' section, not the section tit
   const m = /<details class="jr-emergency" id="bot-emergency" hidden>\s*<summary>Emergency close<\/summary>([\s\S]*?)<\/details>/.exec(html);
   assert.ok(m, "the Emergency close fold is missing, open by default, or no longer says what it is");
   assert.ok(/id="bot-close-all"/.test(m[1]), "the close-all host is not inside the fold");
+  // The password box beside it: labelled, masked, and NOT in the host, which is
+  // painted again every 3 minutes and would lose what he was typing.
+  assert.match(m[1], /<label class="close-pass">Password <input type="password" id="bot-close-pass" autocomplete="off"><\/label>\s*<span id="bot-close-all"><\/span>/);
   assert.ok(!/<details[^>]*id="bot-emergency"[^>]*\bopen\b/.test(html), "the fold must ship shut");
 });
 
