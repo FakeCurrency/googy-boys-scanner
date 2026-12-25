@@ -3482,3 +3482,54 @@ re-tuned and tried again. A near miss is not shown as a finding. The years after
 a next idea needs new data or new years. The chance is never worded, coloured or ranked as if a high
 one paid more. **His call, whenever he likes:** a rainbow on the 60-and-over rows that says "most
 likely to win" and no more than that.
+
+## 25 Dec 2026: the win number on coins, and a key that says what it means
+
+Viv, 25 Dec: "There needs to be a key somewhere to indicate what 45% win acutally means / I want the
+nubmers to run on crypto nasdaq asap so if that means you trigger a fresh scan for them now do it".
+**Display only, as before: no trade rule, grade, gate, order or book row moves, and the bot never reads
+the number.**
+
+NASDAQ needed no change, only a scan: started 25 Dec 03:31 UTC at his word, on Thursday's closing prices
+(checked first: 36 of 36 names still read them). 71 of its 112 armed A+ and A longs carry a number. The
+exchange was shut, so the book did not move.
+
+### The test on coins, written before the later years were opened
+
+Written and pushed on 25 Dec, before any result of a coin signal after 30 June 2022 was looked at in this
+work. The shares' test had no coin in it, so a number on a coin would have been a guess.
+
+1. **The formula is the shares' own.** Two things in it change, because they must: a coin trades every
+   day, so 28 calendar days are 28 days of prices and not 21, and fees there and back are the replay's for
+   coins, 0.28%. A coin's own daily move (0.65 of its range, not 0.68) and its own two speeds (1.6 apart,
+   not 1.4), measured on prices to June 2022, were tried on the open years and not taken: they moved no
+   average by more than 3 in 100.
+2. **The trades.** The full replay's stored coins (23 Dec: 152 coins still traded today, less SPYX and
+   QQQX, which the scan has since dropped), daily bars in UTC days. Every LONG row graded A+ or A with an
+   armed plan, on its headline plan (the bot's walk, 1W reclaim or break and then 1D break, else the first
+   armed of 1W, 3D, 1D). Kept if: 250 days of prices come before it; its average turnover over 20 days is US$3,000,000
+   or more; the stop is 1% to 25% under the close, and again under the price paid; target 1 is at least 1%
+   away and at least a quarter of the risk; its usual daily range (Wilder's 14-day average true range over
+   the close) is 1% or more; no day moved past four times in the 250 before; the next open is above the stop and
+   below target 1. One coin counts once, until that trade's day-29 close.
+3. **How a trade is read.** As for shares: bought at the next open, run by the live rules, read at the
+   first close that is 29 days or more after the buy, after the replay's fees (stops filled at the stop, or
+   at the open when jumped).
+4. **The years.** Open: signals to 30 June 2022 (219 setups). July 2022 is dropped. **Locked: 1 Aug 2022
+   to 31 Oct 2026, 51 months** (first half to Aug 2024, second from Sep 2024). The locked setups were
+   counted, 687 of them, and their dates and plan shapes were used to work out the limits. No result was read.
+5. **What passes.** Each of the three chances (makes money, reaches target 1 before the stop, stopped
+   first) is printed on coins only if, on the locked setups: said and was are within 8 in 100 together and
+   within 13 in each half; within 12 in each fifth of the forecast once the overall miss is taken off; and the
+   top fifth is ahead of the bottom one by at least 15 in 100 (target 1, stopped) or 5 (makes money).
+6. **These limits are wider than the shares',** because coins rise and fall together (two coins' daily
+   moves agree at 0.53) and there are 687 setups, not 18,812. On made-up coin prices that move together
+   like that, a right forecast passes all three 89 times in 100, and one 9 in 100 too high is caught two
+   times in three. So a pass on coins is weaker proof than the shares' and the site says so.
+7. **What the site shows.** Passed: the number on coins as on shares, and the key and the system page say
+   how many coins and setups stand behind it and how far out it was. If "makes money" fails, coins get no
+   number and the key says why. If one of the other two fails, a coin's opened row leaves that one out.
+8. **Two copies.** A second one is built from this text by someone who has not read the first. No answer
+   counts until both find the same setups and the same verdicts.
+9. **What I am not blind to.** The full replay's crypto figures of 23 Dec. And only coins still traded today
+   are in it: coins that died are missing, which flatters coins more than it does shares.
