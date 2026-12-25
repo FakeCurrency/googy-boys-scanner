@@ -3375,6 +3375,10 @@ later year has been opened):
       cut from the past year's setups: the top band is simply the best fifth of tonight's list.
       A setup counted once keeps the band of its first day. Marks: the top band, best first, at most
       three.
+    - *A price held at a bid is not calm.* On the ASX a share whose usual daily range is under 1% of its
+      price is left out of the ranking: no band, no mark, and it is not counted among the evening's
+      rows. A takeover target sits still at the offer, and the test cannot see that trap, because
+      finished takeovers have left the list. No judged row of the open years was under 1.03%.
     - *Each market alone,* over the whole period and in each half. Full rainbow: the gap 3 errors or
       more in R and 2 or more in %. On trial: 2.25 errors or more in R (it was 2: there are two chances
       now) and 1 or more in %. Above zero in R and in % in both halves. Then that market's own rows
@@ -3393,6 +3397,10 @@ later year has been opened):
       minimum is the hard line, and always on NASDAQ; one of 0.05R, once in 100 and 45 times.
     - *What the open years said of it* (April 2018 to June 2022, 51 months, so these are flattered):
       ASX +0.23R and +2.5% between the bands, 5.5 and 4.4 errors, above zero in every year; the calmest
-      fifth made money 59 times in 100, the jumpiest 44. NASDAQ +0.04R and +0.8%, 1.6 and 2.6 errors:
-      no colour there. The ASX band is the big steady companies (Suncorp, Transurban, Brambles, CSL),
-      138 different shares; no fund among them.
+      fifth made money 59 times in 100, the jumpiest 44. Inside one sector and month it is still
+      +0.15R and +1.5% (4.8 and 4.2 errors), without miners and energy +0.24R, and it is above zero in
+      months the market fell, stood still and rose. NASDAQ +0.04R and +0.8%, 1.6 and 2.6 errors: no
+      colour there. The ASX band is the big steady companies (Suncorp, Transurban, Brambles, CSL), 138
+      different shares; no fund among them.
+    - *How many tries.* The eleven searchers add up to about 4,600 tried forms, so an open-year figure
+      proves nothing by itself. That is what the locked years are for.
