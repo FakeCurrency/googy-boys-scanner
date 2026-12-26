@@ -280,8 +280,8 @@
     const all = num(s.universe), got = num(s.downloaded), seen = num(s.screened), old = num(s.stale_frames);
     const bar = isDay(obj(payload).last_closed_bar) ? `bars to ${dayLabel(payload.last_closed_bar)}` : "";
     if (seen == null) return { line: bar, note: "", partial: false };
-    const line = (all == null ? `${fmt(seen)} names trade enough to be looked at`
-      : `${fmt(seen)} of ${fmt(all)} names trade enough to be looked at`) +
+    const line = (all == null ? `${fmt(seen)} names made the first cut`
+      : `${fmt(seen)} of ${fmt(all)} names made the first cut`) +
       (bar ? `, ${bar}` : "");
     const notes = [];
     const missing = all != null && got != null ? all - got : 0;
@@ -478,6 +478,7 @@
 
   // The bars for the mini charts. Absent or broken = dashed boxes, never an
   // error on the page. A file from another run is read again a few times.
+  let rereadFor = "";                            // outside `state`: load() must not reset it
   async function loadCharts(market, gen, opts) {
     const superseded = () => gen !== state.gen || market !== state.market;
     let charts = null, status = "absent";
@@ -489,7 +490,16 @@
     state.charts = charts;
     state.chartsStatus = status;
     renderList();
-    if (status === "ok" && chartsState(status, charts, state.data) === "wait" && ++state.chartTries < CHART_MAX_TRIES) {
+    if (status !== "ok" || chartsState(status, charts, state.data) !== "wait") return;
+    // Bars from a NEWER run than the list in hand: the list is the old one, so
+    // read it again, once for that pair of stamps (it cannot loop).
+    const pair = `${market} ${obj(state.data).generated_at} ${charts.generated_at}`;
+    if (Date.parse(charts.generated_at) > Date.parse(obj(state.data).generated_at) && rereadFor !== pair) {
+      rereadFor = pair;
+      load(market);
+      return;
+    }
+    if (++state.chartTries < CHART_MAX_TRIES) {
       state.chartTimer = setTimeout(() => { if (!superseded()) loadCharts(market, gen, opts); }, CHART_RETRY_MS);
     }
   }
@@ -502,6 +512,8 @@
     if (state.loading) {
       title.textContent = "BEST BUYS · loading…";
       dot.className = "deck-dot sync";
+      sub.textContent = "";                      // never the last market's line under the new button
+      cover.textContent = ""; cover.hidden = true;
       return;
     }
     if (!state.data) {
@@ -584,6 +596,9 @@
     $("bb-hid-body").innerHTML = hiddenHTML(state.hidden);
     $("bb-copy").hidden = !n;
     $("bb-unsaved").hidden = state.saved;
+    const box = $("bb-copy-box");                // the fallback box follows the list, or goes
+    if (!n) { box.value = ""; box.hidden = true; }
+    else if (!box.hidden) box.value = JSON.stringify(state.hidden, null, 2);
   }
 
   function render() {
@@ -615,6 +630,7 @@
     try { await navigator.clipboard.writeText(text); done = true; } catch (_) { /* no clipboard: show it */ }
     const box = $("bb-copy-box");
     if (!done) { box.value = text; box.hidden = false; box.focus(); box.select(); }
+    else { box.value = ""; box.hidden = true; }
     btn.textContent = done ? "Copied" : "Select and copy the text below";
     setTimeout(() => { btn.textContent = "Copy the list"; }, 2500);
   }

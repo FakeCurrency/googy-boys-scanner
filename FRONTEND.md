@@ -117,7 +117,7 @@ line that is always on screen. Nothing on it ranks.
   first; the bars are fetched beside it. A chart is drawn only when the bars
   file's `generated_at` is the list's own string and the row's bars `end` on
   its `last_bar`; otherwise a dashed box holds the place (a bars file from
-  another run is read again four times, 30 seconds apart).
+  another run is read up to four times in all, 30 seconds apart; when the bars are the newer of the two, the list is read again once).
 - **Order:** sectors by how many rows they hold in the chosen list (ties by
   name, "No sector listed" last), rows by ticker. No score, no sort control,
   no colour on a row; green and red are inside the candles only.

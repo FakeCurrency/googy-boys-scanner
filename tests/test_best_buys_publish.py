@@ -38,8 +38,16 @@ def retest_b_closes() -> np.ndarray:
                                        [0.012, -0.008, 0.012, -0.011, -0.004]]))
 
 
+def retest_c_closes() -> np.ndarray:
+    """A third retest, unlike both others in EVERY published figure: a dear
+    share on a steep climb, two big days to a high 9 bars back, then nine days
+    down (about 8.6% under it). Listed between the other two by ticker, it
+    breaks any best-first ordering of the three."""
+    return 40 * np.exp(np.cumsum(np.r_[cyc([0.02, -0.004], 249), [0.05, 0.05], np.full(9, -0.01)]))
+
+
 MAKERS = {"coiled": coiled_closes, "retest": retest_closes, "retest_b": retest_b_closes,
-          "neither": falling_closes}
+          "retest_c": retest_c_closes, "neither": falling_closes}
 
 
 def Z(text: str) -> dt.datetime:
@@ -85,6 +93,7 @@ BOOK = [
     ("CAA", "retest_b", "Energy"),
     ("QQQ", "coiled", "Space Mining"),     # a label the table does not know
     ("EEE", "coiled", "Energy"),
+    ("CAAB", "retest_c", "Energy"),        # sorts BETWEEN CAA and CAB; every figure an extreme
     ("THN", "retest", "Banks"),            # too thin: skipped, with a reason
     ("SHT", "retest", "Banks"),            # too short a history
 ]
@@ -95,7 +104,9 @@ def book(market: str = "asx", last: str = "2026-12-24"):
     suffix = ".AX" if market == "asx" else ""
     frames, rows = {}, []
     for sym, kind, sector in BOOK:
-        kw = {"vol": 10.0} if sym == "THN" else {"n": 80} if sym == "SHT" else {}
+        # CAAB: a thin share (about A$600k a day against the others' A$83M)
+        kw = {"vol": 10.0} if sym == "THN" else {"n": 80} if sym == "SHT" else \
+            {"vol": 2000.0} if sym == "CAAB" else {}
         frames[sym + suffix] = bars(kind, last, market, **kw)
         rows.append({"symbol": sym, "name": f"{sym} Limited", "sector": sector, "yf": sym + suffix})
     return frames, rows
@@ -145,9 +156,9 @@ def test_the_list_payload_is_the_schema_the_page_was_built_on(screened):
     s = payload["summary"]
     assert list(s) == ["universe", "downloaded", "screened", "stale_frames", "skipped_by_reason",
                        "coiled", "retest", "no_sector", "errors", "cache", "elapsed_s"]
-    assert (s["universe"], s["downloaded"], s["screened"], s["stale_frames"]) == (12, 12, 10, 0)
+    assert (s["universe"], s["downloaded"], s["screened"], s["stale_frames"]) == (13, 13, 11, 0)
     assert s["skipped_by_reason"] == {"short history": 1, "turnover under the floor": 1}
-    assert (s["coiled"], s["retest"], s["no_sector"], s["errors"]) == (5, 4, 2, 0)
+    assert (s["coiled"], s["retest"], s["no_sector"], s["errors"]) == (5, 5, 2, 0)
     assert s["coiled"] + s["retest"] == len(payload["results"])
     for row in payload["results"]:
         assert list(row) == ROW_KEYS, row["symbol"]
@@ -189,6 +200,7 @@ def test_the_list_order_ranks_nothing(screened):
         ("coiled", "space mining", "QQQ"),
         ("coiled", "", "BBB"),
         ("retest", "energy", "CAA"),
+        ("retest", "energy", "CAAB"),
         ("retest", "energy", "CAB"),
         ("retest", "financials", "ZED"),
         ("retest", "", "ABC"),
@@ -199,6 +211,34 @@ def test_the_list_order_ranks_nothing(screened):
                 "change_pct"):
         vals = [r[key] for r in retests]
         assert vals != sorted(vals) and vals != sorted(vals, reverse=True), key
+
+
+def test_inside_one_sector_no_figure_runs_best_first(screened):
+    """Three retests in one sector (the only place a ranking could hide: setup
+    and sector are the same, so nothing but the ticker is left to order by).
+    The middle one by ticker, CAAB, is the highest or the lowest of the three
+    on EVERY number a row publishes, turnover and price included, so sorting
+    the group by any of them, either way up, would move it off the middle."""
+    group = [r for r in screened[0]["results"]
+             if (r["setup"], r["sector_key"]) == ("retest", "energy")]
+    assert [r["symbol"] for r in group] == ["CAA", "CAAB", "CAB"]
+    numeric = [k for k in ROW_KEYS
+               if isinstance(group[0][k], (int, float)) and not isinstance(group[0][k], bool)]
+    assert set(numeric) == set(R._DECIMALS) | {"price", "high_close", "bars_since_high",
+                                               "data_age_days"}, "a new figure: add it here"
+    same = [k for k in numeric if len({r[k] for r in group}) == 1]
+    assert same == ["data_age_days"], "the bars' age is the run's, not the name's"
+    for key in numeric:
+        if key in same:
+            continue
+        vals = [r[key] for r in group]
+        assert len(set(vals)) == 3, (key, vals)
+        assert vals != sorted(vals) and vals != sorted(vals, reverse=True), \
+            f"the listed order follows {key}: {vals}"
+    # and it is thin and dear beside the other two, not merely different
+    by = {r["symbol"]: r for r in group}
+    assert by["CAAB"]["turnover"] < 0.01 * min(by["CAA"]["turnover"], by["CAB"]["turnover"])
+    assert by["CAAB"]["price"] > 10 * max(by["CAA"]["price"], by["CAB"]["price"])
 
 
 def test_the_order_does_not_follow_any_figure_or_the_order_names_arrive_in(clock):
@@ -454,7 +494,7 @@ def test_one_name_failing_costs_only_that_name(clock, monkeypatch):
     monkeypatch.setattr(R.engine, "screen_frame", flaky)
     got = R.screen_market("asx", frames=frames, rows=rows, sectors=dict(SECTORS), now=NOW)
     assert got["summary"]["errors"] == 1 and len(got["errors"]) == 1
-    assert got["summary"]["screened"] == 9 and len(got["results"]) == 8
+    assert got["summary"]["screened"] == 10 and len(got["results"]) == 9
 
 
 @pytest.fixture
@@ -491,7 +531,7 @@ def test_the_exit_code_tells_published_from_nothing_to_publish_from_failed(
     assert R.main(["--market", "asx"]) == 0
     assert sorted(p.name for p in out_dir.iterdir()) == ["asx.json", "asx_charts.json"]
     said = capsys.readouterr().out
-    assert "5 still coiled, 4 broke and retesting" in said and said.isascii()
+    assert "5 still coiled, 5 broke and retesting" in said and said.isascii()
 
 
 def test_a_failed_write_is_exit_1(screened, out_dir, monkeypatch):
@@ -614,8 +654,9 @@ def test_a_real_run_end_to_end_through_the_cli(clock, out_dir, monkeypatch, caps
 
     doc = json.loads((out_dir / "asx.json").read_text(encoding="utf-8"))
     side = json.loads((out_dir / "asx_charts.json").read_text(encoding="utf-8"))
-    assert doc["last_closed_bar"] == "2026-12-23" and doc["summary"]["universe"] == 12
-    assert doc["summary"]["cache"] == {"fresh": 12, "reused": 0}
+    assert doc["last_closed_bar"] == "2026-12-23" and doc["summary"]["universe"] == 13
+    assert doc["summary"]["cache"] == {"fresh": 13, "reused": 0}
+    assert doc["summary"]["downloaded"] == 13
     assert doc["generated_at"] == side["generated_at"] == forming.isoformat(timespec="seconds")
     by = {r["symbol"]: r for r in doc["results"]}
     if "AAA" in by:
@@ -639,7 +680,8 @@ def test_a_limited_cli_run_screens_only_the_first_names_and_writes_nothing(
     monkeypatch.setattr(R.suniverse, "load_universe", lambda market: list(rows))
     monkeypatch.setattr(R.sdata, "fetch", fetch)
     monkeypatch.setattr(R.sdata, "merge_with_cache",
-                        lambda key, fresh, tickers, **kw: (dict(fresh), {}))
+                        lambda key, fresh, tickers, **kw: (dict(fresh), {"fresh": len(fresh),
+                                                                         "reused": 0}))
     assert R.main(["--market", "asx", "--limit", "3"]) == 0
     assert asked["tickers"] == [r["yf"] for r in rows[:3]]
     assert not out_dir.exists()
@@ -655,6 +697,99 @@ def test_a_blocked_download_is_exit_3_and_the_old_files_stand(clock, out_dir, mo
     assert R.main(["--market", "asx"]) == 3
     assert (out_dir / "asx.json").read_text(encoding="utf-8") == "LAST GOOD"
     assert [p.name for p in out_dir.iterdir()] == ["asx.json"]
+
+
+def _cached_run(monkeypatch, rows, came_down, saved):
+    """main() with the download answering `came_down` and the frame cache
+    holding `saved` (bars as of the close of the 24th, as a real one would):
+    the merge hands back both and counts them the way data.merge_with_cache
+    does (`fresh` = what this run downloaded, `reused` = what it did not)."""
+    def merge(key, fresh, tickers, refused=(), rejected_venues=None):
+        merged = dict(fresh)
+        merged.update({t: f for t, f in saved.items() if t in tickers and t not in fresh})
+        return merged, {"fresh": len(fresh), "reused": len(merged) - len(fresh),
+                        "merged": len(merged)}
+
+    monkeypatch.setattr(R.suniverse, "load_universe", lambda market: list(rows))
+    monkeypatch.setattr(R.sdata, "fetch", lambda market, tickers, **kw: (
+        {t: f for t, f in came_down.items() if t in tickers}, {}))
+    monkeypatch.setattr(R.sdata, "merge_with_cache", merge)
+    monkeypatch.setattr(R.sectorcache, "load_cache", lambda: {})
+
+
+def test_saved_bars_alone_are_not_a_new_list(clock, out_dir, monkeypatch, capsys):
+    """The download brought nothing, but the frame cache still holds every
+    name. Screening those would publish yesterday's list under today's stamp:
+    it is exit 3, nothing is written and the last good files stand."""
+    clock(NOW)
+    frames, rows = book()
+    out_dir.mkdir(parents=True)
+    (out_dir / "asx.json").write_text("LAST GOOD", encoding="utf-8")
+    (out_dir / "asx_charts.json").write_text("LAST GOOD BARS", encoding="utf-8")
+    _cached_run(monkeypatch, rows, came_down={}, saved=frames)
+
+    charts: dict = {}
+    assert R.screen_market("asx", charts_out=charts) is None
+    assert charts == {}, "no sidecar is built for a list that is not published"
+    said = capsys.readouterr().out
+    assert "no fresh data for asx" in said and "keeping the existing file" in said
+    assert said.isascii()
+
+    monkeypatch.setattr(R.output, "write_json",
+                        lambda *a, **k: pytest.fail("a run with no fresh bars published"))
+    assert R.main(["--market", "asx"]) == 3
+    assert (out_dir / "asx.json").read_text(encoding="utf-8") == "LAST GOOD"
+    assert (out_dir / "asx_charts.json").read_text(encoding="utf-8") == "LAST GOOD BARS"
+    assert sorted(p.name for p in out_dir.iterdir()) == ["asx.json", "asx_charts.json"]
+    # the same saved frames ARE screenable: only the empty download stopped the run
+    assert R.screen_market("asx", frames=frames, rows=rows, sectors={}, now=NOW) is not None
+
+
+def test_a_download_that_came_back_only_as_forming_bars_is_no_fresh_data_either(
+        clock, out_dir, monkeypatch):
+    """Every frame the download returned is empty once its forming bar is
+    dropped: nothing completed came down, so the cache alone is not a list."""
+    clock(at("asx", "2026-12-24", 12, 0))
+    frames, rows = book()
+    one_bar = {t: f.iloc[-1:] for t, f in frames.items()}          # only today's, still forming
+    _cached_run(monkeypatch, rows, came_down=one_bar,
+                saved={t: f.iloc[:-1] for t, f in frames.items()})
+    assert R.main(["--market", "asx"]) == 3
+    assert not out_dir.exists()
+
+
+def test_downloaded_counts_only_what_came_down_this_run(clock, out_dir, monkeypatch):
+    """A partly blocked download: five names came down, the other eight are
+    the frame cache's. The list is published (the saved bars are a day or two
+    old at most, and the stale gate reads each frame), but `downloaded` is the
+    five, so the page's "returned no daily prices" count is the truth."""
+    clock(NOW)
+    frames, rows = book()
+    fresh_names = [r["yf"] for r in rows[:5]]
+    _cached_run(monkeypatch, rows, came_down={t: frames[t] for t in fresh_names},
+                saved={t: f for t, f in frames.items() if t not in fresh_names})
+
+    assert R.main(["--market", "asx"]) == 0
+    doc = json.loads((out_dir / "asx.json").read_text(encoding="utf-8"))
+    s = doc["summary"]
+    assert s["universe"] == 13
+    assert s["downloaded"] == 5 < s["universe"], "saved frames were counted as downloaded"
+    assert s["cache"] == {"fresh": 5, "reused": 8, "merged": 13}
+    assert s["downloaded"] == s["cache"]["fresh"]
+    assert s["downloaded"] + s["cache"]["reused"] == s["universe"]
+    # the reused names are still screened and listed: the count moved, the list did not
+    assert s["screened"] == 11 and (s["coiled"], s["retest"]) == (5, 5)
+    whole = R.screen_market("asx", frames=frames, rows=rows, sectors={}, now=NOW)
+    assert doc["results"] == json.loads(output.dumps(whole["results"]))
+    side = json.loads((out_dir / "asx_charts.json").read_text(encoding="utf-8"))
+    assert set(side["rows"]) == {r["yf"] for r in doc["results"]}
+
+
+def test_frames_handed_in_count_as_downloaded(screened):
+    """No download, no cache (a test, or a caller with its own bars): the
+    count is the frames themselves and `cache` is empty."""
+    s = screened[0]["summary"]
+    assert s["cache"] == {} and s["downloaded"] == 13
 
 
 def test_the_sector_map_is_only_ever_read(clock, monkeypatch):
@@ -790,14 +925,14 @@ def test_a_chart_that_cannot_be_built_is_counted_in_the_sidecar_and_the_list_is_
     frames, rows = book()
     real = T.series
     monkeypatch.setattr(T, "series", lambda done: (_ for _ in ()).throw(ValueError("no chart"))
-                        if done["Volume"].iloc[0] != 5e6 else real(done))
+                        if done["Volume"].iloc[0] == 6e6 else real(done))
     frames["MID.AX"] = frames["MID.AX"].assign(Volume=6e6)
     charts: dict = {}
     got = R.screen_market("asx", frames=frames, rows=rows, sectors=dict(SECTORS), now=NOW,
                           charts_out=charts)
-    assert "MID" in [r["symbol"] for r in got["results"]] and len(got["results"]) == 9
+    assert "MID" in [r["symbol"] for r in got["results"]] and len(got["results"]) == 10
     assert charts["missing"] == ["MID.AX"] and charts["chart_errors"] == 1
-    assert "MID.AX" not in charts["rows"] and len(charts["rows"]) == 8
+    assert "MID.AX" not in charts["rows"] and len(charts["rows"]) == 9
     assert got["summary"]["errors"] == 0 and got["errors"] == [], "a chart is not a list error"
 
 
@@ -839,7 +974,8 @@ def test_nasdaq_is_screened_on_its_own_floor_and_clock(clock):
     got = R.screen_market("nasdaq", frames=frames, rows=rows, sectors={}, now=now)
     assert got["market"] == "nasdaq" and got["last_closed_bar"] == "2026-12-23"
     assert "CAB" not in [r["symbol"] for r in got["results"]]
-    assert got["summary"]["skipped_by_reason"]["turnover under the floor"] == 2
+    # THN, CAB at a tenth, and CAAB (A$600k a day is an ASX-sized name)
+    assert got["summary"]["skipped_by_reason"]["turnover under the floor"] == 3
     asx_now = clock(NOW)
     same = R.screen_market("asx", frames={"CAB.AX": bars("retest", vol=100_000.0)}, rows=[],
                            sectors={}, now=asx_now)
