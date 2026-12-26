@@ -435,7 +435,7 @@ const check = (ok, label) => {
     // chart page (sectors with its third-party calendar script refused, so
     // the gate never waits on another site).
     for (const path of ["index.html", "phasemap.html", "specs.html", "journal.html",
-      "momentum.html", "alerts.html", "system.html", "sectors.html", "chart.html"]) {
+      "momentum.html", "best-buys.html", "alerts.html", "system.html", "sectors.html", "chart.html"]) {
       const pg = await newPage({ width: 320, height: 720 });
       await pg.route("**/*tradingview.com/**", (route) => route.abort());
       await pg.goto(`${BASE}/${path}`, { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -470,7 +470,7 @@ const check = (ok, label) => {
     // ── the four city clocks on every page with the site header (owner,
     //    2026-12-16), painted and inside the header, no sideways scroll ──────
     for (const path of ["index.html", "phasemap.html", "specs.html", "journal.html", "momentum.html",
-      "alerts.html", "system.html", "sectors.html", "about.html", "phasemap-legend.html",
+      "best-buys.html", "alerts.html", "system.html", "sectors.html", "about.html", "phasemap-legend.html",
       "phasemap-insights.html", "404.html"]) {
       const pg = await newPage({ width: 1280, height: 800 });
       await pg.route("**/*tradingview.com/**", (route) => route.abort());
@@ -554,6 +554,93 @@ const check = (ok, label) => {
         check(true, "momentum page: asx.json has no results today, row checks skipped");
       }
       await pg.context().close();
+    }
+
+    // ── 8b. BEST BUYS page (2026-12-26) ─────────────────────────────────────
+    // Served from the fixture best_buys/<market>.json and its bars; the checks
+    // follow whatever those files hold and name no symbol. A watchlist: the
+    // order is sectors by size and names by ticker, nothing else.
+    {
+      const doc = JSON.parse(fs.readFileSync(fixture(path.join("best_buys", "asx.json")), "utf8"));
+      const want = (setup) => doc.results.filter((r) => r.setup === setup).length;
+      const pg = await newPage({ width: 390, height: 844 });
+      await pg.goto(`${BASE}/best-buys.html?m=asx`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg.waitForSelector(".bb-row .bb-ch", { timeout: 15000 }).catch(() => {});
+      const read = () => pg.evaluate(() => ({
+        title: document.getElementById("bb-title").textContent.trim(),
+        sub: document.getElementById("bb-sub").textContent.trim(),
+        note: (document.querySelector(".bb-note") || {}).textContent || "",
+        what: document.getElementById("bb-what").textContent.trim(),
+        pills: [...document.querySelectorAll("#bb-toggle .fpill")].map((b) => b.textContent.replace(/\s+/g, " ").trim()),
+        on: (document.querySelector("#bb-toggle .fpill.is-active") || {}).textContent || "",
+        secs: [...document.querySelectorAll(".bb-sec")].map((s) => ({
+          name: s.querySelector(".bb-sec-h").firstChild.textContent.trim(),
+          n: +s.querySelector(".bb-sec-n").textContent,
+          syms: [...s.querySelectorAll("a.bb-sym")].map((a) => a.textContent) })),
+        hrefs: [...document.querySelectorAll("a.bb-sym")].map((a) => a.getAttribute("href")),
+        charts: document.querySelectorAll(".bb-row a.bb-chart svg.bb-ch").length,
+        rows: document.querySelectorAll(".bb-row").length,
+        hid: document.getElementById("bb-hid-n").textContent,
+        over: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+        folds: [...document.querySelectorAll("details.bb-fold")].map((d) => d.open),
+      }));
+      let r = await read();
+      const total = want("coiled") + want("retest");
+      check(r.title === `BEST BUYS · ${total} names`, `best buys: heading counts both lists ("${r.title}")`);
+      check(/(^| · )[\d,]+ of [\d,]+ names trade enough to be looked at, bars to \w{3} \d+ \w{3}$/.test(r.sub) && !/%/.test(r.sub),
+        `best buys: coverage in counts ("${r.sub}")`);
+      // the fixture list is months old on this clock (the smoke test's is not frozen), and the page says so
+      check(/^⚠ OLD LIST: last run .* Melb, over 30 weekday hours ago · /.test(r.sub), "best buys: an old list is called old");
+      check(/A watchlist, not a signal\./.test(r.note) && /showed no edge/.test(r.note), "best buys: the standing line is on the page");
+      check(r.pills.join("|") === `Still coiled ${want("coiled")}|Broke and retesting ${want("retest")}`,
+        `best buys: the toggle counts each list (${r.pills.join(" | ")})`);
+      check(/^Still coiled/.test(r.on) && /^Strong, quiet and not at its high/.test(r.what), "best buys: opens on Still coiled, with its sentence");
+      check(r.rows === want("coiled") && r.charts === r.rows, `best buys: ${r.rows} rows, ${r.charts} charts drawn off the same run`);
+      const sized = r.secs.every((s, i) => i === 0 || s.name === "No sector listed" || r.secs[i - 1].n > s.n ||
+        (r.secs[i - 1].n === s.n && r.secs[i - 1].name.localeCompare(s.name) < 0));
+      check(sized && r.secs.every((s) => s.n === s.syms.length), "best buys: sectors by how many they hold, each heading its count");
+      check(r.secs.length > 1 && r.secs[r.secs.length - 1].name === "No sector listed", "best buys: names with no sector come last");
+      check(r.secs.every((s) => s.syms.join() === [...s.syms].sort((a, b) => a.localeCompare(b)).join()), "best buys: names in ticker order inside a sector");
+      check(r.hrefs.every((h) => /^chart\.html\?s=[^&]+&m=asx&src=bestbuys$/.test(h)), "best buys: every row links to chart.html?s=…&m=asx&src=bestbuys");
+      check(!r.over, "best buys: no sideways scroll at 390px");
+      check(r.folds.length === 2 && r.folds.every((o) => !o), "best buys: both folds start shut");
+      // the other list
+      await pg.click('#bb-toggle [data-setup="retest"]');
+      r = await read();
+      check(r.rows === want("retest") && /^Made a /.test(r.what) && /set=retest/.test(await pg.evaluate(() => location.search)),
+        `best buys: the other list shows its ${want("retest")} rows and is kept in the address`);
+      // "Not this one": gone from the list and the counts, kept on the device, and back again
+      const first = r.secs[0].syms[0];
+      await pg.click(`.bb-hide[data-hide="${first}"]`);
+      r = await read();
+      const kept = await pg.evaluate(() => JSON.parse(localStorage.getItem("bb-hidden") || "{}"));
+      check(r.rows === want("retest") - 1 && !r.secs.some((s) => s.syms.includes(first)) && r.hid === "1" &&
+        r.title === `BEST BUYS · ${total - 1} names`, `best buys: "Not this one" takes ${first} off the list and the counts`);
+      const e = kept[`asx:${first}`] || {};
+      check(e.setup === "retest" && /^\d{4}-\d\d-\d\dT/.test(e.hidden_at || "") && typeof e.price === "number" && typeof e.rsi === "number",
+        "best buys: the hidden name is kept on the device with its list, time and figures");
+      await pg.reload({ waitUntil: "domcontentloaded" });
+      await pg.waitForSelector(".bb-row", { timeout: 15000 }).catch(() => {});
+      r = await read();
+      check(r.rows === want("retest") - 1 && /^Broke and retesting/.test(r.on), "best buys: still hidden, and still on the same list, after a reload");
+      await pg.click("#bb-hid > summary");
+      await pg.click(`.bb-back[data-back="asx:${first}"]`);
+      r = await read();
+      check(r.rows === want("retest") && r.hid === "0" && r.secs.some((s) => s.syms.includes(first)), `best buys: "Put back" returns ${first}`);
+      await pg.context().close();
+
+      // a market with no list yet says so, and still does not scroll sideways
+      const pg2 = await newPage({ width: 390, height: 844 });
+      await pg2.route("**/data/best_buys/**", (route) => route.fulfill({ status: 404, body: "" }));
+      await pg2.goto(`${BASE}/best-buys.html?m=nasdaq`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await pg2.waitForFunction(() => /no list/i.test(document.getElementById("bb-title").textContent), null, { timeout: 15000 }).catch(() => {});
+      const none = await pg2.evaluate(() => ({
+        text: document.getElementById("bb-list").textContent.trim(),
+        pills: [...document.querySelectorAll("#bb-toggle .fpill b")].map((b) => b.textContent).join(""),
+        over: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 }));
+      check(none.text === "No NASDAQ list yet. The first one is written after the next close.", `best buys: a missing list says so ("${none.text}")`);
+      check(none.pills === "––" && !none.over, "best buys: with no list the counts are dashes, never 0");
+      await pg2.context().close();
     }
 
     // ── 9. THE JOURNAL IN PLAIN WORDS (owner, 2026-12-25: "What is Hc4 ...

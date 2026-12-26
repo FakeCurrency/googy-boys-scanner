@@ -84,7 +84,10 @@ NAVL.PRIMARY.forEach((it) => {
  * keyed on the literal "alerts", which is how adding a PRIMARY entry could
  * widen TABS to six AND drop the new key out of the sheet in the same edit. */
 ok(NAVL.OFF_TAB instanceof Set, "OFF_TAB must be the single source for TABS and SHEET");
-ok(NAVL.OFF_TAB.has("alerts") && !NAVL.OFF_TAB.has("momentum"), "OFF_TAB holds alerts only");
+// 2026-12-26: BEST BUYS joined ALERTS off the bar (a desktop pill, in the
+// phone's MORE sheet); test/best_buys.test.js pins its place.
+ok(NAVL.OFF_TAB.has("alerts") && !NAVL.OFF_TAB.has("momentum"), "OFF_TAB holds alerts, never momentum");
+eq([...NAVL.OFF_TAB].sort().join(","), "alerts,best-buys", "OFF_TAB is alerts and best-buys, nothing else");
 ok(/TABS = PRIMARY\.filter\(\(x\) => !OFF_TAB\.has\(x\.key\)\)/.test(NAV),
    "TABS must be derived from OFF_TAB");
 ok(/PRIMARY\.filter\(\(x\) => OFF_TAB\.has\(x\.key\)\)/.test(NAV),

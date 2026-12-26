@@ -24,10 +24,12 @@ Paper only: no order is ever placed with real capital.
 Multi-lens agreement raises a **confluence** banner, a chip on the deck and a line
 on the ALERTS page (labelled unproven: it added nothing in the study, and no
 overall edge over the index has been shown). Specs
-is discovery-only by its own backtest — it is not traded. Two more lenses are
+is discovery-only by its own backtest — it is not traded. Three more lenses are
 report-only and outside every signal path: **MOMENTUM** (EMA + RSI-divergence
-screen after each close) and **IGNITION** (coil → breakout, crypto / ASX /
-NASDAQ, with its own replay against random timing).
+screen after each close), **IGNITION** (coil → breakout, crypto / ASX /
+NASDAQ, with its own replay against random timing) and **BEST BUYS** (a
+watchlist of strong daily charts, still coiled or broke and retesting, on the
+ASX and NASDAQ, grouped by sector; no edge has been shown for it).
 
 All weights, thresholds and grade cut-offs live in
 [`scanner/config.py`](scanner/config.py) — the single source of truth. The
@@ -115,7 +117,7 @@ scanner/              Python engine
   indicators.py       EMA / RSI / ATR / SuperTrend / pivots
   vivek.py            the VIVEK lens        spec.py      the Specs lens
   scan.py             per-market orchestration      run.py   CLI entry point
-  ignition/ momentum/ the report-only lenses
+  ignition/ momentum/ best_buys/   the report-only lenses
   broker/             the paper bot, loss guards, kill switch, alert router
 phasemap/             the PhaseMap lens (own runner, own tests)
 functions/api/        Cloudflare Pages Functions — health, heartbeat, scan, close, digest trigger, price
@@ -124,7 +126,7 @@ journal/              the books — vivek_bot_book.<market>.json is the track re
 data/                 sector map (feeds the sector cap), edge ledgers, research outputs
 tests/ · test/        Python suites · JS suites
 docs/                 decision pack, REFINE200 ledger, CLAUDE.md history, archived notes
-.github/workflows/    32 workflows; OPERATIONS.md has the schedule
+.github/workflows/    33 workflows; OPERATIONS.md has the schedule
 ```
 
 ## Operating it

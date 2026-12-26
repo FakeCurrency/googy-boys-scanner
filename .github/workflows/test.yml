@@ -298,6 +298,17 @@ jobs:
       - name: Momentum lens (nav contract, purple scoping, row evidence)
         if: success() || failure()
         run: node test/momentum.test.js
+      # BEST BUYS (2026-12-26). A report-only watchlist of two chart shapes,
+      # grouped by sector. What is gated is that the page ranks nothing and
+      # claims nothing: sectors go by how many names they hold and names by
+      # ticker; every rule number in a sentence is read from the file; a chart
+      # is drawn only off the same run as its row; "Not this one" is kept on
+      # the device and survives a browser that will not save; and no wording
+      # on the page reads as an edge. It runs the shipped functions on the
+      # fixtures under test/e2e/fixtures/data/best_buys/, never public/data.
+      - name: Best buys watchlist (grouping, hide, charts off one run, plain words)
+        if: success() || failure()
+        run: node test/best_buys.test.js
       # IGNITION (2026-09-28). The coil -> ignition crypto lens is report-only,
       # so what is gated is the deck surface's honesty: the pill counts only
       # CONFIRMED triggers (a forming-bar break is a "+N forming" marker, never
@@ -698,6 +709,14 @@ jobs:
           # against baselines cut from main as it stood, same fixtures, frozen
           # clock: journal-desktop 3.31%, journal-390 6.28%; index-desktop,
           # index-390 and index-320 0.00% each.
+          #
+          # 2026-12-26: NO BUMP (still v39) -- the BEST BUYS pill joined the
+          # desktop nav and four fixtures were added under
+          # fixtures/data/best_buys/. The new fixtures change the hashFiles
+          # part of this key, so a fresh baseline is cut by itself. Measured
+          # against baselines cut from main as it stood, frozen clock:
+          # index-desktop 0.08%, journal-desktop 0.29% (the one new pill);
+          # index-390, index-320 and journal-390 0.00% (phones hide the pills).
           key: screenshot-baselines-v39-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
       - name: Screenshot-diff (desktop, 390px and 320px, <2% drift)
         if: (success() || failure()) && steps.toolchain.outcome == 'success'

@@ -82,10 +82,10 @@ failed: Clock check"). A job created again gets a new id: change it in
 asx/nasdaq 15, crypto 45, all 90), at most 30 heals per market per UTC day,
 with a 25-minute heal window per market. `scan.yml`'s gate
 (`scripts/scan_gate.py`) then scans only a market that is in its hours (or owes
-its closing scan). Each completed morning_plays run also wakes `momentum.yml` and
-`phasemap_due.yml`.
+its closing scan). Each completed morning_plays run also wakes `momentum.yml`,
+`best_buys.yml` and `phasemap_due.yml`.
 
-### Workflows (all 32)
+### Workflows (all 33)
 
 | Workflow | Trigger | What it does |
 |---|---|---|
@@ -101,6 +101,7 @@ its closing scan). Each completed morning_plays run also wakes `momentum.yml` an
 | `ignition_asx.yml` | `24 6` UTC Mon–Fri + backstops `24 7,9` + intraday `54 0,2,4` + Sunday `17 2` replay; push `.github/ignition-asx-kick` | IGNITION ASX |
 | `ignition_nasdaq.yml` | `34 21` UTC Mon–Fri + backstops `34 22,23` + intraday `54 14,16,18` + Sunday `47 4` replay; push `.github/ignition-nasdaq-kick` | IGNITION NASDAQ |
 | `momentum.yml` | `30 6`, `30 21` Mon–Fri, `20 8` daily, `41 */3` backstop; after every morning_plays run | MOMENTUM: screens the newest market due |
+| `best_buys.yml` | `47 5,6` (ASX) and `37 20,21` (NASDAQ) Mon–Fri, `13 */6` backstop; after every morning_plays run; push to main touching `.github/best-buys-kick`; manual (market asx, nasdaq or auto; dry run) | BEST BUYS (report only): screens the newer market due and commits its list and mini charts |
 | `morning_plays.yml` | dispatched by the cron-job.org ladders; backstop crons `58 5,6`, `50 7,8` (ASX) and `50 21,22` (US), Mon–Fri | the HIGH CONVICTION digest to Discord |
 | `alert_returns.yml` | `20 22` UTC + `50 23` backstop | the edge pipeline: forward returns, rosters, book stress, report, `edge_summary.json` |
 | `evidence_brief.yml` | `0 21` UTC | read-only evidence brief into the run's step summary |
@@ -140,6 +141,7 @@ through `/api/heartbeat` that dispatches `scan.yml`.
 | Morning plays — ASX slot | cron-job.org **8424425** ladder (06:15–10:45 UTC) | GitHub `58 5,6`, `50 7,8` | no ASX post in the Discord channel by ~17:30 Melbourne; morning_plays runs that say "not post-close yet" (normal before the closing scan lands) |
 | Morning plays — US slot | cron-job.org **8424432** ladder (20:15–23:45 UTC) | GitHub `50 21,22` | no NASDAQ + Crypto post by the Melbourne morning |
 | Momentum | each completed morning_plays run (so the ladders) + GitHub `30 6`, `30 21`, `20 8` | GitHub `41 */3` | the Momentum page's stale dot (30 weekday hours stocks / 30 h crypto); no watchdog entry by decision |
+| Best buys | each completed morning_plays run (so the ladders) + GitHub `47 5,6` (ASX) and `37 20,21` (NASDAQ) Mon–Fri, a few minutes after each bar-final in both halves of the DST year | GitHub `13 */6`; a push to main that changes `.github/best-buys-kick` (the file's one word, `asx` or `nasdaq`, screens that market with no due check; any other word, `auto` say, leaves it to the gate, which may find nothing due); a manual dispatch | the Best buys page says "OLD LIST" (its last run over 30 weekday hours ago); no watchdog entry by decision. A run that could not download says so in a warning on a green run and keeps the last list |
 | Ignition crypto | GitHub `14 0` UTC | `14 1,2` (skip once today's file is on the branch) | the ⚡ pill shows STALE (run over 26h, or the newest bar older than UTC-yesterday after 06:00 UTC) |
 | Ignition ASX | GitHub `24 6` UTC Mon–Fri | `24 7,9` (`scripts/ignition_due.py asx`, also re-runs on a lagging tape) | STALE after 50 weekday hours, or more than half the names behind the last close |
 | Ignition NASDAQ | GitHub `34 21` UTC Mon–Fri | `34 22,23` (`ignition_due.py nasdaq`) | as for the ASX |
@@ -1080,7 +1082,7 @@ Runbook 3 says what to read; the book is never edited to clear it.
 | `public/data/<m>_vivek.json` (+ `_detail`, `_prices`) | latest VIVEK scan per market |
 | `public/data/phasemap/<m>/latest.json` (+ `narrations.json`, `confluence.json`) | latest PhaseMap per market |
 | `public/data/<m>_spec.json` | latest Specs scan |
-| `public/data/ignition/<m>.json` (+ `_charts`, `_backtest`) · `public/data/momentum/<m>.json` | the report-only lenses |
+| `public/data/ignition/<m>.json` (+ `_charts`, `_backtest`) · `public/data/momentum/<m>.json` · `public/data/best_buys/<m>.json` (+ `_charts`; ASX and NASDAQ) | the report-only lenses |
 | `public/data/vivek_backtest.json` / `vivek_backtest_longonly.json` | weekly / monthly backtest evidence |
 | `public/data/edge_summary.json` · `data/alert_forward_returns.json` · `data/edge_rosters/` | the edge ledgers and their summary |
 | `data/sector_map.json` | sector cache — a SIGNAL path (it feeds the per-sector cap) |

@@ -595,7 +595,8 @@ test("the deck's status pill has its place before the first rows, and is seen on
 
 test("every list page keeps its place, and loads the helper before it asks", () => {
   for (const [page, js, list] of [["index", "app", "#results, #ignition-panel"], ["journal", "journal", "#bot-open, #bot-closed"],
-    ["phasemap", "phasemap", "#pm-list"], ["specs", "specs", "#sp-list"], ["alerts", "alerts", "#al-list"], ["momentum", "momentum", "#mo-list"]]) {
+    ["phasemap", "phasemap", "#pm-list"], ["specs", "specs", "#sp-list"], ["alerts", "alerts", "#al-list"], ["momentum", "momentum", "#mo-list"],
+    ["best-buys", "best-buys", "#bb-list"]]) {
     const src = read(js + ".js"), html = fs.readFileSync(path.join(JS, "..", page + ".html"), "utf8");
     assert.equal((src.match(/VivekUtil\.keepPlace\(/g) || []).length, 1, `${js}.js asks once`);
     assert.ok(new RegExp(`list: "${list}"`).test(src), `${js}.js: ${list}`);

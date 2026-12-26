@@ -326,7 +326,7 @@ def test_no_workflow_carries_its_own_copy_of_the_loop():
                   _steps(f.read_text(encoding="utf-8")) for line in _code(body))}
     assert own == {"alert_returns.yml", "backup_book.yml", "close_position.yml",
                    "resize_book.yml"}, "push through scripts/push_paths.sh instead"
-    assert len(CALLERS) == 11, sorted(CALLERS)
+    assert len(CALLERS) == 12, sorted(CALLERS)
 
 
 # -- two whole steps, run -----------------------------------------------------

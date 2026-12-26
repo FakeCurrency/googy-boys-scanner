@@ -28,6 +28,7 @@ public/
   phasemap*.html      PhaseMap lens + insights + key/legend
   specs.html          Specs lens
   momentum.html       MOMENTUM lens (report-only)
+  best-buys.html      BEST BUYS watchlist (report-only; two chart shapes, by sector)
   alerts.html         multi-lens alignment history (a rolling window)
   sectors.html        NEWS & markets (movers, calendar)
   system.html         SYSTEM: the bot's rulebook + backtest evidence
@@ -100,6 +101,47 @@ hourly prices in `boot()` (`startStockPrices`), beside the scan file. `yahooBars
 hands each early reply to the first reader of that address, once, and drops an
 unread one after 20 seconds. PhaseMap and Ignition links start only the hourly
 prices. Crypto waits for its scan row, which names the venue.
+
+---
+
+## Best buys (the watchlist page, 2026-12-26)
+
+`best-buys.html` + `js/best-buys.js` + `css/best-buys.css`: a report-only
+watchlist of the two chart shapes the owner picks by eye, ASX and NASDAQ.
+His two blind chart tests showed no edge in them, and the page says so in a
+line that is always on screen. Nothing on it ranks.
+
+- **Data:** `data/best_buys/<market>.json` (rows, `params`, `summary`) and
+  `data/best_buys/<market>_charts.json` (bars for the mini charts, keyed by
+  the row's `yf`), written by `scanner/best_buys/run.py`. The list paints
+  first; the bars are fetched beside it. A chart is drawn only when the bars
+  file's `generated_at` is the list's own string and the row's bars `end` on
+  its `last_bar`; otherwise a dashed box holds the place (a bars file from
+  another run is read again four times, 30 seconds apart).
+- **Order:** sectors by how many rows they hold in the chosen list (ties by
+  name, "No sector listed" last), rows by ticker. No score, no sort control,
+  no colour on a row; green and red are inside the candles only.
+- **Words:** every rule number in a sentence or a figure is read from the
+  file's `params` (`setupSentence`, `figures`, `meaningItems`); none is typed
+  in the script, so a rule moved in `scanner/config.py` moves the page with
+  the next scan.
+- **Kept on the device:** `bb-market`, `bb-setup` (`?m=` and `?set=` win) and
+  `bb-hidden`, the "Not this one" list: an object keyed `<market>:<TICKER>`
+  holding the list it was on, when, its bar, price and the rule figures. A
+  hidden ticker is off both lists of its market until "Put back" (the fold at
+  the foot, which also copies the stored JSON). A browser that will not save
+  still hides for the page view and says so.
+- **Charts:** a row links to `chart.html?s=<ticker>&m=<market>&src=bestbuys`
+  (the bare ticker; chart.js adds `.AX`). `src=bestbuys` gives the chart its
+  "← Best buys" link (`SRC_BACK_MAP`) and the < > step the list that was on
+  screen (`VivekUtil.keepPlace` / `keptList`). A name with no scan row draws
+  as a plain chart (PhaseMap's saved candles, else live history).
+- **Nav:** a desktop pill after MOMENTUM; on a phone it is in the MORE sheet
+  (`OFF_TAB` in nav.js), because the bottom bar holds five.
+- **Tests:** `test/best_buys.test.js` runs the script's pure block on the
+  fixtures under `test/e2e/fixtures/data/best_buys/`; the browser smoke test
+  has a block for the page, and it is on the 320px, clocks and 360/390/430
+  lists.
 
 ---
 

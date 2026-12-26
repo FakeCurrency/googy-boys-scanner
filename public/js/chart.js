@@ -1,4 +1,4 @@
-/* js/chart.js?v=157 */
+/* js/chart.js?v=158 */
 /* =========================================================================
    Chart page — candlestick chart (lightweight-charts) with each lens's own
    overlays (moving averages + entry/stop/target levels) on every timeframe.
@@ -316,6 +316,7 @@
     alerts:   ["alerts.html",   "← Alerts"],
     sectors:  ["sectors.html",  "← News"],
     momentum: ["momentum.html", "← Momentum"],
+    bestbuys: ["best-buys.html", "← Best buys"],
     ignition: ["index.html",    "← Ignition"],
   };
   // Back-link context: return to wherever the user actually came from
