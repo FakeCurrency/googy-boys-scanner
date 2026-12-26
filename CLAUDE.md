@@ -137,7 +137,8 @@ breakout on crypto, ASX and NASDAQ.
   judged. **Test two (26 Dec, "I want to do the test again / Re design it"; the decision doc, "test two")**: a second
   private page, "Blind chart test 2": 240 of the unopened charts, 8 rounds of 30, Pass / Buy / Best, each round's outcomes
   shown once its answers are locked, marked once after round 8. Until then nobody tells him anything the page has not
-  shown him, and the page is not republished while he is at it.
+  shown him, and the page is not republished while he is at it. **Its answer (26 Dec): NO EDGE SHOWN** (luck 60 in
+  100, both programs). A hint and a no: never tell or word his eye as an edge. Both chart sets are used up.
 - **Findings, not bugs — do not "fix"**: grade hysteresis never demoting an
   oscillating A+/A (TOP100 #70: each 8 re-earns A+); caching a blank sector
   (#65); the SUN/AFG sector-label divergence (owner decision).

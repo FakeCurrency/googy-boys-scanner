@@ -3755,3 +3755,11 @@ the site moves.** Written before his first answer:
    `scripts/research/blind_test_marker.py --test2` is the second program; it is run after the result.
 
 **Sealed before his first answer** (sha256): the eight outcome files as one (s1.json to s8.json) `b82e8b7c1f6944d18497ab449e689efb27ec1c3b41e7a8c7df0e2c4ec1f0a752`; the eight chart files as one (t1.json to t8.json) `471439126f0dcbf7ccc384434193076854c38f2d3ac7ba2de3c1e18548652d7e`; mark.js as on 25 Dec.
+
+**Test two's answer (26 Dec, all 8 rounds, marked once by the page): NO EDGE SHOWN.** Luck 0.60 over 240 charts (none known); the
+second program: 0.60. Three months 0.23; with the simple rules left in 0.28. In plain %, deciding nothing: his 118 buys made +0.8% a
+trade beside the list and +0.7% after a broker's minimum fee (an index fund over the same days +0.6%); the 122 he passed, -0.4% and
+-1.2%. His buys were stopped out less often (21 in 100 against 37) but hit target 1 no more often (29 against 33). Buys less passes,
+round by round: -0.2, -2.6, +1.6, +3.9, +1.7, +1.3, +1.1, +3.5; NASDAQ +3.2, ASX -1.2; slow looks +0.5, quick ones +1.9, so the first
+test's "slower was sharper" did not repeat. Two tests, a hint and a no: no edge shown in his eye on the chart alone. Both sets of
+charts are now used up; a third test needs charts nobody has seen and a pass mark written first.
