@@ -1074,7 +1074,17 @@ only reads sectors and never refreshes or writes them.
 `best_buys.yml`: own group, assert_staged once for each of the two paths, no
 WATCHDOG entry (pinned, `tests/test_best_buys_workflow.py`). On the page
 sectors are ordered by how many setups each holds, and that count is the only
-order there is: never ranked, coloured or worded as an edge.
+order there is: never ranked, coloured or worded as an edge. The page is
+`best-buys.html` (`js/best-buys.js`, `test/best_buys.test.js`; FRONTEND.md "Best
+buys"): a desktop nav pill, in the MORE sheet on a phone (nav.js `OFF_TAB`: the
+bar keeps five tabs), its chart links `src=bestbuys`. A run that downloaded
+nothing fresh keeps the last good files (exit 3), and `summary.downloaded`
+counts fresh frames only. Known on day one, all his to prune or rule on: about
+300 NASDAQ names have no saved sector and sit under "No sector listed", always
+the last group; funds and trusts are not filtered out; the rules as the brief
+words them, on the house RSI (Wilder), listed 44 ASX and 70 NASDAQ names on the
+stored bars where the draft he marked listed 36 and 51, and no reading of the
+rules gave the draft's counts.
 
 **Specs:** keeps the last good file on an outage (exit 3), skips stale frames,
 drops forming bars, and screens a name Yahoo dropped that night off its last

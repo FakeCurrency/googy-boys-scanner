@@ -163,6 +163,12 @@ def screen_market(market: str, *, limit: int = 0,
             f"best-buys-{market}", {t: f for t, f in fresh.items() if len(f)}, tickers,
             refused=report.get("refused") or (),
             rejected_venues=report.get("rejected_venues"))
+        if not cache_stats.get("fresh"):
+            # Nothing came down this run. Saved bars alone are not a new list:
+            # the last good file stands and the next timer tries again.
+            print(f"best buys: no fresh data for {market} (download blocked or empty) - "
+                  "keeping the existing file", flush=True)
+            return None
     else:
         rows = rows or []
         now = now or dt.datetime.now(dt.timezone.utc)
@@ -232,7 +238,7 @@ def screen_market(market: str, *, limit: int = 0,
         "last_closed_bar": str(max(last_bars)) if last_bars else None,
         "ruleset_version": config.BEST_BUYS_RULESET_VERSION,
         "params": params(),
-        "summary": {"universe": len(rows), "downloaded": len(frames), "screened": screened,
+        "summary": {"universe": len(rows), "downloaded": cache_stats.get("fresh", len(frames)), "screened": screened,
                     "stale_frames": stale, "skipped_by_reason": dict(sorted(skipped.items())),
                     "coiled": counts.get("coiled", 0), "retest": counts.get("retest", 0),
                     "no_sector": sum(1 for r in results if not r["sector_key"]),

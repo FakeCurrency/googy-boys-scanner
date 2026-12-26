@@ -587,7 +587,7 @@ const check = (ok, label) => {
       let r = await read();
       const total = want("coiled") + want("retest");
       check(r.title === `BEST BUYS · ${total} names`, `best buys: heading counts both lists ("${r.title}")`);
-      check(/(^| · )[\d,]+ of [\d,]+ names trade enough to be looked at, bars to \w{3} \d+ \w{3}$/.test(r.sub) && !/%/.test(r.sub),
+      check(/(^| · )[\d,]+ of [\d,]+ names made the first cut, bars to \w{3} \d+ \w{3}$/.test(r.sub) && !/%/.test(r.sub),
         `best buys: coverage in counts ("${r.sub}")`);
       // the fixture list is months old on this clock (the smoke test's is not frozen), and the page says so
       check(/^⚠ OLD LIST: last run .* Melb, over 30 weekday hours ago · /.test(r.sub), "best buys: an old list is called old");

@@ -204,7 +204,8 @@ def _run_gate(tmp_path, *, event, asked="", kick=None, fetch_rc=0, stamp=None):
 
 
 def _now() -> str:
-    return dt.datetime.now(dt.timezone.utc).isoformat()
+    # A day ahead: "fresh" whatever instant the gate's own clock is read at.
+    return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).isoformat()
 
 
 @needs_shell
