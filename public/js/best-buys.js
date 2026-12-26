@@ -1,4 +1,4 @@
-/* js/best-buys.js?v=1 */
+/* js/best-buys.js?v=2 */
 /* BEST BUYS: a watchlist of two chart shapes, grouped by sector. REPORT-ONLY.
  *
  * Reads two published files a market, `data/best_buys/<market>.json` (the
@@ -249,6 +249,12 @@
     const why = Object.keys(skipped).filter((k) => num(skipped[k]) > 0).sort()
       .map((k) => `${skipped[k].toLocaleString("en-AU")} ${k}`);
     if (why.length) items.push(["Left out before the rules ran", why.join("; ") + "."]);
+    if (p.exclude_products === true) {
+      const n = num(s.products_left_out);
+      items.push(["Funds and trusts", "Funds, trusts, REITs, ETFs, listed investment companies, lending funds, preferred lines, " +
+        "notes, warrants and equity units are left out, read off the name and the sector label." +
+        (n != null ? ` ${n.toLocaleString("en-AU")} matched the rules this run and ${n === 1 ? "was" : "were"} left out.` : "")]);
+    }
     return items;
   }
 

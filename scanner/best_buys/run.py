@@ -33,7 +33,7 @@ from scanner import data as sdata
 from scanner import universe as suniverse
 from scanner.time_stop import no_session
 
-from . import engine, thumbs
+from . import engine, products, thumbs
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "public" / "data" / "best_buys"
@@ -105,7 +105,8 @@ def _round(row: dict) -> dict:
 
 def params() -> dict:
     """The rule numbers, published so the page's key never types one."""
-    return {"min_turnover": dict(config.BEST_BUYS_MIN_TURNOVER),
+    return {"exclude_products": bool(config.BEST_BUYS_EXCLUDE_PRODUCTS),
+            "min_turnover": dict(config.BEST_BUYS_MIN_TURNOVER),
             "turnover_len": config.BEST_BUYS_TURNOVER_LEN,
             "max_zero_vol_days": config.BEST_BUYS_MAX_ZERO_VOL_DAYS,
             "zero_vol_len": config.BEST_BUYS_ZERO_VOL_LEN,
@@ -186,7 +187,7 @@ def screen_market(market: str, *, limit: int = 0,
     errs = scanerrors.ErrorLog(f"best buys [{market}]")
     skipped: Counter = Counter()
     results: List[dict] = []
-    screened = stale = 0
+    screened = stale = funds_out = 0
     last_bars: List[dt.date] = []
     for yf in sorted(frames):
         frame = frames[yf]
@@ -210,6 +211,10 @@ def screen_market(market: str, *, limit: int = 0,
                 continue
             # The list's own label wins; the saved sector map fills a blank one.
             raw = str(info.get("sector") or "").strip() or str(sectors.get(symbol.upper()) or "")
+            if config.BEST_BUYS_EXCLUDE_PRODUCTS and products.is_product(
+                    info.get("name"), raw, symbol, market):
+                funds_out += 1                             # a fund or trust: matched, left out
+                continue
             key = engine.bucket(raw)
             row = _round(row)
             # Who it is first, then the figures (the order the schema lists them in).
@@ -241,6 +246,7 @@ def screen_market(market: str, *, limit: int = 0,
         "summary": {"universe": len(rows), "downloaded": cache_stats.get("fresh", len(frames)), "screened": screened,
                     "stale_frames": stale, "skipped_by_reason": dict(sorted(skipped.items())),
                     "coiled": counts.get("coiled", 0), "retest": counts.get("retest", 0),
+                    "products_left_out": funds_out,
                     "no_sector": sum(1 for r in results if not r["sector_key"]),
                     "errors": len(errs), "cache": cache_stats,
                     "elapsed_s": round(time.time() - started, 1)},

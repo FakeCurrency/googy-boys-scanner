@@ -1061,7 +1061,7 @@ the coiled half 10 of 10 and the retest half 13 of 24, and no number split his
 yes from his no there, so it has no "extended" cap: he prunes with the page's
 "Not this one" button, which hides a row on that device only (localStorage
 `bb-hidden`; no KV, no stars). A rule number change bumps
-`BEST_BUYS_RULESET_VERSION` (1.0.0). One market a run, the newer due
+`BEST_BUYS_RULESET_VERSION` (1.1.0). **Funds and trusts are left out** (owner, 2026-12-26: "Leave funds and trusts out"; 1.1.0; `scanner/best_buys/products.py`, `BEST_BUYS_EXCLUDE_PRODUCTS`): a row that matched is dropped when its sector label says REIT or is a no-operating-sector one ("Not Applic": the ASX's ETFs, LICs and income trusts), its name holds a fund word as a whole word or matches `config.PRODUCT_NAME_PATTERNS` ("Investments Limited" only under a blank or financial label, as the bot has it: PMV stays) or the bot's listing classes, or its ticker is on the bot's per-market list of property trusts and lending funds listed as plain shares (`VIVEK_BOT_REFUSE_SYMBOLS`: LAMR, PECO). Other NASDAQ property trusts filed under "Real Estate" with no such word (UNIT, HST) are not caught. The word lists are the bot's, copied into config and held to it by `tests/test_best_buys_products.py`; a blank sector is not a fund. `summary.products_left_out` counts them and the page's fold says the number. A real company with "Trust" or "Fund" as a whole word in its name goes too. One market a run, the newer due
 (`scripts/best_buys_due.py`, stdlib: from bar-final until the next open);
 `scanner.best_buys.run` exits 0 published / 3 kept the last good files (no
 data, or every frame too old; a warning on a green run, no commit) / 1 failed.
@@ -1081,7 +1081,7 @@ bar keeps five tabs), its chart links `src=bestbuys`. A run that downloaded
 nothing fresh keeps the last good files (exit 3), and `summary.downloaded`
 counts fresh frames only. Known on day one, all his to prune or rule on: about
 300 NASDAQ names have no saved sector and sit under "No sector listed", always
-the last group; funds and trusts are not filtered out; the rules as the brief
+the last group; the rules as the brief
 words them, on the house RSI (Wilder), listed 44 ASX and 70 NASDAQ names on the
 stored bars where the draft he marked listed 36 and 51, and no reading of the
 rules gave the draft's counts.
