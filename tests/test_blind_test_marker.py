@@ -87,3 +87,14 @@ def test_a_whole_made_up_test_from_files(tmp_path):
     said, n, got, three = bt.mark(bt.read_answers([(tmp_path / "answers.txt").read_text()]),
                                   bt.unscramble(json.loads((tmp_path / "a.json").read_text())["x"]), shuffles=300)
     assert (said, n, three) == ("YES", 340, None) and got["y"][1] == pytest.approx(1 / 301)
+
+
+def test_test_two_counts_every_round_and_leaves_out_known_shares():
+    rounds = [[{"m": k % 2, "y": float((k * 7 + r) % 5), "p": float((k * 7 + r) % 5), "q": 0.0} for k in range(30)] for r in range(8)]
+    answers = {r * 30 + k: (1 + min(2, int(rounds[r][k]["y"] // 2)), False) for r in range(8) for k in range(30)}
+    said, n, got = bt.mark2(answers, rounds, shuffles=300)
+    assert (said, n) == ("YES", 240) and got["y"][1] == pytest.approx(1 / 301)
+    answers[5] = (3, True)
+    assert bt.mark2(answers, rounds, shuffles=50)[1] == 239
+    flat = {p: (2, False) for p in range(240)}
+    assert bt.mark2(flat, rounds, shuffles=50)[0] == "NO EDGE SHOWN"

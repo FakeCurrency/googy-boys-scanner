@@ -134,7 +134,10 @@ breakout on crypto, ASX and NASDAQ.
   nothing in the bot, the deck or the real-money bar: next come live charts, on paper, with their own pass mark.
   **26 Dec: a HINT after three rounds** (luck 5.7 in 100, both programs; a YES needs 1), never to be told or worded as
   an edge. He stopped there and opened the results, so the test is over and the silence is lifted for the 180 charts he
-  judged. The second set (340 charts) was never opened: a new test on it needs its own pass mark, written first.
+  judged. **Test two (26 Dec, "I want to do the test again / Re design it"; the decision doc, "test two")**: a second
+  private page, "Blind chart test 2": 240 of the unopened charts, 8 rounds of 30, Pass / Buy / Best, each round's outcomes
+  shown once its answers are locked, marked once after round 8. Until then nobody tells him anything the page has not
+  shown him, and the page is not republished while he is at it.
 - **Findings, not bugs — do not "fix"**: grade hysteresis never demoting an
   oscillating A+/A (TOP100 #70: each 8 re-earns A+); caching a blank sector
   (#65); the SUN/AFG sector-label divergence (owner decision).
