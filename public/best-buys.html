@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>BEST BUYS — Vivek 5.0</title>
+  <meta name="theme-color" content="#10141b" />
+  <script src="js/telemetry.js?v=4"></script>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Vivek 5.0" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" href="favicon-32.png" />
+  <link rel="preload" as="font" type="font/woff2" href="fonts/inter-600.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="fonts/inter-800.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="fonts/inter-500.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="fonts/jbmono-600.woff2" crossorigin />
+  <link rel="stylesheet" href="css/fonts.css?v=3" />
+  <link rel="stylesheet" href="css/styles.css?v=145" />
+  <link rel="stylesheet" href="css/status.css?v=9" />
+  <link rel="stylesheet" href="css/best-buys.css?v=1" />
+  <script src="js/util.js?v=6"></script>
+  <script src="js/nav.js?v=42"></script>
+  <script src="js/status.js?v=22"></script>
+  <script src="js/sw-register.js?v=7" defer></script>
+</head>
+<body>
+  <!-- The same one-row header as SCAN / SPECS / MOMENTUM. No SCAN button: this
+       list is written by its own run after each close, not by the scan. -->
+  <header class="topbar deck-top">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" /></svg>
+      </span>
+      <div class="brand-text"><h1>VIVEK 5.0</h1><span class="brand-sub">BEST BUYS</span></div>
+    </div>
+    <div class="market-switch" id="bb-market" role="tablist" aria-label="Market">
+      <button class="market-btn is-active" data-market="asx" role="tab" aria-selected="true">ASX</button>
+      <button class="market-btn" data-market="nasdaq" role="tab" aria-selected="false">NASDAQ</button>
+    </div>
+    <div class="nav-pills" id="site-nav"></div>
+    <div class="deck-top-right">
+      <div class="microclock" id="microclock" title="" data-tip-lines>
+        <span class="mc-major" id="clk-mel-time">—</span>
+        <span class="mc-major" id="clk-tyo-time">—</span>
+        <span class="mc-major" id="clk-ldn-time">—</span>
+        <span class="mc-major" id="clk-ny-time">—</span>
+      </div>
+    </div>
+  </header>
+  <script src="js/clocks.js?v=3"></script>
+
+  <main class="wrap">
+    <section class="deck" id="deck">
+      <div class="deck-status">
+        <div class="deck-title bb-title-row"><span id="bb-title">BEST BUYS · loading…</span><span class="bb-stamp" id="bb-stamp"></span></div>
+        <div class="deck-sub">
+          <span class="deck-dot sync" id="bb-dot" aria-hidden="true"></span>
+          <span id="bb-sub"></span>
+        </div>
+        <!-- Always on the page: what this list is and what the tests said. -->
+        <p class="bb-note">A watchlist, not a signal. These are the chart shapes picked by eye; the two blind chart tests of 26 Dec 2026 showed no edge in them.</p>
+      </div>
+      <p class="bb-cover" id="bb-cover" hidden></p>
+      <div class="deck-pills" id="bb-toggle" role="group" aria-label="Which list"></div>
+      <p class="bb-what" id="bb-what"></p>
+      <div class="bb-under">
+        <details class="bb-fold" id="bb-fold">
+          <summary>What the numbers mean</summary>
+          <div class="bb-meaning" id="bb-meaning"></div>
+        </details>
+        <p class="bb-legend" id="bb-legend" hidden></p>
+      </div>
+    </section>
+
+    <section class="rows bb-list" id="bb-list" aria-live="polite"></section>
+
+    <details class="bb-fold bb-hid" id="bb-hid">
+      <summary>Hidden on this device (<span id="bb-hid-n">0</span>)</summary>
+      <p class="bb-hid-note">"Not this one" hides a name from both lists. The list is kept on this device only.</p>
+      <p class="bb-hid-note bb-unsaved" id="bb-unsaved" hidden>This browser would not save it: the names are hidden for now and will be back after a reload.</p>
+      <div id="bb-hid-body"></div>
+      <button type="button" class="bb-copy" id="bb-copy" hidden>Copy the list</button>
+      <textarea class="bb-copy-box" id="bb-copy-box" rows="6" readonly hidden aria-label="The hidden list, to copy"></textarea>
+    </details>
+  </main>
+  <script src="js/phasemap-shared.js?v=34"></script>
+  <script src="js/best-buys.js?v=1"></script>
+</body>
+</html>

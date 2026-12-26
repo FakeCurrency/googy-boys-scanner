@@ -1,0 +1,199 @@
+/* css/best-buys.css?v=1 */
+/* BEST BUYS: the page's own styles. A watchlist, grouped by sector.
+ *
+ * NOTHING HERE SAYS ONE ROW IS BETTER THAN ANOTHER. Every card is the same
+ * panel, the same text colours; green and red appear only inside the mini
+ * chart, as up and down candles. Tokens only (styles.css :root), under the
+ * page's own --bb-* names so nothing leaks into another page.
+ */
+
+:root {
+  --bb-chart-h: 118px;
+  --bb-line-fast: var(--chart-ind-sma20);   /* the 20-day average */
+  --bb-line-slow: var(--teal);              /* the 50-day average */
+}
+
+/* ---- the card at the top ------------------------------------------------ */
+/* One column, top to bottom, the same before and after the list lands: the
+   title, the coverage line, the standing note, the two-way switch, what the
+   chosen list is, and the fold. Heights are held so nothing below moves. */
+#deck { display: block; }
+.bb-title-row {
+  display: flex; flex-wrap: wrap; align-items: baseline;
+  column-gap: 12px; row-gap: 3px;
+}
+.bb-stamp {
+  font: 600 11px/1 var(--mono); color: var(--muted-2);
+  letter-spacing: 0.02em; white-space: nowrap;
+  min-width: 35ch; min-height: 11px;   /* its loaded width, from first paint */
+}
+.bb-note {
+  margin: 8px 0 0; max-width: 92ch;
+  font: 500 12.5px/1.5 var(--sans); color: var(--muted);
+}
+.bb-cover {
+  margin: 6px 0 0;
+  font: 500 11.5px/1.45 var(--sans); color: var(--muted);
+}
+#bb-toggle { margin-top: 14px; }
+#bb-toggle .fpill b { min-width: 2ch; text-align: right; }
+.bb-what {
+  margin: 10px 0 0; max-width: 92ch;
+  min-height: 20px;                    /* a line held while loading; the longer list takes two */
+  font: 500 13px/1.5 var(--sans); color: var(--text-2);
+}
+.bb-under {
+  display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+  gap: 4px 18px; margin-top: 6px;
+}
+
+/* ---- folds --------------------------------------------------------------- */
+.bb-fold > summary {
+  display: inline-flex; align-items: center; min-height: 32px; cursor: pointer;
+  list-style: none; user-select: none;
+  font: 700 12.5px/1 var(--sans); color: var(--muted);
+}
+.bb-fold > summary::-webkit-details-marker { display: none; }
+.bb-fold > summary::before { content: "▸"; margin-right: 6px; color: var(--muted-2); }
+.bb-fold[open] > summary::before { content: "▾"; }
+.bb-fold > summary:hover { color: var(--text-2); }
+.bb-meaning { max-width: 80ch; font: 500 12.5px/1.55 var(--sans); color: var(--muted); }
+.bb-meaning dl { margin: 4px 0 6px; }
+.bb-meaning dt { margin-top: 8px; font-weight: 700; color: var(--text-2); }
+.bb-meaning dd { margin: 1px 0 0; }
+.bb-meaning p { margin: 4px 0 6px; }
+
+/* Which line is which, once a page. */
+.bb-legend {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; min-height: 32px; align-items: center;
+  font: 600 11.5px/1 var(--sans); color: var(--muted-2);
+}
+.bb-legend[hidden] { display: none; }
+.bb-key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.bb-key-line { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--bb-line-fast); }
+.bb-key-line.s1 { border-top-color: var(--bb-line-slow); }
+
+/* ---- the list: sectors, then cards --------------------------------------- */
+.bb-list { gap: 22px; }
+.bb-sec-h {
+  margin: 0 0 9px; display: flex; align-items: baseline; gap: 9px;
+  font: 800 14px/1.2 var(--sans); letter-spacing: 0.01em; color: var(--text);
+}
+.bb-sec-n {
+  font: 700 12px/1 var(--mono); color: var(--muted-2);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.bb-grid {
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+
+.bb-row {
+  display: flex; flex-direction: column; gap: 8px;
+  min-width: 0;
+  background: var(--panel); border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md); padding: 12px 12px 10px;
+  box-shadow: var(--shadow);
+  /* Off-screen cards are skipped until they scroll near; the size is the
+     card's measured height, so the scrollbar does not jump. */
+  content-visibility: auto; contain-intrinsic-size: auto 224px;
+}
+.bb-head { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; }
+.bb-sym {
+  font: 800 15px/1.1 var(--mono); letter-spacing: 0.02em;
+  color: var(--text); text-decoration: none;
+}
+.bb-sym:hover { text-decoration: underline; }
+@media (hover: none) {
+  /* A 17px-tall link: a transparent pad widens the hit area, layout unmoved. */
+  .bb-sym { position: relative; }
+  .bb-sym::after { content: ""; position: absolute; inset: -11px -10px -9px -8px; }
+}
+.bb-name {
+  flex: 1 1 0; min-width: 0;
+  font: 500 12px/1.2 var(--sans); color: var(--muted-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bb-price {
+  font: 700 13.5px/1.1 var(--mono); color: var(--text); white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* The mini chart (js/best-buys.js chartSVG). The SVG stretches to its box:
+   bodies and volume are vertical strokes that scale with the bar slot, wicks
+   and the two averages are hairlines that never scale. A dashed empty box
+   holds the place while the bars load, or for a row with none. */
+.bb-chart {
+  display: block; flex: none; box-sizing: border-box; overflow: hidden;
+  height: var(--bb-chart-h); border-radius: 8px; background: var(--bg);
+}
+.bb-chart.is-none { background: none; border: 1px dashed var(--border-soft); }
+a.bb-chart:hover { box-shadow: inset 0 0 0 1px var(--border-2); }
+.bb-ch { display: block; width: 100%; height: 100%; }
+.bb-ch path { fill: none; }
+.bb-ch .ch-wu, .bb-ch .ch-bu, .bb-ch .ch-vu { stroke: var(--chart-up); }
+.bb-ch .ch-wd, .bb-ch .ch-bd, .bb-ch .ch-vd { stroke: var(--chart-down); }
+.bb-ch .ch-vu, .bb-ch .ch-vd { stroke-opacity: 0.5; }
+.bb-ch .ch-s0 { stroke: var(--bb-line-fast); stroke-width: 1.25px; }
+.bb-ch .ch-s1 { stroke: var(--bb-line-slow); stroke-width: 1.25px; }
+
+.bb-figs {
+  list-style: none; margin: 0; padding: 0; min-width: 0;
+  font: 500 12px/1.5 var(--sans); color: var(--muted);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+/* The first figure (where the high is) has a line of its own; the short
+   ones share the next, a dot between them. */
+.bb-figs li { display: inline; }
+.bb-figs li:first-child { display: block; }
+.bb-figs li + li + li::before { content: " · "; color: var(--muted-2); }
+
+.bb-hide, .bb-back, .bb-copy {
+  appearance: none; cursor: pointer; white-space: nowrap;
+  font: 600 11.5px/1 var(--sans); color: var(--muted);
+  background: var(--fill-2); border: 1px solid var(--border-soft); border-radius: 999px;
+  padding: 7px 11px; min-height: 30px;
+}
+.bb-hide:hover, .bb-back:hover, .bb-copy:hover { background: var(--fill); color: var(--text-2); }
+.bb-hide { padding: 6px 10px; min-height: 28px; font-size: 11px; }
+@media (hover: none) {
+  .bb-hide { position: relative; }
+  .bb-hide::after { content: ""; position: absolute; inset: -8px -6px; }
+}
+.bb-copy[hidden] { display: none; }
+
+.bb-empty {
+  color: var(--muted); font: 500 13.5px/1.55 var(--sans);
+  text-align: center; padding: 22px 16px; margin: 0;
+}
+
+/* ---- hidden on this device ---------------------------------------------- */
+.bb-hid { margin-top: 26px; }
+.bb-hid-note, .bb-hid-none {
+  margin: 4px 0 8px; max-width: 80ch;
+  font: 500 12.5px/1.5 var(--sans); color: var(--muted);
+}
+.bb-hid-list { list-style: none; margin: 0 0 12px; padding: 0; max-width: 640px; }
+.bb-hid-list li {
+  display: flex; align-items: center; gap: 8px; padding: 7px 0;
+  border-bottom: 1px solid var(--border-soft);
+  font: 500 12.5px/1.3 var(--sans); color: var(--muted);
+}
+.bb-hid-list b { font: 800 13px/1 var(--mono); color: var(--text); }
+.bb-hid-mk { font: 700 10px/1 var(--mono); color: var(--muted-2); letter-spacing: 0.04em; }
+.bb-hid-what { flex: 1 1 0; min-width: 0; }
+.bb-copy-box {
+  display: block; width: 100%; max-width: 640px; margin-top: 10px; box-sizing: border-box;
+  font: 500 11.5px/1.4 var(--mono); color: var(--text-2);
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+}
+.bb-copy-box[hidden] { display: none; }
+
+/* ---- phones --------------------------------------------------------------- */
+@media (max-width: 680px) {
+  :root { --bb-chart-h: 104px; }
+  .bb-what { min-height: 58px; }       /* three lines at 390px; the longer list takes five */
+  .bb-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .bb-row { contain-intrinsic-size: auto 226px; }
+  #bb-toggle { flex-wrap: wrap; overflow-x: visible; }
+}

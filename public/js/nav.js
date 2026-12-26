@@ -1,4 +1,4 @@
-/* js/nav.js?v=41 */
+/* js/nav.js?v=42 */
 /* Shared site navigation — one nav, every page.
  *
  * The app grew to 13 pages but navigation stayed hub-and-spoke (everything via
@@ -6,7 +6,7 @@
  * consistent nav into the `#site-nav` mount on each page:
  *
  *   • Desktop: pill row — VIVEK 5.0 · PHASEMAP · SPECS · MOMENTUM ·
- *     ALERTS · JOURNAL · MORE ▾ (the MORE menu holds NEWS /
+ *     BEST BUYS · ALERTS · JOURNAL · MORE ▾ (the MORE menu holds NEWS /
  *     SYSTEM / HOW IT WORKS — see the MORE list below; AI BOT was REMOVED
  *     2026-09-17 with its whole scalp-era bot; TRACK and
  *     DEBUG are retired; the TURTLE tab was REMOVED 2026-09-17, owner: "I
@@ -101,6 +101,9 @@
     // the deck, and the tab/sheet/palette each had to strip it again.
     { href: "specs.html",           label: "SPECS",      tab: "⚡", key: "specs" },
     { href: "momentum.html",        label: "MOMENTUM",   tab: "🟣", key: "momentum" },
+    // BEST BUYS (2026-12-26): a report-only watchlist page. A desktop pill; on a
+    // phone it is in the MORE sheet (OFF_TAB below), because the bar holds five.
+    { href: "best-buys.html",       label: "BEST BUYS",  tab: "🔭", key: "best-buys" },
     { href: "alerts.html",          label: "ALERTS",     tab: "🔔", key: "alerts" },
     { href: "journal.html",         label: "JOURNAL",    tab: "📒", key: "journal" },
   ];
@@ -117,7 +120,7 @@
   // and left the new key out of the sheet — which on a phone is a shipped page
   // with NO entry point at all, because the pill row is display:none under
   // 680px. A set cannot drift from itself.
-  const OFF_TAB = new Set(["alerts"]);
+  const OFF_TAB = new Set(["alerts", "best-buys"]);
   const TABS = PRIMARY.filter((x) => !OFF_TAB.has(x.key));
   const MORE = [
     { href: "sectors.html", label: "NEWS",         key: "sectors", tab: "📰" },

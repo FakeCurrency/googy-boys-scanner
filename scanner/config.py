@@ -2829,3 +2829,81 @@ MORNING_PLAYS_STALE_H = 20.0
 # address, so the digest never carried its link. A custom domain is then a
 # one-line change to SITE_URL.
 MORNING_PLAYS_APP_URL = SITE_URL
+
+
+# ----------------------------------------------------------------------------
+# BEST BUYS -- a watchlist of the chart shapes the owner picks by eye
+# (2026-12-26, docs/BEST_BUYS_BRIEF_2026-12-26.md). REPORT-ONLY: nothing in the
+# trade path, the grades, confluence or the digest reads a name below
+# (tests/test_best_buys_fences.py, both ways). It is NOT an edge: his two blind
+# chart tests of 26 Dec ended "a hint" and "no edge shown", so the page never
+# ranks, colours or words a row as better than another. The numbers are his
+# own picks measured (420 test charts), then the draft he marked on 34 live
+# charts (still coiled 10 of 10, broke and retesting 13 of 24); the retest
+# half carries no "too extended" cap because no single number separated his
+# yes from his no. A change to any rule number bumps BEST_BUYS_RULESET_VERSION.
+BEST_BUYS_RULESET_VERSION = "1.0.0"
+BEST_BUYS_MARKETS = ("asx", "nasdaq")     # the two he asked for; no crypto
+BEST_BUYS_DATA_PERIOD = "2y"     # daily bars asked for: the ATR history below + warm-up
+BEST_BUYS_MIN_BARS = 120         # fewer completed bars = not screened (60-day range, 50-day
+                                 # average, RSI/ATR warm-up, and a history for the ATR rank)
+BEST_BUYS_MAX_DATA_AGE_DAYS = 3  # a frame whose last bar is older, and older than the newest
+                                 # finished session, is skipped: no fresh-looking row off old bars
+
+# LIQUIDITY (each market's own currency)
+BEST_BUYS_TURNOVER_LEN = 20                      # days in the average turnover
+BEST_BUYS_MIN_TURNOVER = {"asx": 300_000.0,      # A$ a day
+                          "nasdaq": 3_000_000.0}   # US$ a day
+BEST_BUYS_ZERO_VOL_LEN = 20                      # days looked at for untraded days
+BEST_BUYS_MAX_ZERO_VOL_DAYS = 1                  # at most this many of them with no volume
+
+# STRONG -- both halves need all of these
+BEST_BUYS_SMA_FAST = 20
+BEST_BUYS_SMA_SLOW = 50                          # close above the 50-day simple average
+BEST_BUYS_MIN_CLOSE_VS_FAST = 0.99               # close at or above 0.99 x the 20-day
+BEST_BUYS_RANGE_LEN = 60                         # the high-low range, and the closing high
+BEST_BUYS_MIN_RANGE_POS = 0.55                   # (close - low) / (high - low) of that range
+BEST_BUYS_RSI_LEN = 14
+BEST_BUYS_RSI_MIN = 48.0
+BEST_BUYS_RSI_MAX = 72.0
+
+# STILL COILED -- strong, quiet, and not at its high
+BEST_BUYS_COIL_MIN_CHANGE_PCT = -1.0             # change over CHANGE_LEN days must be ABOVE this
+BEST_BUYS_CHANGE_LEN = 5                         # (and the close above the 20-day, not just 0.99 x)
+BEST_BUYS_COIL_MIN_BARS_SINCE_HIGH = 10          # the closing high is MORE than this many bars ago
+BEST_BUYS_COIL_MIN_BELOW_HIGH_PCT = 2.0          # close at least this far under it
+BEST_BUYS_ATR_LEN = 14
+BEST_BUYS_ATR_RANK_WINDOW = 200                  # "its own history": the ATR% of the last 200 bars
+BEST_BUYS_ATR_RANK_MIN_PERIODS = 100             # (the draft he marked ran on about 220 bars a name)
+BEST_BUYS_COIL_MAX_ATR_RANK = 0.50               # ATR% in the lower half of that history
+BEST_BUYS_EMAS = (9, 26, 43)
+BEST_BUYS_COIL_MAX_EMA_SPREAD_PCT = 6.0          # the three within this % of the price of each other
+
+# BROKE AND RETESTING -- strong, a fresh closing high, now a little under it
+BEST_BUYS_RETEST_MIN_BARS_SINCE_HIGH = 1         # the closing high is 1..10 bars ago
+BEST_BUYS_RETEST_MAX_BARS_SINCE_HIGH = 10
+BEST_BUYS_RETEST_MIN_BELOW_HIGH_PCT = 1.0        # close now 1% to 9% under it
+BEST_BUYS_RETEST_MAX_BELOW_HIGH_PCT = 9.0
+
+# THE PAGE'S MINI CHARTS -- display only (candles, the 20- and 50-day averages, volume:
+# what he judged the test charts on). Same contract as the Ignition sidecar.
+BEST_BUYS_CHART_BARS = 90        # the 60-day range and a month before it
+BEST_BUYS_CHART_SMAS = (BEST_BUYS_SMA_FAST, BEST_BUYS_SMA_SLOW)
+BEST_BUYS_CHART_SIG_FIGS = 5     # significant figures, never fixed decimals (sub-cent ASX prices)
+BEST_BUYS_CHART_VOL_SCALE = 100  # volume as 0..100 of the window's loudest bar
+# Display names of the GICS-11 buckets the sector groups use (VIVEK_BOT_SECTOR_GICS's
+# values; a blank bucket is shown as BEST_BUYS_NO_SECTOR). Held to that table by test.
+BEST_BUYS_SECTOR_NAMES = {
+    "communication services": "Communication services",
+    "consumer discretionary": "Consumer discretionary",
+    "consumer staples": "Consumer staples",
+    "energy": "Energy",
+    "financials": "Financials",
+    "health care": "Health care",
+    "industrials": "Industrials",
+    "information technology": "Information technology",
+    "materials": "Materials",
+    "real estate": "Real estate",
+    "utilities": "Utilities",
+}
+BEST_BUYS_NO_SECTOR = "No sector listed"

@@ -44,7 +44,12 @@ system.html, about.html and alerts.html carry the same words,
 **Report-only, outside confluence and every signal path (test-fenced):**
 **MOMENTUM** (`scanner/momentum/`) — a 20/50/200-EMA + RSI-divergence screen
 per market after its close; **IGNITION** (`scanner/ignition/`) — coil →
-breakout on crypto, ASX and NASDAQ.
+breakout on crypto, ASX and NASDAQ; **BEST BUYS** (`scanner/best_buys/`,
+2026-12-26) — the daily-chart setups he likes on the ASX and NASDAQ, strong
+shares that are "still coiled" or "broke and retesting", grouped by sector.
+It is a watchlist and NOT an edge: his two blind chart tests showed none (a
+hint, then no edge shown), so it is never ranked, coloured or worded as one.
+Fenced by `tests/test_best_buys_fences.py`.
 
 ---
 
@@ -203,7 +208,7 @@ scanner/            config.py (ALL constants) · vivek.py · scan.py · run.py (
                     confluence_alert.py · vivek_backtest.py + vivek_parity.py (+ replay_stats.py,
                     replay_noise.py, replay_replicate.py, replay_summary.py,
                     replay_pieces.py, replay_halves.py, replay_fair.py) ·
-                    vivek_journal.py (trade primitives + the one close writer) · spec*.py · ignition/ · momentum/
+                    vivek_journal.py (trade primitives + the one close writer) · spec*.py · ignition/ · momentum/ · best_buys/
                     watchdog.py · sectorcache.py · marketcaps.py · history_archive.py
 scanner/broker/     vivek_bot.py (decisions, RINGFENCED) · vivek_run.py (the paper book) ·
                     mark_sanity.py (which prices the book accepts, splits) · vivek_guard.py ·
@@ -232,7 +237,7 @@ them.
 
 ---
 
-## Workflows (32)
+## Workflows (33)
 
 | Workflow | Trigger | Does |
 |---|---|---|
@@ -246,6 +251,7 @@ them.
 | `phasemap_due.yml` | after each morning_plays run; manual | `scripts/phasemap_due.py` names the ONE market whose newest final bar its `latest.json` lacks and starts `phasemap.yml` for it: never while a run of it is going, at most `AFTER_CLOSE_MAX_TRIES` (2) a market and session, nothing when GitHub's run list cannot be read. Commits nothing (no assert_staged, no WATCHDOG entry) |
 | `ignition.yml` · `_asx` · `_nasdaq` | crypto `14 0`, ASX `24 6`, NASDAQ `34 21` + backstops, intraday, a Sunday replay; push `.github/ignition[-asx\|-nasdaq]-kick` | IGNITION screen + chart sidecar (+ replay); structural twins |
 | `momentum.yml` | `30 6`, `30 21` Mon–Fri, `20 8`, `41 */3`, after each morning_plays run | MOMENTUM, the newest market due |
+| `best_buys.yml` | `47 5,6`, `37 20,21` Mon–Fri, `13 */6`, after each morning_plays run; push to main touching `.github/best-buys-kick` (its one word, asx or nasdaq, names the market; any other word leaves it to the gate); manual (asx, nasdaq, auto; dry run) | BEST BUYS, the newer market due (`scripts/best_buys_due.py`): the list and its mini charts, two files, one commit. Report only |
 | `morning_plays.yml` | cron-job.org ladders via `/api/morning_plays`; backstops `58 5,6`, `50 7,8`, `50 21,22` Mon–Fri | HIGH CONVICTION digest to Discord |
 | `alert_returns.yml` | `20 22` + `50 23` backstop | the edge pipeline |
 | `evidence_brief.yml` | `0 21` | read-only brief → step summary |
@@ -309,12 +315,12 @@ every word comes from config or the script.
 - **Must-change gate:** every committing workflow runs
   `scripts/assert_staged.sh` after staging (ANY-OF: list canonical files, never
   only a derived view): scan, crypto_bot, phasemap, backup_book,
-  alert_returns, momentum, the ignition twins (per path), decision_replay's
+  alert_returns, momentum, best_buys and the ignition twins (per path), decision_replay's
   commit-summary (ANY-OF the two summary paths), close_position
   (`journal_type=bot`), resize_book (behind `--check` exit 3). `confluence.yml`
   gates on an unstaged tree instead (pinned decision). A new committing
   workflow also needs a `WATCHDOG_RUNS` entry unless pinned otherwise
-  (momentum, ignition, read-only workflows).
+  (momentum, best_buys, ignition, read-only workflows).
 - **`git add a b` is all-or-nothing and banned** — one pathspec per call;
   `|| true` only beside assert_staged. A bot close that stages nothing fails.
 - **Market-hours crons fire a SUPERSET; the in-job gate decides** in the
@@ -1040,6 +1046,35 @@ too old (`run.newest_session`), so on the last day of a four-day close the run
 publishes that session's list again; own group, assert_staged on
 its one path, no WATCHDOG entry; shorts labelled from its own replay. The page
 remembers its market (`mo-market`); `?m=` wins.
+
+**BEST BUYS** (REPORT-ONLY, 2026-12-26; the brief is
+`docs/BEST_BUYS_BRIEF_2026-12-26.md`). Daily completed bars, ASX and NASDAQ,
+every number in `config.BEST_BUYS_*`. Liquid: 20-day average turnover of
+A$300k / US$3M, at most one day in 20 with no volume. Strong: close above the
+50-day average and at or above 0.99 of the 20-day, in the top 45% of the 60-day
+high-low range, RSI(14) 48 to 72. STILL COILED adds: close above the 20-day, a
+5-day change above -1%, the 60-day closing high more than 10 bars ago and at
+least 2% above the close, ATR% in the lower half of its last 200 bars, the 9,
+26 and 43 EMAs within 6% of the price of each other. BROKE AND RETESTING: a
+60-day closing high 1 to 10 bars ago, the close 1% to 9% under it. He marked
+the coiled half 10 of 10 and the retest half 13 of 24, and no number split his
+yes from his no there, so it has no "extended" cap: he prunes with the page's
+"Not this one" button, which hides a row on that device only (localStorage
+`bb-hidden`; no KV, no stars). A rule number change bumps
+`BEST_BUYS_RULESET_VERSION` (1.0.0). One market a run, the newer due
+(`scripts/best_buys_due.py`, stdlib: from bar-final until the next open);
+`scanner.best_buys.run` exits 0 published / 3 kept the last good files (no
+data, or every frame too old; a warning on a green run, no commit) / 1 failed.
+Two files a market in `public/data/best_buys/`: `<market>.json` (rows in a
+fixed order that ranks nothing: setup, sector, ticker) and
+`<market>_charts.json` (mini charts, drawn only when its `generated_at` equals
+the list's). A row's sector is the universe list's own label, else the saved
+one in `data/sector_map.json`, folded into the bot's GICS-11 buckets; the lens
+only reads sectors and never refreshes or writes them.
+`best_buys.yml`: own group, assert_staged once for each of the two paths, no
+WATCHDOG entry (pinned, `tests/test_best_buys_workflow.py`). On the page
+sectors are ordered by how many setups each holds, and that count is the only
+order there is: never ranked, coloured or worded as an edge.
 
 **Specs:** keeps the last good file on an outage (exit 3), skips stale frames,
 drops forming bars, and screens a name Yahoo dropped that night off its last

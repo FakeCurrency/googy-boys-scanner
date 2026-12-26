@@ -34,7 +34,7 @@ const WIDTHS = [360, 390, 430];
 // notice. sectors.html stays out: its TradingView calendar is third-party
 // content, and this gate is about our layout.
 const PAGES = ["index.html", "journal.html", "phasemap.html", "specs.html", "chart.html",
-  "system.html", "momentum.html", "alerts.html", "phasemap-insights.html", "about.html"];
+  "system.html", "momentum.html", "best-buys.html", "alerts.html", "phasemap-insights.html", "about.html"];
 
 const waitPort = (port, tries = 50) => new Promise((res, rej) => {
   const poke = (n) => {

@@ -1,0 +1,228 @@
+name: Best buys scan
+
+# BEST BUYS -- a watchlist of daily-chart setups for the ASX and NASDAQ,
+# grouped by sector on its own page. REPORT-ONLY: it publishes
+# public/data/best_buys/<market>.json and <market>_charts.json and touches
+# nothing else, ever. No trade path reads either file.
+#
+# ONE MARKET PER RUN, AFTER THAT MARKET'S CLOSE. A daily screen must not run
+# during market hours: a forming bar's averages and RSI move all session. The
+# screen drops a forming bar itself, so a stray run reads yesterday's bars.
+#
+# WHICH MARKET IS DECIDED BY THE DATA, NOT BY WHICH CRON FIRED. GitHub's
+# scheduler drops crons without a trace (2026-09-23: almost no scheduled run
+# repo-wide for three hours), so every wake-up runs scripts/best_buys_due.py
+# against the two lists AS COMMITTED ON MAIN: a market is due when its
+# generated_at predates the close it owes (the bar-final instant, weekdays:
+# ASX 16:40 Sydney, NASDAQ 16:30 New York) AND its next session has not
+# opened. The newest-due market is screened; if nothing is due the run stops
+# before `pip install`. The DST arithmetic lives in the gate, in each market's
+# own timezone -- never hard-code the offset you happen to be in.
+#
+# THE WAKE-UPS, deliberately redundant because any one of them can be dropped:
+#   * a cron a few minutes after each market's bar-final in BOTH halves of the
+#     DST year, plus a sparse backstop;
+#   * every completed morning-plays run. Those are dispatched by the
+#     cron-job.org pinger every 30 minutes after each close, i.e. by a
+#     scheduler that is NOT GitHub's;
+#   * a push to main that touches .github/best-buys-kick (how a cloud session,
+#     which can push but cannot dispatch, starts a run): the file's one word,
+#     asx or nasdaq, names the market; any other word leaves it to the gate;
+#   * a manual dispatch (asx, nasdaq, or auto = the gate decides).
+# A late or duplicate wake-up is harmless: the gate finds the list fresh.
+#
+# ITS OWN CONCURRENCY GROUP, and that is enforced, not merely advised: joining
+# `group: scan` would make this a member of the paper-book mutex. It writes no
+# book, so it has no business in that queue.
+
+on:
+  schedule:
+    - cron: "47 5,6 * * 1-5"    # ASX bar-final is 05:40Z under AEDT, 06:40Z under AEST
+    - cron: "37 20,21 * * 1-5"  # NASDAQ bar-final is 20:30Z under EDT, 21:30Z under EST
+    - cron: "13 */6 * * *"      # backstop; odd minute, away from the :00 pile-up
+  workflow_run:
+    workflows: ["Morning plays (Discord)"]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - ".github/best-buys-kick"
+  workflow_dispatch:
+    inputs:
+      market:
+        description: "Market to screen (auto = whichever is due, maybe none)"
+        default: "asx"
+        required: false
+        type: choice
+        options: ["asx", "nasdaq", "auto"]
+      dry_run:
+        description: "Screen and print the summary, publish nothing"
+        default: false
+        required: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: best_buys
+  cancel-in-progress: false
+
+jobs:
+  best_buys:
+    runs-on: ubuntu-latest
+    # One market, but ASX is ~2,000 names and the download is the slow part.
+    # Bounded because an unbounded job holds a runner for six hours and, holding
+    # this group, stalls every later refresh rather than just itself.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      # THE GATE. A manual dispatch or a kick that NAMES a market screens it,
+      # no questions. Everything else asks scripts/best_buys_due.py, reading
+      # the lists from a FRESH fetch of main -- a run that sat pending behind
+      # the previous one was created at an older SHA, and that older copy
+      # would call a market due that was published minutes ago. Stdlib only
+      # on the runner's own python3, so a no-op wake-up never installs pandas.
+      - name: Which market is due
+        id: due
+        env:
+          # Everything from the event reaches bash as a VALUE, never as code.
+          EVENT: ${{ github.event_name }}
+          ASKED: ${{ inputs.market }}
+        run: |
+          set -euo pipefail
+          NAMED=""
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            NAMED="$ASKED"
+          elif [ "$EVENT" = "push" ]; then
+            # The kick file's one word (comment lines start with #).
+            NAMED="$(grep -v '^[[:space:]]*#' .github/best-buys-kick | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]' || true)"
+          fi
+          case "$NAMED" in
+            asx|nasdaq)
+              echo "market=$NAMED" >> "$GITHUB_OUTPUT"
+              echo "$EVENT named the market: $NAMED (no due check)"
+              exit 0
+              ;;
+            *)
+              # auto, an empty or unknown word, a cron, a piggyback: the gate decides
+              ;;
+          esac
+          # A blip here must not turn a wake-up red (2026-12-19: five minutes
+          # to a timeout, exit 128, an email, and nothing was due).
+          timeout 60 git fetch --quiet --depth=1 origin main \
+            || echo "::warning::fresh fetch of main failed - judging the files as checked out"
+          STAMPS="$RUNNER_TEMP/best-buys-on-main"
+          mkdir -p "$STAMPS"
+          for m in asx nasdaq; do
+            git show "origin/main:public/data/best_buys/$m.json" > "$STAMPS/$m.json" 2>/dev/null \
+              || rm -f "$STAMPS/$m.json"
+          done
+          echo "wake-up: $EVENT"
+          python3 scripts/best_buys_due.py --dir "$STAMPS" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-python@v6
+        if: steps.due.outputs.market != ''
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        if: steps.due.outputs.market != ''
+        run: pip install -r requirements.txt
+
+      # Its OWN cache namespace: another job's frames cover another download
+      # window, and a separate namespace is one more thing that disappears
+      # cleanly when the lens does.
+      - name: Restore frame cache
+        if: steps.due.outputs.market != ''
+        uses: actions/cache@v5
+        with:
+          path: .cache/frames
+          key: best-buys-frames-${{ github.run_id }}
+          restore-keys: |
+            best-buys-frames-
+
+      - name: Screen the market
+        id: scan
+        if: steps.due.outputs.market != ''
+        env:
+          MARKET: ${{ steps.due.outputs.market }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -u
+          # The gate wrote one of two words; anything else is a fault here.
+          case "$MARKET" in
+            asx|nasdaq) ;;
+            *) echo "::error::best buys: the gate named no known market"; exit 1 ;;
+          esac
+          echo "market=$MARKET" >> "$GITHUB_OUTPUT"
+
+          ARGS="--market $MARKET"
+          if [ "$DRY_RUN" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+
+          # THREE OUTCOMES, AND THE EXIT CODE IS WHAT TELLS THEM APART.
+          #   0  screened and published (both files)
+          #   3  deliberately published nothing (download blocked/empty, or no
+          #      bar fresh enough to screen); the last good files stand, which
+          #      is the whole point -- an empty list over them would make the
+          #      page say "nothing today" when the truth is "we could not look"
+          #   *  a real failure
+          # `|| RC=$?` neutralises the STATUS without appending to the OUTPUT.
+          RC=0
+          python -m scanner.best_buys.run $ARGS || RC=$?
+          echo "rc=$RC"
+          case "$RC" in
+            0)
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              ;;
+            3)
+              echo "published=false" >> "$GITHUB_OUTPUT"
+              echo "::warning::best buys $MARKET published nothing - no name could be screened (an empty download, or every bar too old) and the last good files were kept. This is a REPORTED DECISION, not a fault; the next wake-up tries again."
+              ;;
+            *)
+              echo "::error::best buys $MARKET failed with exit $RC"
+              exit "$RC"
+              ;;
+          esac
+
+      - name: Commit and push
+        if: steps.scan.outputs.published == 'true' && inputs.dry_run != true
+        env:
+          MARKET: ${{ steps.scan.outputs.market }}
+        run: |
+          set -u
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # The list and its mini charts, and one pathspec per `git add`:
+          # `git add a b` is ALL-OR-NOTHING and the repo bans the shape.
+          PATHS="public/data/best_buys/$MARKET.json public/data/best_buys/${MARKET}_charts.json"
+          for p in $PATHS; do
+            if [ -e "$p" ]; then
+              git add -- "$p"
+            else
+              # The screen REPORTED publishing both; an absent one is lost
+              # output, not a no-op.
+              echo "::error::$p was reported published but is not present"
+              exit 1
+            fi
+          done
+
+          # The must-change gate, ONE CALL PER PATH. assert_staged.sh is
+          # ANY-OF, so one call naming both would pass on the list alone while
+          # its charts were lost. Both change on every publish (they carry the
+          # same generated_at, which is how the page pairs them), so a path
+          # that stages nothing means output was silently dropped. The
+          # deliberate no-publish path never gets here.
+          for p in $PATHS; do
+            bash scripts/assert_staged.sh "best buys $p" "$p"
+          done
+
+          if git diff --cached --quiet; then
+            echo "No data changes to commit."
+            exit 0
+          fi
+          bash scripts/push_paths.sh "data: best buys $MARKET %Y-%m-%d %H:%M UTC" main $PATHS

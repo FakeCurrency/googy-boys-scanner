@@ -1,4 +1,4 @@
-/* js/util.js?v=5 */
+/* js/util.js?v=6 */
 /* =========================================================================
    Shared frontend helpers (2026-12-02): ONE null-last comparator, ONE timed
    fetch, and (2026-12-22) ONE way of keeping the reader's place between a
@@ -370,7 +370,7 @@ window.VivekUtil = (() => {
   // rows before it, for a name that is there twice). After a few steps the way
   // back opens on THAT row, at the height he left the first one, as a phone's
   // photo list does: he goes on from the last chart he looked at.
-  const LIST_PAGE = { deck: "index", ignition: "index" };   // any other `src` is its own page's name
+  const LIST_PAGE = { deck: "index", ignition: "index", bestbuys: "best-buys" };   // any other `src` is its own page's name
   function chartSeen(href, above) {
     const p = readKept(PLACE_KEY), src = new URLSearchParams(location.search).get("src");
     const row = stemOf(href);
