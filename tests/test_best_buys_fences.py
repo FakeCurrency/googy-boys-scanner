@@ -256,7 +256,7 @@ def test_the_detectors_detect(tmp_path):
 
 def test_the_lens_package_and_the_fenced_files_are_where_the_fences_look():
     """A fence over an empty directory is green for ever."""
-    assert {p.name for p in _py(LENS)} == {"__init__.py", "engine.py", "thumbs.py", "run.py"}, (
+    assert {p.name for p in _py(LENS)} == {"__init__.py", "engine.py", "thumbs.py", "products.py", "run.py"}, (
         "a module was added to or taken from scanner/best_buys: decide whether it is "
         "ENGINE (pure, gated below) or runner, and say so in _NOT_ENGINE")
     assert not [p for p in LENS.iterdir() if p.is_dir() and p.name != "__pycache__"]
@@ -535,7 +535,10 @@ def test_the_rules_and_the_chart_builder_are_pure():
     # and what they do import is short enough to read
     for p in _engine_modules():
         roots = {m.split(".")[0] for m in _imports(p)}
-        assert roots <= {"__future__", "typing", "numpy", "pandas", "scanner"}, (p.name, roots)
+        allowed = {"__future__", "typing", "numpy", "pandas", "scanner"}
+        if p.name == "products.py":
+            allowed = {"__future__", "re", "scanner"}       # it matches names, no bars
+        assert roots <= allowed, (p.name, roots)
         ours = {".".join(m.split(".")[:2]) for m in _imports(p) if m.startswith("scanner.")}
         assert ours <= {"scanner.config", "scanner.indicators", LENS_PKG}, (p.name, ours)
 
@@ -561,7 +564,7 @@ def test_the_engine_set_is_what_the_gates_above_inspect():
     """`_NOT_ENGINE` is the only way out of the purity gates and holds exactly
     two files. A third name would exempt a real rule module."""
     assert _NOT_ENGINE == ("run.py", "__init__.py")
-    assert {p.name for p in _engine_modules()} == {"engine.py", "thumbs.py"}
+    assert {p.name for p in _engine_modules()} == {"engine.py", "thumbs.py", "products.py"}
     init = ast.parse((LENS / "__init__.py").read_text(encoding="utf-8"))
     kinds = {type(n).__name__ for n in init.body}
     assert kinds <= {"Expr", "ImportFrom", "Assign"}, f"__init__.py grew code: {kinds}"

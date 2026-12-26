@@ -88,7 +88,7 @@ BOOK = [
     ("ABC", "retest", ""),                 # no label anywhere
     ("NOP", "neither", "Energy"),
     ("AAA", "coiled", ""),                 # blank on the list, filled from the saved map
-    ("BBB", "coiled", "Not Applic"),       # the list's own label wins, and it means none
+    ("BBB", "coiled", "Class Pend"),       # the list's own label wins, and it means none
     ("CAB", "retest", "Energy"),
     ("CAA", "retest_b", "Energy"),
     ("QQQ", "coiled", "Space Mining"),     # a label the table does not know
@@ -155,7 +155,8 @@ def test_the_list_payload_is_the_schema_the_page_was_built_on(screened):
     assert payload["errors"] == []
     s = payload["summary"]
     assert list(s) == ["universe", "downloaded", "screened", "stale_frames", "skipped_by_reason",
-                       "coiled", "retest", "no_sector", "errors", "cache", "elapsed_s"]
+                       "coiled", "retest", "products_left_out", "no_sector", "errors", "cache",
+                       "elapsed_s"]
     assert (s["universe"], s["downloaded"], s["screened"], s["stale_frames"]) == (13, 13, 11, 0)
     assert s["skipped_by_reason"] == {"short history": 1, "turnover under the floor": 1}
     assert (s["coiled"], s["retest"], s["no_sector"], s["errors"]) == (5, 5, 2, 0)
@@ -184,7 +185,10 @@ def test_params_publishes_every_rule_number_and_types_none(screened):
         "BEST_BUYS_RULESET_VERSION", "BEST_BUYS_MARKETS", "BEST_BUYS_DATA_PERIOD",
         "BEST_BUYS_MAX_DATA_AGE_DAYS", "BEST_BUYS_SECTOR_NAMES", "BEST_BUYS_NO_SECTOR",
         "BEST_BUYS_CHART_BARS", "BEST_BUYS_CHART_SMAS", "BEST_BUYS_CHART_SIG_FIGS",
-        "BEST_BUYS_CHART_VOL_SCALE"}
+        "BEST_BUYS_CHART_VOL_SCALE",
+        # the fund word lists: the page says the rule in words, not in these
+        "BEST_BUYS_FUND_NAME_KEYWORDS", "BEST_BUYS_FUND_SECTOR_HINTS",
+        "BEST_BUYS_NON_OPERATING_SECTORS"}
     assert {"BEST_BUYS_" + k.upper() for k in params} == rule_numbers
     assert params["min_turnover"] is not config.BEST_BUYS_MIN_TURNOVER, "a copy, never the table"
 
@@ -264,9 +268,9 @@ def test_the_lists_own_sector_label_wins_and_the_saved_map_only_fills_a_blank(sc
     # the list says Banks; the map's "Utilities" for the same name is not used
     assert (by["ZED"]["sector"], by["ZED"]["sector_key"], by["ZED"]["sector_name"]) == (
         "Banks", "financials", "Financials")
-    # the list's "Not Applic" is a label, and it means no sector: the map does not overrule it
+    # the list's "Class Pend" is a label, and it means no sector: the map does not overrule it
     assert (by["BBB"]["sector"], by["BBB"]["sector_key"], by["BBB"]["sector_name"]) == (
-        "Not Applic", "", "No sector listed")
+        "Class Pend", "", "No sector listed")
     # no label anywhere
     assert (by["ABC"]["sector"], by["ABC"]["sector_key"], by["ABC"]["sector_name"]) == (
         "", "", "No sector listed")

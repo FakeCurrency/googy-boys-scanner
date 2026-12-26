@@ -2842,7 +2842,7 @@ MORNING_PLAYS_APP_URL = SITE_URL
 # charts (still coiled 10 of 10, broke and retesting 13 of 24); the retest
 # half carries no "too extended" cap because no single number separated his
 # yes from his no. A change to any rule number bumps BEST_BUYS_RULESET_VERSION.
-BEST_BUYS_RULESET_VERSION = "1.0.0"
+BEST_BUYS_RULESET_VERSION = "1.1.0"
 BEST_BUYS_MARKETS = ("asx", "nasdaq")     # the two he asked for; no crypto
 BEST_BUYS_DATA_PERIOD = "2y"     # daily bars asked for: the ATR history below + warm-up
 BEST_BUYS_MIN_BARS = 120         # fewer completed bars = not screened (60-day range, 50-day
@@ -2907,3 +2907,18 @@ BEST_BUYS_SECTOR_NAMES = {
     "utilities": "Utilities",
 }
 BEST_BUYS_NO_SECTOR = "No sector listed"
+
+# Funds and trusts are left out of the list (owner, 2026-12-26: "Leave funds
+# and trusts out"; ruleset 1.1.0). A row is a product when its sector label
+# holds a REIT hint, is one of the no-operating-sector labels (the ASX files
+# its ETFs, LICs and income trusts there), or its name holds one of the fund
+# words as a WHOLE word or matches PRODUCT_NAME_PATTERNS above. The three word
+# lists are the bot's own, COPIED: this lens must not import scanner/broker, so
+# tests/test_best_buys_products.py reads vivek_bot.py as source and fails when
+# they drift. A blank sector is NOT a product (about 300 NASDAQ names have
+# none). Report only: nothing in the trade path reads these.
+BEST_BUYS_EXCLUDE_PRODUCTS = True
+BEST_BUYS_FUND_NAME_KEYWORDS = ("REIT", "TRUST", "FUND", "ETF", "SPDR", "ISHARES",
+                                "VANGUARD", "BETASHARES", "VANECK", "GLOBAL X")
+BEST_BUYS_FUND_SECTOR_HINTS = ("reit", "real estate investment trust")
+BEST_BUYS_NON_OPERATING_SECTORS = frozenset({"not applicable", "not applic", "n/a"})

@@ -77,7 +77,7 @@ def setup_of(df, market="nasdaq"):
 def test_the_rule_numbers_are_the_ones_he_marked_and_they_carry_a_version():
     """The draft he judged on 34 live charts. Moving one is a new ruleset: bump
     BEST_BUYS_RULESET_VERSION and this table in the same commit."""
-    assert config.BEST_BUYS_RULESET_VERSION == "1.0.0"
+    assert config.BEST_BUYS_RULESET_VERSION == "1.1.0"
     assert E.SETUPS == ("coiled", "retest")
     got = {n: getattr(config, "BEST_BUYS_" + n) for n in (
         "MIN_TURNOVER", "TURNOVER_LEN", "ZERO_VOL_LEN", "MAX_ZERO_VOL_DAYS",
@@ -740,7 +740,10 @@ def test_every_config_name_the_lens_reads_exists_and_the_rules_borrow_nobody_els
     # run.py's own borrowings, each for a stated reason: the bar-final table,
     # the market registry (its timezone) -- and nothing of the bot's.
     others = {n for n in read if not n.startswith("BEST_BUYS_")}
-    assert others == {"VIVEK_BOT_SECTOR_GICS", "BAR_FINAL", "MARKETS"}, others
+    # products.py: the shared product-name patterns (funds and trusts are left out).
+    assert others == {"VIVEK_BOT_SECTOR_GICS", "BAR_FINAL", "MARKETS",
+                      "PRODUCT_NAME_PATTERNS", "VIVEK_BOT_LIC_PATTERNS", "VIVEK_BOT_LIC_SECTORS",
+                      "VIVEK_BOT_PRODUCT_CLASS_PATTERNS", "VIVEK_BOT_REFUSE_SYMBOLS"}, others
     # and nothing in config's block is dead weight
     declared = {n for n in dir(config) if n.startswith("BEST_BUYS_")}
     assert declared - read == set(), f"declared, never read by the lens: {declared - read}"

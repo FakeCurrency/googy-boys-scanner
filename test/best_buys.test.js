@@ -447,6 +447,16 @@ test("the fold explains each figure and the liquidity floor, from params and the
   const t = text(BB.meaningItems(moved, "asx"));
   assert.ok(t.includes("A$750k") && t.includes("48 to 80") && t.includes("40-day high"), t);
   assert.ok(text(asx).includes("436 turnover under the floor"), "what was left out first, in counts");
+  // funds and trusts: said only when the file says the rule ran, with its own count
+  assert.ok(!/Funds and trusts/.test(text(asx)), "a file from before the rule says nothing of it");
+  const fund = clone(ASX); fund.params.exclude_products = true; fund.summary.products_left_out = 10;
+  assert.ok(/Funds and trusts: .*are left out.* 10 matched the rules this run and were left out\./.test(text(BB.meaningItems(fund, "asx"))));
+  fund.summary.products_left_out = 1;
+  assert.ok(/ 1 matched the rules this run and was left out\./.test(text(BB.meaningItems(fund, "asx"))));
+  delete fund.summary.products_left_out;
+  assert.ok(/Funds and trusts: [^0-9]*$/m.test(text(BB.meaningItems(fund, "asx"))), "no count, no number");
+  fund.params.exclude_products = false; fund.summary.products_left_out = 3;
+  assert.ok(!/Funds and trusts/.test(text(BB.meaningItems(fund, "asx"))), "switched off: not said");
   assert.deepEqual(BB.meaningItems(null, "asx"), []);
   assert.match(HTML, /<details class="bb-fold" id="bb-fold">\s*<summary>What the numbers mean<\/summary>/);
   assert.ok(!/<details[^>]*\bopen\b/.test(HTML), "both folds are shut");
@@ -557,9 +567,9 @@ test("the page is built like the other lens pages", () => {
   assert.deepEqual([...mk.matchAll(/data-market="(\w+)"/g)].map((m) => m[1]), ["asx", "nasdaq"]);
   assert.match(HTML, /<\/header>\s*<script src="js\/clocks\.js\?v=\d+"><\/script>/);
   const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=1", "js/util.js?v=", "js/nav.js?v=",
-    "js/phasemap-shared.js?v=", "js/best-buys.js?v=1"].map((s) => HTML.indexOf(s));
+    "js/phasemap-shared.js?v=", "js/best-buys.js?v=2"].map((s) => HTML.indexOf(s));
   assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), `load order ${order}`);
-  assert.ok(SRC.startsWith("/* js/best-buys.js?v=1 */\n"));
+  assert.ok(SRC.startsWith("/* js/best-buys.js?v=2 */\n"));
   assert.ok(CSS.startsWith("/* css/best-buys.css?v=1 */\n"));
   for (const id of ["bb-title", "bb-stamp", "bb-dot", "bb-sub", "bb-cover", "bb-toggle", "bb-what", "bb-meaning",
     "bb-legend", "bb-list", "bb-hid-n", "bb-hid-body", "bb-copy", "bb-copy-box", "bb-unsaved"]) {
