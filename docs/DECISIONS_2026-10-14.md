@@ -3730,3 +3730,28 @@ answer. Neither touches the pass mark, the marking code or a sealed file:**
 **He tapped it the same morning (22:57 UTC, 25 Dec), so the test is over: HINT, for good.** The silence is lifted for the 180 charts he
 judged. The second set was never opened or shown. It cannot finish this test any more; used again, it is a new test with a pass mark
 of its own, written first, and it counts as his second try.
+
+### 26 Dec 2026: test two (his second try), with the results shown round by round
+
+Viv, 26 Dec: "I want to do the test again / Re design it / Then we learn from it too". He chose: the results after each round, 8 short
+rounds of 30, and three buttons. A new private page, "Blind chart test 2". **No trade rule, grade, gate, order, book row or page of
+the site moves.** Written before his first answer:
+
+1. **Charts.** 240 of the 340 charts of the first test's second set, which nobody was shown: 120 ASX and 120 NASDAQ, drawn by the random
+   number 20261226, 15 of each a round, 8 rounds of 30. Their pictures and their marks are the ones sealed on 25 Dec (rules 2 and 3
+   above, the eleven facts taken out), unchanged. No chart comes twice.
+2. **Answers.** Pass (1), Buy (2), Best (3). The buttons light two seconds after a chart is shown (he was sharper when he looked longer).
+   "I know this share" leaves a chart out.
+3. **Round by round.** A round is answered blind. Its answers are saved and locked, and only then does the page fetch that round's
+   outcomes and show every chart with its name and what came next. So each answer is given before its own outcome is seen, and what
+   he learns from one round he may use in the next: that is the point of this test.
+4. **Marked once, after round 8.** Luck as in rule 4 above: his answers dealt out again 100,000 times inside each market and round.
+   **YES:** luck of 1 in 100 or less and the % sum above zero. **HINT:** luck up to 20 in 100. **NO EDGE SHOWN:** anything else. No
+   second half and no early verdict: stopped before round 8, the test has no answer. Three months is printed beside it and decides nothing.
+5. **What it can catch** (worked out from the count of charts, not simulated): with no eye a YES comes 1 time in 100; an eye whose
+   best quarter beats the list by 1.0% a trade gets one about 2 times in 10, at 1.5% about 5 in 10, at 2.1% about 8 in 10.
+6. **What it is.** His second try: with the first, a YES by luck alone comes about 2 times in 100 over the two together. A YES still
+   changes nothing in the bot, the deck or the bar for real money: next come live charts, on paper, with their own pass mark.
+   `scripts/research/blind_test_marker.py --test2` is the second program; it is run after the result.
+
+**Sealed before his first answer** (sha256): the eight outcome files as one (s1.json to s8.json) `b82e8b7c1f6944d18497ab449e689efb27ec1c3b41e7a8c7df0e2c4ec1f0a752`; the eight chart files as one (t1.json to t8.json) `471439126f0dcbf7ccc384434193076854c38f2d3ac7ba2de3c1e18548652d7e`; mark.js as on 25 Dec.

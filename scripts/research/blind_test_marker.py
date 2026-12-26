@@ -7,7 +7,7 @@ that no slip in the page can decide the answer. Run it only AFTER the page has s
 
 answers.txt holds the page's saved rounds, one JSON object a line, {"id": "r1", "data": {"v": {"0": {"a": 3}, ...}}}
 (the artifact's `answers` collection as db_list saves it; other lines are skipped). --sealed-b is for a second
-set, asked for after a hint. --rounds is how many full rounds of the first set he did (3 to 6). Stdlib only,
+set, asked for after a hint. Test two (26 Dec): --answers answers.txt --test2 s1.json ... s8.json. --rounds is how many full rounds of the first set he did (3 to 6). Stdlib only,
 reads files, writes nothing. Its shuffles are its own, so its luck differs from the page's by their noise:
 about 0.002 in the middle, 0.0004 near 1 in 100.
 """
@@ -109,15 +109,41 @@ def mark(answers, sealed_a, sealed_b=None, rounds=6, shuffles=SHUFFLES):
     return verdict(first, both, second), len(a) + len(b), both, (first["q"][1], second["q"][1])
 
 
+def mark2(answers, rounds, shuffles=SHUFFLES):
+    """Test two: 8 rounds of 30, answers Pass 1, Buy 2, Best 3. rounds[r] is round r+1's 30 sealed charts, in the
+    order shown. Luck as in rule 4, inside each market and round. YES, HINT (luck up to 20 in 100) or NO EDGE SHOWN."""
+    rows = []
+    for r, charts in enumerate(rounds):
+        for k, chart in enumerate(charts):
+            tap = answers.get(r * len(charts) + k)
+            if tap and not tap[1]:
+                rows.append((tap[0], (chart["m"], r), chart))
+    got = lined_up(rows, ("y", "p", "q"), shuffles)
+    said = "YES" if got["y"][1] <= 0.01 and got["p"][0] > 0 else "HINT" if got["y"][1] <= 0.20 else "NO EDGE SHOWN"
+    return said, len(rows), got
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--answers", required=True)
-    ap.add_argument("--sealed-a", required=True)
+    ap.add_argument("--sealed-a")
+    ap.add_argument("--test2", nargs=8, metavar="S", help="test two: its eight sealed round files, s1.json to s8.json")
     ap.add_argument("--sealed-b")
     ap.add_argument("--rounds", type=int, default=6, choices=(3, 4, 5, 6))
     args = ap.parse_args(argv)
     with open(args.answers, encoding="utf-8") as f:
         answers = read_answers(f)
+    if args.test2:
+        rounds = []
+        for name in args.test2:
+            with open(name, encoding="utf-8") as f:
+                rounds.append(unscramble(json.load(f)["x"]))
+        said, n, got = mark2(answers, rounds)
+        print("%s | charts counted %d | luck %.5f | the %% sum is %s zero | three months %.5f" % (
+            said, n, got["y"][1], "above" if got["p"][0] > 0 else "not above", got["q"][1]))
+        return 0
+    if not args.sealed_a:
+        ap.error("--sealed-a or --test2 is needed")
     sets = []
     for name in (args.sealed_a, args.sealed_b):
         if name:
