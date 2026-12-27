@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-27T05:35:31+00:00",
+  "generated_at": "2026-12-27T10:43:38+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-26",
@@ -49,10 +49,10 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 169,
-    "screened": 145,
+    "downloaded": 170,
+    "screened": 144,
     "skipped": {
-      "short history": 24
+      "short history": 26
     },
     "counts": {
       "IGNITING": 0,
@@ -66,23 +66,22 @@
       "completed_last": "2026-12-26",
       "raw_last": "2026-12-27",
       "expected_completed": "2026-12-26",
-      "lagging": 35,
-      "screened": 169,
+      "lagging": 0,
+      "screened": 170,
       "completed_dist": {
-        "2026-12-26": 134,
-        "2026-12-25": 35
+        "2026-12-26": 170
       },
       "raw_dist": {
-        "2026-12-27": 169
+        "2026-12-27": 170
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 114,
-        "yahoo": 35,
-        "coinbase": 20
+        "binance_vision": 113,
+        "yahoo": 36,
+        "coinbase": 21
       },
       "dead": {
         "binance": "HTTP 451",
@@ -109,7 +108,6 @@
         "CC",
         "COCO",
         "CRCLX",
-        "CRX",
         "DGAI",
         "EDGE",
         "FLASH",
@@ -125,6 +123,7 @@
         "LEO",
         "LIT",
         "M",
+        "MAGMA",
         "MGLO",
         "MNT",
         "MSTRX",
@@ -151,7 +150,7 @@
         "SPCXX",
         "UB"
       ],
-      "yahoo_fallback": 35,
+      "yahoo_fallback": 36,
       "identity_rejected": {
         "BR": [
           "yahoo"
@@ -175,6 +174,9 @@
           "binance_vision"
         ],
         "LIT": [
+          "binance_vision"
+        ],
+        "PROS": [
           "binance_vision"
         ],
         "XMR": [
@@ -203,9 +205,9 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 169,
+      "fresh": 170,
       "reused": 0,
-      "merged": 169,
+      "merged": 170,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 7
@@ -214,7 +216,7 @@
       "rows": 2,
       "have": 2
     },
-    "elapsed_s": 102.6
+    "elapsed_s": 105.0
   },
   "results": [
     {
@@ -240,8 +242,8 @@
       "breakout_level": 5.68e-06,
       "provisional": false,
       "last_bar": "2026-12-26",
-      "price": 3.78e-06,
-      "mcap": 1588036315.0,
+      "price": 3.81e-06,
+      "mcap": 1599168480.0,
       "mcap_asof": "2026-12-27",
       "mcap_src": "coingecko"
     },
@@ -268,8 +270,8 @@
       "breakout_level": 1.8649,
       "provisional": false,
       "last_bar": "2026-12-26",
-      "price": 1.3244,
-      "mcap": 357318301.0,
+      "price": 1.3374,
+      "mcap": 361063353.0,
       "mcap_asof": "2026-12-27",
       "mcap_src": "coingecko"
     }
