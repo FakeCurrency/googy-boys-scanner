@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-25T14:59:55+00:00",
+  "generated_at": "2026-12-27T09:01:31+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-24",
@@ -114,7 +114,7 @@
       "rows": 10,
       "have": 10
     },
-    "elapsed_s": 167.2
+    "elapsed_s": 255.7
   },
   "results": [
     {
@@ -225,8 +225,8 @@
       "provisional": false,
       "last_bar": "2026-12-24",
       "price": 1.255,
-      "mcap": 227159040.0,
-      "mcap_asof": "2026-12-22",
+      "mcap": 226257616.0,
+      "mcap_asof": "2026-12-26",
       "mcap_src": "cache"
     },
     {
@@ -253,8 +253,8 @@
       "provisional": false,
       "last_bar": "2026-12-24",
       "price": 0.1,
-      "mcap": 187292208.0,
-      "mcap_asof": "2026-12-23",
+      "mcap": 178373552.0,
+      "mcap_asof": "2026-12-27",
       "mcap_src": "cache"
     },
     {
@@ -393,9 +393,9 @@
       "provisional": false,
       "last_bar": "2026-12-24",
       "price": 3.83999991,
-      "mcap": 176119600.0,
-      "mcap_asof": "2026-12-21",
-      "mcap_src": "previous"
+      "mcap": 173855840.0,
+      "mcap_asof": "2026-12-27",
+      "mcap_src": "yahoo"
     }
   ],
   "errors": []
