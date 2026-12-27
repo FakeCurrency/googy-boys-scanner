@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-26T21:06:22+00:00",
+  "generated_at": "2026-12-27T01:03:25+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-25",
+  "last_closed_bar": "2026-12-26",
   "report_only": true,
   "regime": {
-    "btc_close": 49907.12,
-    "btc_sma200": 68502.82,
+    "btc_close": 49345.75,
+    "btc_sma200": 68440.9,
     "btc_above_200": false,
-    "btc_vs_200_pct": -27.1,
-    "as_of": "2026-12-25"
+    "btc_vs_200_pct": -27.9,
+    "as_of": "2026-12-26"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -49,8 +49,8 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 170,
-    "screened": 146,
+    "downloaded": 169,
+    "screened": 145,
     "skipped": {
       "short history": 24
     },
@@ -63,16 +63,17 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-25",
-      "raw_last": "2026-12-26",
-      "expected_completed": "2026-12-25",
-      "lagging": 0,
-      "screened": 170,
+      "completed_last": "2026-12-26",
+      "raw_last": "2026-12-27",
+      "expected_completed": "2026-12-26",
+      "lagging": 35,
+      "screened": 169,
       "completed_dist": {
-        "2026-12-25": 170
+        "2026-12-26": 134,
+        "2026-12-25": 35
       },
       "raw_dist": {
-        "2026-12-26": 170
+        "2026-12-27": 169
       },
       "rows_lagging": 0
     },
@@ -81,7 +82,7 @@
       "by_source": {
         "binance_vision": 115,
         "yahoo": 35,
-        "coinbase": 20
+        "coinbase": 19
       },
       "dead": {
         "binance": "HTTP 451",
@@ -108,6 +109,7 @@
         "CC",
         "COCO",
         "CRCLX",
+        "CRX",
         "DGAI",
         "EDGE",
         "FLASH",
@@ -147,8 +149,7 @@
         "SOON",
         "SOSO",
         "SPCXX",
-        "UB",
-        "ULTIMA"
+        "UB"
       ],
       "yahoo_fallback": 35,
       "identity_rejected": {
@@ -202,9 +203,9 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 170,
+      "fresh": 169,
       "reused": 0,
-      "merged": 170,
+      "merged": 169,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 7
@@ -213,37 +214,9 @@
       "rows": 2,
       "have": 2
     },
-    "elapsed_s": 99.8
+    "elapsed_s": 127.5
   },
   "results": [
-    {
-      "symbol": "RAY",
-      "name": "Raydium",
-      "yf": "RAY-USD",
-      "source": "binance_vision",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 7.11,
-        "atr_pctl": 24.2,
-        "vol_pctl": 17.5,
-        "drawdown_pct": 84.2,
-        "coiled": true,
-        "coiled_bars": 1,
-        "last_coiled": "2026-12-25"
-      },
-      "base": {
-        "high": 1.869,
-        "low": 0.985,
-        "bars": 60
-      },
-      "breakout_level": 1.8649,
-      "provisional": false,
-      "last_bar": "2026-12-25",
-      "price": 1.3292,
-      "mcap": 358859367.0,
-      "mcap_asof": "2026-12-26",
-      "mcap_src": "coingecko"
-    },
     {
       "symbol": "PEPE",
       "name": "Pepe",
@@ -251,13 +224,13 @@
       "source": "binance_vision",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 11.63,
-        "atr_pctl": 24.7,
-        "vol_pctl": 16.3,
-        "drawdown_pct": 86.2,
+        "ribbon_pct": 11.77,
+        "atr_pctl": 23.2,
+        "vol_pctl": 11.9,
+        "drawdown_pct": 86.4,
         "coiled": true,
-        "coiled_bars": 1,
-        "last_coiled": "2026-12-25"
+        "coiled_bars": 2,
+        "last_coiled": "2026-12-26"
       },
       "base": {
         "high": 5.68e-06,
@@ -266,10 +239,38 @@
       },
       "breakout_level": 5.68e-06,
       "provisional": false,
-      "last_bar": "2026-12-25",
-      "price": 3.87e-06,
-      "mcap": 1628703864.0,
-      "mcap_asof": "2026-12-26",
+      "last_bar": "2026-12-26",
+      "price": 3.83e-06,
+      "mcap": 1615590299.0,
+      "mcap_asof": "2026-12-27",
+      "mcap_src": "coingecko"
+    },
+    {
+      "symbol": "RAY",
+      "name": "Raydium",
+      "yf": "RAY-USD",
+      "source": "binance_vision",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 8.04,
+        "atr_pctl": 26.8,
+        "vol_pctl": 15.5,
+        "drawdown_pct": 84.7,
+        "coiled": false,
+        "coiled_bars": 0,
+        "last_coiled": "2026-12-25"
+      },
+      "base": {
+        "high": 1.8649,
+        "low": 0.985,
+        "bars": 60
+      },
+      "breakout_level": 1.8649,
+      "provisional": false,
+      "last_bar": "2026-12-26",
+      "price": 1.3199,
+      "mcap": 357192295.0,
+      "mcap_asof": "2026-12-27",
       "mcap_src": "coingecko"
     }
   ],
