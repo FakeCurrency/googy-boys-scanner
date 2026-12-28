@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T20:24:26Z",
+  "generated_at": "2026-12-28T21:12:53Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -285,25 +285,20 @@
       }
     },
     "nasdaq": {
-      "at": "2026-12-28T20:13:38Z",
+      "at": "2026-12-28T21:12:50Z",
       "reasons": {
-        "AGNCZ": "listed_product",
-        "BLLN": "shorts_disabled",
-        "CAR": "wide_stop",
-        "CHRD": "dup_symbol",
-        "HBAN": "dup_company",
-        "ICLR": "wide_stop",
-        "ISRG": "dup_symbol",
-        "KMTS": "shorts_disabled",
-        "ON": "shorts_disabled",
-        "OPRA": "dup_symbol",
-        "PATK": "wide_stop",
-        "SKYW": "dup_symbol",
-        "STRD": "listed_product",
-        "STRF": "listed_product",
-        "SWKS": "shorts_disabled",
-        "TUSK": "shorts_disabled",
-        "WLTH": "level_gate"
+        "AAON": "shorts_disabled",
+        "AXON": "shorts_disabled",
+        "BEAM": "wide_stop",
+        "CHSCL": "shorts_disabled",
+        "CRUS": "shorts_disabled",
+        "DAKT": "shorts_disabled",
+        "FNKO": "shorts_disabled",
+        "HBAN": "shorts_disabled",
+        "INTA": "sector_cap",
+        "MCHPP": "listed_product",
+        "OCFC": "shorts_disabled",
+        "OPRA": "shorts_disabled"
       }
     }
   },
@@ -327,7 +322,7 @@
       "sector_merge_failed": false
     },
     "nasdaq": {
-      "at": "2026-12-28T20:13:38Z",
+      "at": "2026-12-28T21:12:50Z",
       "fills": 0,
       "earnings_lookup_failed": 0,
       "earnings_no_date": 0,
