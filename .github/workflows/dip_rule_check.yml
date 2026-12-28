@@ -1,0 +1,117 @@
+# Index dip rule check -- part one: can a published rule be failed on years in print?
+# (29 Dec 2026, his "Yes to all"; docs/DECISIONS_2026-10-14.md, "29 Dec 2026: the
+# wide search, and the three things he said yes to", section D)
+#
+# The rule (Connors, 2008; fixed numbers, no grid): buy SPY at the next open after
+# a close above its 200-close average with the 2-session RSI under 10; sell at the
+# open after the first close above the 5-close average, or after the 10th session
+# held. This run reads SPY's daily bars, CUTS OFF EVERY BAR AFTER 31 DEC 2018 before
+# anything is worked out, and marks the rule's trades of 2008 to 2018 against the
+# same trades moved 1 to 60 sessions later. Those years are in print: THE RULE CAN
+# FAIL HERE AND DO NOTHING ELSE. A NOT FAILED starts part two (forward, on paper,
+# from 1 Jan 2027), which needs no code and is not built.
+#
+# IT CHANGES NOTHING: no trade rule, grade, gate, screen, page or book row reads
+# any of it.
+#
+# READ THE LAST LINE, not the colour. The run is green on all four:
+#   DIP RULE CHECK: FAILED                 the rule is dropped, and not tried again
+#                                          with other numbers or on another fund
+#   DIP RULE CHECK: NOT FAILED             that starts part two and says nothing else
+#   DIP RULE CHECK: COULD NOT CHECK (...)  the bars are not the ones asked for:
+#                                          nothing of the rule was worked out
+#   DIP RULE CHECK: COULD NOT FETCH (...)  no bars came
+# Only a crash of the script is a red run.
+#
+# ONE RUN. The answer is read once. Yahoo re-bases every adjusted price with each
+# later dividend, so a later run differs in the last digits; the bars this run was
+# marked on are saved in its artifact beside the report.
+#
+# READ-ONLY, like the SEC data check: contents: read, commits nothing (so no
+# assert_staged and no WATCHDOG_RUNS entry), its own concurrency group (the
+# `scan` group serialises book writers and this writes no book), everything
+# under RUNNER_TEMP, and the job fails if public/data moved. The report goes to
+# the step summary AND the log (a cloud session reads logs, never artifacts): the
+# log ends with every trade between @@BEGIN and @@END and then the answer. The
+# report, the figures, the bars and the log are a 90-day artifact.
+#
+# Triggers: the button (Actions > Index dip rule check > Run workflow), which
+# asks nothing, or a push to main touching .github/dip-rule-kick. That file is
+# NOT in the tree with this workflow, on purpose: the commit that brings the code
+# to main must not be the one run. The kick is its own later push, made once the
+# record's section D says what the code does where the record is silent
+# (tests/test_dip_rule.py holds the file out until then).
+
+name: Index dip rule check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/dip-rule-kick"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dip-rule-check-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Mark the rule on 2008 to 2018 (it can fail, nothing else)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # pipefail, or tee's exit code would hide a crash.
+      - name: Download, mark, report
+        run: |
+          set -o pipefail
+          OUT="$RUNNER_TEMP/dip-rule-check"
+          mkdir -p "$OUT/report"
+          python3 scripts/dip_rule_check.py --report "$OUT/report/dip_rule_check.md" \
+            --json "$OUT/report/dip_rule_check.json" --bars-out "$OUT/report/dip_rule_bars.csv" \
+            2>&1 | tee "$OUT/report/dip_rule_check.log"
+
+      # The report as the script wrote it (markdown).
+      - name: Step summary
+        if: always()
+        run: |
+          REPORT="$RUNNER_TEMP/dip-rule-check/report/dip_rule_check.md"
+          if [ -s "$REPORT" ]; then
+            cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Index dip rule check: no report was written (the log says why)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: dip-rule-check-${{ github.run_id }}
+          path: ${{ runner.temp }}/dip-rule-check/report/
+          retention-days: 90
+          if-no-files-found: warn
+          overwrite: true
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the index dip rule check wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"

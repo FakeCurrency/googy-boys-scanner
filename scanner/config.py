@@ -1281,6 +1281,30 @@ LENS_TRIAL_PIECE_MIN_PRICED = 0.90      # a piece priced under this share of its
 LENS_TRIAL_PIECE_CHOICES = (8, 16)      # what the button may ask for instead of LENS_TRIAL_PIECES
 LENS_TRIAL_PIECE_MAX_FAILED = 0.02      # the screens' own code breaking on more of a piece's shares than
                                         # this is a fault in the code, not in a share: the piece fails
+# THE INDEX DIP RULE, PART ONE (29 Dec 2026, his "Yes to all"; the decision record,
+# "29 Dec 2026: the wide search, and the three things he said yes to", section D).
+# One read-only check of a published rule (Connors, 2008) on SPY over 2008 to 2018,
+# years that are in print: it can fail there and can do nothing else
+# (scanner/dip_rule.py, scripts/dip_rule_check.py, .github/workflows/dip_rule_check.yml).
+# REPORT ONLY: nothing that trades, grades or publishes reads any of these. The
+# numbers are the record's own, fixed, no grid; tests/test_dip_rule.py holds each to
+# its words there. Part two (forward from 1 Jan 2027) has no code and no number yet.
+DIP_RULE_SYMBOL = "SPY"                 # the fund, daily bars adjusted for dividends throughout
+DIP_RULE_PERIOD = "max"                 # what the download asks for; everything outside the two days below is cut
+DIP_RULE_BARS_FROM = "2007-01-01"       # prices from here, for the averages
+DIP_RULE_SIGNALS_FROM = "2008-01-02"    # the first close that may be a signal
+DIP_RULE_CUT_OFF = "2018-12-31"         # every bar after this is cut off before anything is looked for
+DIP_RULE_TREND_CLOSES = 200             # a signal's close is above the average of this many closes ...
+DIP_RULE_RSI_SESSIONS = 2               # ... with Wilder's RSI over this many sessions (indicators.rsi) ...
+DIP_RULE_RSI_UNDER = 10                 # ... under this
+DIP_RULE_EXIT_CLOSES = 5                # sold at the open after the first close above the average of this many
+DIP_RULE_MAX_SESSIONS = 10              # ... or at the open after this many sessions held, whichever is first
+DIP_RULE_COST_SIDE = 0.001              # 0.1% a side
+DIP_RULE_MOVES = 60                     # the opponent: the same trades moved later by 1 to this many sessions
+DIP_RULE_MAX_P = 0.05                   # FAILED when more than this share of the 61 books average at least the real one
+DIP_RULE_STAKE_USD = 10_000             # printed beside, never judged: what this much ends as, against the fund held
+DIP_RULE_EDGE_DAYS = 10                 # the bars must begin within this many days of BARS_FROM and reach to within
+                                        # as many of CUT_OFF, or the download is not the one asked for
 # THE SEC DATA CHECK (23 Dec 2026, the owner's number 23 (a): "do both"). Before a
 # rule built on US company news sits the four-way exam, one read-only run counts
 # whether the SEC's free files are good enough (scripts/sec_data_check.py,
