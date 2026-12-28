@@ -4378,3 +4378,58 @@ sale together, against a lead of about 4%. Cheap shares pay far more than the mi
 average cost is probably above 4%. I expect reading A at or under zero in both periods, and
 reading B still above zero but smaller, because the similar shares are matched on how much they
 move and trade, not on price, and many cost more than 50c.
+
+### What was settled while it was built, before either run
+
+1. **Which month a step falls in.** The buy's step is booked in the month of the buy (fewer
+   shares from then on) and each sale's step in the month of that sale; the same for the similar
+   shares in reading B. The totals a trade are the same whichever way; only the error moves.
+2. **The fees in reading C** are the very same figures as without the charge (worked out on the
+   uncharged sale). Working them out again on the smaller sale would be kinder by about 0.001%.
+3. **A price exactly on a line** is in the band that starts there: 10c pays 0.5c, A$2.00 pays 1c.
+4. **A sale between one step and two** (only an adjusted old price can be there). The sentence
+   above fits three readings. The first program takes "never less than half its price"; the
+   second prints all three. Neither run had such a sale (0 of 473, 0 of 199), so it decided
+   nothing.
+5. **The saved pieces were made by an earlier commit**, which the pool refuses. A command of
+   its own, `remark`, marks them again and says so on the report's first screen. It was held to
+   reproducing each run's own figures first: 473 trades, +3.96%, 2.9442 errors, and 199 trades,
+   +4.21%, 2.2399 errors. Both did.
+
+### What it said (28 Dec 2026, evening)
+
+Runs 52285210240 (the 2019 to 2026 prices of run 52202714503) and 52285275724 (the 2011 to 2018
+prices of run 52241513245). In both the second program's last line is AGREES, with 323 figures of
+the charge laid side by side.
+
+| | 2019 to 2026 (473 trades) | 2011 to 2018 (199 trades) |
+|---|---|---|
+| lead before the charge | +3.96% (error 1.34) | +4.21% (error 1.88) |
+| A, Specs pays, similar shares do not | **-0.60%** (error 1.20) | **+0.12%** (error 1.82) |
+| B, both pay | +2.81% (error 1.26, 2.23 errors) | +2.66% (error 1.82, 1.46 errors) |
+| against the index fund, before the charge | +4.34% a trade | +2.28% a trade |
+| C, Specs pays, the fund does not | -0.22% a trade (+A$6,700 to 2022, -A$9,300 after) | -1.81% a trade (-A$3,700, -A$5,300) |
+| what the step cost a trade, average | 4.56% | 4.09% |
+| the middle trade's | 3.68% | 3.68% |
+| reading A is at zero at | 0.87 steps a side | 1.03 steps a side |
+
+**By the reading rules written first:** reading A is under zero in 2019 to 2026 and level with
+zero in 2011 to 2018 (+0.12% with an error of 1.82). The lead is not money anybody could have
+taken out. That is the end of Specs as a thing to trade. Reading C is under zero in both
+periods: once the step and the fees are paid it did worse than the index fund.
+
+**What is left of it.** Reading B is above zero in both periods (about +2.7% a trade), so the
+pick itself still looks better than another small share that also had to be bought, though
+neither period alone clears 2.5 errors. That says something about which small shares move, not
+about money: nobody can buy the similar shares for nothing either. The whole lead is about one
+price step a side. Anybody who could buy and sell these shares for well under a step would keep
+part of it; A$2,500 at a time in shares that trade A$50,000 a day cannot count on that.
+
+**What I expected, and what came.** Reading A at or under zero in both periods: yes in the later
+years, and in the early years it came out a hair above, which no error band tells from zero.
+Reading B above zero but smaller: yes. The average cost above 4%: yes.
+
+**Settled by it.** Specs stays a shortlist and nothing more, never shown or worded as an edge.
+No paper trades of it are proposed. It is not re-tuned and tried again with a kinder charge
+(half a step, limit orders): that would be a second try. Nothing in the bot, the deck or the
+Specs page moved.
