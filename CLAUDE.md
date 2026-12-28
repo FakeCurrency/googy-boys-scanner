@@ -1980,6 +1980,15 @@ or book row moved in these phases. Phase 4's main run, the full replay, ran on
     smaller half passed by a hair (2.53) and failed its own early years (run 52243788465, 1.20).
   - "Back from the halt" (buy a small share that returns from a 2 to 5 day halt and closes up,
     run 52243097339): NOT SHOWN, -0.53% over 495 trades. Dropped.
+  - **With one ASX price step charged on every buy and sale** (evening, "Run Specs again with the
+    price step charged"; the same saved prices marked again, runs 52285210240 and 52285275724,
+    second program AGREES; the decision doc, "Specs again, with the price step charged"): Specs'
+    lead over similar shares that pay nothing is -0.60% a trade in 2019 to 2026 and +0.12% in 2011
+    to 2018 (errors 1.20 and 1.82); with the similar shares charged too, +2.81% and +2.66%; behind
+    the index fund in both. The step costs about 4% of the money in a trade, which is the whole
+    lead. By the rule written first that is the end of Specs as a thing to trade. `python -m
+    scanner.lens_trial remark` marks a finished run's saved pieces again (small and early only, by
+    hand: no workflow runs it; `tests/test_small_trial_step.py`).
   - Settled by it: Specs and the plain rule are never shown or worded as an edge, nothing in the
     bot moves, and none of the three is re-tuned and tried again. No run charges for the price
     step, about 1.8% of the price a side at these buys, which is about Specs' whole lead.
