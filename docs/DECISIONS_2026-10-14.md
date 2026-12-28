@@ -3763,3 +3763,79 @@ trade beside the list and +0.7% after a broker's minimum fee (an index fund over
 round by round: -0.2, -2.6, +1.6, +3.9, +1.7, +1.3, +1.1, +3.5; NASDAQ +3.2, ASX -1.2; slow looks +0.5, quick ones +1.9, so the first
 test's "slower was sharper" did not repeat. Two tests, a hint and a no: no edge shown in his eye on the chart alone. Both sets of
 charts are now used up; a third test needs charts nobody has seen and a pass mark written first.
+
+## 28 Dec 2026: the small end of the ASX takes the same exam
+
+Viv, 28 Dec: "How ... do we not have an edge?", then, of the three places an edge could still
+be, "Judge number 2": shares too small for big money. One free run on GitHub. **Report only:
+no trade rule, grade, gate, page or book row moves.**
+
+### The pass mark, written before any price was run
+
+Written, committed and pushed before the test was built. It is the exam of 23 December ("the
+other three screens take the same exam", with its twelve changes) and its marking, unchanged
+but for what is written here.
+
+**Where.** The ASX alone, and only its **small shares**: on the day of the signal, an average
+of A$50,000 to under A$250,000 traded a day over the last 20 sessions. A$250,000 is the bot's
+own floor, so none of these shares could be bought in the exam of 23 December or the full
+replay: this is ground no judged figure has covered. Under A$50,000 a A$2,500 order is more
+than a twentieth of a usual day. No price floor. As before: no funds, no listed products, 250
+sessions of prices, traded that day.
+
+**Who sits it.** Three contestants, longs only, each judged whole:
+
+1. **Specs:** every A+ or A the Specs page would have listed (the page's own grade, and the
+   first day of a run of days on which it fires, as its replay counts them). Its own stop.
+   All of it sold at its own one target; else sold at the open after 40 daily prices held,
+   the longest its own replay waits.
+2. **Ignition:** every trigger, with its own stop and its own exit, as on 23 December.
+3. **The plain rule:** on the last session of each month hold the 30 small shares that rose
+   most from 252 to 21 sessions ago. No stop.
+
+Three contestants in one place is three chances to be lucky. The bar allows for it in the
+same way: 2.5 errors, or more if the redrawn months ask for more.
+
+**Everything else is as on 23 December:** ten years of prices, buys from 1 January 2019,
+early years 2019 to 2022 and late years 2023 on; decided at a close and bought at the next
+open; a stop 1% to 25% under the price paid; stops and targets as resting orders; A$2,500 a
+trade; the similar share is the average of the 20 nearest **small** shares that day; the fund
+is STW; the same six conditions; too few to judge under 24 months with something held; 40
+blind runs marked first, and more than 5 passing means no answer counts; a wrong price fills
+nothing.
+
+**Printed beside it, never judged:** Specs' B cards; Specs' A+ and A on every share trading
+A$50,000 a day or more, however large; the usual size of one price step at Specs' buys; and
+everything the report of 23 December printed.
+
+**What I have already seen.** I am not blind, and none of this chose a setting above:
+
+- Specs' own replay is published on the site. Five years, 9,760 signals: its A+ and A were up
+  0.8% and 0.9% after 20 days, and random days in the same shares 1.0%. Traded with its own
+  stop and target it made about nothing (-0.02R and +0.02R). So I expect NOT SHOWN.
+- Ignition with thinly traded shares let in was printed on 23 December for both markets
+  together: +0.8% a trade over similar shares, error 1.4. Its older ASX replay beat random
+  days, which is an easy opponent.
+
+**What it cannot do**
+
+- **The companies that went under are missing, and small shares go under most.** The similar
+  shares are survivors too, and condition 4 holds a share that fell against others that fell.
+  The fund is not a survivor, so being ahead of it here is easier than in life.
+- **Price steps.** A 2 cent share moves in steps of 5%. A buy at the opening auction and a sale
+  at a target can be had at the printed price; a stop cannot. Nothing here charges for it, so
+  the step's usual size is printed, and a small lead on the cheapest shares means little.
+- **A$2,500 moves a thin share's opening price.** Not modelled.
+- Prices are adjusted for later consolidations, so "under 50 cents" is read off an adjusted
+  price. That is the same for both sides.
+- How small an edge it can see was not worked out beforehand. The report prints, for each
+  contestant, the smallest lead it would have caught 8 times in 10.
+
+**What happens afterwards**
+
+- One run. No re-tuning, no second try with a kinder setting. If the test itself turns out to
+  be wrong somewhere, it is fixed and run again, and both answers are printed.
+- **A pass is not real money.** It earns a place on paper, with a similar share and the fund
+  written down beside every buy, and that is his ruling.
+- **If nothing passes,** I stop looking for a rule in small ASX shares with these screens, and
+  none of them is shown or worded as an edge.
