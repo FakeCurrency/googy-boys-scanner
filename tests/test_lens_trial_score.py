@@ -1488,7 +1488,8 @@ def test_every_number_in_config_is_the_one_the_pass_mark_states():
     covered = {n for names in said for n in names if not n.startswith("(")}
     ours = {n.removeprefix("LENS_TRIAL_") for n in dir(config) if n.startswith("LENS_TRIAL_")}
     # how the run is cut into pieces is the command line's business
-    assert {n for n in ours if not n.startswith("PIECE")} <= covered | set(NOT_IN_IT), "a number without its sentence"
+    # ... and the small-shares exam of 28 December has its own pass mark (tests/test_small_trial.py)
+    assert {n for n in ours if not n.startswith(("PIECE", "SMALL_"))} <= covered | set(NOT_IN_IT), "a number without its sentence"
     for name, (chosen, _why) in NOT_IN_IT.items():
         assert getattr(c, f"LENS_TRIAL_{name}", chosen) == chosen, f"{name} has moved since before the first price"
     assert "Four contestants in three places is twelve chances to be lucky" in law

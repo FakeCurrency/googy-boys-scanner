@@ -52,6 +52,12 @@
 # how many pieces to cut the work into, and that cannot change an answer. The
 # kick file fires it again wherever it lands: a branch that carries one and is
 # merged into main makes a second run, so take the file out before merging.
+#
+# THE SMALL END OF THE ASX (28 Dec 2026, "Judge number 2"; the decision doc, "the
+# small end of the ASX takes the same exam"): a kick file whose one word is
+# "small" runs that exam instead, through the same three jobs: the ASX alone,
+# Specs, Ignition and the plain rule among shares that trade too little for the
+# bot. Any other word, and the button, run the four-way test.
 
 name: Four-way test
 
@@ -100,8 +106,17 @@ jobs:
           CUT="${IN_PIECES:-auto}"
           OUT="$RUNNER_TEMP/lens-trial"
           mkdir -p "$OUT"
-          echo "pieces=$CUT"
-          python -m scanner.lens_trial plan --out "$OUT/universe.json" --pieces "$CUT" \
+          # Which exam: the four-way test, unless the kick file's one word is
+          # "small" (the small end of the ASX, 28 Dec 2026). The button always
+          # runs the four-way test. The list carries the answer to every piece
+          # and to the pool.
+          EXAM="four"
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -f .github/lens-trial-kick ]; then
+            WORD="$(tr -d '[:space:]' < .github/lens-trial-kick)"
+            if [ "$WORD" = "small" ]; then EXAM="small"; fi
+          fi
+          echo "pieces=$CUT exam=$EXAM"
+          python -m scanner.lens_trial plan --out "$OUT/universe.json" --pieces "$CUT" --exam "$EXAM" \
             --github-output "$GITHUB_OUTPUT" 2>&1 | tee "$OUT/plan.log"
 
       - name: Upload the list

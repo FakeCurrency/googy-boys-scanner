@@ -90,18 +90,23 @@ def test_the_button_can_change_how_the_work_is_cut_and_nothing_else():
     assert [lt.pieces_for(n) for n in inputs["pieces"]["options"]] == [
         config.LENS_TRIAL_PIECES, *config.LENS_TRIAL_PIECE_CHOICES]
     for flag in _command("plan")[1:]:
-        assert not flag.startswith("--") or flag in ("--out", "--pieces", "--github-output"), flag
+        assert not flag.startswith("--") or flag in ("--out", "--pieces", "--github-output", "--exam"), flag
+    # which exam is not on the form either: the button always sits the four-way test, and only a kick file
+    # whose one word is "small" asks for the small-shares exam of 28 Dec 2026 (its own pass mark)
+    plan = "\n".join(_runs("plan"))
+    assert 'EXAM="four"' in plan and "github.event.inputs" not in plan.split('EXAM="four"', 1)[1]
+    assert '[ "$GITHUB_EVENT_NAME" = "push" ] && [ -f .github/lens-trial-kick ]' in plan
 
 
 @pytest.mark.parametrize("job", list(JOBS))
 def test_the_module_takes_the_command_each_job_gives_it(job):
     """The step's own line through the module's own parser: a flag renamed on one
     side only stops here, not an hour into the run."""
-    line = ["3" if word == "$PIECE" else word for word in _command(job)]
+    line = [{"$PIECE": "3", "$EXAM": "small"}.get(word, word) for word in _command(job)]
     a = lt.parser().parse_args(line)
     assert a.cmd == COMMAND[job]
     if job == "plan":
-        assert (a.out, a.pieces, a.github_output) == ("$OUT/universe.json", "$CUT", "$GITHUB_OUTPUT")
+        assert (a.out, a.pieces, a.github_output, a.exam) == ("$OUT/universe.json", "$CUT", "$GITHUB_OUTPUT", "small")
     else:
         assert a.universe.endswith("/universe.json")
     if job == "pieces":

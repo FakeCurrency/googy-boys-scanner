@@ -377,7 +377,7 @@ def _other(cfg) -> dict:
 def test_no_part_reads_a_setting_the_digest_does_not_cover():
     """Two pieces run under different settings must be told apart, so a setting a
     part starts to read has to go into the digest too."""
-    covered = {n for n in dir(config) if n.startswith(("LENS_TRIAL_", "IGNITION_"))} | set(lt._BORROWED)
+    covered = {n for n in dir(config) if n.startswith(("LENS_TRIAL_", "IGNITION_", "SPEC_"))} | set(lt._BORROWED)
     for f in sorted((ROOT / "scanner").glob("lens_trial*.py")):
         read = {n.attr for n in ast.walk(ast.parse(f.read_text(encoding="utf-8")))
                 if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "config"}
