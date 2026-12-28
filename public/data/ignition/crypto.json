@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-27T21:37:11+00:00",
+  "generated_at": "2026-12-28T01:43:03+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-26",
+  "last_closed_bar": "2026-12-27",
   "report_only": true,
   "regime": {
-    "btc_close": 49345.75,
-    "btc_sma200": 68440.9,
+    "btc_close": 49282.2,
+    "btc_sma200": 68379.75,
     "btc_above_200": false,
     "btc_vs_200_pct": -27.9,
-    "as_of": "2026-12-26"
+    "as_of": "2026-12-27"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -63,16 +63,17 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-26",
-      "raw_last": "2026-12-27",
-      "expected_completed": "2026-12-26",
-      "lagging": 0,
+      "completed_last": "2026-12-27",
+      "raw_last": "2026-12-28",
+      "expected_completed": "2026-12-27",
+      "lagging": 36,
       "screened": 170,
       "completed_dist": {
-        "2026-12-26": 170
+        "2026-12-27": 134,
+        "2026-12-26": 36
       },
       "raw_dist": {
-        "2026-12-27": 170
+        "2026-12-28": 170
       },
       "rows_lagging": 0
     },
@@ -216,7 +217,7 @@
       "rows": 2,
       "have": 2
     },
-    "elapsed_s": 126.5
+    "elapsed_s": 131.2
   },
   "results": [
     {
@@ -226,13 +227,13 @@
       "source": "binance_vision",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 11.77,
-        "atr_pctl": 23.2,
-        "vol_pctl": 11.9,
-        "drawdown_pct": 86.4,
+        "ribbon_pct": 10.98,
+        "atr_pctl": 23.0,
+        "vol_pctl": 10.5,
+        "drawdown_pct": 86.7,
         "coiled": true,
-        "coiled_bars": 2,
-        "last_coiled": "2026-12-26"
+        "coiled_bars": 3,
+        "last_coiled": "2026-12-27"
       },
       "base": {
         "high": 5.68e-06,
@@ -241,10 +242,10 @@
       },
       "breakout_level": 5.68e-06,
       "provisional": false,
-      "last_bar": "2026-12-26",
-      "price": 3.78e-06,
-      "mcap": 1592402582.0,
-      "mcap_asof": "2026-12-27",
+      "last_bar": "2026-12-27",
+      "price": 3.75e-06,
+      "mcap": 1578299692.0,
+      "mcap_asof": "2026-12-28",
       "mcap_src": "coingecko"
     },
     {
@@ -254,25 +255,25 @@
       "source": "binance_vision",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 8.04,
-        "atr_pctl": 26.8,
-        "vol_pctl": 15.5,
-        "drawdown_pct": 84.7,
-        "coiled": false,
-        "coiled_bars": 0,
-        "last_coiled": "2026-12-25"
+        "ribbon_pct": 7.95,
+        "atr_pctl": 24.4,
+        "vol_pctl": 14.7,
+        "drawdown_pct": 84.9,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-27"
       },
       "base": {
         "high": 1.8649,
         "low": 0.985,
         "bars": 60
       },
-      "breakout_level": 1.8649,
+      "breakout_level": 1.8648,
       "provisional": false,
-      "last_bar": "2026-12-26",
-      "price": 1.3288,
-      "mcap": 359295303.0,
-      "mcap_asof": "2026-12-27",
+      "last_bar": "2026-12-27",
+      "price": 1.3117,
+      "mcap": 354095438.0,
+      "mcap_asof": "2026-12-28",
       "mcap_src": "coingecko"
     }
   ],
