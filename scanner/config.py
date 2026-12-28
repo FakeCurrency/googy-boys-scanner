@@ -1221,7 +1221,13 @@ LENS_TRIAL_SMALL_MARKETS = ("asx",)
 LENS_TRIAL_SMALL_DOLLARS = (50_000, 250_000)
 LENS_TRIAL_SMALL_SPECS_HOLD = 40        # Specs with no target hit: out after this many daily prices held
 LENS_TRIAL_SMALL_SPECS_STREAK = 5       # a Specs card within this many bars of the last one is the same run of days
-LENS_TRIAL_SMALL_TICKS = VIVEK_ASSUMED_TICK_SIZE["asx"]   # the ASSUMED price steps: printed, never charged
+# The ASSUMED price steps. Printed beside every small-shares report; charged in ONE place only, the
+# section "With one price step charged" of the exams small and early (28 Dec 2026, evening; the
+# decision doc, "Specs again, with the price step charged"): report only, no verdict reads it.
+LENS_TRIAL_SMALL_TICKS = VIVEK_ASSUMED_TICK_SIZE["asx"]
+# ... and there "a sale price is never taken below one step: a share at one step is sold at half
+# its price": a sale never gets less than this share of its price.
+LENS_TRIAL_SMALL_STEP_FLOOR = 0.5
 # 28 Dec 2026, later that day (the decision doc, "the checks on the small-shares pass,
 # a lower bar, and one left-field rule"; pushed before any of it was built, and
 # tests/test_small_trial_more.py holds every number here to its sentences). Five more
