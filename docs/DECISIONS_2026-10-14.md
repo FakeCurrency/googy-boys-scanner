@@ -3839,3 +3839,54 @@ everything the report of 23 December printed.
   written down beside every buy, and that is his ruling.
 - **If nothing passes,** I stop looking for a rule in small ASX shares with these screens, and
   none of them is shown or worded as an edge.
+
+### What it said (run 52202714503, 28 Dec 2026, 12:30 pm Melbourne)
+
+One run, four minutes on GitHub (commit b99bb06): prices for 1,690 of 1,706 ASX names to 24
+December (the ASX was shut on the 28th, so every last bar was final), buys from January 2019.
+The marking passed its own check first: 0 of the 40 blind runs got through, and their leads
+averaged -0.06 errors.
+
+**By the pass mark written beforehand, Specs PASSED and the plain rule PASSED. Ignition is NOT
+SHOWN** (37 trades; too few to say anything). The bar was 2.50 errors.
+
+| Small ASX shares, A$2,500 a trade | Trades | Lead over a similar small share, a trade | Errors | After fees, against STW | The six conditions |
+|---|---|---|---|---|---|
+| Specs, A+ and A | 473 | +3.96% (error 1.34) | 2.94 | +4.34% | all met |
+| The plain rule | 1,571 | +2.89% (error 1.09) | 2.66 | +3.01% | all met (condition 5 by 2.51 against 2.50) |
+| Ignition | 37 | +9.13% (error 8.30) | 1.10 | +8.20% | failed 1, 2, 3 and 5 |
+
+- **This is the first thing in the whole project to clear a bar that was written down first,**
+  and I expected it to fail. I recounted both verdicts from the monthly figures in the log:
+  they stand.
+- **Specs, in dollars:** A$47,000 ahead of similar small shares over the eight years (about
+  A$100 a trade), A$51,000 ahead of the index fund after fees. Ahead of its similar shares in
+  seven of the eight years (2026 is the one behind, -4.3% over 44 trades), in 52 of 96 months,
+  and 79% of the lead is left without its five best trades. Trades from 2024 on, where few
+  companies have had time to go under, still lead by about 3.6%.
+- **Why its own published replay said nothing:** four in five of its cards were in shares that
+  trade under A$50,000 a day, or had a stop over 25% away. This exam left those out. Its B
+  cards, judged the same way, led by nothing (-0.04% over 546 trades).
+
+**Why this is not yet an edge, in the order that matters**
+
+1. **It is a narrow pass and nobody has checked it.** 2.94 against 2.50, and for the plain rule
+   2.51 against 2.50. Both earlier exams were run through a second copy written apart from the
+   first before their answer counted. This one has not been.
+2. **Stops.** With every stop filled at the day's worst price, Specs leads by 2.85% and 2.09
+   errors: under the bar. In shares this thin the truth is nearer that end.
+3. **Price steps.** One step at Specs' buys was 1.8% of the price for the middle trade (1.3%
+   to 2.8% for the middle half). A buy and a sale that each give up one step cost about as
+   much as the whole lead. Against the similar shares that washes out only if they are as
+   cheap, which was not checked. Against the fund it does not wash out at all.
+4. **The companies that went under.** A share that spiked and then collapsed is more likely
+   gone from today's list than its neighbours are. That flatters Specs by an amount nobody
+   can measure here. The lead from 2024 on argues that it is not the whole story.
+5. **Three chances.** The bar allowed for three contestants. It does not allow for this being
+   the sixth exam of the month.
+
+**What happens now.** By the pass mark a pass earns a place on paper, and that is his ruling.
+Before that I would do two things, both free: a second copy of the exam over the same prices,
+and the same exam on the years before 2019, which nothing has opened (the law of 23 December
+keeps them as the second exam for anything that passes). Until both agree, Specs and the plain
+rule are not shown or worded as an edge anywhere on the site, and nothing in the bot moves.
