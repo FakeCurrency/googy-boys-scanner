@@ -1,0 +1,127 @@
+# ASX announcements check -- can the ASX's lists of headlines be had, and are
+# there enough? (29 Dec 2026, his "Yes to all"; the wide search's B)
+#
+# The one idea left that reads something the price searches never saw: buy an
+# ASX share the day after a price-sensitive announcement whose headline says
+# guidance or a profit forecast was raised. Before any of that, this run COUNTS:
+# does the site answer, do the yearly lists cover the names, are there enough
+# such headlines. The words of an event and the three go lines were written and
+# pushed first: docs/DECISIONS_2026-10-14.md, "B. ASX company announcements: a
+# count first, with no price in it".
+#
+# IT SCORES NO PRICE AND WORKS OUT NO RETURN, and it changes nothing: no trade
+# rule, grade, gate, screen, page or book row reads any of it. One thing is read
+# off prices: which names trade A$300,000 a day (close x volume), to choose whose
+# headlines are counted. That is why the job installs requirements.txt.
+#
+# READ THE LAST LINE, not the colour. The run is green on all four:
+#   ASX ANNOUNCEMENTS CHECK: GO                    all three go lines met
+#   ASX ANNOUNCEMENTS CHECK: NO GO (...)           a go line was clearly missed on lists that were read
+#   ASX ANNOUNCEMENTS CHECK: COULD NOT FETCH (...) the ASX refused, or did not answer
+#   ASX ANNOUNCEMENTS CHECK: COULD NOT CHECK (...) pages came that the reader could not
+#                                                  read, or the names could not be chosen
+# Only a crash of the script is a red run.
+#
+# THE PAGE HAS NOT BEEN SEEN by whoever wrote the reader (the ASX refuses a cloud
+# session). So the first pages fetched, and the first the reader could not read,
+# are saved whole in the artifact: a COULD NOT CHECK is mended from them.
+#
+# FAIR ACCESS. One request at a time, a second apart, to www.asx.com.au only, with
+# the browser-shaped headers the scanner already uses for the ASX's company list.
+# A page is tried again only after an HTTP 5xx or a timeout, twice at most.
+# A refusal is never tried again, and after ten answers in a row that are no list
+# the run stops asking. No announcement is opened: only the lists of headlines.
+# Nothing goes through anybody else's servers.
+#
+# RUNTIME, a guess until the first run: twenty names for the probe, then about
+# 470 names x 8 years = 3,800 requests, each a second after the last answer
+# ended: two to four hours. The script stops asking after 300 minutes; the job's
+# own limit is 330 (GitHub's is 360). The probe prints the pace it measured.
+#
+# READ-ONLY, like the SEC data check: contents: read, commits nothing (so no
+# assert_staged and no WATCHDOG_RUNS entry), its own concurrency group (the
+# `scan` group serialises book writers and this writes no book), everything
+# under RUNNER_TEMP, and the job fails if public/data moved. The report goes to
+# the step summary AND the log (a cloud session reads logs, never artifacts).
+# The 90-day artifact holds the report, the counts, the log, events.json (each
+# counted event), price_sensitive_headlines.json.gz (every price-sensitive
+# headline read, so an exam need not ask the site again), names.json and the raw
+# pages.
+#
+# Triggers: the button (Actions > ASX announcements check > Run workflow), or a
+# push to main touching .github/asx-announcements-kick. The commit that first
+# brings the kick file to main is such a push: merging it starts the run.
+
+name: ASX announcements check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/asx-announcements-kick"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asx-announcements-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Count the ASX's announcement headlines (no price scored, no returns)
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # For one step of the script: a few weeks of daily bars, to choose the names.
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # pipefail, or tee's exit code would hide a crash.
+      - name: Ask, count, report
+        run: |
+          set -o pipefail
+          OUT="$RUNNER_TEMP/asx-announcements-check"
+          mkdir -p "$OUT"
+          python3 scripts/asx_announcements_check.py --out "$OUT" \
+            2>&1 | tee "$OUT/asx_announcements_check.log"
+
+      # The report as the script wrote it (markdown).
+      - name: Step summary
+        if: always()
+        run: |
+          REPORT="$RUNNER_TEMP/asx-announcements-check/asx_announcements_check.md"
+          if [ -s "$REPORT" ]; then
+            cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ASX announcements check: no report was written (the log says why)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the report, the lists and the raw pages
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: asx-announcements-check-${{ github.run_id }}
+          path: ${{ runner.temp }}/asx-announcements-check/
+          retention-days: 90
+          if-no-files-found: warn
+          overwrite: true
+
+      - name: Nothing under public/data moved
+        if: always()
+        run: |
+          CHANGED="$(git status --porcelain -- public/data)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::the ASX announcements check wrote under public/data -- it must write only to RUNNER_TEMP"
+            echo "$CHANGED"
+            exit 1
+          fi
+          echo "public/data untouched"
