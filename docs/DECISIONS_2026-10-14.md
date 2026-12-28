@@ -4168,3 +4168,58 @@ J. Blind runs (text 2432-2439, 2483-2484)
 
 
 K. Left out before marking: a trade whose share had a wrong price in the 250 sessions up to its signal; one with no similar shares. A trade whose prices do not fit the bars stops the run.
+
+
+### What was settled while it was built, before any of these runs
+
+Written on 28 Dec after the programs were built and reviewed on made-up prices, and before any of
+the runs above was started. No real price had been looked at. Each line is a reading taken where the
+text above did not settle something, or a correction; where there was a choice the stricter one was
+taken.
+
+1. **One calendar: the market's (a correction to the first program, item A.3 above).** The first
+   program found Specs' and Ignition's trades on the calendar of each piece of the list (a sixteenth
+   of the names) and dropped the misfits later. The pass mark knows one calendar ("a session is a
+   day on which at least a quarter of the market's listed shares trade"), and the second copy, which
+   followed it, differed by 1 to 3 trades in about 200 on made-up markets cut into pieces. The first
+   program was wrong. Its pool now finds the trades of any piece whose calendar is not the market's
+   again on the market's, and the report prints both answers; the corrected one stands. It holds for
+   every exam of 28 Dec, the morning's included, and not for the four-way test of 23 Dec, which is
+   left as it was run. The morning's report (run 52202714503) has no line saying its pieces'
+   calendars differed from the market's, so this correction should move nothing in it; the second
+   copy over its prices is what says so.
+2. **The years 2019 to 2026 end on 31 Dec 2026.** Every price after that day is cut off for `small`,
+   `bands` and `halt`, as the early years end on 31 Dec 2018. A run made today is not touched by it.
+3. **Item E above is wrong in one figure.** "Triggers before bar 399 skipped" is the crypto figure;
+   on the ASX Ignition starts at its own minimum history, bar 275. Both programs do that, and the
+   pass mark ("every trigger, with its own stop and its own exit") wins over the item.
+4. **The lower bar.** The trades are the morning's own, each put in the half its share's 20-session
+   turnover was in on the day it was picked. No second list of 30 strongest shares is built inside a
+   half.
+5. **Back from the halt.**
+   - "The days Specs also gave an A+ or A" is every day Specs would show the share as A+ or A, in
+     any turnover band: the widest reading, which takes the most trades out of that row.
+   - The control row (back down or flat) also refuses a return at under a quarter of the last close,
+     as a wrong price.
+   - "Every bar inside it is flat" covers every bar of the share between its last trade and its
+     return, a bar on a day the market was shut included.
+   - The 21 daily prices are the share's own bars, the buy day first; a bar with no volume counts,
+     and the sale is at the first open it trades after that.
+   - The halt's own no-volume days are inside the 20-session turnover average, as the words say. So
+     a long halt makes the band harder to reach.
+   - "The story is wrong" is said when the down-or-flat row's lead a trade is equal to the judged
+     row's or more. No margin was written, so none is given.
+6. **Two things no sentence settles, left as the first program has them.** (a) Whether a share
+   whose very first price falls on a shut day has a move on its first session. (b) Two shares
+   equally jumpy but for the fifteenth digit: which is ranked first. The second copy marks both
+   readings of each and prints both verdicts; where they differ the stricter stands. On 19 made-up
+   markets no verdict differed.
+7. **The second copy knows `small` and `early` only.** Given another exam's run it marks nothing and
+   ends red. A second copy of the lower bar or the halt is owed only after a pass.
+8. **The kick file.** A push runs the exam the file names and no other; a file taken out, left empty
+   or mistyped runs nothing. It no longer falls back to the four-way test, whose pass mark allows
+   one run.
+
+On 19 made-up markets (holidays, part days, halts, wrong prices, late listings, the fund missing for
+25 sessions) the two programs then agreed on every trade, every month to 12 decimal places, the bar
+and every verdict.
