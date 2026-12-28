@@ -3890,3 +3890,281 @@ Before that I would do two things, both free: a second copy of the exam over the
 and the same exam on the years before 2019, which nothing has opened (the law of 23 December
 keeps them as the second exam for anything that passes). Until both agree, Specs and the plain
 rule are not shown or worded as an edge anywhere on the site, and nothing in the bot moves.
+
+
+## 28 Dec 2026: the checks on the small-shares pass, a lower bar, and one left-field rule
+
+Viv, 28 Dec, after the small-shares run: "Yes run the checks. Then lower bar to 100k volume and
+run it again. Then surprise me by twisting the rules or something left field than run the test
+again". Five things, each written here and pushed before it was built or met a price.
+**Report only: no trade rule, grade, gate, page or book row moves.**
+
+Counting honestly: with these the month has had ten exams. No bar allows for that. Each one
+below says what a pass would and would not be worth.
+
+### Check one: a second copy over the same prices
+
+A second program marks the run of this morning again, from the prices that run saved (run
+52202714503; GitHub keeps them seven days). It is written by someone who has not read the
+first program, from the words in this file: the pass mark of 23 December with its twelve
+changes, the pass mark of this morning, and the list under "The words the earlier text left
+out" below, which says in words what the first text did not. The screens themselves (Specs'
+and Ignition's own code) are not written twice: they are what is being examined, not the exam.
+
+**What must agree:** every buy and every sale of Specs and of Ignition (share, day, price);
+every buy of the plain rule; each contestant's lead for each of the 96 months; the errors, the
+bar and the three verdicts. The blind runs cannot be matched draw for draw by a program that
+has not read the first, so there only what they say of the marking must agree (no more than 5
+of 40 passing).
+
+**If they differ,** each difference is settled by a sentence in this file. Where no sentence
+settles it, both readings are printed and the stricter verdict stands. Code that does not do
+what the text says is corrected, in whichever copy it is, and that is said.
+
+The second copy is run from the branch and is not merged, as with the insider exam.
+
+### Check two: the same exam on the years before 2019
+
+The law of 23 December kept those years for this. The exam of this morning, word for word,
+with only the dates moved:
+
+- **Buys from 1 January 2011 to 31 December 2018**: eight years and 96 months, as before.
+  Early years 2011 to 2014, late years 2015 to 2018.
+- **The prices end on 31 December 2018.** Everything after that day is cut off before
+  anything is looked for, so a trade still open then counts at its last price and nothing
+  can see past it. Prices before 1 January 2008 are cut off too: nothing needs them.
+- The same three contestants, the same band (A$50,000 to under A$250,000 a day), the same
+  similar shares, STW as the fund, A$2,500 a trade, the same six conditions, the same bar
+  (2.5 errors or more, three chances), too few under 24 of the 96 months, 40 blind runs first.
+
+**What agreeing means.** Specs agrees if it passes all six conditions here too. So does the
+plain rule. Either one that does not is turned down: its pass of this morning then stands as
+luck or as something that came and went, it is never shown or worded as an edge, and I stop
+looking at it. Ignition is judged again only because it sits in the same run.
+
+A second copy goes through this run's prices as well, before its answer counts.
+
+**What I have already seen:** nothing of these years for any of the three. I know both passed
+on 2019 to 2026, narrowly. My guess is no better than a coin toss for Specs and less for the
+plain rule.
+
+**What it cannot do, beyond this morning's list**
+
+- **Survivors, more so.** A small share of 2012 that is still listed in 2026 is a rarer and
+  luckier thing than one of 2022. The similar shares are survivors too; the fund is not.
+- **Adjusted prices.** A share that has since consolidated ten for one reads ten times its
+  real price in 2012, so Specs, which lists shares under 50 cents, will miss cards it would
+  have shown then and can show none it would not have. Dollars traded are not changed by it.
+- Yahoo's old volumes for small ASX shares may be thinner or patchier than today's. The run
+  prints how many names had prices in each year.
+- If Yahoo's history of STW or of the list does not reach back far enough for 250 sessions
+  before 2011, the run says so and stops: it is not moved to later dates afterwards.
+
+### The lower bar: A$100,000
+
+I read "lower bar to 100k" as the A$250,000 line at the top of this morning's ground coming
+down to A$100,000, and so that no reading of it goes unanswered the ground is cut in two at
+A$100,000 and both halves are judged:
+
+- **A$50,000 to under A$100,000 a day** (the smallest), and
+- **A$100,000 to under A$250,000 a day**,
+
+each for Specs and for the plain rule: four lines, on 2019 to 2026, everything else as this
+morning. The similar shares of a trade come from its own half. Ignition is left out (37 trades
+this morning). Printed beside them, never judged: Specs on every share trading A$100,000 a
+day or more.
+
+**This is not a new exam and a pass in it is not new evidence.** These are this morning's
+trades sorted into two piles, on prices I have seen the answer to. What it can say is where
+the lead sits. Written first, so I cannot dress it up afterwards:
+
+- Each half has about half the trades, so its error is about 1.4 times this morning's. A half
+  can fall under the bar while the lead in it is as real as it was. "NOT SHOWN" for a half
+  means only that.
+- If the lead sits in the smallest half, that is the half where one price step and a thin
+  open cost most. If it sits in the larger half, it is nearer to something that could be
+  bought.
+- The bar is drawn over the four lines (2.5 errors or more).
+- A half that passes all six conditions has the years before 2019 as its second exam (same
+  dates as check two), run once, and a second copy.
+
+### The left-field rule: back from the halt
+
+Eight programs were set to it: five each proposed one rule from a different corner (something
+abroad leading, neighbours, the Australian calendar, the opposite of a momentum screen, a
+change in attention), two judged them, and this one had the highest marks together. It reads
+the volume column as news: when the exchange stops a share for a few days and it comes back
+**up**, the news was good. The question is whether small shares go on rising after that, because
+nobody big is there to price it in on the day.
+
+**The rule** (longs only, ASX only, one contestant)
+
+1. **Where:** this morning's ground. At the signal day's close the share averaged A$50,000 to
+   under A$250,000 traded a day over its last 20 bars, has 250 bars of prices, is no fund or
+   listed product. No price floor.
+2. **A day without a trade:** a market session (the exam's own: a day on which at least a
+   quarter of the listed names traded) between the share's first and last bar, on which the
+   share has no bar, or a bar with no volume.
+3. **A halt:** 2 to 5 such sessions in a row. 2 because a trading halt on the ASX runs to
+   the open of the second trading day after it is given; 5 because a week takes in a short
+   suspension, and longer ones are rebuilds of the company.
+4. **Unusual for that share:** it traded on each of the 20 sessions that end with its last
+   trade before the halt.
+5. **A halt and not a hole in the data:** every bar inside it is flat (its high equals its
+   low). A bar with no volume and a range is a missing volume: no signal.
+6. **The signal day** is the first session it trades again, and it closes **above** its last
+   close before the halt, by no more than 4 times (more is a wrong price).
+7. **Buy** A$2,500 at the next session's open, if it trades then and the open is not a wrong
+   price. One open trade a share.
+8. **No stop and no target.**
+9. **Sell** at the first open it trades after 21 of its daily prices held, the buy day being
+   the first: one month, the hold the insider exam used for the project's one other news rule.
+
+Every number is an exchange rule, a week, a month, or a number the exam already had. None
+was fitted to a return.
+
+**The marking** is this morning's, with one contestant: the similar share is the average of
+the 20 nearest small shares bought the same morning; STW after fees; 2019 to 2026 by month;
+all six conditions; the bar 2.5 errors or more if its own redrawn months ask for more; too few
+under 24 months; 40 blind runs first.
+
+**Printed beside it, never judged, never adopted:** returns that closed down or flat, bought
+the same way (the control); one-session gaps; the same rule on every share trading A$50,000
+a day or more; the judged trades without the days Specs also gave an A+ or A; the usual size
+of one price step at its buys; signals and trades by year.
+
+**Reading rules, written first**
+
+- If the returns that closed down or flat lead by as much as the judged ones, the story is
+  wrong (it would be "shares bounce after a halt", not "good news is slow"), and that is said
+  even on a pass.
+- A pass that falls under the bar without the Specs days is "not apart from Specs".
+- If the early years show next to no signals, Yahoo was not filling halted days then and the
+  answer covers only the years that have them.
+- A pass earns what Specs' pass earned and no more: a second copy over the same prices, and
+  the years before 2019 (same dates as check two), each run once. Until both agree it is not
+  shown or worded as an edge and nothing in the bot moves.
+- If it reads NOT SHOWN or TOO FEW, the idea is dropped. No second try with another number.
+
+**What was seen beforehand.** The proposer and one judge each counted signals on the 850 ASX
+names stored in the repo (August 2021 on), reading nothing after a signal day: 924 halts of 2
+to 5 sessions, 295 in the band, 113 of them back up, 110 buyable the next morning. The
+proposer also saw that two-session gaps came back on about five times usual volume with a
+middle move of +9%, and one-session gaps on less than usual volume. That look agreed with the
+2 the exchange's rule gives; it is one look. No return after a signal day was read by anybody.
+Not done: checking a handful of these halts against the ASX's own notices (this session
+cannot reach the ASX's site).
+
+**What it cannot do:** the companies that went under are missing; one price step at the
+middle buy is near 2.7%, so a buy and a sale that each give up a step cost more than any
+drift I would expect, and against the fund that does not wash out; the buy is the open after
+a heavy day up; many of these returns are news with a placement, whose new shares arrive a
+week later; a halt called in the middle of a day reads one session short; with 300 to 500
+trades only a lead of about 3% a trade can be seen. **I expect NOT SHOWN.**
+
+### How they are run
+
+One free run each on GitHub, started by a word in the kick file: `early` (check two), `bands`
+(the lower bar), `halt` (the left-field rule), and, only if their first run passes,
+`bands-early` and `halt-early`. `small` stays this morning's exam. Each is run once. If a
+test itself turns out wrong it is fixed and run again, and both answers are printed.
+
+### The words the earlier text left out
+
+Written down from the first program so that the second can be built from words. Where one of
+these is not what the pass marks above it say, the pass mark wins and the first program is
+wrong.
+
+A. Data and calendar
+
+1. Prices are Yahoo auto_adjust=True (dividends too), rows with any NaN dropped, a still-forming bar dropped, non-finite or <= 0 values treated as missing, missing volume = 0 (doc only: adjusted 2406, missing O/H/L = close 2516). Use the saved pieces, not a new download.
+
+2. "Session" (2478): the code counts "listed" as shares whose first bar <= day <= last bar among PRICED shares, "trade" as volume > 0, threshold >= 0.25; fund excluded. Not in the text.
+
+3. Trades are found per PIECE on that piece's own calendar (1/16 of the shares), then the pool drops those not bought on the pooled calendar's next session ("not the next session"). A copy working from pooled bars only can find a few trades the first copy never made near odd days (report line "the pieces' own calendars ... differ N times"). Not in the text.
+
+4. Day counting is in the share's OWN bars for: 250 "sessions of prices" (bar number >= 250, non-session bars count), the 20-bar turnover (stated 2516-2517), Specs' history/volume windows, Specs' 40-bar hold, Ignition's 124. It is in MARKET sessions for: jumpiness window (250), the 252/21 change, the past year, the 250-session wrong-price memory.
+
+
+B. Buyable, small exam (rules.buyable / can_buy_of)
+
+5. Turnover = mean over the share's last 20 own bars of ADJUSTED close x volume, >= 50,000 and < 250,000, read at the signal bar; needs the bar to have volume > 0 (2479) and a bar on that session. The bot's "2% of a day's turnover" ceiling is NOT applied (it would need A$125,000). Row any_turnover: >= 50,000, no ceiling; its similar shares come from that wider set.
+
+
+C. Order of refusals and blocking (rules.trades_of)
+
+6. Order: not a session -> design case -> not buyable -> trade open -> no next session -> share has no bar with volume on the next session -> wrong-price open -> open <= stop -> open >= target -> stop under 1% -> stop over 25% (both ends inclusive; measured (open - stop)/open).
+
+7. "Buys from 1 January 2019" is tested on the BUY session (the signal may be the last session of 2018). Signals before that are skipped entirely and leave NO open trade behind.
+
+8. "One open trade per share per contestant" is per ROW (Specs judged and Specs any_turnover block separately). A new signal is allowed on the very day the last leg was sold (signal day >= last sale day). Trades later left out by the marking (recent wrong price, too few similar shares, off-calendar) still blocked later signals.
+
+
+D. Specs (rules.specs_signals; text 3788-3791 only says "the page's own")
+
+9. The screen is scanner/spec.py called on adjusted bars cut at the signal bar: evaluate(df[:i+1], max_price=0.50) from own bar 230 on, after two cheap pre-gates (0 < close <= 0.50; max volume of last 5 bars / mean volume of the 20 bars before >= 3).
+
+10. "First day of a run": a firing is fresh only if more than 5 own bars after the PREVIOUS FIRING of evaluate, whatever that firing's grade, buyability or date; every firing resets the counter. If the first day of a run is a B, not buyable or refused, the whole run gives nothing.
+
+11. Grade = spec.published_grade(score_and_grade, rr) (A+/A with R:R under 1.5 is shown as B); needs compute_levels rr > 0. Stop and target are the card's (computed from the signal close); the buy is the next open; "past target" = open >= target.
+
+12. Hold: after the close of the 40th own bar held (buy bar = 1, non-session and no-volume bars count) the trade is due and sold at the next open that can fill; on that bar the rule sale comes before stop and target.
+
+13. Sales loop on every own bar from the buy bar on, the buy bar included: only a bar on a session with volume > 0 and no wrong open can fill (the volume condition for SALES is not in the text); open <= stop -> sold at the open; else low <= stop -> at the stop; then target if max(open, high) >= target -> at max(open, target); stop before target in one bar (2355-2356). Wrong high/low replaced by max/min(open, close) (2459-2460). End of data = close of the share's last bar that lies on a session.
+
+
+E. Ignition: ignition.base_features/apply_rules on the screen's own code; triggers before bar 399 skipped; out when a close is under its 9-day trail (a close equal to it within 1e-9 is not under) or after 124 own bars (2518); the exit flag is read from the buy bar on.
+
+
+F. Plain rule (score.strongest_trades; text 2337-2339, 3793-3794)
+
+14. Lists are made at each session followed by a session of another month; the month the prices END in makes no list. Needs session index >= 252 and the buy session >= first 2019 session.
+
+15. Change = K[d-21]/K[d-252]-1 on market sessions with closes carried forward and capped moves. Eligible: in the band at that close (so it traded that day), no wrong price in 250 sessions, MORE than 252 own bars. Top 30 by change, ties to the earlier ticker (alphabetical); fewer if fewer are eligible.
+
+16. A held name stays only while it is in the new top 30, so a name that leaves the band or did not trade on the month-end day is SOLD. Sold at the first later session it trades without a wrong open, else valued at its last bar's close. A new name is bought at the next open only if it fills then, else not this month.
+
+
+G. Similar shares (score.Market.compared / _similar; text 2361-2366, 2446-2451, 2480, 2497-2517)
+
+17. Candidates on signal session d: buyable by the row's rule at d, no wrong price in (d-250, d], a bar with volume on d+1, no wrong open on d+1, jumpiness and turnover both known.
+
+18. NEAREST IS BY RANK, not value: each candidate gets a place by jumpiness and a place by turnover among that day's candidates (ties share the average place); distance = sum of squared place differences; the trade's own share is excluded; distance ties go to the earlier ticker. Count = min(20, floor(others/3)), and 0 if that is under 10.
+
+19. Jumpiness = sample standard deviation (n-1) of the share's capped daily moves on the last 250 sessions, a move being from its previous on-session bar; at least 200 moves (2512). Turnover as in 5.
+
+20. The basket: equal money in each at its open on d+1; valued at closes (carried forward when a share has no bar); sold in the trade's portions, at that session's open if the leg was at an open, else at the close; every move capped at x4 / x0.25.
+
+
+H. Following the money and the months (score._read, _by_month, _errors)
+
+21. A gain is booked to the calendar month of each session: month-end close marks, buys and each sale leg. Months run from Jan 2019 to the month of the last session (96); months with no trade count as 0 and stay in.
+
+22. errors = mean(month) / (std(months, ddof=1) / sqrt(M)); lead a trade = sum/trades. The text says only "its error comes from how much the months differ" (2373-2375).
+
+23. Early/late (conditions 2, 3) = sum of months before / from Jan 2023, each strictly > 0.
+
+24. Fees (2368-2371 gives no rates): ASX slippage 5 bps, commission 2 bps, minimum A$6 on A$2,500 = 0.0024. Buy = 0.0005 + max(0.0002, 0.0024). EACH sale leg is a fill: 0.0005*w + max(0.0002*w, 0.0024) with w = share sold x its worth; booked to the month of the fill; an open trade pays the last one (2485). Fund: bought at the fund's open on the buy session, sold at its open or close like the leg, last close carried over a gap, no fees.
+
+25. Condition 4: similar shares re-picked with a THIRD place (the 252-session change); a trade or candidate with 252 or fewer own bars has none; the test is the sum over ALL months > 0, not by halves.
+
+26. Condition 5: every session held, the basket's move that day times what the TRADE was worth at the previous close (1 on the buy day, from the basket's opens); the whole thing times (the share's jumpiness / the mean jumpiness of its 20), both on the signal day; errors as in 22, same bar.
+
+27. Condition 6: drop every judged trade whose own share had any of four prices more than x4 from the previous close between the buy bar and the last sale bar (not that last bar if sold at its open); redo 1-5 with the SAME bar.
+
+28. Too few: months in which at least one trade was held (buy month to last-sale month) < 24.
+
+
+I. The bar (score.luck_bar; text 2380-2383)
+
+29. Lines = each judged contestant in each place. With one market the code still makes "both" and "asx" (identical; 6 lines) and prints one. Only lines with >= 24 months held and non-constant months count. Each line has its own mean taken out; 10,000 redraws of M months with replacement, the same draw for every line; statistic as in 22; the 95th percentile (numpy default interpolation) of the luckiest line; floor 2.5.
+
+30. Random numbers: np.random.default_rng(20261223), first call integers(0, M, (10000, M)). The seed is in config only (the test's NOT_IN_IT), not in the text. Another generator gives another bar when luck is above 2.5; on 28 Dec the bar was the 2.50 floor, and the report file's answer.luck says how near.
+
+
+J. Blind runs (text 2432-2439, 2483-2484)
+
+31. Run k uses default_rng([20261223, k]); each judged, marked trade gets a name drawn uniformly from its candidate list minus itself; legs sold inside a day are sold at that day's CLOSE; the blind name gets its own 20; marked on condition 1 with a bar made from that run's own lines; fails "too few" like the real one; "ok" = at most 5 of 40 runs with any pass. A second copy cannot match draw for draw without this order, only in what it says of the marking.
+
+
+K. Left out before marking: a trade whose share had a wrong price in the 250 sessions up to its signal; one with no similar shares. A trade whose prices do not fit the bars stops the run.
