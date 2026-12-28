@@ -4643,3 +4643,30 @@ the idea for good. So:
 - The 20 probe names: BHP, CBA, CSL, WES, WOW, TLS, QAN, COH, JBH, REA; ABB, NXL, DBI, TUA, MGH,
   PXA, JDO, GQG, VNT, SDR.
 - The merge that brings the code to main is the first run.
+
+
+### What D said (run 52390392365, 29 Dec 2026, 8:35 am Melbourne)
+
+One run, under a minute: 3,020 daily bars of SPY from 3 Jan 2007 to 31 Dec 2018, every later bar
+cut off first.
+
+**FAILED. The index dip rule is dropped.**
+
+| | |
+|---|---|
+| trades, 2008 to 2018 | 80 |
+| average trade after costs | +0.160% |
+| P against the same trades moved later | 0.164 (9 of the 60 moved books did at least as well; 0.05 or under was needed) |
+| trades above zero | 67.5% |
+| days in the market | 10.3% |
+| US$10,000 in the rule | US$11,144 |
+| US$10,000 in SPY, held throughout | US$21,379 |
+
+- The average trade was above zero, and buying on those days was not shown to be better than
+  buying a few weeks later: the moved books ran from -0.448% to +0.380% a trade, and nine of
+  them matched or beat the real one.
+- **What I expected, and what came.** I wrote "more likely not failed than failed". It failed.
+  I also guessed about 150 trades; there were 80.
+- By the rule written first it is not tried again with other numbers or on another fund. Part
+  two, the forward paper test from 1 Jan 2027, does not start.
+

@@ -2003,6 +2003,20 @@ or book row moved in these phases. Phase 4's main run, the full replay, ran on
   - Settled by it: Specs and the plain rule are never shown or worded as an edge, nothing in the
     bot moves, and none of the three is re-tuned and tried again. No run charges for the price
     step, about 1.8% of the price a side at these buys, which is about Specs' whole lead.
+- **The wide search (28 to 29 Dec, "Find me an edge attack this from many different angles", then "Yes
+  to all"; the decision doc, "the wide search, and the three things he said yes to"):** 61 ideas from
+  16 angles, each attacked; no return was run for any; eight were left and none is a strategy that works.
+  - **The index dip rule (SPY, 2-session RSI under 10 above the 200-day average): FAILED and dropped**
+    (run 52390392365: 80 trades in 2008 to 2018, +0.160% a trade, P 0.164 against the same trades moved
+    later; US$11,144 against US$21,379 in the fund). Never tried again with other numbers or on
+    another fund; `dip_rule_check.yml` stays for the record.
+  - **ASX guidance-upgrade headlines:** a headline count first (`asx_announcements_check.yml`, three go
+    lines). A GO is not a pass: the exam's pass mark is written after it and before any price.
+  - **Where a stop gets filled:** a cost read on the book's own closes, never a pick (the bot book's
+    "Fill-bar and close stamps"); one read at 150 closes or 30 Sep 2027.
+  - Fully franked dividends wait on a paid franking history (his open data-provider decision).
+  - Dead and not to be put up again: timing the index fund in or out (a rule that sits in cash cannot
+    beat the fund), options selling and coin funding carry (they need a short side), US company news.
 - **A count of closed trades alone reads 0.1R to 0.2R too low on a young book** (23
   Dec): stops and the 28-day clock close the losers inside a month, the winners stay
   open. hc4-1's lines count that way: on ten years of the same setups, ending at 0R,
