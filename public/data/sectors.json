@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T00:24:17+11:00",
+  "generated_at": "2026-12-29T01:24:30+11:00",
   "tz_label": "AEDT",
   "markets": {
     "asx": {
@@ -547,9 +547,9 @@
         {
           "symbol": "VIX",
           "name": "VIX",
-          "last": 17.18,
-          "chg": 2.36,
-          "chg_pct": 15.92,
+          "last": 16.92,
+          "chg": 2.1,
+          "chg_pct": 14.17,
           "closes": [
             [
               "2026-12-24",
@@ -557,24 +557,24 @@
             ],
             [
               "2026-12-28",
-              17.18
+              16.92
             ]
           ]
         },
         {
           "symbol": "US10Y",
           "name": "10Y Yield",
-          "last": 5.03,
-          "chg": 0.0,
-          "chg_pct": 0.0,
+          "last": 5.02,
+          "chg": -0.0,
+          "chg_pct": -0.08,
           "closes": [
-            [
-              "2026-12-23",
-              5.028
-            ],
             [
               "2026-12-24",
               5.028
+            ],
+            [
+              "2026-12-28",
+              5.024
             ]
           ]
         }
@@ -768,9 +768,18 @@
           ]
         }
       ],
-      "summary": "S&P 500 +0.7%; Nasdaq +0.6%; Dow Jones +0.9%; Russell 2000 +0.5%. VIX 17.18 (+15.9%) \u00b7 10Y 5.03% (+0.0%). Breadth 11 up / 0 down across sectors \u2014 Comm. Services led (+1.2%), Technology lagged (+0.5%). Tone reads risk-off / defensive \u2014 cyclicals +0.8% vs defensives +0.9%. See the calendar below for the events behind it.",
+      "summary": "S&P 500 +0.7%; Nasdaq +0.6%; Dow Jones +0.9%; Russell 2000 +0.5%. VIX 16.92 (+14.2%) \u00b7 10Y 5.02% (-0.1%). Breadth 11 up / 0 down across sectors \u2014 Comm. Services led (+1.2%), Technology lagged (+0.5%). Tone reads risk-off / defensive \u2014 cyclicals +0.8% vs defensives +0.9%. See the calendar below for the events behind it.",
       "rotation": "Strongest: XLC (+1.2%), XLRE (+1.2%), XLF (+1.0%). Weakest: XLK (+0.5%), XLY (+0.5%), XLI (+0.7%). Defensives leading (Real Estate +1.2%) \u2014 a cautious, risk-off lean.",
       "upcoming": [
+        {
+          "date": "Tue 29 Dec",
+          "time": "1:30am",
+          "title": "President Trump Speaks",
+          "impact": "Medium",
+          "forecast": "",
+          "previous": "",
+          "when": "2026-12-28T14:30:00+00:00"
+        },
         {
           "date": "Thu 31 Dec",
           "time": "6:00am",
