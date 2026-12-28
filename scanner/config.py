@@ -1396,6 +1396,7 @@ ASX_ANN_CHECK_MAX_RUN_MIN = 300         # no new request after this long: the jo
                                         # About 470 names x 8 years is 3,800 pages; at 1 s + the answer that is 2 to 4 hours
 ASX_ANN_CHECK_PROGRESS_EVERY = 100      # one progress line for this many requests
 ASX_ANN_CHECK_RAW_PAGES = 3             # the first pages fetched are kept whole, for whoever must mend the reader
+ASX_ANN_CHECK_LOG_RAW_CHARS = 6000      # of the first page of each kind, shown in the log from its first table on
 ASX_ANN_CHECK_MAX_UNREAD_ROW_SHARE = 0.02    # a list with more of its rows unread than this is not readable
 ASX_ANN_CHECK_EMPTY_WORDS = ("no announcements", "no results found", "no records found")   # a page with no
                                         # table that says one of these (small letters) is a list with no rows
