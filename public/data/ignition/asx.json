@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-28T17:01:34+00:00",
+  "generated_at": "2026-12-28T18:03:40+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-24",
@@ -52,10 +52,10 @@
   "summary": {
     "universe": 2063,
     "downloaded": 1846,
-    "screened": 1775,
+    "screened": 1773,
     "skipped": {
       "short history": 69,
-      "stale frame": 2
+      "stale frame": 4
     },
     "counts": {
       "IGNITING": 0,
@@ -70,15 +70,17 @@
       "raw_last": "2026-12-24",
       "expected_completed": "2026-12-24",
       "lagging": 0,
-      "screened": 1844,
+      "screened": 1842,
       "completed_dist": {
-        "2026-12-24": 1844,
-        "2026-12-23": 1,
+        "2026-12-24": 1842,
+        "2026-12-23": 2,
+        "2026-12-21": 1,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-24": 1844,
-        "2026-12-23": 1,
+        "2026-12-24": 1842,
+        "2026-12-23": 2,
+        "2026-12-21": 1,
         "2026-11-12": 1
       },
       "rows_lagging": 0
@@ -86,7 +88,7 @@
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1271
+        "yahoo": 1429
       },
       "dead": {},
       "errors": {},
@@ -101,8 +103,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1271,
-      "reused": 575,
+      "fresh": 1429,
+      "reused": 417,
       "merged": 1846,
       "universe": 2063,
       "stale_dropped": 0,
@@ -112,7 +114,7 @@
       "rows": 10,
       "have": 10
     },
-    "elapsed_s": 178.7
+    "elapsed_s": 336.7
   },
   "results": [
     {
