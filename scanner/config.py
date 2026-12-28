@@ -1413,6 +1413,10 @@ ASX_ANN_CHECK_PROBE_NEW = (             # ten listed since 2020
     ("PXA", 2021), ("JDO", 2021), ("GQG", 2021), ("VNT", 2021), ("SDR", 2021))
 ASX_ANN_CHECK_PROBE_YEARS = (2016, 2020, 2025)
 ASX_ANN_CHECK_PROBE_MIN_NAMES = 18      # GO LINE 1: of the twenty, a readable list for every year asked
+# Two years that MUST be empty, asked with the probe: neither had listed by 2016. Both must read as an
+# empty list, or the reader does not know what an empty year looks like and the run stops at the probe
+# (COULD NOT CHECK). They do not count toward the 18 of 20.
+ASX_ANN_CHECK_PROBE_EMPTY = (("PXA", 2016), ("JDO", 2016))
 # Whose headlines: today's names at this turnover, funds and trusts out.
 ASX_ANN_CHECK_TURNOVER_SESSIONS = 20
 ASX_ANN_CHECK_MIN_TURNOVER = 300_000.0  # A$ a day, the average of close x volume

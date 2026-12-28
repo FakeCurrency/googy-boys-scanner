@@ -190,9 +190,6 @@ def test_a_frame_that_cannot_answer_gives_no_key():
     assert _rest(cut("2023-12-29", "2024-01-01")) is None, "the frame starts after the fill"
     assert _rest(cut("2024-01-04")) is None, "the target-1 bar is not in the frame"
     assert _rest(cut("2024-01-04", "2024-01-05", "2024-01-08")) is None, "the frame ends before it"
-    # ...but a touch already made before it stays made
-    early = {k: v for k, v in _bars(d2=(100.0, 95.0, 99.0)).items() if k <= "2024-01-03"}
-    assert _rest(early) == _tp1("2024-01-02", 96.0, -1.0)
     for col in ("Open", "Low"):
         frame = _daily(full)
         frame.loc[frame.index[3], col] = float("nan")                      # Wed 3 Jan
@@ -202,6 +199,69 @@ def test_a_frame_that_cannot_answer_gives_no_key():
     assert vr._resting_stop_tp1(_ran(), frame) is None, "bars out of order"
     for bad in ({"entry": float("nan")}, {"risk": 0.0}, {"risk": 100.0}):
         assert _rest(full, **bad) is None, bad
+
+
+HIT = (100.0, 95.0, 99.0)                                   # a bar that trades under the stop (96)
+
+
+def _holed(touch):
+    """The same holes in the bars from the fill to the target-1 bar, over a
+    row that never touched the stop (touch=None) and one that did on Tue 2 Jan
+    (or, where Tue is the hole, on Wed 3 Jan). (why, frame) pairs."""
+    def rows(day="d2"):
+        return _bars(**({day: HIT} if touch else {}))
+
+    def cut(rows_, *gone):
+        return _daily({k: v for k, v in rows_.items() if k not in gone})
+
+    def blank(rows_, day, col):
+        frame = _daily(rows_)
+        at = list(rows_).index(day)
+        frame.loc[frame.index[at], col] = float("nan")
+        return frame
+
+    yield "the target-1 bar is not in the frame", cut(rows(), "2024-01-04")
+    yield "the frame ends before the target-1 bar", cut(rows(), "2024-01-04", "2024-01-05",
+                                                        "2024-01-08")
+    yield "the frame ends on the touch's own day", cut(rows(), "2024-01-03", "2024-01-04",
+                                                       "2024-01-05", "2024-01-08")
+    for col in ("Open", "Low"):
+        yield f"Wed 3 Jan has no {col}", blank(rows(), "2024-01-03", col)
+        yield f"the target-1 bar has no {col}", blank(rows(), "2024-01-04", col)
+        yield f"Tue 2 Jan has no {col}, touch after it", blank(rows("d3"), "2024-01-02", col)
+
+
+def test_a_hole_between_the_fill_and_target_one_is_no_stamp_touched_or_not():
+    """The record, 29 Dec 2026: "A touch counts only when every bar from the
+    fill to the target-1 bar can be read; with a hole in them the row gets no
+    stamp, touched or not." Whether a row is missing may not depend on how it
+    came out: the touched row's large negative difference and its untouched
+    twin leave the pack's read together."""
+    assert _rest(_bars(d2=HIT))["hit"] == "2024-01-02"      # whole bars: the touch is a fill
+    assert _rest(_bars(d3=HIT))["hit"] == "2024-01-03"
+    quiet, hit = list(_holed(False)), list(_holed(True))
+    assert [w for w, _ in quiet] == [w for w, _ in hit] and len(hit) == 9
+    for (why, calm), (_, touched) in zip(quiet, hit):
+        assert vr._resting_stop_tp1(_ran(), calm) is None, why
+        assert vr._resting_stop_tp1(_ran(), touched) is None, why
+        for frame in (calm, touched):                       # and through the stamper: no key
+            pos = _ran()
+            vr._stamp_resting_stop(pos, frame)
+            assert "resting_stop" not in pos, why
+    # a hole AFTER the target-1 bar is not the resting order's business
+    late = _daily(_bars(d2=HIT))
+    late.loc[late.index[5], "Low"] = float("nan")           # Fri 5 Jan
+    assert vr._resting_stop_tp1(_ran(), late) == _tp1("2024-01-02", 96.0, -1.0)
+    # crypto too: its bars need no basis check, but they must still be whole
+    for why, frame in _holed(True):
+        assert vr._resting_stop_tp1(_ran(market="crypto"), frame) is None, why
+
+
+def test_a_row_that_never_reached_target_one_still_reads_up_to_its_exit_bar():
+    """_resting_stop is untouched by the rule above: it has no later bar to wait for."""
+    never = _closed_long(fill_bar=dict(PROVEN), exit_date="2024-01-02")
+    rows = {k: v for k, v in _bars(d2=HIT).items() if k <= "2024-01-02"}
+    assert vr._resting_stop(never, _daily(rows)) == {"hit": "2024-01-02", "px": 96.0, "r": -1.0}
 
 
 def test_target_one_on_the_fill_bars_own_day_leaves_nothing_to_read():

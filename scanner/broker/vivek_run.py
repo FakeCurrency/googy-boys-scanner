@@ -1779,7 +1779,9 @@ def _resting_stop_tp1(pos: dict, frame) -> dict | None:
       * the day TP1 was booked (_tp1_day), not before the fill bar;
       * a readable `fill_bar` (the row is from 22 Dec 2026 on) that the frame
         still holds; the bars in order; when TP1 came on a later day than the
-        fill, the TP1 bar itself; every bar read whole;
+        fill, the TP1 bar itself; every bar from the fill to the TP1 bar
+        read whole. These are checked BEFORE any touch is looked for: with a
+        hole in them the row gets no stamp, touched or not;
       * prices: the frame's open for the fill bar must reproduce the stamped
         one within VIVEK_BOT_RESTING_STOP_BASIS_TOL (crypto klines are never
         adjusted). Not reproduced, lower or higher: not known, WHATEVER the
@@ -1831,7 +1833,11 @@ def _resting_stop_tp1(pos: dict, frame) -> dict | None:
             return None                      # not the prices the fill was booked on
     out = {"hit": None, "px": None, "r": None, "tp1": True,
            "tp1_day": tp1.isoformat(), "tp1_bar": False}
-    seen_tp1 = tp1 == filled
+    # FIRST whether the bars can answer at all, and only then what they say:
+    # every bar after the fill bar up to and including the TP1 bar must be
+    # there and read whole. A touch found before a hole is not reported, as
+    # an untouched row over the same hole is not: no key for either.
+    seen_tp1, bars = tp1 == filled, []
     for j in (range(first_after, n) if first_after is not None else ()):
         day = _bar_day(frame.index[j])
         if day > tp1:
@@ -1839,15 +1845,22 @@ def _resting_stop_tp1(pos: dict, frame) -> dict | None:
         bar = _bar_ohl(frame, j)
         if bar is None:
             return None
+        bars.append((day, bar))
+        if day == tp1:
+            seen_tp1 = True
+            break
+    if not seen_tp1:
+        return None                          # the TP1 bar is not in the frame
+    for day, bar in bars:
         touched = min(bar["low"], bar["open"]) <= stop
         if day == tp1:
-            seen_tp1, out["tp1_bar"] = True, touched
+            out["tp1_bar"] = touched
             break
         if touched:
             px = bar["open"] if bar["open"] <= stop else stop
             out.update(hit=bar["date"], px=round(px, 8), r=round((px - entry) / risk, 4))
-            return out
-    return out if seen_tp1 else None
+            break
+    return out
 
 
 def _stamp_resting_stop(pos: dict, frame) -> None:
