@@ -1037,8 +1037,12 @@ def test_no_other_file_of_the_repo_starts_or_imports_it():
             if not (p.parent == SCANNER and p.name.startswith(("lens_trial", "insider_")))]
     assert len(ours) > 100 and set(FENCED) <= set(ours)
     assert [p.name for p in ours if _ours(_imports(p))] == []
-    workflows = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
-    assert [p.name for p in workflows if "lens_trial" in p.read_text(encoding="utf-8")] == ["lens_trial.yml"]
+    said = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / ".github" / "workflows").glob("*.yml"))}
+    assert [name for name, text in said.items() if "scanner.lens_trial" in text or "scanner/lens_trial" in text] == [
+        "lens_trial.yml"], "one workflow starts it"
+    # The second copy of the small-shares exam (28 Dec 2026) is laid beside a finished run: its workflow names
+    # that run and the files it left behind, and starts nothing of the exam itself.
+    assert {name for name, text in said.items() if "lens_trial" in text} - {"small_trial_copy2.yml"} == {"lens_trial.yml"}
 
 
 @pytest.mark.parametrize("line", [

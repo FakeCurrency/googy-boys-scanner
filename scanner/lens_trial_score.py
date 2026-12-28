@@ -1013,18 +1013,23 @@ def blind_run(exam: Exam, k: int) -> dict:
 
     Marked on check 1 alone, by the bar of its own months: the other checks only make a pass harder, so a wrong
     marking could hide behind them. Too few to judge is too few here as well. The same ``k`` gives the same run,
-    whoever runs it."""
+    whoever runs it.
+
+    A contestant judged in more than one row (the two halves of the lower bar) has a line for each: its cells and
+    its passes then say which row, as a third word. One judged in its "judged" row alone says nothing more."""
     rng = np.random.default_rng([int(config.LENS_TRIAL_SEED), int(k)])
     months, held = blind_leads(exam, rng)
-    judged = [(exam.groups[g][0], place, sum(months[mk][g] for mk in mks), sum(held[mk][g] for mk in mks))
+    judged = [(exam.groups[g], place, sum(months[mk][g] for mk in mks), sum(held[mk][g] for mk in mks))
               for g in range(exam.n_judged) for place, mks in _places_of(exam).items()]
     bar = _bar([line[2:] for line in judged], rng)
     cells = []
-    for who, place, lead, months_held in judged:
+    for (who, row), place, lead, months_held in judged:
         t = float(_errors(lead))
-        cells.append({"who": who, "place": place, "lead": float(lead.sum()), "t": t if t == t else None,
+        cells.append({"who": who, "place": place, **({} if row == "judged" else {"row": row}),
+                      "lead": float(lead.sum()), "t": t if t == t else None,
                       "pass": bool(_enough(months_held)) and beats_luck(lead, bar["bar"])})
-    return {"k": int(k), **bar, "passes": [[c["who"], c["place"]] for c in cells if c["pass"]], "cells": cells}
+    return {"k": int(k), **bar, "passes": [[c["who"], c["place"], *([c["row"]] if "row" in c else [])]
+                                           for c in cells if c["pass"]], "cells": cells}
 
 
 def blind_verdict(runs: list[dict]) -> dict:
@@ -1037,10 +1042,11 @@ def blind_verdict(runs: list[dict]) -> dict:
     asked, most = int(config.LENS_TRIAL_BLIND_RUNS), int(config.LENS_TRIAL_BLIND_MAX_PASSES)
     by: dict = {}
     for c in (c for r in runs for c in r["cells"] if c["t"] is not None):
-        by.setdefault((c["who"], c["place"]), []).append(c["t"])
+        by.setdefault((c["who"], c["place"], c.get("row", "judged")), []).append(c["t"])
     every = [t for ts in by.values() for t in ts]
     lean = lambda ts: {"errors_mean": float(np.mean(ts)) if ts else None,
                        "errors_spread": float(np.std(ts, ddof=1)) if len(ts) > 1 else None}
     return {"runs": len(runs), "asked": asked, "passed": passed, "most": most,
             "ok": len({r["k"] for r in runs}) >= asked and passed <= most, **lean(every),
-            "leans": [{"who": who, "place": place, "runs": len(ts), **lean(ts)} for (who, place), ts in by.items()]}
+            "leans": [{"who": who, "place": place, **({} if row == "judged" else {"row": row}), "runs": len(ts),
+                       **lean(ts)} for (who, place, row), ts in by.items()]}

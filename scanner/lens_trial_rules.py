@@ -67,7 +67,7 @@ class Signal:
     """What a screen says at the close of bar ``i``, and how it wants out."""
     row: str
     i: int
-    stop: float
+    stop: float | None                  # None = no stop at all (the plain rule, back from the halt)
     targets: tuple[float, ...] = ()     # orders resting in the market ...
     scale: tuple[float, ...] = ()       # ... and the share of the trade sold at each
     done: float = np.inf                # an open at or past this has nothing left to buy
@@ -159,16 +159,55 @@ def buyable(b: Bars, floors: tuple[float, float] | None = None, under: float | N
     return ok if under is None else ok & (dollars < under)
 
 
+def kind_of(exam: str) -> str:
+    """Who sits an exam: "four" (23 December), or for a word of the small-shares family
+    (config.LENS_TRIAL_SMALL_EXAMS) "small", "bands" or "halt". Any other word is no
+    exam at all."""
+    if exam == "four":
+        return "four"
+    if exam not in config.LENS_TRIAL_SMALL_EXAMS:
+        raise ValueError(f"there is no exam called {exam!r}")
+    return config.LENS_TRIAL_SMALL_EXAMS[exam][0]
+
+
+def window_of(exam: str) -> dict | None:
+    """The years a small-shares exam reads (config.LENS_TRIAL_SMALL_WINDOWS); None for
+    the exam of 23 December, which has only config's own two dates."""
+    return None if kind_of(exam) == "four" else config.LENS_TRIAL_SMALL_WINDOWS[config.LENS_TRIAL_SMALL_EXAMS[exam][1]]
+
+
+def in_force(exam: str) -> bool:
+    """Do the two dates every part of the test reads (config.LENS_TRIAL_FROM and
+    LENS_TRIAL_LATE_FROM) stand where this exam's years put them? They are put there
+    once a process (lens_trial.put_in_force); a part that ran without it would mark
+    the years before 2019 by the dates of the years after."""
+    window = window_of(exam)
+    return window is None or (config.LENS_TRIAL_FROM, config.LENS_TRIAL_LATE_FROM) == (window["from"], window["late_from"])
+
+
 def can_buy_of(market: str, exam: str = "four") -> dict:
     """{row: the rule that says at each bar whether a share could be bought}. The exam
     of 23 December goes by the bot's floors (Ignition's printed row by its own); the
-    small-shares exam of 28 December by a band of turnover, with no price floor."""
-    if exam == "small":
-        least, most = (float(x) for x in config.LENS_TRIAL_SMALL_DOLLARS)
-        band = lambda b: buyable(b, (0.0, least), under=most)
+    small-shares exams of 28 December by a band of turnover, with no price floor.
+
+    "bands" cuts the band in two: "low" and "high" are its halves (a share is in one
+    of them exactly when it is in the band), and "judged" stays the whole band, which
+    is what decides whether a trade is made at all. "halt" is one rule in the band,
+    with its printed rows beside it."""
+    kind = kind_of(exam)
+    if kind == "four":
+        own = (0.0, float(config.IGNITION_MIN_BASE_TURNOVER[market]))
+        return {"judged": buyable, "own_floors": lambda b: buyable(b, own)}
+    least, most = (float(x) for x in config.LENS_TRIAL_SMALL_DOLLARS)
+    band = lambda b: buyable(b, (0.0, least), under=most)
+    if kind == "small":
         return {"judged": band, "grade_b": band, "any_turnover": lambda b: buyable(b, (0.0, least))}
-    own = (0.0, float(config.IGNITION_MIN_BASE_TURNOVER[market]))
-    return {"judged": buyable, "own_floors": lambda b: buyable(b, own)}
+    if kind == "bands":
+        split = float(config.LENS_TRIAL_SMALL_SPLIT)
+        return {"judged": band, "low": lambda b: buyable(b, (0.0, least), under=split),
+                "high": lambda b: buyable(b, (0.0, split), under=most), "over_split": lambda b: buyable(b, (0.0, split))}
+    return {"judged": band, "down": band, "one_session": band, "no_specs": band,
+            "any_turnover": lambda b: buyable(b, (0.0, least))}
 
 
 # ── the three screens' own signals ───────────────────────────────────────────
@@ -257,14 +296,11 @@ def ignition_small_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
     return (s for s in ignition_signals(b, frame) if s.row == "judged")
 
 
-def specs_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
-    """Every card the Specs page could have listed: the screen's own gates, its grade as
-    the page shows it, its stop and its one target (scanner/spec.py), on the first day
-    of a run of days it fires on, counted as its own replay counts them
-    (scanner/spec_backtest.py, whose loop this follows). All of it is sold at the
-    target; with none hit it is out after LENS_TRIAL_SMALL_SPECS_HOLD daily prices. An
-    A+ or A comes twice: judged among the small shares, printed among every share over
-    the lower turnover floor. A B is printed only."""
+def _specs_cards(b: Bars, frame: pd.DataFrame, every_day: bool = False) -> Iterator[tuple[int, str, dict]]:
+    """(bar, the grade the page shows, the card's levels) for every card the Specs page
+    could have listed: on the first day of a run of days it fires on, or, with
+    ``every_day``, on each day of the run (a later day of a run is graded for itself,
+    as the page grades it that night)."""
     df = frame.rename_axis("Date").reset_index()
     volume = pd.Series(b.v)
     usual = volume.rolling(config.SPEC_VOL_LOOKBACK).mean().shift(1).to_numpy()
@@ -279,16 +315,88 @@ def specs_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
         if not sig:
             continue
         fresh, last = i - last > config.LENS_TRIAL_SMALL_SPECS_STREAK, i
-        if not fresh:
+        if not fresh and not every_day:
             continue
         grade = spec.score_and_grade(sig)[1]
         levels = spec.compute_levels(seen, sig) if grade else None
         if not levels or levels.get("rr", 0) <= 0:
             continue
-        shown = spec.published_grade(grade, levels["rr"])
+        yield i, spec.published_grade(grade, levels["rr"]), levels
+
+
+def specs_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
+    """Every card the Specs page could have listed: the screen's own gates, its grade as
+    the page shows it, its stop and its one target (scanner/spec.py), on the first day
+    of a run of days it fires on, counted as its own replay counts them
+    (scanner/spec_backtest.py, whose loop this follows). All of it is sold at the
+    target; with none hit it is out after LENS_TRIAL_SMALL_SPECS_HOLD daily prices. An
+    A+ or A comes twice: judged among the small shares, printed among every share over
+    the lower turnover floor. A B is printed only."""
+    for i, shown, levels in _specs_cards(b, frame):
         for row in ("judged", "any_turnover") if shown in ("A+", "A") else ("grade_b",) if shown == "B" else ():
             yield Signal(row=row, i=i, stop=float(levels["stop"]), targets=(float(levels["target"]),),
                          scale=(1.0,), done=float(levels["target"]), hold=int(config.LENS_TRIAL_SMALL_SPECS_HOLD))
+
+
+def specs_bands_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
+    """Specs for the lower bar (28 Dec 2026): its A+ and A cards twice, judged in the
+    band exactly as the small-shares exam judges them (``trades_of`` then says which
+    half of the band each one fell in), and printed among every share that trades
+    LENS_TRIAL_SMALL_SPLIT a day or more. No B cards."""
+    for s in specs_signals(b, frame):
+        if s.row == "judged":
+            yield s
+            yield replace(s, row="over_split")
+
+
+def specs_days(b: Bars, frame: pd.DataFrame) -> set[int]:
+    """The bars on which the Specs page would have shown this share as an A+ or an A:
+    every day of a run, not only its first."""
+    return {i for i, shown, _levels in _specs_cards(b, frame, every_day=True) if shown in ("A+", "A")}
+
+
+def halt_signals(b: Bars, frame: pd.DataFrame, sessions: np.ndarray) -> Iterator[Signal]:
+    """Back from the halt (28 Dec 2026; the nine lines of the decision doc, "The
+    left-field rule: back from the halt"). ``sessions`` = the market's own.
+
+    A day without a trade is a market session between the share's first and its last
+    bar on which it has no bar, or a bar with no volume. A halt is
+    LENS_TRIAL_SMALL_HALT_MIN to _MAX such sessions in a row, in a share that traded on
+    each of the LENS_TRIAL_SMALL_HALT_CLEAN sessions ending with its last trade before
+    them, and with every bar inside flat (high = low: a bar with no volume and a range
+    is a missing volume, not a halt). The signal is the first session it trades again.
+
+    Judged: it closed above its last close before the halt, by no more than
+    LENS_TRIAL_DAY_LIMIT times (more is a wrong price). That signal comes twice: in the
+    band, and printed among every share over the lower turnover floor. Printed only:
+    the ones that closed down or flat (the control), and gaps of one session that
+    closed up. No stop and no target: out after INSIDER_TRIAL_HOLD daily prices held.
+
+    Nothing after the signal's own bar is read: not a price, not a session."""
+    least, most = int(config.LENS_TRIAL_SMALL_HALT_MIN), int(config.LENS_TRIAL_SMALL_HALT_MAX)
+    clean, limit = int(config.LENS_TRIAL_SMALL_HALT_CLEAN), float(config.LENS_TRIAL_DAY_LIMIT)
+    span = sessions[(sessions >= b.day[0]) & (sessions <= b.day[-1])] if len(b.day) else sessions[:0]
+    if len(span) < 2:
+        return
+    bar = np.searchsorted(b.day, span)                      # every session in the span has a bar at or after it
+    traded = (b.day[bar] == span) & (b.v[bar] > 0)
+    on = np.flatnonzero(traded)                             # the sessions it traded on, by their place in the span
+    for k in np.flatnonzero(np.diff(on) > 1):
+        before, back = int(on[k]), int(on[k + 1])
+        length = back - before - 1                          # sessions in a row without a trade
+        if not (length == 1 or least <= length <= most):
+            continue
+        if before + 1 < clean or not traded[before + 1 - clean: before + 1].all():
+            continue                                        # not unusual for this share
+        i0, i = int(bar[before]), int(bar[back])
+        if not (b.h[i0 + 1: i] == b.l[i0 + 1: i]).all():
+            continue                                        # a hole in the data, not a halt
+        up, move = b.c[i] > b.c[i0], b.c[i] / b.c[i0]
+        if not 1 / limit <= move <= limit:
+            continue                                        # a wrong price
+        rows = ("one_session",) * bool(up) if length == 1 else ("judged", "any_turnover") if up else ("down",)
+        for row in rows:
+            yield Signal(row=row, i=i, stop=None, hold=int(config.INSIDER_TRIAL_HOLD))
 
 
 # who -> (its signals, its rows). Only "judged" is marked; the others are printed.
@@ -303,6 +411,22 @@ SMALL_SCREENS = {
     "specs": (specs_signals, ("judged", "grade_b", "any_turnover")),
     "ignition": (ignition_small_signals, ("judged",)),
 }
+
+# The lower bar: a judged Specs trade is counted in the half of the band its share was
+# in at the signal ("low", "high"); "outside" only counts the cards outside the band.
+BANDS_SCREENS = {
+    "specs": (specs_bands_signals, ("low", "high", "outside", "over_split")),
+}
+
+# Back from the halt. "no_specs" is no signal of its own: it is the judged row again
+# without the days the Specs page also showed the share as an A+ or an A.
+HALT_SCREENS = {
+    "halt": (halt_signals, ("judged", "down", "one_session", "any_turnover", "no_specs")),
+}
+
+_SCREENS_OF = {"four": "SCREENS", "small": "SMALL_SCREENS", "bands": "BANDS_SCREENS", "halt": "HALT_SCREENS"}
+_WITH_SESSIONS = (halt_signals,)        # the signals that read the market's sessions beside the share's bars
+BY_YEAR = "_by_year"                    # in the counts: {who: {row: {year: {"signals": n, "trades": n}}}}
 
 
 # ── a trade ──────────────────────────────────────────────────────────────────
@@ -328,7 +452,7 @@ def _sales(b: Bars, fills: np.ndarray, first: int, last: int, s: Signal) -> tupl
     to the price paid after the first target and to the first target after the second,
     as in scanner/rmodel.py."""
     legs, worst = [], []
-    stop, held, hit, due = s.stop, 1.0, 0, False
+    stop, held, hit, due = -np.inf if s.stop is None else s.stop, 1.0, 0, False
 
     def sell(j: int, kind: str, price: float, share: float, why: str) -> None:
         nonlocal held
@@ -359,10 +483,20 @@ def _sales(b: Bars, fills: np.ndarray, first: int, last: int, s: Signal) -> tupl
 def trades_of(b: Bars, sessions: np.ndarray, exam: str = "four") -> tuple[list[dict], dict]:
     """(every trade the three screens made in this share, what became of each row's
     signals: {who: {row: {"signals": n, "trades": n, and n for each reason why not}}}).
-    ``sessions`` = ``sessions_of`` the market."""
+    ``sessions`` = ``sessions_of`` the market.
+
+    The exams of the lower bar and of the halt (28 Dec 2026) also count their signals
+    and trades by calendar year, under ``BY_YEAR``: the year of the session after the
+    signal, which is the day of the buy (the signal's own year when no session follows)."""
     trades: list[dict] = []
-    screens = SMALL_SCREENS if exam == "small" else SCREENS       # read here: a test may put its own in
+    kind = kind_of(exam)
+    if not in_force(exam):
+        raise RuntimeError(f"the exam {exam!r} is asked for, but its years were not put in force in this process")
+    screens = globals()[_SCREENS_OF[kind]]                  # read here: a test may put its own in
     counts = {who: {row: {"signals": 0, "trades": 0} for row in rows} for who, (_, rows) in screens.items()}
+    by_year: dict = {}
+    if kind in ("bands", "halt"):
+        counts[BY_YEAR] = by_year
     on = np.isin(b.day, sessions)
     if not on.any() or len(b.day) < config.LENS_TRIAL_MIN_SESSIONS:
         return trades, counts                               # nothing in it could be bought on any day
@@ -375,30 +509,51 @@ def trades_of(b: Bars, sessions: np.ndarray, exam: str = "four") -> tuple[list[d
     trades_then = (b.day[buy] == next_day) & traded[buy]    # share trades that day
     counted = after >= np.searchsorted(sessions, np.datetime64(config.LENS_TRIAL_FROM, "D").astype(np.int64))
     rules = can_buy_of(b.market, exam)
-    can_buy = {row: rules.get(row, rules["judged"])(b) for _, rows in screens.values() for row in rows}
+    can_buy = {row: rules.get(row, rules["judged"])(b)
+               for row in dict.fromkeys([*rules, *(row for _, rows in screens.values() for row in rows)])}
     frame = _frame(b)
+    specs_too: set[int] | None = None                       # the halt: the days Specs showed an A+ or A as well
     for who, (find, rows) in screens.items():
-        free = dict.fromkeys(rows, 0)                       # the day each row's last trade was closed
-        for s in sorted(find(b, frame), key=lambda s: s.i):
-            i, tally = s.i, counts[who][s.row]
+        free: dict = {}                                     # the day each row's last trade was closed
+        found = find(b, frame, sessions) if find in _WITH_SESSIONS else find(b, frame)
+        for s in sorted(found, key=lambda s: s.i):
+            i = s.i
             if not counted[i]:
                 continue                                    # bought before the first day a buy counts
-            tally["signals"] += 1
+            # the row a signal is counted and marked in. The lower bar: the half of the band
+            # its share was in at that close; it is still made, or not, by the whole band
+            row = s.row if kind != "bands" or s.row != "judged" else (
+                "low" if can_buy["low"][i] else "high" if can_buy["high"][i] else "outside")
+            also = [row]
+            if kind == "halt" and s.row == "judged":
+                if specs_too is None:
+                    specs_too = specs_days(b, frame)
+                if i not in specs_too:
+                    also.append("no_specs")
             why = ("not_a_session" if not on[i] else
                    s.left_out if s.left_out else
                    "not_buyable" if not can_buy[s.row][i] else
-                   "trade_open" if b.day[i] < free[s.row] else
+                   "trade_open" if b.day[i] < free.get(s.row, 0) else
                    "no_next_session" if next_day[i] < 0 else
                    "no_trade_next_session" if not trades_then[i] else
                    "wrong_price" if wrong_open[buy[i]] else
-                   _refused(b.o[buy[i]], s))
+                   "" if s.stop is None else _refused(b.o[buy[i]], s))
+            year = str((next_day[i] if next_day[i] >= 0 else b.day[i]).astype("datetime64[D]").astype("datetime64[Y]"))
+            for name in also:
+                tally = counts[who][name]
+                tally["signals"] += 1
+                tally[why or "trades"] = tally.get(why or "trades", 0) + 1
+                if kind in ("bands", "halt"):
+                    there = by_year.setdefault(who, {}).setdefault(name, {}).setdefault(year, {"signals": 0, "trades": 0})
+                    there["signals"] += 1
+                    there["trades"] += not why
             if why:
-                tally[why] = tally.get(why, 0) + 1
                 continue
             legs, worst = _sales(seen, traded & ~wrong_open, int(buy[i]), last, s)
             free[s.row] = legs[-1][0]
-            tally["trades"] += 1
-            trades.append({"who": who, "row": s.row, "mk": b.market, "sym": b.ticker,
-                           "sig": int(b.day[i]), "day": int(b.day[buy[i]]), "px": float(b.o[buy[i]]),
-                           "stop": float(s.stop), "legs": legs, "worst": worst})
+            for name in also:
+                trades.append({"who": who, "row": name, "mk": b.market, "sym": b.ticker,
+                               "sig": int(b.day[i]), "day": int(b.day[buy[i]]), "px": float(b.o[buy[i]]),
+                               "stop": None if s.stop is None else float(s.stop),
+                               "legs": [list(leg) for leg in legs], "worst": list(worst)})
     return trades, counts
