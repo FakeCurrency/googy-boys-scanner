@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T15:43:53Z",
+  "generated_at": "2026-12-28T16:13:35Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -285,7 +285,7 @@
       }
     },
     "nasdaq": {
-      "at": "2026-12-28T15:43:49Z",
+      "at": "2026-12-28T16:13:32Z",
       "reasons": {
         "AGNCZ": "listed_product",
         "BLLN": "shorts_disabled",
@@ -293,6 +293,7 @@
         "CHRD": "dup_symbol",
         "HBAN": "dup_company",
         "ICLR": "wide_stop",
+        "ISRG": "dup_symbol",
         "KMTS": "shorts_disabled",
         "ON": "shorts_disabled",
         "OPRA": "dup_symbol",
@@ -326,8 +327,8 @@
       "sector_merge_failed": false
     },
     "nasdaq": {
-      "at": "2026-12-28T15:43:49Z",
-      "fills": 1,
+      "at": "2026-12-28T16:13:32Z",
+      "fills": 0,
       "earnings_lookup_failed": 0,
       "earnings_no_date": 0,
       "blank_sector": 0,
