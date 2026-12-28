@@ -91,11 +91,11 @@ def test_the_button_can_change_how_the_work_is_cut_and_nothing_else():
         config.LENS_TRIAL_PIECES, *config.LENS_TRIAL_PIECE_CHOICES]
     for flag in _command("plan")[1:]:
         assert not flag.startswith("--") or flag in ("--out", "--pieces", "--github-output", "--exam"), flag
-    # which exam is not on the form either: the button always sits the four-way test, and only a kick file
-    # whose one word is "small" asks for the small-shares exam of 28 Dec 2026 (its own pass mark)
+    # which exam is not on the form either: the button always sits the four-way test, and only a push whose
+    # kick file names an exam by its one word runs that one (tests/test_small_trial_more.py runs the step)
     plan = "\n".join(_runs("plan"))
     assert 'EXAM="four"' in plan and "github.event.inputs" not in plan.split('EXAM="four"', 1)[1]
-    assert '[ "$GITHUB_EVENT_NAME" = "push" ] && [ -f .github/lens-trial-kick ]' in plan
+    assert 'if [ "$GITHUB_EVENT_NAME" = "push" ]; then' in plan and "[ -f .github/lens-trial-kick ]" in plan
 
 
 @pytest.mark.parametrize("job", list(JOBS))
@@ -120,7 +120,7 @@ def test_the_plan_makes_one_list_and_the_matrix():
     plan = JOBS["plan"]
     step = next(s for s in plan["steps"] if s.get("id") == "list")
     assert "scanner.lens_trial plan" in step["run"]
-    assert plan["outputs"] == {"pieces": "${{ steps.list.outputs.pieces }}"}
+    assert plan["outputs"] == {"pieces": "${{ steps.list.outputs.pieces }}", "go": "${{ steps.list.outputs.go }}"}
     assert 'CUT="${IN_PIECES:-auto}"' in step["run"], "a push of the kick file has no inputs"
     assert '"pieces={json.dumps' in pathlib.Path(lt.__file__).read_text(encoding="utf-8")
 

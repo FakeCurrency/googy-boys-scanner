@@ -57,7 +57,34 @@
 # small end of the ASX takes the same exam"): a kick file whose one word is
 # "small" runs that exam instead, through the same three jobs: the ASX alone,
 # Specs, Ignition and the plain rule among shares that trade too little for the
-# bot. Any other word, and the button, run the four-way test.
+# bot. The button runs the four-way test, and so does a kick file whose one
+# word is "four".
+#
+# FIVE MORE WORDS, later on 28 Dec 2026 (the decision doc, "the checks on the
+# small-shares pass, a lower bar, and one left-field rule"; each pass mark was
+# pushed before its exam was built): "early" is the small-shares exam on buys
+# from 2011 to 2018, with every price after 31 Dec 2018 cut off; "bands" judges
+# Specs and the plain rule in each half of the band, cut at A$100,000 a day;
+# "halt" is one rule, back from the halt; "bands-early" and "halt-early" are
+# those two on the years before 2019, to be run only if the first run of each
+# passes. The list of words is closed (config.LENS_TRIAL_SMALL_EXAMS, held to
+# the case line below by tests/test_small_trial_more.py). Each is run once.
+#
+# A PUSH RUNS THE EXAM ITS KICK FILE NAMES AND NO OTHER. The file holds the one
+# word and nothing else, in small letters. A push that takes the file out, or
+# leaves it empty, runs nothing: a green run with one notice, in which only the
+# plan job ran. A word that names no exam ("Halt", "bands early", a note after
+# the word) is a mistake: a red run that says so and runs nothing. It never
+# falls back to the four-way test, whose pass mark allows one run.
+#
+# ONE KICK A PUSH, AND THE NEXT ONLY WHEN THE RUN BEFORE HAS FINISHED. The exams
+# share this one file and one group on a branch. GitHub runs once for a push,
+# on the file as the push leaves it, so three commits that change the word,
+# pushed together, give one run, of the last word. And it keeps one run going
+# and one waiting: a third that arrives while those two are there cancels the
+# one that was waiting, without a word. Each exam is run once, so a lost run
+# is a lost exam: push a word, wait for its run's pool job to end, then push
+# the next.
 
 name: Four-way test
 
@@ -86,6 +113,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       pieces: ${{ steps.list.outputs.pieces }}
+      go: ${{ steps.list.outputs.go }}
     steps:
       - uses: actions/checkout@v5
 
@@ -107,19 +135,38 @@ jobs:
           OUT="$RUNNER_TEMP/lens-trial"
           mkdir -p "$OUT"
           # Which exam: the four-way test, unless the kick file's one word is
-          # "small" (the small end of the ASX, 28 Dec 2026). The button always
-          # runs the four-way test. The list carries the answer to every piece
-          # and to the pool.
+          # "small" (the small end of the ASX, 28 Dec 2026) or one of the five
+          # later words of that day. The list is closed: any other word runs
+          # the four-way test, and so does the button. The list carries the
+          # answer to every piece and to the pool.
           EXAM="four"
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -f .github/lens-trial-kick ]; then
-            WORD="$(tr -d '[:space:]' < .github/lens-trial-kick)"
-            if [ "$WORD" = "small" ]; then EXAM="small"; fi
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            # A push runs the exam its kick file names, by that one word and nothing
+            # else in the file. No file or an empty one asks for nothing. Any other
+            # content is a mistake and never becomes the four-way test. The file's
+            # own text is not printed.
+            WORD=""
+            if [ -f .github/lens-trial-kick ]; then
+              WORD="$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' .github/lens-trial-kick)"
+            fi
+            case "$WORD" in
+              four|small|early|bands|halt|bands-early|halt-early) EXAM="$WORD" ;;
+              "")
+                echo "::notice::four-way test: the kick file is empty or was taken out, so no exam was asked for. Nothing was run."
+                echo "go=no" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              *)
+                echo "::error::four-way test: the kick file names no exam. It holds one word and nothing else, in small letters: four, small, early, bands, halt, bands-early or halt-early. Nothing was run."
+                exit 1 ;;
+            esac
           fi
+          echo "go=yes" >> "$GITHUB_OUTPUT"
           echo "pieces=$CUT exam=$EXAM"
           python -m scanner.lens_trial plan --out "$OUT/universe.json" --pieces "$CUT" --exam "$EXAM" \
             --github-output "$GITHUB_OUTPUT" 2>&1 | tee "$OUT/plan.log"
 
       - name: Upload the list
+        if: steps.list.outputs.go == 'yes'
         uses: actions/upload-artifact@v6
         with:
           name: lens-trial-list-${{ github.run_id }}
@@ -141,6 +188,9 @@ jobs:
 
   pieces:
     needs: plan
+    # a push whose kick file asks for nothing stops after the plan job (the pool
+    # needs this job, so it is skipped with it)
+    if: needs.plan.outputs.go == 'yes'
     name: piece ${{ matrix.piece }}
     runs-on: ubuntu-latest
     timeout-minutes: 120

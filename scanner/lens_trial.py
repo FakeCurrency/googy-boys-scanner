@@ -10,9 +10,11 @@ lens_trial_rules.py, what a pass is in lens_trial_score.py; here is the running
 of it on free runners (.github/workflows/lens_trial.yml), in the shape of
 replay_pieces.py, and the report:
 
-  python -m scanner.lens_trial plan  --out DIR/universe.json
+  python -m scanner.lens_trial plan  --out DIR/universe.json [--exam WORD]
       loads both markets' lists ONCE and writes them down with the commit and a
-      digest of every setting the test reads. Every piece reads that file.
+      digest of every setting the test reads. Every piece reads that file, and
+      with it which exam is sat: the four-way test, or a word of the small-shares
+      family of 28 December (small, early, bands, halt, bands-early, halt-early).
   python -m scanner.lens_trial piece --universe DIR/universe.json --piece 3 --out DIR
       piece p of n takes names [p-1::n] of each market, prices them, finds the
       three screens' trades and saves bars and trades. Piece 1 also fetches the
@@ -72,7 +74,9 @@ _BORROWED = ("MARKETS", "BAR_FINAL", "PRODUCT_NAME_PATTERNS", "VIVEK_BOT_EXCLUDE
              "VIVEK_BOT_POSITION_NOTIONAL", "VIVEK_SLIPPAGE_BPS", "VIVEK_COMMISSION_BPS",
              "VIVEK_ASSUMED_BROKER_MIN_FEE",
              # what Specs' own code reads beside its SPEC_ numbers (the small-shares exam)
-             "STOP_BUFFER", "RESIST_LOOKBACK", "PIVOT_WINDOW", "MIN_TRADEABLE_RR", "DEMOTE_LOW_RR")
+             "STOP_BUFFER", "RESIST_LOOKBACK", "PIVOT_WINDOW", "MIN_TRADEABLE_RR", "DEMOTE_LOW_RR",
+             # how long "back from the halt" holds: the insider exam's own month
+             "INSIDER_TRIAL_HOLD")
 # What a piece has to say about itself before the pool can judge it.
 _HEAD = ("piece", "of", "list", "listed_at", "period", "commit", "settings", "minutes", "markets", "failed")
 _EPOCH = dt.date(1970, 1, 1)
@@ -83,18 +87,86 @@ _EPOCH = dt.date(1970, 1, 1)
 # small end of one market: Specs, Ignition and the plain rule, among shares that trade
 # too little for the bot. The list says which one it was made for, so every piece and
 # the pool sit the same one.
+#
+# Later on 28 December five more words joined "small" (config.LENS_TRIAL_SMALL_EXAMS;
+# the decision doc, "the checks on the small-shares pass, a lower bar, and one
+# left-field rule"). A word says WHO sits the exam ("small": the morning's three;
+# "bands": Specs and the plain rule in each half of the band; "halt": back from the
+# halt) and WHICH YEARS ("late": the morning's own, 2019 to 2026; "early": the years
+# before 2019). Either set of years has a last day of prices, and every later price
+# is cut off before anything is looked for.
 
 def exam_of(doc: dict) -> str:
     return str(doc.get("exam") or "four")
 
 
+def exams() -> tuple:
+    """Every word an exam can be asked for by."""
+    return ("four", *config.LENS_TRIAL_SMALL_EXAMS)
+
+
+def kind_of(exam: str) -> str:
+    """Who sits it: "four", or "small", "bands" or "halt" for a word of the small-shares
+    family. A word that names no exam is refused."""
+    if exam not in exams():
+        raise Refused([f"there is no exam called {exam!r}: it is one of {', '.join(exams())}"])
+    return "four" if exam == "four" else config.LENS_TRIAL_SMALL_EXAMS[exam][0]
+
+
+def window_of(exam: str) -> dict | None:
+    """The years a small-shares exam reads (config.LENS_TRIAL_SMALL_WINDOWS: first buy
+    day, late years, last day of prices, first day of prices, what the download is
+    asked for); None for the exam of 23 December."""
+    return None if kind_of(exam) == "four" else config.LENS_TRIAL_SMALL_WINDOWS[config.LENS_TRIAL_SMALL_EXAMS[exam][1]]
+
+
+def years_gone_by(window: dict | None) -> bool:
+    """Is it a window of years the ten-year download does not hold (the years before
+    2019)? Only those cut prices off at the front as well, and only of those does the
+    law ask that the history reach back far enough, "or the run says so and stops"."""
+    return bool(window and window["bars_from"])
+
+
+def put_in_force(exam: str) -> None:
+    """Put an exam's years in force FOR THIS PROCESS: the first buy day and the first
+    day of the late years, which the rules, the marking and the report all read from
+    config at the moment they need them. Called once by each command before anything
+    else, and by every worker process as it starts (a spawned worker imports config
+    afresh). The exam of 23 December has no window of its own and changes nothing."""
+    window = window_of(exam)
+    if window:
+        config.LENS_TRIAL_FROM, config.LENS_TRIAL_LATE_FROM = window["from"], window["late_from"]
+
+
+def _must_be_in_force(exam: str) -> None:
+    """Refused when this process still reads another exam's years. Every part checks it,
+    so that the years before 2019 can never be marked by the dates of the years after."""
+    window = window_of(exam)
+    if window and (config.LENS_TRIAL_FROM, config.LENS_TRIAL_LATE_FROM) != (window["from"], window["late_from"]):
+        raise Refused([f"the exam {exam!r} reads buys from {window['from']}, but this process has "
+                       f"{config.LENS_TRIAL_FROM} in force: put_in_force was not called"])
+
+
 def markets_of(exam: str) -> tuple:
-    return tuple(config.LENS_TRIAL_SMALL_MARKETS if exam == "small" else config.LENS_TRIAL_MARKETS)
+    return tuple(config.LENS_TRIAL_MARKETS if kind_of(exam) == "four" else config.LENS_TRIAL_SMALL_MARKETS)
+
+
+def period_of(exam: str) -> str:
+    """What the download is asked for."""
+    window = window_of(exam)
+    return window["period"] if window else config.LENS_TRIAL_PERIOD
 
 
 def groups_of(exam: str) -> tuple[tuple, int]:
-    """The small-shares exam: (who sits it and each printed row, how many of them are
+    """A small-shares exam: (who sits it and each printed row, how many of them are
     judged). The exam of 23 December keeps the marking's own."""
+    kind = kind_of(exam)
+    if kind == "bands":
+        return ((("specs", "low"), ("specs", "high"), ("strongest", "low"), ("strongest", "high"),
+                 ("specs", "over_split")), 4)
+    if kind == "halt":
+        return ((("halt", "judged"), ("halt", "down"), ("halt", "one_session"), ("halt", "any_turnover"),
+                 ("halt", "no_specs")), 1)
     return ((("specs", "judged"), ("ignition", "judged"), ("strongest", "judged"),
              ("specs", "grade_b"), ("specs", "any_turnover")), 3)
 
@@ -186,6 +258,7 @@ def make_list(pieces: int, exam: str = "four") -> dict:
     """Load each market's list once and write down every name the test asks for
     (``market_names`` has already left out the funds and the listed products)."""
     from .universe import _CACHE_MIN
+    _must_be_in_force(exam)
     out, problems, commit = {}, [], rp.code_commit()
     if not commit:
         problems.append("nobody can tell which commit this code is, so a piece made by another one would not be seen")
@@ -207,7 +280,7 @@ def make_list(pieces: int, exam: str = "four") -> dict:
     if problems:
         raise Refused(problems)
     return {"kind": LIST_KIND, "schema": SCHEMA, "made_at": utc_now_iso(), "exam": exam,
-            "period": config.LENS_TRIAL_PERIOD, "pieces": int(pieces), "commit": commit,
+            "period": period_of(exam), "pieces": int(pieces), "commit": commit,
             "settings": settings(), "digest": rp._digest(out), "markets": out}
 
 
@@ -259,6 +332,32 @@ def _in_order(counts: dict) -> dict:
     return dict(sorted(counts.items()))
 
 
+def cut(bars: list, window: dict | None) -> list:
+    """The bars a window lets anybody see: nothing after its last day of prices and
+    nothing before its first (the years before 2019: the world ends on 31 December
+    2018; the morning's own years, 2019 to 2026: on 31 December 2026, whatever a later
+    download reaches). A share with no bar left is left out. Done right after the
+    download and the cleaning, for the shares and for the fund, before anything is
+    looked for."""
+    if not window or (window["to"] is None and window["bars_from"] is None):
+        return bars
+    first = _day(window["bars_from"]) if window["bars_from"] else None
+    last = _day(window["to"]) if window["to"] else None
+    out = []
+    for b in bars:
+        keep = np.ones(len(b.day), dtype=bool)
+        if first is not None:
+            keep &= b.day >= first
+        if last is not None:
+            keep &= b.day <= last
+        if keep.all():                         # nothing of it lies outside: the share is handed on as it came
+            out.append(b)
+        elif keep.any():
+            out.append(dataclasses.replace(b, **{f.name: getattr(b, f.name)[keep] for f in dataclasses.fields(b)
+                                                 if isinstance(getattr(b, f.name), np.ndarray)}))
+    return out
+
+
 def _bars(mk: str, names: list[dict], frames: dict) -> tuple[list, list[dict]]:
     """(the Bars of every name that got a usable price, the names whose bars broke
     the code)."""
@@ -281,21 +380,36 @@ def _funds(doc: dict | None = None) -> list[tuple[str, str]]:
     return [(mk, config.LENS_TRIAL_FUND[mk]) for mk in (doc["markets"] if doc else config.LENS_TRIAL_MARKETS)]
 
 
-def fund_bars(period: str, funds: list[tuple[str, str]] | None = None) -> list:
+def fund_bars(period: str, funds: list[tuple[str, str]] | None = None, window: dict | None = None) -> list:
     """The two index funds' bars, or Refused: without them nothing can be marked.
     A fund whose bars start after the first buy day is a download that was cut
-    short, not a fund (both are far older)."""
+    short, not a fund (both are far older).
+
+    ``window`` = a small-shares exam's years: the bars are cut to them, and where
+    the exam is of years gone by (``years_gone_by``) the fund must have
+    LENS_TRIAL_MIN_SESSIONS daily prices before the first buy day. If Yahoo's
+    history does not reach back that far the run says so and stops: it is never
+    moved to later dates."""
     out, problems = [], []
     for mk, ticker in funds or _funds():
         name = {"symbol": ticker, "yf": ticker, "name": "index fund", "sector": ""}
         frames, _ = vb.fetch_market_frames(mk, [name], period)
         bars, broke = _bars(mk, [name], frames)
+        got, bars = len(bars), cut(bars, window)
         if not bars:
-            why = f" ({broke[0]['error']})" if broke else ""
+            why = f" ({broke[0]['error']})" if broke else " (none inside the exam's years)" if got else ""
             problems.append(f"no price for the {mk} index fund {ticker}{why}: run it again")
         elif bars[0].day[0] > _day(config.LENS_TRIAL_FROM):
             problems.append(f"the {mk} index fund {ticker} has bars only from {_date(bars[0].day[0])}, "
                             f"after the first buy day {config.LENS_TRIAL_FROM}: run it again")
+        elif years_gone_by(window):
+            before = int((bars[0].day < _day(window["from"])).sum())
+            if before < int(config.LENS_TRIAL_MIN_SESSIONS):
+                problems.append(
+                    f"the {mk} index fund {ticker} has only {before} daily prices before the first buy day "
+                    f"{window['from']} (its bars start {_date(bars[0].day[0])}) and the exam needs "
+                    f"{config.LENS_TRIAL_MIN_SESSIONS}: its history does not reach back far enough. The exam "
+                    "is not moved to later dates")
         out += bars
     if problems:
         raise Refused(problems)
@@ -308,13 +422,29 @@ def run_piece(doc: dict, piece: int, workers: int = 1) -> dict:
     if not 1 <= piece <= int(doc["pieces"]):
         raise Refused([f"there is no piece {piece} in a run of {doc['pieces']}"])
     t0 = time.time()
-    funds = fund_bars(doc["period"], _funds(doc)) if piece == 1 else []
+    exam = exam_of(doc)
+    _must_be_in_force(exam)
+    window = window_of(exam)
+    if doc["period"] != period_of(exam):
+        raise Refused([f"the list asks for {doc['period']} of prices, the exam {exam!r} for {period_of(exam)}"])
+    funds = fund_bars(doc["period"], _funds(doc), window) if piece == 1 else []
     markets, shares, failed = {}, [], []
     for mk, names in rp.piece_names(doc, piece).items():
         frames, sources = vb.fetch_market_frames(mk, names, doc["period"]) if names else ({}, {})
         bars, broke = _bars(mk, names, frames)
+        # "priced" is what the download gave, so that a thin download is still seen as
+        # one when the exam's years then leave out the names listed after them
         markets[mk] = {"asked": [u["yf"] for u in names], "priced": len(bars), "sources": sources,
                        "counts": {}}
+        if window and (window["to"] or window["bars_from"]):
+            later = sum(1 for b in bars if window["to"] and int(b.day[-1]) > _day(window["to"]))
+            bars = cut(bars, window)
+            if years_gone_by(window):
+                markets[mk]["in_window"] = len(bars)
+            elif later:
+                # the morning's own years (2019 to 2026) on a download that reaches past them: said only when
+                # it happened, so that a piece of a run that ends inside them is what it was
+                markets[mk]["cut_after"] = later
         shares += bars
         failed += broke
     # Nothing at all from a market is an outage, not a thin download: stop here, so
@@ -324,12 +454,14 @@ def run_piece(doc: dict, piece: int, workers: int = 1) -> dict:
         raise Refused([f"piece {piece} got no price at all for {mk}: run it again" for mk in dead])
     trades: list[dict] = []
     find = _rules().trades_of
-    if exam_of(doc) != "four":
-        find = functools.partial(find, exam=exam_of(doc))
+    if exam != "four":
+        find = functools.partial(find, exam=exam)
     sessions = {mk: _rules().sessions_of([b for b in shares if b.market == mk]) for mk in markets}
     log.info("[trial] piece %d: %d shares priced in %.1f min, looking for trades",
              piece, len(shares), (time.time() - t0) / 60)
-    done = _each(_share_job, [(find, b, sessions[b.market]) for b in shares], workers)
+    # a worker process starts from config as it is written: it is told which exam's years are in force
+    started = (put_in_force, (exam,)) if window else (None, ())
+    done = _each(_share_job, [(find, b, sessions[b.market]) for b in shares], workers, *started)
     for b, (found, counts, error) in zip(shares, done, strict=True):
         if error:
             failed.append({"market": b.market, "ticker": b.ticker, "error": error})
@@ -347,6 +479,8 @@ def run_piece(doc: dict, piece: int, workers: int = 1) -> dict:
             "commit": rp.code_commit(), "settings": settings(), "made_at": utc_now_iso(),
             "workers": workers, "minutes": round((time.time() - t0) / 60, 2),
             "markets": markets, "failed": failed}
+    if exam != "four":
+        head["exam"] = exam
     return {"head": head, "shares": shares, "funds": funds, "trades": trades}
 
 
@@ -452,6 +586,8 @@ def _faults(doc: dict, piece: int, got: dict, funds: list[tuple[str, str]] | Non
         out.append(f"was made for another list ({head['list']} of {head['listed_at']})")
     if head["period"] != doc["period"]:
         out.append(f"covers {head['period']}, not {doc['period']}")
+    if exam_of(head) != exam_of(doc):
+        out.append(f"sat the exam {exam_of(head)!r}, not {exam_of(doc)!r}")
     if head["commit"] != doc["commit"]:
         out.append(f"ran on commit {head['commit']}, not {doc['commit']}")
     if head["settings"] != doc["settings"]:
@@ -475,7 +611,8 @@ def _faults(doc: dict, piece: int, got: dict, funds: list[tuple[str, str]] | Non
 def on_calendar(trades: list[dict], sessions: np.ndarray) -> tuple[list[dict], list[dict]]:
     """(the trades bought on the session right after their signal, the others). A
     piece reads its calendar off its own shares, so on an odd day it could differ
-    from the calendar all the shares give together."""
+    from the calendar all the shares give together. (The small-shares exams find such
+    a piece's trades again first, ``found_again``, so nothing of theirs lands here.)"""
     after = dict(zip(sessions[:-1].tolist(), sessions[1:].tolist()))
     kept, left = [], []
     for t in trades:
@@ -518,8 +655,35 @@ def gather(doc: dict, folder, load=None, ours: dict | None = None,
     return got
 
 
-def pool(doc: dict, folder) -> dict:
+def found_again(exam: str, bars: list, days: np.ndarray, workers: int = 1) -> tuple[list[dict], dict, list[dict]]:
+    """(the trades, the counts, the shares the code broke on) of one piece's shares, found
+    again on ``days``, the calendar all the shares give together.
+
+    The pass mark knows one calendar: "A session is a day on which at least a quarter of
+    the market's listed shares trade" (change 9), and "A price on a day the market was
+    shut fills nothing" (change 11). A piece reads its own off a sixteenth of the list.
+    Where the two differ, the piece could buy or sell on a day the market was shut, miss
+    the market's next session, and hold a later signal back behind a trade the pool then
+    dropped. Settled on 28 Dec 2026, when two copies of the small-shares exam were laid
+    side by side: such a piece's trades are found again here. A piece whose calendar IS
+    the market's found exactly these trades already, and is left as it is."""
+    find = functools.partial(_rules().trades_of, exam=exam)
+    started = (put_in_force, (exam,)) if window_of(exam) else (None, ())
+    trades, counts, failed = [], {}, []
+    done = _each(_share_job, [(find, b, days) for b in bars], workers, *started)
+    for b, (found, c, error) in zip(bars, done, strict=True):
+        if error:
+            failed.append({"market": b.market, "ticker": b.ticker, "error": error})
+            continue
+        trades += found
+        _add(counts, c)
+    return trades, counts, failed
+
+
+def pool(doc: dict, folder, workers: int = 1) -> dict:
     """Every piece of the list, checked and put back in the list's own order."""
+    exam = exam_of(doc)
+    _must_be_in_force(exam)
     got = gather(doc, folder)
     out = {"heads": {p: g["head"] for p, g in got.items()}, "shares": {}, "sessions": {}, "trades": {},
            "off_calendar": {}, "calendar_days_apart": {}, "counts": {},
@@ -530,17 +694,72 @@ def pool(doc: dict, folder) -> dict:
         mine = {p: [b for b in g["shares"] if b.market == mk] for p, g in got.items()}
         out["shares"][mk] = sorted((b for bs in mine.values() for b in bs), key=lambda b: place[b.ticker])
         out["sessions"][mk] = days = _rules().sessions_of(out["shares"][mk])
+        apart = {p: len(np.setxor1d(_rules().sessions_of(bs), days)) for p, bs in mine.items() if bs}
+        # The small-shares exams (not the exam of 23 December, which stays as it was run):
+        # a piece whose own calendar is not the market's has its trades found again on the
+        # market's, which is the pass mark's session.
+        again = {p: found_again(exam, mine[p], days, workers)
+                 for p in sorted(apart) if apart[p] and exam != "four"}
+        if again:
+            known = {(f["market"], f["ticker"]) for f in out["failed"]}
+            out["failed"] += [f for p in again for f in again[p][2] if (f["market"], f["ticker"]) not in known]
+            out.setdefault("found_again", {})[mk] = {"pieces": sorted(again),
+                                                     "trades": [t for p in sorted(again) for t in again[p][0]]}
+            # ... and the way the pool put this market together until 28 Dec 2026 is kept beside it: every
+            # piece's own trades, less those not bought on the market's next session. The run of that
+            # morning was marked so, and the law wants both answers printed (``first_way``).
+            own = sorted((t for g in got.values() for t in g["trades"] if t["mk"] == mk), key=lambda t: place[t["sym"]])
+            out.setdefault("first_way", {})[mk] = on_calendar(own, days)[0]
         # sorted() keeps one share's trades in the order its piece found them
-        found = sorted((t for g in got.values() for t in g["trades"] if t["mk"] == mk),
+        found = sorted((t for p, g in got.items()
+                        for t in (again[p][0] if p in again else [t for t in g["trades"] if t["mk"] == mk])),
                        key=lambda t: place[t["sym"]])
         out["trades"][mk], out["off_calendar"][mk] = on_calendar(found, days)
-        out["calendar_days_apart"][mk] = sum(
-            len(np.setxor1d(_rules().sessions_of(bs), days)) for bs in mine.values() if bs)
+        out["calendar_days_apart"][mk] = sum(apart.values())
         counts: dict = {}
-        for g in got.values():
-            _add(counts, g["head"]["markets"][mk]["counts"])
+        for p, g in got.items():
+            _add(counts, again[p][1] if p in again else g["head"]["markets"][mk]["counts"])
+        # the lower bar and the halt count their signals by year too: a table of its own
+        by_year = counts.pop(_rules().BY_YEAR, None) if exam_of(doc) != "four" else None
+        if by_year is not None:
+            out.setdefault("by_year", {})[mk] = _in_order(by_year)
         out["counts"][mk] = _in_order(counts)
     return out
+
+
+def reaches_back(doc: dict, got: dict) -> None:
+    """An exam of years gone by (``years_gone_by``) needs LENS_TRIAL_MIN_SESSIONS
+    sessions of the list before its first buy day, and prices that run to the month
+    its window ends in. If Yahoo's history gives less, the run says so and stops
+    (Refused): it is not moved to later dates."""
+    window = window_of(exam_of(doc))
+    if not years_gone_by(window):
+        return
+    need, problems = int(config.LENS_TRIAL_MIN_SESSIONS), []
+    for mk, days in got["sessions"].items():
+        before = int((days < _day(window["from"])).sum())
+        if before < need:
+            first = _date(days[0]) if len(days) else "nowhere"
+            problems.append(f"{mk}: the list has only {before} sessions of prices before the first buy day "
+                            f"{window['from']} (they start {first}) and the exam needs {need}: the history does "
+                            "not reach back far enough. The exam is not moved to later dates")
+        if not len(days) or _date(days[-1])[:7] != window["to"][:7]:
+            problems.append(f"{mk}: the prices end {_date(days[-1]) if len(days) else 'nowhere'}, before the "
+                            f"month the exam's years end in ({window['to']})")
+        fund = got["funds"].get(mk)
+        if fund is not None and int((fund.day < _day(window["from"])).sum()) < need:
+            problems.append(f"{mk}: the index fund {fund.ticker} has fewer than {need} daily prices before "
+                            f"{window['from']}")
+    if problems:
+        raise Refused(problems)
+
+
+def names_by_year(bars: list) -> dict[str, int]:
+    """{calendar year: how many names had at least one bar in it}."""
+    seen: Counter = Counter()
+    for b in bars:
+        seen.update(np.unique(b.day.astype("datetime64[D]").astype("datetime64[Y]")).astype(str).tolist())
+    return dict(sorted(seen.items()))
 
 
 def thin_markets(head: dict) -> list[dict]:
@@ -577,14 +796,28 @@ def _buyable_of(mk: str, exam: str = "four") -> dict:
             "own_floors": functools.partial(can, floors=(0.0, float(config.IGNITION_MIN_BASE_TURNOVER[mk])))}
 
 
+def halves(m, trades: list[dict], kind: str) -> list[dict]:
+    """The plain rule's trades for the lower bar: the very trades of the whole band,
+    each put in the half of the band its share was in at the close it was picked on.
+    Every other exam keeps them as they are."""
+    if kind != "bands":
+        return trades
+    low, place = m.could_buy["low"], {t: j for j, t in enumerate(m.tickers)}
+    at = np.searchsorted(m.sessions, [t["sig"] for t in trades])
+    return [{**t, "row": "low" if low[d, place[t["sym"]]] else "high"} for t, d in zip(trades, at.tolist())]
+
+
 def _exam(got: dict, exam: str = "four"):
     """The pooled shares and trades, the plain rule's trades added, ready to mark."""
+    _must_be_in_force(exam)
     score, markets = _score(), {}
     try:
         for mk, shares in got["shares"].items():
             markets[mk] = score.build(mk, shares, got["funds"][mk], got["sessions"][mk], _buyable_of(mk, exam))
         trades = [t for found in got["trades"].values() for t in found]
-        trades += [t for m in markets.values() for t in score.strongest_trades(m)]
+        kind = kind_of(exam)
+        if kind != "halt":                     # back from the halt sits alone
+            trades += [t for m in markets.values() for t in halves(m, score.strongest_trades(m), kind)]
         if exam == "four":
             return score.prepare(markets, trades)
         groups, n_judged = groups_of(exam)
@@ -600,21 +833,31 @@ def _hold(*what) -> None:
     _HELD[:] = what
 
 
+def _hold_in_force(exam: str, *what) -> None:
+    """``_hold`` for a worker of a small-shares exam: its years are put in force first."""
+    put_in_force(exam)
+    _hold(*what)
+
+
 def _blind_job(k: int) -> dict:
     run, exam = _HELD
     return run(exam, k)
 
 
-def blind_runs(exam, workers: int) -> dict:
+def blind_runs(exam, workers: int, word: str = "four") -> dict:
     """The contestants that pick names blindly: how many passed, where, how far
-    their leads lean, and whether that leaves the marking fit to be believed."""
+    their leads lean, and whether that leaves the marking fit to be believed.
+    ``word`` = which exam, so that a worker process has its years in force.
+
+    ``where`` = [who, place, how often], and a fourth word, the row, for a contestant
+    judged in more than one (the halves of the lower bar)."""
     score = _score()
-    runs = list(_each(_blind_job, range(int(config.LENS_TRIAL_BLIND_RUNS)), workers, _hold,
-                      (score.blind_run, exam)))
+    started = (_hold, (score.blind_run, exam)) if word == "four" else (_hold_in_force, (word, score.blind_run, exam))
+    runs = list(_each(_blind_job, range(int(config.LENS_TRIAL_BLIND_RUNS)), workers, *started))
     _hold()
     where = Counter(tuple(p) for r in runs for p in r["passes"])
     return {**score.blind_verdict(runs),
-            "where": [[who, place, n] for (who, place), n in sorted(where.items())],
+            "where": [[who, place, n, *row] for (who, place, *row), n in sorted(where.items())],
             "each": [{"k": r["k"], "bar": r["bar"], "passes": r["passes"]} for r in runs]}
 
 
@@ -631,6 +874,11 @@ def run_block(doc: dict, got: dict) -> dict:
                        "fund_gaps": int(np.setdiff1d(counted, fund.day).size),
                        "off_calendar": len(got["off_calendar"][mk]),
                        "calendar_days_apart": got["calendar_days_apart"][mk]}
+        if mk in got.get("found_again", {}):   # only said when it happened: the report of a run without it is unchanged
+            markets[mk]["found_again"] = got["found_again"][mk]["pieces"]
+        later = sum(int(h["markets"].get(mk, {}).get("cut_after", 0)) for h in heads.values())
+        if later:                              # likewise: only a download that reaches past the exam's years
+            markets[mk]["cut_after"] = later
     return {"period": doc["period"], "pieces": int(doc["pieces"]), "list": doc["digest"],
             "listed_at": doc["made_at"], "commit": doc["commit"], "settings": doc["settings"],
             "minutes": round(sum(h["minutes"] for h in heads.values()), 1),
@@ -641,16 +889,27 @@ def run_block(doc: dict, got: dict) -> dict:
 
 def pooled_report(doc: dict, folder, workers: int = 1) -> dict:
     """The whole test: the pooled pieces, the blind runs, then the answers."""
-    got = pool(doc, folder)
+    which = exam_of(doc)
+    _must_be_in_force(which)
+    got = pool(doc, folder, workers)
+    reaches_back(doc, got)
     run = run_block(doc, got)
     for t in run["thin"]:
         print(f"::warning::four-way test: {rp.thin_line(t)}", flush=True)
-    which = exam_of(doc)
     run["exam"] = which
+    kind = kind_of(which)
+    if which not in ("four", "small"):         # the morning's two reports stay as they were, line for line
+        run["window"] = dict(window_of(which))
+        run["names_by_year"] = {mk: names_by_year(bars) for mk, bars in got["shares"].items()}
+        for mk, by in run["names_by_year"].items():
+            print(f"{mk}: names with a bar in each calendar year: " + ", ".join(f"{y} {n:,}" for y, n in by.items()),
+                  flush=True)
+    if "by_year" in got:
+        run["signals_by_year"] = got["by_year"]
     exam = _exam(got, which)
     # Said before any answer is worked out, so that nobody can read an answer
     # first and then decide what to think of the marking.
-    blind = blind_runs(exam, workers)
+    blind = blind_runs(exam, workers) if which == "four" else blind_runs(exam, workers, which)
     print(f"\n{blind_line(blind)}\n", flush=True)
     answer = _score().mark(exam)
     if len(doc["markets"]) == 1:
@@ -659,25 +918,58 @@ def pooled_report(doc: dict, folder, workers: int = 1) -> dict:
         one = lambda rows: [r for r in rows if (r["place"] if isinstance(r, dict) else r[1]) != "both"]
         answer["cells"], answer["printed"] = one(answer["cells"]), one(answer["printed"])
         blind["where"], blind["leans"] = one(blind["where"]), one(blind["leans"])
-    if which == "small":
+    if kind == "small":
         run["price_step"] = price_step(got)
+    elif kind == "bands":
+        run["price_steps"] = {row: price_step(got, ("specs", row)) for row in ("low", "high")}
+    elif kind == "halt":
+        run["price_step"] = price_step(got, ("halt", "judged"))
     if not blind["ok"]:
         print("::warning::four-way test: NO ANSWER, the marking itself failed its own check", flush=True)
         for c in answer["cells"]:
             c["verdict"] = NO_ANSWER
-    return {"kind": REPORT_KIND, "schema": SCHEMA, "made_at": utc_now_iso(), "run": run, "blind": blind,
-            "answer": answer, "refused": got["counts"], "failed": got["failed"],
-            "off_calendar": got["off_calendar"], "trades": _score().per_trade(exam)}
+    rep = {"kind": REPORT_KIND, "schema": SCHEMA, "made_at": utc_now_iso(), "run": run, "blind": blind,
+           "answer": answer, "refused": got["counts"], "failed": got["failed"],
+           "off_calendar": got["off_calendar"], "trades": _score().per_trade(exam)}
+    if "found_again" in got:
+        # the trades that stand in place of those pieces' own, whole, so that a second copy
+        # of the exam can lay every buy and every sale beside its own
+        rep["found_again"] = got["found_again"]
+        was = first_way(got, which)
+        if len(doc["markets"]) == 1:
+            was["cells"] = [c for c in was["cells"] if c["place"] != "both"]
+        if not blind["ok"]:
+            for c in was["cells"]:
+                c["verdict"] = NO_ANSWER
+        rep["first_way"] = was
+    return rep
 
 
-def price_step(got: dict) -> dict:
-    """The size of one price step at the buys of Specs' judged row, as a share of the
-    price paid (the ASSUMED schedule in config): printed, never charged."""
+def first_way(got: dict, exam: str) -> dict:
+    """The same run marked the way it was put together before the correction of 28 Dec
+    2026 (``found_again``): each piece's trades as that piece's own calendar gave them,
+    less those the pool dropped. Only where the correction changed something, so that
+    both answers are printed (the law: "If a test itself turns out wrong it is fixed
+    and run again, and both answers are printed"). The corrected answer is the one that
+    stands; this one has its own bar, as that run had, and no blind runs of its own."""
+    old = _exam({**got, "trades": {mk: got["first_way"].get(mk, found) for mk, found in got["trades"].items()}}, exam)
+    was = _score().mark(old)
+    return {"bar": was["bar"], "pieces": {mk: g["pieces"] for mk, g in got["found_again"].items()},
+            "trades_found": {mk: len(found) for mk, found in got["first_way"].items()},
+            "cells": [{**{k: c[k] for k in ("who", "row", "place", "trades", "months_held", "bar", "verdict", "checks")},
+                       "lead": {k: c["lead"][k] for k in ("per_trade", "error", "t")},
+                       "scaled": {"t": c["scaled"]["t"]}} for c in was["cells"]]}
+
+
+def price_step(got: dict, line: tuple = ("specs", "judged")) -> dict:
+    """The size of one price step at the buys of one line (Specs' judged row unless
+    another is named), as a share of the price paid (the ASSUMED schedule in config):
+    printed, never charged."""
     steps = []
     for mk, trades in got["trades"].items():
         table = config.LENS_TRIAL_SMALL_TICKS if mk == "asx" else ()
         for t in trades:
-            if (t["who"], t["row"]) == ("specs", "judged"):
+            if (t["who"], t["row"]) == line:
                 step = next((tick for below, tick in table if below is None or t["px"] < below), None)
                 if step:
                     steps.append(step / t["px"])
@@ -691,7 +983,7 @@ def price_step(got: dict) -> dict:
 
 NO_ANSWER = "NO ANSWER"
 _WHO = {"phasemap": "PhaseMap", "momentum": "Momentum", "ignition": "Ignition", "strongest": "Plain rule",
-        "specs": "Specs"}
+        "specs": "Specs", "halt": "Back from the halt"}
 _ROW = {"watch": "PhaseMap, Watch cards", "rule_b": "Momentum, rule B", "own_floors": "Ignition, its own floors",
         "grade_b": "Specs, B cards", "any_turnover": "Specs, any turnover"}
 _WHERE = {"both": "both", "asx": "ASX", "nasdaq": "NASDAQ"}
@@ -722,8 +1014,27 @@ def _thousands(x) -> str:
     return _num(None if x is None else x * float(config.VIVEK_BOT_POSITION_NOTIONAL) / 1000, 1)
 
 
+def _lines() -> dict:
+    """The names of the lines only the later exams of 28 December have: (who, row) -> what the report calls it."""
+    (least, most), split = config.LENS_TRIAL_SMALL_DOLLARS, config.LENS_TRIAL_SMALL_SPLIT
+    low, high = f"A${least:,.0f} to under A${split:,.0f}", f"A${split:,.0f} to under A${most:,.0f}"
+    return {("specs", "low"): f"Specs, {low}", ("specs", "high"): f"Specs, {high}",
+            ("strongest", "low"): f"Plain rule, {low}", ("strongest", "high"): f"Plain rule, {high}",
+            ("specs", "over_split"): f"Specs, A${split:,.0f} a day or more",
+            ("specs", "outside"): "Specs, outside the band",
+            ("halt", "down"): "Halt, back down or flat", ("halt", "one_session"): "One session without a trade, back up",
+            ("halt", "any_turnover"): f"Back from the halt, A${least:,.0f} a day or more",
+            ("halt", "no_specs"): "Back from the halt, without the Specs days"}
+
+
 def _name(c: dict) -> str:
-    return _ROW.get(c["row"]) or _WHO[c["who"]]
+    return _lines().get((c["who"], c["row"])) or _ROW.get(c["row"]) or _WHO[c["who"]]
+
+
+def _dates(run: dict) -> tuple[str, str]:
+    """(the first day a buy counts, the first day of the late years) of the exam a report is of."""
+    window = run.get("window")
+    return (window["from"], window["late_from"]) if window else (config.LENS_TRIAL_FROM, config.LENS_TRIAL_LATE_FROM)
 
 
 def _counted(by: dict) -> str:
@@ -761,13 +1072,152 @@ def _opening(rep: dict) -> list[str]:
     return [*out, ""] if out else []
 
 
+def _printed_row(rep: dict, who: str, row: str) -> dict | None:
+    """One of the rows that are only printed, or None when the report has none of that name."""
+    return next((c for c in rep["answer"]["printed"] if (c["who"], c["row"]) == (who, row)), None)
+
+
+def halt_reading(rep: dict) -> dict:
+    """The two reading rules of the halt that a figure of the report settles, worked out:
+
+    ``story_wrong``     the returns that closed down or flat lead, a trade, by as much as the judged ones or by
+                        more ("the story is wrong ..., and that is said even on a pass"). None when either side
+                        has no trade to read.
+    ``not_apart``       the judged line passed, and without the days the Specs page also showed the share its
+                        errors are under the bar, or nothing is left ("A pass that falls under the bar without
+                        the Specs days is \"not apart from Specs\"").
+
+    The law gives no margin for "as much", so the plain reading stands: at or above."""
+    judged = next(c for c in rep["answer"]["cells"] if (c["who"], c["row"]) == ("halt", "judged"))
+    down, rest = _printed_row(rep, "halt", "down"), _printed_row(rep, "halt", "no_specs")
+    lead = lambda c: None if c is None else c["lead"]["per_trade"]
+    errors = None if rest is None else rest["lead"]["t"]
+    return {"judged": lead(judged), "down": lead(down), "down_trades": 0 if down is None else down["trades"],
+            "story_wrong": None if lead(judged) is None or lead(down) is None else bool(lead(down) >= lead(judged)),
+            "rest_errors": errors, "rest_trades": 0 if rest is None else rest["trades"], "bar": judged["bar"],
+            "passed": judged["verdict"] == "PASS",
+            "not_apart": judged["verdict"] == "PASS" and (errors is None or errors < judged["bar"])}
+
+
+def _exam_word(rep: dict) -> str:
+    return rep["run"].get("exam") or "four"
+
+
 def _said(rep: dict) -> str:
-    """The whole answer in one sentence."""
+    """The whole answer in one sentence. For the later exams of 28 December a pass is said
+    with what the rules written first make of it: never a bare "Passed"."""
     if not rep["blind"]["ok"]:
         return f"{NO_ANSWER}: the blind runs say the marking is wrong."
     where = {**_WHERE, "both": "both markets together"}
     passed = [f"{_name(c)} ({where[c['place']]})" for c in rep["answer"]["cells"] if c["verdict"] == "PASS"]
-    return f"Passed: {', '.join(passed)}." if passed else "Nobody passed anywhere."
+    exam = _exam_word(rep)
+    kind = "four" if exam in ("four", "small") else kind_of(exam)
+    if kind == "halt":
+        r = halt_reading(rep)
+        wrong = " The returns that closed down or flat lead by as much: the story is wrong." if r["story_wrong"] else ""
+        if not passed:
+            return f"Nobody passed anywhere: the idea is dropped.{wrong}"
+        apart = ", but not apart from Specs" if r["not_apart"] else ""
+        return (f"Passed: {', '.join(passed)}{apart}.{wrong} A pass here is not an edge: a second copy and the years "
+                "before 2019 come first.")
+    if not passed:
+        return "Nobody passed anywhere."
+    if kind == "bands" and years_gone_by(rep["run"]["window"]):
+        return (f"Passed: {', '.join(passed)}. These are the years before 2019, a half's second exam; a second copy is "
+                "still owed before it counts.")
+    if kind == "bands":
+        return (f"Passed: {', '.join(passed)}. This is not a new exam and a pass in it is not new evidence: it says "
+                "where the lead sits.")
+    if kind == "small":                        # the morning's three on the years before 2019
+        return (f"Passed: {', '.join(passed)}. A pass here means it agrees with this morning; a second copy goes "
+                "through this run's prices before the answer counts.")
+    return f"Passed: {', '.join(passed)}."
+
+
+def _what_a_pass_earns(rep: dict) -> str:
+    """The first screen's line on PASS. The exam of 23 December and this morning's keep their own words; each
+    later exam of 28 December has what its own rules, written first, say a pass earns."""
+    exam = _exam_word(rep)
+    met = "- PASS: it met all of the conditions that were written down before the run. "
+    if exam in ("four", "small"):
+        return met + "That is not a go for real money: it earns a place on paper, and that is a ruling still to be made."
+    gone_by = years_gone_by(rep["run"]["window"])
+    kind = kind_of(exam)
+    if kind == "small":
+        return (met + "Here that means it agrees with this morning's pass, and no more: a second copy goes through this "
+                "run's prices as well, before its answer counts. It is not a go for real money, and a place on paper is a "
+                "ruling still to be made.")
+    if kind == "bands" and gone_by:
+        return (met + "These are the years before 2019: the second exam of a half that passed on 2019 to 2026, run once. "
+                "A pass here counts only for such a half, and a second copy is still owed. It earns no place on paper "
+                "and is not a go for real money.")
+    if kind == "bands":
+        return (met + "This is not a new exam and a pass in it is not new evidence: these are this morning's trades "
+                "sorted into two piles. A pass says where the lead sits; the half has the years before 2019 as its second "
+                "exam, run once, and a second copy. It earns no place on paper and is not a go for real money.")
+    owed = ("this run is the years before 2019, and the second copy over the same prices is still owed" if gone_by else
+            "a second copy over the same prices, and the years before 2019, each run once")
+    return (met + f"That earns what Specs' pass earned and no more: {owed}. Until both agree it is not shown or worded "
+            "as an edge and nothing in the bot moves. It earns no place on paper and is not a go for real money.")
+
+
+def rules_applied(rep: dict) -> list[str]:
+    """What the rules written first make of this run's figures, in sentences: the ones a figure of the report
+    settles (``_reading_rules`` prints them all as they were written). Nothing for the two exams that have none,
+    and nothing when the blind runs say the marking is wrong (no verdict counts then)."""
+    exam = _exam_word(rep)
+    if exam in ("four", "small") or not rep["blind"]["ok"]:
+        return []
+    kind, cells = kind_of(exam), rep["answer"]["cells"]
+    passed = [c for c in cells if c["verdict"] == "PASS"]
+    if kind == "small":
+        out = []
+        for c in cells:
+            if c["who"] == "ignition":
+                out.append(f"{_name(c)}: {c['verdict']}. It is judged again only because it sits in the same run.")
+            elif c["verdict"] == "PASS":
+                out.append(f"{_name(c)} AGREES: it passed all six conditions here too.")
+            else:
+                out.append(f"{_name(c)} is TURNED DOWN ({c['verdict']}): its pass of this morning then stands as luck or "
+                           "as something that came and went, it is never shown or worded as an edge, and it is looked at "
+                           "no more.")
+        return out
+    if kind == "bands" and years_gone_by(rep["run"]["window"]):
+        return [f"{_name(c)} passed all six conditions on the years before 2019. If it passed on 2019 to 2026 too, this "
+                "was its second exam, and a second copy is still owed." for c in passed] + [
+                "A half that passed on 2019 to 2026 and reads NOT SHOWN or TOO FEW here has not passed its second exam."]
+    if kind == "bands":
+        if not passed:
+            return ["No half passed. For a half, NOT SHOWN means only that it fell under the bar with about half the "
+                    "trades: the lead in it can be as real as it was. Nothing here is new evidence either way."]
+        low = [c for c in passed if c["row"] == "low"]
+        out = [f"{_name(c)} passed all six conditions. That is not new evidence: it says where the lead sits."
+               for c in passed]
+        if low:
+            out.append("A lead in the smallest half sits where one price step and a thin open cost most.")
+        if len(low) < len(passed):
+            out.append("A lead in the larger half is nearer to something that could be bought.")
+        return out
+    r = halt_reading(rep)
+    out = []
+    if r["story_wrong"] is None:
+        out.append("The control could not be read: " + ("the judged line made no trade." if r["judged"] is None else
+                                                         "no return that closed down or flat was found."))
+    else:
+        side = (f"The returns that closed down or flat led by {_pct(r['down'])}% a trade ({r['down_trades']:,} trades), "
+                f"the judged ones by {_pct(r['judged'])}%.")
+        out.append(side + (" That is as much or more, so THE STORY IS WRONG: it would be \"shares bounce after a halt\", "
+                           "not \"good news is slow\". That is said even on a pass." if r["story_wrong"] else
+                           " That is less, so this rule does not call the story wrong."))
+    if r["passed"]:
+        rest = ("no trade is left" if r["rest_errors"] is None else
+                f"its {r['rest_trades']:,} trades lead by {_num(r['rest_errors'])} errors against a bar of "
+                f"{_num(r['bar'], sign=False)}")
+        out.append(f"Without the days the Specs page also showed the share, {rest}: "
+                   + ("the pass is NOT APART FROM SPECS." if r["not_apart"] else "the pass stands apart from Specs."))
+    else:
+        out.append("It did not pass, so the idea is dropped. No second try with another number.")
+    return out
 
 
 def _in_short(rep: dict) -> list[str]:
@@ -776,22 +1226,106 @@ def _in_short(rep: dict) -> list[str]:
     for c in rep["answer"]["cells"]:
         lead = c["lead"]["per_trade"]
         by.setdefault(_name(c), []).append(c["verdict"] + ("" if lead is None else f" ({_pct(lead)}%)"))
+    applied = rules_applied(rep)
+    if applied:
+        applied = ["What the rules written before the run make of these figures (the rules themselves are printed "
+                   "further down, as they were written):", "", *(f"- {line}" for line in applied), ""]
+    both = []
+    if rep.get("first_way"):
+        differ = _ways_differ(rep)
+        both = ["- Put together the way the first run of 28 Dec 2026 was, before a correction to the calendar, "
+                + (f"THE VERDICT DIFFERS for {', '.join(differ)}" if differ else "every verdict is the same")
+                + ": both answers are under *The same run, put together the first way*."]
     return ["## In short", "", f"**{_said(rep)}**", "",
             f"- {blind_line(rep['blind'])}",
-            "- PASS: it met all of the conditions that were written down before the run. That is not a go for real money: "
-            "it earns a place on paper, and that is a ruling still to be made.",
+            _what_a_pass_earns(rep),
             "- NOT SHOWN: it failed at least one of them. That does not prove that it is worth nothing.",
-            "- TOO FEW: it held shares in too few months to be judged.", "",
+            "- TOO FEW: it held shares in too few months to be judged.", *both, "", *applied,
             "How to read it: the verdict, and in brackets how much more a trade made than similar shares bought the same "
             "day, of the money put in and before fees. *Both* is the two markets together.", "",
             *_table(["who", *dict.fromkeys(_WHERE[c["place"]] for c in rep["answer"]["cells"])],
                     [[who, *cells] for who, cells in by.items()])]
 
 
+def _step_line(whose: str, step: dict) -> list[str]:
+    """One price step at some buys, in a sentence; nothing when there were none."""
+    if not step.get("buys"):
+        return []
+    return [f"One price step at {whose} {step['buys']:,} judged buys was {100 * step['half']:.1f}% of the price paid for "
+            f"the middle one ({100 * step['quarter']:.1f}% to {100 * step['three_quarters']:.1f}% for the middle half). "
+            "Nothing in this report charges for it.", ""]
+
+
+def _title(run: dict) -> str:
+    """The report's first line: which exam, and for the later ones of 28 December which years."""
+    exam = run.get("exam") or "four"
+    if exam in ("four", "small"):
+        return "# The small end of the ASX" if exam == "small" else "# The four-way test"
+    window, split = run["window"], config.LENS_TRIAL_SMALL_SPLIT
+    what = {"small": "The small end of the ASX", "bands": f"The small end of the ASX, cut in two at A${split:,.0f} a day",
+            "halt": "Back from the halt, small ASX shares"}[kind_of(exam)]
+    years = f"buys {window['from']} to {window['to']}" if window["to"] else f"buys from {window['from']}"
+    return f"# {what}, {years}"
+
+
+def _which_exam(run: dict) -> list[str]:
+    """The later exams of 28 December in plain words: who sits it, in which band or bands, over which years."""
+    exam, window, c = run["exam"], run["window"], config
+    kind, (least, most), split, over = kind_of(exam), c.LENS_TRIAL_SMALL_DOLLARS, c.LENS_TRIAL_SMALL_SPLIT, c.LENS_TRIAL_DOLLAR_SESSIONS
+    band = f"A${least:,.0f} to under A${most:,.0f}"
+    who = {
+        "small": f"Specs' A+ and A cards, Ignition's triggers and the plain rule, on the ASX alone, and only among shares "
+                 f"that traded {band} a day on average over the {over} sessions before. The similar shares come from the "
+                 "same shares.",
+        "bands": f"Specs' A+ and A cards and the plain rule, on the ASX alone, each judged twice: among shares that "
+                 f"traded A${least:,.0f} to under A${split:,.0f} a day on average over the {over} sessions before, and "
+                 f"among shares that traded A${split:,.0f} to under A${most:,.0f}. That is four judged lines, and the bar "
+                 f"is drawn over the four. The trades are the ones the whole band ({band}) gives, each put in the half its "
+                 "share was in at the close of its signal, and the similar shares of a trade come from its own half. No "
+                 f"Ignition. Printed beside them, never judged: Specs on every share trading A${split:,.0f} a day or more.",
+        "halt": f"One contestant, on the ASX alone, among shares that traded {band} a day on average over their last "
+                f"{over} bars. A share that goes {c.LENS_TRIAL_SMALL_HALT_MIN} to {c.LENS_TRIAL_SMALL_HALT_MAX} market "
+                "sessions in a row without a trade (no bar, or a bar with no volume, and every bar inside flat), after "
+                f"trading on each of the {c.LENS_TRIAL_SMALL_HALT_CLEAN} sessions before, and on the first session it "
+                f"trades again closes above its last close before the halt (by no more than {c.LENS_TRIAL_DAY_LIMIT:g} "
+                "times) is bought at the next session's open. No stop and no target: it is sold at the first open it "
+                f"trades after {c.INSIDER_TRIAL_HOLD} of its daily prices held, the buy day being the first. Printed "
+                "beside it, never judged: the returns that closed down or flat (the control), gaps of one session that "
+                f"closed up, the same rule on every share trading A${least:,.0f} a day or more, and the judged trades "
+                "without the days the Specs page also showed the share as an A+ or an A.",
+    }[kind]
+    late = int(window["late_from"][:4])
+    years = f"early years up to the end of {late - 1}, late years from {late}"
+    when = f"Buys from {window['from']}; {years}."
+    if window["to"]:
+        front = f", and every price before {window['bars_from']} too" if window["bars_from"] else ""
+        when = (f"Buys from {window['from']} to {window['to']}; {years}. Every price after {window['to']} was cut off "
+                f"before anything was looked for{front}: a trade still open at the end counts at its last price, and "
+                "nothing can see past it.")
+    out = [f"**{_title(run)[2:]} (28 Dec 2026; the kick word was {exam}).** Not the four contestants described below. "
+           f"{who} {when} The marking is the one described below.", ""]
+    if kind == "bands":
+        for row, step in (run.get("price_steps") or {}).items():
+            out += _step_line(f"the {_lines()['specs', row]} line's", step)
+    else:
+        out += _step_line("the rule's" if kind == "halt" else "Specs'", run.get("price_step") or {})
+    for mk, by in (run.get("names_by_year") or {}).items():
+        out += [f"{_WHERE[mk]} names with at least one daily price in each calendar year: "
+                + ", ".join(f"{year} {n:,}" for year, n in by.items()) + ".", ""]
+    return out
+
+
+def _years_months() -> int:
+    """How many months the morning's own years hold (2019 to 2026: 96)."""
+    late = config.LENS_TRIAL_SMALL_WINDOWS["late"]
+    first, last = (np.datetime64(late[k], "M").astype(np.int64) for k in ("from", "to"))
+    return int(last - first + 1)
+
+
 def _what_was_run(rep: dict) -> list[str]:
     run, rules = rep["run"], rep["run"]["settings"]["rulesets"]
-    late = config.LENS_TRIAL_LATE_FROM[:4]
-    small = []
+    first_buy, late = _dates(run)[0], _dates(run)[1][:4]
+    small = _which_exam(run) if run.get("window") else []
     if run.get("exam") == "small":
         least, most = config.LENS_TRIAL_SMALL_DOLLARS
         small = [f"**The small end of the ASX (28 Dec 2026).** Not the four contestants described below: Specs' A+ "
@@ -813,7 +1347,7 @@ def _what_was_run(rep: dict) -> list[str]:
     for mk, m in run["markets"].items():
         out.append(f"- {_WHERE[mk]}: prices for {m['priced']:,} of {m['asked']:,} names, bars from {m['first']} to "
                    f"{m['last']}; index fund {m['fund']}, {m['fund_first']} to {m['fund_last']}")
-    out += [f"- buys from {config.LENS_TRIAL_FROM}; early years up to the end of {int(late) - 1}, late years from {late}",
+    out += [f"- buys from {first_buy}; early years up to the end of {int(late) - 1}, late years from {late}",
             f"- {run['pieces']} pieces from one list made {run['listed_at']} (the longest took {run['longest']} "
             f"minutes, all of them together {run['minutes']})",
             f"- commit {run['commit']}, settings {run['settings']['digest']}, list {run['list']}; the screens' own rules: "
@@ -821,14 +1355,83 @@ def _what_was_run(rep: dict) -> list[str]:
     for mk, m in run["markets"].items():
         if m["fund_gaps"]:
             out.append(f"- {_WHERE[mk]}: the index fund has no price on {m['fund_gaps']} of the market's sessions since "
-                       f"{config.LENS_TRIAL_FROM}; its last close stands in for them")
+                       f"{first_buy}; its last close stands in for them")
         if m["off_calendar"]:
             out.append(f"- {_WHERE[mk]}: {m['off_calendar']} trades left out, not bought on the session right after "
                        "their signal by the calendar all the shares give together")
-        if m["calendar_days_apart"]:
+        if m.get("cut_after"):
+            end = config.LENS_TRIAL_SMALL_WINDOWS["late"]["to"]
+            out.append(f"- {_WHERE[mk]}: the exam's years end on {end} (2019 to 2026, {_years_months()} months). The "
+                       f"download reached past them for {m['cut_after']:,} names, and every price after {end} was cut "
+                       "off before anything was looked for: a trade still open then counts at its last price")
+        if m["calendar_days_apart"] and m.get("found_again"):
+            n = len(m["found_again"])
+            out.append(f"- {_WHERE[mk]}: the pieces' own calendars and the one all the shares give together differ "
+                       f"{m['calendar_days_apart']} times in all. A session is a day on which a quarter of the MARKET's "
+                       f"shares trade, so the trades of piece{'s' if n > 1 else ''} {', '.join(map(str, m['found_again']))} "
+                       "were found again on the calendar all the shares give together")
+        elif m["calendar_days_apart"]:
             out.append(f"- {_WHERE[mk]}: the pieces' own calendars and the one all the shares give together differ "
                        f"{m['calendar_days_apart']} times in all, so a few trades round those days may be missing")
     return [*out, ""]
+
+
+# Written and pushed before these exams were built or met a price, and printed as written: nothing in the
+# report works them out. Each sentence stands word for word in docs/DECISIONS_2026-10-14.md, "the checks on
+# the small-shares pass, a lower bar, and one left-field rule" (tests/test_small_trial_more.py).
+READING_RULES = {
+    "small": (
+        "Specs agrees if it passes all six conditions here too. So does the plain rule. Either one that does not is "
+        "turned down: its pass of this morning then stands as luck or as something that came and went, it is never "
+        "shown or worded as an edge, and I stop looking at it. Ignition is judged again only because it sits in the "
+        "same run.",
+        "A second copy goes through this run's prices as well, before its answer counts.",
+    ),
+    "bands": (
+        "This is not a new exam and a pass in it is not new evidence. These are this morning's trades sorted into two "
+        "piles, on prices I have seen the answer to. What it can say is where the lead sits.",
+        "Each half has about half the trades, so its error is about 1.4 times this morning's. A half can fall under the "
+        "bar while the lead in it is as real as it was. \"NOT SHOWN\" for a half means only that.",
+        "If the lead sits in the smallest half, that is the half where one price step and a thin open cost most. If it "
+        "sits in the larger half, it is nearer to something that could be bought.",
+        "The bar is drawn over the four lines (2.5 errors or more).",
+        "A half that passes all six conditions has the years before 2019 as its second exam (same dates as check two), "
+        "run once, and a second copy.",
+    ),
+    "halt": (
+        "If the returns that closed down or flat lead by as much as the judged ones, the story is wrong (it would be "
+        "\"shares bounce after a halt\", not \"good news is slow\"), and that is said even on a pass.",
+        "A pass that falls under the bar without the Specs days is \"not apart from Specs\".",
+        "If the early years show next to no signals, Yahoo was not filling halted days then and the answer covers only "
+        "the years that have them.",
+        "A pass earns what Specs' pass earned and no more: a second copy over the same prices, and the years before 2019 "
+        "(same dates as check two), each run once. Until both agree it is not shown or worded as an edge and nothing in "
+        "the bot moves.",
+        "If it reads NOT SHOWN or TOO FEW, the idea is dropped. No second try with another number.",
+    ),
+}
+
+
+def reading_rules(exam: str) -> tuple:
+    """The sentences written first for an exam: the lower bar's and the halt's on either set of years, and what
+    agreeing means for the morning's three on the years before 2019. None for the morning's own two exams."""
+    if exam in ("four", "small"):
+        return ()
+    return READING_RULES[kind_of(exam)]
+
+
+def _reading_rules(rep: dict) -> list[str]:
+    rules = reading_rules(rep["run"].get("exam") or "four")
+    if not rules:
+        return []
+    early = config.LENS_TRIAL_SMALL_WINDOWS["early"]
+    return ["## How to read this one: the rules written first", "",
+            "These sentences were written down and pushed before this exam was built or met a price "
+            "(docs/DECISIONS_2026-10-14.md, 28 Dec 2026). They are printed as they were written. The verdicts in the "
+            "tables below are the six conditions alone and do not apply them; what they make of this run, where a figure "
+            "of the report settles it, is worked out under *In short*. *This morning* is the small-shares exam of 28 Dec "
+            f"2026, and *check two* the same exam on buys from {early['from']} to {early['to']}.", "",
+            *(f"- {line}" for line in rules), ""]
 
 
 def _the_blind_runs(rep: dict) -> list[str]:
@@ -839,12 +1442,14 @@ def _the_blind_runs(rep: dict) -> list[str]:
            "if many of them pass, the marking is wrong. They are marked on check 1 alone, the lead over similar shares: "
            "the other checks only make a pass harder, and a wrong marking could hide behind them.", "",
            f"- {blind_line(b)}"]
+    line = lambda who, row: _name({"who": who, "row": row[0] if row else "judged"})
     if b["where"]:
-        out.append("- they passed in: " + _counted({f"{_WHO[who]} {_WHERE[place]}": n for who, place, n in b["where"]}))
+        out.append("- they passed in: " + _counted({f"{line(who, row)} {_WHERE[place]}": n
+                                                     for who, place, n, *row in b["where"]}))
     out.append(f"- all their leads together averaged {_num(b['errors_mean'])} errors with a spread of "
                f"{_num(b['errors_spread'], sign=False)}; fair marking gives about 0 and 1")
-    rows = [[_WHO[x["who"]], _WHERE[x["place"]], _num(x["errors_mean"]), _num(x["errors_spread"], sign=False)]
-            for x in b["leans"]]
+    rows = [[line(x["who"], [x["row"]] if "row" in x else []), _WHERE[x["place"]], _num(x["errors_mean"]),
+             _num(x["errors_spread"], sign=False)] for x in b["leans"]]
     return [*out, "", "How to read it: the same by contestant. Each average should be near 0: luck alone moves it by "
             f"about {b['runs'] ** -0.5:.2f} either way. One several times further out would mean that the marking leans "
             "there.", "", *_table(["on the days of", "where", "average, in errors", "spread"], rows)]
@@ -882,6 +1487,46 @@ def _the_answer(rep: dict) -> list[str]:
             "That is too few to judge: it cannot pass, whatever its figures say, and it has no say in the bar.", "",
             *_table(["who", "where", "trades", "months held", "lead %", "error %", "errors", "the bar", "early $k",
                      "late $k", "fund early $k", "fund late $k", "check 4 %", "check 5 errors", "verdict", "failed"],
+                    rows)]
+
+
+def _ways_differ(rep: dict) -> list[str]:
+    """The judged lines whose verdict is not the same put together the first way."""
+    was = {(c["who"], c["row"], c["place"]): c["verdict"] for c in rep["first_way"]["cells"]}
+    return [f"{_name(c)} ({_WHERE[c['place']]})" for c in rep["answer"]["cells"]
+            if was.get((c["who"], c["row"], c["place"])) != c["verdict"]]
+
+
+def _both_ways(rep: dict) -> list[str]:
+    """Both answers, where the correction of 28 Dec 2026 changed which trades are marked."""
+    was = rep.get("first_way")
+    if not was:
+        return []
+    old = {(c["who"], c["row"], c["place"]): c for c in was["cells"]}
+    rows = []
+    for c in rep["answer"]["cells"]:
+        o = old[c["who"], c["row"], c["place"]]
+        rows.append([_name(c), _WHERE[c["place"]], f"{o['trades']:,}", f"{c['trades']:,}", _pct(o["lead"]["per_trade"]),
+                     _pct(c["lead"]["per_trade"]), _num(o["lead"]["t"]), _num(c["lead"]["t"]), _num(o["bar"], sign=False),
+                     _num(c["bar"], sign=False), _num(o["scaled"]["t"]), _num(c["scaled"]["t"]),
+                     f"{o['verdict']} ({_failed_checks(o)})", f"{c['verdict']} ({_failed_checks(c)})"])
+    pieces = "; ".join(f"{_WHERE[mk]} piece{'s' if len(ps) > 1 else ''} {', '.join(map(str, ps))}"
+                       for mk, ps in was["pieces"].items())
+    differ = _ways_differ(rep)
+    return ["## The same run, put together the first way", "",
+            "The first run of the small-shares exam (the morning of 28 Dec 2026) found each piece's trades on that "
+            "piece's own calendar, and its pool then dropped the ones not bought on the market's next session. The pass "
+            "mark knows one calendar, the market's, so the program was corrected that day (docs/DECISIONS_2026-10-14.md, "
+            "*The words the earlier text left out*, A.3): a piece whose calendar is not the market's has its trades found "
+            f"again on the market's. In this run that was {pieces}. The answer above is the corrected one, and it is the "
+            "one that stands. So that both answers are printed, here is the same run marked the first way, with the bar "
+            "that way gives. The blind runs were not run a second time for it.", "",
+            ("**The verdict differs for " + ", ".join(differ) + ".**") if differ else
+            "Every verdict is the same either way.", "",
+            "How to read it: each pair is the first way, then the corrected way. In brackets after a verdict, the "
+            "conditions it failed.", "",
+            *_table(["who", "where", "trades, first", "trades", "lead %, first", "lead %", "errors, first", "errors",
+                     "the bar, first", "the bar", "check 5 errors, first", "check 5 errors", "verdict, first", "verdict"],
                     rows)]
 
 
@@ -955,10 +1600,15 @@ def _printed_only(rep: dict) -> list[str]:
              _pct(c["lead"]["error"], sign=False), _num(c["lead"]["t"]), _thousands(c["lead"]["early"]),
              _thousands(c["lead"]["late"]), _thousands(c["fund"]["early"]), _thousands(c["fund"]["late"]),
              _pct(c["year"]["per_trade"]), _num(c["scaled"]["t"])] for c in rep["answer"]["printed"]]
-    return ["## Beside the answer, never judged", "",
-            "How to read it: as the answer table, for three rows that sit no exam: PhaseMap's Watch cards, Momentum's "
-            "second rule, and Ignition on its own lower turnover floors. They cannot pass, however good a figure looks: "
-            "more rows are more chances to be lucky, and the bar does not allow for these.", "",
+    how = ("How to read it: as the answer table, for three rows that sit no exam: PhaseMap's Watch cards, Momentum's "
+           "second rule, and Ignition on its own lower turnover floors. They cannot pass, however good a figure looks: "
+           "more rows are more chances to be lucky, and the bar does not allow for these.")
+    if rep["run"].get("window"):               # the later exams of 28 December name their own printed rows
+        how = ("How to read it: as the answer table, for the rows this exam only prints (they are named under *What was "
+               "run*). They sit no exam and cannot pass, however good a figure looks: more rows are more chances to be "
+               "lucky, and the bar does not allow for these. Where a rule written first reads one of "
+               "them (the halt's control, and its trades without the Specs days), *In short* says what came of it.")
+    return ["## Beside the answer, never judged", "", how, "",
             *_table(["who", "where", "trades", "lead %", "error %", "errors", "early $k", "late $k", "fund early $k",
                      "fund late $k", "check 4 %", "check 5 errors"], rows)]
 
@@ -968,7 +1618,7 @@ def _other_ways(rep: dict) -> list[str]:
     cells = [c for c in rep["answer"]["cells"] if c["trades"]]
     low = [[_name(c), _WHERE[c["place"]], _pct(c["lead"]["per_trade"]), _pct(c["worst"]["per_trade"]),
             _num(c["worst"]["t"]), _thousands(c["worst_fund"]["early"]), _thousands(c["worst_fund"]["late"])]
-           for c in cells if c["who"] != "strongest"]
+           for c in cells if c["who"] not in ("strongest", "halt")]       # these two have no stop
     pays = [[_name(c), _WHERE[c["place"]], _pct(c["fund"]["per_trade"]), _pct(c["fund_pays"]["per_trade"]),
              _thousands(c["fund_pays"]["early"]), _thousands(c["fund_pays"]["late"])] for c in cells]
     days = [[_name(c), _WHERE[c["place"]], _pct(c["timing"]["per_trade"]), _pct(c["timing"]["error"], sign=False),
@@ -981,10 +1631,13 @@ def _other_ways(rep: dict) -> list[str]:
         best.append([_name(c), _WHERE[c["place"]], _pct(c["lead"]["per_trade"]), _pct(b["per_trade"]),
                      "none" if left is not None and left <= 0 else _pct(left, 0, sign=False),
                      ", ".join(f"{t['sym']} {_pct(t['lead'], 0)}" for t in b["best"])])
+    at_the_low = _table(["who", "where", "lead %", "at the low %", "errors", "fund early $k", "fund late $k"], low)
+    if not low and any(c["who"] == "halt" for c in cells):
+        at_the_low = ["Back from the halt has no stop, so there is nothing to print here.", ""]
     return ["## Stops sold at the day's low", "",
             "How to read it: the lead again, with every stop sold at the worst price of its day in place of its own "
             "level. The truth is between the two. The plain rule has no stop.", "",
-            *_table(["who", "where", "lead %", "at the low %", "errors", "fund early $k", "fund late $k"], low),
+            *at_the_low,
             "## The fund paying fees too", "",
             "How to read it: the lead over the index fund a trade, first with the fund paying nothing (as judged), then "
             "with it paying the same kind of fees as the contestant.", "",
@@ -1061,6 +1714,28 @@ def _no_trade(rep: dict) -> list[str]:
             *_table(["who", "where", "signals", "trades", "why not, and how often"], rows)]
 
 
+def _signals_by_year(rep: dict) -> list[str]:
+    """The lower bar and the halt: every row's signals, and the trades they became, by calendar year."""
+    by = rep["run"].get("signals_by_year")
+    if not by:
+        return []
+    years = sorted({y for counts in by.values() for rows in counts.values() for row in rows.values() for y in row})
+    groups = list(groups_of(rep["run"]["exam"])[0])         # the judged lines first, as everywhere
+    place = lambda line: groups.index(line) if line in groups else len(groups)
+    table = []
+    for mk, counts in by.items():
+        for who, row in sorted(((who, row) for who, rows in counts.items() for row in rows), key=place):
+            mine = counts[who][row]
+            table.append([_name({"who": who, "row": row}), _WHERE[mk], *(
+                f"{mine[y]['signals']:,} ({mine[y]['trades']:,})" if y in mine else "-" for y in years)])
+    return ["## Signals and trades by year", "",
+            "How to read it: how many signals each row gave in each calendar year, and in brackets how many of them became "
+            "a trade. The year is that of the session after the signal, the day of the buy. A row whose first years are "
+            "next to empty had no such days in the prices then, and its answer covers only the years that have them. "
+            "Counted before anything is left out of the marking.", "",
+            *_table(["who", "where", *years], table)]
+
+
 def _without_them(c: dict) -> list:
     """One contestant in one place without the trades that held a wrong price."""
     x = c["clean"]
@@ -1112,7 +1787,7 @@ def _every_month(rep: dict) -> list[str]:
            "How to read it: each figure is that month's lead added up over all trades, where 1 is the money put in one "
            "trade. For any column: *errors* is the average month divided by (the spread of the months, counted with one "
            "less than their number, over the root of their number); *early* is the sum of the months before "
-           f"{a['months'][a['late_from']] if a['late_from'] < len(a['months']) else config.LENS_TRIAL_LATE_FROM[:7]}, "
+           f"{a['months'][a['late_from']] if a['late_from'] < len(a['months']) else _dates(rep['run'])[1][:7]}, "
            "*late* the rest; the lead a trade is the whole sum over the number of trades. *The bar* comes from the first "
            "table too, without the columns that held something in too few months: luck_bar in "
            f"scanner/lens_trial_score.py, seed {config.LENS_TRIAL_SEED}. Check 4 and check 6 have no months here: their "
@@ -1127,11 +1802,10 @@ def _every_month(rep: dict) -> list[str]:
 
 def report_lines(rep: dict) -> list[str]:
     """The whole report as markdown, plain ASCII."""
-    parts = (_opening, _in_short, _what_was_run, _the_blind_runs, _the_answer, _still_hiding, _cannot_tell,
-             _the_money, _each_year, _printed_only, _other_ways, _how_alike, _no_trade, _wrong_prices,
-             _broken_shares, _every_month)
-    title = "# The small end of the ASX" if rep["run"].get("exam") == "small" else "# The four-way test"
-    lines = [title, "", *(line for part in parts for line in part(rep))]
+    parts = (_opening, _in_short, _what_was_run, _reading_rules, _the_blind_runs, _the_answer, _both_ways, _still_hiding,
+             _cannot_tell, _the_money, _each_year, _printed_only, _other_ways, _how_alike, _no_trade,
+             _signals_by_year, _wrong_prices, _broken_shares, _every_month)
+    lines = [_title(rep["run"]), "", *(line for part in parts for line in part(rep))]
     return [line.encode("ascii", "replace").decode("ascii") for line in lines]
 
 
@@ -1139,12 +1813,19 @@ def report_lines(rep: dict) -> list[str]:
 
 def _cmd_plan(a) -> None:
     pieces = pieces_for(a.pieces)
+    put_in_force(a.exam)
     doc = make_list(pieces, a.exam)
     atomic_write(pathlib.Path(a.out), json.dumps(doc))
     for mk, b in doc["markets"].items():
         print(f"{mk}: {len(b['names'])} names ({b['products_out']} listed products left out, funds too)")
     print(f"{sum(len(b['names']) for b in doc['markets'].values())} names, {doc['period']}, {pieces} pieces; "
           f"list {doc['digest']}, commit {doc['commit']}, settings {doc['settings']['digest']}")
+    window = window_of(a.exam)
+    if window and a.exam != "small":
+        print(f"exam {a.exam}: buys from {window['from']}" + (f" to {window['to']}" if window["to"] else "")
+              + f", late years from {window['late_from']}"
+              + (f"; prices kept from {window['bars_from'] or 'the start of the download'} to {window['to']}"
+                 if window["to"] else ""))
     if a.github_output:
         with open(a.github_output, "a", encoding="utf-8") as fh:
             fh.write(f"pieces={json.dumps(list(range(1, pieces + 1)))}\ncount={pieces}\n")
@@ -1152,6 +1833,7 @@ def _cmd_plan(a) -> None:
 
 def _cmd_piece(a) -> None:
     doc = read_list(a.universe)
+    put_in_force(exam_of(doc))
     workers = a.workers if a.workers > 0 else vp.default_workers()
     got = run_piece(doc, a.piece, workers)
     head = got["head"]
@@ -1174,6 +1856,7 @@ def _cmd_piece(a) -> None:
 
 def _cmd_pool(a) -> None:
     doc = read_list(a.universe)
+    put_in_force(exam_of(doc))
     report = pooled_report(doc, a.pieces, a.workers if a.workers > 0 else vp.default_workers())
     out = pathlib.Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -1194,8 +1877,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--pieces", default="auto", help="auto (config's count) or an allowed count")
     p.add_argument("--out", required=True)
     p.add_argument("--github-output", default=None, help="append pieces=[...] and count= here")
-    p.add_argument("--exam", default="four", choices=["four", "small"],
-                   help="four = the exam of 23 Dec; small = the small end of the ASX (28 Dec)")
+    p.add_argument("--exam", default="four", choices=list(exams()),
+                   help="four = the exam of 23 Dec; small = the small end of the ASX (28 Dec); early, bands, halt, "
+                        "bands-early, halt-early = the later exams of 28 Dec (config.LENS_TRIAL_SMALL_EXAMS)")
     p.set_defaults(run=_cmd_plan)
     p = sub.add_parser("piece", help="price one piece and find the screens' trades in it")
     p.add_argument("--universe", required=True)

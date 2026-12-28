@@ -1222,6 +1222,39 @@ LENS_TRIAL_SMALL_DOLLARS = (50_000, 250_000)
 LENS_TRIAL_SMALL_SPECS_HOLD = 40        # Specs with no target hit: out after this many daily prices held
 LENS_TRIAL_SMALL_SPECS_STREAK = 5       # a Specs card within this many bars of the last one is the same run of days
 LENS_TRIAL_SMALL_TICKS = VIVEK_ASSUMED_TICK_SIZE["asx"]   # the ASSUMED price steps: printed, never charged
+# 28 Dec 2026, later that day (the decision doc, "the checks on the small-shares pass,
+# a lower bar, and one left-field rule"; pushed before any of it was built, and
+# tests/test_small_trial_more.py holds every number here to its sentences). Five more
+# exams of the same family, each started by its own word in the kick file.
+# Which years an exam reads: the first day a buy counts, the first day of its late
+# years, the last day of prices, the first day of prices kept (None = all the
+# download gives) and what the download is asked for. "late" is the morning's own
+# window; "early" is the years before 2019. BOTH have a last day of prices: the law
+# gives the later exams "2019 to 2026" ("four lines, on 2019 to 2026", "2019 to 2026
+# by month") and calls the morning's own years "eight years and 96 months". The
+# morning's prices ended on 24 Dec 2026, so nothing was cut then; a run whose download
+# reaches 2027 has every later price cut off before anything is looked for, exactly as
+# the years before 2019 end on 31 Dec 2018, and marks the same 96 months.
+LENS_TRIAL_SMALL_WINDOWS = {
+    "late": {"from": LENS_TRIAL_FROM, "late_from": LENS_TRIAL_LATE_FROM, "to": "2026-12-31", "bars_from": None,
+             "period": LENS_TRIAL_PERIOD},
+    "early": {"from": "2011-01-01", "late_from": "2015-01-01", "to": "2018-12-31", "bars_from": "2008-01-01",
+              "period": "max"},
+}
+# The kick file's word -> (who sits it, which years). "small" is the morning's exam;
+# "bands" cuts its ground in two at LENS_TRIAL_SMALL_SPLIT; "halt" is the one
+# left-field rule, back from the halt. No other word runs anything of this family.
+LENS_TRIAL_SMALL_EXAMS = {
+    "small": ("small", "late"), "early": ("small", "early"),
+    "bands": ("bands", "late"), "bands-early": ("bands", "early"),
+    "halt": ("halt", "late"), "halt-early": ("halt", "early"),
+}
+LENS_TRIAL_SMALL_SPLIT = 100_000        # the lower bar: under it the smallest half, from it the larger one
+LENS_TRIAL_SMALL_HALT_MIN = 2           # back from the halt: this many sessions in a row without a trade ...
+LENS_TRIAL_SMALL_HALT_MAX = 5           # ... up to this many (a week); longer is a rebuild of the company
+LENS_TRIAL_SMALL_HALT_CLEAN = LENS_TRIAL_DOLLAR_SESSIONS  # it traded on each of this many sessions before the halt
+# Its hold is INSIDER_TRIAL_HOLD (below), the project's one other news rule; a return
+# more than LENS_TRIAL_DAY_LIMIT times its last close is a wrong price, as everywhere.
 LENS_TRIAL_PIECES = 16
 LENS_TRIAL_PIECE_MIN_PRICED = 0.90      # a piece priced under this share of its names opens the report
 LENS_TRIAL_PIECE_CHOICES = (8, 16)      # what the button may ask for instead of LENS_TRIAL_PIECES
