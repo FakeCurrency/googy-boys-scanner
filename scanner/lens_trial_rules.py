@@ -34,7 +34,7 @@ from phasemap.engine.indicators import compute_indicators
 from phasemap.engine.scanner import clean_bars
 from phasemap.engine.setup_engine import SetupEngine
 
-from . import config
+from . import config, spec
 from .ignition import backtest as ignition_replay
 from .ignition import engine as ignition
 from .momentum import backtest as momentum
@@ -141,7 +141,7 @@ def wrong_prices(b: Bars) -> tuple[np.ndarray, Bars]:
     return wrong(b.o), seen
 
 
-def buyable(b: Bars, floors: tuple[float, float] | None = None) -> np.ndarray:
+def buyable(b: Bars, floors: tuple[float, float] | None = None, under: float | None = None) -> np.ndarray:
     """Per bar: could the bot have bought this share on what was known at that
     close? Its price floor on the close; its turnover floor, and its ceiling on a
     position's part of a day's turnover, on the average of the last 20 bars; a year
@@ -154,7 +154,21 @@ def buyable(b: Bars, floors: tuple[float, float] | None = None) -> np.ndarray:
     dollars = pd.Series(b.c * b.v).rolling(config.LENS_TRIAL_DOLLAR_SESSIONS).mean().to_numpy()
     seasoned = np.arange(1, len(b.day) + 1) >= config.LENS_TRIAL_MIN_SESSIONS
     # an average nobody can work out yet is NaN, and NaN >= x is False: not buyable
-    return (b.c >= floors[0]) & (dollars >= floors[1]) & seasoned & (b.v > 0)
+    ok = (b.c >= floors[0]) & (dollars >= floors[1]) & seasoned & (b.v > 0)
+    # ``under`` = a ceiling on the same average: only shares that trade LESS than this
+    return ok if under is None else ok & (dollars < under)
+
+
+def can_buy_of(market: str, exam: str = "four") -> dict:
+    """{row: the rule that says at each bar whether a share could be bought}. The exam
+    of 23 December goes by the bot's floors (Ignition's printed row by its own); the
+    small-shares exam of 28 December by a band of turnover, with no price floor."""
+    if exam == "small":
+        least, most = (float(x) for x in config.LENS_TRIAL_SMALL_DOLLARS)
+        band = lambda b: buyable(b, (0.0, least), under=most)
+        return {"judged": band, "grade_b": band, "any_turnover": lambda b: buyable(b, (0.0, least))}
+    own = (0.0, float(config.IGNITION_MIN_BASE_TURNOVER[market]))
+    return {"judged": buyable, "own_floors": lambda b: buyable(b, own)}
 
 
 # ── the three screens' own signals ───────────────────────────────────────────
@@ -238,11 +252,56 @@ def ignition_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
                          left_out="design_case" if drawn_from else "")
 
 
+def ignition_small_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
+    """Ignition's triggers once each: the small-shares exam has one row for it."""
+    return (s for s in ignition_signals(b, frame) if s.row == "judged")
+
+
+def specs_signals(b: Bars, frame: pd.DataFrame) -> Iterator[Signal]:
+    """Every card the Specs page could have listed: the screen's own gates, its grade as
+    the page shows it, its stop and its one target (scanner/spec.py), on the first day
+    of a run of days it fires on, counted as its own replay counts them
+    (scanner/spec_backtest.py, whose loop this follows). All of it is sold at the
+    target; with none hit it is out after LENS_TRIAL_SMALL_SPECS_HOLD daily prices. An
+    A+ or A comes twice: judged among the small shares, printed among every share over
+    the lower turnover floor. A B is printed only."""
+    df = frame.rename_axis("Date").reset_index()
+    volume = pd.Series(b.v)
+    usual = volume.rolling(config.SPEC_VOL_LOOKBACK).mean().shift(1).to_numpy()
+    lately = volume.rolling(config.SPEC_VOL_RECENT).max().to_numpy()
+    last = -(10 ** 9)
+    for i in range(config.SPEC_MIN_HISTORY, len(b.day)):
+        # the replay's own two cheap gates, so the screen itself only runs where it could fire
+        if not 0 < b.c[i] <= config.SPEC_MAX_PRICE or not (usual[i] > 0 and lately[i] / usual[i] >= config.SPEC_VOL_SPIKE):
+            continue
+        seen = df.iloc[:i + 1]
+        sig = spec.evaluate(seen, max_price=config.SPEC_MAX_PRICE)
+        if not sig:
+            continue
+        fresh, last = i - last > config.LENS_TRIAL_SMALL_SPECS_STREAK, i
+        if not fresh:
+            continue
+        grade = spec.score_and_grade(sig)[1]
+        levels = spec.compute_levels(seen, sig) if grade else None
+        if not levels or levels.get("rr", 0) <= 0:
+            continue
+        shown = spec.published_grade(grade, levels["rr"])
+        for row in ("judged", "any_turnover") if shown in ("A+", "A") else ("grade_b",) if shown == "B" else ():
+            yield Signal(row=row, i=i, stop=float(levels["stop"]), targets=(float(levels["target"]),),
+                         scale=(1.0,), done=float(levels["target"]), hold=int(config.LENS_TRIAL_SMALL_SPECS_HOLD))
+
+
 # who -> (its signals, its rows). Only "judged" is marked; the others are printed.
 SCREENS = {
     "phasemap": (phasemap_signals, ("judged", "watch")),
     "momentum": (momentum_signals, ("judged", "rule_b")),
     "ignition": (ignition_signals, ("judged", "own_floors")),
+}
+
+
+SMALL_SCREENS = {
+    "specs": (specs_signals, ("judged", "grade_b", "any_turnover")),
+    "ignition": (ignition_small_signals, ("judged",)),
 }
 
 
@@ -297,12 +356,13 @@ def _sales(b: Bars, fills: np.ndarray, first: int, last: int, s: Signal) -> tupl
     return legs, worst
 
 
-def trades_of(b: Bars, sessions: np.ndarray) -> tuple[list[dict], dict]:
+def trades_of(b: Bars, sessions: np.ndarray, exam: str = "four") -> tuple[list[dict], dict]:
     """(every trade the three screens made in this share, what became of each row's
     signals: {who: {row: {"signals": n, "trades": n, and n for each reason why not}}}).
     ``sessions`` = ``sessions_of`` the market."""
     trades: list[dict] = []
-    counts = {who: {row: {"signals": 0, "trades": 0} for row in rows} for who, (_, rows) in SCREENS.items()}
+    screens = SMALL_SCREENS if exam == "small" else SCREENS       # read here: a test may put its own in
+    counts = {who: {row: {"signals": 0, "trades": 0} for row in rows} for who, (_, rows) in screens.items()}
     on = np.isin(b.day, sessions)
     if not on.any() or len(b.day) < config.LENS_TRIAL_MIN_SESSIONS:
         return trades, counts                               # nothing in it could be bought on any day
@@ -314,11 +374,10 @@ def trades_of(b: Bars, sessions: np.ndarray) -> tuple[list[dict], dict]:
     buy = np.searchsorted(b.day, next_day).clip(max=last)   # ... and its bar in this share, if the
     trades_then = (b.day[buy] == next_day) & traded[buy]    # share trades that day
     counted = after >= np.searchsorted(sessions, np.datetime64(config.LENS_TRIAL_FROM, "D").astype(np.int64))
-    own = (0.0, ignition.Params.from_config(b.market).min_base_turnover)
-    can_buy = {row: buyable(b, own if row == "own_floors" else None)
-               for _, rows in SCREENS.values() for row in rows}
+    rules = can_buy_of(b.market, exam)
+    can_buy = {row: rules.get(row, rules["judged"])(b) for _, rows in screens.values() for row in rows}
     frame = _frame(b)
-    for who, (find, rows) in SCREENS.items():
+    for who, (find, rows) in screens.items():
         free = dict.fromkeys(rows, 0)                       # the day each row's last trade was closed
         for s in sorted(find(b, frame), key=lambda s: s.i):
             i, tally = s.i, counts[who][s.row]

@@ -70,10 +70,33 @@ _BORROWED = ("MARKETS", "BAR_FINAL", "PRODUCT_NAME_PATTERNS", "VIVEK_BOT_EXCLUDE
              "VIVEK_BOT_EXCLUDE_PRODUCTS", "VIVEK_BOT_MIN_PRICE", "VIVEK_BOT_MIN_ADV",
              "VIVEK_BOT_MAX_NOTIONAL_PCT_ADV", "VIVEK_BOT_MIN_STOP_PCT", "VIVEK_BOT_MAX_STOP_PCT",
              "VIVEK_BOT_POSITION_NOTIONAL", "VIVEK_SLIPPAGE_BPS", "VIVEK_COMMISSION_BPS",
-             "VIVEK_ASSUMED_BROKER_MIN_FEE")
+             "VIVEK_ASSUMED_BROKER_MIN_FEE",
+             # what Specs' own code reads beside its SPEC_ numbers (the small-shares exam)
+             "STOP_BUFFER", "RESIST_LOOKBACK", "PIVOT_WINDOW", "MIN_TRADEABLE_RR", "DEMOTE_LOW_RR")
 # What a piece has to say about itself before the pool can judge it.
 _HEAD = ("piece", "of", "list", "listed_at", "period", "commit", "settings", "minutes", "markets", "failed")
 _EPOCH = dt.date(1970, 1, 1)
+
+
+# ── which exam ───────────────────────────────────────────────────────────────
+# "four" is the exam of 23 December. "small" (28 December) is the same marking on the
+# small end of one market: Specs, Ignition and the plain rule, among shares that trade
+# too little for the bot. The list says which one it was made for, so every piece and
+# the pool sit the same one.
+
+def exam_of(doc: dict) -> str:
+    return str(doc.get("exam") or "four")
+
+
+def markets_of(exam: str) -> tuple:
+    return tuple(config.LENS_TRIAL_SMALL_MARKETS if exam == "small" else config.LENS_TRIAL_MARKETS)
+
+
+def groups_of(exam: str) -> tuple[tuple, int]:
+    """The small-shares exam: (who sits it and each printed row, how many of them are
+    judged). The exam of 23 December keeps the marking's own."""
+    return ((("specs", "judged"), ("ignition", "judged"), ("strongest", "judged"),
+             ("specs", "grade_b"), ("specs", "any_turnover")), 3)
 
 
 # ── the doors to the other two parts ─────────────────────────────────────────
@@ -136,7 +159,7 @@ def settings() -> dict:
     import phasemap.config as pm
 
     from .momentum import config as mo
-    ours = sorted(n for n in dir(config) if n.startswith(("LENS_TRIAL_", "IGNITION_")))
+    ours = sorted(n for n in dir(config) if n.startswith(("LENS_TRIAL_", "IGNITION_", "SPEC_")))
     rulesets = {"phasemap": pm.RULESET_VERSION, "momentum": mo.RULESET_VERSION,
                 "ignition": config.IGNITION_RULESET_VERSION}
     every = {"config": {n: rp._plain(getattr(config, n)) for n in (*ours, *_BORROWED)},
@@ -159,14 +182,14 @@ def pieces_for(asked: str | int = "auto") -> int:
     return int(asked)
 
 
-def make_list(pieces: int) -> dict:
+def make_list(pieces: int, exam: str = "four") -> dict:
     """Load each market's list once and write down every name the test asks for
     (``market_names`` has already left out the funds and the listed products)."""
     from .universe import _CACHE_MIN
     out, problems, commit = {}, [], rp.code_commit()
     if not commit:
         problems.append("nobody can tell which commit this code is, so a piece made by another one would not be seen")
-    for mk in config.LENS_TRIAL_MARKETS:
+    for mk in markets_of(exam):
         names, facts = vp.market_names(mk, None)
         twice = sorted({s for key in ("symbol", "yf")
                         for s, n in Counter(str(u.get(key)) for u in names).items() if n > 1})
@@ -183,7 +206,7 @@ def make_list(pieces: int) -> dict:
                    "products_out": int((facts.get("product_rule") or {}).get("universe_removed", 0))}
     if problems:
         raise Refused(problems)
-    return {"kind": LIST_KIND, "schema": SCHEMA, "made_at": utc_now_iso(),
+    return {"kind": LIST_KIND, "schema": SCHEMA, "made_at": utc_now_iso(), "exam": exam,
             "period": config.LENS_TRIAL_PERIOD, "pieces": int(pieces), "commit": commit,
             "settings": settings(), "digest": rp._digest(out), "markets": out}
 
@@ -253,9 +276,9 @@ def _bars(mk: str, names: list[dict], frames: dict) -> tuple[list, list[dict]]:
     return bars, broke
 
 
-def _funds() -> list[tuple[str, str]]:
-    """(market, ticker) of this test's two index funds."""
-    return [(mk, config.LENS_TRIAL_FUND[mk]) for mk in config.LENS_TRIAL_MARKETS]
+def _funds(doc: dict | None = None) -> list[tuple[str, str]]:
+    """(market, ticker) of this test's index funds: one for each market on the list."""
+    return [(mk, config.LENS_TRIAL_FUND[mk]) for mk in (doc["markets"] if doc else config.LENS_TRIAL_MARKETS)]
 
 
 def fund_bars(period: str, funds: list[tuple[str, str]] | None = None) -> list:
@@ -285,7 +308,7 @@ def run_piece(doc: dict, piece: int, workers: int = 1) -> dict:
     if not 1 <= piece <= int(doc["pieces"]):
         raise Refused([f"there is no piece {piece} in a run of {doc['pieces']}"])
     t0 = time.time()
-    funds = fund_bars(doc["period"]) if piece == 1 else []
+    funds = fund_bars(doc["period"], _funds(doc)) if piece == 1 else []
     markets, shares, failed = {}, [], []
     for mk, names in rp.piece_names(doc, piece).items():
         frames, sources = vb.fetch_market_frames(mk, names, doc["period"]) if names else ({}, {})
@@ -301,6 +324,8 @@ def run_piece(doc: dict, piece: int, workers: int = 1) -> dict:
         raise Refused([f"piece {piece} got no price at all for {mk}: run it again" for mk in dead])
     trades: list[dict] = []
     find = _rules().trades_of
+    if exam_of(doc) != "four":
+        find = functools.partial(find, exam=exam_of(doc))
     sessions = {mk: _rules().sessions_of([b for b in shares if b.market == mk]) for mk in markets}
     log.info("[trial] piece %d: %d shares priced in %.1f min, looking for trades",
              piece, len(shares), (time.time() - t0) / 60)
@@ -441,7 +466,7 @@ def _faults(doc: dict, piece: int, got: dict, funds: list[tuple[str, str]] | Non
     loose = sorted({(t["mk"], t["sym"]) for t in got["trades"]} - held)
     if loose:
         out.append("holds trades in " + ", ".join(t for _, t in loose[:10]) + " but no bars for them")
-    want = [ticker for _mk, ticker in funds or _funds()] if piece == 1 else []
+    want = [ticker for _mk, ticker in funds or _funds(doc)] if piece == 1 else []
     if [b.ticker for b in got["funds"]] != want:
         out.append("does not hold the two index funds" if want else "holds an index fund, piece 1's job")
     return out
@@ -541,23 +566,29 @@ def bars_end(shares: dict[str, list], heads: dict) -> dict[str, dict[str, list[i
 
 # ── marking the whole list ───────────────────────────────────────────────────
 
-def _buyable_of(mk: str) -> dict:
+def _buyable_of(mk: str, exam: str = "four") -> dict:
     """Which shares could be bought at a close: by the bot's own floors, and for
-    Ignition's printed row by Ignition's own (no price floor, a lower turnover)."""
+    Ignition's printed row by Ignition's own (no price floor, a lower turnover). The
+    small-shares exam has its own rows, and the rules say which shares each may buy."""
+    if exam != "four":
+        return _rules().can_buy_of(mk, exam)
     can = _rules().buyable
     return {"judged": can,
             "own_floors": functools.partial(can, floors=(0.0, float(config.IGNITION_MIN_BASE_TURNOVER[mk])))}
 
 
-def _exam(got: dict):
+def _exam(got: dict, exam: str = "four"):
     """The pooled shares and trades, the plain rule's trades added, ready to mark."""
     score, markets = _score(), {}
     try:
         for mk, shares in got["shares"].items():
-            markets[mk] = score.build(mk, shares, got["funds"][mk], got["sessions"][mk], _buyable_of(mk))
+            markets[mk] = score.build(mk, shares, got["funds"][mk], got["sessions"][mk], _buyable_of(mk, exam))
         trades = [t for found in got["trades"].values() for t in found]
         trades += [t for m in markets.values() for t in score.strongest_trades(m)]
-        return score.prepare(markets, trades)
+        if exam == "four":
+            return score.prepare(markets, trades)
+        groups, n_judged = groups_of(exam)
+        return score.prepare(markets, trades, groups=groups, n_judged=n_judged)
     except ValueError as e:                    # a trade that does not fit the bars it came from
         raise Refused([f"the marking stopped: {_plain_text(e)}"]) from e
 
@@ -614,12 +645,22 @@ def pooled_report(doc: dict, folder, workers: int = 1) -> dict:
     run = run_block(doc, got)
     for t in run["thin"]:
         print(f"::warning::four-way test: {rp.thin_line(t)}", flush=True)
-    exam = _exam(got)
+    which = exam_of(doc)
+    run["exam"] = which
+    exam = _exam(got, which)
     # Said before any answer is worked out, so that nobody can read an answer
     # first and then decide what to think of the marking.
     blind = blind_runs(exam, workers)
     print(f"\n{blind_line(blind)}\n", flush=True)
     answer = _score().mark(exam)
+    if len(doc["markets"]) == 1:
+        # One market: "both" says the same as the market does, line for line (and the
+        # same line twice moves no bar). It is printed once.
+        one = lambda rows: [r for r in rows if (r["place"] if isinstance(r, dict) else r[1]) != "both"]
+        answer["cells"], answer["printed"] = one(answer["cells"]), one(answer["printed"])
+        blind["where"], blind["leans"] = one(blind["where"]), one(blind["leans"])
+    if which == "small":
+        run["price_step"] = price_step(got)
     if not blind["ok"]:
         print("::warning::four-way test: NO ANSWER, the marking itself failed its own check", flush=True)
         for c in answer["cells"]:
@@ -629,11 +670,30 @@ def pooled_report(doc: dict, folder, workers: int = 1) -> dict:
             "off_calendar": got["off_calendar"], "trades": _score().per_trade(exam)}
 
 
+def price_step(got: dict) -> dict:
+    """The size of one price step at the buys of Specs' judged row, as a share of the
+    price paid (the ASSUMED schedule in config): printed, never charged."""
+    steps = []
+    for mk, trades in got["trades"].items():
+        table = config.LENS_TRIAL_SMALL_TICKS if mk == "asx" else ()
+        for t in trades:
+            if (t["who"], t["row"]) == ("specs", "judged"):
+                step = next((tick for below, tick in table if below is None or t["px"] < below), None)
+                if step:
+                    steps.append(step / t["px"])
+    if not steps:
+        return {"buys": 0}
+    q = np.quantile(steps, [0.25, 0.5, 0.75])
+    return {"buys": len(steps), "quarter": float(q[0]), "half": float(q[1]), "three_quarters": float(q[2])}
+
+
 # ── the report ───────────────────────────────────────────────────────────────
 
 NO_ANSWER = "NO ANSWER"
-_WHO = {"phasemap": "PhaseMap", "momentum": "Momentum", "ignition": "Ignition", "strongest": "Plain rule"}
-_ROW = {"watch": "PhaseMap, Watch cards", "rule_b": "Momentum, rule B", "own_floors": "Ignition, its own floors"}
+_WHO = {"phasemap": "PhaseMap", "momentum": "Momentum", "ignition": "Ignition", "strongest": "Plain rule",
+        "specs": "Specs"}
+_ROW = {"watch": "PhaseMap, Watch cards", "rule_b": "Momentum, rule B", "own_floors": "Ignition, its own floors",
+        "grade_b": "Specs, B cards", "any_turnover": "Specs, any turnover"}
 _WHERE = {"both": "both", "asx": "ASX", "nasdaq": "NASDAQ"}
 _CHECK = {"beats_luck": "1", "both_halves": "2", "beats_the_fund": "3", "same_past_year": "4",
           "same_jumpiness": "5", "no_wrong_prices": "6"}
@@ -724,13 +784,26 @@ def _in_short(rep: dict) -> list[str]:
             "- TOO FEW: it held shares in too few months to be judged.", "",
             "How to read it: the verdict, and in brackets how much more a trade made than similar shares bought the same "
             "day, of the money put in and before fees. *Both* is the two markets together.", "",
-            *_table(["who", *_WHERE.values()], [[who, *cells] for who, cells in by.items()])]
+            *_table(["who", *dict.fromkeys(_WHERE[c["place"]] for c in rep["answer"]["cells"])],
+                    [[who, *cells] for who, cells in by.items()])]
 
 
 def _what_was_run(rep: dict) -> list[str]:
     run, rules = rep["run"], rep["run"]["settings"]["rulesets"]
     late = config.LENS_TRIAL_LATE_FROM[:4]
-    out = ["## What was run", "",
+    small = []
+    if run.get("exam") == "small":
+        least, most = config.LENS_TRIAL_SMALL_DOLLARS
+        small = [f"**The small end of the ASX (28 Dec 2026).** Not the four contestants described below: Specs' A+ "
+                 f"and A cards, Ignition's triggers and the plain rule, on the ASX alone, and only among shares that "
+                 f"traded A${least:,.0f} to under A${most:,.0f} a day on average over the 20 sessions before. The "
+                 "similar shares come from the same shares. The marking is the one described below.", ""]
+        step = run.get("price_step") or {}
+        if step.get("buys"):
+            small += [f"One price step at Specs' {step['buys']:,} judged buys was {100 * step['half']:.1f}% of the price "
+                      f"paid for the middle one ({100 * step['quarter']:.1f}% to {100 * step['three_quarters']:.1f}% for "
+                      "the middle half). Nothing in this report charges for it.", ""]
+    out = ["## What was run", "", *small,
            "Three screens and one plain rule, longs only, every buy $"
            f"{float(config.VIVEK_BOT_POSITION_NOTIONAL):,.0f}. The plain rule holds the {config.LENS_TRIAL_STRONGEST_N} "
            "strongest shares of the past year on each market. Each is set against two opponents: a similar share (the "
@@ -1057,7 +1130,8 @@ def report_lines(rep: dict) -> list[str]:
     parts = (_opening, _in_short, _what_was_run, _the_blind_runs, _the_answer, _still_hiding, _cannot_tell,
              _the_money, _each_year, _printed_only, _other_ways, _how_alike, _no_trade, _wrong_prices,
              _broken_shares, _every_month)
-    lines = ["# The four-way test", "", *(line for part in parts for line in part(rep))]
+    title = "# The small end of the ASX" if rep["run"].get("exam") == "small" else "# The four-way test"
+    lines = [title, "", *(line for part in parts for line in part(rep))]
     return [line.encode("ascii", "replace").decode("ascii") for line in lines]
 
 
@@ -1065,7 +1139,7 @@ def report_lines(rep: dict) -> list[str]:
 
 def _cmd_plan(a) -> None:
     pieces = pieces_for(a.pieces)
-    doc = make_list(pieces)
+    doc = make_list(pieces, a.exam)
     atomic_write(pathlib.Path(a.out), json.dumps(doc))
     for mk, b in doc["markets"].items():
         print(f"{mk}: {len(b['names'])} names ({b['products_out']} listed products left out, funds too)")
@@ -1120,6 +1194,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--pieces", default="auto", help="auto (config's count) or an allowed count")
     p.add_argument("--out", required=True)
     p.add_argument("--github-output", default=None, help="append pieces=[...] and count= here")
+    p.add_argument("--exam", default="four", choices=["four", "small"],
+                   help="four = the exam of 23 Dec; small = the small end of the ASX (28 Dec)")
     p.set_defaults(run=_cmd_plan)
     p = sub.add_parser("piece", help="price one piece and find the screens' trades in it")
     p.add_argument("--universe", required=True)

@@ -1214,6 +1214,14 @@ LENS_TRIAL_BEST_TRADES = 5
 LENS_TRIAL_SEED = 20261223
 LENS_TRIAL_BLIND_RUNS = 40              # contestants that pick names blindly, marked before any answer is read
 LENS_TRIAL_BLIND_MAX_PASSES = 5         # more of them passing than this = the marking is wrong
+# The small end of the ASX (28 Dec 2026; the decision doc, "the small end of the ASX
+# takes the same exam"): the same marking on one market, among shares whose 20-session
+# average turnover is from the first figure to under the second (the bot's own floor).
+LENS_TRIAL_SMALL_MARKETS = ("asx",)
+LENS_TRIAL_SMALL_DOLLARS = (50_000, 250_000)
+LENS_TRIAL_SMALL_SPECS_HOLD = 40        # Specs with no target hit: out after this many daily prices held
+LENS_TRIAL_SMALL_SPECS_STREAK = 5       # a Specs card within this many bars of the last one is the same run of days
+LENS_TRIAL_SMALL_TICKS = VIVEK_ASSUMED_TICK_SIZE["asx"]   # the ASSUMED price steps: printed, never charged
 LENS_TRIAL_PIECES = 16
 LENS_TRIAL_PIECE_MIN_PRICED = 0.90      # a piece priced under this share of its names opens the report
 LENS_TRIAL_PIECE_CHOICES = (8, 16)      # what the button may ask for instead of LENS_TRIAL_PIECES
