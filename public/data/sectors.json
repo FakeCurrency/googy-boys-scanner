@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T02:24:31+11:00",
+  "generated_at": "2026-12-29T02:43:52+11:00",
   "tz_label": "AEDT",
   "markets": {
     "asx": {
@@ -479,9 +479,9 @@
         {
           "symbol": "SPX",
           "name": "S&P 500",
-          "last": 7399.1,
-          "chg": -31.79,
-          "chg_pct": -0.43,
+          "last": 7397.4,
+          "chg": -33.49,
+          "chg_pct": -0.45,
           "closes": [
             [
               "2026-12-24",
@@ -489,16 +489,16 @@
             ],
             [
               "2026-12-28",
-              7399.1401
+              7397.4399
             ]
           ]
         },
         {
           "symbol": "COMP",
           "name": "Nasdaq",
-          "last": 24997.5,
-          "chg": -189.63,
-          "chg_pct": -0.75,
+          "last": 24982.6,
+          "chg": -204.57,
+          "chg_pct": -0.81,
           "closes": [
             [
               "2026-12-24",
@@ -506,16 +506,16 @@
             ],
             [
               "2026-12-28",
-              24997.5215
+              24982.582
             ]
           ]
         },
         {
           "symbol": "DJI",
           "name": "Dow Jones",
-          "last": 50438.1,
-          "chg": -101.01,
-          "chg_pct": -0.2,
+          "last": 50443.7,
+          "chg": -95.46,
+          "chg_pct": -0.19,
           "closes": [
             [
               "2026-12-24",
@@ -523,16 +523,16 @@
             ],
             [
               "2026-12-28",
-              50438.1406
+              50443.6914
             ]
           ]
         },
         {
           "symbol": "RUT",
           "name": "Russell 2000",
-          "last": 2697.0,
-          "chg": -4.37,
-          "chg_pct": -0.16,
+          "last": 2700.3,
+          "chg": -1.13,
+          "chg_pct": -0.04,
           "closes": [
             [
               "2026-12-24",
@@ -540,16 +540,16 @@
             ],
             [
               "2026-12-28",
-              2697.031
+              2700.2739
             ]
           ]
         },
         {
           "symbol": "VIX",
           "name": "VIX",
-          "last": 16.55,
-          "chg": 1.73,
-          "chg_pct": 11.67,
+          "last": 16.15,
+          "chg": 1.33,
+          "chg_pct": 8.97,
           "closes": [
             [
               "2026-12-24",
@@ -557,7 +557,7 @@
             ],
             [
               "2026-12-28",
-              16.55
+              16.15
             ]
           ]
         },
@@ -565,8 +565,8 @@
           "symbol": "US10Y",
           "name": "10Y Yield",
           "last": 5.03,
-          "chg": 0.0,
-          "chg_pct": 0.0,
+          "chg": -0.0,
+          "chg_pct": -0.04,
           "closes": [
             [
               "2026-12-24",
@@ -574,7 +574,7 @@
             ],
             [
               "2026-12-28",
-              5.028
+              5.026
             ]
           ]
         }
@@ -583,9 +583,9 @@
         {
           "symbol": "XLK",
           "name": "Technology",
-          "last": 166.2,
-          "chg": -1.36,
-          "chg_pct": -0.81,
+          "last": 166.01,
+          "chg": -1.55,
+          "chg_pct": -0.93,
           "closes": [
             [
               "2026-12-24",
@@ -593,16 +593,16 @@
             ],
             [
               "2026-12-28",
-              166.2
+              166.01
             ]
           ]
         },
         {
           "symbol": "XLF",
           "name": "Financials",
-          "last": 56.03,
-          "chg": -0.07,
-          "chg_pct": -0.12,
+          "last": 56.04,
+          "chg": -0.06,
+          "chg_pct": -0.11,
           "closes": [
             [
               "2026-12-24",
@@ -610,16 +610,16 @@
             ],
             [
               "2026-12-28",
-              56.03
+              56.04
             ]
           ]
         },
         {
           "symbol": "XLE",
           "name": "Energy",
-          "last": 62.18,
-          "chg": 0.1,
-          "chg_pct": 0.16,
+          "last": 62.25,
+          "chg": 0.17,
+          "chg_pct": 0.28,
           "closes": [
             [
               "2026-12-24",
@@ -627,16 +627,16 @@
             ],
             [
               "2026-12-28",
-              62.18
+              62.2544
             ]
           ]
         },
         {
           "symbol": "XLV",
           "name": "Health Care",
-          "last": 181.38,
-          "chg": -0.1,
-          "chg_pct": -0.06,
+          "last": 181.54,
+          "chg": 0.06,
+          "chg_pct": 0.03,
           "closes": [
             [
               "2026-12-24",
@@ -644,16 +644,16 @@
             ],
             [
               "2026-12-28",
-              181.38
+              181.54
             ]
           ]
         },
         {
           "symbol": "XLI",
           "name": "Industrials",
-          "last": 169.47,
-          "chg": -0.19,
-          "chg_pct": -0.11,
+          "last": 169.46,
+          "chg": -0.21,
+          "chg_pct": -0.12,
           "closes": [
             [
               "2026-12-24",
@@ -661,16 +661,16 @@
             ],
             [
               "2026-12-28",
-              169.47
+              169.455
             ]
           ]
         },
         {
           "symbol": "XLY",
           "name": "Cons. Disc.",
-          "last": 118.36,
-          "chg": -0.65,
-          "chg_pct": -0.55,
+          "last": 118.42,
+          "chg": -0.6,
+          "chg_pct": -0.5,
           "closes": [
             [
               "2026-12-24",
@@ -678,16 +678,16 @@
             ],
             [
               "2026-12-28",
-              118.36
+              118.415
             ]
           ]
         },
         {
           "symbol": "XLP",
           "name": "Cons. Staples",
-          "last": 89.39,
-          "chg": 0.38,
-          "chg_pct": 0.43,
+          "last": 89.49,
+          "chg": 0.48,
+          "chg_pct": 0.54,
           "closes": [
             [
               "2026-12-24",
@@ -695,16 +695,16 @@
             ],
             [
               "2026-12-28",
-              89.39
+              89.49
             ]
           ]
         },
         {
           "symbol": "XLU",
           "name": "Utilities",
-          "last": 43.66,
-          "chg": -0.03,
-          "chg_pct": -0.07,
+          "last": 43.71,
+          "chg": 0.02,
+          "chg_pct": 0.05,
           "closes": [
             [
               "2026-12-24",
@@ -712,16 +712,16 @@
             ],
             [
               "2026-12-28",
-              43.6601
+              43.71
             ]
           ]
         },
         {
           "symbol": "XLB",
           "name": "Materials",
-          "last": 49.76,
-          "chg": 0.03,
-          "chg_pct": 0.05,
+          "last": 49.81,
+          "chg": 0.08,
+          "chg_pct": 0.16,
           "closes": [
             [
               "2026-12-24",
@@ -729,16 +729,16 @@
             ],
             [
               "2026-12-28",
-              49.755
+              49.8099
             ]
           ]
         },
         {
           "symbol": "XLRE",
           "name": "Real Estate",
-          "last": 45.23,
-          "chg": 0.06,
-          "chg_pct": 0.13,
+          "last": 45.24,
+          "chg": 0.08,
+          "chg_pct": 0.17,
           "closes": [
             [
               "2026-12-24",
@@ -746,16 +746,16 @@
             ],
             [
               "2026-12-28",
-              45.23
+              45.245
             ]
           ]
         },
         {
           "symbol": "XLC",
           "name": "Comm. Services",
-          "last": 117.08,
-          "chg": -0.94,
-          "chg_pct": -0.8,
+          "last": 116.96,
+          "chg": -1.07,
+          "chg_pct": -0.91,
           "closes": [
             [
               "2026-12-24",
@@ -763,13 +763,13 @@
             ],
             [
               "2026-12-28",
-              117.085
+              116.955
             ]
           ]
         }
       ],
-      "summary": "S&P 500 -0.4%; Nasdaq -0.8%; Dow Jones -0.2%; Russell 2000 -0.2%. VIX 16.55 (+11.7%) \u00b7 10Y 5.03% (+0.0%). Breadth 4 up / 7 down across sectors \u2014 Cons. Staples led (+0.4%), Technology lagged (-0.8%). Tone reads risk-off / defensive \u2014 cyclicals -0.3% vs defensives +0.1%. See the calendar below for the events behind it.",
-      "rotation": "Money rotated INTO XLP (+0.4%), XLE (+0.2%), XLRE (+0.1%) and OUT OF XLK (-0.8%), XLC (-0.8%), XLY (-0.6%). Defensives leading (Cons. Staples +0.4%, Real Estate +0.1%) \u2014 a cautious, risk-off lean.",
+      "summary": "S&P 500 -0.5%; Nasdaq -0.8%; Dow Jones -0.2%; Russell 2000 -0.0%. VIX 16.15 (+9.0%) \u00b7 10Y 5.03% (-0.0%). Breadth 6 up / 5 down across sectors \u2014 Cons. Staples led (+0.5%), Technology lagged (-0.9%). Tone reads risk-off / defensive \u2014 cyclicals -0.3% vs defensives +0.2%. See the calendar below for the events behind it.",
+      "rotation": "Money rotated INTO XLP (+0.5%), XLE (+0.3%), XLRE (+0.2%) and OUT OF XLK (-0.9%), XLC (-0.9%), XLY (-0.5%). Defensives leading (Cons. Staples +0.5%, Real Estate +0.2%) \u2014 a cautious, risk-off lean.",
       "upcoming": [
         {
           "date": "Thu 31 Dec",
@@ -785,191 +785,191 @@
       "top_movers": {
         "winners": [
           {
-            "symbol": "GLXY",
-            "name": "Galaxy Digital Inc. - Class A common stock",
+            "symbol": "DLTR",
+            "name": "Dollar Tree, Inc. - Common Stock",
             "sector": "",
-            "last": 10.7,
-            "pct": 8.85,
-            "mcap": 14284567552,
+            "last": 155.06,
+            "pct": 5.26,
+            "mcap": 22845865984,
             "tier": "mega"
           },
           {
-            "symbol": "MSTR",
-            "name": "Strategy Inc - Class A Common Stock",
+            "symbol": "TXRH",
+            "name": "Texas Roadhouse, Inc. - Common Stock",
             "sector": "",
-            "last": 65.9,
-            "pct": 7.31,
-            "mcap": 54573699072,
+            "last": 183.38,
+            "pct": 3.03,
+            "mcap": 11680661504,
             "tier": "mega"
           },
           {
-            "symbol": "AXON",
-            "name": "Axon Enterprise, Inc. - Common Stock",
+            "symbol": "TSCO",
+            "name": "Tractor Supply Company - Common Stock",
             "sector": "",
-            "last": 440.53,
-            "pct": 3.92,
-            "mcap": 35178115072,
+            "last": 37.57,
+            "pct": 2.85,
+            "mcap": 18336765952,
             "tier": "mega"
           },
           {
-            "symbol": "COIN",
-            "name": "Coinbase Global, Inc. - Class A Common Stock",
+            "symbol": "ASML",
+            "name": "ASML Holding N.V. - New York Registry Shares",
             "sector": "",
-            "last": 101.72,
-            "pct": 3.55,
-            "mcap": 46720241664,
+            "last": 1379.33,
+            "pct": 2.59,
+            "mcap": 490085613568,
             "tier": "mega"
           },
           {
-            "symbol": "TRMB",
-            "name": "Trimble Inc. - Common Stock",
+            "symbol": "NXT",
+            "name": "Nextpower Inc. - Common Stock",
             "sector": "",
-            "last": 58.29,
-            "pct": 3.31,
-            "mcap": 12940768256,
+            "last": 76.85,
+            "pct": 2.49,
+            "mcap": 13618378752,
             "tier": "mega"
           },
           {
             "symbol": "XRX",
             "name": "Xerox Holdings Corporation - Common Stock",
             "sector": "",
-            "last": 1.31,
-            "pct": 11.97,
+            "last": 1.4,
+            "pct": 7.25,
             "mcap": 333538848,
             "tier": "small"
           },
           {
-            "symbol": "LYCA",
-            "name": "Lycia Therapeutics, Inc. - Common Stock",
+            "symbol": "ASO",
+            "name": "Academy Sports and Outdoors, Inc. - Common Stock",
             "sector": "",
-            "last": 46.81,
-            "pct": 10.19,
-            "mcap": 0,
+            "last": 59.6,
+            "pct": 4.74,
+            "mcap": 3312328704,
             "tier": "small"
           },
           {
-            "symbol": "IREN",
-            "name": "IREN Limited - Ordinary Shares",
+            "symbol": "MLYS",
+            "name": "Mineralys Therapeutics, Inc. - Common Stock",
             "sector": "",
-            "last": 13.74,
-            "pct": 8.62,
-            "mcap": 8372570624,
+            "last": 13.78,
+            "pct": 4.71,
+            "mcap": 1607237248,
             "tier": "small"
           },
           {
-            "symbol": "PLAY",
-            "name": "Dave & Buster's Entertainment, Inc. - Common Stock",
+            "symbol": "TMC",
+            "name": "TMC the metals company Inc. - Common Stock",
             "sector": "",
-            "last": 9.44,
-            "pct": 7.89,
-            "mcap": 329277536,
+            "last": 2.27,
+            "pct": 4.38,
+            "mcap": 1235179392,
             "tier": "small"
           },
           {
-            "symbol": "XE",
-            "name": "X-Energy, Inc. - Class A Common Stock",
+            "symbol": "NLST",
+            "name": "Netlist, Inc. - Common Stock",
             "sector": "",
-            "last": 10.75,
-            "pct": 7.39,
+            "last": 5.57,
+            "pct": 4.21,
             "mcap": 0,
             "tier": "small"
           }
         ],
         "losers": [
           {
-            "symbol": "SMTC",
-            "name": "Semtech Corporation - Common Stock",
+            "symbol": "CBRS",
+            "name": "Cerebras Systems Inc. - Class A Common Stock",
             "sector": "",
-            "last": 112.11,
-            "pct": -3.75,
-            "mcap": 11741973504,
+            "last": 118.89,
+            "pct": -9.45,
+            "mcap": 0,
             "tier": "mega"
           },
           {
-            "symbol": "TSEM",
-            "name": "Tower Semiconductor Ltd. - Ordinary Shares",
+            "symbol": "MRNA",
+            "name": "Moderna, Inc. - Common Stock",
             "sector": "",
-            "last": 133.07,
-            "pct": -3.71,
-            "mcap": 15688140800,
-            "tier": "mega"
-          },
-          {
-            "symbol": "CRDO",
-            "name": "Credo Technology Group Holding Ltd - Ordinary Shares",
-            "sector": "",
-            "last": 94.15,
-            "pct": -2.93,
-            "mcap": 26578282496,
-            "tier": "mega"
-          },
-          {
-            "symbol": "TER",
-            "name": "Teradyne, Inc. - Common Stock",
-            "sector": "",
-            "last": 220.35,
-            "pct": -2.67,
-            "mcap": 38325501952,
+            "last": 233.0,
+            "pct": -7.12,
+            "mcap": 0,
             "tier": "mega"
           },
           {
             "symbol": "ASTS",
             "name": "AST SpaceMobile, Inc. - Class A Common Stock",
             "sector": "",
-            "last": 27.83,
-            "pct": -2.56,
+            "last": 26.17,
+            "pct": -5.97,
             "mcap": 12717574144,
             "tier": "mega"
           },
           {
-            "symbol": "REAL",
-            "name": "The RealReal, Inc. - Common Stock",
+            "symbol": "RIVN",
+            "name": "Rivian Automotive, Inc. - Class A Common Stock",
             "sector": "",
-            "last": 12.9,
-            "pct": -4.94,
-            "mcap": 1408010112,
-            "tier": "small"
+            "last": 12.52,
+            "pct": -4.83,
+            "mcap": 21138765824,
+            "tier": "mega"
           },
           {
-            "symbol": "GENB",
-            "name": "Generate Biomedicines, Inc. - Common Stock",
+            "symbol": "NBIS",
+            "name": "Nebius Group N.V. - Class A Ordinary Shares",
             "sector": "",
-            "last": 12.2,
-            "pct": -4.76,
+            "last": 91.17,
+            "pct": -4.2,
+            "mcap": 29105713152,
+            "tier": "mega"
+          },
+          {
+            "symbol": "QFIN",
+            "name": "Qfin Holdings, Inc.  - American Depositary Shares",
+            "sector": "",
+            "last": 6.68,
+            "pct": -7.42,
             "mcap": 0,
             "tier": "small"
           },
           {
-            "symbol": "VSAT",
-            "name": "ViaSat, Inc. - Common Stock",
+            "symbol": "LAES",
+            "name": "SEALSQ Corp - Ordinary Shares",
             "sector": "",
-            "last": 60.96,
-            "pct": -4.63,
-            "mcap": 9432878080,
+            "last": 2.21,
+            "pct": -6.36,
+            "mcap": 660398784,
             "tier": "small"
           },
           {
-            "symbol": "MXL",
-            "name": "MaxLinear, Inc - Common Stock",
+            "symbol": "PONY",
+            "name": "Pony AI Inc. - American Depositary Shares",
             "sector": "",
-            "last": 47.25,
-            "pct": -4.39,
-            "mcap": 5437057024,
+            "last": 2.86,
+            "pct": -6.09,
+            "mcap": 0,
             "tier": "small"
           },
           {
-            "symbol": "AXTI",
-            "name": "AXT Inc - Common Stock",
+            "symbol": "QDEL",
+            "name": "QuidelOrtho Corporation - Common Stock",
             "sector": "",
-            "last": 35.21,
-            "pct": -3.8,
-            "mcap": 2405437952,
+            "last": 7.93,
+            "pct": -5.82,
+            "mcap": 0,
+            "tier": "small"
+          },
+          {
+            "symbol": "SANA",
+            "name": "Sana Biotechnology, Inc. - Common Stock",
+            "sector": "",
+            "last": 2.55,
+            "pct": -5.74,
+            "mcap": 892912128,
             "tier": "small"
           }
         ]
       },
-      "rotation_detail": "Standout names: GLXY +8.8%, MSTR +7.3%, AXON +3.9%, COIN +3.5%. Weakest: SMTC -3.8%, TSEM -3.7%, CRDO -2.9%.",
-      "enriched_at": "2026-12-25T21:20:12+00:00"
+      "rotation_detail": "Standout names: DLTR +5.3%, TXRH +3.0%, TSCO +2.9%, ASML +2.6%. Weakest: CBRS -9.4%, MRNA -7.1%, ASTS -6.0%.",
+      "enriched_at": "2026-12-28T15:43:53+00:00"
     }
   }
 }
