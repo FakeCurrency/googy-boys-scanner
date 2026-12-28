@@ -982,6 +982,130 @@ def per_trade(exam: Exam) -> dict:
     return out
 
 
+# ── one price step charged ───────────────────────────────────────────────────
+# 28 Dec 2026, evening (the decision doc, "Specs again, with the price step charged"). REPORT ONLY: nothing here
+# is read by ``mark``, by a blind run or by a verdict, and nothing here can pass.
+
+def step_of(price, table) -> np.ndarray:
+    """One price step at each price. ``table`` = ((under this price, the step), ..., (None, the step from there up)),
+    lowest first: a price at a line exactly is in the band that starts there (10c is no longer "under 10c")."""
+    price = np.asarray(price, dtype=float)
+    out = np.full(price.shape, float(table[-1][1]))
+    for below, step in reversed(table[:-1]):
+        out = np.where(price < float(below), float(step), out)
+    return out
+
+
+def paid_up(price, table) -> np.ndarray:
+    """What a buy at ``price`` is paid: one step above it."""
+    price = np.asarray(price, dtype=float)
+    return price + step_of(price, table)
+
+
+def sold_down(price, table) -> np.ndarray:
+    """What a sale at ``price`` gets: one step less. "A sale price is never taken below one step: a share at one step
+    is sold at half its price": where one step less would be under one step, it gets half its price. (Both halves of
+    that sentence at once: from two steps up, one step less is the larger of the two; under two steps, half is.)"""
+    price = np.asarray(price, dtype=float)
+    return np.maximum(price - step_of(price, table), float(config.LENS_TRIAL_SMALL_STEP_FLOOR) * price)
+
+
+def _stored(m: Market, names: np.ndarray, t: np.ndarray, at_open: np.ndarray) -> np.ndarray:
+    """The stored price of each share (a line of ``names`` for each session of ``t``) where ``K`` and ``Ko`` read
+    theirs: its last close up to that session, or that session's own open where ``at_open`` and it has a bar that
+    day. 1 where there is none (the spare column, which counts for nothing)."""
+    key = names * _DAY_SPAN + m.sessions[t][:, None]
+    i = np.searchsorted(m.bar_key, key, side="right") - 1
+    there = (i >= 0) & (m.bar_key[np.maximum(i, 0)] // _DAY_SPAN == names)
+    i = np.maximum(i, 0)
+    own = there & (m.bar_key[i] == key) & at_open[:, None]
+    return np.where(there, np.where(own, m.bar_o[i], m.bar_c[i]), 1.0)
+
+
+def _alike_paying(s: _Sheet, table, trade: np.ndarray, t: np.ndarray, at_open: np.ndarray | None) -> np.ndarray:
+    """``_Alike.worth`` with every similar share bought one step above its own open, so that the same money buys
+    fewer of it; and, where ``at_open`` is given (a sale: at the open where True, else at the close), sold one step
+    under its own price there. Without ``at_open`` it is only looked at, at that session's close."""
+    m, names = s.m, s.alike.names[trade]
+    opened = _stored(m, names, (s.d + 1)[trade], np.ones(len(trade), dtype=bool))
+    keep = opened / paid_up(opened, table)
+    now = m.K[t[:, None], names]
+    if at_open is not None:
+        now = np.where(at_open[:, None], m.Ko[t[:, None], names], now)
+        price = _stored(m, names, t, at_open)
+        keep = keep * (sold_down(price, table) / price)
+    return (now * s.alike.each[trade] * keep).sum(axis=1)
+
+
+def step_charged(exam: Exam, line: tuple, ticks: dict) -> dict:
+    """One line's trades again with one price step charged against the trade on every fill (the decision doc, "28 Dec
+    2026, evening: Specs again, with the price step charged"). ``line`` = (who, row); ``ticks`` = {market: its steps}.
+    The same trades on the same days: nothing is added, dropped or moved, and no verdict is given.
+
+    A buy is paid one step above its price, so the same money buys fewer shares (every later worth of the trade is
+    less by that much, month ends too); every sale gets one step less than its own price, the last price of a trade
+    still open when the prices end as well (``sold_down`` has the floor). The step is read off the stored price of
+    the fill itself. Three readings, each a ``_line`` with its months:
+
+        a   the lead over the similar shares with only the line charged
+        b   the same with each similar share also bought one step up and sold one step down, at its own prices
+        c   the line after its fees (as before) and the step, over the index fund, which is charged nothing
+
+    ``before`` and ``before_fund`` = the two leads with nothing charged, as the answer has them. ``cost`` = what the
+    step took off a trade, as a share of the money put in; ``steps_to_zero`` = the lead before the charge divided by
+    the average cost: how many steps a side would take reading a to zero. ``each`` = a line a trade, for a recount."""
+    g = exam.groups.index(tuple(line))
+    months = {k: np.zeros(exam.n_months) for k in ("own", "alike", "fees", "fund", "paid", "alike_paid")}
+    each: dict = {k: [] for k in ("sym", "bought", "px", "own", "alike", "fees", "fund", "paid", "alike_paid")}
+    fills = {"buys": 0, "sales": 0, "floored": 0, "by_step": {}}
+    for mk, whole in exam.sheets.items():
+        if mk not in ticks:
+            raise ValueError(f"{mk}: no price steps are known for this market")
+        table, mine = ticks[mk], whole.group == g
+        s, (by_month, total) = whole.keep(mine), _booked(exam, mk)
+        for k in ("own", "alike", "fees", "fund"):
+            months[k] += by_month[k][g]
+            each[k] += total[k][mine].tolist()
+        m, e = s.m, s.d + 1
+        trade, session = s.ends[:2]
+        px = np.array([t["px"] for t in s.trades], dtype=float)
+        price = np.array([leg[2] for t in s.trades for leg in t["legs"]], dtype=float)
+        keep, got = px / paid_up(px, table), sold_down(price, table)
+        own = m.K[session, s.own[trade]] / m.Ko[e, s.own][trade] * keep[trade]
+        sold = s.worth * keep[s.of] * (got / price)
+        months["paid"] += _by_month(s, own, sold, exam.n_months)[g]
+        each["paid"] += (np.bincount(s.of, s.part * sold, len(e)) - 1.0).tolist()
+        alike = _alike_paying(s, table, s.of, s.x, s.at_open)
+        months["alike_paid"] += _by_month(s, _alike_paying(s, table, trade, session, None), alike, exam.n_months)[g]
+        each["alike_paid"] += (np.bincount(s.of, s.part * alike, len(e)) - 1.0).tolist()
+        each["sym"] += [t["sym"] for t in s.trades]
+        each["bought"] += [_iso(t["day"]) for t in s.trades]
+        each["px"] += px.tolist()
+        fills["buys"] += len(px)
+        fills["sales"] += len(price)
+        fills["floored"] += int((got > price - step_of(price, table)).sum())
+        for step, n in zip(*np.unique(np.r_[step_of(px, table), step_of(price, table)], return_counts=True)):
+            fills["by_step"][f"{float(step):g}"] = fills["by_step"].get(f"{float(step):g}", 0) + int(n)
+    n = len(each["sym"])
+    cost = np.array(each["own"]) - np.array(each["paid"])
+    alike_cost = np.array(each["alike"]) - np.array(each["alike_paid"])
+    series = {"before": months["own"] - months["alike"], "before_fund": months["own"] - months["fees"] - months["fund"],
+              "a": months["paid"] - months["alike"], "b": months["paid"] - months["alike_paid"],
+              "c": months["paid"] - months["fees"] - months["fund"]}
+    out = {"line": list(line), "trades": n, "ticks": {mk: [list(band) for band in table] for mk, table in ticks.items()},
+           "floor": float(config.LENS_TRIAL_SMALL_STEP_FLOOR), "fills": fills,
+           **{k: {**_line(x, n), "months": x.tolist()} for k, x in series.items()},
+           "cost": None, "alike_cost": None, "steps_to_zero": None, "each": {**each, "cost": cost.tolist()}}
+    if n:
+        q = np.quantile(cost, [0.25, 0.5, 0.75])
+        out["cost"] = {"average": float(cost.mean()), "middle": float(q[1]), "quarter": float(q[0]),
+                       "three_quarters": float(q[2])}
+        out["alike_cost"] = {"average": float(alike_cost.mean()), "middle": float(np.median(alike_cost))}
+        if cost.mean() > 0:
+            out["steps_to_zero"] = float(out["before"]["per_trade"] / cost.mean())
+    return out
+
+
 # ── contestants that pick blindly ────────────────────────────────────────────
 
 def blind_leads(exam: Exam, rng: np.random.Generator, near: bool = False) -> tuple[dict, dict]:

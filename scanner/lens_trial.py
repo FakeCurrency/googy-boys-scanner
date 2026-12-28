@@ -23,6 +23,12 @@ replay_pieces.py, and the report:
       puts the pieces back in the list's order, marks the blind runs FIRST and
       prints how they did, then the twelve answers, then writes the report.
 
+  python -m scanner.lens_trial remark --universe DIR/universe.json --pieces DIR --out OUTDIR
+      marks the SAVED pieces of an earlier run of the exams small or early again,
+      with no new download: the whole report, with its section "With one price
+      step charged" (28 Dec 2026, evening). It takes pieces made by another commit
+      or other settings, which the pool refuses, and says so on the first screen.
+
 The pool REFUSES (exit 2, one line a fault) rather than answer on part of the
 list: a piece that is missing, unreadable or doubled, or one from another list,
 commit, set of settings or period. What is not a fault but matters is said at the
@@ -575,8 +581,14 @@ def load_piece(folder, piece: int) -> dict:
 
 # ── putting the pieces together ──────────────────────────────────────────────
 
-def _faults(doc: dict, piece: int, got: dict, funds: list[tuple[str, str]] | None = None) -> list[str]:
-    """What stops one readable piece from being pooled with the others."""
+def _faults(doc: dict, piece: int, got: dict, funds: list[tuple[str, str]] | None = None,
+            again: bool = False) -> list[str]:
+    """What stops one readable piece from being pooled with the others.
+
+    ``again`` (``remark`` only): a piece whose head has NO "exam" key at all is taken as of the list's own exam. The
+    morning run of the small-shares exam (28 Dec 2026) wrote the word into its list alone; pieces carry it only since
+    the later exams of that day. Such a piece is still held to its list by the list's digest and day, its commit, its
+    settings, its period and its names, and a head that NAMES another exam is refused as ever."""
     head, out = got["head"], []
     if head["piece"] != piece:
         out.append(f"says it is piece {head['piece']}: the same piece twice")
@@ -586,7 +598,7 @@ def _faults(doc: dict, piece: int, got: dict, funds: list[tuple[str, str]] | Non
         out.append(f"was made for another list ({head['list']} of {head['listed_at']})")
     if head["period"] != doc["period"]:
         out.append(f"covers {head['period']}, not {doc['period']}")
-    if exam_of(head) != exam_of(doc):
+    if exam_of(head) != exam_of(doc) and not (again and "exam" not in head):
         out.append(f"sat the exam {exam_of(head)!r}, not {exam_of(doc)!r}")
     if head["commit"] != doc["commit"]:
         out.append(f"ran on commit {head['commit']}, not {doc['commit']}")
@@ -621,14 +633,19 @@ def on_calendar(trades: list[dict], sessions: np.ndarray) -> tuple[list[dict], l
 
 
 def gather(doc: dict, folder, load=None, ours: dict | None = None,
-           funds: list[tuple[str, str]] | None = None) -> dict:
+           funds: list[tuple[str, str]] | None = None, again: bool = False) -> dict:
     """{piece: what it holds} for every piece of the list, or Refused with every
     fault found, not only the first. Another test that runs in pieces hands in how
-    its own are read (``load``), its ``ours`` = settings() and its two funds."""
+    its own are read (``load``), its ``ours`` = settings() and its two funds.
+
+    ``again`` = the saved pieces of an earlier run are marked again (``remark``): the
+    list and its pieces may then have been made by another commit or other settings
+    than this code's. Every other fault still refuses, and each piece must still be
+    of the list's own commit and settings."""
     load, ours = load or load_piece, ours or settings()
     n, problems, got = int(doc["pieces"]), [], {}
     for key, value in {"commit": rp.code_commit(), "settings": ours}.items():
-        if value != doc.get(key):
+        if value != doc.get(key) and not again:
             problems.append(f"this code's {key} is {value!r}, the list's is {doc.get(key)!r}")
     for piece in range(1, n + 1):
         try:
@@ -636,7 +653,7 @@ def gather(doc: dict, folder, load=None, ours: dict | None = None,
         except (OSError, ValueError) as e:
             problems.append(f"piece {piece} of {n} {e}")
             continue
-        problems += [f"piece {piece} of {n} {why}" for why in _faults(doc, piece, got[piece], funds)]
+        problems += [f"piece {piece} of {n} {why}" for why in _faults(doc, piece, got[piece], funds, again)]
     ours = {rp.piece_paths(folder, k)[0].name for k in range(1, n + 1)}
     extra = sorted(p.name for p in pathlib.Path(folder).glob("piece-*.json") if p.name not in ours)
     if extra:
@@ -680,11 +697,12 @@ def found_again(exam: str, bars: list, days: np.ndarray, workers: int = 1) -> tu
     return trades, counts, failed
 
 
-def pool(doc: dict, folder, workers: int = 1) -> dict:
-    """Every piece of the list, checked and put back in the list's own order."""
+def pool(doc: dict, folder, workers: int = 1, saved: bool = False) -> dict:
+    """Every piece of the list, checked and put back in the list's own order. ``saved`` =
+    they are the saved pieces of an earlier run, marked again (``gather``'s ``again``)."""
     exam = exam_of(doc)
     _must_be_in_force(exam)
-    got = gather(doc, folder)
+    got = gather(doc, folder, again=saved)
     out = {"heads": {p: g["head"] for p, g in got.items()}, "shares": {}, "sessions": {}, "trades": {},
            "off_calendar": {}, "calendar_days_apart": {}, "counts": {},
            "funds": {b.market: b for b in got[1]["funds"]},
@@ -887,13 +905,23 @@ def run_block(doc: dict, got: dict) -> dict:
             "bars_end": bars_end(got["shares"], heads)}
 
 
-def pooled_report(doc: dict, folder, workers: int = 1) -> dict:
-    """The whole test: the pooled pieces, the blind runs, then the answers."""
+REMARKED = ("small", "early")   # the exams whose saved pieces can be marked again, and that print the charged step
+
+
+def pooled_report(doc: dict, folder, workers: int = 1, again: bool = False) -> dict:
+    """The whole test: the pooled pieces, the blind runs, then the answers. ``again`` = the
+    saved pieces of an earlier run of the exams small or early are marked again by this
+    code, with no new download (``remark``); the report says so."""
     which = exam_of(doc)
+    if again and which not in REMARKED:
+        raise Refused([f"only the saved pieces of the exams {' and '.join(REMARKED)} are marked again, and this list "
+                       f"was made for the exam {which!r}"])
     _must_be_in_force(which)
-    got = pool(doc, folder, workers)
+    got = pool(doc, folder, workers, again)
     reaches_back(doc, got)
     run = run_block(doc, got)
+    if again:
+        run["marked_again"] = {"commit": rp.code_commit(), "settings": settings()["digest"]}
     for t in run["thin"]:
         print(f"::warning::four-way test: {rp.thin_line(t)}", flush=True)
     run["exam"] = which
@@ -942,7 +970,17 @@ def pooled_report(doc: dict, folder, workers: int = 1) -> dict:
             for c in was["cells"]:
                 c["verdict"] = NO_ANSWER
         rep["first_way"] = was
+    if which in REMARKED:
+        # 28 Dec 2026, evening: Specs' judged row again with one price step charged. One more section and one
+        # more key; nothing above reads it and nothing in it can pass.
+        try:
+            rep["step"] = _score().step_charged(exam, STEP_LINE, {mk: config.LENS_TRIAL_SMALL_TICKS for mk in doc["markets"]})
+        except ValueError as e:
+            raise Refused([f"the price step could not be charged: {_plain_text(e)}"]) from e
     return rep
+
+
+STEP_LINE = ("specs", "judged")     # the one line the price step is charged on
 
 
 def first_way(got: dict, exam: str) -> dict:
@@ -964,7 +1002,7 @@ def first_way(got: dict, exam: str) -> dict:
 def price_step(got: dict, line: tuple = ("specs", "judged")) -> dict:
     """The size of one price step at the buys of one line (Specs' judged row unless
     another is named), as a share of the price paid (the ASSUMED schedule in config):
-    printed, never charged."""
+    printed here, and charged nowhere but in ``lens_trial_score.step_charged``."""
     steps = []
     for mk, trades in got["trades"].items():
         table = config.LENS_TRIAL_SMALL_TICKS if mk == "asx" else ()
@@ -982,6 +1020,7 @@ def price_step(got: dict, line: tuple = ("specs", "judged")) -> dict:
 # ── the report ───────────────────────────────────────────────────────────────
 
 NO_ANSWER = "NO ANSWER"
+_NOTHING_CHARGES = "Nothing in this report charges for it."
 _WHO = {"phasemap": "PhaseMap", "momentum": "Momentum", "ignition": "Ignition", "strongest": "Plain rule",
         "specs": "Specs", "halt": "Back from the halt"}
 _ROW = {"watch": "PhaseMap, Watch cards", "rule_b": "Momentum, rule B", "own_floors": "Ignition, its own floors",
@@ -1007,6 +1046,16 @@ def _num(x, places: int = 2, sign: bool = True) -> str:
 
 def _pct(x, places: int = 2, sign: bool = True) -> str:
     return _num(None if x is None else 100 * x, places, sign)
+
+
+def _pct_fine(x, places: int = 2) -> str:
+    """``_pct`` with its sign, and with as many more places as a figure that is not zero needs to show it (six at
+    most): a lead of -0.0001% is printed as that, not as a bare "0.00" above a sentence that says "under zero"."""
+    text = _pct(x, places)
+    while x is not None and x == x and x != 0 and not float(text.replace(",", "")) and places < 6:
+        places += 1
+        text = _pct(x, places)
+    return text
 
 
 def _thousands(x) -> str:
@@ -1058,6 +1107,12 @@ def blind_line(blind: dict) -> str:
 def _opening(rep: dict) -> list[str]:
     """What a reader has to know before any figure."""
     run, blind, out = rep["run"], rep["blind"], []
+    again = run.get("marked_again")
+    if again:
+        out.append(f"- **MARKED AGAIN**: no price was downloaded for this report. The saved pieces of an earlier run "
+                   f"(made by commit {run['commit']} with settings {run['settings']['digest']}) are marked again here by "
+                   f"this code (commit {again['commit'] or 'unknown'}, settings {again['settings']}). Every figure but "
+                   "those under *With one price step charged* should be that run's own: lay them beside its log.")
     if not blind["ok"]:
         out.append(f"**{NO_ANSWER}.** {blind['passed']} of {blind['runs']} blind runs passed somewhere, and the most "
                    f"allowed is {blind['most']} of {blind['asked']}. Names picked blindly have no edge, so the marking "
@@ -1653,6 +1708,118 @@ def _other_ways(rep: dict) -> list[str]:
             *_table(["who", "where", "lead %", "without them %", "share left %", "the best, each one's lead %"], best)]
 
 
+def _steps_in_words(table) -> str:
+    """A table of price steps as the law says it: "0.1c under 10c, 0.5c from 10c to under A$2, 1c from A$2"."""
+    money = lambda x: f"{100 * x:g}c" if x < 1 else f"A${x:g}"
+    out, last = [], None
+    for below, step in table:
+        where = (f"under {money(below)}" if last is None else f"from {money(last)} to under {money(below)}") \
+            if below is not None else (f"from {money(last)}" if last is not None else "at every price")
+        out.append(f"{money(step)} {where}")
+        last = below
+    return ", ".join(out)
+
+
+STEP_TITLE = "With one price step charged"
+#: The law's own sentences (docs/DECISIONS_2026-10-14.md, "28 Dec 2026, evening: Specs again, with the price step
+#: charged"), printed as they were written; tests/test_small_trial_step.py holds each to the document.
+STEP_WORDS = {
+    "what": "Specs was turned down this afternoon by the years before 2019, and that stands whatever this says: "
+            "nothing here can pass, and no verdict word is printed. It is not a second try with a kinder setting, "
+            "because a cost can only take away. It answers one question: how much of Specs' lead over similar small "
+            "shares is left once somebody really has to buy and sell them.",
+    "trades": "No trade is added, dropped or moved to another day: every refusal (the stop 1% to 25% below the price "
+              "paid, the open past the target, and the rest) was decided on the prices as they were, and stays decided.",
+    "buy": "A buy is paid one step above its price. So A$2,500 buys fewer shares.",
+    "sale": "Every sale gets one step less than its price: at the stop, at a target, at the open after the signal to "
+            "leave, and at the last price of a trade still open when the prices end (it has to be sold one day). A sale "
+            "price is never taken below one step: a share at one step is sold at half its price.",
+    "fees": "The broker's fees are as before (A$6 a fill where the fund is the opponent).",
+    "adjusted": "The stored prices are adjusted for later splits and dividends, so a step read off an old price is not "
+                "always the step of the day. Nothing corrects for that.",
+    "a": "The harshest: it sets a share really bought against shares nobody had to buy.",
+    "b": "Each of the 20 similar shares is also bought one step up and sold one step down, each at its own price's "
+         "step, on the same days. This asks whether the pick is better than another small share that also had to be "
+         "bought.",
+    "c": "Specs after its fees and the step, against the fund held the same days with no step charged (one cent on STW "
+         "is about a seventieth of 1%).",
+    "full": "A harsh but fair guess, not a measurement. A buy at the opening auction and a sale resting at a target can "
+            "fill without paying a step; a stop usually pays one and sometimes more; A$2,500 at the open of a share "
+            "that trades A$50,000 a day can move the price by itself. The truth is between the report without the "
+            "charge and this one, and for stops it can be worse than this one.",
+    "read": ("If reading A is at zero or under in either period, the lead is not money anybody could have taken out, "
+             "and that is the end of Specs as a thing to trade.",
+             "If reading A is above zero in both periods and reading B is too, Specs is still turned down (too few "
+             "trades in the early years to rule out luck). It would say only that the cost alone did not kill it, and "
+             "that the next honest test is new trades on paper, which is his ruling.",
+             "Reading C under zero in either period: it did worse than an index fund there once costs are paid."),
+}
+
+
+def _step_charged(rep: dict) -> list[str]:
+    """Specs' judged row again with one price step charged on every fill: three readings and what the step cost.
+    No verdict word: nothing here can pass."""
+    step = rep.get("step")
+    if not step:
+        return []
+    w, n, a = STEP_WORDS, step["trades"], rep["answer"]
+    out = [f"## {STEP_TITLE}", "",
+           "Added on the evening of 28 Dec 2026 (docs/DECISIONS_2026-10-14.md, *Specs again, with the price step "
+           f"charged*). Report only. {w['what']} Every figure outside this section is as it was, with nothing charged.", "",
+           f"The trades: Specs' judged row only, the {n:,} trades of the answer table. {w['trades']}", ""]
+    if not n:
+        return [*out, "Specs' judged row has no trade here, so there is nothing to charge.", ""]
+    table = next(iter(step["ticks"].values()))
+    cost, fills = step["cost"], step["fills"]
+    line = lambda name, x: [name, _pct_fine(x["per_trade"]), _pct(x["error"], sign=False), _num(x["t"], 4)]
+    fund = lambda name, x: [name, _pct_fine(x["per_trade"]), _thousands(x["early"]), _thousands(x["late"])]
+    zero = step["steps_to_zero"]
+    sign = lambda x: "above zero" if x["per_trade"] > 0 else "at zero or under"
+    late = a["months"][a["late_from"]] if a["late_from"] < len(a["months"]) else _dates(rep["run"])[1][:7]
+    out += [f"The charge: one price step against the trade on every fill. The steps are the ASX's, as assumed in config: "
+            f"{_steps_in_words(table)}. The step is read off the fill's own price. {w['buy']} {w['sale']} {w['fees']} "
+            f"{w['adjusted']}", "",
+            "How to read it: *before the charge* is the answer table's own lead. *A, Specs pays, similar shares do "
+            f"not*: the lead a trade, its error and its errors, with only Specs charged. {w['a']} *B, both pay*: "
+            f"{w['b']} *C, against the index fund*: {w['c']} A lead is a share of the money put in, a trade's average; "
+            "the error and the errors are worked out from the months as everywhere in this report. No line here is "
+            "held to the bar and none has a verdict.", "",
+            *_table(["reading", "lead % a trade", "error %", "errors"],
+                    [line("before the charge", step["before"]), line("A, Specs pays, similar shares do not", step["a"]),
+                     line("B, both pay", step["b"])]),
+            *_table(["against the index fund, after fees", "lead % a trade", f"before {late} $k", f"from {late} $k"],
+                    [fund("before the charge", step["before_fund"]), fund("C, Specs pays the step, the fund does not",
+                                                                          step["c"])]),
+            f"What the step cost: {_pct(cost['average'], sign=False)}% of the money put in a trade on average, "
+            f"{_pct(cost['middle'], sign=False)}% for the middle trade ({_pct(cost['quarter'], sign=False)}% to "
+            f"{_pct(cost['three_quarters'], sign=False)}% for the middle half). That is one step on the way in and one "
+            "on the way out. "
+            + ("The step cost nothing here, so no number of steps takes reading A to zero." if zero is None else
+               "The lead before the charge is already at zero or under, so reading A is there with no step charged at "
+               "all." if not step["before"]["per_trade"] > 0 else
+               "Reading A would be at zero at " + _num(zero, 2, sign=False) + " steps a side (the lead before the "
+               "charge divided by the cost of one step a side).")
+            + f" In reading B the similar shares paid {_pct(step['alike_cost']['average'], sign=False)}% a trade on "
+            f"average ({_pct(step['alike_cost']['middle'], sign=False)}% for the middle trade).", "",
+            f"The fills charged: {fills['buys']:,} buys and {fills['sales']:,} sales; by the size of the step, "
+            + ", ".join(f"{100 * float(k):g}c {v:,}" for k, v in sorted(fills["by_step"].items(), key=lambda kv: float(kv[0])))
+            + f". {fills['floored']:,} sales were under two steps and got half their price.", "",
+            f"What a full step is. {w['full']}", "",
+            "How it is read (written before anything was run; *either period* is this report's years and the other "
+            "run's):", "", *(f"- {rule}" for rule in w["read"]), "",
+            f"In these years: reading A is {sign(step['a'])}, reading B is {sign(step['b'])}, and reading C is "
+            + ("under zero" if step["c"]["per_trade"] < 0 else "not under zero") + ".", "",
+            "### The charged leads by month", "",
+            "How to read it: as *Every month, to redo the marking* below. Each figure is that month's lead added up "
+            "over Specs' judged trades, where 1 is the money put in one trade. A day's gain is booked to its month: the "
+            "buy's step in the month of the buy (fewer shares from then on), each sale's step in the month of that "
+            "sale.", "",
+            *_table(["month", "before the charge", "A", "B", "fund, before", "C"],
+                    [[month, *(f"{step[k]['months'][i]:.6f}" for k in ("before", "a", "b", "before_fund", "c"))]
+                     for i, month in enumerate(a["months"])])]
+    return out
+
+
 def _how_alike(rep: dict) -> list[str]:
     rows = []
     for c in rep["answer"]["cells"]:
@@ -1800,12 +1967,21 @@ def _every_month(rep: dict) -> list[str]:
     return out
 
 
+def _only_one_charges(rep: dict) -> str:
+    """What "Nothing in this report charges for it." becomes once the section is there. The sentence it ends counts
+    every Specs buy the pieces found; the section charges the trades of the answer table, which can be fewer."""
+    return (f"Only the section *{STEP_TITLE}* charges for it, and it charges the {rep['step']['trades']:,} trades of "
+            "the answer table: the count in this sentence is of every buy found, those the marking leaves out included.")
+
+
 def report_lines(rep: dict) -> list[str]:
     """The whole report as markdown, plain ASCII."""
     parts = (_opening, _in_short, _what_was_run, _reading_rules, _the_blind_runs, _the_answer, _both_ways, _still_hiding,
-             _cannot_tell, _the_money, _each_year, _printed_only, _other_ways, _how_alike, _no_trade,
+             _cannot_tell, _the_money, _each_year, _printed_only, _other_ways, _step_charged, _how_alike, _no_trade,
              _signals_by_year, _wrong_prices, _broken_shares, _every_month)
     lines = [_title(rep["run"]), "", *(line for part in parts for line in part(rep))]
+    if rep.get("step"):                         # the one sentence the new section made untrue
+        lines = [line.replace(_NOTHING_CHARGES, _only_one_charges(rep)) for line in lines]
     return [line.encode("ascii", "replace").decode("ascii") for line in lines]
 
 
@@ -1870,6 +2046,31 @@ def _cmd_pool(a) -> None:
     print(f"\nwrote {out}")
 
 
+def _cmd_remark(a) -> None:
+    """The saved pieces of an earlier run of the exams small or early, marked again."""
+    doc = read_list(a.universe)
+    exam = exam_of(doc)
+    if exam not in REMARKED:
+        raise Refused([f"only the saved pieces of the exams {' and '.join(REMARKED)} are marked again, and this list "
+                       f"was made for the exam {exam!r}"])
+    put_in_force(exam)
+    ours = settings()["digest"]
+    print(f"marking again, no download: exam {exam}, {doc['pieces']} pieces made by commit {doc['commit']} with "
+          f"settings {doc['settings']['digest']}; this code is commit {rp.code_commit() or 'unknown'} with settings "
+          f"{ours}", flush=True)
+    report = pooled_report(doc, a.pieces, a.workers if a.workers > 0 else vp.default_workers(), again=True)
+    out = pathlib.Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    output.write_json(out / "lens_trial.json", report, indent=None, separators=(",", ":"))
+    text = "\n".join(report_lines(report))
+    atomic_write(out / "report.md", text + "\n")
+    print(text)
+    if a.summary_md:
+        with open(a.summary_md, "a", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+    print(f"\nwrote {out / 'lens_trial.json'} and {out / 'report.md'}")
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="The four-way test, in pieces")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1896,6 +2097,13 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--out", required=True)
     p.add_argument("--summary-md", default=None, help="APPEND the report to this file")
     p.set_defaults(run=_cmd_pool)
+    p = sub.add_parser("remark", help="mark the SAVED pieces of an earlier run of small or early again (no download)")
+    p.add_argument("--universe", required=True, help="that run's own list file")
+    p.add_argument("--pieces", required=True, help="folder holding every piece of that run")
+    p.add_argument("--workers", type=int, default=1, help="processes for the blind runs; 0 = every CPU")
+    p.add_argument("--out", required=True, help="folder for lens_trial.json and report.md")
+    p.add_argument("--summary-md", default=None, help="APPEND the report to this file")
+    p.set_defaults(run=_cmd_remark)
     return ap
 
 
