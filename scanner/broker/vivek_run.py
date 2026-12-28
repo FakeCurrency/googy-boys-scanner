@@ -1604,6 +1604,16 @@ def _restate_fill_stamps(pos: dict, ratio) -> None:
 #                 px = the stop, or that bar's open when it opened at or under
 #                 it (a gap fills at the open); r = (px - entry) / risk, before
 #                 costs. Three nulls = bars were read and none reached it.
+#                 Since 29 Dec 2026 (the decision doc, "Where a stop gets
+#                 filled") a RULES close of a row that DID reach TP1 gets it
+#                 too, as {hit, px, r, tp1, tp1_day, tp1_bar}: the same three
+#                 read over the bars after the fill bar and BEFORE the bar TP1
+#                 was booked on (after that the order no longer rests at the
+#                 original stop), tp1 = true, tp1_day = that bar's date, and
+#                 tp1_bar = true when the TP1 bar itself traded at or under
+#                 the stop (daily bars cannot order the two: it counts as NOT
+#                 touched and is counted apart). Three nulls on such a row =
+#                 the order never filled, so the book's own result stands.
 
 #: The stop fills `stop_bar` is written on: the stop before TP1 and the trail
 #: after it. The 10% runner's stop after TP3 ("target") is not one of them.
@@ -1736,6 +1746,110 @@ def _resting_stop(pos: dict, frame) -> dict | None:
     return {"hit": None, "px": None, "r": None}
 
 
+def _tp1_day(pos: dict) -> dt.date | None:
+    """The day target 1 was booked, off the row's own `exits` list (the one
+    {"reason": "tp1", "date": ...} entry the journal writes at the fill), or
+    None when the row does not say so exactly once in a readable date."""
+    exits = pos.get("exits")
+    if not isinstance(exits, list):
+        return None
+    days = [e.get("date") for e in exits if isinstance(e, dict) and e.get("reason") == "tp1"]
+    if len(days) != 1 or not isinstance(days[0], str):
+        return None
+    try:
+        return dt.date.fromisoformat(days[0][:10])
+    except ValueError:
+        return None
+
+
+def _resting_stop_tp1(pos: dict, frame) -> dict | None:
+    """The `resting_stop` stamp for a closed long that DID reach TP1 (owner,
+    29 Dec 2026; the decision doc, "Where a stop gets filled"), or None when
+    the row and the frame cannot answer without a guess.
+
+    An order resting at the stop AS TAKEN (entry - risk) is alive from the
+    fill until target 1 is booked. BARS: every daily bar dated after the fill
+    bar and BEFORE the TP1 bar, oldest first; the first that traded at or
+    under the stop is the fill (hit, px, r exactly as _resting_stop has them:
+    at the stop, or at that bar's open on a gap). None did: three nulls, the
+    book's own result stands. A touch on the TP1 bar itself cannot be put in
+    order from daily bars: `tp1_bar` true, counted as NOT touched.
+
+    What it needs, else None (no key = not known):
+      * the day TP1 was booked (_tp1_day), not before the fill bar;
+      * a readable `fill_bar` (the row is from 22 Dec 2026 on) that the frame
+        still holds; the bars in order; when TP1 came on a later day than the
+        fill, the TP1 bar itself; every bar read whole;
+      * prices: the frame's open for the fill bar must reproduce the stamped
+        one within VIVEK_BOT_RESTING_STOP_BASIS_TOL (crypto klines are never
+        adjusted). Not reproduced, lower or higher: not known, WHATEVER the
+        bars then say. _resting_stop keeps "none reached it" off bars that
+        read low (a dividend went ex since); this one must not: a touched
+        target-1 row is the read's large negative difference, so stamping
+        the untouched rows of dividend payers while dropping the touched
+        ones would lean the pack's read toward a saving. Whether a row is
+        missing may not depend on how it came out.
+    A TP1 booked on the fill bar's own day leaves nothing to read: the fill
+    bar is never read (its low may predate the fill), so three nulls and
+    `tp1_bar` false.
+    """
+    entry, risk = _finite_pos(pos.get("entry")), _finite_pos(pos.get("risk"))
+    if entry is None or risk is None:
+        return None
+    stop = round(entry - risk, 8)
+    if not (stop > 0):
+        return None
+    landed = pos.get("fill_bar")
+    if not isinstance(landed, dict):
+        return None
+    try:
+        filled = dt.date.fromisoformat(str(landed.get("date"))[:10])
+    except ValueError:
+        return None
+    tp1 = _tp1_day(pos)
+    if tp1 is None or tp1 < filled:
+        return None
+    n = len(frame)
+    first_after = later = at_fill = None
+    for i in range(n - 1, -1, -1):
+        day = _bar_day(frame.index[i])
+        if day is None or (later is not None and not (day < later)):
+            return None                      # the bars cannot be put in order
+        if day <= filled:
+            at_fill = i if day == filled else None
+            break
+        first_after, later = i, day
+    else:
+        return None                          # the frame starts after the fill bar
+    if at_fill is None:
+        return None                          # the fill bar is no longer in the frame
+    if pos.get("market") != "crypto":
+        bar, stamped = _bar_stamp(frame, at_fill), _finite_pos(landed.get("open"))
+        if not bar or not stamped:
+            return None
+        if abs(bar["open"] / stamped - 1.0) > float(config.VIVEK_BOT_RESTING_STOP_BASIS_TOL):
+            return None                      # not the prices the fill was booked on
+    out = {"hit": None, "px": None, "r": None, "tp1": True,
+           "tp1_day": tp1.isoformat(), "tp1_bar": False}
+    seen_tp1 = tp1 == filled
+    for j in (range(first_after, n) if first_after is not None else ()):
+        day = _bar_day(frame.index[j])
+        if day > tp1:
+            break
+        bar = _bar_ohl(frame, j)
+        if bar is None:
+            return None
+        touched = min(bar["low"], bar["open"]) <= stop
+        if day == tp1:
+            seen_tp1, out["tp1_bar"] = True, touched
+            break
+        if touched:
+            px = bar["open"] if bar["open"] <= stop else stop
+            out.update(hit=bar["date"], px=round(px, 8), r=round((px - entry) / risk, 4))
+            return out
+    return out if seen_tp1 else None
+
+
 def _stamp_resting_stop(pos: dict, frame) -> None:
     """THE RESTING-STOP STAMP. REPORT ONLY.
 
@@ -1743,13 +1857,21 @@ def _stamp_resting_stop(pos: dict, frame) -> None:
     15-minute feed delay) after the stop was crossed, and never closes one the
     price crossed and recovered from between two scans. On a long the run
     just closed WITHOUT ever reaching TP1 -- stopped, or timed out -- this
-    records what a resting stop order would have got (_resting_stop).
+    records what a resting stop order would have got (_resting_stop). Since
+    29 Dec 2026 a rules close of a long that DID reach TP1 is stamped too
+    (_resting_stop_tp1): the order rested until TP1 was booked.
     """
     if (pos.get("status") != "closed" or "resting_stop" in pos
-            or pos.get("direction") != "long" or pos.get("tp1_hit") is not False
+            or pos.get("direction") != "long"
             or frame is None or not len(frame)):
         return
-    rest = _resting_stop(pos, frame)
+    if pos.get("tp1_hit") is False:
+        rest = _resting_stop(pos, frame)
+    elif (pos.get("tp1_hit") is True
+          and pos.get("exit_reason") in config.VIVEK_BOT_RULES_EXITS):
+        rest = _resting_stop_tp1(pos, frame)
+    else:
+        return
     if rest is not None:
         pos["resting_stop"] = rest
 

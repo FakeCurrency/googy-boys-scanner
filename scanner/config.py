@@ -1037,6 +1037,21 @@ VIVEK_ASSUMED_TICK_SIZE = {
     "nasdaq": ((None, 0.01),),
 }
 VIVEK_PACK_COARSE_TICK_R = 0.10
+# WHERE THE STOP IS FILLED (2026-12-29, REPORT ONLY; the decision doc, "Where
+# a stop gets filled"). The numbers of the pack's one read of the
+# `resting_stop` close stamp, frozen there before any figure: every rules
+# close of a row opened on or after PACK_RESTING_FROM that carries `fill_bar`
+# and the stamp, the resting-order R less the R booked. One read: on the
+# PACK_RESTING_READ_N-th such close, or on PACK_RESTING_DEADLINE if sooner
+# (under PACK_RESTING_MIN_N by then is NO READ). SHOWS A SAVING when the
+# average is above zero by PACK_RESTING_ERRORS errors or more (errors taken
+# by exit ISO week) and above zero in both halves of the closes by exit date.
+# scripts/decision_pack.py is the one reader; nothing decides on them.
+VIVEK_PACK_RESTING_FROM = "2026-12-22"
+VIVEK_PACK_RESTING_READ_N = 150
+VIVEK_PACK_RESTING_DEADLINE = "2027-09-30"
+VIVEK_PACK_RESTING_MIN_N = 80
+VIVEK_PACK_RESTING_ERRORS = 2.5
 
 # ── Parity backtest + n≥30 decision pack (simulation-only; live bot UNTOUCHED)
 # These knobs exist so the parity replay and its variant grid read ONE place

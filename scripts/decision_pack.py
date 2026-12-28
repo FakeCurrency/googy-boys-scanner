@@ -116,7 +116,19 @@ is stamped on a row, read by a trade path or judged by the register:
           before TP1: the first daily bar after the fill bar whose low
           reached the ORIGINAL stop, filled at the stop or at that bar's open
           when it gapped through; r before costs (resting_value takes the
-          row's own cost_r off)
+          row's own cost_r off). Since 29 Dec 2026 a rules close that DID
+          reach TP1 carries it too, with "tp1": true, "tp1_day" and
+          "tp1_bar" (true = the TP1 bar itself traded at or under the stop:
+          counted as not touched): the same three read over the bars before
+          the TP1 bar only. Those rows are in WHERE THE STOP IS FILLED and
+          the scoreboard, never in the before-TP1 table.
+  * WHERE THE STOP IS FILLED (29 Dec 2026, the decision doc's "Where a stop
+    gets filled"; report only, NOT a register line). One read of the
+    resting-order R less the booked R over the rules closes of rows opened
+    from config.VIVEK_PACK_RESTING_FROM that carry fill_bar and the stamp:
+    TOO EARLY / NO READ / SHOWS A SAVING / NOT SHOWN (stop_fill_read; the
+    numbers are config.VIVEK_PACK_RESTING_*, the date is handed in as the
+    deadline line's is).
       stop_bar {"date", "open", "low"}   the exit day's bar on a stop or
           trail exit: the gap / scan-lag split for every market (used only
           when its date is the row's exit_date; the ASX archive is the
@@ -2048,7 +2060,8 @@ def resting_stop_report(closed):
     out = {}
     for mk in MARKETS:
         stamped = [(r, resting_value(r)) for r in closed
-                   if r.get("market") == mk and isinstance(r.get("resting_stop"), dict)]
+                   if r.get("market") == mk and isinstance(r.get("resting_stop"), dict)
+                   and not r["resting_stop"].get("tp1")]      # before TP1 only (stop_fill_read has all)
         rows = [(r, v) for r, v in stamped if v is not None]
         if not stamped:
             continue
@@ -2067,6 +2080,128 @@ def resting_stop_report(closed):
                    "book_total": round(sum(r_of(r) for r, _ in rows), 2),
                    "rest_total": round(sum(v for _, v in rows), 2)}
     return out
+
+
+# where the stop is filled (29 Dec 2026): the one read of the widened stamp ----
+
+def stop_fill_rows(closed):
+    """The closes the read is made of, oldest exit first (exit_date, then
+    closed_at, then symbol), and how many more were left out: every RULES
+    close of a row opened on or after config.VIVEK_PACK_RESTING_FROM that
+    carries `fill_bar` and a readable `resting_stop` stamp. `bare` counts the
+    rules closes from that day on with no fill_bar, no stamp or one that
+    cannot be read: their bars could not say, so they are not observations."""
+    since = config.VIVEK_PACK_RESTING_FROM
+    pool = [r for r in closed if is_rules(r) and _entry_day(r) >= since]
+    rows = [r for r in pool if isinstance(r.get("fill_bar"), dict)
+            and len(_exit_day(r)) >= 10 and resting_value(r) is not None]
+    rows.sort(key=lambda r: (_exit_day(r), str(r.get("closed_at") or ""), str(r.get("symbol") or "")))
+    return rows, len(pool) - len(rows)
+
+
+def stop_fill_diff(row):
+    """The resting-order R less the R booked for one close. Both sides carry
+    the row's own cost_r (resting_value), so it is the difference before
+    costs; 0 where the resting order was never filled."""
+    return round(resting_value(row) - r_of(row), 4)
+
+
+def stop_fill_read(closed, today):
+    """WHERE THE STOP IS FILLED: the one read written down on 29 Dec 2026.
+
+    The closes are stop_fill_rows(). ONE read: of the first
+    VIVEK_PACK_RESTING_READ_N of them once that many have exited on or before
+    VIVEK_PACK_RESTING_DEADLINE; else, once `today` (ISO) is past that day,
+    of those that exited by it, or NO READ when they are under
+    VIVEK_PACK_RESTING_MIN_N; else TOO EARLY. A read is SHOWS A SAVING when
+    the average difference is above zero by VIVEK_PACK_RESTING_ERRORS
+    week-clustered errors or more (exit ISO weeks; aer.clustered_se) AND
+    above zero in both halves of the closes by exit date (the first n // 2,
+    then the rest); anything else is NOT SHOWN. `so_far` describes every
+    close to date whatever the verdict; `markets` is description only."""
+    rows, bare = stop_fill_rows(closed)
+    by = [r for r in rows if _exit_day(r) <= config.VIVEK_PACK_RESTING_DEADLINE]
+    need = config.VIVEK_PACK_RESTING_READ_N
+
+    def measure(rs):
+        n = len(rs)
+        if not n:
+            return {"n": 0, "avg": None, "se": None, "weeks": 0}
+        weeks = {}
+        for r in rs:
+            weeks.setdefault(iso_week(_exit_day(r)), []).append(float(stop_fill_diff(r)))
+        se = aer.clustered_se(list(weeks.values()))
+        return {"n": n, "avg": sum(stop_fill_diff(r) for r in rs) / n,
+                "se": se if math.isfinite(se) else None, "weeks": len(weeks)}
+
+    out = {"n": len(rows), "by_deadline": len(by), "bare": bare, "so_far": measure(rows),
+           "tp1": sum(1 for r in rows if r["resting_stop"].get("tp1")),
+           "tp1_bar": sum(1 for r in rows if r["resting_stop"].get("tp1_bar") is True),
+           "filled": sum(1 for r in rows if r["resting_stop"].get("hit") is not None),
+           "markets": {mk: measure([r for r in rows if r.get("market") == mk]) for mk in MARKETS}}
+    if len(by) >= need:
+        cohort = by[:need]
+    elif today <= config.VIVEK_PACK_RESTING_DEADLINE:
+        out["verdict"] = "TOO EARLY"
+        return out
+    elif len(by) < config.VIVEK_PACK_RESTING_MIN_N:
+        out["verdict"] = "NO READ"
+        return out
+    else:
+        cohort = by
+    half = len(cohort) // 2
+    read = measure(cohort)
+    read.update(first=measure(cohort[:half]), second=measure(cohort[half:]),
+                on=_exit_day(cohort[-1]) if len(by) >= need else config.VIVEK_PACK_RESTING_DEADLINE)
+    clear = (read["se"] is not None and read["avg"] > 0
+             and read["avg"] >= config.VIVEK_PACK_RESTING_ERRORS * read["se"])
+    halves = all(h["n"] and h["avg"] > 0 for h in (read["first"], read["second"]))
+    read["errors"] = (read["avg"] / read["se"]) if read["se"] else None
+    out.update(read=read, verdict="SHOWS A SAVING" if clear and halves else "NOT SHOWN")
+    return out
+
+
+def stop_fill_lines(v):
+    """stop_fill_read() as the section's lines."""
+    def m(s):
+        if not s["n"]:
+            return "n=0"
+        se = "-" if s["se"] is None else f"{s['se']:.3f}R"
+        return (f"n={s['n']:<3} avg {r_text(s['avg'], 3)} (error by exit week {se}, "
+                f"{plural(s['weeks'], 'week')})")
+    need, low = config.VIVEK_PACK_RESTING_READ_N, config.VIVEK_PACK_RESTING_MIN_N
+    day, errs = config.VIVEK_PACK_RESTING_DEADLINE, config.VIVEK_PACK_RESTING_ERRORS
+    lines = [f"  the closes: rules closes of rows opened from {config.VIVEK_PACK_RESTING_FROM} that "
+             f"carry fill_bar and the resting_stop stamp: {v['n']} ({v['tp1']} reached target 1; "
+             f"the resting order filled on {v['filled']})"]
+    if v["bare"]:
+        lines.append(f"  left out: {v['bare']} more rules {'close' if v['bare'] == 1 else 'closes'} "
+                     f"from that day with no fill_bar or no readable stamp (not known, never "
+                     f"\"not reached\"; a close past target 1 whose bars no longer hold the "
+                     f"fill bar's open, a dividend since, is left out whether or not they "
+                     f"touched the stop)")
+    lines.append(f"  touched on the target-1 bar itself (the order cannot be told from daily bars: "
+                 f"counted as not touched): {v['tp1_bar']}")
+    if v["verdict"] == "TOO EARLY":
+        lines.append(f"  TOO EARLY: {v['by_deadline']} of {need} closes; one read, on the {need}th "
+                     f"or on {day} if sooner (under {low} by then is NO READ)")
+    elif v["verdict"] == "NO READ":
+        lines.append(f"  NO READ: {v['by_deadline']} closes by {day}, under the {low} a read needs")
+    else:
+        r = v["read"]
+        errors = "no error can be taken" if r["errors"] is None else f"{r['errors']:.2f} errors"
+        lines.append(f"  {v['verdict']}: R saved a trade by where the stop is filled, read once on "
+                     f"{r['on']}: {m(r)}, {errors} (needs {errs:g} and above zero in both halves)")
+        lines.append(f"    first half by exit date {m(r['first'])} | second half {m(r['second'])}")
+    if v["n"]:
+        lines.append(f"  so far, description only (resting-order R less booked R, before costs): "
+                     f"{m(v['so_far'])}")
+        for mk, s in v["markets"].items():
+            if s["n"]:
+                lines.append(f"    {mk:7} {m(s)}")
+    lines.append("  it says nothing about which shares to buy; acting on it is a rule change for a "
+                 "later cycle and his call")
+    return lines
 
 
 def fill_bar_report(rows):
@@ -2178,6 +2313,8 @@ def line_text(line):
 def main(argv=None, root=ROOT, out=sys.stdout, today=None):
     closed, opn = load_book(root)
     w = lambda s="": out.write(s + "\n")  # noqa: E731
+    # the day a dated read asks about, kept before `today` is reused below for the book's own day
+    asked = today or utc_today()
 
     w("# Decision pack numbers (scripts/decision_pack.py)")
     w(f"book: {len(closed)} closed, {len(opn)} open")
@@ -2656,6 +2793,12 @@ def main(argv=None, root=ROOT, out=sys.stdout, today=None):
     else:
         w(f"    rules closes + open, a full window {fig(lw['full'], few)} | fewer bars "
           f"{fig(lw['short'], few)}")
+
+    w("")
+    w("## Where the stop is filled (report only, one read: the resting-order R less the R booked; "
+      "the decision doc, 29 Dec 2026)")
+    for ln in stop_fill_lines(stop_fill_read(closed, asked)):
+        w(ln)
 
     w("")
     w("## #35 review flags")
