@@ -4575,7 +4575,7 @@ averages; signals from 2 Jan 2008).
 - A moved book that cannot be averaged counts against the rule. P 0.05 or under therefore
   means at most two of the 60 moved books did as well as the real one.
 - There are two answers on the rule and no third: a book with no trade in it has no average
-  above zero and reads FAILED. If the prices are not usable (not SPY's, not in order, not
+  above zero and reads FAILED. If the prices are not usable (not in order, not
   reaching from the first days of 2007 to the last days of 2018), nothing of the rule is
   worked out and the run says so: that is no answer on the rule.
 - Beside the answer, US$10,000: in the rule, every trade made with all of it; in the fund,
@@ -4607,7 +4607,10 @@ how it was closed:
 - A row with no single readable date for target 1 gets no stamp.
 - The two halves are the first half of the closes by exit date and the rest. With closes in one
   exit week only, no error can be taken and it reads NOT SHOWN.
-- The read is of the first 150 closes by exit date, worked out each time the pack is run.
+- The read is of the first 150 closes by exit date, worked out each time the pack is run. On
+  the date it is read once 30 Sep 2027 is over.
+- A touch counts only when every bar from the fill to the target-1 bar can be read; with a
+  hole in them the row gets no stamp, touched or not.
 
 **B, the count.** Nobody had seen the ASX's page when the reader was written, and a NO GO drops
 the idea for good. So:
@@ -4620,7 +4623,15 @@ the idea for good. So:
 - Line 3 missed with every line-2 list in hand is NO GO unless the lists not had could hold the
   shortfall, at seven events at most for a company in a year.
 - In the probe a readable list has at least one row. A page of another year's rows than the one
-  asked is the reader's trouble, not the site's.
+  asked is the reader's trouble, not the site's. A probe in which no page gave a single row
+  has shown nothing about the site: COULD NOT CHECK.
+- **The probe also asks for two years that must be empty** (PXA and JDO for 2016, before
+  either listed). Both must read as an empty list. If either does not, the reader does not
+  know what an empty year looks like and the run stops there, COULD NOT CHECK, before the
+  long count. They do not count toward the 18 of 20.
+- A list counts as cut short on any link that says next, more or older, or is marked as the
+  next page. The headline of a list row is not such a link ("More gold at ..."): a row
+  whose date cell holds a date and nothing else is a row of the list.
 - The price-sensitive mark is believed only while 1% to 90% of the probe's rows carry it.
 - A list is still readable with up to 2% of its rows unread; they are counted.
 - Whole words are taken to the letter: "Resources", "Reserves", "profits" and "forecasts" are

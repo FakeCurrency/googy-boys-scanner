@@ -19,7 +19,14 @@ grade, gate, page or book row reads anything it writes.
   1. THE PROBE. Twenty names fixed in config beforehand (ten listed before 2015,
      ten since 2020), for 2016, 2020 and 2025. GO LINE 1: at least 18 of the 20
      give a readable list (date, time, the price-sensitive mark, headline) for
-     every year asked since they listed. Missed: the run stops there.
+     every year asked since they listed. Missed: the run stops there. A probe in
+     which NO page gave a single row has shown nothing about the site: that is
+     the reader's trouble (COULD NOT CHECK), never a NO GO. With the twenty it
+     asks for two years that MUST be empty (config.ASX_ANN_CHECK_PROBE_EMPTY:
+     PXA and JDO for 2016, before either listed). Both must read as an empty
+     list; if either does not, the reader does not know what an empty year looks
+     like and the run stops at the probe, COULD NOT CHECK, the page kept and
+     shown in the log. They do not count toward the 18 of 20.
   2. WHOSE HEADLINES. Today's ASX names (data/universe_cache/asx.json) whose
      20-session average turnover is A$300,000 or more, funds and trusts left out
      by the bot's name rules as the Best buys lens carries them
@@ -47,7 +54,10 @@ lists that were not had could hold (`could_hold`: at most seven events a company
 year, by the 60-day rule, and one for each row the reader could not read). A page
 that links to a further page is a list KNOWN to be cut short (the further pages are
 not followed: their address has not been seen either): with one among the counted
-names a missed line 3 is COULD NOT CHECK. Otherwise a miss within reach of the
+names a missed line 3 is COULD NOT CHECK. A link to a further page is any link
+whose words, arrows and spaces apart, start with next, more or older, or that is
+marked rel="next" (`says_next`); a link in a dated row of a list is a headline
+("More gold at ...") and is never one. Otherwise a miss within reach of the
 missing lists is COULD NOT FETCH or COULD NOT CHECK, by whose lists they were.
 
 THE LAST LINE is exactly one of
@@ -172,11 +182,30 @@ _DATE_SHAPES = (
 )
 _TIME_12 = re.compile(r"(?<!\d)(\d{1,2})[:.](\d{2})(?::\d{2})?\s*([AaPp])\.?\s*[Mm]\b")
 _TIME_24 = re.compile(r"(?<![\d:.])(\d{1,2}):(\d{2})(?::\d{2})?(?![\d:])")
+_ARROWS = " \t\r\n\u00a0\u00ab\u00bb\u2039\u203a\u2190\u2192\u21d0\u21d2<>|[]()-"    # what a pager puts round its word
+_FORWARD = set(">\u00bb\u203a\u2192\u21d2")                           # a link of nothing but these points on
+_NEXT_WORD = re.compile(r"(?:next|more|older)(?![a-z])")
 _TAIL = re.compile(r"\s*(?:\(?\b\d+\s+pages?\b\)?|\(?\b\d[\d.,]*\s*[KMG]B\b\)?|\bPDF\b)\s*$", re.I)
 
 
 def tidy(text) -> str:
     return _SPACE.sub(" ", str(text or "")).strip()
+
+
+def says_next(words: str, rel: str = "") -> bool:
+    """Does a link say there is a further page? Its words, arrows and spaces
+    stripped and capitals ignored, start with next, more or older (as a whole
+    word: "Next", "next page >>", "More announcements", "<< Older"), or it is
+    marked rel="next". A link that is nothing but forward arrows (">>") counts
+    too. Nothing is guessed from an address."""
+    if "next" in str(rel or "").lower().split():
+        return True
+    said = tidy(words).lower()
+    bare = said.strip(_ARROWS)
+    if _NEXT_WORD.match(bare):
+        return True
+    arrows = said.replace(" ", "")
+    return bool(arrows) and not bare and set(arrows) <= _FORWARD
 
 
 class _Cell:
@@ -212,15 +241,14 @@ class _Tables(html.parser.HTMLParser):
     def _cur(self):
         return self._open[-1] if self._open else None
 
-    def _says_next(self, words: list[str]) -> None:
-        if tidy(" ".join(words)).lower() in ("next", "next page", "next >", "next >>", ">", ">>", "older"):
+    def _says_next(self, words: list[str], rel: str = "") -> None:
+        if says_next(" ".join(words), rel):
             self.next_link = True
 
     def _end_link(self, t) -> None:
         link = t.get("link")
         if link is not None:
-            t["link"] = None
-            self._says_next(link["all"])
+            t["link"] = None               # judged when its row ends: a link in a dated row is a headline
 
     def _end_cell(self, t) -> None:
         self._end_link(t)
@@ -233,6 +261,14 @@ class _Tables(html.parser.HTMLParser):
         if t.get("row") is not None:
             if t["row"]:
                 t["rows"].append(t["row"])
+                # A pager can sit in a row of the table. A row with a date in it is a row of the list,
+                # and its link is a headline ("More gold at ...", "Next steps"): never a pager.
+                # Only a cell that is a date and nothing else (a time aside) makes it one: a
+                # sentence with a date in it ("Showing to 03/03/2025") does not.
+                if not any(is_date_cell(c.text) for c in t["row"]):
+                    for cell in t["row"]:
+                        for link in cell.links:
+                            self._says_next(link["all"], link["rel"])
             t["row"] = None
 
     # -- the parser's own
@@ -244,10 +280,13 @@ class _Tables(html.parser.HTMLParser):
         if tag == "table":
             self._open.append({"rows": [], "row": None, "cell": None, "link": None})
             return
+        if tag == "link" and says_next("", a.get("rel", "")):      # <link rel="next">: marked as the next page
+            self.next_link = True
         t = self._cur()
         if t is None:
             if tag == "a":
                 self._loose = []
+                self._says_next([], a.get("rel", ""))
             return
         if tag == "tr":
             self._end_row(t)
@@ -268,7 +307,7 @@ class _Tables(html.parser.HTMLParser):
                     t["link"]["own"].append(" ")
             elif tag == "a":
                 self._end_link(t)
-                t["link"] = {"href": a.get("href", ""), "own": [], "all": [], "depth": 0}
+                t["link"] = {"href": a.get("href", ""), "rel": a.get("rel", ""), "own": [], "all": [], "depth": 0}
                 cell.links.append(t["link"])
             else:
                 if tag not in _VOID:
@@ -343,6 +382,16 @@ def read_date(text: str) -> tuple[dt.date | None, str]:
             continue
         return day, text[:m.start()] + " " + text[m.end():]
     return None, text
+
+
+def is_date_cell(text: str) -> bool:
+    """A cell that holds a date and, at most, a time: the date column of a list row."""
+    day, rest = read_date(text)
+    if day is None:
+        return False
+    rest = _TIME_12.sub(" ", rest)
+    rest = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?\b", " ", rest)
+    return re.sub(r"[\s,.\-]", "", rest) == ""
 
 
 def read_time(text: str) -> str | None:
@@ -634,6 +683,20 @@ class Asx:
             return Fetched(FAILED, note=f"{note} after {1 + len(config.ASX_ANN_CHECK_BACKOFF_S)} tries")
 
 
+def raw_from(text: str) -> int:
+    """Where the piece of a page shown in the log starts: the first "<table" AFTER
+    "</head>" (after "<body" when there is no </head>), so it never begins inside
+    a script's string in the head; with no table there, the text from <body on."""
+    low = text.lower()
+    head = low.find("</head>")
+    body = low.find("<body", head + 7 if head >= 0 else 0)
+    base = head + 7 if head >= 0 else max(body, 0)
+    at = low.find("<table", base)
+    if at >= 0:
+        return at
+    return body if body >= 0 else base
+
+
 class Asker:
     """Fetch, read, remember. It keeps the first pages whole, counts answers in a
     row that were no list, and stops the whole run when there are too many or
@@ -650,16 +713,16 @@ class Asker:
         self.asked = 0
         self._kept = collections.Counter()
 
-    def _keep(self, kind: str, code: str, year: int, text: str) -> None:
+    def _keep(self, kind: str, code: str, year: int, text: str, *, show: bool = False) -> None:
         if self.raw_dir is None or self._kept[kind] >= config.ASX_ANN_CHECK_RAW_PAGES:
             return
         self._kept[kind] += 1
-        if self._kept[kind] == 1:
+        if show or self._kept[kind] == 1:
             # A cloud session reads logs, never artifacts: the first page of each kind is
             # shown in the log too, from its first table on, so the reader can be mended.
-            at = text.lower().find("<table")
-            piece = text[max(at, 0):][:config.ASX_ANN_CHECK_LOG_RAW_CHARS]
-            self.run.log(f"@@RAW BEGIN {kind} {code} {year} (from character {max(at, 0)} of {len(text)})")
+            at = raw_from(text)
+            piece = text[at:][:config.ASX_ANN_CHECK_LOG_RAW_CHARS]
+            self.run.log(f"@@RAW BEGIN {kind} {code} {year} (from character {at} of {len(text)})")
             for line in piece.splitlines():
                 if line.strip():
                     self.run.log("  | " + line.strip().encode("ascii", "backslashreplace").decode("ascii")[:400])
@@ -670,7 +733,9 @@ class Asker:
         except OSError as e:
             self.run.log(f"  a raw page could not be saved ({type(e).__name__})")
 
-    def ask(self, code: str, year: int) -> Page:
+    def ask(self, code: str, year: int, *, must_be_empty: bool = False) -> Page:
+        """`must_be_empty`: a page that came and did not read as an empty list is kept
+        whole (kind "not_empty") and shown in the log, every one of them."""
         key = (code, int(year))
         if key in self.pages:
             return self.pages[key]
@@ -688,6 +753,8 @@ class Asker:
             page = read_page(got.text, int(year))
             if page.status in (NOT_A_LIST, UNREAD):
                 self._keep("unread", code, year, got.text)
+            if must_be_empty and page.status != EMPTY:
+                self._keep("not_empty", code, year, got.text, show=True)
         else:
             page = Page(got.status, [], note=got.note)
         self.pages[key] = page
@@ -914,6 +981,22 @@ def probe(run: Run, asker: Asker) -> dict:
         else:
             good += 1
         table.append([code, listed, group, *cells])
+    # Two years that MUST be empty (before either name listed). They count toward nothing above.
+    empties, empty_cause = [], ""
+    for code, year in config.ASX_ANN_CHECK_PROBE_EMPTY:
+        page = asker.ask(code, year, must_be_empty=True)
+        if page.status == EMPTY:
+            read_as = "an empty list" + (f" ({page.note})" if page.note else "")
+        elif page.status in (OK, UNREAD, WRONG_YEAR):
+            in_all = len(page.rows) + page.unread + page.other_year
+            read_as = f"NOT an empty list: {page.status}, {n(in_all)} rows" + (f" ({page.note})" if page.note else "")
+        else:
+            read_as = f"NOT an empty list: {page.status}" + (f" ({page.note})" if page.note else "")
+        if page.status != EMPTY:
+            mine = FETCH if page.status in (REFUSED, FAILED, NOT_ASKED) else READER
+            empty_cause = READER if READER in (mine, empty_cause) else FETCH
+        empties.append({"code": code, "year": year, "status": page.status, "empty": page.status == EMPTY,
+                        "rows": len(page.rows) + page.unread + page.other_year, "read_as": read_as})
     run.say("## 1. The probe: does the ASX answer, and can the list be read? (go line 1)")
     run.say()
     run.say("Twenty names fixed in config before the first request. A year before a name listed is not asked. "
@@ -928,6 +1011,10 @@ def probe(run: Run, asker: Asker) -> dict:
     run.say(f"- Rows read: {n(rows)}; carrying the price-sensitive mark: {n(marked)} ({pct(marked, rows)}). "
             f"The mark is believed while that share is {low:.0%} to {high:.0%}"
             + ("." if mark_ok or not rows else ": **it is not, so the mark is not being read**."))
+    run.say("- Two years that must be empty (before either name listed; they do not count toward the "
+            f"{config.ASX_ANN_CHECK_PROBE_MIN_NAMES} of {len(names)}): "
+            + "; ".join(f"{e['code']} {e['year']} read as {e['read_as']}" for e in empties) + "."
+            + ("" if not empty_cause else " **Both must read as an empty list: the run stops at the probe.**"))
     need = config.ASX_ANN_CHECK_PROBE_MIN_NAMES
     met = good >= need and mark_ok
     cause = ""
@@ -938,10 +1025,15 @@ def probe(run: Run, asker: Asker) -> dict:
             cause = READER                     # the lists read, the mark did not
         else:
             cause = blame(lost, need - good)
+            if cause == SITE and rows == 0:
+                # Not one row on any page: that has shown nothing about the site. A NO GO drops the
+                # idea for good, so this is the reader's trouble, never the site's.
+                cause = READER
     took = asker.clock() - asker.started
     each = took / asker.asked if asker.asked else None
     out = {"names": len(names), "readable": good, "needed": need, "lost": dict(lost), "rows": rows, "marked": marked,
            "mark_ok": mark_ok, "met": met, "cause": cause, "requests": asker.asked,
+           "must_be_empty": empties, "empty_ok": not empty_cause, "empty_cause": empty_cause,
            "seconds_a_request": None if each is None else round(each, 2)}
     if each is not None:
         fits = int(60 * config.ASX_ANN_CHECK_MAX_RUN_MIN / each) if each > 0 else None
@@ -951,7 +1043,9 @@ def probe(run: Run, asker: Asker) -> dict:
     run.say(f"- **GO LINE 1 {'MET' if met else 'MISSED'}**: {good} of {len(names)} names gave a readable list for "
             f"every year asked ({need} needed)"
             + ("" if not lost else "; not readable by whose trouble: " + ", ".join(f"{k} {v}" for k, v in sorted(lost.items())))
-            + ".")
+            + "."
+            + ("" if met or rows or set(lost) - {SITE} else " No page gave a single row, which has shown nothing about the site: "
+               "the reader's trouble, not a miss."))
     run.say()
     return out
 
@@ -1104,16 +1198,25 @@ def check(args, *, run: Run, fetch=None, turnover=None, today: dt.date | None = 
 
     one = probe(run, asker)
     run.counts["probe"] = one
-    if not one["met"]:
+    if not one["met"] or not one["empty_ok"]:
         run.counts["reader"] = reader_notes(run, asker)
         run.say("Go lines 2 and 3 were not asked: the run stops at the probe.")
         run.say()
-        if one["cause"] == FETCH:
+        if not one["met"] and one["cause"] == FETCH:
             return end(f"{LAST}: COULD NOT FETCH (go line 1 missed: the ASX refused or did not answer; "
                        f"{one['readable']} of {one['names']} names readable)")
-        if one["cause"] == READER:
+        if not one["met"] and one["cause"] == READER:
+            if one["readable"] < one["needed"] and not one["rows"]:
+                return end(f"{LAST}: COULD NOT CHECK (go line 1 not judged: no page gave a single row, which shows "
+                           "nothing about the site; the raw pages are in the artifact)")
             return end(f"{LAST}: COULD NOT CHECK (go line 1 not judged: pages came that the reader could not read; "
                        "the raw pages are in the artifact)")
+        if not one["empty_ok"]:                # before any NO GO: a reader that cannot tell an empty year judges nothing
+            bad = ", ".join(f"{e['code']} {e['year']}" for e in one["must_be_empty"] if not e["empty"])
+            if one["empty_cause"] == FETCH:
+                return end(f"{LAST}: COULD NOT FETCH (the probe's years that must be empty were not had: {bad})")
+            return end(f"{LAST}: COULD NOT CHECK (a year that must be empty did not read as an empty list: {bad}; "
+                       "the raw page is in the log and the artifact)")
         return end(f"{LAST}: NO GO (go line 1 missed: {one['readable']} of {one['names']} names readable, "
                    f"{one['needed']} needed)")
 

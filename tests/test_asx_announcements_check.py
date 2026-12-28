@@ -185,6 +185,48 @@ def test_a_link_to_a_further_page_is_noticed():
     assert aac.read_page(page(row(D(2025, 3, 3), "A")) + '<a href="/next-steps">What comes next for you</a>', 2025).more is False
 
 
+@pytest.mark.parametrize("link,want", [
+    # the settled rule: its words, arrows and spaces apart and capitals ignored, START with next, more or older
+    ('<a href="x">Next</a>', True), ('<a href="x">NEXT PAGE &raquo;</a>', True), ('<a href="x">next &gt;&gt;</a>', True),
+    ('<a href="x"> &rsaquo; Next 20</a>', True), ('<a href="x">More announcements</a>', True), ('<a href="x">more&hellip;</a>', True),
+    ('<a href="x">&laquo; Older</a>', True), ('<a href="x">Older announcements &rarr;</a>', True),
+    ('<a href="x"><span>Next</span> <img src="a.svg"></a>', True),
+    # ... or it is marked as the next page, whatever it says
+    ('<a href="x" rel="next">2</a>', True), ('<a href="x" rel="nofollow NEXT">Page 2</a>', True),
+    ('<link rel="next" href="x">', True),
+    # a link of nothing but forward arrows was a further page before the rule was widened, and still is
+    ('<a href="x">&gt;&gt;</a>', True), ('<a href="x">&raquo;</a>', True),
+    # not one: the word is not at the start, is another word, or the link points back
+    ('<a href="x">What comes next for you</a>', False), ('<a href="x">Read more</a>', False),
+    ('<a href="x">Nextgen Limited</a>', False), ('<a href="x">Moreton Resources</a>', False),
+    ('<a href="x">Previous</a>', False), ('<a href="x">&laquo;</a>', False), ('<a href="x">&lt;&lt;</a>', False),
+    ('<a href="x" rel="prev">1</a>', False), ('<a href="x" rel="nextish">1</a>', False),
+    # nothing is guessed from an address
+    ('<a href="?page=2">2</a>', False), ('<a href="/next?more=1&amp;older=1">Home</a>', False),
+])
+def test_a_list_is_cut_short_on_any_link_that_says_next_more_or_older_or_is_marked_next(link, want):
+    listed = page(row(D(2025, 3, 3), "A"))
+    assert aac.read_page(listed + link, 2025).more is want, "a link outside every table"
+    assert aac.read_page(link + listed, 2025).more is want, "before the list"
+    if not link.startswith("<link"):
+        pager = f"<tr><td colspan=3>1 {link}</td></tr>"
+        assert aac.read_page(page(row(D(2025, 3, 3), "A"), pager), 2025).more is want, "a pager in a row of the table"
+        inner = f"<table><tr><td>{link}</td></tr></table>"
+        assert aac.read_page(page(row(D(2025, 3, 3), "A")).replace("</table>", "</table>" + inner), 2025).more is want
+    law = " ".join((ROOT / "docs" / "DECISIONS_2026-10-14.md").read_text(encoding="utf-8").split())
+    assert "A list counts as cut short on any link that says next, more or older, or is marked as the next page." in law
+
+
+def test_a_headline_that_starts_with_more_or_next_is_a_headline_and_not_a_further_page():
+    """With 470 names over 8 years some headline starts "More ..." or "Next ...". If that counted as a further
+    page, a missed line 3 could never be a NO GO."""
+    got = aac.read_page(page(row(D(2025, 3, 3), "More high grade gold at Example Creek", True),
+                             row(D(2025, 4, 3), "Next steps for the Example project"), row(D(2025, 5, 3), "Older Persons Housing update")), 2025)
+    assert (got.status, len(got.rows), got.more) == (aac.OK, 3, False)
+    # the same words in a row with no date are a pager
+    assert aac.read_page(page(row(D(2025, 3, 3), "A"), '<tr><td></td><td></td><td><a href="x">More announcements</a></td></tr>'), 2025).more
+
+
 @pytest.mark.parametrize("text,want", [("10:32 AM", "10:32"), ("12:05 am", "00:05"), ("12:05 PM", "12:05"), ("4.41 p.m.", "16:41"),
                                        ("23:59", "23:59"), ("9:07:33", "09:07"), ("25:00", None), ("13:00 PM", None), ("", None)])
 def test_a_time_is_read_onto_the_24_hour_clock(text, want):
@@ -565,6 +607,35 @@ def test_the_first_pages_and_the_first_unread_ones_are_kept_whole(tmp_path):
     assert (tmp_path / "raw" / "unread_1_XAA_2025.html").read_text() == BLOCKED
 
 
+HEADED = ('<!DOCTYPE html><html><head><title>t</title><script>var t = "<table><tr><td>in a script</td></tr></table>";</script>'
+          '</head><body class="x"><div id="nav">menu</div>{body}</body></html>')
+
+
+@pytest.mark.parametrize("text,starts", [
+    (HEADED.format(body="<TABLE class='a'><tr><td>the list</td></tr></table>"), "<TABLE class='a'>"),     # the first table after </head>
+    (HEADED.format(body="<p>Access Denied</p>"), '<body class="x">'),                                     # no table there: from <body on
+    ('<html><script>var t = "<table>";</script><body><p>x</p><table id="b"><tr><td>1</td></tr></table></body></html>', '<table id="b">'),
+    ('<html><script>var t = "<table>";</script><body><p>no list</p></body></html>', "<body>"),            # no </head>: after <body
+    ("<html><head><script>var t = '<table>';</script></head>\n<!-- c --><body id='b'><p>no list</p></body></html>", "<body id='b'>"),
+    ("<table><tr><td>bare</td></tr></table>", "<table>"), ("just words", "just words"), ("", ""),
+])
+def test_the_piece_of_a_page_shown_in_the_log_never_starts_inside_the_head(text, starts):
+    at = aac.raw_from(text)
+    assert 0 <= at <= len(text) and text[at:].startswith(starts), text[at:at + 40]
+
+
+def test_the_log_shows_the_fixture_from_its_first_table_in_the_body(tmp_path):
+    text = FIXTURE.read_text(encoding="utf-8")
+    assert text.lower().find("<table") < text.lower().find("</head>"), "the fixture's first <table is in a script's string"
+    asker, _asked, out = _asker(lambda c, y: aac.Fetched(aac.OK, text), tmp_path / "raw")
+    asker.ask("EXM", 2025)
+    logged = out.getvalue().splitlines()
+    at = text.find('<table class="nav">')
+    assert logged[0] == f"@@RAW BEGIN first EXM 2025 (from character {at} of {len(text)})" and "@@RAW END" in logged
+    assert logged[1].startswith('  | <table class="nav">') and not any("not a row" in ln for ln in logged)
+    assert any("EXM upgrades FY26 EBITDA guidance" in ln for ln in logged)
+
+
 # ── the one thing read off a price ───────────────────────────────────────────
 
 def _frame(closes, volumes, last=D(2026, 12, 24)):
@@ -716,7 +787,9 @@ def test_a_whole_run_that_meets_all_three_lines_says_go_and_leaves_the_lists(tmp
     assert counts["names"] == {"listed": 62, "products": 1, "asked": 61, "priced": 61, "chosen": 60, "saved": "2026-12-28"}
     names = json.loads((out / "names.json").read_text())
     assert [x["code"] for x in names["names"]] == sorted(PROBE + MADE_UP) and names["floor_aud"] == 300_000.0
-    assert len(asked) == len(set(asked)) == 60 * 8 + 10, "the probe's 2020 and 2025 pages are not asked twice"
+    # ... then the two years that must be empty, which count toward nothing
+    assert tuple(asked[45:47]) == C.ASX_ANN_CHECK_PROBE_EMPTY and counts["probe"]["empty_ok"] is True
+    assert len(asked) == len(set(asked)) == 60 * 8 + 10 + 2, "the probe's 2020 and 2025 pages are not asked twice"
     assert all(v["met"] and v["readable"] == 60 for v in counts["coverage"]["by_year"].values())
     assert counts["coverage"]["by_year"]["2019"]["no_rows"] == 10, "a company not listed yet: a readable list with no rows"
     # the events: 40 companies x 4 a year x 8 years, in every month of every year
@@ -772,10 +845,98 @@ def test_a_site_that_does_not_hold_the_old_years_is_a_no_go_at_the_probe(tmp_pat
 
     code, lines, counts, asked, _out = _run(tmp_path, _world(bad=bad))
     assert code == 0 and lines[-1] == "ASX ANNOUNCEMENTS CHECK: NO GO (go line 1 missed: 17 of 20 names readable, 18 needed)"
-    assert len(asked) == 45 and counts["probe"]["lost"] == {"site": 3}
+    assert len(asked) == 47 and counts["probe"]["lost"] == {"site": 3}
     # two such names: 18 of 20 is the line, and the run goes on
     two = _run(tmp_path / "two", _world(bad=lambda c, y: aac.Fetched(aac.OK, page()) if year_is(y, c) else None))
     assert two[1][-1] == "ASX ANNOUNCEMENTS CHECK: GO" and two[2]["probe"]["readable"] == 18
+
+
+def test_a_probe_in_which_no_page_gave_a_row_is_the_readers_trouble_and_never_a_no_go(tmp_path):
+    """Every page an empty list: that has shown nothing about the site, and a NO GO would drop the idea for good."""
+    code, lines, counts, asked, _out = _run(tmp_path, lambda c, y: aac.Fetched(aac.OK, page()))
+    assert code == 0 and lines[-1] == ("ASX ANNOUNCEMENTS CHECK: COULD NOT CHECK (go line 1 not judged: no page gave a single "
+                                       "row, which shows nothing about the site; the raw pages are in the artifact)"), lines[-1]
+    assert len(asked) == 47 and counts["probe"] == counts["probe"] | {"rows": 0, "readable": 0, "cause": aac.READER, "met": False}
+    assert counts["probe"]["lost"] == {"site": 20} and "coverage" not in counts
+    assert any("No page gave a single row" in ln for ln in lines) and not any(": NO GO" in ln for ln in lines)
+    said = "<html><body><p>No announcements for this period.</p></body></html>"
+    assert _run(tmp_path / "said", lambda c, y: aac.Fetched(aac.OK, said))[1][-1] == lines[-1]
+    # one row anywhere and the site HAS shown something: 1 of 20 readable is a clear miss
+    one = _run(tmp_path / "one", lambda c, y: aac.Fetched(aac.OK, plain(y) if c == "BHP" else page()))
+    assert one[1][-1] == "ASX ANNOUNCEMENTS CHECK: NO GO (go line 1 missed: 1 of 20 names readable, 18 needed)", one[1][-1]
+    law = " ".join((ROOT / "docs" / "DECISIONS_2026-10-14.md").read_text(encoding="utf-8").split())
+    assert "A probe in which no page gave a single row has shown nothing about the site: COULD NOT CHECK." in law
+
+
+def test_the_two_years_that_must_be_empty_are_fixed_before_either_name_listed():
+    empty = C.ASX_ANN_CHECK_PROBE_EMPTY
+    assert empty == (("PXA", 2016), ("JDO", 2016))
+    assert all(year < LISTED[code] and year in C.ASX_ANN_CHECK_PROBE_YEARS and year not in C.ASX_ANN_CHECK_YEARS
+               for code, year in empty), "a year the probe and the count never ask of that name"
+    law = " ".join((ROOT / "docs" / "DECISIONS_2026-10-14.md").read_text(encoding="utf-8").replace("*", "").split())
+    assert ("The probe also asks for two years that must be empty (PXA and JDO for 2016, before either listed). Both must "
+            "read as an empty list.") in law and "They do not count toward the 18 of 20." in law
+    assert "PXA and JDO for 2016" in " ".join(aac.__doc__.split())
+
+
+@pytest.mark.parametrize("answer,status,rows", [
+    (aac.Fetched(aac.OK, plain(2016)), "ok", 5),               # rows where there can be none
+    (aac.Fetched(aac.OK, plain(2025)), "wrong year", 5),       # the address's year ignored
+    (aac.Fetched(aac.OK, BLOCKED), "not a list", 0),           # an empty year looks like nothing the reader knows
+    (aac.Fetched(aac.OK, "<html><body><p>Nothing to show.</p></body></html>"), "not a list", 0),
+])
+def test_a_year_that_must_be_empty_and_is_not_stops_the_run_at_the_probe(tmp_path, answer, status, rows):
+    for which in C.ASX_ANN_CHECK_PROBE_EMPTY:                  # EITHER one is enough
+        where = tmp_path / which[0]
+        code, lines, counts, asked, out = _run(where, _world(bad=lambda c, y: answer if (c, y) == which else None))
+        name = f"{which[0]} {which[1]}"
+        assert code == 0 and lines[-1] == ("ASX ANNOUNCEMENTS CHECK: COULD NOT CHECK (a year that must be empty did not read "
+                                           f"as an empty list: {name}; the raw page is in the log and the artifact)"), lines[-1]
+        probe = counts["probe"]
+        assert len(asked) == 47 and "names" not in counts and "coverage" not in counts and not (out / "events.json").exists()
+        assert (probe["readable"], probe["met"], probe["empty_ok"], probe["empty_cause"]) == (20, True, False, aac.READER)
+        got = {(e["code"], e["year"]): e for e in probe["must_be_empty"]}
+        assert (got[which]["status"], got[which]["empty"], got[which]["rows"]) == (status, False, rows)
+        assert all(e["empty"] and e["status"] == "empty" for k, e in got.items() if k != which)
+        # the report says what each read as, and the raw page is kept and shown in the log
+        said = next(ln for ln in lines if ln.startswith("- Two years that must be empty"))
+        assert f"{name} read as NOT an empty list: {status}" in said and said.count(" 2016 read as an empty list") == 1
+        assert "Both must read as an empty list: the run stops at the probe." in said
+        assert any("Go lines 2 and 3 were not asked" in ln for ln in lines)
+        kept = out / "raw" / f"not_empty_1_{which[0]}_{which[1]}.html"
+        assert kept.read_text(encoding="utf-8") == answer.text
+        assert any(ln.startswith(f"@@RAW BEGIN not_empty {name} ") for ln in lines)
+
+
+def test_both_years_that_must_be_empty_are_shown_in_the_log_when_both_are_not(tmp_path):
+    empty = set(C.ASX_ANN_CHECK_PROBE_EMPTY)
+    _code, lines, _counts, _asked, out = _run(tmp_path, _world(bad=lambda c, y: aac.Fetched(aac.OK, plain(y)) if (c, y) in empty else None))
+    assert lines[-1].startswith("ASX ANNOUNCEMENTS CHECK: COULD NOT CHECK (a year that must be empty did not read as an empty "
+                                "list: PXA 2016, JDO 2016;"), lines[-1]
+    assert sum(ln.startswith("@@RAW BEGIN not_empty ") for ln in lines) == 2
+    assert sorted(p.name for p in (out / "raw").iterdir() if p.name.startswith("not_")) == [
+        "not_empty_1_PXA_2016.html", "not_empty_2_JDO_2016.html"]
+
+
+def test_the_years_that_must_be_empty_do_not_count_toward_the_eighteen_and_outrank_a_no_go(tmp_path):
+    # read as empty, they add nothing: 20 of 20, and their rows are not in the mark's share
+    _code, lines, counts, _asked, out = _run(tmp_path / "go", _world())
+    assert lines[-1] == "ASX ANNOUNCEMENTS CHECK: GO" and counts["probe"]["names"] == 20 and counts["probe"]["rows"] == 45 * 5
+    said = next(ln for ln in lines if ln.startswith("- Two years that must be empty"))
+    assert "PXA 2016 read as an empty list" in said and "JDO 2016 read as an empty list" in said and "stops" not in said
+    assert not any(p.name.startswith("not_empty") for p in (out / "raw").iterdir())
+    # a page that was not had is the fetch's trouble, not the reader's
+    lost = _run(tmp_path / "lost", _world(bad=lambda c, y: aac.Fetched(aac.FAILED, note="HTTP 500 after 3 tries")
+                                          if (c, y) == ("JDO", 2016) else None))
+    assert lost[1][-1] == "ASX ANNOUNCEMENTS CHECK: COULD NOT FETCH (the probe's years that must be empty were not had: JDO 2016)"
+    assert lost[2]["probe"]["empty_cause"] == aac.FETCH and "coverage" not in lost[2]
+    # 17 of 20 would be a NO GO, which drops the idea for good: a reader that cannot tell an empty year judges nothing
+    def bad(code, year):
+        if (code, year) == ("PXA", 2016):
+            return aac.Fetched(aac.OK, plain(2016))
+        return aac.Fetched(aac.OK, page()) if year == 2016 and code in ("BHP", "CBA", "CSL") else None
+    got = _run(tmp_path / "both", _world(bad=bad))
+    assert got[2]["probe"]["readable"] == 17 and got[1][-1].startswith("ASX ANNOUNCEMENTS CHECK: COULD NOT CHECK (a year that must be empty")
 
 
 def year_is(year, code) -> bool:
@@ -792,7 +953,7 @@ def test_a_mark_that_no_row_or_every_row_carries_is_not_believed(tmp_path):
     for answers in (never, always):
         _code, lines, counts, asked, _out = _run(tmp_path / answers.__name__, answers)
         assert lines[-1].startswith("ASX ANNOUNCEMENTS CHECK: COULD NOT CHECK (go line 1 not judged"), lines[-1]
-        assert len(asked) == 45 and counts["probe"]["readable"] == 20 and counts["probe"]["mark_ok"] is False
+        assert len(asked) == 47 and counts["probe"]["readable"] == 20 and counts["probe"]["mark_ok"] is False
         assert any("the mark is not being read" in ln for ln in lines)
     low, high = C.ASX_ANN_CHECK_MARK_SHARE
     assert 0 < low < 0.2 < high < 1
@@ -832,7 +993,7 @@ def test_lists_of_the_wrong_year_are_the_readers_trouble_and_never_a_no_go(tmp_p
     # every page the same year whatever was asked: stopped at the probe, COULD NOT CHECK, the pages kept
     code, lines, counts, asked, out = _run(tmp_path / "probe", lambda c, y: aac.Fetched(aac.OK, plain(2026)))
     assert code == 0 and lines[-1].startswith("ASX ANNOUNCEMENTS CHECK: COULD NOT CHECK (go line 1 not judged"), lines[-1]
-    assert len(asked) == 45 and counts["probe"]["readable"] == 0 and counts["probe"]["lost"] == {"reader": 20}
+    assert len(asked) == 47 and counts["probe"]["readable"] == 0 and counts["probe"]["lost"] == {"reader": 20}
     assert any(p.name.startswith("first_") for p in (out / "raw").iterdir())
 
 
@@ -896,8 +1057,8 @@ def test_a_missed_line_three_is_a_no_go_only_when_the_miss_is_clear(tmp_path):
 
 def test_the_probe_says_the_pace_it_measured(tmp_path):
     _code, lines, counts, _asked, _out = _run(tmp_path, _world())
-    assert counts["probe"]["requests"] == 45 and "seconds_a_request" in counts["probe"]
-    assert any(ln.startswith("- The pace: 45 pages in ") for ln in lines)
+    assert counts["probe"]["requests"] == 47 and "seconds_a_request" in counts["probe"]
+    assert any(ln.startswith("- The pace: 47 pages in ") for ln in lines)
 
 
 def test_a_stop_in_the_middle_of_the_count_keeps_what_was_read_and_says_could_not_fetch(tmp_path):
@@ -923,7 +1084,7 @@ def test_names_that_cannot_be_chosen_are_could_not_check(tmp_path):
                            (lambda t: {x: 2_000_000.0 for x in t[:40]}, "40 of 61 names priced")):
         code, lines, counts, asked, _out = _run(tmp_path / said[:4].strip(), _world(), turnover=turnover)
         assert code == 0 and lines[-1].startswith("ASX ANNOUNCEMENTS CHECK: COULD NOT CHECK (the names could not be chosen")
-        assert said in lines[-1] and len(asked) == 45 and "coverage" not in counts
+        assert said in lines[-1] and len(asked) == 47 and "coverage" not in counts
     assert C.ASX_ANN_CHECK_MIN_PRICED_SHARE == 0.75
 
 
@@ -1080,3 +1241,17 @@ def test_the_manuals_count_this_workflow():
                  str(JOB["timeout-minutes"]), "no returns", "`ASX ANNOUNCEMENTS CHECK: GO`", "`NO GO (...)`",
                  "`COULD NOT FETCH (...)`", "`COULD NOT CHECK (...)`"):
         assert want in ops, want
+
+
+def test_a_headline_is_not_a_pager_but_a_sentence_with_a_date_does_not_hide_one():
+    rows = ('<tr><td>03/03/2025 10:32 AM</td><td></td><td><a href="x.pdf">More gold at Big Hill</a></td></tr>'
+            '<tr><td>04/03/2025<br><span>9:01 am</span></td><td></td><td><a href="y.pdf">Next steps</a></td></tr>')
+    wrap = lambda inner: "<html><head></head><body>" + inner + "</body></html>"
+    assert aac.read_page(wrap("<table>" + rows + "</table>"), 2025).more is False
+    outer = ('<table><tr><td>Announcements released between 01/01/2025 and 31/12/2025 <table>' + rows +
+             '</table><a href="p2">Next</a></td></tr></table>')
+    assert aac.read_page(wrap(outer), 2025).more is True
+    foot = "<table>" + rows + '<tr><td colspan="3">Showing to 03/03/2025 <a href="p2">Older</a></td></tr></table>'
+    assert aac.read_page(wrap(foot), 2025).more is True
+    for text, want in (("03/03/2025", True), ("03/03/2025 10:32 AM", True), ("As at 24/12/2025", False), ("Next", False)):
+        assert aac.is_date_cell(text) is want, text
