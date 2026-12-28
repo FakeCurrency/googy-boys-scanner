@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "lens": "best_buys",
-  "generated_at": "2026-12-26T11:15:53+00:00",
+  "generated_at": "2026-12-28T06:11:54+00:00",
   "market": "asx",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-24",
@@ -45,13 +45,13 @@
   },
   "summary": {
     "universe": 2063,
-    "downloaded": 1367,
+    "downloaded": 1730,
     "screened": 459,
-    "stale_frames": 1,
+    "stale_frames": 4,
     "skipped_by_reason": {
       "short history": 30,
       "too many days with no trade": 9,
-      "turnover under the floor": 1347
+      "turnover under the floor": 1344
     },
     "coiled": 51,
     "retest": 29,
@@ -59,14 +59,14 @@
     "no_sector": 0,
     "errors": 0,
     "cache": {
-      "fresh": 1367,
-      "reused": 479,
+      "fresh": 1730,
+      "reused": 116,
       "merged": 1846,
       "universe": 2063,
-      "stale_dropped": 1,
+      "stale_dropped": 0,
       "refused": 0
     },
-    "elapsed_s": 340.4
+    "elapsed_s": 328.1
   },
   "results": [
     {
@@ -91,7 +91,7 @@
       "atr_pct": 3.03,
       "atr_rank": 0.065,
       "ema_spread_pct": 1.97,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -115,7 +115,7 @@
       "atr_pct": 4.9,
       "atr_rank": 0.41,
       "ema_spread_pct": 4.23,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -127,7 +127,7 @@
       "sector_name": "Consumer discretionary",
       "last_bar": "2026-12-24",
       "price": 2.68,
-      "turnover": 3860163.0,
+      "turnover": 3860707.0,
       "vs_sma_fast_pct": 0.92,
       "vs_sma_slow_pct": 8.25,
       "range_pos": 0.817,
@@ -139,7 +139,7 @@
       "atr_pct": 3.95,
       "atr_rank": 0.105,
       "ema_spread_pct": 5.23,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -163,7 +163,7 @@
       "atr_pct": 2.86,
       "atr_rank": 0.115,
       "ema_spread_pct": 5.24,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -187,7 +187,7 @@
       "atr_pct": 3.61,
       "atr_rank": 0.142,
       "ema_spread_pct": 3.04,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -211,7 +211,7 @@
       "atr_pct": 3.39,
       "atr_rank": 0.03,
       "ema_spread_pct": 0.36,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -223,7 +223,7 @@
       "sector_name": "Consumer discretionary",
       "last_bar": "2026-12-24",
       "price": 2.92,
-      "turnover": 916278.0,
+      "turnover": 916340.0,
       "vs_sma_fast_pct": 2.35,
       "vs_sma_slow_pct": 5.3,
       "range_pos": 0.788,
@@ -235,7 +235,7 @@
       "atr_pct": 3.07,
       "atr_rank": 0.14,
       "ema_spread_pct": 1.21,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -259,7 +259,7 @@
       "atr_pct": 2.99,
       "atr_rank": 0.14,
       "ema_spread_pct": 2.5,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -283,7 +283,7 @@
       "atr_pct": 2.66,
       "atr_rank": 0.01,
       "ema_spread_pct": 3.25,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -307,7 +307,7 @@
       "atr_pct": 2.21,
       "atr_rank": 0.21,
       "ema_spread_pct": 1.15,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -331,7 +331,7 @@
       "atr_pct": 3.96,
       "atr_rank": 0.215,
       "ema_spread_pct": 1.45,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -355,7 +355,7 @@
       "atr_pct": 3.13,
       "atr_rank": 0.03,
       "ema_spread_pct": 1.8,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -367,7 +367,7 @@
       "sector_name": "Financials",
       "last_bar": "2026-12-24",
       "price": 3.53,
-      "turnover": 2491009.0,
+      "turnover": 2491481.0,
       "vs_sma_fast_pct": 1.39,
       "vs_sma_slow_pct": 7.29,
       "range_pos": 0.841,
@@ -379,7 +379,7 @@
       "atr_pct": 4.03,
       "atr_rank": 0.205,
       "ema_spread_pct": 3.04,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -403,7 +403,7 @@
       "atr_pct": 3.91,
       "atr_rank": 0.06,
       "ema_spread_pct": 3.34,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -427,7 +427,7 @@
       "atr_pct": 2.05,
       "atr_rank": 0.475,
       "ema_spread_pct": 2.01,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -451,7 +451,7 @@
       "atr_pct": 2.47,
       "atr_rank": 0.025,
       "ema_spread_pct": 1.92,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -475,7 +475,7 @@
       "atr_pct": 2.06,
       "atr_rank": 0.025,
       "ema_spread_pct": 0.17,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -487,7 +487,7 @@
       "sector_name": "Financials",
       "last_bar": "2026-12-24",
       "price": 2.09,
-      "turnover": 2140913.0,
+      "turnover": 2141735.0,
       "vs_sma_fast_pct": 5.78,
       "vs_sma_slow_pct": 3.64,
       "range_pos": 0.588,
@@ -499,7 +499,7 @@
       "atr_pct": 2.93,
       "atr_rank": 0.005,
       "ema_spread_pct": 1.67,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -523,7 +523,7 @@
       "atr_pct": 5.19,
       "atr_rank": 0.125,
       "ema_spread_pct": 5.38,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -547,7 +547,7 @@
       "atr_pct": 2.1,
       "atr_rank": 0.195,
       "ema_spread_pct": 0.89,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -571,7 +571,7 @@
       "atr_pct": 3.46,
       "atr_rank": 0.02,
       "ema_spread_pct": 4.24,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -595,7 +595,7 @@
       "atr_pct": 1.5,
       "atr_rank": 0.11,
       "ema_spread_pct": 0.3,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -607,7 +607,7 @@
       "sector_name": "Industrials",
       "last_bar": "2026-12-24",
       "price": 2.1,
-      "turnover": 475458.0,
+      "turnover": 476235.0,
       "vs_sma_fast_pct": 0.29,
       "vs_sma_slow_pct": 0.97,
       "range_pos": 0.6,
@@ -619,7 +619,7 @@
       "atr_pct": 2.15,
       "atr_rank": 0.04,
       "ema_spread_pct": 0.22,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -643,7 +643,7 @@
       "atr_pct": 3.29,
       "atr_rank": 0.005,
       "ema_spread_pct": 2.56,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -667,7 +667,7 @@
       "atr_pct": 2.66,
       "atr_rank": 0.36,
       "ema_spread_pct": 1.8,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -691,7 +691,7 @@
       "atr_pct": 2.78,
       "atr_rank": 0.005,
       "ema_spread_pct": 1.3,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -715,7 +715,7 @@
       "atr_pct": 2.65,
       "atr_rank": 0.015,
       "ema_spread_pct": 4.24,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -739,7 +739,7 @@
       "atr_pct": 4.8,
       "atr_rank": 0.005,
       "ema_spread_pct": 3.69,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -763,7 +763,7 @@
       "atr_pct": 3.04,
       "atr_rank": 0.095,
       "ema_spread_pct": 4.59,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -787,7 +787,7 @@
       "atr_pct": 1.94,
       "atr_rank": 0.105,
       "ema_spread_pct": 1.06,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -811,7 +811,7 @@
       "atr_pct": 2.96,
       "atr_rank": 0.005,
       "ema_spread_pct": 3.21,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -835,7 +835,7 @@
       "atr_pct": 2.98,
       "atr_rank": 0.01,
       "ema_spread_pct": 2.11,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -859,7 +859,7 @@
       "atr_pct": 2.11,
       "atr_rank": 0.1,
       "ema_spread_pct": 0.88,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -883,7 +883,7 @@
       "atr_pct": 5.99,
       "atr_rank": 0.32,
       "ema_spread_pct": 3.31,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -895,7 +895,7 @@
       "sector_name": "Materials",
       "last_bar": "2026-12-24",
       "price": 1.045,
-      "turnover": 1833346.0,
+      "turnover": 1833645.0,
       "vs_sma_fast_pct": 3.88,
       "vs_sma_slow_pct": 4.92,
       "range_pos": 0.571,
@@ -907,7 +907,7 @@
       "atr_pct": 5.48,
       "atr_rank": 0.165,
       "ema_spread_pct": 1.21,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -931,7 +931,7 @@
       "atr_pct": 4.71,
       "atr_rank": 0.025,
       "ema_spread_pct": 3.22,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -955,7 +955,7 @@
       "atr_pct": 2.09,
       "atr_rank": 0.05,
       "ema_spread_pct": 1.31,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -979,7 +979,7 @@
       "atr_pct": 3.69,
       "atr_rank": 0.1,
       "ema_spread_pct": 3.77,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1003,7 +1003,7 @@
       "atr_pct": 3.63,
       "atr_rank": 0.19,
       "ema_spread_pct": 0.38,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1027,7 +1027,7 @@
       "atr_pct": 4.98,
       "atr_rank": 0.04,
       "ema_spread_pct": 1.24,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1051,7 +1051,7 @@
       "atr_pct": 5.63,
       "atr_rank": 0.02,
       "ema_spread_pct": 3.06,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1075,7 +1075,7 @@
       "atr_pct": 2.79,
       "atr_rank": 0.285,
       "ema_spread_pct": 0.41,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1099,7 +1099,7 @@
       "atr_pct": 5.36,
       "atr_rank": 0.185,
       "ema_spread_pct": 2.64,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1123,7 +1123,7 @@
       "atr_pct": 3.32,
       "atr_rank": 0.03,
       "ema_spread_pct": 1.0,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1147,7 +1147,7 @@
       "atr_pct": 3.57,
       "atr_rank": 0.02,
       "ema_spread_pct": 3.27,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1171,7 +1171,7 @@
       "atr_pct": 3.75,
       "atr_rank": 0.13,
       "ema_spread_pct": 0.62,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1195,7 +1195,7 @@
       "atr_pct": 4.07,
       "atr_rank": 0.005,
       "ema_spread_pct": 2.74,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1219,7 +1219,7 @@
       "atr_pct": 2.46,
       "atr_rank": 0.005,
       "ema_spread_pct": 1.98,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1243,7 +1243,7 @@
       "atr_pct": 4.45,
       "atr_rank": 0.205,
       "ema_spread_pct": 2.25,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1267,7 +1267,7 @@
       "atr_pct": 3.28,
       "atr_rank": 0.2,
       "ema_spread_pct": 2.35,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "coiled",
@@ -1291,7 +1291,7 @@
       "atr_pct": 2.57,
       "atr_rank": 0.055,
       "ema_spread_pct": 0.95,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1303,7 +1303,7 @@
       "sector_name": "Communication services",
       "last_bar": "2026-12-24",
       "price": 4.61,
-      "turnover": 6369849.0,
+      "turnover": 6372503.0,
       "vs_sma_fast_pct": 5.34,
       "vs_sma_slow_pct": 6.23,
       "range_pos": 0.813,
@@ -1315,7 +1315,7 @@
       "atr_pct": 2.75,
       "atr_rank": 0.25,
       "ema_spread_pct": 3.51,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1339,7 +1339,7 @@
       "atr_pct": 2.81,
       "atr_rank": 0.325,
       "ema_spread_pct": 4.54,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1363,7 +1363,7 @@
       "atr_pct": 1.97,
       "atr_rank": 0.005,
       "ema_spread_pct": 3.43,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1375,7 +1375,7 @@
       "sector_name": "Energy",
       "last_bar": "2026-12-24",
       "price": 4.01,
-      "turnover": 8871322.0,
+      "turnover": 8871871.0,
       "vs_sma_fast_pct": 4.77,
       "vs_sma_slow_pct": 13.58,
       "range_pos": 0.713,
@@ -1387,7 +1387,7 @@
       "atr_pct": 5.38,
       "atr_rank": 0.13,
       "ema_spread_pct": 6.6,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1411,7 +1411,7 @@
       "atr_pct": 2.62,
       "atr_rank": 0.005,
       "ema_spread_pct": 5.18,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1435,7 +1435,7 @@
       "atr_pct": 3.41,
       "atr_rank": 0.085,
       "ema_spread_pct": 3.97,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1459,7 +1459,7 @@
       "atr_pct": 3.61,
       "atr_rank": 0.035,
       "ema_spread_pct": 5.19,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1483,7 +1483,7 @@
       "atr_pct": 6.31,
       "atr_rank": 0.065,
       "ema_spread_pct": 5.84,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1504,10 +1504,10 @@
       "high_close": 19.2,
       "bars_since_high": 1,
       "below_high_pct": 1.67,
-      "atr_pct": 2.39,
+      "atr_pct": 2.4,
       "atr_rank": 0.03,
       "ema_spread_pct": 4.45,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1531,7 +1531,7 @@
       "atr_pct": 4.25,
       "atr_rank": 0.02,
       "ema_spread_pct": 10.89,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1555,7 +1555,7 @@
       "atr_pct": 2.64,
       "atr_rank": 0.005,
       "ema_spread_pct": 3.32,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1579,7 +1579,7 @@
       "atr_pct": 2.69,
       "atr_rank": 0.835,
       "ema_spread_pct": 2.02,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1603,7 +1603,7 @@
       "atr_pct": 3.32,
       "atr_rank": 0.005,
       "ema_spread_pct": 2.77,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1627,7 +1627,7 @@
       "atr_pct": 3.55,
       "atr_rank": 0.76,
       "ema_spread_pct": 8.33,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1651,7 +1651,7 @@
       "atr_pct": 2.79,
       "atr_rank": 0.485,
       "ema_spread_pct": 5.91,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1663,7 +1663,7 @@
       "sector_name": "Information technology",
       "last_bar": "2026-12-24",
       "price": 2.46,
-      "turnover": 564718.0,
+      "turnover": 564828.0,
       "vs_sma_fast_pct": 9.45,
       "vs_sma_slow_pct": 13.96,
       "range_pos": 0.749,
@@ -1675,7 +1675,7 @@
       "atr_pct": 5.26,
       "atr_rank": 0.195,
       "ema_spread_pct": 5.92,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1699,7 +1699,7 @@
       "atr_pct": 4.1,
       "atr_rank": 0.06,
       "ema_spread_pct": 9.9,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1723,7 +1723,7 @@
       "atr_pct": 3.53,
       "atr_rank": 0.065,
       "ema_spread_pct": 6.89,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1735,7 +1735,7 @@
       "sector_name": "Materials",
       "last_bar": "2026-12-24",
       "price": 0.495,
-      "turnover": 1335243.0,
+      "turnover": 1335293.0,
       "vs_sma_fast_pct": 25.95,
       "vs_sma_slow_pct": 36.06,
       "range_pos": 0.862,
@@ -1747,7 +1747,7 @@
       "atr_pct": 9.94,
       "atr_rank": 0.655,
       "ema_spread_pct": 15.25,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1759,7 +1759,7 @@
       "sector_name": "Materials",
       "last_bar": "2026-12-24",
       "price": 0.505,
-      "turnover": 968909.0,
+      "turnover": 968966.0,
       "vs_sma_fast_pct": 0.8,
       "vs_sma_slow_pct": 37.96,
       "range_pos": 0.87,
@@ -1771,7 +1771,7 @@
       "atr_pct": 5.56,
       "atr_rank": 0.1,
       "ema_spread_pct": 17.55,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1795,7 +1795,7 @@
       "atr_pct": 4.65,
       "atr_rank": 0.315,
       "ema_spread_pct": 4.62,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1819,7 +1819,7 @@
       "atr_pct": 4.17,
       "atr_rank": 0.315,
       "ema_spread_pct": 4.09,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1843,7 +1843,7 @@
       "atr_pct": 4.57,
       "atr_rank": 0.29,
       "ema_spread_pct": 8.0,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1867,7 +1867,7 @@
       "atr_pct": 6.26,
       "atr_rank": 0.11,
       "ema_spread_pct": 8.57,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1891,7 +1891,7 @@
       "atr_pct": 5.74,
       "atr_rank": 0.075,
       "ema_spread_pct": 5.53,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1915,7 +1915,7 @@
       "atr_pct": 3.81,
       "atr_rank": 0.065,
       "ema_spread_pct": 7.67,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1939,7 +1939,7 @@
       "atr_pct": 6.3,
       "atr_rank": 0.025,
       "ema_spread_pct": 7.62,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1963,7 +1963,7 @@
       "atr_pct": 5.69,
       "atr_rank": 0.09,
       "ema_spread_pct": 11.84,
-      "data_age_days": 2
+      "data_age_days": 4
     },
     {
       "setup": "retest",
@@ -1987,7 +1987,7 @@
       "atr_pct": 3.66,
       "atr_rank": 0.045,
       "ema_spread_pct": 4.21,
-      "data_age_days": 2
+      "data_age_days": 4
     }
   ],
   "errors": []
