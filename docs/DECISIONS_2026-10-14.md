@@ -4303,3 +4303,78 @@ trade against similar shares (-0.33 errors), failed conditions 1 to 5. As expect
 5. Not tested, and the plainest reason to stop here: no run charges for the price step. At about
    1.8% of the price a side, buying and selling one step worse costs about as much as Specs' whole
    lead.
+
+
+## 28 Dec 2026, evening: Specs again, with the price step charged
+
+He: "Run Specs again with the price step charged." Written and pushed before anything is built or
+run. Report only: no trade rule, grade, gate, page or book row moves.
+
+**What this is, and what it is not.** Specs was turned down this afternoon by the years before
+2019, and that stands whatever this says: nothing here can pass, and no verdict word is printed.
+It is not a second try with a kinder setting, because a cost can only take away. It answers one
+question: how much of Specs' lead over similar small shares is left once somebody really has to
+buy and sell them.
+
+**The prices.** No new download. The same saved prices and the same trades as the two runs of
+today: run 52202714503 (buys 2019 to 2026) and run 52241513245 (buys 2011 to 2018). GitHub keeps
+those files until about 4 Jan 2027. Each is marked once.
+
+**The trades.** Specs' judged row only (A+ and A cards, A$50,000 to under A$250,000 a day), the
+473 and 199 trades already marked. No trade is added, dropped or moved to another day: every
+refusal (the stop 1% to 25% below the price paid, the open past the target, and the rest) was
+decided on the prices as they were, and stays decided.
+
+**The charge.** One price step against the trade on every fill.
+
+1. The steps are the ASX's, as already assumed in `config.LENS_TRIAL_SMALL_TICKS`: 0.1c under
+   10c, 0.5c from 10c to under A$2, 1c from A$2. The step is read off the fill's own price.
+2. A buy is paid one step above its price. So A$2,500 buys fewer shares.
+3. Every sale gets one step less than its price: at the stop, at a target, at the open after the
+   signal to leave, and at the last price of a trade still open when the prices end (it has to be
+   sold one day). A sale price is never taken below one step: a share at one step is sold at half
+   its price.
+4. The broker's fees are as before (A$6 a fill where the fund is the opponent).
+5. The stored prices are adjusted for later splits and dividends, so a step read off an old price
+   is not always the step of the day. Nothing corrects for that. It is said in the report.
+
+**Three readings, all printed.**
+
+- **A, Specs pays, similar shares do not.** The lead a trade, its error and its errors, as
+  condition 1 has them, with only Specs charged. The harshest: it sets a share really bought
+  against shares nobody had to buy.
+- **B, both pay.** Each of the 20 similar shares is also bought one step up and sold one step
+  down, each at its own price's step, on the same days. This asks whether the pick is better than
+  another small share that also had to be bought.
+- **C, against the index fund.** Specs after its fees and the step, against the fund held the
+  same days with no step charged (one cent on STW is about a seventieth of 1%).
+
+Beside them, for each period: the average cost of the step a trade in % of the money put in, the
+middle trade's, and how many steps a side would take reading A to zero (the lead before the
+charge divided by the cost of one step a side).
+
+**What a full step is.** A harsh but fair guess, not a measurement. A buy at the opening auction
+and a sale resting at a target can fill without paying a step; a stop usually pays one and
+sometimes more; A$2,500 at the open of a share that trades A$50,000 a day can move the price by
+itself. The truth is between the report without the charge and this one, and for stops it can be
+worse than this one.
+
+**How it is read.**
+
+- If reading A is at zero or under in either period, the lead is not money anybody could have
+  taken out, and that is the end of Specs as a thing to trade.
+- If reading A is above zero in both periods and reading B is too, Specs is still turned down
+  (too few trades in the early years to rule out luck). It would say only that the cost alone did
+  not kill it, and that the next honest test is new trades on paper, which is his ruling.
+- Reading C under zero in either period: it did worse than an index fund there once costs are
+  paid.
+
+**Checked the same way as today's runs.** The first program gains the charge as one more printed
+section, and a second program, written from these words, marks the same saved prices. Their
+figures are laid side by side; no figure counts until they agree.
+
+**What I expect.** The middle trade's step is 1.8% of the price, so about 3.6% for the buy and the
+sale together, against a lead of about 4%. Cheap shares pay far more than the middle one, so the
+average cost is probably above 4%. I expect reading A at or under zero in both periods, and
+reading B still above zero but smaller, because the similar shares are matched on how much they
+move and trade, not on price, and many cost more than 50c.
