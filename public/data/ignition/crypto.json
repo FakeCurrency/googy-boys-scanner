@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-28T06:10:58+00:00",
+  "generated_at": "2026-12-28T14:51:42+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-27",
@@ -66,11 +66,10 @@
       "completed_last": "2026-12-27",
       "raw_last": "2026-12-28",
       "expected_completed": "2026-12-27",
-      "lagging": 35,
+      "lagging": 0,
       "screened": 169,
       "completed_dist": {
-        "2026-12-27": 134,
-        "2026-12-26": 35
+        "2026-12-27": 169
       },
       "raw_dist": {
         "2026-12-28": 169
@@ -144,11 +143,11 @@
         "QRL",
         "RAIN",
         "RLB",
-        "SKYAI",
         "SN51",
         "SOON",
         "SOSO",
         "SPCXX",
+        "TEL",
         "UB"
       ],
       "yahoo_fallback": 35,
@@ -212,7 +211,7 @@
       "rows": 2,
       "have": 2
     },
-    "elapsed_s": 130.1
+    "elapsed_s": 129.1
   },
   "results": [
     {
@@ -238,8 +237,8 @@
       "breakout_level": 5.68e-06,
       "provisional": false,
       "last_bar": "2026-12-27",
-      "price": 3.77e-06,
-      "mcap": 1582456950.0,
+      "price": 3.72e-06,
+      "mcap": 1567367052.0,
       "mcap_asof": "2026-12-28",
       "mcap_src": "coingecko"
     },
@@ -266,8 +265,8 @@
       "breakout_level": 1.8648,
       "provisional": false,
       "last_bar": "2026-12-27",
-      "price": 1.2924,
-      "mcap": 348773217.0,
+      "price": 1.2754,
+      "mcap": 344876286.0,
       "mcap_asof": "2026-12-28",
       "mcap_src": "coingecko"
     }
