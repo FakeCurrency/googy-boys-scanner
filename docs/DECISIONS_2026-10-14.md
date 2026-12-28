@@ -4433,3 +4433,143 @@ Reading B above zero but smaller: yes. The average cost above 4%: yes.
 No paper trades of it are proposed. It is not re-tuned and tried again with a kinder charge
 (half a step, limit orders): that would be a second try. Nothing in the bot, the deck or the
 Specs page moved.
+
+
+## 29 Dec 2026: the wide search, and the three things he said yes to
+
+Viv, 28 Dec: "Find me an edge attack this from many different angles ... a giant swarm ... find a
+strategy that's actually working". Sixteen groups put up 61 ideas, a second group attacked each,
+four judges ranked what was left. **No return was run for any of them.** Eight were left standing
+and none is a strategy that is working. He was shown five and asked four questions; his answer,
+29 Dec: "Yes to all". This section is written and pushed before anything below is built or meets
+a price. **Report only: no trade rule, grade, gate, page or book row moves.**
+
+Counting honestly: December has had eleven exams and one pass that did not repeat. Nothing below
+is an exam yet. A is a cost read on the book's own trades, B is a count of headlines with no
+price in it, D is a check that can only fail. Whatever goes on from B to an exam has its pass
+mark written here first, at a bar raised for one more line.
+
+### A. Where a stop gets filled (a cost read, not a pick)
+
+The book learns of a stop at the next scan and books that scan's price. An order resting at the
+stop would have filled at the stop, or at the open on a gap, and would also have filled on a
+quick dip the book sometimes lives through. The `resting_stop` stamp of 22 Dec is written only on
+closes that never reached target 1, which leaves out the trades a resting order hurts most (under
+the stop between scans, lived, then ran). So the stamp is widened first, report only:
+
+- **A close that reached target 1 gets the stamp too.** For such a row the resting-order result
+  is -1R if a daily low touched the stop AS TAKEN on a bar after the fill bar and before the bar
+  on which target 1 was booked (a gap under the stop fills at the open, as the stamp already
+  has it); otherwise it is the R the book booked. A touch on the target-1 bar itself cannot be
+  put in order from daily bars: it counts as not touched and is counted apart on the report.
+- Rows that never reached target 1 keep the stamp exactly as it is. No key still means "not
+  known", never "not reached".
+
+**The read, written now.** Every close the bot's rules made of a row opened on or after
+22 Dec 2026 that carries `fill_bar` and the stamp. Difference = the resting-order R less the R
+booked, both before costs. The average of the differences, with its error taken by exit week.
+The markets are pooled for the answer and printed apart as description only.
+
+- **One read**, on the day the 150th such close lands or on 30 Sep 2027, whichever is first.
+  Under 80 by then is NO READ.
+- **SHOWS A SAVING** if the average is above zero by 2.5 errors or more and above zero in both
+  halves of the closes by exit date. Anything else is NOT SHOWN.
+- It is worded as "R saved a trade by where the stop is filled". It says nothing about which
+  shares to buy and cannot make rules that do not pay into rules that do. Acting on it is a
+  rule change for a later cycle and his call.
+- What I expect: the replays put it at 0.03R to 0.05R a trade, and this read can see about
+  0.09R. More likely than not it reads NOT SHOWN.
+
+### B. ASX company announcements: a count first, with no price in it
+
+The one idea left that reads something the price searches never saw: buy an ASX share the day
+after a price-sensitive announcement whose headline says guidance or a profit forecast was
+raised. Before any of that, whether the headlines can be had at all, and whether there are
+enough. The ASX site refuses this session, so the count is one read-only run on GitHub.
+
+**The words, frozen now, before a single headline has been read.** An event is an announcement
+that carries the ASX's price-sensitive mark and whose headline, with capitals ignored,
+
+- holds one of: upgrade, upgrades, upgraded, raises, raised, lifts, lifted, increases, increased;
+- AND one of: guidance, earnings, profit, forecast, outlook, EBITDA, NPAT;
+- and holds none of: downgrade, resource, reserve, rating, facility, placement, offer, buy-back,
+  buyback;
+- and does not start with: Appendix 4D, Appendix 4E, Half Year, Half-Year, Full Year,
+  Preliminary Final, Annual Report (the result itself is not guidance).
+
+Each word is matched as a whole word. One event a company in any 60 days: a second inside 60
+days of a counted one is not counted.
+
+**Whose headlines.** ASX names whose 20-session average turnover is A$300,000 or more on the day
+of the check, funds and trusts left out by the bot's own name rules. That is today's list of
+today's survivors; an exam would ask for the turnover on the day before each event, which can
+only take events away. So the count leans generous, and a miss is a clear miss.
+
+**The run.** One request at a time, a second apart, the browser-shaped reader the scanner already
+uses for the ASX's company list. No announcement itself is opened, only the lists of headlines:
+the documents sit behind the ASX's terms page. It first asks for 20 names fixed in config
+beforehand (ten listed before 2015, ten since 2020) for 2016, 2020 and 2025. If the site refuses,
+it stops there: nothing is retried through anybody else's servers.
+
+**The go lines.**
+
+1. **It answers:** at least 18 of the 20 names give a readable list (date, time, the
+   price-sensitive mark, headline) for every year asked since they listed.
+2. **It covers:** for each year from 2019 to 2026, a readable list for at least 95% of the names.
+3. **There are enough:** at least 600 events from 1 Jan 2019 to the day of the run, falling in
+   at least 60 different calendar months.
+
+All three: GO, and the exam's pass mark is written here and pushed before any price is run (the
+four-way test's own exam: 20 similar ASX shares bought the same morning, STW after A$6 a side,
+both halves, blind runs first, one run, the years before 2019 kept shut). Any one missed: NO GO.
+The idea is dropped, and the words are not loosened and tried again.
+
+The run also prints, as description only, how many price-sensitive headlines hold "guidance",
+"trading update", "market update" or "outlook" at all. Those figures can start nothing.
+
+**What I expect.** That the site answers a GitHub runner: about even. That the count reaches 600:
+less than even, because companies mostly write "Trading Update", which does not say which way.
+If it goes on to an exam, a pass there: 3 to 12 in 100.
+
+### C. Fully franked dividends over the ex-date
+
+He said yes to pursuing it. It cannot start: no free history of franking percentages was found,
+and the paid one is his open data-provider decision. Nothing is built. When a history exists its
+first step is a count (at least 3,000 fully franked events of 2.5% or more on liquid shares since
+2019), then a pass mark here, marked twice: with the tax credit counted, and on price alone.
+
+### D. The index fund on a sharp dip in an uptrend (a rule for spare cash)
+
+It buys a fund. He was asked whether he wants it at all, given "leave funds and trusts out", and
+said yes. It is never worded as beating the fund: it sits in cash about four days in five and is
+expected to finish behind the fund in dollars.
+
+**The rule, the published numbers (Connors, 2008), fixed, no grid.** SPY, daily bars, adjusted
+for dividends throughout. A signal is a close above the average of the last 200 closes with the
+2-session RSI (Wilder's, the house RSI) under 10. Buy at the next session's open. Sell at the
+open after the first close above the average of the last 5 closes, or at the open after the 10th
+session held, whichever comes first. One position, nothing added, no new signal while one is
+open. 0.1% a side. Cash earns nothing.
+
+**Part one, 2008 to 2018: it can fail here and cannot pass.** How this rule did in those years is
+in print and I have read it, so a good figure there proves nothing. One run on GitHub, every
+price after 31 Dec 2018 cut off before anything is looked for (prices from 2007 for the
+averages; signals from 2 Jan 2008).
+
+- The opponent is the same trades moved later: every trade moved by the same number of sessions,
+  for 1 to 60 sessions, each trade keeping its own length; 60 books. P = the share of the 61
+  books (the real one counted) that average at least what the real one does.
+- **FAILED** if the real book's average trade after costs is not above zero, or P is over 0.05.
+  Then it is dropped, and not tried again with other numbers or on another fund.
+- **NOT FAILED** otherwise. That starts part two and says nothing else.
+- Printed beside it, never judged: dollars against SPY held throughout, and the share of days
+  in the market.
+
+**Part two, the only one that counts: forward, on paper, from 1 Jan 2027.** Nothing has to be
+recorded: SPY's bars give the trades back exactly. One read on the day the 100th trade closes
+(about seven years at 14 trades a year). PASSED if the average trade after costs is ahead of
+the moved books' average by 2.5 errors or more, errors taken by entry month, and above zero in
+both halves of the trades. Until then it is not shown or worded as anything.
+
+**What I expect.** Part one: more likely not failed than failed, which is why it cannot pass
+there. Part two: about 1 in 10.
