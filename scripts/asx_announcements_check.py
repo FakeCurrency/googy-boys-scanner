@@ -654,6 +654,16 @@ class Asker:
         if self.raw_dir is None or self._kept[kind] >= config.ASX_ANN_CHECK_RAW_PAGES:
             return
         self._kept[kind] += 1
+        if self._kept[kind] == 1:
+            # A cloud session reads logs, never artifacts: the first page of each kind is
+            # shown in the log too, from its first table on, so the reader can be mended.
+            at = text.lower().find("<table")
+            piece = text[max(at, 0):][:config.ASX_ANN_CHECK_LOG_RAW_CHARS]
+            self.run.log(f"@@RAW BEGIN {kind} {code} {year} (from character {max(at, 0)} of {len(text)})")
+            for line in piece.splitlines():
+                if line.strip():
+                    self.run.log("  | " + line.strip().encode("ascii", "backslashreplace").decode("ascii")[:400])
+            self.run.log("@@RAW END")
         try:
             self.raw_dir.mkdir(parents=True, exist_ok=True)
             (self.raw_dir / f"{kind}_{self._kept[kind]}_{code}_{year}.html").write_text(text, encoding="utf-8")

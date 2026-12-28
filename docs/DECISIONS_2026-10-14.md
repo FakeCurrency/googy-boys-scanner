@@ -4565,6 +4565,23 @@ averages; signals from 2 Jan 2008).
 - Printed beside it, never judged: dollars against SPY held throughout, and the share of days
   in the market.
 
+**Settled while it was built, before the run (29 Dec).** Where the words above were silent:
+
+- The day a trade is bought counts as its first session held; its own close can be the first
+  close above the 5-close average. The close that sets off a sale is no new signal.
+- A moved trade that runs on past the last bar is sold at the last close. One whose buy day
+  falls after the last bar cannot be bought and is left out of that book; the report counts
+  them. It touches only the last trades of December 2018.
+- A moved book that cannot be averaged counts against the rule. P 0.05 or under therefore
+  means at most two of the 60 moved books did as well as the real one.
+- There are two answers on the rule and no third: a book with no trade in it has no average
+  above zero and reads FAILED. If the prices are not usable (not SPY's, not in order, not
+  reaching from the first days of 2007 to the last days of 2018), nothing of the rule is
+  worked out and the run says so: that is no answer on the rule.
+- Beside the answer, US$10,000: in the rule, every trade made with all of it; in the fund,
+  bought at the first open of 2008 and sold at the last close of 2018, each at 0.1% a side.
+- The run is its own push after the code is on main, so the code can be read first.
+
 **Part two, the only one that counts: forward, on paper, from 1 Jan 2027.** Nothing has to be
 recorded: SPY's bars give the trades back exactly. One read on the day the 100th trade closes
 (about seven years at 14 trades a year). PASSED if the average trade after costs is ahead of
@@ -4573,3 +4590,45 @@ both halves of the trades. Until then it is not shown or worded as anything.
 
 **What I expect.** Part one: more likely not failed than failed, which is why it cannot pass
 there. Part two: about 1 in 10.
+
+
+### Settled while A and B were built, before any run (29 Dec)
+
+Each piece was built by one group and attacked by a second. What the words above left open, and
+how it was closed:
+
+**A, the stamp.**
+
+- Only closes the bot's rules made get the wider stamp, and only rows that carry `fill_bar`.
+- **A row never goes missing because of how it came out.** The first build kept a target-1 row
+  whose bars no longer matched its fill (a dividend since) when it had not touched the stop and
+  dropped it when it had, which would have thrown out exactly the costly rows. Now such a row
+  gets no stamp either way.
+- A row with no single readable date for target 1 gets no stamp.
+- The two halves are the first half of the closes by exit date and the rest. With closes in one
+  exit week only, no error can be taken and it reads NOT SHOWN.
+- The read is of the first 150 closes by exit date, worked out each time the pack is run.
+
+**B, the count.** Nobody had seen the ASX's page when the reader was written, and a NO GO drops
+the idea for good. So:
+
+- **A NO GO is said only on a clear miss.** A line missed because pages did not come is COULD
+  NOT FETCH; one missed because the reader could not read what came, or because a list is known
+  to be cut short (it links to a further page, which is not followed), is COULD NOT CHECK.
+  Neither is an answer on the idea. The reader is then mended from the pages it saved and the
+  count is run again: that is the first whole run, not a second try. A GO or a NO GO is final.
+- Line 3 missed with every line-2 list in hand is NO GO unless the lists not had could hold the
+  shortfall, at seven events at most for a company in a year.
+- In the probe a readable list has at least one row. A page of another year's rows than the one
+  asked is the reader's trouble, not the site's.
+- The price-sensitive mark is believed only while 1% to 90% of the probe's rows carry it.
+- A list is still readable with up to 2% of its rows unread; they are counted.
+- Whole words are taken to the letter: "Resources", "Reserves", "profits" and "forecasts" are
+  not the listed words. Exactly 60 days after a counted event counts again.
+- Today's bar is left out of the turnover until the ASX day is final. Under three quarters of
+  the names priced is COULD NOT CHECK.
+- A page is tried again only after a server error, a timeout or an answer cut short; a refusal
+  never. Ten answers in a row that are no list stop the run. It stops asking after 300 minutes.
+- The 20 probe names: BHP, CBA, CSL, WES, WOW, TLS, QAN, COH, JBH, REA; ABB, NXL, DBI, TUA, MGH,
+  PXA, JDO, GQG, VNT, SDR.
+- The merge that brings the code to main is the first run.
