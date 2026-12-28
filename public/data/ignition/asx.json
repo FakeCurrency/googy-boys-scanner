@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-28T07:41:04+00:00",
+  "generated_at": "2026-12-28T17:01:34+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-24",
@@ -52,10 +52,10 @@
   "summary": {
     "universe": 2063,
     "downloaded": 1846,
-    "screened": 1774,
+    "screened": 1775,
     "skipped": {
-      "short history": 71,
-      "stale frame": 1
+      "short history": 69,
+      "stale frame": 2
     },
     "counts": {
       "IGNITING": 0,
@@ -69,16 +69,16 @@
       "completed_last": "2026-12-24",
       "raw_last": "2026-12-24",
       "expected_completed": "2026-12-24",
-      "lagging": 2,
-      "screened": 1845,
+      "lagging": 0,
+      "screened": 1844,
       "completed_dist": {
-        "2026-12-24": 1843,
-        "2026-12-23": 2,
+        "2026-12-24": 1844,
+        "2026-12-23": 1,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-24": 1843,
-        "2026-12-23": 2,
+        "2026-12-24": 1844,
+        "2026-12-23": 1,
         "2026-11-12": 1
       },
       "rows_lagging": 0
@@ -86,7 +86,7 @@
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1363
+        "yahoo": 1271
       },
       "dead": {},
       "errors": {},
@@ -101,18 +101,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1363,
-      "reused": 483,
+      "fresh": 1271,
+      "reused": 575,
       "merged": 1846,
       "universe": 2063,
-      "stale_dropped": 1,
+      "stale_dropped": 0,
       "refused": 0
     },
     "mcap": {
       "rows": 10,
       "have": 10
     },
-    "elapsed_s": 313.6
+    "elapsed_s": 178.7
   },
   "results": [
     {
@@ -169,7 +169,7 @@
       "price": 13.19999981,
       "mcap": 4471857152.0,
       "mcap_asof": "2026-12-28",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "AMA",
@@ -197,7 +197,7 @@
       "price": 0.44,
       "mcap": 211110064.0,
       "mcap_asof": "2026-12-28",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "ADH",
