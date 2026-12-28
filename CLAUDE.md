@@ -1963,18 +1963,26 @@ or book row moved in these phases. Phase 4's main run, the full replay, ran on
     tried again, and a near miss is not shown as an edge. The profit rule was dropped untested.
   - The second copy of the exam was never merged (the pass mark's point 13 is met by the run above).
     `insider_trial.yml` stays for the record: another run is a second try, so it is his call.
-- **The small end of the ASX (28 Dec, "Judge number 2"; simulation only):** the same exam on ASX
-  shares that trade A$50,000 to under A$250,000 a day, ground the bot's floor had kept out of every
-  judged figure: Specs' A+ and A cards, Ignition, and the plain strongest-shares rule
-  (`lens_trial.py --exam small`, `lens_trial_rules.specs_signals`, `tests/test_small_trial.py`; the
-  pass mark and "What it said" are in the decision doc, "the small end of the ASX takes the same
-  exam"). **Run 52202714503: Specs PASSED (+3.96% a trade over similar small shares, 473 trades,
-  2.94 errors, bar 2.50) and the plain rule PASSED (+2.89%, 2.66); Ignition NOT SHOWN (37 trades).**
-  The first pass of anything in the project, and NOT yet an edge: no second copy has checked it,
-  with stops filled at the day's low Specs is under the bar (2.09), one price step is about 1.8% of
-  the price at its buys, and the companies that went under are missing. Until a second copy and the
-  years before 2019 agree, never show or word Specs or the plain rule as an edge, and nothing in
-  the bot moves. A place on paper is his ruling. One run: never re-tuned and tried again.
+- **The small end of the ASX (28 Dec, "Judge number 2", then "Yes run the checks / Then lower bar to
+  100k volume ... / Then surprise me"; simulation only):** the same exam on ASX shares that trade
+  A$50,000 to under A$250,000 a day, ground the bot's floor had kept out of every judged figure:
+  Specs' A+ and A cards, Ignition, and the plain strongest-shares rule (`lens_trial.py --exam small`,
+  `lens_trial_rules.specs_signals`, `tests/test_small_trial.py`, `tests/test_small_trial_more.py`; the
+  pass marks and "What they said" are in the decision doc, "the small end of the ASX takes the same
+  exam" and "the checks on the small-shares pass, a lower bar, and one left-field rule").
+  - The morning (run 52202714503): Specs PASSED (+3.96% a trade over similar small shares, 473
+    trades, 2.94 errors, bar 2.50) and the plain rule PASSED (+2.89%, 2.66); Ignition NOT SHOWN.
+    A second program written from the words alone AGREED trade for trade (run 52241513408).
+  - **The years before 2019 (run 52241513245, second copy agreed): nobody passed, so both passes
+    are TURNED DOWN.** Specs +4.21% over 199 trades, 2.24 errors (too few to rule out luck); the
+    plain rule 2.88 errors but A$28,800 behind the index fund over 2011 to 2014.
+  - The band cut at A$100,000 (run 52242332811): Specs' lead is about 4% in both halves; the
+    smaller half passed by a hair (2.53) and failed its own early years (run 52243788465, 1.20).
+  - "Back from the halt" (buy a small share that returns from a 2 to 5 day halt and closes up,
+    run 52243097339): NOT SHOWN, -0.53% over 495 trades. Dropped.
+  - Settled by it: Specs and the plain rule are never shown or worded as an edge, nothing in the
+    bot moves, and none of the three is re-tuned and tried again. No run charges for the price
+    step, about 1.8% of the price a side at these buys, which is about Specs' whole lead.
 - **A count of closed trades alone reads 0.1R to 0.2R too low on a young book** (23
   Dec): stops and the 28-day clock close the losers inside a month, the winners stay
   open. hc4-1's lines count that way: on ten years of the same setups, ending at 0R,

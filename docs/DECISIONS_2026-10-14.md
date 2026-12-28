@@ -4223,3 +4223,83 @@ taken.
 On 19 made-up markets (holidays, part days, halts, wrong prices, late listings, the fund missing for
 25 sessions) the two programs then agreed on every trade, every month to 12 decimal places, the bar
 and every verdict.
+
+
+### What they said (28 Dec 2026, 5:40 pm to 6:15 pm Melbourne)
+
+Each was run once, on the ASX's final prices to 24 Dec (the market was shut on 28 Dec). In every
+run the blind runs passed their own check (0 or 1 of 40 passed somewhere; up to 5 is luck).
+
+**Check one, the second copy over the morning's prices (run 52241513408): AGREES.** The second
+program, written from the words alone, found the same 1,687 Specs and Ignition trades and the same
+1,571 plain-rule buys, the same 96 monthly figures for every line (largest difference in the
+fourteenth decimal place), the same bar and the same verdicts. The morning's figures are what the
+rules give on those prices. No piece's calendar differed from the market's in that run, so the
+calendar correction moved nothing in it.
+
+**Check two, buys 2011 to 2018 (run 52241513245; second copy, run 52242332789: AGREES). Nobody
+passed. Specs and the plain rule are both TURNED DOWN.**
+
+| who | trades | lead a trade | errors (bar 2.50) | check 5 | failed |
+|---|---|---|---|---|---|
+| Specs A+ and A | 199 | +4.21% | 2.24 | 2.20 | 1, 5 |
+| Plain rule | 1,492 | +2.16% | 2.88 | 3.00 | 3 |
+| Ignition | 24 | -3.76% | -1.48 | -1.49 | 1 to 5 |
+
+- Specs led by about as much as on 2019 to 2026 (+4.21% against +3.96%), on fewer than half the
+  trades, so luck could not be ruled out: 2.24 errors against a bar of 2.50.
+- The plain rule cleared the bar against similar shares (2.88) and failed on the index fund: after
+  fees it was A$28,800 behind STW over 2011 to 2014 (A$19,300 ahead over 2015 to 2018).
+- By the rule written first: each one's pass of the morning "stands as luck or as something that
+  came and went", it is never shown or worded as an edge, and it is looked at no more. That rule
+  stands. What the figures are is also written here as it is: Specs' lead was above zero in both
+  periods, and never by enough.
+- 1,182 of the 1,706 names have prices that far back; the companies that went under are missing,
+  more so in the older years.
+
+**The lower bar, the band cut at A$100,000 (run 52242332811). One of four lines passed, by a
+hair. Not new evidence: it sorts the morning's trades into two piles.**
+
+| who | half | trades | lead a trade | errors (bar 2.50) | verdict |
+|---|---|---|---|---|---|
+| Specs | A$50,000 to under A$100,000 | 285 | +4.04% | 2.53 | PASS |
+| Specs | A$100,000 to under A$250,000 | 190 | +3.78% | 1.93 | NOT SHOWN (1, 5) |
+| Plain rule | A$50,000 to under A$100,000 | 599 | +3.38% | 2.01 | NOT SHOWN (1, 5) |
+| Plain rule | A$100,000 to under A$250,000 | 970 | +2.43% | 1.89 | NOT SHOWN (1, 3, 5) |
+
+- The lead does not sit in one half: Specs' is about 4% a trade in both, and each half alone has
+  too few trades to clear the bar. With stops sold at the day's low the passing half reads 1.74
+  errors.
+- Printed, never judged: Specs on every share trading A$100,000 a day or more (the other reading
+  of "lower the bar to 100k"): 353 trades, +2.87%, 2.15 errors.
+- One price step is 1.8% of the price at the smaller half's buys and 1.7% at the larger half's.
+
+**The passing half on the years before 2019 (run 52243788465, the word `bands-early`). Nobody
+passed.** Specs in A$50,000 to under A$100,000: 123 trades, +2.89%, 1.20 errors. So that half has
+not passed its second exam. Beside it: Specs in the larger half +6.66% over 77 trades (2.45
+errors); the plain rule +1.77% and +2.39%, both behind the fund over 2011 to 2014. No second copy
+of the lower bar was written: one was owed only after a pass.
+
+**Back from the halt (run 52243097339). NOT SHOWN: the idea is dropped.** 495 trades, -0.53% a
+trade against similar shares (-0.33 errors), failed conditions 1 to 5. As expected.
+
+- The control row, returns that closed down or flat: 864 trades, -5.20% a trade (-5.62 errors). It
+  did not lead, so the rule "the story is wrong" was not met; the story was simply not there on the
+  up side. That row is printed only, and nothing is long-only about it: it is not a rule to trade.
+- One-session gaps that closed up: 767 trades, -0.32%. Any share from A$50,000 a day: 850 trades,
+  -0.69%. Without the Specs days: 451 trades, -1.64%.
+- One price step at its buys was 1.6% of the price.
+
+**What is settled by these runs.**
+
+1. The morning's Specs and plain-rule passes were real arithmetic (check one) and did not hold on
+   the years before 2019 (check two). Neither is an edge. Neither is shown or worded as one, on any
+   page, and nothing in the bot moves. Neither is re-tuned and tried again.
+2. Cutting the band at A$100,000 found no better ground. No ruling is asked of him on a paper
+   place: there is nothing that earned one.
+3. Back from the halt is dropped for good.
+4. Counting the morning's, eleven exams have now been sat in December. One pass in eleven that
+   does not repeat is what luck gives.
+5. Not tested, and the plainest reason to stop here: no run charges for the price step. At about
+   1.8% of the price a side, buying and selling one step worse costs about as much as Specs' whole
+   lead.
