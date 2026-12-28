@@ -1348,6 +1348,67 @@ SEC_CHECK_MIN_SIGNAL_MONTHS = 24        # calendar months with at least one (the
 SEC_CHECK_MIN_RESULT_EVENTS = 3000      # fresh 10-Qs at or above the cutoff, 2019 to now, estimated
 SEC_CHECK_MIN_MATCHED = 0.70            # of the list's names, with a 10-Q in the newest quarter read
 SEC_CHECK_MIN_CLEAN_PAIR = 0.85         # of all 10-Qs, with this year's and last year's profit in one filing
+# THE ASX ANNOUNCEMENTS COUNT (29 Dec 2026, "Yes to all"; the wide search's B).
+# Can the ASX's lists of announcement headlines be had at all, and are there
+# enough headlines that say guidance or a forecast was raised? A COUNT: NO PRICE
+# IS SCORED AND NO RETURN IS WORKED OUT (the one thing read off prices is which
+# names trade A$300,000 a day, close x volume). Nothing that trades, grades or
+# publishes reads these. The words and the three go lines were written and pushed
+# before a single headline was read: docs/DECISIONS_2026-10-14.md, "B. ASX company
+# announcements: a count first, with no price in it"; tests/test_asx_announcements_check.py
+# holds the two together. scripts/asx_announcements_check.py is the only reader.
+ASX_ANN_CHECK_HOSTS = ("www.asx.com.au",)            # the only host ever asked; a redirect elsewhere is refused
+ASX_ANN_CHECK_URL = ("https://www.asx.com.au/asx/v2/statistics/announcements.do"
+                     "?by=asxCode&asxCode={code}&timeframe=Y&year={year}")
+ASX_ANN_CHECK_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"   # a page, not the csv
+ASX_ANN_CHECK_GAP_S = 1.0               # at least this long between two requests, one at a time
+ASX_ANN_CHECK_TIMEOUT_S = 30            # one request
+ASX_ANN_CHECK_BACKOFF_S = (5, 20)       # waits before the 2 further tries of a page: HTTP 5xx and timeouts only
+                                        # (an answer cut off part-way counts as a timeout)
+ASX_ANN_CHECK_REFUSALS_STOP = 10        # this many answers in a row that are a refusal (HTTP 403 or 429) or no
+                                        # list at all: the whole run stops asking
+ASX_ANN_CHECK_MAX_PAGE_BYTES = 8_000_000     # a longer answer is not a list of headlines
+ASX_ANN_CHECK_MAX_RUN_MIN = 300         # no new request after this long: the job's own limit is 330 (GitHub's is 360).
+                                        # About 470 names x 8 years is 3,800 pages; at 1 s + the answer that is 2 to 4 hours
+ASX_ANN_CHECK_PROGRESS_EVERY = 100      # one progress line for this many requests
+ASX_ANN_CHECK_RAW_PAGES = 3             # the first pages fetched are kept whole, for whoever must mend the reader
+ASX_ANN_CHECK_MAX_UNREAD_ROW_SHARE = 0.02    # a list with more of its rows unread than this is not readable
+ASX_ANN_CHECK_EMPTY_WORDS = ("no announcements", "no results found", "no records found")   # a page with no
+                                        # table that says one of these (small letters) is a list with no rows
+ASX_ANN_CHECK_MARK_SHARE = (0.01, 0.90)      # over the probe's rows, the share carrying the price-sensitive mark
+                                             # must sit in here, or the mark is not being read (never guessed)
+# The probe: twenty names fixed BEFORE the first request, each with the year it
+# listed (from memory of the ASX's own listing dates, 29 Dec 2026; this machine
+# cannot reach the ASX to check them, and the code of each has not changed since).
+ASX_ANN_CHECK_PROBE_OLD = (             # ten listed before 2015
+    ("BHP", 1885), ("CBA", 1991), ("CSL", 1994), ("WES", 1984), ("WOW", 1993),
+    ("TLS", 1997), ("QAN", 1995), ("COH", 1995), ("JBH", 2003), ("REA", 1999))
+ASX_ANN_CHECK_PROBE_NEW = (             # ten listed since 2020
+    ("ABB", 2020), ("NXL", 2020), ("DBI", 2020), ("TUA", 2020), ("MGH", 2020),
+    ("PXA", 2021), ("JDO", 2021), ("GQG", 2021), ("VNT", 2021), ("SDR", 2021))
+ASX_ANN_CHECK_PROBE_YEARS = (2016, 2020, 2025)
+ASX_ANN_CHECK_PROBE_MIN_NAMES = 18      # GO LINE 1: of the twenty, a readable list for every year asked
+# Whose headlines: today's names at this turnover, funds and trusts out.
+ASX_ANN_CHECK_TURNOVER_SESSIONS = 20
+ASX_ANN_CHECK_MIN_TURNOVER = 300_000.0  # A$ a day, the average of close x volume
+ASX_ANN_CHECK_PRICE_PERIOD = "3mo"      # enough daily bars for the 20 sessions, and no more
+ASX_ANN_CHECK_MIN_PRICED_SHARE = 0.75   # under this share of the list priced, the names cannot be chosen
+ASX_ANN_CHECK_YEARS = (2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026)
+ASX_ANN_CHECK_MIN_COVERAGE = 0.95       # GO LINE 2: in each year, of the names, a readable list
+ASX_ANN_CHECK_FROM = "2019-01-01"       # events count from here to the day of the run
+ASX_ANN_CHECK_MIN_EVENTS = 600          # GO LINE 3 ...
+ASX_ANN_CHECK_MIN_MONTHS = 60           # ... in this many different calendar months
+ASX_ANN_CHECK_QUIET_DAYS = 60           # one event a company: a second inside this many days is not counted
+# THE WORDS, FROZEN. Each is matched as a whole word, capitals ignored.
+ASX_ANN_CHECK_WORDS_A = ("upgrade", "upgrades", "upgraded", "raises", "raised", "lifts", "lifted",
+                         "increases", "increased")
+ASX_ANN_CHECK_WORDS_B = ("guidance", "earnings", "profit", "forecast", "outlook", "EBITDA", "NPAT")
+ASX_ANN_CHECK_WORDS_NOT = ("downgrade", "resource", "reserve", "rating", "facility", "placement", "offer",
+                           "buy-back", "buyback")
+ASX_ANN_CHECK_NOT_STARTING = ("Appendix 4D", "Appendix 4E", "Half Year", "Half-Year", "Full Year",
+                              "Preliminary Final", "Annual Report")
+# Description only: these counts can start nothing.
+ASX_ANN_CHECK_DESCRIBE = ("guidance", "trading update", "market update", "outlook")
 # THE INSIDER RULE'S EXAM (24 Dec 2026, number 23 (a)). Buy a US share after two
 # or more of its company's bosses reported buying it, and hold it for a month:
 # does that beat a similar share bought the same day, and an index fund?
