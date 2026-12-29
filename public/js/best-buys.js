@@ -1,4 +1,4 @@
-/* js/best-buys.js?v=3 */
+/* js/best-buys.js?v=4 */
 /* BEST BUYS: a watchlist of two chart shapes, grouped by sector. REPORT-ONLY.
  *
  * Reads two published files a market, `data/best_buys/<market>.json` (the
@@ -824,6 +824,11 @@
       const b = e.target.closest("[data-jump]");
       const sec = b && document.getElementById(`bb-sec-${b.dataset.jump}`);
       if (!sec) return;
+      // Land under the site header, which stays on screen and is one or two
+      // rows tall by width: measured at the tap, never a typed height.
+      const bar = document.querySelector(".topbar");
+      const stuck = bar && /sticky|fixed/.test(getComputedStyle(bar).position) ? bar.getBoundingClientRect().bottom : 0;
+      sec.style.scrollMarginTop = `${Math.round(Math.max(0, stuck)) + 16}px`;
       const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       sec.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
     });
