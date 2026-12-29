@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-27T11:30:04+00:00",
+  "generated_at": "2026-12-29T03:55:38+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-24",
+  "last_closed_bar": "2026-12-28",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 25187.15,
-    "sma200": 25319.78,
+    "close": 25090.63,
+    "sma200": 25333.68,
     "above_200": false,
-    "vs_200_pct": -0.5,
-    "as_of": "2026-12-24"
+    "vs_200_pct": -1.0,
+    "as_of": "2026-12-28"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -50,11 +50,11 @@
     }
   },
   "summary": {
-    "universe": 1401,
-    "downloaded": 1401,
-    "screened": 1308,
+    "universe": 1399,
+    "downloaded": 1399,
+    "screened": 1304,
     "skipped": {
-      "short history": 92,
+      "short history": 94,
       "stale frame": 1
     },
     "counts": {
@@ -66,17 +66,17 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-24",
-      "raw_last": "2026-12-24",
-      "expected_completed": "2026-12-24",
+      "completed_last": "2026-12-28",
+      "raw_last": "2026-12-28",
+      "expected_completed": "2026-12-28",
       "lagging": 0,
-      "screened": 1400,
+      "screened": 1398,
       "completed_dist": {
-        "2026-12-24": 1400,
+        "2026-12-28": 1398,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-24": 1400,
+        "2026-12-28": 1398,
         "2026-11-20": 1
       },
       "rows_lagging": 0
@@ -84,7 +84,7 @@
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1401
+        "yahoo": 1399
       },
       "dead": {},
       "errors": {},
@@ -99,10 +99,10 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1401,
+      "fresh": 1399,
       "reused": 0,
-      "merged": 1401,
-      "universe": 1401,
+      "merged": 1399,
+      "universe": 1399,
       "stale_dropped": 0,
       "refused": 0
     },
@@ -110,7 +110,7 @@
       "rows": 3,
       "have": 3
     },
-    "elapsed_s": 116.2
+    "elapsed_s": 113.8
   },
   "results": [
     {
@@ -123,7 +123,7 @@
       "entry": 60.34999847,
       "entry_basis": "next_open",
       "entry_date": "2026-12-14",
-      "bars_since": 9,
+      "bars_since": 10,
       "rvol": 3.05,
       "ext_pct": 12.7,
       "turnover_trigger": 108275721.0,
@@ -156,42 +156,14 @@
       "exit_pending": false,
       "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-12-24",
-      "price": 56.58000183,
-      "change_pct": -6.2,
-      "r_now": -0.43,
-      "trail": 56.18000073,
+      "last_bar": "2026-12-28",
+      "price": 56.43999863,
+      "change_pct": -6.5,
+      "r_now": -0.45,
+      "trail": 56.09555605,
       "mcap": 5321839616.0,
       "mcap_asof": "2026-12-27",
-      "mcap_src": "yahoo"
-    },
-    {
-      "symbol": "TREE",
-      "name": "LendingTree, Inc. - Common Stock",
-      "yf": "TREE",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 8.28,
-        "atr_pctl": 24.0,
-        "vol_pctl": 31.9,
-        "drawdown_pct": 52.0,
-        "coiled": true,
-        "coiled_bars": 1,
-        "last_coiled": "2026-12-24"
-      },
-      "base": {
-        "high": 41.59999847,
-        "low": 23.51000023,
-        "bars": 60
-      },
-      "breakout_level": 41.59999847,
-      "provisional": false,
-      "last_bar": "2026-12-24",
-      "price": 37.13999939,
-      "mcap": 521601088.0,
-      "mcap_asof": "2026-12-26",
-      "mcap_src": "cache"
+      "mcap_src": "previous"
     },
     {
       "symbol": "PTON",
@@ -200,10 +172,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 4.0,
-        "atr_pctl": 16.9,
-        "vol_pctl": 17.9,
-        "drawdown_pct": 47.2,
+        "ribbon_pct": 5.04,
+        "atr_pctl": 14.7,
+        "vol_pctl": 19.4,
+        "drawdown_pct": 46.8,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-16"
@@ -215,11 +187,39 @@
       },
       "breakout_level": 6.03000021,
       "provisional": false,
-      "last_bar": "2026-12-24",
-      "price": 5.75,
+      "last_bar": "2026-12-28",
+      "price": 5.80000019,
       "mcap": 2563640064.0,
       "mcap_asof": "2026-12-26",
       "mcap_src": "previous"
+    },
+    {
+      "symbol": "TREE",
+      "name": "LendingTree, Inc. - Common Stock",
+      "yf": "TREE",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 6.72,
+        "atr_pctl": 32.9,
+        "vol_pctl": 32.7,
+        "drawdown_pct": 54.2,
+        "coiled": false,
+        "coiled_bars": 0,
+        "last_coiled": "2026-12-24"
+      },
+      "base": {
+        "high": 41.59999847,
+        "low": 23.51000023,
+        "bars": 60
+      },
+      "breakout_level": 41.59999847,
+      "provisional": false,
+      "last_bar": "2026-12-28",
+      "price": 35.40999985,
+      "mcap": 521601088.0,
+      "mcap_asof": "2026-12-26",
+      "mcap_src": "cache"
     }
   ],
   "errors": []
