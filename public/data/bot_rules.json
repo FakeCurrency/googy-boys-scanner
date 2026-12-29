@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T20:24:24Z",
+  "generated_at": "2026-12-29T21:13:59Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -281,9 +281,10 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-29T20:13:43Z",
+      "at": "2026-12-29T21:13:56Z",
       "reasons": {
         "AAON": "shorts_disabled",
+        "ACRS": "shorts_disabled",
         "AXON": "shorts_disabled",
         "BEAM": "wide_stop",
         "CHSCL": "shorts_disabled",
@@ -292,10 +293,17 @@
         "FNKO": "shorts_disabled",
         "HBAN": "shorts_disabled",
         "INTA": "sector_cap",
-        "MCHPP": "listed_product",
+        "JCAP": "shorts_disabled",
+        "LFCR": "illiquid",
         "OCFC": "shorts_disabled",
         "OPRA": "shorts_disabled",
-        "VISN": "level_gate"
+        "PAYX": "sector_cap",
+        "PPLI": "shorts_disabled",
+        "REYN": "post_bell",
+        "RRR": "post_bell",
+        "SKYW": "shorts_disabled",
+        "TUSK": "wide_stop",
+        "WLTH": "level_gate"
       }
     }
   },
@@ -319,7 +327,7 @@
       "sector_merge_failed": false
     },
     "nasdaq": {
-      "at": "2026-12-29T20:13:43Z",
+      "at": "2026-12-29T21:13:56Z",
       "fills": 0,
       "earnings_lookup_failed": 0,
       "earnings_no_date": 0,
