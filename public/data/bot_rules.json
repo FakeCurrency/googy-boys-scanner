@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T23:24:32Z",
+  "generated_at": "2026-12-29T00:14:52Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -183,14 +183,10 @@
       0.15
     ]
   },
-  "open_total": 51,
-  "closed_total": 255,
+  "open_total": 47,
+  "closed_total": 259,
   "capacity": {
     "time_stops_due": [
-      [
-        "2026-12-29",
-        4
-      ],
       [
         "2026-12-30",
         1
@@ -234,15 +230,18 @@
       [
         "2027-01-20",
         4
+      ],
+      [
+        "2027-01-21",
+        2
       ]
     ],
     "sector_load": {
       "asx": {
-        "financials": 5,
-        "consumer discretionary": 4,
         "industrials": 4,
+        "consumer discretionary": 3,
+        "financials": 3,
         "communication services": 2,
-        "consumer staples": 1,
         "energy": 1,
         "health care": 1,
         "information technology": 1,
@@ -266,11 +265,11 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-24T05:14:01Z",
+      "at": "2026-12-29T00:14:49Z",
       "reasons": {
         "360": "wide_stop",
         "AEL": "wide_stop",
-        "APA": "level_gate",
+        "AMC": "dup_symbol",
         "GMG": "fund_reit",
         "NL8": "wide_stop",
         "PIC": "fund_reit",
@@ -304,8 +303,8 @@
   },
   "fail_open": {
     "asx": {
-      "at": "2026-12-24T05:14:01Z",
-      "fills": 1,
+      "at": "2026-12-29T00:14:49Z",
+      "fills": 0,
       "earnings_lookup_failed": null,
       "earnings_no_date": null,
       "blank_sector": 0,
@@ -340,8 +339,8 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 73,
-        "avg_r": -0.247
+        "n": 77,
+        "avg_r": -0.21
       }
     },
     "nasdaq": {
