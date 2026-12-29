@@ -4670,3 +4670,36 @@ cut off first.
 - By the rule written first it is not tried again with other numbers or on another fund. Part
   two, the forward paper test from 1 Jan 2027, does not start.
 
+
+### What B said (run 52388811238, 29 Dec 2026, 8:25 to 10:10 am Melbourne)
+
+One run, one hour 45 minutes, 3,068 pages asked of www.asx.com.au one at a time. No price was
+scored and no announcement was opened.
+
+**NO GO. ASX guidance-upgrade headlines are dropped.**
+
+| go line | | numbers |
+|---|---|---|
+| 1. It answers | MET | 20 of 20 probe names gave a readable list for every year asked (18 needed) |
+| 2. It covers | MET | every year from 2019 to 2026 readable for 100.0% of the 382 names (95% needed) |
+| 3. There are enough | MISSED | 107 events in 52 calendar months (600 in 60 needed) |
+
+- The names: 382 ASX companies trading A$300,000 a day or more, of 1,706 left once 357 funds and
+  trusts were out. They are today's survivors, so the count leans generous.
+- How 228,570 headlines since 1 Jan 2019 became 107: 180,257 did not carry the price-sensitive
+  mark, 47,759 held no word of the first list, 439 no word of the second, 1 a word that rules it
+  out, and 7 fell inside another event's 60 days. By year: 9, 8, 15, 16, 17, 12, 11, 19.
+- **The reader read the real page.** Nobody had seen it when the reader was written, so this was
+  checked before the answer was taken: the raw page in the log is a three-column table (date,
+  price-sensitive mark, headline), the shape the reader expects. Rows read 232,051, rows it
+  could not read 0, rows dated in another year 0, pages that link on to a further page 0, most
+  rows on one page 734. The mark sat on 11.9% of the probe's rows, inside the 1% to 90% it is
+  believed at, and the two years that had to be empty (PXA and JDO, 2016) read empty. So this is
+  a clear miss and an answer, by a factor of more than five.
+- Description only, it starts nothing: 764 price-sensitive headlines hold "guidance" at all,
+  whichever way it points, and 815 "trading update". Companies mostly do not put the word
+  "upgrade" in a headline. By the rule written first the words are not loosened to reach 600.
+- **What I expected, and what came.** I wrote that reaching 600 was less likely than not. It
+  came nowhere near.
+- Settled by it: no exam is written, no price is run, and the idea is not put up again with
+  other words. `asx_announcements_check.yml` stays for the record; another run is his call.
