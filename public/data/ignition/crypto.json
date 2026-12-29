@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-29T06:59:46+00:00",
+  "generated_at": "2026-12-29T13:58:54+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-28",
@@ -49,8 +49,8 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 171,
-    "screened": 144,
+    "downloaded": 170,
+    "screened": 143,
     "skipped": {
       "short history": 27
     },
@@ -66,21 +66,20 @@
       "completed_last": "2026-12-28",
       "raw_last": "2026-12-29",
       "expected_completed": "2026-12-28",
-      "lagging": 36,
-      "screened": 171,
+      "lagging": 0,
+      "screened": 170,
       "completed_dist": {
-        "2026-12-28": 135,
-        "2026-12-27": 36
+        "2026-12-28": 170
       },
       "raw_dist": {
-        "2026-12-29": 171
+        "2026-12-29": 170
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 114,
+        "binance_vision": 113,
         "yahoo": 36,
         "coinbase": 21
       },
@@ -95,6 +94,7 @@
         "APEPE",
         "AXYC",
         "B",
+        "BAN",
         "BC",
         "BDX",
         "BGB",
@@ -148,11 +148,13 @@
         "SOSO",
         "SPCXX",
         "TEL",
-        "UB",
-        "ULTIMA"
+        "UB"
       ],
       "yahoo_fallback": 36,
       "identity_rejected": {
+        "BAN": [
+          "yahoo"
+        ],
         "BR": [
           "yahoo"
         ],
@@ -189,6 +191,7 @@
         ]
       },
       "refused": [
+        "BAN-USD",
         "BR-USD",
         "BTT-USD",
         "HTX-USD",
@@ -201,18 +204,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 171,
+      "fresh": 170,
       "reused": 0,
-      "merged": 171,
+      "merged": 170,
       "universe": 201,
       "stale_dropped": 0,
-      "refused": 6
+      "refused": 7
     },
     "mcap": {
       "rows": 2,
       "have": 2
     },
-    "elapsed_s": 78.1
+    "elapsed_s": 127.3
   },
   "results": [
     {
@@ -239,7 +242,7 @@
       "provisional": false,
       "last_bar": "2026-12-28",
       "price": 3.76e-06,
-      "mcap": 1583976339.0,
+      "mcap": 1582054866.0,
       "mcap_asof": "2026-12-29",
       "mcap_src": "coingecko"
     },
@@ -266,8 +269,8 @@
       "breakout_level": 1.8648,
       "provisional": false,
       "last_bar": "2026-12-28",
-      "price": 1.2916,
-      "mcap": 348453365.0,
+      "price": 1.2689,
+      "mcap": 342793366.0,
       "mcap_asof": "2026-12-29",
       "mcap_src": "coingecko"
     }
