@@ -694,6 +694,14 @@ test("no row is coloured apart from another", () => {
     assert.match(body, new RegExp(`\\.${cls}\\[hidden\\] \\{ display: none; \\}`), `${cls} can be hidden`);
   }
 });
+test("the list in view is a filled pill, the same colour for both lists", () => {
+  const body = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+  const on = body.match(/#bb-toggle \.fpill\.is-active \{[^}]*\}/);
+  assert.ok(on, "the pressed pill has its own rule");
+  assert.match(on[0], /background: var\(--blue\)/);
+  assert.match(on[0], /color: var\(--text\)/);
+  assert.ok(!/\[data-setup/.test(body), "no colour per list: neither is ranked over the other");
+});
 test("the page is built like the other lens pages", () => {
   assert.match(HTML, /<title>BEST BUYS — Vivek 5\.0<\/title>/);
   assert.match(HTML, /<meta name="theme-color" content="#10141b" \/>/);
@@ -701,11 +709,11 @@ test("the page is built like the other lens pages", () => {
   const mk = HTML.slice(HTML.indexOf('id="bb-market"'), HTML.indexOf('id="site-nav"'));
   assert.deepEqual([...mk.matchAll(/data-market="(\w+)"/g)].map((m) => m[1]), ["asx", "nasdaq"]);
   assert.match(HTML, /<\/header>\s*<script src="js\/clocks\.js\?v=\d+"><\/script>/);
-  const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=3", "js/util.js?v=", "js/nav.js?v=",
+  const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=4", "js/util.js?v=", "js/nav.js?v=",
     "js/phasemap-shared.js?v=", "js/best-buys.js?v=4"].map((s) => HTML.indexOf(s));
   assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), `load order ${order}`);
   assert.ok(SRC.startsWith("/* js/best-buys.js?v=4 */\n"));
-  assert.ok(CSS.startsWith("/* css/best-buys.css?v=3 */\n"));
+  assert.ok(CSS.startsWith("/* css/best-buys.css?v=4 */\n"));
   for (const id of ["bb-title", "bb-stamp", "bb-dot", "bb-sub", "bb-cover", "bb-toggle", "bb-what", "bb-meaning",
     "bb-legend", "bb-list", "bb-hid-n", "bb-hid-body", "bb-copy", "bb-copy-box", "bb-unsaved", "bb-size", "bb-jump"]) {
     assert.equal((HTML.match(new RegExp(`id="${id}"`, "g")) || []).length, 1, id);

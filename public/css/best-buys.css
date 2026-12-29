@@ -1,4 +1,4 @@
-/* css/best-buys.css?v=3 */
+/* css/best-buys.css?v=4 */
 /* BEST BUYS: the page's own styles. A watchlist, grouped by sector.
  *
  * NOTHING HERE SAYS ONE ROW IS BETTER THAN ANOTHER. Every card is the same
@@ -51,6 +51,13 @@
   font: 700 11px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-2);
 }
 #bb-toggle .fpill b { min-width: 2ch; text-align: right; }
+/* The list in view is the filled pill (owner, 2026-12-30). Both lists take the same
+   colour: it says which one is open and ranks neither. */
+#bb-toggle .fpill.is-active {
+  background: var(--blue); border-color: var(--blue); color: var(--text);
+  outline: none; box-shadow: var(--shadow-pill);
+}
+#bb-toggle .fpill.is-active:hover { background: var(--blue); }
 .bb-what {
   margin: 10px 0 0; max-width: 92ch;
   min-height: 20px;                    /* a line held while loading; the longer list takes two */
