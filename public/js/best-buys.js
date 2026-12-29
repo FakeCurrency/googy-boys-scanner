@@ -1,4 +1,4 @@
-/* js/best-buys.js?v=2 */
+/* js/best-buys.js?v=3 */
 /* BEST BUYS: a watchlist of two chart shapes, grouped by sector. REPORT-ONLY.
  *
  * Reads two published files a market, `data/best_buys/<market>.json` (the
@@ -20,6 +20,12 @@
  *    bar the row was screened on. Otherwise a dashed box holds the place.
  * 4. "NOT THIS ONE" IS KEPT ON THIS DEVICE ONLY (localStorage `bb-hidden`),
  *    with the row's figures, so what he threw out can be studied later.
+ * 5. EVERY CHART SAYS WHAT IT IS (owner, 29 Dec 2026: "I want the charts to
+ *    be bigger before even clicking and I want to know if I'm looking at a D
+ *    or W chart too"): the letter and the word come from the list file's own
+ *    `timeframe`, the count of bars from the bars it was handed, and the
+ *    dashed line is the row's own closing high. What is written over a chart
+ *    is the same for every row: it marks levels, it rates nothing.
  *
  * The functions between the two "pure" marks touch no page state; they are
  * sliced out by name and run by test/best_buys.test.js.
@@ -46,7 +52,17 @@
   const CHART_MAX_TRIES = 4;
   // Mini-chart geometry in viewBox units: x = bar index, y 0..H, the price
   // pane on top, the volume strip at the foot. Colours live in best-buys.css.
-  const CH = { H: 100, PRICE: 78, VOL: 20, PAD: 0.06, BODY: 0.62, MIN_BODY: 1.2, LOG_RATIO: 3 };
+  // TAG_*: the price tags in the gutter, in the same units. Two tags closer
+  // than TAG_GAP would sit on each other, so the lower one is moved down.
+  const CH = { H: 100, PRICE: 78, VOL: 20, PAD: 0.06, BODY: 0.62, MIN_BODY: 1.2, LOG_RATIO: 3,
+               TAG_GAP: 14, TAG_MIN: 7, TAG_MAX: 94 };
+  // The list file's `timeframe`, as the letter on a chart, the word, and what
+  // one bar is. One this table does not hold is not named (never a guess).
+  const TIMEFRAMES = { "1d": ["D", "Daily", "trading days"], "1wk": ["W", "Weekly", "weeks"],
+                       "1w": ["W", "Weekly", "weeks"], "1mo": ["M", "Monthly", "months"] };
+  // The two chart sizes; the choice is kept on this device.
+  const SIZES = ["l", "xl"];
+  const SIZE_KEY = "bb-size";
   // What is kept with a hidden name, beside when and from which list.
   const KEPT_FIGURES = ["vs_sma_fast_pct", "vs_sma_slow_pct", "range_pos", "rsi", "change_pct", "high_close",
     "bars_since_high", "below_high_pct", "atr_pct", "atr_rank", "ema_spread_pct", "turnover"];
@@ -63,6 +79,7 @@
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function isMarket(m) { return MARKETS.indexOf(m) >= 0; }
   function isSetup(s) { return own(SETUP_LABEL, String(s)); }
+  function isSize(s) { return SIZES.indexOf(s) >= 0; }
 
   // "4.6" from 4.63, "8" from 8.0: one decimal under 10, none from 10 up.
   function fmtNum(x) {
@@ -221,6 +238,24 @@
     if (num(r.turnover) != null) out.push(`${fmtMoney(r.turnover, market)} traded a day`);
     return out;
   }
+  // The same figures as short tiles, [label, value]: each stands alone, so a
+  // row can be read at a glance. A missing figure has no tile, never a 0.
+  function stats(row, params, market) {
+    const r = obj(row), p = obj(params), out = [];
+    const len = num(p.range_len) == null ? "" : `${p.range_len}d `;
+    const signed = (v) => `${v < 0 ? "\u2212" : "+"}${fmtNum(v)}%`;
+    if (num(r.below_high_pct) != null) out.push([`Under ${len}high`, `${fmtNum(r.below_high_pct)}%`]);
+    if (num(r.bars_since_high) != null) out.push(["Since high", days(r.bars_since_high)]);
+    if (num(r.vs_sma_slow_pct) != null && num(p.sma_slow) != null) {
+      out.push([`vs ${p.sma_slow}d average`, signed(r.vs_sma_slow_pct)]);
+    }
+    if (num(r.change_pct) != null && num(p.change_len) != null) {
+      out.push([`${p.change_len}-day change`, signed(r.change_pct)]);
+    }
+    if (num(r.rsi) != null) out.push(["RSI", String(Math.round(r.rsi))]);
+    if (num(r.turnover) != null) out.push(["Traded a day", fmtMoney(r.turnover, market)]);
+    return out;
+  }
   // The fold: what each figure on a row means, and what was left out first.
   function meaningItems(payload, market) {
     const p = obj(obj(payload).params), s = obj(obj(payload).summary);
@@ -234,6 +269,10 @@
         `${num(p.sma_fast) == null ? "shorter" : p.sma_fast + "-day"} one is the other line on each chart). A row ` +
         `says how far today's close is above it.`],
     ];
+    if (num(p.change_len) != null) {
+      items.push([`${p.change_len}-day change`, `How far today's close is from the close ` +
+        `${days(p.change_len)} earlier.`]);
+    }
     if (num(p.rsi_len) != null && num(p.rsi_min) != null && num(p.rsi_max) != null) {
       items.push(["RSI", `A 0 to 100 reading of how much of the last ${p.rsi_len} days' movement was up. ` +
         `Both lists keep ${fmtNum(p.rsi_min)} to ${fmtNum(p.rsi_max)}: rising, not stretched.`]);
@@ -313,6 +352,55 @@
     return s && typeof s === "object" && Array.isArray(s.c) && s.c.length >= 2 &&
       isDay(s.end) && s.end === r.last_bar ? s : null;
   }
+  // A price the file carries, above zero, or null; and a whole column of them.
+  function posNum(v) { return num(v) != null && v > 0 ? v : null; }
+  function posArr(a) { return Array.isArray(a) ? a.map(posNum) : []; }
+  // The price scale one chart is drawn on: the candles' own highs and lows,
+  // padded; log once the range spans CH.LOG_RATIO. null with no price at all.
+  function chartScale(s) {
+    const ext = posArr(obj(s).h).concat(posArr(obj(s).l)).filter((y) => y != null);
+    if (!ext.length) return null;
+    const hi = Math.max(...ext), lo = Math.min(...ext);
+    const F = hi / lo >= CH.LOG_RATIO ? Math.log : (y) => y;
+    let top = F(hi), bot = F(lo);
+    const pad = top > bot ? (top - bot) * CH.PAD : (Math.abs(top) || 1) * CH.PAD;   // a flat tape stays drawable
+    top += pad; bot -= pad;
+    return { hi, lo, F, top, bot };
+  }
+  // Where a price sits on the chart box, 0 (top) to CH.H (foot): the same sum
+  // the candles are placed with. null for one that is off the price pane.
+  function chartY(sc, price) {
+    const p = posNum(price);
+    if (!sc || p == null) return null;
+    const y = (sc.top - sc.F(p)) / (sc.top - sc.bot) * CH.PRICE;
+    return y >= 0 && y <= CH.PRICE ? Math.round(y * 10) / 10 : null;
+  }
+  // What is written over one chart: the row's own closing high (a dashed line
+  // and its tag), the last close and the window's low. `y` is where the price
+  // is; `at` is where its tag is written, moved down when it would sit on the
+  // tag above. A price that is missing or off the pane has no tag and no line.
+  function chartMarks(s, r) {
+    const sc = chartScale(s);
+    if (!sc) return null;
+    const c = posArr(obj(s).c);
+    let floor = CH.TAG_MIN;
+    const place = (price) => {
+      const y = chartY(sc, price);
+      if (y == null) return null;
+      const at = Math.max(y, floor);
+      if (at > CH.TAG_MAX) return null;
+      floor = at + CH.TAG_GAP;
+      return { y, at: Math.round(at * 10) / 10, price };
+    };
+    return { high: place(obj(r).high_close), last: place(c.length ? c[c.length - 1] : null), low: place(sc.lo) };
+  }
+  // The file's timeframe as { code, word, unit }, or null for one with no name here.
+  function timeframeOf(tf) {
+    const k = String(tf == null ? "" : tf).toLowerCase();
+    if (!own(TIMEFRAMES, k)) return null;
+    const [code, word, unit] = TIMEFRAMES[k];
+    return { code, word, unit };
+  }
   // One row's chart as an inline SVG string, or "" when the bars are unusable.
   // Back to front: volume, wicks, bodies, then the two averages (clipped to
   // the price pane). One path per colour, so the element count does not grow
@@ -320,19 +408,14 @@
   // log scale once the range spans CH.LOG_RATIO. This only draws: no maths on
   // the bars beyond placing them.
   function chartSVG(s) {
-    const pos = (v) => (num(v) != null && v > 0 ? v : null);
-    const arrOf = (a) => (Array.isArray(a) ? a.map(pos) : []);
+    const arrOf = posArr;
     const [o, h, l, c] = ["o", "h", "l", "c"].map((k) => arrOf(obj(s)[k]));
     const n = c.length;
     if (n < 2 || o.length !== n || h.length !== n || l.length !== n) return "";
     const v = Array.isArray(s.v) && s.v.length === n ? s.v.map(num) : [];
-    const ext = h.concat(l).filter((y) => y != null);
-    if (!ext.length) return "";
-    const hi = Math.max(...ext), lo = Math.min(...ext);
-    const F = hi / lo >= CH.LOG_RATIO ? Math.log : (y) => y;
-    let top = F(hi), bot = F(lo);
-    const pad = top > bot ? (top - bot) * CH.PAD : (Math.abs(top) || 1) * CH.PAD;   // a flat tape stays drawable
-    top += pad; bot -= pad;
+    const sc = chartScale(s);
+    if (!sc) return "";
+    const { F, top, bot } = sc;
     const r1 = (y) => Math.round(y * 10) / 10;
     const Y = (p) => r1((top - F(p)) / (top - bot) * CH.PRICE);
     const HAIR = ' vector-effect="non-scaling-stroke"', W = ` stroke-width="${CH.BODY}"`;
@@ -364,27 +447,55 @@
       (ma ? `<svg x="-0.5" y="0" width="${n}" height="${CH.PRICE}" viewBox="-0.5 0 ${n} ${CH.PRICE}" ` +
             `preserveAspectRatio="none">${ma}</svg>` : "") + `</svg>`;
   }
-  // The chart slot for one row: the chart, linked to the full one, or a
-  // same-size dashed box. The ticker stays the one tab stop and the name.
-  function chartHTML(href, s, state) {
+  // What is written on a drawn chart, as markup. A strip along the top says
+  // what the chart is: the timeframe (the letter and the word), how many bars
+  // it holds and the day it ends on. In the gutter on the right, the price
+  // tags. Nothing is written over a candle but the dashed line. `ctx` is
+  // { tf, rangeLen }: the list file's timeframe and the rules' range length.
+  function overlayHTML(s, r, ctx) {
+    const c = obj(ctx), t = timeframeOf(c.tf), m = chartMarks(s, r);
+    const n = Array.isArray(obj(s).c) ? s.c.length : 0;
+    const tag = (cls, mark, cap) => (mark
+      ? `<span class="bb-ax${cls}" style="--y:${mark.at}"><small>${esc(cap)}</small>${esc(fmtPrice(mark.price))}</span>` : "");
+    return `<span class="bb-x">` +
+        (t ? `<span class="bb-tf"><b>${esc(t.code)}</b>${esc(t.word)}</span>` : "") +
+        `<span class="bb-x-n">${n} ${esc(t ? t.unit : "bars")}` +
+          `${isDay(obj(s).end) ? ` to ${esc(dayLabel(s.end))}` : ""}</span>` +
+        `<span class="bb-x-open">Full chart \u203a</span></span>` +
+      (m && m.high ? `<span class="bb-hl" style="--y:${m.high.y}"></span>` : "") +
+      (m ? tag(" is-high", m.high, num(c.rangeLen) == null ? "High" : `${c.rangeLen}D high`) +
+           tag(" is-last", m.last, "Close") + tag("", m.low, "Low") : "");
+  }
+  // The chart slot for one row: the chart, linked to the full one, with what
+  // is written over it, or a same-size dashed box. The ticker stays the one
+  // tab stop and the name.
+  function chartHTML(href, s, state, over) {
     const svg = state === "ok" && s ? chartSVG(s) : "";
     return svg
-      ? `<a class="bb-chart" href="${esc(href)}" tabindex="-1" aria-hidden="true">${svg}</a>`
+      ? `<a class="bb-chart" href="${esc(href)}" tabindex="-1" aria-hidden="true">${svg}${over || ""}</a>`
       : `<span class="bb-chart is-none" aria-hidden="true"></span>`;
   }
-  // Which line is which, once a page: read off the bars file's own lengths.
-  function legendHTML(smas) {
+  // What is on every chart, once a page: the timeframe, which line is which
+  // (the bars file's own lengths) and the dashed line (the rules' range).
+  function legendHTML(smas, tf, rangeLen) {
     const a = Array.isArray(smas) ? smas.filter((x) => num(x) != null).slice(0, 2) : [];
     if (a.length < 2) return "";
-    return a.map((len, j) => `<span class="bb-key"><i class="bb-key-line s${j}" aria-hidden="true"></i>` +
-      `${esc(len)}-day average</span>`).join("");
+    const t = timeframeOf(tf);
+    return (t ? `<span class="bb-key"><i class="bb-key-tf" aria-hidden="true">${esc(t.code)}</i>${esc(t.word)} candles</span>` : "") +
+      a.map((len, j) => `<span class="bb-key"><i class="bb-key-line s${j}" aria-hidden="true"></i>` +
+        `${esc(len)}-day average</span>`).join("") +
+      (num(rangeLen) != null ? `<span class="bb-key"><i class="bb-key-line is-dash" aria-hidden="true"></i>` +
+        `${esc(rangeLen)}-day closing high</span>` : "");
   }
 
   // ── pure: markup ─────────────────────────────────────────────────────────
-  function rowHTML(r, market, params, charts, cstate) {
+  function rowHTML(r, market, params, charts, cstate, tf) {
     const href = chartHref(market, r.symbol);
     const name = cleanName(r.name, r.symbol);
-    const figs = figures(r, params, market);
+    const s = seriesFor(charts, r);
+    // The tiles are the figures at a glance; the same figures in plain words
+    // are the strip's tooltip (a tap shows it on a touch screen).
+    const said = figures(r, params, market).join(" \u00b7 ");
     return `<article class="bb-row" data-sym="${esc(r.symbol)}">` +
       `<div class="bb-head">` +
         `<a class="bb-sym" href="${esc(href)}">${esc(r.symbol)}</a>` +
@@ -393,16 +504,25 @@
         `<button type="button" class="bb-hide" data-hide="${esc(r.symbol)}" ` +
           `title="Hide ${esc(r.symbol)} on this device. It can be put back at the foot of the page.">Not this one</button>` +
       `</div>` +
-      chartHTML(href, seriesFor(charts, r), cstate) +
-      `<ul class="bb-figs">${figs.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` +
+      chartHTML(href, s, cstate, cstate === "ok" && s ? overlayHTML(s, r, { tf, rangeLen: obj(params).range_len }) : "") +
+      `<ul class="bb-stats"${said ? ` title="${esc(said)}"` : ""}>` +
+        stats(r, params, market).map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join("") + `</ul>` +
     `</article>`;
   }
-  function listHTML(rows, market, params, charts, cstate) {
-    return groupBySector(rows).map((g) =>
-      `<section class="bb-sec">` +
+  function listHTML(rows, market, params, charts, cstate, tf) {
+    return groupBySector(rows).map((g, i) =>
+      `<section class="bb-sec" id="bb-sec-${i}">` +
         `<h2 class="bb-sec-h">${esc(g.name)} <span class="bb-sec-n">${g.rows.length}</span></h2>` +
-        `<div class="bb-grid">${g.rows.map((r) => rowHTML(r, market, params, charts, cstate)).join("")}</div>` +
+        `<div class="bb-grid">${g.rows.map((r) => rowHTML(r, market, params, charts, cstate, tf)).join("")}</div>` +
       `</section>`).join("");
+  }
+  // One button a sector, in the order the sections come in (by how many names
+  // each holds), each leading to its section. Nothing with under two sectors.
+  function jumpHTML(rows) {
+    const gs = groupBySector(rows);
+    if (gs.length < 2) return "";
+    return gs.map((g, i) => `<button type="button" class="bb-chip" data-jump="${i}">${esc(g.name)} ` +
+      `<b>${g.rows.length}</b></button>`).join("");
   }
   function hiddenHTML(hidden) {
     const list = hiddenList(hidden);
@@ -418,6 +538,7 @@
   const state = { market: "asx", setup: "coiled", data: null, err: null, loading: true,
                   charts: null, chartsStatus: "loading", chartTries: 0, chartTimer: 0,
                   hidden: {}, saved: true,
+                  size: "l",    // chart size: "l" two to a row, "xl" one to a row
                   gen: 0,       // load generation: a superseded reply is dropped
                   ctrl: null }; // the running load's AbortController
   const $ = (id) => document.getElementById(id);
@@ -579,14 +700,33 @@
     const list = $("bb-list");
     const rs = state.data ? rowsFor(state.data.results, state.setup, state.market, state.hidden) : [];
     const cstate = chartsState(state.chartsStatus, state.charts, state.data);
+    const tf = obj(state.data).timeframe, params = obj(obj(state.data).params);
     list.innerHTML = rs.length
-      ? listHTML(rs, state.market, state.data.params, state.charts, cstate) : emptyHTML();
+      ? listHTML(rs, state.market, params, state.charts, cstate, tf) : emptyHTML();
     const retry = $("bb-retry");
     if (retry) retry.addEventListener("click", () => load(state.market));
+    $("bb-jump").innerHTML = rs.length ? jumpHTML(rs) : "";
     const key = $("bb-legend");
-    key.innerHTML = rs.length ? legendHTML(obj(state.charts).smas ||
-      [state.data.params && state.data.params.sma_fast, state.data.params && state.data.params.sma_slow]) : "";
+    key.innerHTML = rs.length ? legendHTML(obj(state.charts).smas || [params.sma_fast, params.sma_slow],
+      tf, params.range_len) : "";
     key.hidden = !key.innerHTML;
+  }
+
+  // The chart size on the list and on its two buttons.
+  function renderSize() {
+    $("bb-list").classList.toggle("is-xl", state.size === "xl");
+    document.querySelectorAll("#bb-size [data-size]").forEach((b) => {
+      const on = b.dataset.size === state.size;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  // A change that moves every card's height: the card being read stays where it is.
+  function keepRowInView(change) {
+    const row = [...document.querySelectorAll("#bb-list .bb-row")].find((el) => el.getBoundingClientRect().bottom > 0);
+    const before = row ? row.getBoundingClientRect().top : 0;
+    change();
+    if (row && window.scrollY > 0) window.scrollBy(0, row.getBoundingClientRect().top - before);
   }
 
   function renderMeaning() {
@@ -611,6 +751,7 @@
     renderHead();
     renderMarkets();
     renderToggle();
+    renderSize();
     renderList();
     renderMeaning();
     renderHidden();
@@ -653,6 +794,7 @@
     putSaved("bb-setup", state.setup);
     const s = store();
     state.hidden = s ? readHidden(s) : {};
+    state.size = [getSaved(SIZE_KEY)].find(isSize) || "l";
 
     $("bb-market").addEventListener("click", (e) => {
       const b = e.target.closest(".market-btn");
@@ -670,6 +812,20 @@
       keepInUrl("set", state.setup);
       renderToggle();
       renderList();
+    });
+    $("bb-size").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-size]");
+      if (!b || b.dataset.size === state.size || !isSize(b.dataset.size)) return;
+      state.size = b.dataset.size;
+      putSaved(SIZE_KEY, state.size);
+      keepRowInView(renderSize);
+    });
+    $("bb-jump").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-jump]");
+      const sec = b && document.getElementById(`bb-sec-${b.dataset.jump}`);
+      if (!sec) return;
+      const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      sec.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
     });
     $("bb-list").addEventListener("click", (e) => {
       const b = e.target.closest("[data-hide]");
