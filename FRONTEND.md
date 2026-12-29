@@ -136,6 +136,25 @@ line that is always on screen. Nothing on it ranks.
   "← Best buys" link (`SRC_BACK_MAP`) and the < > step the list that was on
   screen (`VivekUtil.keepPlace` / `keptList`). A name with no scan row draws
   as a plain chart (PhaseMap's saved candles, else live history).
+- **What a chart says it is (owner, 2026-12-29: "I want the charts to be
+  bigger before even clicking and I want to know if I'm looking at a D or W
+  chart too"):** two cards to a row on a desktop and one on a phone, the chart
+  264px tall (212px on a phone; it was 118 and 104). "Extra large" (`#bb-size`,
+  kept on the device as `bb-size`) puts one to a row at 440px (320px). A strip
+  along the top of every drawn chart gives the timeframe as a letter and a
+  word, read from the list file's own `timeframe` through `TIMEFRAMES` (`1d` =
+  D, Daily; one the table does not hold gets no badge, never a guess), then how
+  many bars the chart holds and the day it ends on. A gutter on the right
+  holds three price tags (the row's closing high, the last close, the window's
+  low), placed by `chartMarks` on the candles' own scale (`chartScale`,
+  `chartY`: a tag that would sit on the one above is moved down, a price off
+  the pane has none), and a dashed line marks the closing high. All of it is
+  HTML over the SVG (`overlayHTML`); the SVG still holds no text. Under the
+  chart the figures are six tiles (`stats`; the plain sentences of `figures`
+  are the strip's tooltip), six to a line or three, never four and two. One
+  button a sector (`jumpHTML`, `#bb-jump`) leads to its section, in the
+  sections' own order. Every card carries the same ink: a tag, a line or a
+  tile marks a level and rates nothing.
 - **Nav:** a desktop pill after MOMENTUM; on a phone it is in the MORE sheet
   (`OFF_TAB` in nav.js), because the bottom bar holds five.
 - **Tests:** `test/best_buys.test.js` runs the script's pure block on the

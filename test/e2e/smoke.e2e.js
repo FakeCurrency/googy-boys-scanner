@@ -604,6 +604,58 @@ const check = (ok, label) => {
       check(r.hrefs.every((h) => /^chart\.html\?s=[^&]+&m=asx&src=bestbuys$/.test(h)), "best buys: every row links to chart.html?s=…&m=asx&src=bestbuys");
       check(!r.over, "best buys: no sideways scroll at 390px");
       check(r.folds.length === 2 && r.folds.every((o) => !o), "best buys: both folds start shut");
+      // What a chart says it is (owner, 29 Dec 2026: "I want the charts to be bigger before even clicking
+      // and I want to know if I'm looking at a D or W chart too"), read off the painted page.
+      const look = () => pg.evaluate(() => {
+        const charts = [...document.querySelectorAll(".bb-row a.bb-chart")];
+        let clash = 0, out = 0, off = 0;
+        for (const a of charts) {
+          const box = a.getBoundingClientRect(), pane = a.querySelector("svg.bb-ch").getBoundingClientRect();
+          const strip = a.querySelector(".bb-x").getBoundingClientRect();
+          if (pane.top < strip.bottom - 0.5 || pane.bottom > box.bottom + 0.5) off++;
+          const tags = [...a.querySelectorAll(".bb-ax")].map((e) => e.getBoundingClientRect());
+          tags.forEach((t, i) => {
+            if (t.top < strip.bottom - 0.5 || t.bottom > box.bottom + 0.5 || t.left < pane.right - 0.5) out++;
+            tags.slice(i + 1).forEach((q) => { if (t.top < q.bottom - 0.5 && q.top < t.bottom - 0.5) clash++; });
+          });
+        }
+        return { n: charts.length, clash, out, off,
+          tf: [...new Set(charts.map((a) => (a.querySelector(".bb-tf") || {}).textContent || ""))],
+          said: [...new Set(charts.map((a) => (a.querySelector(".bb-x-n") || {}).textContent || ""))],
+          h: charts.length ? Math.round(charts[0].getBoundingClientRect().height) : 0,
+          tags: charts.map((a) => a.querySelectorAll(".bb-ax").length), lines: document.querySelectorAll(".bb-hl").length,
+          tiles: [...new Set([...document.querySelectorAll(".bb-stats")].map((u) => u.children.length))],
+          key: document.getElementById("bb-legend").textContent.replace(/\s+/g, " ").trim(),
+          size: (document.querySelector("#bb-size .fpill.is-active") || {}).textContent || "",
+          saved: localStorage.getItem("bb-size"),
+          chips: [...document.querySelectorAll("#bb-jump .bb-chip")].map((b) => b.textContent.replace(/\s+/g, " ").trim()) };
+      });
+      let v = await look();
+      check(v.n === r.rows && v.tf.join("|") === "DDaily" && v.said.length === 1 && /^\d+ trading days to \w{3} \d+ \w{3}$/.test(v.said[0]),
+        `best buys: every chart says it is a Daily chart, how many days and to when ("${v.tf.join("|")}", "${v.said.join("|")}")`);
+      check(v.h >= 200 && v.size === "Large", `best buys: the charts are big before a tap (${v.h}px at 390px; they were 104px)`);
+      check(v.tags.every((n) => n >= 2) && v.lines >= 1 && v.clash === 0 && v.out === 0 && v.off === 0,
+        `best buys: price tags in the gutter, none on another or over a candle (${v.clash} clash, ${v.out} out, ${v.off} panes off)`);
+      check(v.tiles.join() === "6" && /^D ?Daily candles/.test(v.key) && /-day closing high$/.test(v.key),
+        `best buys: six figures a card, and the key names the timeframe and the dashed line ("${v.key}")`);
+      check(v.chips.join("|") === r.secs.map((s) => `${s.name} ${s.n}`).join("|"), "best buys: one button a sector, in the sections' own order");
+      await pg.click('#bb-size [data-size="xl"]');
+      const big = await look();
+      check(big.h >= v.h * 1.4 && big.size === "Extra large" && big.saved === "xl" && big.clash === 0 && big.out === 0,
+        `best buys: "Extra large" grows every chart and is kept on the device (${v.h}px to ${big.h}px)`);
+      await pg.click('#bb-size [data-size="l"]');
+      v = await look();
+      check(v.size === "Large" && v.saved === "l" && v.h < big.h, "best buys: and back to Large");
+      if (r.secs.length > 1) {
+        const last = r.secs.length - 1;
+        await pg.click(`#bb-jump [data-jump="${last}"]`);
+        const there = await pg.waitForFunction((i) => {
+          const t = document.getElementById(`bb-sec-${i}`).getBoundingClientRect().top;
+          return t >= 0 && t < innerHeight * 0.6;
+        }, last, { timeout: 5000 }).then(() => true, () => false);
+        check(there, `best buys: a sector button brings its section up ("${r.secs[last].name}")`);
+        await pg.evaluate(() => window.scrollTo(0, 0));
+      }
       // the other list
       await pg.click('#bb-toggle [data-setup="retest"]');
       r = await read();

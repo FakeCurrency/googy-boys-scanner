@@ -71,7 +71,9 @@ const NAMES = ["CHART_RETRY_MS", "CHART_MAX_TRIES", "obj", "MARKETS", "SETUPS", 
   "KEPT_FIGURES", "num", "melbDay", "fmtNum", "fmtMoney", "dayLabel", "cleanName", "chartHref", "listUrl", "chartsUrl",
   "hiddenKey", "isHidden", "hiddenEntry", "withHidden", "withoutHidden", "readHidden", "writeHidden", "hiddenList",
   "rowsFor", "countsFor", "groupBySector", "setupSentence", "figures", "meaningItems", "weekdayHours", "staleOf",
-  "coverage", "chartsState", "seriesFor", "chartSVG", "chartHTML", "legendHTML", "rowHTML", "listHTML", "hiddenHTML"];
+  "coverage", "chartsState", "seriesFor", "chartSVG", "chartHTML", "legendHTML", "rowHTML", "listHTML", "hiddenHTML",
+  "TIMEFRAMES", "SIZES", "SIZE_KEY", "isSize", "stats", "chartScale", "chartY", "chartMarks", "timeframeOf",
+  "overlayHTML", "jumpHTML"];
 const BB = new Function("PM",
   "const esc = PM.esc; const { fmtPrice, fmtMelb } = PM;\n" + SRC.slice(A, B) +
   `\nreturn { ${NAMES.join(", ")} };`)(PM);
@@ -330,6 +332,7 @@ test("and only when the row's bars end on the bar it was screened on", () => {
   // the row markup: a drawn chart is a link, anything else the dashed box
   const ok = BB.rowHTML(r, "asx", ASX.params, ASX_CH, "ok");
   assert.match(ok, /<a class="bb-chart" href="chart\.html\?[^"]*" tabindex="-1" aria-hidden="true"><svg class="bb-ch"/);
+  assert.ok(!ok.includes("bb-tf"), "no timeframe handed over: no badge");
   for (const [charts, state] of [[ASX_CH, "wait"], [null, "absent"], [{ rows: {} }, "ok"]]) {
     const html = BB.rowHTML(r, "asx", ASX.params, charts, state);
     assert.ok(html.includes(`<span class="bb-chart is-none" aria-hidden="true"></span>`) && !html.includes("<svg"), state);
@@ -374,6 +377,134 @@ test("the chart's colours are tokens, and the legend names both lines from the f
   assert.ok(BB.legendHTML([10, 30]).includes("10-day average") && BB.legendHTML([10, 30]).includes("30-day average"));
   assert.equal(BB.legendHTML(null), "");
   assert.equal((HTML.match(/id="bb-legend"/g) || []).length, 1, "once a page");
+});
+
+console.log("\n-- what a chart says it is (owner, 29 Dec 2026: bigger, and D or W) --");
+test("the letter and the word come from the list file's own timeframe, never a guess", () => {
+  assert.deepEqual(BB.timeframeOf("1d"), { code: "D", word: "Daily", unit: "trading days" });
+  assert.deepEqual(BB.timeframeOf("1wk"), { code: "W", word: "Weekly", unit: "weeks" });
+  assert.deepEqual(BB.timeframeOf("1WK"), { code: "W", word: "Weekly", unit: "weeks" });
+  assert.equal(BB.timeframeOf("1mo").code, "M");
+  for (const bad of [undefined, null, "", "4h", "daily", "__proto__", "constructor", 1]) assert.equal(BB.timeframeOf(bad), null, String(bad));
+  assert.equal(ASX.timeframe, "1d", "the fixture list says what its bars are");
+  assert.equal(NAS.timeframe, "1d");
+});
+test("every drawn chart carries the timeframe, its bar count and the day it ends on; an undrawn one carries nothing", () => {
+  const r = ASX.results[0], s = BB.seriesFor(ASX_CH, r);
+  const ok = BB.rowHTML(r, "asx", ASX.params, ASX_CH, "ok", ASX.timeframe);
+  assert.ok(ok.includes(`<span class="bb-tf"><b>D</b>Daily</span>`), "the D badge");
+  assert.ok(ok.includes(`<span class="bb-x-n">${s.c.length} trading days to ${BB.dayLabel(s.end)}</span>`), ok.match(/bb-x-n[^<]*<[^>]*>/));
+  assert.ok(BB.rowHTML(r, "asx", ASX.params, ASX_CH, "ok", "1wk").includes(`<span class="bb-tf"><b>W</b>Weekly</span>`));
+  assert.ok(BB.rowHTML(r, "asx", ASX.params, ASX_CH, "ok", "1wk").includes(`${s.c.length} weeks to `));
+  // a timeframe with no name here: no badge, and the count is in bars
+  const odd = BB.rowHTML(r, "asx", ASX.params, ASX_CH, "ok", "4h");
+  assert.ok(!odd.includes("bb-tf") && odd.includes(`${s.c.length} bars to `));
+  // every real row, both markets: one badge a chart
+  for (const [doc, ch, mk] of [[ASX, ASX_CH, "asx"], [NAS, NAS_CH, "nasdaq"]]) {
+    for (const row of doc.results) {
+      const html = BB.rowHTML(row, mk, doc.params, ch, "ok", doc.timeframe);
+      assert.equal((html.match(/class="bb-tf"/g) || []).length, 1, row.symbol);
+    }
+  }
+  for (const [charts, state] of [[ASX_CH, "wait"], [null, "absent"], [{ rows: {} }, "ok"]]) {
+    const html = BB.rowHTML(r, "asx", ASX.params, charts, state, ASX.timeframe);
+    assert.ok(!/bb-tf|bb-ax|bb-hl|bb-x/.test(html), `nothing is written on a chart that is not drawn (${state})`);
+  }
+  // the page passes the file's timeframe on, and the legend says it once
+  assert.ok(/listHTML\(rs, state\.market, params, state\.charts, cstate, tf\)/.test(SRC));
+  assert.ok(/const tf = obj\(state\.data\)\.timeframe/.test(SRC));
+  const key = BB.legendHTML(ASX_CH.smas, "1d", 60);
+  assert.ok(key.includes(">D</i>Daily candles") && key.includes("60-day closing high") && key.includes("20-day average"), key);
+  assert.ok(!BB.legendHTML(ASX_CH.smas).includes("candles"), "no timeframe, no claim");
+});
+test("the price tags sit where the candles put that price, never on each other, never off the chart", () => {
+  const CHK = BB.CH;
+  let rows = 0, lines = 0;
+  for (const [doc, ch] of [[ASX, ASX_CH], [NAS, NAS_CH]]) {
+    for (const r of doc.results) {
+      const s = BB.seriesFor(ch, r);
+      if (!s) continue;
+      rows++;
+      const sc = BB.chartScale(s), m = BB.chartMarks(s, r);
+      // the same sum as the SVG: the last bar's wick starts at chartY(high)
+      const n = s.c.length;
+      const wicks = [...BB.chartSVG(s).matchAll(/<path class="ch-w[ud]" d="([^"]*)"/g)].map((w) => w[1]).join("");
+      const wick = new RegExp(`M${n - 1} (-?[\\d.]+)V(-?[\\d.]+)`).exec(wicks);
+      assert.ok(wick, `${r.symbol}: the last bar is drawn`);
+      assert.deepEqual([+wick[1], +wick[2]], [BB.chartY(sc, s.h[n - 1]), BB.chartY(sc, s.l[n - 1])], r.symbol);
+      const tags = [m.high, m.last, m.low].filter(Boolean);
+      assert.ok(m.last && m.last.price === s.c[n - 1], "the close tag is the last bar's close");
+      if (m.high) { lines++; assert.equal(m.high.price, r.high_close); assert.equal(m.high.y, BB.chartY(sc, r.high_close)); }
+      tags.forEach((t, i) => {
+        assert.ok(t.at >= CHK.TAG_MIN && t.at <= CHK.TAG_MAX && t.at >= t.y, `${r.symbol} tag ${i} at ${t.at}`);
+        if (i) assert.ok(t.at - tags[i - 1].at >= CHK.TAG_GAP - 0.11, `${r.symbol}: tags ${i - 1} and ${i} overlap`);
+      });
+      const html = BB.overlayHTML(s, r, { tf: doc.timeframe, rangeLen: doc.params.range_len });
+      assert.equal((html.match(/class="bb-ax/g) || []).length, tags.length);
+      assert.equal((html.match(/class="bb-hl"/g) || []).length, m.high ? 1 : 0, "one dashed line, at the row's own closing high");
+      if (m.high) assert.ok(html.includes(`<small>${doc.params.range_len}D high</small>`));
+      assert.ok(!/NaN|undefined|null|Infinity/.test(html), html);
+    }
+  }
+  assert.ok(rows >= 20 && lines >= rows * 0.9, `${lines} of ${rows} rows show their closing high`);
+  // off the pane, missing, or no prices at all: no tag, no line, no throw
+  const r = ASX.results[0], s = BB.seriesFor(ASX_CH, r);
+  assert.equal(BB.chartMarks(s, Object.assign({}, r, { high_close: 1e9 })).high, null);
+  assert.equal(BB.chartMarks(s, Object.assign({}, r, { high_close: null })).high, null);
+  assert.equal(BB.chartMarks({ c: [], h: [], l: [] }, r), null);
+  assert.equal(BB.chartY(null, 5), null);
+  assert.equal(BB.chartY(BB.chartScale(s), -1), null);
+  assert.ok(!BB.overlayHTML(s, Object.assign({}, r, { high_close: "x" }), { tf: "1d" }).includes("bb-hl"));
+});
+test("the figures are tiles with their lengths from params, and a missing figure has no tile", () => {
+  const p = ASX.params;
+  const row = { setup: "coiled", below_high_pct: 4.63, bars_since_high: 19, vs_sma_slow_pct: 8.25, change_pct: -1.62, rsi: 56.1, turnover: 3860707 };
+  assert.deepEqual(BB.stats(row, p, "asx"), [["Under 60d high", "4.6%"], ["Since high", "19 days"], ["vs 50d average", "+8.3%"],
+    [`${p.change_len}-day change`, "\u22121.6%"], ["RSI", "56"], ["Traded a day", "A$3.9M"]]);
+  const q = Object.assign({}, p, { range_len: 90, sma_slow: 55, change_len: 3 });
+  assert.deepEqual(BB.stats(row, q, "nasdaq").map((t) => t[0]), ["Under 90d high", "Since high", "vs 55d average", "3-day change", "RSI", "Traded a day"]);
+  assert.equal(BB.stats(Object.assign({}, row, { bars_since_high: 1 }), p, "asx")[1][1], "1 day");
+  assert.deepEqual(BB.stats({ setup: "coiled", rsi: NaN, turnover: null }, p, "asx"), []);
+  assert.deepEqual(BB.stats(row, {}, "asx").map((t) => t[0]), ["Under high", "Since high", "RSI", "Traded a day"]);
+  // the row prints one tile a figure, with the plain sentence as the strip's tooltip
+  const html = BB.rowHTML(Object.assign({ symbol: "AAA", yf: "AAA.AX" }, row), "asx", p, null, "absent");
+  assert.equal((html.match(/<li><span>/g) || []).length, 6);
+  assert.ok(html.includes(`<ul class="bb-stats" title="4.6% under its 60-day high, set 19 days ago`), html);
+  assert.ok(!html.includes("bb-figs"));
+  const fold = BB.meaningItems(ASX, "asx").map((i) => i[0]);
+  assert.ok(fold.includes(`${p.change_len}-day change`), "the fold explains the new tile");
+});
+test("one button a sector, in the sections' own order, each to its section", () => {
+  const rows = BB.rowsFor(ASX.results, "coiled", "asx", {});
+  const groups = BB.groupBySector(rows);
+  const chips = [...BB.jumpHTML(rows).matchAll(/<button type="button" class="bb-chip" data-jump="(\d+)">([^<]*) <b>(\d+)<\/b><\/button>/g)];
+  assert.deepEqual(chips.map((m) => [+m[1], m[2], +m[3]]), groups.map((g, i) => [i, g.name, g.rows.length]));
+  const html = BB.listHTML(rows, "asx", ASX.params, ASX_CH, "ok", ASX.timeframe);
+  assert.deepEqual([...html.matchAll(/<section class="bb-sec" id="bb-sec-(\d+)">/g)].map((m) => +m[1]), groups.map((_, i) => i));
+  assert.equal(BB.jumpHTML(rows.filter((r) => r.sector_key === rows[0].sector_key)), "", "one sector: nothing to jump to");
+  assert.equal(BB.jumpHTML([]), "");
+  assert.ok(!/<i>S/.test(BB.jumpHTML([{ sector_key: "a", sector_name: "<i>S</i>" }, { sector_key: "b", sector_name: "B" }])));
+  assert.match(SRC, /getElementById\(`bb-sec-\$\{b\.dataset\.jump\}`\)/);
+});
+test("the charts are big before a tap, and the size is a choice kept on this device", () => {
+  const body = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+  const px = (re) => +(re.exec(body) || [0, 0])[1];
+  const desk = px(/:root \{[^}]*--bb-chart-h: (\d+)px/), xl = px(/\.bb-list\.is-xl \{ --bb-chart-h: (\d+)px/);
+  const phone = body.slice(body.indexOf("@media (max-width: 680px)"));
+  const ph = px.call(null, /:root \{ --bb-chart-h: (\d+)px/), phx = +(/\.bb-list\.is-xl \{ --bb-chart-h: (\d+)px/.exec(phone) || [0, 0])[1];
+  assert.ok(desk >= 240 && xl >= desk * 1.5, `desktop ${desk}px, extra large ${xl}px (it was 118px)`);
+  assert.ok(ph >= 200 && phx >= ph * 1.4, `phone ${ph}px, extra large ${phx}px (it was 104px)`);
+  assert.match(body, /\.bb-list\.is-xl \.bb-grid \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.match(body, /\.bb-grid \{[^}]*minmax\(440px, 1fr\)/, "two to a row at the page's width, never three");
+  // the candles keep clear of the strip and the gutter; nothing is written over them but the dashed line
+  assert.match(body, /\.bb-ch \{[^}]*top: var\(--bb-x-h\);[^}]*width: calc\(100% - var\(--bb-ax-w\)\); height: calc\(100% - var\(--bb-x-h\)\);/);
+  assert.deepEqual([BB.SIZES, BB.SIZE_KEY], [["l", "xl"], "bb-size"]);
+  assert.ok(BB.isSize("xl") && !BB.isSize("huge") && !BB.isSize(null));
+  const sizes = [...HTML.matchAll(/<button type="button" class="fpill( is-active)?" data-size="(\w+)" aria-pressed="(true|false)">([^<]+)<\/button>/g)];
+  assert.deepEqual(sizes.map((m) => [m[2], m[4], m[3]]), [["l", "Large", "true"], ["xl", "Extra large", "false"]]);
+  assert.match(SRC, /state\.size = \[getSaved\(SIZE_KEY\)\]\.find\(isSize\) \|\| "l";/);
+  assert.match(SRC, /putSaved\(SIZE_KEY, state\.size\);/);
+  assert.match(SRC, /classList\.toggle\("is-xl", state\.size === "xl"\)/);
 });
 
 console.log("\n-- links --");
@@ -566,13 +697,13 @@ test("the page is built like the other lens pages", () => {
   const mk = HTML.slice(HTML.indexOf('id="bb-market"'), HTML.indexOf('id="site-nav"'));
   assert.deepEqual([...mk.matchAll(/data-market="(\w+)"/g)].map((m) => m[1]), ["asx", "nasdaq"]);
   assert.match(HTML, /<\/header>\s*<script src="js\/clocks\.js\?v=\d+"><\/script>/);
-  const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=1", "js/util.js?v=", "js/nav.js?v=",
-    "js/phasemap-shared.js?v=", "js/best-buys.js?v=2"].map((s) => HTML.indexOf(s));
+  const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=2", "js/util.js?v=", "js/nav.js?v=",
+    "js/phasemap-shared.js?v=", "js/best-buys.js?v=3"].map((s) => HTML.indexOf(s));
   assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), `load order ${order}`);
-  assert.ok(SRC.startsWith("/* js/best-buys.js?v=2 */\n"));
-  assert.ok(CSS.startsWith("/* css/best-buys.css?v=1 */\n"));
+  assert.ok(SRC.startsWith("/* js/best-buys.js?v=3 */\n"));
+  assert.ok(CSS.startsWith("/* css/best-buys.css?v=2 */\n"));
   for (const id of ["bb-title", "bb-stamp", "bb-dot", "bb-sub", "bb-cover", "bb-toggle", "bb-what", "bb-meaning",
-    "bb-legend", "bb-list", "bb-hid-n", "bb-hid-body", "bb-copy", "bb-copy-box", "bb-unsaved"]) {
+    "bb-legend", "bb-list", "bb-hid-n", "bb-hid-body", "bb-copy", "bb-copy-box", "bb-unsaved", "bb-size", "bb-jump"]) {
     assert.equal((HTML.match(new RegExp(`id="${id}"`, "g")) || []).length, 1, id);
     assert.ok(SRC.includes(`$("${id}")`), `the script fills #${id}`);
   }

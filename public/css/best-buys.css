@@ -1,14 +1,21 @@
-/* css/best-buys.css?v=1 */
+/* css/best-buys.css?v=2 */
 /* BEST BUYS: the page's own styles. A watchlist, grouped by sector.
  *
  * NOTHING HERE SAYS ONE ROW IS BETTER THAN ANOTHER. Every card is the same
  * panel, the same text colours; green and red appear only inside the mini
  * chart, as up and down candles. Tokens only (styles.css :root), under the
  * page's own --bb-* names so nothing leaks into another page.
+ *
+ * THE CHARTS ARE THE PAGE (owner, 29 Dec 2026: "I want the charts to be
+ * bigger before even clicking"): two to a row on a desktop at --bb-chart-h,
+ * one to a row at "Extra large". What is written over a chart (the timeframe,
+ * the price tags, the dashed high) is the same neutral ink on every card.
  */
 
 :root {
-  --bb-chart-h: 118px;
+  --bb-chart-h: 264px;
+  --bb-ax-w: 66px;                          /* the price gutter on the right of every chart */
+  --bb-x-h: 26px;                           /* the strip along its top: what the chart is */
   --bb-line-fast: var(--chart-ind-sma20);   /* the 20-day average */
   --bb-line-slow: var(--teal);              /* the 50-day average */
 }
@@ -35,7 +42,14 @@
   margin: 6px 0 0;
   font: 500 11.5px/1.45 var(--sans); color: var(--muted);
 }
-#bb-toggle { margin-top: 14px; }
+.bb-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px 18px; margin-top: 14px;
+}
+.bb-size { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.bb-size-l {
+  font: 700 11px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-2);
+}
 #bb-toggle .fpill b { min-width: 2ch; text-align: right; }
 .bb-what {
   margin: 10px 0 0; max-width: 92ch;
@@ -72,35 +86,71 @@
 .bb-key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .bb-key-line { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--bb-line-fast); }
 .bb-key-line.s1 { border-top-color: var(--bb-line-slow); }
+.bb-key-line.is-dash { border-top: 1px dashed var(--muted); }
+.bb-key-tf, .bb-tf b {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 999px;
+  background: var(--text); color: var(--bg);
+  font: 800 11px/1 var(--mono); font-style: normal;
+}
+
+/* One button a sector, in the order the sections come in. A phone scrolls the
+   row sideways; a desktop wraps it. */
+.bb-jump {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; min-height: 32px;
+}
+.bb-chip {
+  appearance: none; cursor: pointer; flex: none; white-space: nowrap;
+  font: 600 12px/1 var(--sans); color: var(--text-2);
+  background: var(--fill-2); border: 1px solid var(--border-soft); border-radius: 999px;
+  padding: 8px 11px; min-height: 32px;
+}
+.bb-chip b {
+  margin-left: 4px; font: 700 11px/1 var(--mono); color: var(--muted-2);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.bb-chip:hover { background: var(--fill); color: var(--text); }
 
 /* ---- the list: sectors, then cards --------------------------------------- */
-.bb-list { gap: 22px; }
+.bb-list { gap: 30px; }
+.bb-sec { scroll-margin-top: 112px; }        /* a jump lands under the sticky header */
 .bb-sec-h {
-  margin: 0 0 9px; display: flex; align-items: baseline; gap: 9px;
-  font: 800 14px/1.2 var(--sans); letter-spacing: 0.01em; color: var(--text);
+  margin: 0 0 12px; padding-bottom: 9px; display: flex; align-items: center; gap: 10px;
+  border-bottom: 1px solid var(--border-soft);
+  font: 800 18px/1.2 var(--sans); letter-spacing: 0.005em; color: var(--text);
 }
 .bb-sec-n {
-  font: 700 12px/1 var(--mono); color: var(--muted-2);
+  padding: 4px 9px; border-radius: 999px; background: var(--fill-2); border: 1px solid var(--border-soft);
+  font: 700 12px/1 var(--mono); color: var(--muted);
   font-variant-numeric: tabular-nums lining-nums;
 }
 .bb-grid {
-  display: grid; gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
 }
+/* "Extra large": one chart to a row, taller. */
+.bb-list.is-xl { --bb-chart-h: 440px; }
+.bb-list.is-xl .bb-grid { grid-template-columns: minmax(0, 1fr); }
 
 .bb-row {
   display: flex; flex-direction: column; gap: 8px;
   min-width: 0;
   background: var(--panel); border: 1px solid var(--border-soft);
-  border-radius: var(--radius-md); padding: 12px 12px 10px;
+  border-radius: var(--radius-md); padding: 14px 14px 12px;
   box-shadow: var(--shadow);
   /* Off-screen cards are skipped until they scroll near; the size is the
-     card's measured height, so the scrollbar does not jump. */
-  content-visibility: auto; contain-intrinsic-size: auto 224px;
+     card's measured CONTENT height (the head, the chart, the tiles and the two
+     gaps: padding and border are added to it), so the scrollbar does not jump. */
+  content-visibility: auto; contain-intrinsic-size: auto 359px;
 }
-.bb-head { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; }
+.bb-row:hover { border-color: var(--border-2); }
+.bb-list.is-xl .bb-row { contain-intrinsic-size: auto 535px; }
+/* Two cards to a row but each too narrow for six tiles: the tiles take two lines. */
+@media (min-width: 934px) and (max-width: 1279px) {
+  .bb-row { contain-intrinsic-size: auto 415px; }
+}
+.bb-head { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 30px; }
 .bb-sym {
-  font: 800 15px/1.1 var(--mono); letter-spacing: 0.02em;
+  font: 800 19px/1.1 var(--mono); letter-spacing: 0.02em;
   color: var(--text); text-decoration: none;
 }
 .bb-sym:hover { text-decoration: underline; }
@@ -111,11 +161,11 @@
 }
 .bb-name {
   flex: 1 1 0; min-width: 0;
-  font: 500 12px/1.2 var(--sans); color: var(--muted-2);
+  font: 500 13px/1.2 var(--sans); color: var(--muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .bb-price {
-  font: 700 13.5px/1.1 var(--mono); color: var(--text); white-space: nowrap;
+  font: 700 17px/1.1 var(--mono); color: var(--text); white-space: nowrap;
   font-variant-numeric: tabular-nums lining-nums;
 }
 
@@ -124,29 +174,89 @@
    and the two averages are hairlines that never scale. A dashed empty box
    holds the place while the bars load, or for a row with none. */
 .bb-chart {
-  display: block; flex: none; box-sizing: border-box; overflow: hidden;
-  height: var(--bb-chart-h); border-radius: 8px; background: var(--bg);
+  position: relative; display: block; flex: none; box-sizing: border-box; overflow: hidden;
+  height: var(--bb-chart-h); border-radius: 10px; background: var(--bg);
+  color: inherit; text-decoration: none;
 }
 .bb-chart.is-none { background: none; border: 1px dashed var(--border-soft); }
 a.bb-chart:hover { box-shadow: inset 0 0 0 1px var(--border-2); }
-.bb-ch { display: block; width: 100%; height: 100%; }
+/* The candles take the box less the strip along the top and the price gutter
+   on the right; everything written on the chart is placed against the same two. */
+.bb-ch {
+  position: absolute; left: 0; top: var(--bb-x-h); display: block;
+  width: calc(100% - var(--bb-ax-w)); height: calc(100% - var(--bb-x-h));
+}
+a.bb-chart::before {                       /* the gutter's edge */
+  content: ""; position: absolute; top: var(--bb-x-h); bottom: 0; right: var(--bb-ax-w);
+  border-left: 1px solid var(--border-soft);
+}
+/* In the strip, first: which timeframe the candles are. */
+.bb-tf {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  font: 800 11.5px/1 var(--sans); letter-spacing: 0.03em; color: var(--text);
+}
+/* `--y` is 0 (top of the candles) to 100 (their foot), set on the element. */
+.bb-hl {
+  position: absolute; left: 0; right: var(--bb-ax-w);
+  top: calc(var(--bb-x-h) + (100% - var(--bb-x-h)) * var(--y) / 100);
+  border-top: 1px dashed var(--muted); opacity: 0.75; pointer-events: none;
+}
+.bb-ax {
+  position: absolute; right: 0; width: var(--bb-ax-w); box-sizing: border-box; padding: 0 7px 0 4px;
+  top: calc(var(--bb-x-h) + (100% - var(--bb-x-h)) * var(--y) / 100); transform: translateY(-50%);
+  font: 600 11px/1.15 var(--mono); color: var(--muted); text-align: right; white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums; pointer-events: none;
+}
+.bb-ax small {
+  display: block; margin-bottom: 1px;
+  font: 700 8.5px/1.2 var(--sans); letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted-2);
+}
+.bb-ax.is-last { color: var(--text); font-weight: 700; }
+/* The strip: the timeframe, how many bars, the day the chart ends on. */
+.bb-x {
+  position: absolute; left: 0; right: 0; top: 0; height: var(--bb-x-h); box-sizing: border-box;
+  display: flex; align-items: center; gap: 9px; padding: 0 9px 0 5px; overflow: hidden;
+  border-bottom: 1px solid var(--border-soft); background: var(--panel-2);
+  font: 600 11px/1 var(--sans); color: var(--muted); white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.bb-x-n { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bb-x-open { flex: none; color: var(--text-2); opacity: 0; transition: opacity 0.12s; }
+a.bb-chart:hover .bb-x-open { opacity: 1; }
+@media (hover: none) { .bb-x-open { opacity: 1; color: var(--muted); } }
 .bb-ch path { fill: none; }
 .bb-ch .ch-wu, .bb-ch .ch-bu, .bb-ch .ch-vu { stroke: var(--chart-up); }
 .bb-ch .ch-wd, .bb-ch .ch-bd, .bb-ch .ch-vd { stroke: var(--chart-down); }
 .bb-ch .ch-vu, .bb-ch .ch-vd { stroke-opacity: 0.5; }
-.bb-ch .ch-s0 { stroke: var(--bb-line-fast); stroke-width: 1.25px; }
-.bb-ch .ch-s1 { stroke: var(--bb-line-slow); stroke-width: 1.25px; }
+.bb-ch .ch-s0 { stroke: var(--bb-line-fast); stroke-width: 1.5px; }
+.bb-ch .ch-s1 { stroke: var(--bb-line-slow); stroke-width: 1.5px; }
 
-.bb-figs {
+/* The figures as tiles: a small label over its value, the same ink on every
+   card. Six to a line where each gets 92px (a card 582px wide inside), else
+   three to a line, never four and two: the clamp's middle term is far above
+   its ceiling under that width and far below its floor over it. */
+.bb-stats {
+  --bb-stat-gap: 6px;
   list-style: none; margin: 0; padding: 0; min-width: 0;
-  font: 500 12px/1.5 var(--sans); color: var(--muted);
+  display: grid; gap: var(--bb-stat-gap);
+  grid-template-columns: repeat(auto-fit, minmax(clamp(
+    (100% - 5 * var(--bb-stat-gap)) / 6 - 0.5px,
+    (582px - 100%) * 999,
+    (100% - 2 * var(--bb-stat-gap)) / 3 - 0.5px), 1fr));
+}
+.bb-stats li {
+  min-width: 0; padding: 7px 7px 8px; border-radius: 8px;
+  background: var(--fill-2); border: 1px solid var(--border-soft);
+}
+.bb-stats span {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 600 10.5px/1.2 var(--sans); color: var(--muted);
+}
+.bb-stats b {
+  display: block; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 700 13.5px/1.1 var(--mono); color: var(--text);
   font-variant-numeric: tabular-nums lining-nums;
 }
-/* The first figure (where the high is) has a line of its own; the short
-   ones share the next, a dot between them. */
-.bb-figs li { display: inline; }
-.bb-figs li:first-child { display: block; }
-.bb-figs li + li + li::before { content: " · "; color: var(--muted-2); }
 
 .bb-hide, .bb-back, .bb-copy {
   appearance: none; cursor: pointer; white-space: nowrap;
@@ -155,7 +265,8 @@ a.bb-chart:hover { box-shadow: inset 0 0 0 1px var(--border-2); }
   padding: 7px 11px; min-height: 30px;
 }
 .bb-hide:hover, .bb-back:hover, .bb-copy:hover { background: var(--fill); color: var(--text-2); }
-.bb-hide { padding: 6px 10px; min-height: 28px; font-size: 11px; }
+/* Quiet until it is wanted: the ticker and the price lead the card. */
+.bb-hide { padding: 6px 10px; min-height: 28px; font-size: 11px; background: none; color: var(--muted-2); }
 @media (hover: none) {
   .bb-hide { position: relative; }
   .bb-hide::after { content: ""; position: absolute; inset: -8px -6px; }
@@ -191,9 +302,16 @@ a.bb-chart:hover { box-shadow: inset 0 0 0 1px var(--border-2); }
 
 /* ---- phones --------------------------------------------------------------- */
 @media (max-width: 680px) {
-  :root { --bb-chart-h: 104px; }
+  :root { --bb-chart-h: 212px; --bb-ax-w: 60px; }
+  .bb-list.is-xl { --bb-chart-h: 320px; }
   .bb-what { min-height: 58px; }       /* three lines at 390px; the longer list takes five */
-  .bb-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .bb-row { contain-intrinsic-size: auto 226px; }
+  .bb-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .bb-row { contain-intrinsic-size: auto 363px; padding: 12px 12px 11px; }
+  .bb-list.is-xl .bb-row { contain-intrinsic-size: auto 471px; }
+  .bb-sec-h { font-size: 16px; }
+  .bb-sym { font-size: 17px; }
+  .bb-price { font-size: 15.5px; }
+  .bb-jump { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -12px; padding-right: 12px; }
+  .bb-jump::-webkit-scrollbar { display: none; }
   #bb-toggle { flex-wrap: wrap; overflow-x: visible; }
 }

@@ -1088,7 +1088,15 @@ sectors are ordered by how many setups each holds, and that count is the only
 order there is: never ranked, coloured or worded as an edge. The page is
 `best-buys.html` (`js/best-buys.js`, `test/best_buys.test.js`; FRONTEND.md "Best
 buys"): a desktop nav pill, in the MORE sheet on a phone (nav.js `OFF_TAB`: the
-bar keeps five tabs), its chart links `src=bestbuys`. A run that downloaded
+bar keeps five tabs), its chart links `src=bestbuys`. Since 29 Dec 2026 (owner:
+"I want the charts to be bigger before even clicking and I want to know if I'm
+looking at a D or W chart too") the charts are 264px tall, two to a row (212px on
+a phone; "Extra large" is one to a row, kept on the device as `bb-size`), and each
+says what it is in a strip along its top: the letter and the word from the list
+file's own `timeframe` (best-buys.js `TIMEFRAMES`; one the table does not hold gets
+no badge, never a guess), its bar count and last day. The price tags, the dashed
+line at the row's closing high and the six tiles are the same ink on every card
+and rate nothing. A run that downloaded
 nothing fresh keeps the last good files (exit 3), and `summary.downloaded`
 counts fresh frames only. Known on day one, all his to prune or rule on: about
 300 NASDAQ names have no saved sector and sit under "No sector listed", always

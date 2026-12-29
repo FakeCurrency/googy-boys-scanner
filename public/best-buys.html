@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="css/fonts.css?v=3" />
   <link rel="stylesheet" href="css/styles.css?v=145" />
   <link rel="stylesheet" href="css/status.css?v=9" />
-  <link rel="stylesheet" href="css/best-buys.css?v=1" />
+  <link rel="stylesheet" href="css/best-buys.css?v=2" />
   <script src="js/util.js?v=6"></script>
   <script src="js/nav.js?v=42"></script>
   <script src="js/status.js?v=22"></script>
@@ -64,7 +64,16 @@
         <p class="bb-note">A watchlist, not a signal. These are the chart shapes picked by eye; the two blind chart tests of 26 Dec 2026 showed no edge in them.</p>
       </div>
       <p class="bb-cover" id="bb-cover" hidden></p>
-      <div class="deck-pills" id="bb-toggle" role="group" aria-label="Which list"></div>
+      <!-- Which list, and how big its charts are. The size buttons are in the
+           markup so the row is the same height before and after the list lands. -->
+      <div class="bb-bar">
+        <div class="deck-pills" id="bb-toggle" role="group" aria-label="Which list"></div>
+        <div class="bb-size" id="bb-size" role="group" aria-label="Chart size">
+          <span class="bb-size-l">Charts</span>
+          <button type="button" class="fpill is-active" data-size="l" aria-pressed="true">Large</button>
+          <button type="button" class="fpill" data-size="xl" aria-pressed="false">Extra large</button>
+        </div>
+      </div>
       <p class="bb-what" id="bb-what"></p>
       <div class="bb-under">
         <details class="bb-fold" id="bb-fold">
@@ -73,6 +82,8 @@
         </details>
         <p class="bb-legend" id="bb-legend" hidden></p>
       </div>
+      <!-- One button a sector, in the order the sections come in. -->
+      <nav class="bb-jump" id="bb-jump" aria-label="Sectors on this list"></nav>
     </section>
 
     <section class="rows bb-list" id="bb-list" aria-live="polite"></section>
@@ -87,6 +98,6 @@
     </details>
   </main>
   <script src="js/phasemap-shared.js?v=34"></script>
-  <script src="js/best-buys.js?v=2"></script>
+  <script src="js/best-buys.js?v=3"></script>
 </body>
 </html>
