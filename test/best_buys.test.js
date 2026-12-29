@@ -485,6 +485,10 @@ test("one button a sector, in the sections' own order, each to its section", () 
   assert.equal(BB.jumpHTML([]), "");
   assert.ok(!/<i>S/.test(BB.jumpHTML([{ sector_key: "a", sector_name: "<i>S</i>" }, { sector_key: "b", sector_name: "B" }])));
   assert.match(SRC, /getElementById\(`bb-sec-\$\{b\.dataset\.jump\}`\)/);
+  // it lands under the site header, whose height is measured at the tap (one row or two, by width)
+  assert.match(SRC, /sec\.style\.scrollMarginTop = `\$\{Math\.round\(Math\.max\(0, stuck\)\) \+ 16\}px`;/);
+  assert.match(SRC, /document\.querySelector\("\.topbar"\)/);
+  assert.match(HTML, /<header class="topbar deck-top"/);
 });
 test("the charts are big before a tap, and the size is a choice kept on this device", () => {
   const body = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -697,11 +701,11 @@ test("the page is built like the other lens pages", () => {
   const mk = HTML.slice(HTML.indexOf('id="bb-market"'), HTML.indexOf('id="site-nav"'));
   assert.deepEqual([...mk.matchAll(/data-market="(\w+)"/g)].map((m) => m[1]), ["asx", "nasdaq"]);
   assert.match(HTML, /<\/header>\s*<script src="js\/clocks\.js\?v=\d+"><\/script>/);
-  const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=2", "js/util.js?v=", "js/nav.js?v=",
-    "js/phasemap-shared.js?v=", "js/best-buys.js?v=3"].map((s) => HTML.indexOf(s));
+  const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=3", "js/util.js?v=", "js/nav.js?v=",
+    "js/phasemap-shared.js?v=", "js/best-buys.js?v=4"].map((s) => HTML.indexOf(s));
   assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), `load order ${order}`);
-  assert.ok(SRC.startsWith("/* js/best-buys.js?v=3 */\n"));
-  assert.ok(CSS.startsWith("/* css/best-buys.css?v=2 */\n"));
+  assert.ok(SRC.startsWith("/* js/best-buys.js?v=4 */\n"));
+  assert.ok(CSS.startsWith("/* css/best-buys.css?v=3 */\n"));
   for (const id of ["bb-title", "bb-stamp", "bb-dot", "bb-sub", "bb-cover", "bb-toggle", "bb-what", "bb-meaning",
     "bb-legend", "bb-list", "bb-hid-n", "bb-hid-body", "bb-copy", "bb-copy-box", "bb-unsaved", "bb-size", "bb-jump"]) {
     assert.equal((HTML.match(new RegExp(`id="${id}"`, "g")) || []).length, 1, id);

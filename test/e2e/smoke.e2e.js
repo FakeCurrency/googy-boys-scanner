@@ -649,11 +649,13 @@ const check = (ok, label) => {
       if (r.secs.length > 1) {
         const last = r.secs.length - 1;
         await pg.click(`#bb-jump [data-jump="${last}"]`);
+        // under the site header, which stays on screen: the heading is not hidden behind it
         const there = await pg.waitForFunction((i) => {
           const t = document.getElementById(`bb-sec-${i}`).getBoundingClientRect().top;
-          return t >= 0 && t < innerHeight * 0.6;
+          const bar = document.querySelector(".topbar").getBoundingClientRect().bottom;
+          return t >= bar && t < innerHeight * 0.6;
         }, last, { timeout: 5000 }).then(() => true, () => false);
-        check(there, `best buys: a sector button brings its section up ("${r.secs[last].name}")`);
+        check(there, `best buys: a sector button brings its section up, clear of the header ("${r.secs[last].name}")`);
         await pg.evaluate(() => window.scrollTo(0, 0));
       }
       // the other list

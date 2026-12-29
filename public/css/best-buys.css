@@ -1,4 +1,4 @@
-/* css/best-buys.css?v=2 */
+/* css/best-buys.css?v=3 */
 /* BEST BUYS: the page's own styles. A watchlist, grouped by sector.
  *
  * NOTHING HERE SAYS ONE ROW IS BETTER THAN ANOTHER. Every card is the same
@@ -112,7 +112,9 @@
 
 /* ---- the list: sectors, then cards --------------------------------------- */
 .bb-list { gap: 30px; }
-.bb-sec { scroll-margin-top: 112px; }        /* a jump lands under the sticky header */
+/* A jump lands under the sticky header: the script sets the measured height
+   on the section at the tap; this is only what holds before it has. */
+.bb-sec { scroll-margin-top: 141px; }
 .bb-sec-h {
   margin: 0 0 12px; padding-bottom: 9px; display: flex; align-items: center; gap: 10px;
   border-bottom: 1px solid var(--border-soft);
