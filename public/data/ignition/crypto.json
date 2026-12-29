@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-29T01:17:13+00:00",
+  "generated_at": "2026-12-29T06:59:46+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-28",
@@ -50,9 +50,9 @@
   "summary": {
     "universe": 201,
     "downloaded": 171,
-    "screened": 146,
+    "screened": 144,
     "skipped": {
-      "short history": 25
+      "short history": 27
     },
     "counts": {
       "IGNITING": 0,
@@ -73,17 +73,16 @@
         "2026-12-27": 36
       },
       "raw_dist": {
-        "2026-12-29": 170,
-        "2026-12-28": 1
+        "2026-12-29": 171
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 116,
+        "binance_vision": 114,
         "yahoo": 36,
-        "coinbase": 19
+        "coinbase": 21
       },
       "dead": {
         "binance": "HTTP 451",
@@ -174,6 +173,9 @@
         "LIT": [
           "binance_vision"
         ],
+        "PROS": [
+          "binance_vision"
+        ],
         "XMR": [
           "binance_vision"
         ]
@@ -210,7 +212,7 @@
       "rows": 2,
       "have": 2
     },
-    "elapsed_s": 132.7
+    "elapsed_s": 78.1
   },
   "results": [
     {
@@ -236,8 +238,8 @@
       "breakout_level": 5.62e-06,
       "provisional": false,
       "last_bar": "2026-12-28",
-      "price": 3.75e-06,
-      "mcap": 1578548003.0,
+      "price": 3.76e-06,
+      "mcap": 1583976339.0,
       "mcap_asof": "2026-12-29",
       "mcap_src": "coingecko"
     },
@@ -264,8 +266,8 @@
       "breakout_level": 1.8648,
       "provisional": false,
       "last_bar": "2026-12-28",
-      "price": 1.2865,
-      "mcap": 347471687.0,
+      "price": 1.2916,
+      "mcap": 348453365.0,
       "mcap_asof": "2026-12-29",
       "mcap_src": "coingecko"
     }
