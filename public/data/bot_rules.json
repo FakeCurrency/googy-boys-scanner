@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T15:24:54Z",
+  "generated_at": "2026-12-29T15:43:50Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -281,7 +281,7 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-28T21:12:50Z",
+      "at": "2026-12-29T15:43:47Z",
       "reasons": {
         "AAON": "shorts_disabled",
         "AXON": "shorts_disabled",
@@ -294,7 +294,8 @@
         "INTA": "sector_cap",
         "MCHPP": "listed_product",
         "OCFC": "shorts_disabled",
-        "OPRA": "shorts_disabled"
+        "OPRA": "shorts_disabled",
+        "VISN": "level_gate"
       }
     }
   },
@@ -318,7 +319,7 @@
       "sector_merge_failed": false
     },
     "nasdaq": {
-      "at": "2026-12-28T21:12:50Z",
+      "at": "2026-12-29T15:43:47Z",
       "fills": 0,
       "earnings_lookup_failed": 0,
       "earnings_no_date": 0,
