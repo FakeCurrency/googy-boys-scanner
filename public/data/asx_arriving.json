@@ -1,13 +1,26 @@
 {
   "schema_version": 1,
   "market": "asx",
-  "generated_at": "2026-12-29T16:13:28+11:00",
+  "generated_at": "2026-12-29T16:43:48+11:00",
   "rule": {
     "floor": 100000,
     "min_rvol": 3.0,
     "note": "today's turnover alone >= floor AND today's volume >= min_rvol x own 20d avg; report-only, never traded"
   },
   "results": [
+    {
+      "symbol": "RHI",
+      "name": "Red Hill Minerals Limited",
+      "sector": "Materials",
+      "dir": "LONG",
+      "price": 4.19999981,
+      "turnover_avg20": 37062,
+      "turnover_today": 210520,
+      "rvol": 5.7,
+      "adv_usd": 37062.5,
+      "fund": false,
+      "is_product": false
+    },
     {
       "symbol": "AIQ",
       "name": "Alternative Investment Trust",
@@ -22,19 +35,6 @@
       "is_product": true
     },
     {
-      "symbol": "RHI",
-      "name": "Red Hill Minerals Limited",
-      "sector": "Materials",
-      "dir": "LONG",
-      "price": 4.1500001,
-      "turnover_avg20": 35656,
-      "turnover_today": 182392,
-      "rvol": 5.2,
-      "adv_usd": 35656.08,
-      "fund": false,
-      "is_product": false
-    },
-    {
       "symbol": "CUF",
       "name": "Cufe Ltd",
       "sector": "Materials",
@@ -44,6 +44,19 @@
       "turnover_today": 169722,
       "rvol": 3.3,
       "adv_usd": 47769.1,
+      "fund": false,
+      "is_product": false
+    },
+    {
+      "symbol": "PGC",
+      "name": "Paragon Care Limited",
+      "sector": "Health Care Equipment & Services",
+      "dir": "SHORT",
+      "price": 0.145,
+      "turnover_avg20": 32423,
+      "turnover_today": 113327,
+      "rvol": 3.3,
+      "adv_usd": 32423.91,
       "fund": false,
       "is_product": false
     }
