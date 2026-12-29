@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-29T07:53:49+00:00",
+  "generated_at": "2026-12-29T15:18:39+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-29",
@@ -50,18 +50,18 @@
     }
   },
   "summary": {
-    "universe": 2063,
-    "downloaded": 1847,
-    "screened": 1774,
+    "universe": 2062,
+    "downloaded": 1846,
+    "screened": 1207,
     "skipped": {
-      "short history": 71,
-      "stale frame": 2
+      "stale frame": 586,
+      "short history": 53
     },
     "counts": {
       "IGNITING": 0,
       "RUNNING": 0,
       "CLOSED": 0,
-      "COILED": 10,
+      "COILED": 9,
       "provisional": 0,
       "igniting_confirmed": 0
     },
@@ -69,26 +69,28 @@
       "completed_last": "2026-12-29",
       "raw_last": "2026-12-29",
       "expected_completed": "2026-12-29",
-      "lagging": 563,
-      "screened": 1845,
+      "lagging": 0,
+      "screened": 1260,
       "completed_dist": {
-        "2026-12-29": 1282,
-        "2026-12-24": 563,
+        "2026-12-29": 1260,
+        "2026-12-24": 583,
+        "2026-12-23": 1,
         "2026-12-21": 1,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-29": 1282,
-        "2026-12-24": 563,
+        "2026-12-29": 1260,
+        "2026-12-24": 583,
+        "2026-12-23": 1,
         "2026-12-21": 1,
         "2026-11-12": 1
       },
-      "rows_lagging": 1
+      "rows_lagging": 0
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1638
+        "yahoo": 1364
       },
       "dead": {},
       "errors": {},
@@ -103,18 +105,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1638,
-      "reused": 209,
-      "merged": 1847,
-      "universe": 2063,
+      "fresh": 1364,
+      "reused": 482,
+      "merged": 1846,
+      "universe": 2062,
       "stale_dropped": 0,
       "refused": 0
     },
     "mcap": {
-      "rows": 10,
-      "have": 10
+      "rows": 9,
+      "have": 9
     },
-    "elapsed_s": 282.1
+    "elapsed_s": 234.1
   },
   "results": [
     {
@@ -146,38 +148,10 @@
       "mcap_src": "cache"
     },
     {
-      "symbol": "KPG",
-      "name": "Kelly Partners Group Holdings Limited",
-      "yf": "KPG.AX",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 10.61,
-        "atr_pctl": 11.1,
-        "vol_pctl": 3.6,
-        "drawdown_pct": 71.8,
-        "coiled": true,
-        "coiled_bars": 39,
-        "last_coiled": "2026-12-24"
-      },
-      "base": {
-        "high": 13.47000027,
-        "low": 11.06999969,
-        "bars": 60
-      },
-      "breakout_level": 13.47000027,
-      "provisional": false,
-      "last_bar": "2026-12-24",
-      "price": 11.52000046,
-      "mcap": 173855840.0,
-      "mcap_asof": "2026-12-27",
-      "mcap_src": "previous"
-    },
-    {
       "symbol": "TLX",
       "name": "Telix Pharmaceuticals Limited",
       "yf": "TLX.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 10.01,
@@ -311,7 +285,7 @@
       "price": 2.67000008,
       "mcap": 743157760.0,
       "mcap_asof": "2026-12-29",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "ASB",
