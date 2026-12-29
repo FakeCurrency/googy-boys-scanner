@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-28T08:21:31+00:00",
+  "generated_at": "2026-12-29T08:17:58+00:00",
   "market": "crypto",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-27",
+  "last_closed_bar": "2026-12-28",
   "ruleset_version": "1.0.0",
   "mode": "A",
   "params": {
@@ -57,12 +57,12 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 144,
-    "scanned": 91,
-    "skipped_gates": 53,
+    "downloaded": 146,
+    "scanned": 92,
+    "skipped_gates": 54,
     "skipped_by_reason": {
-      "turnover below the crypto floor": 35,
-      "no volume in the last bars": 10,
+      "turnover below the crypto floor": 37,
+      "no volume in the last bars": 9,
       "no price range in the last bars": 4,
       "short history": 3,
       "non-operating listing": 1
@@ -75,14 +75,14 @@
     "products_flagged": 0,
     "errors": 0,
     "cache": {
-      "fresh": 144,
+      "fresh": 146,
       "reused": 0,
-      "merged": 144,
+      "merged": 146,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 0
     },
-    "elapsed_s": 69.1
+    "elapsed_s": 72.7
   },
   "results": [],
   "errors": []
