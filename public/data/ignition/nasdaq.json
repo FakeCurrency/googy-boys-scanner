@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-29T03:55:38+00:00",
+  "generated_at": "2026-12-30T02:04:53+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-28",
+  "last_closed_bar": "2026-12-29",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 25090.63,
-    "sma200": 25333.68,
+    "close": 24936.33,
+    "sma200": 25347.83,
     "above_200": false,
-    "vs_200_pct": -1.0,
-    "as_of": "2026-12-28"
+    "vs_200_pct": -1.6,
+    "as_of": "2026-12-29"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -50,11 +50,11 @@
     }
   },
   "summary": {
-    "universe": 1399,
-    "downloaded": 1399,
-    "screened": 1304,
+    "universe": 1397,
+    "downloaded": 1397,
+    "screened": 1303,
     "skipped": {
-      "short history": 94,
+      "short history": 93,
       "stale frame": 1
     },
     "counts": {
@@ -66,25 +66,27 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-28",
-      "raw_last": "2026-12-28",
-      "expected_completed": "2026-12-28",
-      "lagging": 0,
-      "screened": 1398,
+      "completed_last": "2026-12-29",
+      "raw_last": "2026-12-29",
+      "expected_completed": "2026-12-29",
+      "lagging": 1284,
+      "screened": 1396,
       "completed_dist": {
-        "2026-12-28": 1398,
+        "2026-12-29": 112,
+        "2026-12-28": 1284,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-28": 1398,
+        "2026-12-29": 112,
+        "2026-12-28": 1284,
         "2026-11-20": 1
       },
-      "rows_lagging": 0
+      "rows_lagging": 3
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1399
+        "yahoo": 1397
       },
       "dead": {},
       "errors": {},
@@ -99,10 +101,10 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1399,
+      "fresh": 1397,
       "reused": 0,
-      "merged": 1399,
-      "universe": 1399,
+      "merged": 1397,
+      "universe": 1397,
       "stale_dropped": 0,
       "refused": 0
     },
@@ -110,7 +112,7 @@
       "rows": 3,
       "have": 3
     },
-    "elapsed_s": 113.8
+    "elapsed_s": 106.1
   },
   "results": [
     {
