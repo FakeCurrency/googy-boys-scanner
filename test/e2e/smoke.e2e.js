@@ -557,7 +557,8 @@ const check = (ok, label) => {
     }
 
     // ── 8b. BEST BUYS page (2026-12-26) ─────────────────────────────────────
-    // Served from the fixture best_buys/<market>.json and its bars; the checks
+    // Served from the fixture best_buys/<market>.json and its bars (and the
+    // weekly pair, asx_weekly.json and its bars); the checks
     // follow whatever those files hold and name no symbol. A watchlist: the
     // order is sectors by size and names by ticker, nothing else.
     {
@@ -681,7 +682,163 @@ const check = (ok, label) => {
       await pg.click(`.bb-back[data-back="asx:${first}"]`);
       r = await read();
       check(r.rows === want("retest") && r.hid === "0" && r.secs.some((s) => s.syms.includes(first)), `best buys: "Put back" returns ${first}`);
+
+      // Daily or weekly (owner, 29 Dec 2026: "toggle between a weekly and daily"): one switch, the other
+      // pair of files, everything counted in weeks, the choice kept on the device and in the address.
+      const wdoc = JSON.parse(fs.readFileSync(fixture(path.join("best_buys", "asx_weekly.json")), "utf8"));
+      const wwant = (setup) => wdoc.results.filter((x) => x.setup === setup).length;
+      const tfNow = () => pg.evaluate(() => ({
+        on: [...document.querySelectorAll("#bb-tf .bb-tfb")].map((b) => [b.dataset.tf, b.classList.contains("is-active"), b.getAttribute("aria-pressed")].join()).join("|"),
+        said: [...document.querySelectorAll("#bb-tf .bb-tfb")].map((b) => b.textContent.trim()).join("|"),
+        saved: localStorage.getItem("bb-tf"), search: location.search }));
+      const weeklyUp = () => pg.waitForFunction(() => /WEEKLY/.test(document.getElementById("bb-title").textContent) &&
+        !!document.querySelector(".bb-row .bb-ch"), null, { timeout: 15000 }).catch(() => {});
+      let t = await tfNow();
+      check(t.on === "1d,true,true|1wk,false,false" && t.said === "DDaily|WWeekly", `best buys: a Daily | Weekly switch, Daily pressed (${t.on})`);
+      await pg.click('#bb-tf [data-tf="1wk"]');
+      await weeklyUp();
+      r = await read(); v = await look(); t = await tfNow();
+      check(r.title === `BEST BUYS · WEEKLY · ${wdoc.results.length} names`, `best buys: Weekly loads the weekly list and the heading says so ("${r.title}")`);
+      check(/(^| · )[\d,]+ of [\d,]+ names made the first cut, weekly bars to \w{3} \d+ \w{3}, the week so far$/.test(r.sub),
+        `best buys: the line says weekly bars, and that the newest is the week so far ("${r.sub}")`);
+      check(r.pills.join("|") === `Still coiled ${wwant("coiled")}|Broke and retesting ${wwant("retest")}` && /^Broke and retesting/.test(r.on),
+        `best buys: the pills count the weekly lists, and the list picked stays picked (${r.pills.join(" | ")})`);
+      check(r.rows === wwant("retest") && r.charts === r.rows && /^Made a \d+-week closing high in the last \d+ weeks/.test(r.what),
+        `best buys: ${r.rows} weekly rows, ${r.charts} charts, and the sentence counts in weeks`);
+      check(v.tf.join("|") === "WWeekly" && v.said.length === 1 && /^\d+ weeks to \w{3} \d+ \w{3}$/.test(v.said[0]),
+        `best buys: every weekly chart says it is a Weekly chart, how many weeks and to when ("${v.tf.join("|")}", "${v.said.join("|")}")`);
+      check(/^W ?Weekly candles/.test(v.key) && /-week average/.test(v.key) && /-week closing high$/.test(v.key) && !/-day/.test(v.key),
+        `best buys: the key names weekly candles and weekly lines ("${v.key}")`);
+      check(v.tiles.join() === "6" && v.tags.every((n) => n >= 2) && v.clash === 0 && v.out === 0 && v.off === 0 && !r.over,
+        `best buys: weekly cards hold together at 390px (${v.clash} clash, ${v.out} out, ${v.off} panes off)`);
+      check(r.hrefs.every((h) => /^chart\.html\?s=[^&]+&m=asx&src=bestbuys&tf=1W$/.test(h)), "best buys: a weekly row's link asks for Weekly (tf=1W)");
+      check(t.on === "1d,false,false|1wk,true,true" && t.saved === "1wk" && /[?&]tf=1wk\b/.test(t.search),
+        `best buys: Weekly is pressed, kept on the device and in the address (${t.on}, ${t.search})`);
+      // "Not this one" on a weekly chart hides it on Weekly only
+      const wfirst = r.secs[0].syms[0];
+      await pg.click(`.bb-hide[data-hide="${wfirst}"]`);
+      r = await read();
+      const wkept = await pg.evaluate(() => JSON.parse(localStorage.getItem("bb-hidden") || "{}"));
+      check(r.rows === wwant("retest") - 1 && r.hid === "1" && (wkept[`asx:${wfirst}:w`] || {}).timeframe === "1wk" && !(`asx:${wfirst}` in wkept),
+        `best buys: "Not this one" on a weekly chart hides ${wfirst} on Weekly only`);
+      await pg.reload({ waitUntil: "domcontentloaded" });
+      await weeklyUp();
+      r = await read(); t = await tfNow();
+      check(/WEEKLY/.test(r.title) && r.rows === wwant("retest") - 1 && t.on === "1d,false,false|1wk,true,true", "best buys: still on Weekly, and still hidden, after a reload");
+      await pg.click("#bb-hid > summary");
+      const footSaid = await pg.evaluate(() => (document.querySelector(".bb-hid-what") || {}).textContent || "");
+      check(/^Weekly · Broke and retesting, hidden /.test(footSaid), `best buys: the foot says the hidden name was a weekly one ("${footSaid}")`);
+      await pg.click(`.bb-back[data-back="asx:${wfirst}:w"]`);
+      r = await read();
+      check(r.rows === wwant("retest") && r.hid === "0", `best buys: "Put back" returns the weekly ${wfirst}`);
+      // and back to Daily: the daily list, its own words, its own links
+      await pg.click('#bb-tf [data-tf="1d"]');
+      await pg.waitForFunction(() => !/WEEKLY|loading/.test(document.getElementById("bb-title").textContent) &&
+        !!document.querySelector(".bb-row .bb-ch"), null, { timeout: 15000 }).catch(() => {});
+      r = await read(); v = await look(); t = await tfNow();
+      check(r.title === `BEST BUYS · ${total} names` && r.rows === want("retest") && v.tf.join("|") === "DDaily" && /-day closing high$/.test(v.key) &&
+        r.hrefs.every((h) => /^chart\.html\?s=[^&]+&m=asx&src=bestbuys$/.test(h)) && t.saved === "1d" && /[?&]tf=1d\b/.test(t.search),
+        `best buys: Daily brings the daily list back as it was ("${r.title}", ${t.search})`);
       await pg.context().close();
+
+      // The switches never move under the finger (review, 29 Dec 2026). A press empties what the page says about
+      // the list in hand until the other one lands, so none of that may sit above them. Played with names that
+      // returned no prices (most ASX nights: one more line of words) and a reply that takes a moment.
+      for (const [w, h] of [[390, 844], [820, 900], [1280, 900]]) {
+        const pm = await newPage({ width: w, height: h });
+        await pm.route(/\/data\/best_buys\/asx(_weekly)?\.json/, async (route) => {
+          const d = JSON.parse(fs.readFileSync(fixture(path.join("best_buys", path.basename(new URL(route.request().url()).pathname))), "utf8"));
+          Object.assign(d.summary, { downloaded: d.summary.universe - 216, stale_frames: 40 });
+          await new Promise((ok) => setTimeout(ok, 300));
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(d) }).catch(() => {});
+        });
+        await pm.goto(`${BASE}/best-buys.html?m=asx`, { waitUntil: "domcontentloaded", timeout: 30000 });
+        const landed = (weekly) => pm.waitForFunction((wk) => { const x = document.getElementById("bb-title").textContent;
+          return / names?$/.test(x) && /WEEKLY/.test(x) === wk && !!document.querySelector(".bb-row .bb-ch"); }, weekly, { timeout: 15000 }).catch(() => {});
+        const where = () => pm.evaluate(() => ({ title: document.getElementById("bb-title").textContent,
+          at: ["bb-tf", "bb-toggle", "bb-size"].map((id) => Math.round((document.getElementById(id).getBoundingClientRect().top + scrollY) * 10) / 10).join(),
+          note: !document.getElementById("bb-cover").hidden }));
+        await landed(false);
+        const seen = [await where()];
+        for (const tf of ["1wk", "1d"]) {
+          await pm.click(`#bb-tf [data-tf="${tf}"]`);
+          seen.push(await where());
+          await landed(tf === "1wk");
+          seen.push(await where());
+        }
+        check(seen.map((x) => (/loading/.test(x.title) ? "loading" : /WEEKLY/.test(x.title) ? "weekly" : "daily")).join() === "daily,loading,weekly,loading,daily" &&
+          [0, 2, 4].every((i) => seen[i].note), `best buys ${w}px: measured before, during and after each load, with the no-prices line up`);
+        check(new Set(seen.map((x) => x.at)).size === 1, `best buys ${w}px: the switches stay where they are while a list loads (${[...new Set(seen.map((x) => x.at))].join(" / ")})`);
+        // so two quick taps in one place are two taps on one button, not one on the button that slid under them
+        const box = await pm.locator('#bb-tf [data-tf="1wk"]').boundingBox();
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        await pm.mouse.click(x, y); await pm.waitForTimeout(100); await pm.mouse.click(x, y);
+        await landed(true);
+        const two = await pm.evaluate(() => [document.querySelector("#bb-tf [aria-pressed=true]").dataset.tf, document.querySelector("#bb-toggle [aria-pressed=true]").dataset.setup].join());
+        check(two === "1wk,coiled", `best buys ${w}px: a double tap on Weekly leaves the list he was on alone (${two})`);
+        // every label under a chart is whole, in weeks as in days
+        const cut = await pm.evaluate(() => [...document.querySelectorAll(".bb-stats span")].filter((e) => {
+          const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.05; }).map((e) => e.textContent));
+        check(!cut.length, `best buys ${w}px: no weekly label is cut short (${[...new Set(cut)].join(", ") || "none"})`);
+        await pm.context().close();
+      }
+
+      // What a weekly row opens: the full chart on weekly CANDLES (a lit W over daily ones would pass on the button
+      // alone), with at least the weeks its small chart shows. The name is one PhaseMap keeps 220 days of, 46 weeks.
+      {
+        const pc = await newPage({ width: 1280, height: 900 });
+        const inDeck = new Set((JSON.parse(fs.readFileSync(fixture("asx_vivek.json"), "utf8")).results || []).map((x) => x.symbol));
+        const row = wdoc.results.find((x) => !inDeck.has(x.symbol));
+        const candles = [];
+        for (let d = Date.UTC(2020, 6, 20, 12); d <= Date.UTC(2026, 6, 23, 12); d += 864e5) {
+          if ([0, 6].includes(new Date(d).getUTCDay())) continue;
+          const c = 10 + candles.length * 0.01;
+          candles.push({ time: d / 1000, open: c - 0.02, high: c + 0.05, low: c - 0.05, close: c, volume: 1000 });
+        }
+        const asked = [];
+        await pc.route("**/api/**", (route) => {
+          const u = new URL(route.request().url());
+          asked.push(`${u.pathname}?${u.searchParams.get("interval") || ""}`);
+          if (u.pathname !== "/api/price" || u.searchParams.get("interval") !== "1d") return route.fulfill({ status: 404, body: "" });
+          return route.fulfill({ status: 200, contentType: "application/json",
+            body: JSON.stringify({ ok: true, symbol: row.yf, price: candles[candles.length - 1].close, source: "stub", delayed: true, bars: candles.length, candles }) });
+        });
+        await pc.route(`**/data/phasemap/charts/asx/${row.symbol}.json`, (route) => route.fulfill({ status: 200, contentType: "application/json",
+          body: JSON.stringify({ candles: candles.slice(-220).map((c) => ({ t: new Date(c.time * 1000).toISOString().slice(0, 10), o: c.open, h: c.high, l: c.low, c: c.close, v: c.volume })) }) }));
+        await pc.addInitScript(() => {                       // remember what the candle series was last given
+          let lib; window.__candles = [];
+          Object.defineProperty(window, "LightweightCharts", { configurable: true, get: () => lib, set(v) {
+            lib = Object.assign({}, v, { createChart: (...a) => {
+              const chart = v.createChart(...a), add = chart.addCandlestickSeries.bind(chart);
+              chart.addCandlestickSeries = (...b) => { const s = add(...b), put = s.setData.bind(s);
+                s.setData = (rows) => { window.__candles = rows.map((x) => x.time); return put(rows); }; return s; };
+              return chart; } });
+          } });
+        });
+        await pc.goto(`${BASE}/best-buys.html?m=asx&tf=1wk&set=${row.setup}`, { waitUntil: "domcontentloaded", timeout: 30000 });
+        await pc.waitForSelector(".bb-row .bb-ch", { timeout: 15000 }).catch(() => {});
+        await pc.click(`.bb-row[data-sym="${row.symbol}"] a.bb-sym`);
+        await pc.waitForFunction(() => (window.__candles || []).length > 5, null, { timeout: 15000 }).catch(() => {});
+        const drawn = () => pc.evaluate(() => {
+          const day = (t) => (typeof t === "number" ? t / 86400 : Date.parse(typeof t === "string" ? t : [t.year, t.month, t.day].join("-")) / 864e5);
+          const t = window.__candles.map(day), gaps = t.slice(1).map((x, i) => Math.round(x - t[i])).sort((a, b) => a - b);
+          return { n: t.length, gap: gaps[Math.floor(gaps.length / 2)], on: (document.querySelector(".tf-btn.is-active") || { dataset: {} }).dataset.tf,
+            back: [...document.querySelectorAll("a")].filter((a) => /Best buys/.test(a.textContent)).length };
+        });
+        const wk = await drawn();
+        check(wk.on === "1W" && wk.gap === 7, `best buys: a weekly row's full chart opens on weekly candles (${row.symbol}: ${wk.on}, ${wk.n} candles ${wk.gap} days apart)`);
+        check(wk.n >= 90, `best buys: and shows no fewer weeks than the small chart did (${wk.n})`);
+        await pc.click('.tf-btn[data-tf="1D"]');
+        const dy = await drawn();
+        check(dy.on === "1D" && dy.gap === 1, `best buys: Daily is one press away on it (${dy.n} candles ${dy.gap} day apart)`);
+        await pc.click('a:has-text("Best buys")');
+        await pc.waitForFunction(() => /WEEKLY/.test((document.getElementById("bb-title") || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
+        const home = await pc.evaluate(() => ({ title: (document.getElementById("bb-title") || {}).textContent, on: (document.querySelector("#bb-tf [aria-pressed=true]") || { dataset: {} }).dataset.tf,
+          set: (document.querySelector("#bb-toggle [aria-pressed=true]") || { dataset: {} }).dataset.setup, saved: localStorage.getItem("bb-tf") }));
+        check(/WEEKLY/.test(home.title || "") && home.on === "1wk" && home.set === row.setup && home.saved === "1wk",
+          `best buys: "Best buys" on the chart leads back to the weekly list ("${home.title}")`);
+        await pc.context().close();
+      }
 
       // a market with no list yet says so, and still does not scroll sideways
       const pg2 = await newPage({ width: 390, height: 844 });
@@ -694,6 +851,13 @@ const check = (ok, label) => {
         over: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 }));
       check(none.text === "No NASDAQ list yet. The first one is written after the next close.", `best buys: a missing list says so ("${none.text}")`);
       check(none.pills === "––" && !none.over, "best buys: with no list the counts are dashes, never 0");
+      const stood = () => pg2.evaluate(() => Math.round(document.getElementById("bb-tf").getBoundingClientRect().top + scrollY));
+      const wasAt = await stood();
+      await pg2.click('#bb-tf [data-tf="1wk"]');
+      await pg2.waitForFunction(() => /weekly/i.test(document.getElementById("bb-list").textContent), null, { timeout: 15000 }).catch(() => {});
+      const noneW = await pg2.evaluate(() => document.getElementById("bb-list").textContent.trim());
+      check(noneW === "No weekly NASDAQ list yet. The first one is written after the next close.", `best buys: a missing weekly list says so ("${noneW}")`);
+      check(await stood() === wasAt, "best buys: and the switch is where it was, so Daily is where he left it");
       await pg2.context().close();
     }
 

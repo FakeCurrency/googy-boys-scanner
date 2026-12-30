@@ -1,9 +1,19 @@
 name: Best buys scan
 
-# BEST BUYS -- a watchlist of daily-chart setups for the ASX and NASDAQ,
-# grouped by sector on its own page. REPORT-ONLY: it publishes
-# public/data/best_buys/<market>.json and <market>_charts.json and touches
-# nothing else, ever. No trade path reads either file.
+# BEST BUYS -- a watchlist of chart setups for the ASX and NASDAQ, grouped by
+# sector on its own page. REPORT-ONLY: it publishes one market's four files in
+# public/data/best_buys/ and touches nothing else, ever. No trade path reads
+# any of them.
+#
+# TWO LISTS A RUN SINCE 29 DEC 2026 (owner: a Daily / Weekly switch on the
+# page): the daily one is <market>.json and <market>_charts.json, and the same
+# download is read a second time in WEEKS and written as <market>_weekly.json
+# and <market>_weekly_charts.json. The daily list is the one the gate reads
+# and the one a run must land. If the weekly list cannot be made or written
+# (the screen's exit 4) the daily pair is still committed, and THEN the run
+# ends red so somebody is told. The weekly page keeps its last list, if it has
+# one, until the market's next close (the gate finds the daily list fresh): to
+# try again sooner, name the market in a manual dispatch or the kick file.
 #
 # ONE MARKET PER RUN, AFTER THAT MARKET'S CLOSE. A daily screen must not run
 # during market hours: a forming bar's averages and RSI move all session. The
@@ -133,12 +143,11 @@ jobs:
         if: steps.due.outputs.market != ''
         run: pip install -r requirements.txt
 
-      # Its OWN cache namespace: another job's frames cover another download
-      # window, and a separate namespace is one more thing that disappears
-      # cleanly when the lens does.
+      # Its OWN cache namespace: one more thing that disappears cleanly when
+      # the lens does. Restored here and SAVED straight after the screen (below).
       - name: Restore frame cache
         if: steps.due.outputs.market != ''
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: .cache/frames
           key: best-buys-frames-${{ github.run_id }}
@@ -163,8 +172,15 @@ jobs:
           ARGS="--market $MARKET"
           if [ "$DRY_RUN" = "true" ]; then ARGS="$ARGS --dry-run"; fi
 
-          # THREE OUTCOMES, AND THE EXIT CODE IS WHAT TELLS THEM APART.
-          #   0  screened and published (both files)
+          # FOUR OUTCOMES, AND THE EXIT CODE IS WHAT TELLS THEM APART.
+          #   0  screened and published: the daily list and the weekly list,
+          #      each with its mini charts (four files)
+          #   4  the daily list was published (two files) and the weekly one
+          #      was NOT: it failed, could not be written, or no name had the
+          #      history for it. Any weekly files on main stand. The commit
+          #      step lands the daily pair and then ends red, so the daily page
+          #      is never held up by it and the fault is still seen. (A dry run
+          #      gives it too, with nothing written: hence "made" below.)
           #   3  deliberately published nothing (download blocked/empty, or no
           #      bar fresh enough to screen); the last good files stand, which
           #      is the whole point -- an empty list over them would make the
@@ -177,6 +193,12 @@ jobs:
           case "$RC" in
             0)
               echo "published=true" >> "$GITHUB_OUTPUT"
+              echo "weekly=true" >> "$GITHUB_OUTPUT"
+              ;;
+            4)
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              echo "weekly=false" >> "$GITHUB_OUTPUT"
+              echo "::warning::best buys $MARKET: the daily list was made, the WEEKLY list was not (its reason is the error line above). Any weekly files already published stay as they are."
               ;;
             3)
               echo "published=false" >> "$GITHUB_OUTPUT"
@@ -188,23 +210,42 @@ jobs:
               ;;
           esac
 
+      # SAVED HERE and not by a combined actions/cache step, which saves at the
+      # end of a GREEN job only: a night whose weekly list was not made ends
+      # red (below), and the prices it downloaded are what fill in the names
+      # Yahoo drops from the next night's DAILY list. A screen that failed never
+      # gets here, as before.
+      - name: Save frame cache
+        if: steps.due.outputs.market != ''
+        uses: actions/cache/save@v5
+        with:
+          path: .cache/frames
+          key: best-buys-frames-${{ github.run_id }}
+
       - name: Commit and push
         if: steps.scan.outputs.published == 'true' && inputs.dry_run != true
         env:
           MARKET: ${{ steps.scan.outputs.market }}
+          WEEKLY: ${{ steps.scan.outputs.weekly }}
         run: |
           set -u
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          # The list and its mini charts, and one pathspec per `git add`:
+          # Each list and its mini charts, and one pathspec per `git add`:
           # `git add a b` is ALL-OR-NOTHING and the repo bans the shape.
+          # The weekly pair is named only when the screen said it wrote it
+          # (exit 0); after an exit 4 those two files are an earlier night's,
+          # or are not there at all, and must not be asked to have changed.
           PATHS="public/data/best_buys/$MARKET.json public/data/best_buys/${MARKET}_charts.json"
+          if [ "$WEEKLY" = "true" ]; then
+            PATHS="$PATHS public/data/best_buys/${MARKET}_weekly.json public/data/best_buys/${MARKET}_weekly_charts.json"
+          fi
           for p in $PATHS; do
             if [ -e "$p" ]; then
               git add -- "$p"
             else
-              # The screen REPORTED publishing both; an absent one is lost
+              # The screen REPORTED publishing it; an absent file is lost
               # output, not a no-op.
               echo "::error::$p was reported published but is not present"
               exit 1
@@ -212,17 +253,30 @@ jobs:
           done
 
           # The must-change gate, ONE CALL PER PATH. assert_staged.sh is
-          # ANY-OF, so one call naming both would pass on the list alone while
-          # its charts were lost. Both change on every publish (they carry the
-          # same generated_at, which is how the page pairs them), so a path
-          # that stages nothing means output was silently dropped. The
-          # deliberate no-publish path never gets here.
+          # ANY-OF, so one call naming them all would pass on one list alone
+          # while the rest were lost. Every one changes on every publish (each
+          # carries its run's generated_at, which is how the page pairs a list
+          # with its charts), so a path that stages nothing means output was
+          # silently dropped. The deliberate no-publish path never gets here.
           for p in $PATHS; do
             bash scripts/assert_staged.sh "best buys $p" "$p"
           done
 
+          # After an exit 4 a weekly file may lie here half written, and the
+          # push script stages whatever it finds. A file main already has goes
+          # back to main's copy there; one it has never had is swept away here.
+          [ "$WEEKLY" = "true" ] || git clean -fdq -- public/data/best_buys
+
           if git diff --cached --quiet; then
             echo "No data changes to commit."
-            exit 0
+          else
+            bash scripts/push_paths.sh "data: best buys $MARKET %Y-%m-%d %H:%M UTC" main $PATHS
           fi
-          bash scripts/push_paths.sh "data: best buys $MARKET %Y-%m-%d %H:%M UTC" main $PATHS
+
+          # The daily list is on main. ONLY NOW is the missing weekly list
+          # made a red run: the order is the point (a weekly fault must never
+          # cost the daily page its list).
+          if [ "$WEEKLY" != "true" ]; then
+            echo "::error::best buys $MARKET: the daily list was published and the WEEKLY list was not (the screen's exit 4). The weekly page keeps its last list, if it has one; the reason is in the screen step's log."
+            exit 1
+          fi

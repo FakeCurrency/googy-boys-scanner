@@ -8,7 +8,10 @@
  * pair under test/e2e/fixtures/data/best_buys/ (cut from a real run of 26 Dec
  * 2026, a dozen rows a market, every date moved back 154 days so the set sits
  * before the screenshot gate's frozen clock), never public/data, which moves
- * with every scan.
+ * with every scan. The WEEKLY pair (asx_weekly.json and its bars) is the run
+ * module's own output on the repo's stored ASX history as of Thu 3 Sep 2026,
+ * 17:10 Sydney (a week not yet over), fourteen rows of it, every date moved
+ * back 42 days so it ends on the daily pair's last bar.
  *
  * What is pinned, and why:
  *   1. Sectors are ordered by how many rows each holds (ties by name, "No
@@ -28,6 +31,12 @@
  *      load never leaves the last market's line under the new button, the
  *      copy box never shows a list that has since changed, and bars from a
  *      newer run than the list fetch the list again once, never in a loop.
+ *   9. Daily or weekly is one switch (owner, 29 Dec 2026): the weekly list is
+ *      the other pair of files, every sentence counts in the list's own bars
+ *      off the file's `timeframe`, the daily page reads word for word as it
+ *      did, a name hidden on one timeframe stays on the other, a weekly row
+ *      opens the full chart on Weekly, and a reply for the list that is no
+ *      longer picked is dropped.
  *
  * Run with: node test/best_buys.test.js
  */
@@ -73,13 +82,14 @@ const NAMES = ["CHART_RETRY_MS", "CHART_MAX_TRIES", "obj", "MARKETS", "SETUPS", 
   "rowsFor", "countsFor", "groupBySector", "setupSentence", "figures", "meaningItems", "weekdayHours", "staleOf",
   "coverage", "chartsState", "seriesFor", "chartSVG", "chartHTML", "legendHTML", "rowHTML", "listHTML", "hiddenHTML",
   "TIMEFRAMES", "SIZES", "SIZE_KEY", "isSize", "stats", "chartScale", "chartY", "chartMarks", "timeframeOf",
-  "overlayHTML", "jumpHTML"];
+  "overlayHTML", "jumpHTML", "TF_ORDER", "FILE_TAG", "TF_KEY", "CHART_TF", "isTf", "countsIn", "isWeekly", "span", "fileTag"];
 const BB = new Function("PM",
   "const esc = PM.esc; const { fmtPrice, fmtMelb } = PM;\n" + SRC.slice(A, B) +
   `\nreturn { ${NAMES.join(", ")} };`)(PM);
 
 const ASX = fixture("asx.json"), ASX_CH = fixture("asx_charts.json");
 const NAS = fixture("nasdaq.json"), NAS_CH = fixture("nasdaq_charts.json");
+const ASX_W = fixture("asx_weekly.json"), ASX_W_CH = fixture("asx_weekly_charts.json");
 // A storage that works, and one that refuses (private mode, a full disk).
 const memStore = (seed) => {
   const m = new Map(Object.entries(seed || {}));
@@ -271,6 +281,15 @@ const sliceFn = (name) => {
 };
 const pageFn = (names, scope) => new Function(...Object.keys(scope),
   names.map(sliceFn).join("\n") + `\nreturn { ${names.join(", ")} };`)(...Object.values(scope));
+// A function of the CHART page, sliced by name: the parser finds where it ends.
+const chartFn = (name) => {
+  const at = CHART.search(new RegExp(`\\bfunction ${name}\\(`));
+  assert.ok(at > 0, `chart.js no longer has ${name}()`);
+  for (let i = CHART.indexOf("}", at); i > 0; i = CHART.indexOf("}", i + 1)) {
+    try { new Function(`return (${CHART.slice(at, i + 1)});`); return CHART.slice(at, i + 1); } catch (_) { /* keep walking */ }
+  }
+  return assert.fail(`could not slice ${name}()`);
+};
 // Elements by id: plain objects, made on first ask, that remember what was set.
 const fakePage = (seed) => {
   const els = Object.assign({}, seed);
@@ -433,7 +452,8 @@ test("the price tags sit where the candles put that price, never on each other, 
       assert.ok(wick, `${r.symbol}: the last bar is drawn`);
       assert.deepEqual([+wick[1], +wick[2]], [BB.chartY(sc, s.h[n - 1]), BB.chartY(sc, s.l[n - 1])], r.symbol);
       const tags = [m.high, m.last, m.low].filter(Boolean);
-      assert.ok(m.last && m.last.price === s.c[n - 1], "the close tag is the last bar's close");
+      assert.ok(m.last && m.last.price === r.price && Math.abs(r.price - s.c[n - 1]) <= r.price * 1e-3,
+        "the close tag is the last bar's close, written as the head of the card writes it");
       if (m.high) { lines++; assert.equal(m.high.price, r.high_close); assert.equal(m.high.y, BB.chartY(sc, r.high_close)); }
       tags.forEach((t, i) => {
         assert.ok(t.at >= CHK.TAG_MIN && t.at <= CHK.TAG_MAX && t.at >= t.y, `${r.symbol} tag ${i} at ${t.at}`);
@@ -452,6 +472,11 @@ test("the price tags sit where the candles put that price, never on each other, 
   assert.equal(BB.chartMarks(s, Object.assign({}, r, { high_close: 1e9 })).high, null);
   assert.equal(BB.chartMarks(s, Object.assign({}, r, { high_close: null })).high, null);
   assert.equal(BB.chartMarks({ c: [], h: [], l: [] }, r), null);
+  // the bars are kept at fewer figures than the price: one close, never two numbers on one card
+  const tick = Object.assign(clone(s), { c: s.c.slice(0, -1).concat(16.285), h: s.h.slice(0, -1).concat(16.5), l: s.l.slice(0, -1).concat(16.1) });
+  assert.equal(BB.chartMarks(tick, Object.assign({}, r, { price: 16.2849 })).last.price, 16.2849);
+  assert.equal(BB.chartMarks(tick, Object.assign({}, r, { price: 17 })).last.price, 16.285, "a price that is not this bar's is not written on it");
+  assert.equal(BB.chartMarks(tick, Object.assign({}, r, { price: null })).last.price, 16.285);
   assert.equal(BB.chartY(null, 5), null);
   assert.equal(BB.chartY(BB.chartScale(s), -1), null);
   assert.ok(!BB.overlayHTML(s, Object.assign({}, r, { high_close: "x" }), { tf: "1d" }).includes("bb-hl"));
@@ -633,12 +658,347 @@ test("the four states of an empty list have their own words", () => {
   assert.match(SRC, /if \(!payload \|\| !Array\.isArray\(payload\.results\)\) throw new Error\("bad payload"\)/);
 });
 test("a reply for a market that is no longer on screen is dropped", () => {
-  assert.match(SRC, /const superseded = \(\) => gen !== state\.gen \|\| market !== state\.market;/);
+  assert.equal((SRC.match(/const superseded = \(\) => gen !== state\.gen \|\| market !== state\.market \|\| tf !== state\.tf;/g) || []).length, 2,
+    "the list and its bars each check the market AND the timeframe");
   const at = SRC.indexOf("async function load(");
   const body = SRC.slice(at, SRC.indexOf("\n  }\n", at));
   assert.ok((body.match(/if \(superseded\(\)\) return;/g) || []).length >= 2, "checked on failure and on success");
   assert.ok(body.indexOf("data: null") < body.indexOf("await fetchTimeout("), "the old rows go before the fetch");
   assert.match(SRC, /const \{ fmtPrice, fmtMelb, loadFailKind, retryHTML, fetchTimeout \} = PM;/, "the one timed fetch");
+});
+
+console.log("\n-- daily or weekly (owner, 29 Dec 2026: \"toggle between a weekly and daily\") --");
+const textOf = (items) => items.map((i) => i.join(": ")).join("\n");
+test("the weekly fixture is a weekly list: its own timeframe, week flag, rows on both lists and bars for each", () => {
+  assert.equal(ASX_W.lens, "best_buys");
+  assert.equal(ASX_W.timeframe, "1wk");
+  assert.equal(ASX_W_CH.timeframe, "1wk");
+  assert.equal(ASX_W.week_closed, false, "cut on a Thursday: the newest candle is the week so far");
+  assert.equal(ASX_W_CH.generated_at, ASX_W.generated_at, "list and bars are one run");
+  assert.notEqual(ASX_W.generated_at, ASX.generated_at, "each list of a run carries its own stamp");
+  assert.equal(ASX_W.last_closed_bar, ASX.last_closed_bar, "both lists of a run end on the same session");
+  assert.deepEqual(ASX_W.params, Object.assign({}, ASX_W.params, { range_len: ASX.params.range_len, sma_fast: ASX.params.sma_fast,
+    sma_slow: ASX.params.sma_slow, min_bars: ASX.params.min_bars, min_turnover: ASX.params.min_turnover }), "the same numbers, read in weeks");
+  for (const setup of ["coiled", "retest"]) {
+    const rows = ASX_W.results.filter((r) => r.setup === setup);
+    assert.ok(rows.length >= 4 && new Set(rows.map((r) => r.sector_key)).size >= 3, `${setup}: ${rows.length} rows`);
+  }
+  ASX_W.results.forEach((r) => {
+    const c = ASX_W_CH.rows[r.yf];
+    assert.equal(c.end, r.last_bar, `${r.symbol} bars end on its bar`);
+    // the bars are stored at fewer figures than the row's price
+    assert.ok(Math.abs(c.c[c.c.length - 1] - r.price) <= r.price * 1e-3, `${r.symbol}: the newest weekly candle closes at the row's price`);
+  });
+});
+test("the two lists a market has, the files each is read from, and the switch's two buttons are one table", () => {
+  assert.deepEqual(BB.TF_ORDER, ["1d", "1wk"]);
+  assert.deepEqual(Object.keys(BB.FILE_TAG), BB.TF_ORDER);
+  assert.equal(BB.listUrl("asx", "1d"), "data/best_buys/asx.json");
+  assert.equal(BB.chartsUrl("asx", "1d"), "data/best_buys/asx_charts.json");
+  assert.equal(BB.listUrl("asx", "1wk"), "data/best_buys/asx_weekly.json");
+  assert.equal(BB.chartsUrl("nasdaq", "1wk"), "data/best_buys/nasdaq_weekly_charts.json");
+  // no timeframe, or one that names no list: the daily files, never a made-up name
+  for (const odd of [undefined, null, "", "1w", "4h", "weekly", "__proto__", "constructor", "toString"]) {
+    assert.equal(BB.listUrl("asx", odd), "data/best_buys/asx.json", String(odd));
+    assert.equal(BB.chartsUrl("asx", odd), "data/best_buys/asx_charts.json", String(odd));
+    assert.equal(BB.isTf(odd), false, String(odd));
+  }
+  assert.ok(BB.isTf("1d") && BB.isTf("1wk"));
+  // the markup: one button a list, in that order, named from the same table as the badge on a chart
+  const at = HTML.indexOf('id="bb-tf"');
+  const box = HTML.slice(at, HTML.indexOf("</div>", at));
+  const btns = [...box.matchAll(/<button type="button" class="bb-tfb( is-active)?" data-tf="(\w+)" aria-pressed="(true|false)"><i class="bb-key-tf" aria-hidden="true">(\w)<\/i>(\w+)<\/button>/g)];
+  assert.deepEqual(btns.map((m) => [m[2], m[4], m[5]]), BB.TF_ORDER.map((k) => [k, BB.TIMEFRAMES[k].code, BB.TIMEFRAMES[k].word]));
+  assert.deepEqual(btns.map((m) => [!!m[1], m[3]]), [[true, "true"], [false, "false"]], "Daily is pressed until the script says otherwise");
+  assert.ok(at > 0 && at < HTML.indexOf('id="bb-toggle"'), "which candles comes before which list");
+  assert.match(HTML, /id="bb-tf" role="group" aria-label="Daily or weekly candles"/);
+  // the pressed half is the filled blue of the list in view, and no colour is tied to one timeframe
+  const body = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(body, /\.bb-tfb\.is-active, \.bb-tfb\.is-active:hover \{\s*background: var\(--blue\); color: var\(--text\);/);
+  assert.ok(!/\[data-tf/.test(body), "neither timeframe has a colour of its own");
+});
+test("nothing above the switches can change height while a list loads", () => {
+  // renderHead empties these at a press and fills them when the list lands; above the switches they moved
+  // them under the finger, and a second tap hit another button (review, 29 Dec 2026). The browser test measures it.
+  const at = (id) => { const i = HTML.indexOf(id); assert.ok(i > 0, id); return i; };
+  const order = ['id="bb-title"', 'id="bb-stamp"', 'class="bb-note"', 'id="bb-tf"', 'id="bb-toggle"', 'id="bb-size"',
+    'id="bb-what"', 'id="bb-sub"', 'id="bb-cover"', 'id="bb-fold"', 'id="bb-jump"'].map(at);
+  assert.deepEqual(order, order.slice().sort((a, b) => a - b), "title, standing note, switches, then what is said of the list in hand");
+  // the stamp's line is held empty or not: beside the title on a wide page, on its own line on a narrow one
+  assert.match(CSS, /\.bb-stamp \{[^}]*min-width: 35ch; min-height: 11px;/);
+  assert.match(CSS, /@media \(max-width: 680px\) \{ \.bb-stamp \{ flex: 1 0 100%; \} \}/);
+});
+test("the choice is kept on the device, the address wins, and a chart's way back knows which list it came from", () => {
+  assert.equal(BB.TF_KEY, "bb-tf");
+  const run = ({ search = "", chart = null, left, saved = null }) => pageFn(["tfFromUrl"], {
+    location: { search }, URLSearchParams, VivekUtil: { fromChart: () => (chart == null ? null : new URLSearchParams(chart)) },
+    getSaved: (k) => (k === "bb-tf" ? saved : null), isTf: BB.isTf, TF_ORDER: BB.TF_ORDER, CHART_TF: BB.CHART_TF, TF_KEY: BB.TF_KEY,
+    own: (o, k) => Object.prototype.hasOwnProperty.call(o, k) }).tfFromUrl(left);
+  assert.equal(run({}), "1d", "nothing said anywhere: Daily");
+  assert.equal(run({ saved: "1wk" }), "1wk", "the last one picked on this device");
+  assert.equal(run({ saved: "1wk", left: "1d" }), "1d", "the list left for a chart beats it");
+  assert.equal(run({ search: "?tf=1wk", saved: "1d", left: "1d" }), "1wk", "the address beats both");
+  assert.equal(run({ search: "?tf=junk", saved: "1wk" }), "1wk", "an address that names no list is passed over");
+  assert.equal(run({ search: "?tf=__proto__" }), "1d");
+  // back from a chart by its arrow: a weekly row's link carries tf=1W, a daily row's carries none
+  assert.equal(run({ chart: "s=BHP&m=asx&src=bestbuys&tf=1W", saved: "1d" }), "1wk");
+  assert.equal(run({ chart: "s=BHP&m=asx&src=bestbuys", saved: "1wk", left: "1wk" }), "1d");
+  assert.equal(run({ chart: "s=BHP&m=asx&src=deck&tf=1W", saved: "1d" }), "1d", "another page's chart says nothing here");
+  assert.equal(run({ search: "?tf=1wk", chart: "s=BHP&m=asx&src=bestbuys" }), "1wk", "the address beats the chart he came from");
+  assert.equal(run({ search: "?tf=1d", chart: "s=BHP&m=asx&src=bestbuys&tf=1W" }), "1d");
+  // wired: read once at the start, saved, kept in the address, and handed to every load
+  assert.match(SRC, /state\.tf = tfFromUrl\(back\.tf\);/);
+  const start = SRC.slice(SRC.indexOf("state.tf = tfFromUrl(back.tf);"), SRC.indexOf('$("bb-tf").addEventListener("click"'));
+  assert.match(start, /^    putSaved\(TF_KEY, state\.tf\);$/m, "whatever it opens on is the choice kept, a shared link's too");
+  assert.match(SRC, /view: \(\) => \(\{ market: state\.market, setup: state\.setup, tf: state\.tf \}\)/);
+  const at = SRC.indexOf('$("bb-tf").addEventListener("click"');
+  const handler = SRC.slice(at, SRC.indexOf("});", at));
+  assert.ok(at > 0, "the switch is wired");
+  for (const line of ["if (!b || b.dataset.tf === state.tf || !isTf(b.dataset.tf)) return;", "state.tf = b.dataset.tf;",
+    "putSaved(TF_KEY, state.tf);", 'keepInUrl("tf", state.tf);', "load(state.market, state.tf);"]) {
+    assert.ok(handler.includes(line), line);
+  }
+  assert.equal((SRC.match(/\bload\(state\.market\)/g) || []).length, 0, "no load without its timeframe");
+  assert.ok((SRC.match(/\bload\(state\.market, state\.tf\)/g) || []).length >= 4, "the start, a market press, the switch, Retry");
+});
+test("the pressed button follows the list picked", () => {
+  const mk = (tf, on) => ({ dataset: { tf }, on, pressed: null,
+    classList: { toggle(c, v) { if (c === "is-active") this.owner.on = v; } }, setAttribute(k, v) { if (k === "aria-pressed") this.pressed = v; } });
+  const btns = [mk("1d", true), mk("1wk", false)];
+  btns.forEach((b) => { b.classList.owner = b; });
+  const state = { tf: "1wk" };
+  const { renderTf } = pageFn(["renderTf"], { state, document: { querySelectorAll: (q) => (q === "#bb-tf [data-tf]" ? btns : []) } });
+  renderTf();
+  assert.deepEqual(btns.map((b) => [b.on, b.pressed]), [[false, "false"], [true, "true"]]);
+  state.tf = "1d"; renderTf();
+  assert.deepEqual(btns.map((b) => [b.on, b.pressed]), [[true, "true"], [false, "false"]]);
+  assert.match(sliceFn("render"), /renderTf\(\);/, "painted with the rest of the page");
+});
+test("on the weekly list every sentence counts in weeks, and the daily page reads word for word as it did", () => {
+  const p = ASX_W.params;
+  assert.equal(BB.setupSentence("coiled", p, "1wk"),
+    "Strong, quiet and not at its high: above its 20- and 50-week averages, in the upper part of its 60-week range, " +
+    "last 60-week closing high more than 10 weeks ago and at least 2% above the latest close, a weekly range in the " +
+    "quieter half of its own history.");
+  assert.equal(BB.setupSentence("retest", p, "1wk"),
+    "Made a 60-week closing high in the last 10 weeks and has come back 1% to 9% from it, still above its 50-week average.");
+  const row = { setup: "coiled", below_high_pct: 4.63, bars_since_high: 19, vs_sma_slow_pct: 8.25, change_pct: -1.62, rsi: 56.1, turnover: 3860707 };
+  assert.deepEqual(BB.figures(row, p, "asx", "1wk"), ["4.6% under its 60-week high, set 19 weeks ago",
+    "8.3% above its 50-week average", "Weekly RSI 56", "A$3.9M traded a day"]);
+  assert.equal(BB.figures(Object.assign({}, row, { setup: "retest", bars_since_high: 1 }), p, "asx", "1wk")[0],
+    "New 60-week high 1 week ago, now 4.6% under it");
+  assert.deepEqual(BB.stats(row, p, "asx", "1wk"), [["Under 60w high", "4.6%"], ["Since high", "19 weeks"], ["vs 50w average", "+8.3%"],
+    ["5-week change", "\u22121.6%"], ["Weekly RSI", "56"], ["Traded a day", "A$3.9M"]]);
+  assert.equal(BB.stats(Object.assign({}, row, { bars_since_high: 1 }), p, "asx", "1wk")[1][1], "1 week");
+  // nothing on the weekly list counts in days but what a share trades, which is a day's on both
+  const weekly = [BB.setupSentence("coiled", p, "1wk"), BB.setupSentence("retest", p, "1wk"),
+    ...BB.figures(row, p, "asx", "1wk").slice(0, 3), ...BB.stats(row, p, "asx", "1wk").slice(0, 5).map((t) => t.join(" "))].join(" | ");
+  assert.ok(!/\bdays?\b|\bdaily\b|today|\d+d\b/i.test(weekly), weekly);
+  // the daily list, with its timeframe named, with none, and with one this page has no words for
+  for (const tf of ["1d", undefined, null, "", "4h", "__proto__"]) {
+    assert.equal(BB.setupSentence("coiled", p, tf), BB.setupSentence("coiled", p), String(tf));
+    assert.equal(BB.setupSentence("retest", p, tf), BB.setupSentence("retest", p), String(tf));
+    assert.deepEqual(BB.figures(row, p, "asx", tf), BB.figures(row, p, "asx"), String(tf));
+    assert.deepEqual(BB.stats(row, p, "asx", tf), BB.stats(row, p, "asx"), String(tf));
+  }
+  assert.ok(BB.setupSentence("coiled", p).includes("60-day range") && BB.stats(row, p, "asx")[1][1] === "19 days");
+  // the page hands the file's own timeframe to all three
+  assert.match(SRC, /setupSentence\(state\.setup, state\.data && state\.data\.params,\s*state\.data && state\.data\.timeframe\)/);
+  assert.match(SRC, /figures\(r, params, market, tf\)/);
+  assert.match(SRC, /stats\(r, params, market, tf\)/);
+});
+test("the weekly fold says what a weekly candle is, that trading is still counted in days, and the history it needs", () => {
+  const items = BB.meaningItems(ASX_W, "asx"), t = textOf(items);
+  assert.equal(items[0][0], "Weeks");
+  assert.match(items[0][1], /^This is the weekly list: the same rules and the same numbers as the daily one, counted in weekly candles\./);
+  assert.match(items[0][1], /the newest is the week so far until its last session is in\.$/);
+  for (const w of ["60-week high", "50-week average", "5-week change", "Weekly RSI", "the last 60 weeks", "the last 14 weeks' movement"]) assert.ok(t.includes(w), w);
+  assert.ok(t.includes("Traded a day: Counted in days on the weekly list too. The average value of shares traded a day over the last 20 days."), t);
+  assert.ok(t.includes("History: A name needs 120 weekly candles, about 2.3 years of prices, so a newer listing can be on the daily list and not on this one."), t);
+  assert.ok(/A\$300k a day is left out/.test(t));
+  assert.ok(t.includes("18 short history"), "what was left out first, in counts, the short histories among them");
+  // the history line follows the file's own number
+  const moved = clone(ASX_W); moved.params.min_bars = 156;
+  assert.ok(textOf(BB.meaningItems(moved, "asx")).includes("needs 156 weekly candles, about 3 years of prices"));
+  // the daily fold is the daily fold: no weekly word in it
+  const d = textOf(BB.meaningItems(ASX, "asx"));
+  assert.ok(!/week(ly)? (list|candle|RSI)|Weeks:|History:/.test(d), d);
+  assert.ok(d.startsWith("Days: Trading days: one for each daily price, so a week is 5."));
+});
+test("the coverage line says weekly bars, and that the newest one is the week so far while it is", () => {
+  const line = BB.coverage(ASX_W).line;
+  assert.equal(line, "434 of 645 names made the first cut, weekly bars to Thu 23 Jul, the week so far");
+  const done = Object.assign(clone(ASX_W), { week_closed: true });
+  assert.equal(BB.coverage(done).line, "434 of 645 names made the first cut, weekly bars to Thu 23 Jul");
+  for (const unknown of [null, undefined, "false", 0]) {
+    assert.ok(!BB.coverage(Object.assign(clone(ASX_W), { week_closed: unknown })).line.includes("week so far"), `only the file's own false: ${unknown}`);
+  }
+  assert.ok(!BB.coverage(Object.assign(clone(ASX), { week_closed: false })).line.includes("week"), "the daily line never speaks of a week");
+});
+test("a weekly chart says W Weekly, counts its candles in weeks, and tags the 60-week high", () => {
+  const rows = BB.rowsFor(ASX_W.results, "coiled", "asx", {}, ASX_W.timeframe);
+  const html = BB.listHTML(rows, "asx", ASX_W.params, ASX_W_CH, "ok", ASX_W.timeframe);
+  assert.equal((html.match(/<span class="bb-tf"><b>W<\/b>Weekly<\/span>/g) || []).length, rows.length, "one W badge a chart");
+  assert.ok(!html.includes("<b>D</b>Daily"));
+  const s = BB.seriesFor(ASX_W_CH, rows[0]);
+  assert.ok(html.includes(`<span class="bb-x-n">${s.c.length} weeks to ${BB.dayLabel(s.end)}</span>`));
+  assert.ok(html.includes(`<small>${ASX_W.params.range_len}W high</small>`) && !/<small>\d+D high<\/small>/.test(html));
+  assert.ok(/<li><span>Under 60w high<\/span>/.test(html) && /<li><span>Weekly RSI<\/span>/.test(html));
+  const key = BB.legendHTML(ASX_W_CH.smas, ASX_W.timeframe, ASX_W.params.range_len);
+  assert.ok(key.includes(">W</i>Weekly candles") && key.includes("20-week average") && key.includes("50-week average") &&
+    key.includes("60-week closing high") && !/-day/.test(key), key);
+  // the daily chart's tag is the daily one, as it was
+  const d = BB.rowsFor(ASX.results, "coiled", "asx", {});
+  assert.ok(BB.listHTML(d, "asx", ASX.params, ASX_CH, "ok", ASX.timeframe).includes(`<small>${ASX.params.range_len}D high</small>`));
+  // every weekly row draws: its bars are in the weekly file, ending on its own bar
+  ASX_W.results.forEach((r) => assert.ok(BB.seriesFor(ASX_W_CH, r), r.symbol));
+  // and the DAILY bars are never drawn under a weekly row: not by their stamp, and not when the stamps are equal
+  assert.equal(BB.chartsState("ok", ASX_CH, ASX_W), "wait");
+  const twin = (doc, tf) => Object.assign(clone(doc), { generated_at: ASX_W.generated_at }, tf === undefined ? {} : { timeframe: tf });
+  assert.equal(BB.chartsState("ok", twin(ASX_CH, "1d"), ASX_W), "wait", "bars that say they are daily");
+  assert.equal(BB.chartsState("ok", twin(ASX_W_CH, "1wk"), twin(ASX, "1d")), "wait", "and the other way round");
+  assert.equal(BB.chartsState("ok", ASX_W_CH, ASX_W), "ok");
+  assert.ok(!("timeframe" in ASX_CH) && BB.chartsState("ok", ASX_CH, ASX) === "ok", "a bars file from before the weekly list says nothing: it still draws");
+});
+test("\"Not this one\" hides a name on the timeframe it was judged on, and only there", () => {
+  assert.equal(BB.hiddenKey("asx", "bhp"), "asx:BHP");
+  assert.equal(BB.hiddenKey("asx", "bhp", "1d"), "asx:BHP", "the daily key is what it always was");
+  assert.equal(BB.hiddenKey("asx", "bhp", "1wk"), "asx:BHP:w");
+  assert.equal(BB.hiddenKey("asx", "bhp", "4h"), "asx:BHP", "a timeframe with no list of its own hides nothing new");
+  const row = ASX_W.results.find((r) => r.setup === "coiled");
+  const weekly = BB.withHidden({}, "asx", row, "2026-12-29T06:00:00.000Z", "1wk");
+  assert.deepEqual(Object.keys(weekly), [`asx:${row.symbol}:w`]);
+  assert.equal(weekly[`asx:${row.symbol}:w`].timeframe, "1wk", "its figures count in weeks, and the entry says so");
+  assert.equal(weekly[`asx:${row.symbol}:w`].bars_since_high, row.bars_since_high);
+  const daily = BB.withHidden({}, "asx", row, "2026-12-29T06:00:00.000Z", "1d");
+  assert.deepEqual(Object.keys(daily), [`asx:${row.symbol}`]);
+  assert.ok(!("timeframe" in daily[`asx:${row.symbol}`]), "a daily entry is stored as it always was");
+  assert.deepEqual(BB.withHidden({}, "asx", row, "2026-12-29T06:00:00.000Z"), daily);
+  // hidden on Weekly: gone from both weekly lists, still on the daily ones; and the other way round
+  const both = clone(ASX_W.results);
+  both.push(Object.assign({}, row, { setup: "retest" }));
+  for (const setup of ["coiled", "retest"]) {
+    assert.ok(!BB.rowsFor(both, setup, "asx", weekly, "1wk").some((r) => r.symbol === row.symbol), `weekly ${setup}`);
+    assert.ok(BB.rowsFor(both, setup, "asx", weekly, "1d").some((r) => r.symbol === row.symbol), `daily ${setup}`);
+    assert.ok(BB.rowsFor(both, setup, "asx", weekly).some((r) => r.symbol === row.symbol), `no timeframe ${setup}`);
+    assert.ok(BB.rowsFor(both, setup, "asx", daily, "1wk").some((r) => r.symbol === row.symbol), `hidden on daily, weekly ${setup}`);
+    assert.ok(!BB.rowsFor(both, setup, "asx", daily, "1d").some((r) => r.symbol === row.symbol));
+  }
+  // the counts on the pills read the payload's own timeframe
+  const n = ASX_W.results.filter((r) => r.setup === "coiled").length;
+  assert.equal(BB.countsFor(ASX_W, "asx", weekly).coiled, n - 1);
+  assert.equal(BB.countsFor(ASX_W, "asx", daily).coiled, n, "a daily hide takes nothing off the weekly count");
+  assert.equal(BB.countsFor(Object.assign(clone(ASX_W), { timeframe: "1d" }), "asx", weekly).coiled, n);
+  // saved and read back like any other; the foot says which candles, and Put back takes the right key
+  const s = memStore();
+  const two = Object.assign({}, weekly, BB.withHidden({}, "asx", row, "2026-12-28T06:00:00.000Z", "1d"));
+  assert.equal(BB.writeHidden(s, two), true);
+  assert.deepEqual(BB.readHidden(s), two);
+  const list = BB.hiddenList(two);
+  assert.deepEqual(list.map((x) => [x.market, x.symbol, x.weekly]), [["asx", row.symbol, true], ["asx", row.symbol, false]]);
+  const html = BB.hiddenHTML(two);
+  assert.ok(html.includes(`<b>${row.symbol}</b>`) && !html.includes(`${row.symbol}:w</b>`), "the ticker is shown without the mark");
+  assert.ok(html.includes("Weekly \u00b7 Still coiled, hidden Tue 29 Dec") && html.includes(`<span class="bb-hid-what">Still coiled, hidden Mon 28 Dec`), html);
+  assert.ok(html.includes(`data-back="asx:${row.symbol}:w"`) && html.includes(`data-back="asx:${row.symbol}"`));
+  const foot = fakePage();
+  pageFn(["renderHidden"], { state: { hidden: two, saved: true }, $: foot.$, hiddenHTML: BB.hiddenHTML }).renderHidden();
+  assert.equal(foot.els["bb-hid-n"].textContent, "2", "the foot counts the names hidden on both");
+  assert.deepEqual(Object.keys(BB.withoutHidden(two, `asx:${row.symbol}:w`)), [`asx:${row.symbol}`], "put the weekly one back: the daily one stays hidden");
+  // a ticker is never mistaken for the mark
+  assert.deepEqual(BB.hiddenList({ "asx:W": { setup: "coiled" } }).map((x) => [x.symbol, x.weekly]), [["W", false]]);
+  assert.deepEqual(BB.hiddenList({ "asx:W:w": { setup: "coiled" } }).map((x) => [x.symbol, x.weekly]), [["W", true]]);
+  // the page hides with the timeframe of the list in hand, and says what the button covers
+  assert.match(SRC, /setHidden\(withHidden\(state\.hidden, state\.market, row, new Date\(\)\.toISOString\(\), state\.data\.timeframe\)\)/);
+  assert.match(HTML, /hides a name from both lists of the candles you are on: one hidden on Daily is still on Weekly\./);
+});
+test("the list on screen is painted off the file's own timeframe: its hidden names, its words, its links", () => {
+  const row = ASX_W.results.find((r) => r.setup === "coiled");
+  const paint = (state) => {
+    const page = fakePage();
+    const { renderList } = pageFn(["renderList"], { state, $: (id) => (id === "bb-retry" ? null : page.$(id)), obj: (x) => (x && typeof x === "object" ? x : {}),
+      rowsFor: BB.rowsFor, chartsState: BB.chartsState, listHTML: BB.listHTML, legendHTML: BB.legendHTML, jumpHTML: BB.jumpHTML,
+      emptyHTML: () => "EMPTY", load() {} });
+    renderList();
+    return page.els;
+  };
+  const st = (hidden) => ({ market: "asx", setup: "coiled", tf: "1wk", data: ASX_W, charts: ASX_W_CH, chartsStatus: "ok", hidden });
+  const n = ASX_W.results.filter((r) => r.setup === "coiled").length;
+  const cards = (els) => (els["bb-list"].innerHTML.match(/data-hide="/g) || []).length;
+  const holds = (els) => els["bb-list"].innerHTML.includes(`data-hide="${row.symbol}"`);
+  let els = paint(st({}));
+  assert.equal(cards(els), n);
+  assert.ok(/Weekly candles/.test(els["bb-legend"].innerHTML) && els["bb-list"].innerHTML.includes("&amp;tf=1W"));
+  els = paint(st(BB.withHidden({}, "asx", row, "2026-12-29T06:00:00.000Z", "1wk")));
+  assert.deepEqual([cards(els), holds(els)], [n - 1, false], "hidden on Weekly: off the weekly list");
+  els = paint(st(BB.withHidden({}, "asx", row, "2026-12-29T06:00:00.000Z", "1d")));
+  assert.deepEqual([cards(els), holds(els)], [n, true], "hidden on Daily: still on the weekly list");
+  // the switch is pressed while the old list is still up: what is painted stays the file's own
+  const turning = st({}); turning.tf = "1d";
+  assert.ok(/Weekly candles/.test(paint(turning)["bb-legend"].innerHTML));
+});
+test("a weekly row opens the full chart on Weekly; a daily row's link is what it was", () => {
+  assert.equal(BB.chartHref("asx", "BHP", "1wk"), "chart.html?s=BHP&m=asx&src=bestbuys&tf=1W");
+  for (const tf of ["1d", undefined, null, "", "4h", "1w", "__proto__"]) {
+    assert.equal(BB.chartHref("asx", "BHP", tf), "chart.html?s=BHP&m=asx&src=bestbuys", String(tf));
+  }
+  const rows = BB.rowsFor(ASX_W.results, "retest", "asx", {}, "1wk");
+  const html = BB.listHTML(rows, "asx", ASX_W.params, ASX_W_CH, "ok", ASX_W.timeframe);
+  const hrefs = [...html.matchAll(/href="(chart\.html\?[^"]+)"/g)].map((m) => m[1]);
+  assert.equal(hrefs.length, rows.length * 2, "the ticker and the chart of every row");
+  hrefs.forEach((h) => assert.match(h, /^chart\.html\?s=[A-Z0-9.%-]+&amp;m=asx&amp;src=bestbuys&amp;tf=1W$/));
+  // the list keeps its place by the link up to `src` (js/util.js stemOf): the same row on either timeframe
+  const stemLine = /const stemOf = (\(href\) => .*);/.exec(fs.readFileSync(path.join(__dirname, "..", "public", "js", "util.js"), "utf8"));
+  assert.ok(stemLine, "util.js no longer has stemOf on one line");
+  const stem = new Function(`return ${stemLine[1]};`)();
+  assert.equal(stem(BB.chartHref("asx", "BHP", "1wk")), BB.chartHref("asx", "BHP", "1d"));
+  // the chart page: `tf` names one of ITS timeframes, is taken only when this chart has it, else its own default
+  const names = /const TF_ORDER = (\[[^\]]*\]);/.exec(CHART);
+  assert.ok(names && Object.values(BB.CHART_TF).every((k) => JSON.parse(names[1]).includes(k)), "the chart has a timeframe of that name");
+  const lineOf = (head) => { const at = CHART.indexOf(head); assert.ok(at > 0, `chart.js has no "${head}"`); return CHART.slice(at, CHART.indexOf("\n", at)); };
+  const pick = [lineOf("const TF_ORDER = "), lineOf("const askedTF = "), lineOf("let curTF = ")].join("\n");
+  const opened = (search, available, def) => new Function("params", "available", "tfs", "d", pick + "\nreturn curTF;")(
+    new URLSearchParams(search), available, Object.fromEntries(available.map((k) => [k, {}])), { default_tf: def });
+  // and that pick is what is first DRAWN: the buttons are lit off curTF before the candles are, so a chart
+  // could light W and draw days (review, 29 Dec 2026: nothing noticed)
+  assert.equal((CHART.match(/selectTF\(b\.dataset\.tf\)\)\);\s*applyTF\(curTF\);/g) || []).length, 1, "the first paint is the timeframe picked");
+  assert.equal(opened("s=BHP&m=asx&src=bestbuys&tf=1W", ["4H", "1D", "3D", "1W"], "1D"), "1W");
+  assert.equal(opened("s=BHP&m=asx&src=bestbuys&tf=1w", ["1D", "1W"], "1D"), "1W", "any letter case");
+  assert.equal(opened("s=BHP&m=asx&src=bestbuys", ["4H", "1D", "3D", "1W"], "1D"), "1D", "no tf: the chart's own default, as before");
+  assert.equal(opened("s=BHP&m=asx&tf=1W", ["1D", "3D"], "1D"), "1D", "this chart has no weekly view: its default");
+  assert.equal(opened("s=BHP&m=asx&tf=__proto__", ["1D", "1W"], "1D"), "1D");
+  assert.equal(opened("s=BHP&m=asx&tf=constructor", ["1D", "1W"], "1D"), "1D");
+  assert.equal(opened("s=BHP&m=asx&tf=5Y", ["1H"], "1D"), "1H", "no default either: the first it has");
+  assert.match(CHART, /if \(wk\.length >= 6\) d\.timeframes\["1W"\] = barsToVivekTF\(wk\);/, "a plain chart always builds its weekly view");
+  // the Share link hands a weekly chart over as a weekly one
+  const share = (search) => new Function("params", "market", "symbol", "mode", "location",
+    lineOf("const TF_ORDER = ") + "\n" + lineOf("const askedTF = ") + "\n" + chartFn("canonicalURL") + "\nreturn canonicalURL();")(
+    new URLSearchParams(search), "asx", "BHP", "vivek", { origin: "https://x", pathname: "/chart" });
+  assert.equal(share("s=BHP&m=asx&src=bestbuys&tf=1W"), "https://x/chart?m=asx&s=BHP&src=bestbuys&tf=1W");
+  assert.equal(share("s=BHP&m=asx&src=bestbuys&tf=1w"), "https://x/chart?m=asx&s=BHP&src=bestbuys&tf=1W", "written the way the list reads it");
+  assert.equal(share("s=BHP&m=asx&src=bestbuys&tf=nope"), "https://x/chart?m=asx&s=BHP&src=bestbuys");
+  assert.equal(share("s=BHP&m=asx&src=bestbuys&flt=a~b"), "https://x/chart?m=asx&s=BHP&src=bestbuys", "a daily chart's link is what it was");
+});
+test("the heading and the empty states say when the list is the weekly one", () => {
+  const page = fakePage();
+  const state = { loading: false, data: ASX_W, market: "asx", hidden: {}, tf: "1wk" };
+  const { renderHead } = pageFn(["renderHead"], { state, $: page.$, countsFor: BB.countsFor, coverage: BB.coverage,
+    isWeekly: BB.isWeekly, staleOf: () => null, fmtMelb: (x) => String(x) });
+  renderHead();
+  assert.equal(page.els["bb-title"].textContent, `BEST BUYS · WEEKLY · ${ASX_W.results.length} names`);
+  assert.equal(page.els["bb-sub"].textContent, BB.coverage(ASX_W).line);
+  state.data = ASX; renderHead();
+  assert.equal(page.els["bb-title"].textContent, `BEST BUYS · ${ASX.results.length} names`, "the daily heading is what it was");
+  // the empty states
+  const scope = (st) => ({ state: st, esc: PM.esc, isWeekly: BB.isWeekly, loadFailKind: PM.loadFailKind, retryHTML: PM.retryHTML });
+  const empty = (st) => pageFn(["emptyHTML"], scope(st)).emptyHTML().replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const gone = Object.assign(new Error("HTTP 404"), { status: 404 });
+  assert.equal(empty({ market: "asx", tf: "1wk", loading: false, err: gone, setup: "coiled" }),
+    "No weekly ASX list yet. The first one is written after the next close.");
+  assert.equal(empty({ market: "nasdaq", tf: "1d", loading: false, err: gone, setup: "coiled" }),
+    "No NASDAQ list yet. The first one is written after the next close.");
+  assert.equal(empty({ market: "asx", tf: "1wk", loading: false, err: null, setup: "coiled", data: { results: [] } }), "Nothing fits on weekly candles today.");
+  assert.equal(empty({ market: "asx", tf: "1d", loading: false, err: null, setup: "coiled", data: { results: [] } }), "Nothing fits today.");
+  assert.match(empty({ market: "asx", tf: "1wk", loading: false, err: new Error("net"), setup: "coiled" }), /^Could not load the weekly ASX list\./);
 });
 
 console.log("\n-- nav --");
@@ -709,19 +1069,20 @@ test("the page is built like the other lens pages", () => {
   const mk = HTML.slice(HTML.indexOf('id="bb-market"'), HTML.indexOf('id="site-nav"'));
   assert.deepEqual([...mk.matchAll(/data-market="(\w+)"/g)].map((m) => m[1]), ["asx", "nasdaq"]);
   assert.match(HTML, /<\/header>\s*<script src="js\/clocks\.js\?v=\d+"><\/script>/);
-  const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=4", "js/util.js?v=", "js/nav.js?v=",
-    "js/phasemap-shared.js?v=", "js/best-buys.js?v=4"].map((s) => HTML.indexOf(s));
+  const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=5", "js/util.js?v=", "js/nav.js?v=",
+    "js/phasemap-shared.js?v=", "js/best-buys.js?v=5"].map((s) => HTML.indexOf(s));
   assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), `load order ${order}`);
-  assert.ok(SRC.startsWith("/* js/best-buys.js?v=4 */\n"));
-  assert.ok(CSS.startsWith("/* css/best-buys.css?v=4 */\n"));
+  assert.ok(SRC.startsWith("/* js/best-buys.js?v=5 */\n"));
+  assert.ok(CSS.startsWith("/* css/best-buys.css?v=5 */\n"));
   for (const id of ["bb-title", "bb-stamp", "bb-dot", "bb-sub", "bb-cover", "bb-toggle", "bb-what", "bb-meaning",
-    "bb-legend", "bb-list", "bb-hid-n", "bb-hid-body", "bb-copy", "bb-copy-box", "bb-unsaved", "bb-size", "bb-jump"]) {
+    "bb-legend", "bb-list", "bb-hid-n", "bb-hid-body", "bb-copy", "bb-copy-box", "bb-unsaved", "bb-size", "bb-jump", "bb-tf"]) {
     assert.equal((HTML.match(new RegExp(`id="${id}"`, "g")) || []).length, 1, id);
     assert.ok(SRC.includes(`$("${id}")`), `the script fills #${id}`);
   }
   assert.ok(!/id="reload-btn"|scan-btn/.test(HTML), "no SCAN button");
   assert.equal((SRC.match(/VivekUtil\.keepPlace\(/g) || []).length, 1);
-  assert.ok(SRC.indexOf("VivekUtil.keepPlace(") < SRC.indexOf("load(state.market);\n  }"), "before the first paint");
+  const first = SRC.indexOf("load(state.market, state.tf);\n  }");
+  assert.ok(first > 0 && SRC.indexOf("VivekUtil.keepPlace(") < first, "before the first paint");
   assert.equal(BB.listUrl("asx"), "data/best_buys/asx.json");
   assert.equal(BB.chartsUrl("nasdaq"), "data/best_buys/nasdaq_charts.json");
 });
@@ -764,8 +1125,8 @@ function copyRig(clipboardWorks) {
 // load() and loadCharts() as shipped, sharing one scope (and one `rereadFor`),
 // over a fetch that answers from a script: `lists` and `bars` are what the
 // site serves on each successive read (the last one repeats).
-function loadRig({ lists, bars, market = "asx" }) {
-  const state = { market, setup: "coiled", data: null, err: null, loading: true, charts: null, chartsStatus: "loading",
+function loadRig({ lists, bars, market = "asx", tf = "1d" }) {
+  const state = { market, tf, setup: "coiled", data: null, err: null, loading: true, charts: null, chartsStatus: "loading",
     chartTries: 0, chartTimer: 0, hidden: {}, saved: true, gen: 0, ctrl: null };
   const log = [], timers = [], painted = [];
   const next = (queue, n) => queue[Math.min(n, queue.length - 1)];
@@ -780,7 +1141,7 @@ function loadRig({ lists, bars, market = "asx" }) {
   const at = SRC.indexOf("  async function load(");
   const end = SRC.indexOf("/* ---- chrome");
   assert.ok(at > 0 && end > at, "best-buys.js no longer has load() and loadCharts() before its chrome block");
-  const scope = { state, fetchTimeout, listUrl: BB.listUrl, chartsUrl: BB.chartsUrl, chartsState: BB.chartsState, obj: BB.obj,
+  const scope = { state, fetchTimeout, listUrl: BB.listUrl, chartsUrl: BB.chartsUrl, fileTag: BB.fileTag, chartsState: BB.chartsState, obj: BB.obj,
     CHART_MAX_TRIES: BB.CHART_MAX_TRIES, CHART_RETRY_MS: BB.CHART_RETRY_MS,
     render: () => painted.push(state.loading ? "loading" : state.data ? `list ${state.data.generated_at}` : "no list"),
     renderList: () => painted.push(`bars ${BB.chartsState(state.chartsStatus, state.charts, state.data)}`),
@@ -806,7 +1167,7 @@ const OLD = "2026-07-23T06:50:11+00:00", NEW = "2026-07-24T06:50:09+00:00", NEWE
     const lame = clone(ASX); lame.summary.downloaded = 600;                 // a note under the line
     const state = { loading: false, data: lame, market: "asx", hidden: {} };
     const { renderHead } = pageFn(["renderHead"], { state, $: page.$, countsFor: BB.countsFor, coverage: BB.coverage,
-      staleOf: () => null, fmtMelb: (x) => String(x) });
+      isWeekly: BB.isWeekly, staleOf: () => null, fmtMelb: (x) => String(x) });
     renderHead();
     const { "bb-sub": sub, "bb-cover": cover, "bb-title": title, "bb-stamp": stamp } = page.els;
     assert.equal(sub.textContent, "200 of 638 names made the first cut, bars to Thu 23 Jul");
@@ -863,7 +1224,7 @@ const OLD = "2026-07-23T06:50:11+00:00", NEW = "2026-07-24T06:50:09+00:00", NEWE
   await testAsync("bars from a NEWER run than the list: the list is read again, and the new one is drawn", async () => {
     // a cached old list beside the new run's bars
     const rig = loadRig({ lists: [stamped(ASX, OLD), stamped(ASX, NEW)], bars: [stamped(ASX_CH, NEW)] });
-    rig.load("asx"); await flush();
+    rig.load("asx", "1d"); await flush();
     assert.deepEqual(rig.log, ["list asx.json", "bars asx_charts.json", "list asx.json", "bars asx_charts.json"]);
     assert.equal(rig.state.data.generated_at, NEW, "the list in hand is the new one");
     assert.equal(BB.chartsState(rig.state.chartsStatus, rig.state.charts, rig.state.data), "ok");
@@ -873,7 +1234,7 @@ const OLD = "2026-07-23T06:50:11+00:00", NEW = "2026-07-24T06:50:09+00:00", NEWE
   });
   await testAsync("it is read again ONCE for a pair of stamps: a list that stays old cannot loop", async () => {
     const rig = loadRig({ lists: [stamped(ASX, OLD)], bars: [stamped(ASX_CH, NEW)] });
-    rig.load("asx"); await flush();
+    rig.load("asx", "1d"); await flush();
     assert.equal(rig.reads("list"), 2, "the first read and one re-read");
     assert.equal(rig.reads("bars"), 2);
     assert.equal(rig.timers.length, 1, "after that only the bars are tried again");
@@ -886,7 +1247,7 @@ const OLD = "2026-07-23T06:50:11+00:00", NEW = "2026-07-24T06:50:09+00:00", NEWE
     assert.equal(rig.reads("list"), 2, "and no retry reads the list a third time");
     assert.equal(rig.reads("bars"), 2 + fired);
     // pressing the same market again later: the same pair is still remembered
-    rig.load("asx"); await flush();
+    rig.load("asx", "1d"); await flush();
     assert.equal(rig.reads("list"), 3, "one read for the press, no re-read on top");
     assert.ok(/let rereadFor = "";/.test(SRC) && !/Object\.assign\(state, \{[^}]*rereadFor/.test(SRC) && !/state\.rereadFor/.test(SRC),
       "the memory lives outside state, which every load resets");
@@ -894,7 +1255,7 @@ const OLD = "2026-07-23T06:50:11+00:00", NEW = "2026-07-24T06:50:09+00:00", NEWE
   await testAsync("a later run still out of step is a new pair, and gets its own one re-read", async () => {
     const rig = loadRig({ lists: [stamped(ASX, OLD), stamped(ASX, OLD), stamped(ASX, NEW)],
       bars: [stamped(ASX_CH, NEW), stamped(ASX_CH, NEW), stamped(ASX_CH, NEWER)] });
-    rig.load("asx"); await flush();
+    rig.load("asx", "1d"); await flush();
     assert.deepEqual([rig.reads("list"), rig.reads("bars")], [2, 2]);
     // the retry finds bars of a third run over a list that is still behind it
     rig.timers.shift().fn(); await flush();
@@ -907,7 +1268,7 @@ const OLD = "2026-07-23T06:50:11+00:00", NEW = "2026-07-24T06:50:09+00:00", NEWE
   await testAsync("bars OLDER than the list, or a stamp that cannot be read, retry the bars only", async () => {
     for (const [listAt, barsAt] of [[NEW, OLD], [NEW, "soon"], ["soon", NEW], [undefined, NEW]]) {
       const rig = loadRig({ lists: [stamped(ASX, listAt)], bars: [stamped(ASX_CH, barsAt)] });
-      rig.load("asx"); await flush();
+      rig.load("asx", "1d"); await flush();
       assert.deepEqual(rig.log, ["list asx.json", "bars asx_charts.json"], `${listAt} / ${barsAt}`);
       assert.equal(rig.timers.length, 1);
       await rig.runTimers();
@@ -916,18 +1277,77 @@ const OLD = "2026-07-23T06:50:11+00:00", NEW = "2026-07-24T06:50:09+00:00", NEWE
     }
     // the bars turn up on a retry: drawn, and the waiting stops
     const late = loadRig({ lists: [stamped(ASX, NEW)], bars: [stamped(ASX_CH, OLD), stamped(ASX_CH, NEW)] });
-    late.load("asx"); await flush();
+    late.load("asx", "1d"); await flush();
     late.timers.shift().fn(); await flush();
     assert.deepEqual([late.reads("list"), late.reads("bars"), late.timers.length], [1, 2, 0]);
     assert.equal(late.painted[late.painted.length - 1], "bars ok");
     // no bars file at all: dashed boxes, no retry, no re-read
     const none = loadRig({ lists: [stamped(ASX, NEW)], bars: [null] });
-    none.load("asx"); await flush();
+    none.load("asx", "1d"); await flush();
     assert.deepEqual([none.log.length, none.timers.length, none.state.chartsStatus], [2, 0, "absent"]);
+  });
+  await testAsync("the weekly list is read from its own two files, and a reply for the list no longer picked is dropped", async () => {
+    const wk = loadRig({ lists: [stamped(ASX_W, NEW)], bars: [stamped(ASX_W_CH, NEW)], tf: "1wk" });
+    wk.load("asx", "1wk"); await flush();
+    assert.deepEqual(wk.log, ["list asx_weekly.json", "bars asx_weekly_charts.json"]);
+    assert.equal(wk.state.data.timeframe, "1wk");
+    assert.equal(wk.painted[wk.painted.length - 1], "bars ok");
+    // its bars are a run behind: the retry half a minute later asks for the WEEKLY bars again, and draws them
+    const slow = loadRig({ lists: [stamped(ASX_W, NEW)], bars: [stamped(ASX_W_CH, OLD), stamped(ASX_W_CH, NEW)], tf: "1wk" });
+    slow.load("asx", "1wk"); await flush();
+    assert.equal(slow.timers[0].ms, BB.CHART_RETRY_MS);
+    slow.timers.shift().fn(); await flush();
+    assert.deepEqual(slow.log, ["list asx_weekly.json", "bars asx_weekly_charts.json", "bars asx_weekly_charts.json"]);
+    assert.equal(slow.painted[slow.painted.length - 1], "bars ok");
+    // Weekly is pressed while the daily read is out: the daily rows never land under it
+    const rig = loadRig({ lists: [stamped(ASX, NEW)], bars: [stamped(ASX_CH, NEW)] });
+    rig.load("asx", "1d");
+    rig.state.tf = "1wk";
+    await flush();
+    assert.deepEqual(rig.log, ["list asx.json"], "the reply is dropped: no rows, no bars");
+    assert.equal(rig.state.data, null);
+    // ...and the same for the bars: the list landed, the switch was pressed before its bars did
+    const late = loadRig({ lists: [stamped(ASX, NEW)], bars: [stamped(ASX_CH, NEW)] });
+    late.loadCharts("asx", "1d", (late.state.gen = 1), () => ({}));
+    late.state.tf = "1wk";
+    await flush();
+    assert.equal(late.state.charts, null, "daily bars are not kept for the weekly list");
+    // one re-read a pair of stamps is counted per timeframe: the daily pair's does not use up the weekly pair's
+    const both = loadRig({ lists: [stamped(ASX, OLD)], bars: [stamped(ASX_CH, NEW)] });
+    both.load("asx", "1d"); await flush();
+    assert.equal(both.reads("list"), 2);
+    both.state.tf = "1wk";
+    both.load("asx", "1wk"); await flush();
+    assert.equal(both.reads("list"), 4, "the weekly files, out of step by the same two stamps, get their own one re-read");
+    assert.deepEqual(both.log.slice(-2), ["list asx_weekly.json", "bars asx_weekly_charts.json"]);
+  });
+  await testAsync("a weekly row's full chart is drawn off the live history, with the saved candles standing in", async () => {
+    // A name on the PhaseMap scan and not on the deck's is drawn from a saved file of 220 days: 46 weekly candles
+    // under a small chart that shows 90 (review, 29 Dec 2026: 28 of the 80 ASX names that day).
+    const days = (n) => Array.from({ length: n }, (_, i) => ({ time: i * 86400, open: 1, high: 1, low: 1, close: 1 }));
+    const open = async ({ asked, saved = 220, live = 1500 }) => {
+      const calls = [], got = {};
+      const scope = { market: "asx", askedTF: asked, VIVEK_CRYPTO_SRC: null, VIVEK_CRYPTO_REF: null, cryptoSrcFor: () => null, isCryptoMarket: () => false,
+        noDisclaimer: (x) => x, vivekCryptoBars: async () => [], yfTickerFor: (s) => s + ".AX", DAILY_RANGE: "25y",
+        yahooBars: async (yf, range, interval) => { if (interval === "1h") return []; calls.push("live"); if (live == null) throw new Error("HTTP 502"); return days(live); },
+        pmChartBars: async () => { calls.push("saved"); return days(saved); }, cryptoIdentityOk: () => true, barsToVivekTF: (bars) => ({ bars: bars.length }),
+        bucketBars: (b, sec) => b.filter((x, i) => i % Math.round(sec / 86400) === 0), resampleWeekly: (b) => b.filter((x, i) => i % 5 === 4),
+        renderPartialHistory() {}, renderDataHonesty() {}, DATA_META: { source: "yahoo" }, render: (d) => { got.drawn = d; }, fail: (m) => { got.failed = m; },
+        chartFailMsg: (e) => e.message };
+      new Function(...Object.keys(scope), chartFn("pmOnlyFallback") + "\nreturn pmOnlyFallback;")(...Object.values(scope))("CCP", { name: "Credit Corp" }, null);
+      await flush();
+      const t = (got.drawn || { timeframes: {} }).timeframes;
+      return { calls, failed: got.failed, d: (t["1D"] || {}).bars, w: (t["1W"] || {}).bars };
+    };
+    assert.deepEqual(await open({ asked: "1W" }), { calls: ["live"], failed: undefined, d: 1500, w: 300 });
+    assert.deepEqual(await open({ asked: "" }), { calls: ["saved"], failed: undefined, d: 220, w: 44 }, "a daily row's chart is drawn as it was");
+    assert.deepEqual(await open({ asked: "1W", live: null }), { calls: ["live", "saved"], failed: undefined, d: 220, w: 44 }, "the feed is down: the saved candles");
+    assert.deepEqual(await open({ asked: "1W", live: 3 }), { calls: ["live", "saved"], failed: undefined, d: 220, w: 44 }, "or has next to nothing");
+    assert.equal((await open({ asked: "1W", live: null, saved: 0 })).failed, "HTTP 502", "neither: the page says so");
   });
   await testAsync("a re-read never lands on a market that has been left", async () => {
     const rig = loadRig({ lists: [stamped(ASX, OLD)], bars: [stamped(ASX_CH, NEW)] });
-    rig.load("asx");
+    rig.load("asx", "1d");
     rig.state.market = "nasdaq";                      // pressed while the ASX read is out
     await flush();
     assert.deepEqual(rig.log, ["list asx.json"], "the reply is dropped: no bars, no re-read");

@@ -151,7 +151,8 @@ def _run(clock, rows_edit=None):
 
 def test_the_rule_is_on_and_the_ruleset_moved_with_it():
     assert config.BEST_BUYS_EXCLUDE_PRODUCTS is True
-    assert config.BEST_BUYS_RULESET_VERSION == "1.1.0"
+    # 1.1.0 was this rule; 1.2.0 added the weekly list and moved nothing here.
+    assert tuple(int(x) for x in config.BEST_BUYS_RULESET_VERSION.split(".")) >= (1, 1, 0)
 
 
 def test_a_fund_that_matches_the_rules_is_left_out_and_counted(clock):

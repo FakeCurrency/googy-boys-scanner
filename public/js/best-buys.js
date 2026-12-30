@@ -1,10 +1,11 @@
-/* js/best-buys.js?v=4 */
+/* js/best-buys.js?v=5 */
 /* BEST BUYS: a watchlist of two chart shapes, grouped by sector. REPORT-ONLY.
  *
- * Reads two published files a market, `data/best_buys/<market>.json` (the
- * rows) and `data/best_buys/<market>_charts.json` (the bars for the mini
- * charts), and draws them. It posts nothing and knows nothing about the paper
- * book, the grades or any other lens.
+ * Reads two published files a market and timeframe, `data/best_buys/<market>.json`
+ * (the rows) and `data/best_buys/<market>_charts.json` (the bars for the mini
+ * charts), and draws them; the weekly list's two are `<market>_weekly.json`
+ * and `<market>_weekly_charts.json`. It posts nothing and knows nothing about
+ * the paper book, the grades or any other lens.
  *
  * WHAT BINDS THIS PAGE (owner, 26 Dec 2026):
  *
@@ -26,6 +27,14 @@
  *    `timeframe`, the count of bars from the bars it was handed, and the
  *    dashed line is the row's own closing high. What is written over a chart
  *    is the same for every row: it marks levels, it rates nothing.
+ * 6. DAILY OR WEEKLY IS ONE SWITCH (owner, 29 Dec 2026: "Cant we make this
+ *    scanner on the best buys page toggle between a weekly and daily"). The
+ *    weekly list is the SAME rules and numbers read on weekly candles, written
+ *    by the same run; the page only asks for the other pair of files. Every
+ *    sentence, tile and key counts in the list's own bars ("60-week high"),
+ *    read off the file's `timeframe`; "traded a day" stays a day on both. A
+ *    name hidden on one timeframe is not hidden on the other: he judged that
+ *    chart. A weekly row's link opens the full chart on Weekly (`tf=1W`).
  *
  * The functions between the two "pure" marks touch no page state; they are
  * sliced out by name and run by test/best_buys.test.js.
@@ -56,10 +65,25 @@
   // than TAG_GAP would sit on each other, so the lower one is moved down.
   const CH = { H: 100, PRICE: 78, VOL: 20, PAD: 0.06, BODY: 0.62, MIN_BODY: 1.2, LOG_RATIO: 3,
                TAG_GAP: 14, TAG_MIN: 7, TAG_MAX: 94 };
-  // The list file's `timeframe`, as the letter on a chart, the word, and what
-  // one bar is. One this table does not hold is not named (never a guess).
-  const TIMEFRAMES = { "1d": ["D", "Daily", "trading days"], "1wk": ["W", "Weekly", "weeks"],
-                       "1w": ["W", "Weekly", "weeks"], "1mo": ["M", "Monthly", "months"] };
+  // The list file's `timeframe`: the letter on a chart, the word, what one bar
+  // is, and how a sentence counts its bars. One this table does not hold is
+  // not named on a chart (never a guess).
+  const TIMEFRAMES = {
+    "1d": { code: "D", word: "Daily", unit: "trading days", one: "day", many: "days", abbr: "d" },
+    "1wk": { code: "W", word: "Weekly", unit: "weeks", one: "week", many: "weeks", abbr: "w" },
+    "1w": { code: "W", word: "Weekly", unit: "weeks", one: "week", many: "weeks", abbr: "w" },
+    "1mo": { code: "M", word: "Monthly", unit: "months", one: "month", many: "months", abbr: "mo" },
+  };
+  // The two lists a market has, in the order of the switch's buttons
+  // (scanner/config.py BEST_BUYS_TIMEFRAMES), and what each one's two files
+  // are called (scanner/best_buys/run.py FILE_TAG). Held to both by
+  // tests/test_best_buys_weekly.py. The choice is kept on this device.
+  const TF_ORDER = ["1d", "1wk"];
+  const FILE_TAG = { "1d": "", "1wk": "_weekly" };
+  const TF_KEY = "bb-tf";
+  // The full chart's own name for a list's timeframe, sent as `tf` so a weekly
+  // row opens on weekly candles. Daily is the chart's own default: nothing sent.
+  const CHART_TF = { "1wk": "1W" };
   // The two chart sizes; the choice is kept on this device.
   const SIZES = ["l", "xl"];
   const SIZE_KEY = "bb-size";
@@ -80,6 +104,15 @@
   function isMarket(m) { return MARKETS.indexOf(m) >= 0; }
   function isSetup(s) { return own(SETUP_LABEL, String(s)); }
   function isSize(s) { return SIZES.indexOf(s) >= 0; }
+  function isTf(t) { return TF_ORDER.indexOf(t) >= 0; }
+  // How a list counts: in weeks on the weekly one; in days on the daily one and
+  // on a file that names no timeframe this table holds (every list before the
+  // weekly one existed).
+  function countsIn(tf) {
+    const k = String(tf == null ? "" : tf).toLowerCase();
+    return own(TIMEFRAMES, k) ? TIMEFRAMES[k] : TIMEFRAMES["1d"];
+  }
+  function isWeekly(tf) { return countsIn(tf).code === "W"; }
 
   // "4.6" from 4.63, "8" from 8.0: one decimal under 10, none from 10 up.
   function fmtNum(x) {
@@ -98,6 +131,8 @@
     return c + Math.round(v);
   }
   function days(n) { return n === 1 ? "1 day" : `${n} days`; }
+  // A count of the list's own bars: "3 days" on the daily list, "3 weeks" on the weekly.
+  function span(n, tf) { const w = countsIn(tf); return n === 1 ? `1 ${w.one}` : `${n} ${w.many}`; }
   // "Thu 24 Dec" out of "2026-12-24"; anything else as it came. Spelled here,
   // not by the browser's locale (which writes "July" and "Sept" in full).
   function dayLabel(ymd) {
@@ -120,28 +155,39 @@
     return n.toUpperCase() === String(symbol == null ? "" : symbol).toUpperCase() ? "" : n;
   }
   // The chart page takes the bare ticker and the market (it adds ".AX" itself).
-  // `src` is letters only: the list page's place is kept by it (js/util.js).
-  function chartHref(market, symbol) {
+  // `src` is letters only: the list page's place is kept by it (js/util.js),
+  // and the row is known by the link up to there, so `tf` comes after it.
+  function chartHref(market, symbol, tf) {
     return "chart.html?s=" + encodeURIComponent(symbol == null ? "" : symbol) +
-      "&m=" + encodeURIComponent(market) + "&src=bestbuys";
+      "&m=" + encodeURIComponent(market) + "&src=bestbuys" +
+      (own(CHART_TF, String(tf)) ? "&tf=" + CHART_TF[tf] : "");
   }
-  function listUrl(market) { return `data/best_buys/${market}.json`; }
-  function chartsUrl(market) { return `data/best_buys/${market}_charts.json`; }
+  function fileTag(tf) { return own(FILE_TAG, String(tf)) ? FILE_TAG[tf] : ""; }
+  function listUrl(market, tf) { return `data/best_buys/${market}${fileTag(tf)}.json`; }
+  function chartsUrl(market, tf) { return `data/best_buys/${market}${fileTag(tf)}_charts.json`; }
 
   // ── pure: hidden names (this device only) ────────────────────────────────
-  function hiddenKey(market, symbol) { return `${market}:${String(symbol == null ? "" : symbol).toUpperCase()}`; }
-  function isHidden(hidden, market, symbol) { return own(obj(hidden), hiddenKey(market, symbol)); }
+  // A name is hidden on the timeframe it was judged on. The daily list's keys
+  // are what they always were ("asx:BHP"); the weekly list's end ":w".
+  function hiddenKey(market, symbol, tf) {
+    return `${market}:${String(symbol == null ? "" : symbol).toUpperCase()}${isWeekly(tf) ? ":w" : ""}`;
+  }
+  function isHidden(hidden, market, symbol, tf) { return own(obj(hidden), hiddenKey(market, symbol, tf)); }
   // What is stored for one hidden name: which list it was on, when, the bar
-  // and price it was hidden at, and the figures the rules measured.
-  function hiddenEntry(row, nowIso) {
+  // and price it was hidden at, and the figures the rules measured. A weekly
+  // row's figures count in weeks, so its entry says so; one with no
+  // `timeframe` is a daily row's, as every entry was.
+  function hiddenEntry(row, nowIso, tf) {
     const r = obj(row);
     const e = { setup: r.setup, hidden_at: nowIso, last_bar: r.last_bar, price: r.price };
+    if (isWeekly(tf)) e.timeframe = "1wk";
     KEPT_FIGURES.forEach((k) => { e[k] = r[k]; });
     return e;
   }
   // New objects, never the old one changed: the caller keeps what it had if the save fails.
-  function withHidden(hidden, market, row, nowIso) {
-    return Object.assign({}, obj(hidden), { [hiddenKey(market, obj(row).symbol)]: hiddenEntry(row, nowIso) });
+  function withHidden(hidden, market, row, nowIso, tf) {
+    return Object.assign({}, obj(hidden),
+      { [hiddenKey(market, obj(row).symbol, tf)]: hiddenEntry(row, nowIso, tf) });
   }
   function withoutHidden(hidden, key) {
     const out = {};
@@ -166,24 +212,26 @@
   // The foot's list: every hidden name on this device, newest first.
   function hiddenList(hidden) {
     return Object.keys(obj(hidden)).map((key) => {
-      const at = key.indexOf(":");
-      return { key, market: key.slice(0, at), symbol: key.slice(at + 1), entry: obj(hidden[key]) };
+      const at = key.indexOf(":"), rest = key.slice(at + 1), weekly = /.:w$/.test(rest);
+      return { key, market: key.slice(0, at), symbol: weekly ? rest.slice(0, -2) : rest, weekly,
+               entry: obj(hidden[key]) };
     }).sort((a, b) => String(b.entry.hidden_at || "").localeCompare(String(a.entry.hidden_at || "")) ||
       a.key.localeCompare(b.key));
   }
 
   // ── pure: the list ───────────────────────────────────────────────────────
-  // One list's rows for a market, the hidden ones taken out, in ticker order.
-  function rowsFor(results, setup, market, hidden) {
+  // One list's rows for a market, the ones hidden on its timeframe taken out,
+  // in ticker order.
+  function rowsFor(results, setup, market, hidden, tf) {
     return (Array.isArray(results) ? results : [])
-      .filter((r) => r && r.setup === setup && !isHidden(hidden, market, r.symbol))
+      .filter((r) => r && r.setup === setup && !isHidden(hidden, market, r.symbol, tf))
       .sort((a, b) => String(a.symbol).localeCompare(String(b.symbol)));
   }
   // The two numbers on the toggle. null (a dash) with no list in hand, never 0.
   function countsFor(payload, market, hidden) {
     if (!payload || !Array.isArray(payload.results)) return { coiled: null, retest: null };
     const out = {};
-    SETUPS.forEach(([key]) => { out[key] = rowsFor(payload.results, key, market, hidden).length; });
+    SETUPS.forEach(([key]) => { out[key] = rowsFor(payload.results, key, market, hidden, payload.timeframe).length; });
     return out;
   }
   // Sectors by how many rows each holds (ties by name), "No sector listed"
@@ -201,9 +249,10 @@
   }
 
   // ── pure: the words (every rule number comes from `params`) ──────────────
-  // One sentence saying what the chosen list is.
-  function setupSentence(setup, params) {
-    const p = obj(params);
+  // One sentence saying what the chosen list is, counted in the list's own bars.
+  function setupSentence(setup, params, tf) {
+    const p = obj(params), w = countsIn(tf);
+    const now = isWeekly(tf) ? "the latest close" : "today's close";
     const need = setup === "coiled"
       ? ["sma_fast", "sma_slow", "range_len", "coil_min_bars_since_high", "coil_min_below_high_pct", "coil_max_atr_rank"]
       : ["sma_slow", "range_len", "retest_max_bars_since_high", "retest_min_below_high_pct", "retest_max_below_high_pct"];
@@ -211,78 +260,91 @@
     if (setup === "coiled") {
       const quiet = p.coil_max_atr_rank === 0.5 ? "the quieter half"
         : `the quietest ${fmtNum(p.coil_max_atr_rank * 100)}%`;
-      return `Strong, quiet and not at its high: above its ${p.sma_fast}- and ${p.sma_slow}-day averages, ` +
-        `in the upper part of its ${p.range_len}-day range, last ${p.range_len}-day closing high more than ` +
-        `${days(p.coil_min_bars_since_high)} ago and at least ${fmtNum(p.coil_min_below_high_pct)}% above ` +
-        `today's close, a daily range in ${quiet} of its own history.`;
+      return `Strong, quiet and not at its high: above its ${p.sma_fast}- and ${p.sma_slow}-${w.one} averages, ` +
+        `in the upper part of its ${p.range_len}-${w.one} range, last ${p.range_len}-${w.one} closing high more than ` +
+        `${span(p.coil_min_bars_since_high, tf)} ago and at least ${fmtNum(p.coil_min_below_high_pct)}% above ` +
+        `${now}, a ${w.word.toLowerCase()} range in ${quiet} of its own history.`;
     }
-    return `Made a ${p.range_len}-day closing high in the last ${days(p.retest_max_bars_since_high)} and has ` +
+    return `Made a ${p.range_len}-${w.one} closing high in the last ${span(p.retest_max_bars_since_high, tf)} and has ` +
       `come back ${fmtNum(p.retest_min_below_high_pct)}% to ${fmtNum(p.retest_max_below_high_pct)}% from it, ` +
-      `still above its ${p.sma_slow}-day average.`;
+      `still above its ${p.sma_slow}-${w.one} average.`;
   }
-  // The plain figures under one row's chart, for the list it is on.
-  function figures(row, params, market) {
-    const r = obj(row), p = obj(params), out = [];
-    const len = num(p.range_len) == null ? "" : `${p.range_len}-day `;
+  // The plain figures under one row's chart, for the list it is on. Every
+  // length is in the list's own bars; what a share trades is always a day's.
+  function figures(row, params, market, tf) {
+    const r = obj(row), p = obj(params), w = countsIn(tf), out = [];
+    const len = num(p.range_len) == null ? "" : `${p.range_len}-${w.one} `;
     const below = num(r.below_high_pct), since = num(r.bars_since_high);
     if (below != null && since != null) {
       out.push(r.setup === "retest"
-        ? `New ${len}high ${days(since)} ago, now ${fmtNum(below)}% under it`
-        : `${fmtNum(below)}% under its ${len}high, set ${days(since)} ago`);
+        ? `New ${len}high ${span(since, tf)} ago, now ${fmtNum(below)}% under it`
+        : `${fmtNum(below)}% under its ${len}high, set ${span(since, tf)} ago`);
     }
     const slow = num(r.vs_sma_slow_pct);
     if (slow != null && num(p.sma_slow) != null) {
-      out.push(`${fmtNum(slow)}% ${slow < 0 ? "below" : "above"} its ${p.sma_slow}-day average`);
+      out.push(`${fmtNum(slow)}% ${slow < 0 ? "below" : "above"} its ${p.sma_slow}-${w.one} average`);
     }
-    if (num(r.rsi) != null) out.push(`RSI ${Math.round(r.rsi)}`);
+    if (num(r.rsi) != null) out.push(`${isWeekly(tf) ? "Weekly RSI" : "RSI"} ${Math.round(r.rsi)}`);
     if (num(r.turnover) != null) out.push(`${fmtMoney(r.turnover, market)} traded a day`);
     return out;
   }
   // The same figures as short tiles, [label, value]: each stands alone, so a
   // row can be read at a glance. A missing figure has no tile, never a 0.
-  function stats(row, params, market) {
-    const r = obj(row), p = obj(params), out = [];
-    const len = num(p.range_len) == null ? "" : `${p.range_len}d `;
+  function stats(row, params, market, tf) {
+    const r = obj(row), p = obj(params), w = countsIn(tf), out = [];
+    const len = num(p.range_len) == null ? "" : `${p.range_len}${w.abbr} `;
     const signed = (v) => `${v < 0 ? "\u2212" : "+"}${fmtNum(v)}%`;
     if (num(r.below_high_pct) != null) out.push([`Under ${len}high`, `${fmtNum(r.below_high_pct)}%`]);
-    if (num(r.bars_since_high) != null) out.push(["Since high", days(r.bars_since_high)]);
+    if (num(r.bars_since_high) != null) out.push(["Since high", span(r.bars_since_high, tf)]);
     if (num(r.vs_sma_slow_pct) != null && num(p.sma_slow) != null) {
-      out.push([`vs ${p.sma_slow}d average`, signed(r.vs_sma_slow_pct)]);
+      out.push([`vs ${p.sma_slow}${w.abbr} average`, signed(r.vs_sma_slow_pct)]);
     }
     if (num(r.change_pct) != null && num(p.change_len) != null) {
-      out.push([`${p.change_len}-day change`, signed(r.change_pct)]);
+      out.push([`${p.change_len}-${w.one} change`, signed(r.change_pct)]);
     }
-    if (num(r.rsi) != null) out.push(["RSI", String(Math.round(r.rsi))]);
+    if (num(r.rsi) != null) out.push([isWeekly(tf) ? "Weekly RSI" : "RSI", String(Math.round(r.rsi))]);
     if (num(r.turnover) != null) out.push(["Traded a day", fmtMoney(r.turnover, market)]);
     return out;
   }
   // The fold: what each figure on a row means, and what was left out first.
+  // Worded for the list in hand, off its own `timeframe`.
   function meaningItems(payload, market) {
     const p = obj(obj(payload).params), s = obj(obj(payload).summary);
     if (num(p.range_len) == null || num(p.sma_slow) == null) return [];
+    const tf = obj(payload).timeframe, w = countsIn(tf), weekly = isWeekly(tf);
+    const now = weekly ? "the latest close" : "today's close";
     const floor = num(obj(p.min_turnover)[market]);
     const items = [
-      ["Days", "Trading days: one for each daily price, so a week is 5."],
-      [`${p.range_len}-day high`, `The highest daily close of the last ${p.range_len} trading days. A row says how ` +
-        `far today's close is under it and how long ago it was set.`],
-      [`${p.sma_slow}-day average`, `The average close of the last ${p.sma_slow} trading days (the ` +
-        `${num(p.sma_fast) == null ? "shorter" : p.sma_fast + "-day"} one is the other line on each chart). A row ` +
-        `says how far today's close is above it.`],
+      weekly
+        ? ["Weeks", "This is the weekly list: the same rules and the same numbers as the daily one, counted in " +
+            "weekly candles. One candle is one week of trading, Monday to Friday, and the newest is the week so " +
+            "far until its last session is in."]
+        : ["Days", "Trading days: one for each daily price, so a week is 5."],
+      [`${p.range_len}-${w.one} high`, `The highest ${w.word.toLowerCase()} close of the last ${p.range_len} ${w.unit}. A row says how ` +
+        `far ${now} is under it and how long ago it was set.`],
+      [`${p.sma_slow}-${w.one} average`, `The average close of the last ${p.sma_slow} ${w.unit} (the ` +
+        `${num(p.sma_fast) == null ? "shorter" : p.sma_fast + "-" + w.one} one is the other line on each chart). A row ` +
+        `says how far ${now} is above it.`],
     ];
     if (num(p.change_len) != null) {
-      items.push([`${p.change_len}-day change`, `How far today's close is from the close ` +
-        `${days(p.change_len)} earlier.`]);
+      items.push([`${p.change_len}-${w.one} change`, `How far ${now} is from the close ` +
+        `${span(p.change_len, tf)} earlier.`]);
     }
     if (num(p.rsi_len) != null && num(p.rsi_min) != null && num(p.rsi_max) != null) {
-      items.push(["RSI", `A 0 to 100 reading of how much of the last ${p.rsi_len} days' movement was up. ` +
+      items.push([weekly ? "Weekly RSI" : "RSI", `A 0 to 100 reading of how much of the last ${p.rsi_len} ${w.many}' movement was up. ` +
         `Both lists keep ${fmtNum(p.rsi_min)} to ${fmtNum(p.rsi_max)}: rising, not stretched.`]);
     }
     if (floor != null && num(p.turnover_len) != null) {
-      items.push(["Traded a day", `The average value of shares traded a day over the last ${p.turnover_len} days. ` +
+      items.push(["Traded a day", (weekly ? "Counted in days on the weekly list too. " : "") +
+        `The average value of shares traded a day over the last ${p.turnover_len} days. ` +
         `A name under ${fmtMoney(floor, market)} a day is left out` +
         (num(p.max_zero_vol_days) != null && num(p.zero_vol_len) != null
           ? `, and so is one with more than ${days(p.max_zero_vol_days)} without a trade in the last ${p.zero_vol_len}.`
           : ".")]);
+    }
+    if (weekly && num(p.min_bars) != null) {
+      items.push(["History", `A name needs ${p.min_bars} weekly candles, about ${fmtNum(p.min_bars / 52)} years of ` +
+        `prices, so a newer listing can be on the daily list and not on this one.`]);
     }
     const skipped = obj(s.skipped_by_reason);
     const why = Object.keys(skipped).filter((k) => num(skipped[k]) > 0).sort()
@@ -323,7 +385,12 @@
   function coverage(payload) {
     const s = obj(obj(payload).summary), fmt = (v) => v.toLocaleString("en-AU");
     const all = num(s.universe), got = num(s.downloaded), seen = num(s.screened), old = num(s.stale_frames);
-    const bar = isDay(obj(payload).last_closed_bar) ? `bars to ${dayLabel(payload.last_closed_bar)}` : "";
+    // The weekly list's newest candle is the week so far until its week is over
+    // (the file's own `week_closed`).
+    const weekly = isWeekly(obj(payload).timeframe);
+    const bar = isDay(obj(payload).last_closed_bar)
+      ? `${weekly ? "weekly bars" : "bars"} to ${dayLabel(payload.last_closed_bar)}` +
+        (weekly && payload.week_closed === false ? ", the week so far" : "") : "";
     if (seen == null) return { line: bar, note: "", partial: false };
     const line = (all == null ? `${fmt(seen)} names made the first cut`
       : `${fmt(seen)} of ${fmt(all)} names made the first cut`) +
@@ -337,12 +404,15 @@
 
   // ── pure: mini charts ────────────────────────────────────────────────────
   // "wait" = same-size dashed boxes (loading, or bars from another run);
-  // "absent" = no bars file; "ok" = draw. The join is the run's own stamp.
+  // "absent" = no bars file; "ok" = draw. The join is the run's own stamp, and
+  // bars that say which timeframe they are must say the list's (a file from
+  // before 29 Dec 2026 says none: those were daily, and so was their list).
   function chartsState(status, charts, payload) {
     if (status === "loading") return "wait";
     if (status !== "ok") return "absent";
-    const g = obj(charts).generated_at;
-    return typeof g === "string" && g === obj(payload).generated_at ? "ok" : "wait";
+    const c = obj(charts), p = obj(payload), g = c.generated_at;
+    return typeof g === "string" && g === p.generated_at &&
+      (c.timeframe == null || c.timeframe === p.timeframe) ? "ok" : "wait";
   }
   // The row's bars, or null: an own key only, and only when they end on the
   // bar the row was screened on.
@@ -392,13 +462,17 @@
       floor = at + CH.TAG_GAP;
       return { y, at: Math.round(at * 10) / 10, price };
     };
-    return { high: place(obj(r).high_close), last: place(c.length ? c[c.length - 1] : null), low: place(sc.lo) };
+    // The bars are kept at fewer figures than the row's price: the same close,
+    // so the tag says it as the head of the card does (never 16.29 beside 16.28).
+    const end = c.length ? c[c.length - 1] : null, px = posNum(obj(r).price);
+    const close = end != null && px != null && Math.abs(px - end) <= end * 1e-3 ? px : end;
+    return { high: place(obj(r).high_close), last: place(close), low: place(sc.lo) };
   }
   // The file's timeframe as { code, word, unit }, or null for one with no name here.
   function timeframeOf(tf) {
     const k = String(tf == null ? "" : tf).toLowerCase();
     if (!own(TIMEFRAMES, k)) return null;
-    const [code, word, unit] = TIMEFRAMES[k];
+    const { code, word, unit } = TIMEFRAMES[k];
     return { code, word, unit };
   }
   // One row's chart as an inline SVG string, or "" when the bars are unusable.
@@ -463,7 +537,7 @@
           `${isDay(obj(s).end) ? ` to ${esc(dayLabel(s.end))}` : ""}</span>` +
         `<span class="bb-x-open">Full chart \u203a</span></span>` +
       (m && m.high ? `<span class="bb-hl" style="--y:${m.high.y}"></span>` : "") +
-      (m ? tag(" is-high", m.high, num(c.rangeLen) == null ? "High" : `${c.rangeLen}D high`) +
+      (m ? tag(" is-high", m.high, num(c.rangeLen) == null ? "High" : `${c.rangeLen}${countsIn(c.tf).code} high`) +
            tag(" is-last", m.last, "Close") + tag("", m.low, "Low") : "");
   }
   // The chart slot for one row: the chart, linked to the full one, with what
@@ -480,22 +554,22 @@
   function legendHTML(smas, tf, rangeLen) {
     const a = Array.isArray(smas) ? smas.filter((x) => num(x) != null).slice(0, 2) : [];
     if (a.length < 2) return "";
-    const t = timeframeOf(tf);
+    const t = timeframeOf(tf), one = countsIn(tf).one;
     return (t ? `<span class="bb-key"><i class="bb-key-tf" aria-hidden="true">${esc(t.code)}</i>${esc(t.word)} candles</span>` : "") +
       a.map((len, j) => `<span class="bb-key"><i class="bb-key-line s${j}" aria-hidden="true"></i>` +
-        `${esc(len)}-day average</span>`).join("") +
+        `${esc(len)}-${one} average</span>`).join("") +
       (num(rangeLen) != null ? `<span class="bb-key"><i class="bb-key-line is-dash" aria-hidden="true"></i>` +
-        `${esc(rangeLen)}-day closing high</span>` : "");
+        `${esc(rangeLen)}-${one} closing high</span>` : "");
   }
 
   // ── pure: markup ─────────────────────────────────────────────────────────
   function rowHTML(r, market, params, charts, cstate, tf) {
-    const href = chartHref(market, r.symbol);
+    const href = chartHref(market, r.symbol, tf);
     const name = cleanName(r.name, r.symbol);
     const s = seriesFor(charts, r);
     // The tiles are the figures at a glance; the same figures in plain words
     // are the strip's tooltip (a tap shows it on a touch screen).
-    const said = figures(r, params, market).join(" \u00b7 ");
+    const said = figures(r, params, market, tf).join(" \u00b7 ");
     return `<article class="bb-row" data-sym="${esc(r.symbol)}">` +
       `<div class="bb-head">` +
         `<a class="bb-sym" href="${esc(href)}">${esc(r.symbol)}</a>` +
@@ -506,7 +580,7 @@
       `</div>` +
       chartHTML(href, s, cstate, cstate === "ok" && s ? overlayHTML(s, r, { tf, rangeLen: obj(params).range_len }) : "") +
       `<ul class="bb-stats"${said ? ` title="${esc(said)}"` : ""}>` +
-        stats(r, params, market).map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join("") + `</ul>` +
+        stats(r, params, market, tf).map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join("") + `</ul>` +
     `</article>`;
   }
   function listHTML(rows, market, params, charts, cstate, tf) {
@@ -529,13 +603,15 @@
     if (!list.length) return `<p class="bb-hid-none">Nothing is hidden.</p>`;
     return `<ul class="bb-hid-list">` + list.map((x) =>
       `<li><b>${esc(x.symbol)}</b> <span class="bb-hid-mk">${esc(x.market.toUpperCase())}</span>` +
-      `<span class="bb-hid-what">${esc(SETUP_LABEL[x.entry.setup] || "")}` +
+      `<span class="bb-hid-what">${x.weekly ? "Weekly \u00b7 " : ""}${esc(SETUP_LABEL[x.entry.setup] || "")}` +
       `${melbDay(x.entry.hidden_at) ? ", hidden " + esc(dayLabel(melbDay(x.entry.hidden_at))) : ""}</span>` +
       `<button type="button" class="bb-back" data-back="${esc(x.key)}">Put back</button></li>`).join("") + `</ul>`;
   }
   // ── pure: end ────────────────────────────────────────────────────────────
 
-  const state = { market: "asx", setup: "coiled", data: null, err: null, loading: true,
+  const state = { market: "asx", setup: "coiled",
+                  tf: "1d",     // which list: "1d" daily, "1wk" weekly
+                  data: null, err: null, loading: true,
                   charts: null, chartsStatus: "loading", chartTries: 0, chartTimer: 0,
                   hidden: {}, saved: true,
                   size: "l",    // chart size: "l" two to a row, "xl" one to a row
@@ -559,6 +635,15 @@
   function setupFromUrl(left) {
     return [new URLSearchParams(location.search).get("set"), left, getSaved("bb-setup")].find(isSetup) || "coiled";
   }
+  // Daily or weekly: the address, else the list of the chart whose "← Best
+  // buys" led here (a weekly row's link says so, a daily row's says nothing),
+  // else the one left for a chart, else the last one picked, else Daily.
+  function tfFromUrl(left) {
+    const chart = VivekUtil.fromChart();
+    const from = chart && chart.get("src") === "bestbuys"
+      ? TF_ORDER.find((k) => own(CHART_TF, k) && CHART_TF[k] === chart.get("tf")) || "1d" : null;
+    return [new URLSearchParams(location.search).get("tf"), from, left, getSaved(TF_KEY)].find(isTf) || "1d";
+  }
   function keepInUrl(key, value) {
     try {
       const u = new URL(location.href);
@@ -567,17 +652,17 @@
     } catch (_) { /* the address stays as it was */ }
   }
 
-  async function load(market) {
+  async function load(market, tf) {
     // The rows go the moment a load starts; the old load's fetch is aborted,
     // and its generation makes any late reply a no-op, so one market's rows
-    // never sit under the other's heading.
+    // never sit under the other's heading, nor the daily list under Weekly.
     state.gen = (state.gen || 0) + 1;
     const gen = state.gen;
     if (state.ctrl) { try { state.ctrl.abort(); } catch (_) { /* already done */ } }
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
     state.ctrl = ctrl;
     clearTimeout(state.chartTimer);
-    const superseded = () => gen !== state.gen || market !== state.market;
+    const superseded = () => gen !== state.gen || market !== state.market || tf !== state.tf;
     const opts = () => (ctrl ? { cache: "no-cache", signal: ctrl.signal } : { cache: "no-cache" });
     Object.assign(state, { loading: true, err: null, data: null, charts: null, chartsStatus: "loading", chartTries: 0 });
     render();
@@ -585,7 +670,7 @@
     try {
       // Scoped to the fetch and the parse. The renderer runs AFTER, outside:
       // a renderer fault must not read as "the list is not there yet".
-      const res = await fetchTimeout(listUrl(market), opts());
+      const res = await fetchTimeout(listUrl(market, tf), opts());
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       payload = await res.json();
       // A 200 with no results list is a failed read, not a quiet day.
@@ -600,17 +685,17 @@
     state.data = payload;
     state.loading = false;
     render();
-    loadCharts(market, gen, opts);   // beside the list, never in its way
+    loadCharts(market, tf, gen, opts);   // beside the list, never in its way
   }
 
   // The bars for the mini charts. Absent or broken = dashed boxes, never an
   // error on the page. A file from another run is read again a few times.
   let rereadFor = "";                            // outside `state`: load() must not reset it
-  async function loadCharts(market, gen, opts) {
-    const superseded = () => gen !== state.gen || market !== state.market;
+  async function loadCharts(market, tf, gen, opts) {
+    const superseded = () => gen !== state.gen || market !== state.market || tf !== state.tf;
     let charts = null, status = "absent";
     try {
-      const res = await fetchTimeout(chartsUrl(market), opts());
+      const res = await fetchTimeout(chartsUrl(market, tf), opts());
       if (res.ok) { charts = await res.json(); status = charts && typeof charts === "object" ? "ok" : "absent"; }
     } catch (_) { /* dashed boxes */ }
     if (superseded()) return;
@@ -620,14 +705,14 @@
     if (status !== "ok" || chartsState(status, charts, state.data) !== "wait") return;
     // Bars from a NEWER run than the list in hand: the list is the old one, so
     // read it again, once for that pair of stamps (it cannot loop).
-    const pair = `${market} ${obj(state.data).generated_at} ${charts.generated_at}`;
+    const pair = `${market} ${fileTag(tf)} ${obj(state.data).generated_at} ${charts.generated_at}`;
     if (Date.parse(charts.generated_at) > Date.parse(obj(state.data).generated_at) && rereadFor !== pair) {
       rereadFor = pair;
-      load(market);
+      load(market, tf);
       return;
     }
     if (++state.chartTries < CHART_MAX_TRIES) {
-      state.chartTimer = setTimeout(() => { if (!superseded()) loadCharts(market, gen, opts); }, CHART_RETRY_MS);
+      state.chartTimer = setTimeout(() => { if (!superseded()) loadCharts(market, tf, gen, opts); }, CHART_RETRY_MS);
     }
   }
 
@@ -652,7 +737,8 @@
     }
     const c = countsFor(state.data, state.market, state.hidden);
     const n = c.coiled + c.retest;
-    title.textContent = `BEST BUYS · ${n} ${n === 1 ? "name" : "names"}`;
+    // The weekly list says so in its heading; the daily one reads as it always did.
+    title.textContent = `BEST BUYS · ${isWeekly(state.data.timeframe) ? "WEEKLY · " : ""}${n} ${n === 1 ? "name" : "names"}`;
     const cov = coverage(state.data);
     const stale = staleOf(state.data, Date.now());
     dot.className = stale ? "deck-dot is-stale warn" : (cov.partial ? "deck-dot is-partial warn" : "deck-dot is-fresh");
@@ -670,7 +756,17 @@
       return `<button type="button" class="fpill${on ? " is-active" : ""}" data-setup="${esc(key)}" ` +
         `aria-pressed="${on ? "true" : "false"}">${esc(label)} <b>${c[key] == null ? "–" : c[key]}</b></button>`;
     }).join("");
-    $("bb-what").textContent = setupSentence(state.setup, state.data && state.data.params);
+    $("bb-what").textContent = setupSentence(state.setup, state.data && state.data.params,
+      state.data && state.data.timeframe);
+  }
+
+  // Daily or weekly: the pressed button of the two.
+  function renderTf() {
+    document.querySelectorAll("#bb-tf [data-tf]").forEach((b) => {
+      const on = b.dataset.tf === state.tf;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
   }
 
   function renderMarkets() {
@@ -682,7 +778,8 @@
   }
 
   function emptyHTML() {
-    const mk = esc(state.market.toUpperCase());
+    const weekly = isWeekly(state.tf);
+    const mk = (weekly ? "weekly " : "") + esc(state.market.toUpperCase());
     if (state.loading) return `<p class="bb-empty">Loading…</p>`;
     if (state.err) {
       if (loadFailKind(state.err) === "missing") {
@@ -693,18 +790,18 @@
     }
     const all = ((state.data && state.data.results) || []).filter((r) => r && r.setup === state.setup).length;
     if (all) return `<p class="bb-empty">Every name on this list is hidden on this device. They are at the foot of the page.</p>`;
-    return `<p class="bb-empty">Nothing fits today.</p>`;
+    return `<p class="bb-empty">${weekly ? "Nothing fits on weekly candles today." : "Nothing fits today."}</p>`;
   }
 
   function renderList() {
     const list = $("bb-list");
-    const rs = state.data ? rowsFor(state.data.results, state.setup, state.market, state.hidden) : [];
-    const cstate = chartsState(state.chartsStatus, state.charts, state.data);
     const tf = obj(state.data).timeframe, params = obj(obj(state.data).params);
+    const rs = state.data ? rowsFor(state.data.results, state.setup, state.market, state.hidden, tf) : [];
+    const cstate = chartsState(state.chartsStatus, state.charts, state.data);
     list.innerHTML = rs.length
       ? listHTML(rs, state.market, params, state.charts, cstate, tf) : emptyHTML();
     const retry = $("bb-retry");
-    if (retry) retry.addEventListener("click", () => load(state.market));
+    if (retry) retry.addEventListener("click", () => load(state.market, state.tf));
     $("bb-jump").innerHTML = rs.length ? jumpHTML(rs) : "";
     const key = $("bb-legend");
     key.innerHTML = rs.length ? legendHTML(obj(state.charts).smas || [params.sma_fast, params.sma_slow],
@@ -750,6 +847,7 @@
   function render() {
     renderHead();
     renderMarkets();
+    renderTf();
     renderToggle();
     renderSize();
     renderList();
@@ -787,11 +885,13 @@
   function init() {
     // Back from a chart (js/util.js): the list he was on, and the place on it.
     const back = VivekUtil.keepPlace({ list: "#bb-list",
-      view: () => ({ market: state.market, setup: state.setup }) }) || {};
+      view: () => ({ market: state.market, setup: state.setup, tf: state.tf }) }) || {};
     state.market = marketFromUrl(back.market);
     state.setup = setupFromUrl(back.setup);
+    state.tf = tfFromUrl(back.tf);
     putSaved("bb-market", state.market);
     putSaved("bb-setup", state.setup);
+    putSaved(TF_KEY, state.tf);
     const s = store();
     state.hidden = s ? readHidden(s) : {};
     state.size = [getSaved(SIZE_KEY)].find(isSize) || "l";
@@ -802,7 +902,15 @@
       state.market = b.dataset.market;
       putSaved("bb-market", state.market);
       keepInUrl("m", state.market);
-      load(state.market);
+      load(state.market, state.tf);
+    });
+    $("bb-tf").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tf]");
+      if (!b || b.dataset.tf === state.tf || !isTf(b.dataset.tf)) return;
+      state.tf = b.dataset.tf;
+      putSaved(TF_KEY, state.tf);
+      keepInUrl("tf", state.tf);
+      load(state.market, state.tf);
     });
     $("bb-toggle").addEventListener("click", (e) => {
       const b = e.target.closest("[data-setup]");
@@ -837,14 +945,14 @@
       if (!b || !state.data) return;
       const row = state.data.results.find((r) => r && r.symbol === b.dataset.hide && r.setup === state.setup) ||
         state.data.results.find((r) => r && r.symbol === b.dataset.hide);
-      if (row) setHidden(withHidden(state.hidden, state.market, row, new Date().toISOString()));
+      if (row) setHidden(withHidden(state.hidden, state.market, row, new Date().toISOString(), state.data.timeframe));
     });
     $("bb-hid-body").addEventListener("click", (e) => {
       const b = e.target.closest("[data-back]");
       if (b) setHidden(withoutHidden(state.hidden, b.dataset.back));
     });
     $("bb-copy").addEventListener("click", (e) => copyHidden(e.currentTarget));
-    load(state.market);
+    load(state.market, state.tf);
   }
 
   if (document.readyState === "loading") {

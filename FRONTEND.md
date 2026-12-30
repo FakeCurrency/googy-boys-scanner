@@ -113,7 +113,9 @@ line that is always on screen. Nothing on it ranks.
 
 - **Data:** `data/best_buys/<market>.json` (rows, `params`, `summary`) and
   `data/best_buys/<market>_charts.json` (bars for the mini charts, keyed by
-  the row's `yf`), written by `scanner/best_buys/run.py`. The list paints
+  the row's `yf`), written by `scanner/best_buys/run.py`; the weekly list's
+  pair is `<market>_weekly.json` and `<market>_weekly_charts.json` (`FILE_TAG`,
+  held to the run's own table by `tests/test_best_buys_weekly.py`). The list paints
   first; the bars are fetched beside it. A chart is drawn only when the bars
   file's `generated_at` is the list's own string and the row's bars `end` on
   its `last_bar`; otherwise a dashed box holds the place (a bars file from
@@ -125,14 +127,46 @@ line that is always on screen. Nothing on it ranks.
   file's `params` (`setupSentence`, `figures`, `meaningItems`); none is typed
   in the script, so a rule moved in `scanner/config.py` moves the page with
   the next scan.
-- **Kept on the device:** `bb-market`, `bb-setup` (`?m=` and `?set=` win) and
-  `bb-hidden`, the "Not this one" list: an object keyed `<market>:<TICKER>`
-  holding the list it was on, when, its bar, price and the rule figures. A
-  hidden ticker is off both lists of its market until "Put back" (the fold at
-  the foot, which also copies the stored JSON). A browser that will not save
-  still hides for the page view and says so.
+- **Kept on the device:** `bb-market`, `bb-setup`, `bb-tf` (`?m=`, `?set=`
+  and `?tf=` win) and `bb-hidden`, the "Not this one" list: an object keyed
+  `<market>:<TICKER>` (a weekly entry `<market>:<TICKER>:w`, with
+  `timeframe: "1wk"` inside it) holding the list it was on, when, its bar,
+  price and the rule figures. A hidden ticker is off both lists of its market
+  ON THAT TIMEFRAME until "Put back" (the fold at the foot, which also copies
+  the stored JSON and marks a weekly entry "Weekly"). A browser that will not
+  save still hides for the page view and says so.
+- **Daily or weekly (owner, 2026-12-29: "toggle between a weekly and
+  daily"):** `#bb-tf`, two static buttons before the list pills, in
+  `TF_ORDER`'s order and named from `TIMEFRAMES` (the table behind the badge on
+  a chart). `state.tf` picks the pair of files (`listUrl`, `chartsUrl`); a
+  reply is dropped unless it is for the market AND the timeframe still on
+  screen, and the one re-read a pair of stamps gets is counted per timeframe.
+  Which list opens: the address's `tf`, else the chart the reader came back
+  from (its link's `tf=1W` means Weekly, none means Daily), else the view left
+  for a chart, else `bb-tf`, else Daily (`tfFromUrl`). Every word that counts
+  bars takes its unit from the FILE's own `timeframe` through `countsIn` (weeks
+  on `1wk`; anything the table does not hold reads as daily): the list's
+  sentence, the six tiles, their tooltips, the fold, the legend, the "60W
+  high" tag and the heading ("BEST BUYS · WEEKLY · N names"). The line under
+  the heading says "weekly bars to <day>" and ends "the week so far" while the
+  file's `week_closed` is false. "Traded a day" is a day's on both. With no
+  weekly file yet the page says "No weekly ASX list yet." and keeps the switch.
+  **The switch never moves when it is pressed:** the title (the "scanned" stamp
+  on a line of its own under 680px) and the standing note are all that sits
+  above it, and what is said about the list in hand (its sentence, the coverage
+  line, the note on names with no prices) comes after it, because a press
+  empties those until the other list lands. A line that can be empty, or wrap
+  differently from one list to the next, goes below the switches.
 - **Charts:** a row links to `chart.html?s=<ticker>&m=<market>&src=bestbuys`
-  (the bare ticker; chart.js adds `.AX`). `src=bestbuys` gives the chart its
+  (the bare ticker; chart.js adds `.AX`), and a weekly row's link ends
+  `&tf=1W`: chart.js opens on the timeframe `tf` names when the chart has it
+  (any letter case), else on its default as before (`askedTF`). It goes after
+  `src` because the list keeps its place by the link up to `src`
+  (`VivekUtil.keepPlace`). The Share link and the < > step carry it on. A name
+  PhaseMap knows and the deck does not is drawn from PhaseMap's saved 220 days;
+  asked for weeks, `pmOnlyFallback` reads the live history first (the saved
+  file is 46 weekly candles, half of what the card shows) and falls back to the
+  saved one. `src=bestbuys` gives the chart its
   "← Best buys" link (`SRC_BACK_MAP`) and the < > step the list that was on
   screen (`VivekUtil.keepPlace` / `keptList`). A name with no scan row draws
   as a plain chart (PhaseMap's saved candles, else live history).
@@ -158,9 +192,11 @@ line that is always on screen. Nothing on it ranks.
 - **Nav:** a desktop pill after MOMENTUM; on a phone it is in the MORE sheet
   (`OFF_TAB` in nav.js), because the bottom bar holds five.
 - **Tests:** `test/best_buys.test.js` runs the script's pure block on the
-  fixtures under `test/e2e/fixtures/data/best_buys/`; the browser smoke test
-  has a block for the page, and it is on the 320px, clocks and 360/390/430
-  lists.
+  fixtures under `test/e2e/fixtures/data/best_buys/` (ASX daily, NASDAQ daily
+  and ASX weekly: `asx_weekly.json` and its bars were cut by the real run over
+  the stored ASX history, their dates moved to the daily fixture's); the
+  browser smoke test has a block for the page, the switch included, and it is
+  on the 320px, clocks and 360/390/430 lists.
 
 ---
 

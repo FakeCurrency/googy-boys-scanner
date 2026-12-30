@@ -46,8 +46,9 @@ system.html, about.html and alerts.html carry the same words,
 per market after its close; **IGNITION** (`scanner/ignition/`) — coil →
 breakout on crypto, ASX and NASDAQ; **BEST BUYS** (`scanner/best_buys/`,
 2026-12-26) — the daily-chart setups he likes on the ASX and NASDAQ, strong
-shares that are "still coiled" or "broke and retesting", grouped by sector.
-It is a watchlist and NOT an edge: his two blind chart tests showed none (a
+shares that are "still coiled" or "broke and retesting", grouped by sector,
+and since 2026-12-29 the same two shapes read on weekly candles as a second
+list. It is a watchlist and NOT an edge: his two blind chart tests showed none (a
 hint, then no edge shown), so it is never ranked, coloured or worded as one.
 Fenced by `tests/test_best_buys_fences.py`.
 
@@ -251,7 +252,7 @@ them.
 | `phasemap_due.yml` | after each morning_plays run; manual | `scripts/phasemap_due.py` names the ONE market whose newest final bar its `latest.json` lacks and starts `phasemap.yml` for it: never while a run of it is going, at most `AFTER_CLOSE_MAX_TRIES` (2) a market and session, nothing when GitHub's run list cannot be read. Commits nothing (no assert_staged, no WATCHDOG entry) |
 | `ignition.yml` · `_asx` · `_nasdaq` | crypto `14 0`, ASX `24 6`, NASDAQ `34 21` + backstops, intraday, a Sunday replay; push `.github/ignition[-asx\|-nasdaq]-kick` | IGNITION screen + chart sidecar (+ replay); structural twins |
 | `momentum.yml` | `30 6`, `30 21` Mon–Fri, `20 8`, `41 */3`, after each morning_plays run | MOMENTUM, the newest market due |
-| `best_buys.yml` | `47 5,6`, `37 20,21` Mon–Fri, `13 */6`, after each morning_plays run; push to main touching `.github/best-buys-kick` (its one word, asx or nasdaq, names the market; any other word leaves it to the gate); manual (asx, nasdaq, auto; dry run) | BEST BUYS, the newer market due (`scripts/best_buys_due.py`): the list and its mini charts, two files, one commit. Report only |
+| `best_buys.yml` | `47 5,6`, `37 20,21` Mon–Fri, `13 */6`, after each morning_plays run; push to main touching `.github/best-buys-kick` (its one word, asx or nasdaq, names the market; any other word leaves it to the gate); manual (asx, nasdaq, auto; dry run) | BEST BUYS, the newer market due (`scripts/best_buys_due.py`): the daily list and the weekly one, each with its mini charts, four files, one commit. A run whose weekly list was not made still commits the daily pair and then ends red. Report only |
 | `morning_plays.yml` | cron-job.org ladders via `/api/morning_plays`; backstops `58 5,6`, `50 7,8`, `50 21,22` Mon–Fri | HIGH CONVICTION digest to Discord |
 | `alert_returns.yml` | `20 22` + `50 23` backstop | the edge pipeline |
 | `evidence_brief.yml` | `0 21` | read-only brief → step summary |
@@ -1072,17 +1073,20 @@ the coiled half 10 of 10 and the retest half 13 of 24, and no number split his
 yes from his no there, so it has no "extended" cap: he prunes with the page's
 "Not this one" button, which hides a row on that device only (localStorage
 `bb-hidden`; no KV, no stars). A rule number change bumps
-`BEST_BUYS_RULESET_VERSION` (1.1.0). **Funds and trusts are left out** (owner, 2026-12-26: "Leave funds and trusts out"; 1.1.0; `scanner/best_buys/products.py`, `BEST_BUYS_EXCLUDE_PRODUCTS`): a row that matched is dropped when its sector label says REIT or is a no-operating-sector one ("Not Applic": the ASX's ETFs, LICs and income trusts), its name holds a fund word as a whole word or matches `config.PRODUCT_NAME_PATTERNS` ("Investments Limited" only under a blank or financial label, as the bot has it: PMV stays) or the bot's listing classes, or its ticker is on the bot's per-market list of property trusts and lending funds listed as plain shares (`VIVEK_BOT_REFUSE_SYMBOLS`: LAMR, PECO). Other NASDAQ property trusts filed under "Real Estate" with no such word (UNIT, HST) are not caught. The word lists are the bot's, copied into config and held to it by `tests/test_best_buys_products.py`; a blank sector is not a fund. `summary.products_left_out` counts them and the page's fold says the number. A real company with "Trust" or "Fund" as a whole word in its name goes too. One market a run, the newer due
+`BEST_BUYS_RULESET_VERSION` (1.2.0). **Funds and trusts are left out** (owner, 2026-12-26: "Leave funds and trusts out"; 1.1.0; `scanner/best_buys/products.py`, `BEST_BUYS_EXCLUDE_PRODUCTS`): a row that matched is dropped when its sector label says REIT or is a no-operating-sector one ("Not Applic": the ASX's ETFs, LICs and income trusts), its name holds a fund word as a whole word or matches `config.PRODUCT_NAME_PATTERNS` ("Investments Limited" only under a blank or financial label, as the bot has it: PMV stays) or the bot's listing classes, or its ticker is on the bot's per-market list of property trusts and lending funds listed as plain shares (`VIVEK_BOT_REFUSE_SYMBOLS`: LAMR, PECO). Other NASDAQ property trusts filed under "Real Estate" with no such word (UNIT, HST) are not caught. The word lists are the bot's, copied into config and held to it by `tests/test_best_buys_products.py`; a blank sector is not a fund. `summary.products_left_out` counts them and the page's fold says the number. A real company with "Trust" or "Fund" as a whole word in its name goes too. One market a run, the newer due
 (`scripts/best_buys_due.py`, stdlib: from bar-final until the next open);
-`scanner.best_buys.run` exits 0 published / 3 kept the last good files (no
-data, or every frame too old; a warning on a green run, no commit) / 1 failed.
-Two files a market in `public/data/best_buys/`: `<market>.json` (rows in a
+`scanner.best_buys.run` exits 0 published (both lists) / 3 kept the last good
+files (no data, or every frame too old; a warning on a green run, no commit) /
+4 the daily list published and the weekly one not (below) / 1 failed.
+Two files a list in `public/data/best_buys/`: `<market>.json` (rows in a
 fixed order that ranks nothing: setup, sector, ticker) and
 `<market>_charts.json` (mini charts, drawn only when its `generated_at` equals
-the list's). A row's sector is the universe list's own label, else the saved
+the list's); the weekly list's are `<market>_weekly.json` and
+`<market>_weekly_charts.json`. A row's sector is the universe list's own label, else the saved
 one in `data/sector_map.json`, folded into the bot's GICS-11 buckets; the lens
 only reads sectors and never refreshes or writes them.
-`best_buys.yml`: own group, assert_staged once for each of the two paths, no
+`best_buys.yml`: own group, assert_staged once for each path it stages (four,
+or the daily two after an exit 4), no
 WATCHDOG entry (pinned, `tests/test_best_buys_workflow.py`). On the page
 sectors are ordered by how many setups each holds, and that count is the only
 order there is: never ranked, coloured or worded as an edge. The page is
@@ -1104,6 +1108,60 @@ the last group; the rules as the brief
 words them, on the house RSI (Wilder), listed 44 ASX and 70 NASDAQ names on the
 stored bars where the draft he marked listed 36 and 51, and no reading of the
 rules gave the draft's counts.
+
+**The weekly list** (owner, 2026-12-29: "Cant we make this scanner on the best
+buys page toggle between a weekly and daily"; ruleset 1.2.0;
+`tests/test_best_buys_weekly.py`). `config.BEST_BUYS_TIMEFRAMES` is ("1d",
+"1wk"). The weekly list is the SAME rules and the SAME numbers counted in
+weekly bars (a 60-week closing high, the 20- and 50-week averages, a 5-week
+change, RSI(14) of weeks): nothing was tuned for it, and a number moved for one
+list moves the other. Its bars are made from the same completed daily bars
+(`engine.weekly`: Monday-to-Sunday weeks on the exchange's own dates, each
+stamped with its last session), so a run is still ONE download, now of
+`BEST_BUYS_DATA_PERIOD` 5 years (it was 2). The newest weekly bar is THE WEEK SO
+FAR until its last session is in, as on any weekly chart: the file says so in
+`week_closed` (false until then), the page's line ends "the week so far", and
+a row can leave the list again before Friday. Liquidity is never read in weeks:
+the turnover floor and the untraded-days rule are the daily bars' on both lists
+(`engine.liquidity`). A name needs `BEST_BUYS_MIN_BARS` (120) bars of the list's
+own kind, so about 2.3 years of prices for the weekly one: a newer listing can
+be on Daily and not on Weekly. Each list's two files carry one `generated_at`
+of their own (the weekly stamp is taken after the whole weekly screen, several
+seconds later), and each bars file says its `timeframe`. If the weekly list
+fails, cannot be written, or no name has the history for it, the run prints the
+reason as an `::error::` line and exits 4: the workflow commits the daily pair,
+THEN ends red, and the weekly page keeps its last list, if it has one (a fault
+in the weekly list never costs the daily page its list; only a run killed
+outright loses both). `scripts/best_buys_due.py` reads the daily list alone, so
+after an exit 4 no later wake-up tries again before the market's next close:
+name the market in a dispatch or the kick file to retry sooner. The night's
+prices are saved by `actions/cache/save` straight after the screen, because a
+combined cache step skips its save on a red job and those prices are what fill
+in the names Yahoo drops from the next night's daily list. On the page a static
+switch (`#bb-tf`, Daily | Weekly, before the two list pills) picks the pair of
+files; NOTHING THAT CHANGES HEIGHT MAY SIT ABOVE IT (the coverage lines empty
+while a list loads: above it they moved it under the finger, and a second tap
+hit another button; the browser smoke test measures it);
+the choice is kept on the device (`bb-tf`) and in the address (`?tf=1d|1wk`,
+which wins). Every sentence, tile, legend and price tag takes its unit from the
+FILE's own `timeframe` (best-buys.js `countsIn`; an unknown one reads as daily
+and gets no badge), and "traded a day" stays a day's on both. "Not this one"
+hides a name on the timeframe it was judged on, and only there: a weekly entry
+is keyed `<market>:<TICKER>:w` and carries `timeframe: "1wk"`; daily keys are
+what they were. A weekly row's link ends `&tf=1W` (after `src=bestbuys`, which
+is where the list keeps its place), and chart.js opens on the timeframe `tf`
+names when that chart has it, else on its own default, as before; its Share link
+and its < > step carry `tf` on, and a name drawn off PhaseMap's saved candles
+(220 days, 46 weeks) reads its live history first when it was asked for weeks.
+Nothing else sends `tf`. Never word the weekly list as the stronger or the safer one: it is
+the same watchlist on slower candles. Known on day one: the weekly counts are
+small on the ASX (many of the names that fit weekly there are funds or
+trusts, which the fund rule leaves out: 22 of 61 on the stored bars of 3 Sep,
+14 of 19 on those of 24 Dec); the weekly ATR test wants 200 weeks and uses
+what a name has when it has fewer (never under 100), as the daily one does with
+days; no NASDAQ
+weekly list has been cut from stored bars (there are none here), so its first
+real one is the first anybody sees.
 
 **Specs:** keeps the last good file on an outage (exit 3), skips stale frames,
 drops forming bars, and screens a name Yahoo dropped that night off its last

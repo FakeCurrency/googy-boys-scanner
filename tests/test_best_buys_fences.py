@@ -15,8 +15,8 @@ imports followed transitively:
                   own closure holds no trade-deciding module and no other lens
 
 plus: its rules and its chart builder are pure (no clock, network, file), it
-writes only its two files a market, only through output.write_json, and it
-only ever READS the saved sector labels (data/sector_map.json is a signal
+writes only its two files a list (daily and weekly: four a market), only
+through output.write_json, and it only ever READS the saved sector labels (data/sector_map.json is a signal
 path: the bot's sector cap reads it).
 
 Everything here parses source. Nothing is imported from the bot, nothing is
@@ -596,8 +596,8 @@ def test_the_lens_writes_only_through_output_write_json():
                     isinstance(f, ast.Attribute) and f.attr in _METHOD_WRITERS):
                 offenders.append(f"{p.name}:{node.lineno}: {text}(...)")
     assert offenders == [], "\n  ".join(offenders)
-    assert calls == [("run.py", "publish", "output.write_json", "out_path(market)"),
-                     ("run.py", "publish", "output.write_json", "charts_path(market)")], calls
+    assert calls == [("run.py", "publish", "output.write_json", "out_path(market, timeframe)"),
+                     ("run.py", "publish", "output.write_json", "charts_path(market, timeframe)")], calls
     src = (LENS / "run.py").read_text(encoding="utf-8")
     for banned in ("json.dump", "write_text(", "os.fdopen", "import json"):
         assert banned not in src, banned
