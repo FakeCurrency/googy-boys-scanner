@@ -771,7 +771,8 @@ def test_it_uses_its_own_frame_cache_namespace():
     lens does."""
     with_ = _step(uses="actions/cache/restore@v5")["with"]
     # Checked on the KEY VALUES, not on the file text.
-    assert with_["key"] == "best-buys-frames-${{ github.run_id }}"
+    # the attempt too: a key is written once, so a "Re-run" needs one of its own
+    assert with_["key"] == "best-buys-frames-${{ github.run_id }}-${{ github.run_attempt }}"
     assert str(with_["restore-keys"]).split() == ["best-buys-frames-"]
     assert with_["path"] == ".cache/frames"
     for path in WFDIR.glob("*.yml"):
@@ -793,6 +794,10 @@ def test_the_nights_prices_are_saved_before_anything_can_end_the_run_red():
     assert save["uses"] == "actions/cache/save@v5"
     assert save["with"] == {k: restore["with"][k] for k in ("path", "key")}
     assert not any(str(s.get("uses", "")).startswith("actions/cache@") for s in JOB["steps"])
+    # and it can never hold the night's lists off main: they are committed after it
+    assert save["continue-on-error"] is True and save["timeout-minutes"] <= 5
+    assert not any("continue-on-error" in s for s in JOB["steps"] if s is not save), (
+        "nothing else in this job may fail quietly")
 
 
 # ---------------------------------------------------------------------------

@@ -147,9 +147,9 @@ line that is always on screen. Nothing on it ranks.
   bars takes its unit from the FILE's own `timeframe` through `countsIn` (weeks
   on `1wk`; anything the table does not hold reads as daily): the list's
   sentence, the six tiles, their tooltips, the fold, the legend, the "60W
-  high" tag and the heading ("BEST BUYS · WEEKLY · N names"). The line under
-  the heading says "weekly bars to <day>" and ends "the week so far" while the
-  file's `week_closed` is false. "Traded a day" is a day's on both. With no
+  high" tag and the heading ("BEST BUYS · WEEKLY · N names"). The coverage
+  line under the switches says "weekly bars to <day>" and ends "the week so
+  far" while the file's `week_closed` is false. "Traded a day" is a day's on both. With no
   weekly file yet the page says "No weekly ASX list yet." and keeps the switch.
   **The switch never moves when it is pressed:** the title (the "scanned" stamp
   on a line of its own under 680px) and the standing note are all that sits

@@ -14,7 +14,7 @@ What is held here:
   * Liquidity is the one thing never read in weeks: the turnover floor and
     the untraded-day count are the DAILY frame's on both lists.
   * A run makes both lists off ONE download and writes four files; the daily
-    list is written first and nothing the weekly list does can cost it
+    list is written first and no fault in the weekly list can cost it
     (exit 4: daily published, weekly not; any files it had stand).
   * The file names are one table (run.FILE_TAG) that the page and the
     workflow are held to.
@@ -626,6 +626,9 @@ def test_no_name_with_the_weeks_for_it_is_exit_4_too(downloads, out_dir, capsys)
     assert sorted(p.name for p in out_dir.iterdir()) == DAILY_FILES
     said = capsys.readouterr().out
     assert "::error::best buys: asx weekly list NOT MADE - no name had the history for it" in said
+    # a market's first weekly run has no weekly file to keep, and the log does not say it has
+    assert "nothing screenable for asx weekly (0 stale frames) - any weekly files published before stand" in said
+    assert "keeping the existing file" not in said
 
 
 def test_any_fault_in_the_weekly_list_is_held_away_from_the_daily_one(
