@@ -1150,9 +1150,12 @@ hides a name on the timeframe it was judged on, and only there: a weekly entry
 is keyed `<market>:<TICKER>:w` and carries `timeframe: "1wk"`; daily keys are
 what they were. A weekly row's link ends `&tf=1W` (after `src=bestbuys`, which
 is where the list keeps its place), and chart.js opens on the timeframe `tf`
-names when that chart has it, else on its own default, as before; its Share link
-and its < > step carry `tf` on, and a name drawn off PhaseMap's saved candles
-(220 days, 46 weeks) reads its live history first when it was asked for weeks.
+names when that chart has it, else on its own default, as before, and on that
+timeframe's newest 130 candles (`askedView`; a chart nobody asked a timeframe of
+still opens on its whole history: never window that shared path); its < > step
+carries `tf` on, its Share link hands over the timeframe on screen, and a name
+drawn off PhaseMap's saved candles (220 days, 46 weeks) reads its live history
+first when it was asked for weeks.
 Nothing else sends `tf`. Never word the weekly list as the stronger or the safer one: it is
 the same watchlist on slower candles. Known on day one: the weekly counts are
 small on the ASX (many of the names that fit weekly there are funds or

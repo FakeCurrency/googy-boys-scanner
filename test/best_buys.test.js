@@ -293,7 +293,10 @@ const chartFn = (name) => {
 // Elements by id: plain objects, made on first ask, that remember what was set.
 const fakePage = (seed) => {
   const els = Object.assign({}, seed);
-  const $ = (id) => els[id] || (els[id] = { id, textContent: "", title: "", className: "", innerHTML: "", value: "", hidden: false });
+  const made = (id) => { const has = new Set();
+    return { id, textContent: "", title: "", className: "", innerHTML: "", value: "", hidden: false, has,
+      classList: { toggle: (c, on) => { if (on) has.add(c); else has.delete(c); } } }; };
+  const $ = (id) => els[id] || (els[id] = made(id));
   return { $, els };
 };
 
@@ -970,13 +973,18 @@ test("a weekly row opens the full chart on Weekly; a daily row's link is what it
   assert.equal(opened("s=BHP&m=asx&tf=5Y", ["1H"], "1D"), "1H", "no default either: the first it has");
   assert.match(CHART, /if \(wk\.length >= 6\) d\.timeframes\["1W"\] = barsToVivekTF\(wk\);/, "a plain chart always builds its weekly view");
   // the Share link hands a weekly chart over as a weekly one
-  const share = (search) => new Function("params", "market", "symbol", "mode", "location",
+  const share = (search, shownTF = "") => new Function("params", "market", "symbol", "mode", "location", "shownTF",
     lineOf("const TF_ORDER = ") + "\n" + lineOf("const askedTF = ") + "\n" + chartFn("canonicalURL") + "\nreturn canonicalURL();")(
-    new URLSearchParams(search), "asx", "BHP", "vivek", { origin: "https://x", pathname: "/chart" });
+    new URLSearchParams(search), "asx", "BHP", "vivek", { origin: "https://x", pathname: "/chart" }, shownTF);
   assert.equal(share("s=BHP&m=asx&src=bestbuys&tf=1W"), "https://x/chart?m=asx&s=BHP&src=bestbuys&tf=1W");
   assert.equal(share("s=BHP&m=asx&src=bestbuys&tf=1w"), "https://x/chart?m=asx&s=BHP&src=bestbuys&tf=1W", "written the way the list reads it");
   assert.equal(share("s=BHP&m=asx&src=bestbuys&tf=nope"), "https://x/chart?m=asx&s=BHP&src=bestbuys");
   assert.equal(share("s=BHP&m=asx&src=bestbuys&flt=a~b"), "https://x/chart?m=asx&s=BHP&src=bestbuys", "a daily chart's link is what it was");
+  // the one on SCREEN, when he has pressed another since
+  assert.equal(share("s=BHP&m=asx&src=bestbuys&tf=1W", "1W"), "https://x/chart?m=asx&s=BHP&src=bestbuys&tf=1W");
+  assert.equal(share("s=BHP&m=asx&src=bestbuys&tf=1W", "1D"), "https://x/chart?m=asx&s=BHP&src=bestbuys&tf=1D");
+  assert.equal(share("s=BHP&m=asx&src=bestbuys", "3D"), "https://x/chart?m=asx&s=BHP&src=bestbuys", "a chart nobody asked one of: as it was");
+  assert.match(CHART, /curTF = key;\s*renderTfVenue\(d, key\);\s*shownTF = key;/, "every timeframe drawn is the one on screen");
 });
 test("the heading and the empty states say when the list is the weekly one", () => {
   const page = fakePage();
@@ -988,6 +996,14 @@ test("the heading and the empty states say when the list is the weekly one", () 
   assert.equal(page.els["bb-sub"].textContent, BB.coverage(ASX_W).line);
   state.data = ASX; renderHead();
   assert.equal(page.els["bb-title"].textContent, `BEST BUYS · ${ASX.results.length} names`, "the daily heading is what it was");
+  // an old list: the words are under the switches, and the stamp beside the title says it in amber
+  const head = (stale) => { const pg = fakePage(); pageFn(["renderHead"], { state, $: pg.$, countsFor: BB.countsFor, coverage: BB.coverage,
+    isWeekly: BB.isWeekly, staleOf: () => stale, fmtMelb: (x) => String(x) }).renderHead(); return pg.els; };
+  const old = head("last run Tue");
+  assert.ok(old["bb-stamp"].has.has("is-old") && /^⚠ OLD LIST: last run Tue · /.test(old["bb-sub"].textContent));
+  assert.ok(!head(null)["bb-stamp"].has.has("is-old"));
+  assert.match(CSS, /\.bb-stamp\.is-old \{ color: var\(--amber\); \}/);
+  assert.match(CSS, /\.bb-cov:has\(> #bb-sub:empty\) \.deck-dot \{ visibility: hidden; \}/, "and with no words beside it there is no lone dot");
   // the empty states
   const scope = (st) => ({ state: st, esc: PM.esc, isWeekly: BB.isWeekly, loadFailKind: PM.loadFailKind, retryHTML: PM.retryHTML });
   const empty = (st) => pageFn(["emptyHTML"], scope(st)).emptyHTML().replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -1069,11 +1085,11 @@ test("the page is built like the other lens pages", () => {
   const mk = HTML.slice(HTML.indexOf('id="bb-market"'), HTML.indexOf('id="site-nav"'));
   assert.deepEqual([...mk.matchAll(/data-market="(\w+)"/g)].map((m) => m[1]), ["asx", "nasdaq"]);
   assert.match(HTML, /<\/header>\s*<script src="js\/clocks\.js\?v=\d+"><\/script>/);
-  const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=5", "js/util.js?v=", "js/nav.js?v=",
-    "js/phasemap-shared.js?v=", "js/best-buys.js?v=5"].map((s) => HTML.indexOf(s));
+  const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=6", "js/util.js?v=", "js/nav.js?v=",
+    "js/phasemap-shared.js?v=", "js/best-buys.js?v=6"].map((s) => HTML.indexOf(s));
   assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), `load order ${order}`);
-  assert.ok(SRC.startsWith("/* js/best-buys.js?v=5 */\n"));
-  assert.ok(CSS.startsWith("/* css/best-buys.css?v=5 */\n"));
+  assert.ok(SRC.startsWith("/* js/best-buys.js?v=6 */\n"));
+  assert.ok(CSS.startsWith("/* css/best-buys.css?v=6 */\n"));
   for (const id of ["bb-title", "bb-stamp", "bb-dot", "bb-sub", "bb-cover", "bb-toggle", "bb-what", "bb-meaning",
     "bb-legend", "bb-list", "bb-hid-n", "bb-hid-body", "bb-copy", "bb-copy-box", "bb-unsaved", "bb-size", "bb-jump", "bb-tf"]) {
     assert.equal((HTML.match(new RegExp(`id="${id}"`, "g")) || []).length, 1, id);
@@ -1343,7 +1359,10 @@ const OLD = "2026-07-23T06:50:11+00:00", NEW = "2026-07-24T06:50:09+00:00", NEWE
     assert.deepEqual(await open({ asked: "" }), { calls: ["saved"], failed: undefined, d: 220, w: 44 }, "a daily row's chart is drawn as it was");
     assert.deepEqual(await open({ asked: "1W", live: null }), { calls: ["live", "saved"], failed: undefined, d: 220, w: 44 }, "the feed is down: the saved candles");
     assert.deepEqual(await open({ asked: "1W", live: 3 }), { calls: ["live", "saved"], failed: undefined, d: 220, w: 44 }, "or has next to nothing");
-    assert.equal((await open({ asked: "1W", live: null, saved: 0 })).failed, "HTTP 502", "neither: the page says so");
+    // neither: the page gives the feed's own answer, and has asked it once (a feed that hangs costs 25 seconds, not 50)
+    assert.deepEqual(await open({ asked: "1W", live: null, saved: 0 }), { calls: ["live", "saved"], failed: "HTTP 502", d: undefined, w: undefined });
+    assert.deepEqual(await open({ asked: "1W", live: 3, saved: 0 }), { calls: ["live", "saved"], failed: "thin", d: undefined, w: undefined });
+    assert.deepEqual(await open({ asked: "", live: null, saved: 0 }), { calls: ["saved", "live"], failed: "HTTP 502", d: undefined, w: undefined }, "a daily row's: as it was");
   });
   await testAsync("a re-read never lands on a market that has been left", async () => {
     const rig = loadRig({ lists: [stamped(ASX, OLD)], bars: [stamped(ASX_CH, NEW)] });

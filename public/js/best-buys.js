@@ -1,4 +1,4 @@
-/* js/best-buys.js?v=5 */
+/* js/best-buys.js?v=6 */
 /* BEST BUYS: a watchlist of two chart shapes, grouped by sector. REPORT-ONLY.
  *
  * Reads two published files a market and timeframe, `data/best_buys/<market>.json`
@@ -745,6 +745,7 @@
     sub.textContent = [...(stale ? [`⚠ OLD LIST: ${stale}`] : []), cov.line].filter(Boolean).join(" · ");
     cover.textContent = cov.note; cover.hidden = !cov.note;
     stamp.textContent = state.data.generated_at ? `scanned ${fmtMelb(state.data.generated_at)}` : "";
+    stamp.classList.toggle("is-old", !!stale);     // the words are in the line below; this one is always in view
     stamp.title = state.data.last_closed_bar ? `last closed bar ${state.data.last_closed_bar}` : "";
   }
 

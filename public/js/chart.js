@@ -1,4 +1,4 @@
-/* js/chart.js?v=159 */
+/* js/chart.js?v=160 */
 /* =========================================================================
    Chart page — candlestick chart (lightweight-charts) with each lens's own
    overlays (moving averages + entry/stop/target levels) on every timeframe.
@@ -312,6 +312,18 @@
   // on the chart's own default, as before. The Share link and the < > step
   // carry it on, or a weekly chart would be handed over as a daily one.
   const askedTF = TF_ORDER.find((k) => k === String(params.get("tf") || "").toUpperCase()) || "";
+  // What such a chart opens on, for the timeframe that was asked: the newest
+  // candles at a size that reads, with room at the right for the level labels;
+  // the older ones are a drag away. The card it came from shows 90, and 25
+  // years of weeks fitted on the screen left those a sliver at the edge. null
+  // = everything fitted, which is what every chart nobody asked a timeframe of
+  // opens on (the deck's: the deep history is there to be seen).
+  const ASKED_VIEW_BARS = 130, ASKED_VIEW_MARGIN = 14;
+  function askedView(key, n) {
+    return askedTF && key === askedTF && n > ASKED_VIEW_BARS
+      ? { from: n - ASKED_VIEW_BARS, to: n - 1 + ASKED_VIEW_MARGIN } : null;
+  }
+  let shownTF = "";                 // the timeframe on screen now (applyTF): what Share hands over
   // Module-scope so fail() and emptyState() read the SAME table: both REPLACE
   // the whole body and rebuild the header, and a rebuilt link that forgets
   // `src` strands the reader on Dashboard, losing the lens they came from.
@@ -1689,18 +1701,21 @@
     // true once the SAVED PhaseMap candles are the ones drawn (Yahoo's, for a
     // coin): the venue note below needs to know whose series this is (#62).
     let savedDaily = false;
-    const savedFirst = () => pmChartBars(d.symbol)
+    const savedOr = (otherwise) => pmChartBars(d.symbol)
       // PhaseMap's committed crypto candles are Yahoo's <SYM>-USD; with a
       // row price to check against, a stranger series is passed over (#115).
       .then((bars) => (bars.length >= 6 &&
         (!isCryptoMarket(assetType) || cryptoIdentityOk(+bars[bars.length - 1].close, VIVEK_CRYPTO_REF))
-        ? ((savedDaily = true), bars) : liveDaily()));
+        ? ((savedDaily = true), bars) : otherwise()));
     // Asked to open on weeks: the saved file is 220 days, some 46 weekly
     // candles, half of what the Best buys row's own small chart shows and too
     // few for the averages. So the live history first, and the saved candles
-    // when it does not come (yahooBars rejects on a 5xx: hence the catch).
-    (askedTF !== "1W" ? savedFirst()
-      : liveDaily().catch(() => []).then((bars) => (bars && bars.length >= 6 ? bars : savedFirst())))
+    // when it does not come. The feed is asked ONCE: with no saved candles
+    // either, its own answer is what the page reports.
+    let miss = null;
+    (askedTF !== "1W" ? savedOr(liveDaily)
+      : liveDaily().catch((e) => { miss = e; return []; }).then((live) => (live && live.length >= 6 ? live
+        : savedOr(() => { if (miss) throw miss; return live; }))))
       .then((daily) => {
         if (!daily || daily.length < 6) throw new Error("thin");
         d.timeframes["1D"] = barsToVivekTF(daily);
@@ -2404,7 +2419,7 @@
     if (mode === "spec") q.set("mode", "spec");
     const dir = params.get("dir"); if (dir) q.set("dir", dir);
     const src = params.get("src"); if (src) q.set("src", src);
-    if (askedTF) q.set("tf", askedTF);            // after src: a list knows its row by the link up to there
+    if (askedTF) q.set("tf", shownTF || askedTF);  // after src: a list knows its row by the link up to there
     return `${location.origin}${location.pathname}?${q.toString()}`;
   }
   function wireShare() {
@@ -4377,6 +4392,7 @@
       if (replayCtl.active) replayCtl.abort();   // TF switch ends a replay silently
       curTF = key;
       renderTfVenue(d, key);
+      shownTF = key;
       drawClear();                    // wipe the canvas state for the old TF…
       drawRestore();                  // …then load this TF's SAVED drawings (persistent)
       candle.setData(tf.candles);
@@ -4422,9 +4438,13 @@
             from: momentumViewStart(cs),
             to: cs.length - 1 + 6,       // + rightOffset, so the last bar is not flush
           };
-          try { chart.timeScale().setVisibleLogicalRange(momView); }
-          catch (_) { /* a refused range must never cost the chart */ }
         }
+      }
+      // ...and a chart asked for a timeframe, on that one (askedView). Nothing else.
+      const view = d._momentum ? momView : askedView(key, tf.candles.length);
+      if (view) {
+        try { chart.timeScale().setVisibleLogicalRange(view); }
+        catch (_) { /* a refused range must never cost the chart */ }
       }
       legend(tf);
       if (d._vivek) {

@@ -848,7 +848,8 @@ test("both scan routes onto the chart hand over the row's venue and the series e
     /renderPartialHistory\(\); renderDataHonesty\(\);\s*d\._venues = \{ scan: isCrypto \? m\.data_source : "", daily: DATA_META && DATA_META\.source,\s*hourly: intraday && intraday\.venue \};\s*render\(d\);/);
   const pm = strip(fnSrc("pmOnlyFallback"));
   assert.match(pm, /renderPartialHistory\(\); renderDataHonesty\(\);\s*d\._venues = \{ scan: isCryptoMarket\(assetType\) \? m\.data_source : "",\s*daily: savedDaily \? "yahoo" : \(DATA_META && DATA_META\.source\),\s*hourly: intraday && intraday\.venue \};\s*render\(d\);/);
-  assert.match(pm, /\? \(\(savedDaily = true\), bars\) : liveDaily\(\)\)\)/, "PhaseMap's saved crypto candles are Yahoo's");
+  assert.match(pm, /\? \(\(savedDaily = true\), bars\) : otherwise\(\)\)\)/, "PhaseMap's saved crypto candles are Yahoo's");
+  assert.match(pm, /\(askedTF !== "1W" \? savedOr\(liveDaily\)/, "saved first, then the live feed, unless the address asked for weeks");
   const vc = strip(fnSrc("vivekCryptoBars"));
   assert.match(vc, /source: j\.source \|\| null, at: Date\.now\(\) \};/, "the proxy says whose series it answered with");
   assert.match(vc, /source: "binance", at: Date\.now\(\) \};/, "the direct pull is Binance's");

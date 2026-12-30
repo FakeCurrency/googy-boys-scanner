@@ -592,6 +592,9 @@ const check = (ok, label) => {
         `best buys: coverage in counts ("${r.sub}")`);
       // the fixture list is months old on this clock (the smoke test's is not frozen), and the page says so
       check(/^⚠ OLD LIST: last run .* Melb, over 30 weekday hours ago · /.test(r.sub), "best buys: an old list is called old");
+      check(await pg.evaluate(() => { const s = document.getElementById("bb-stamp"), probe = document.createElement("i");
+        probe.style.color = "var(--amber)"; document.body.append(probe); const same = getComputedStyle(s).color === getComputedStyle(probe).color; probe.remove();
+        return same && s.getBoundingClientRect().bottom < document.getElementById("bb-tf").getBoundingClientRect().top; }), "best buys: and its date beside the title is amber, above the switches");
       check(/A watchlist, not a signal\./.test(r.note) && /showed no edge/.test(r.note), "best buys: the standing line is on the page");
       check(r.pills.join("|") === `Still coiled ${want("coiled")}|Broke and retesting ${want("retest")}`,
         `best buys: the toggle counts each list (${r.pills.join(" | ")})`);
@@ -818,7 +821,7 @@ const check = (ok, label) => {
           Object.defineProperty(window, "LightweightCharts", { configurable: true, get: () => lib, set(v) {
             lib = Object.assign({}, v, { createChart: (...a) => {
               const chart = v.createChart(...a), add = chart.addCandlestickSeries.bind(chart);
-              chart.addCandlestickSeries = (...b) => { const s = add(...b), put = s.setData.bind(s);
+              chart.addCandlestickSeries = (...b) => { const s = add(...b), put = s.setData.bind(s); window.__chart = chart;
                 s.setData = (rows) => { window.__candles = rows.map((x) => x.time); return put(rows); }; return s; };
               return chart; } });
           } });
@@ -830,15 +833,19 @@ const check = (ok, label) => {
         const drawn = () => pc.evaluate(() => {
           const day = (t) => (typeof t === "number" ? t / 86400 : Date.parse(typeof t === "string" ? t : [t.year, t.month, t.day].join("-")) / 864e5);
           const t = window.__candles.map(day), gaps = t.slice(1).map((x, i) => Math.round(x - t[i])).sort((a, b) => a - b);
+          const seen = (window.__chart && window.__chart.timeScale().getVisibleLogicalRange()) || { from: 0, to: 0 };
           return { n: t.length, gap: gaps[Math.floor(gaps.length / 2)], on: (document.querySelector(".tf-btn.is-active") || { dataset: {} }).dataset.tf,
-            back: [...document.querySelectorAll("a")].filter((a) => /Best buys/.test(a.textContent)).length };
+            from: Math.round(seen.from), to: Math.round(seen.to) };
         });
         const wk = await drawn();
         check(wk.on === "1W" && wk.gap === 7, `best buys: a weekly row's full chart opens on weekly candles (${row.symbol}: ${wk.on}, ${wk.n} candles ${wk.gap} days apart)`);
-        check(wk.n >= 90, `best buys: and shows no fewer weeks than the small chart did (${wk.n})`);
+        // on SCREEN, not only in the series: years of weeks fitted on it left the ones he clicked for a sliver at the edge
+        check(wk.n - wk.from >= 90 && wk.n - wk.from <= 200 && wk.to > wk.n - 1,
+          `best buys: and opens on the newest of them, no fewer than the small chart showed (${wk.n - wk.from} of ${wk.n} on screen, room for ${wk.to - wk.n + 1} at the right)`);
         await pc.click('.tf-btn[data-tf="1D"]');
         const dy = await drawn();
         check(dy.on === "1D" && dy.gap === 1, `best buys: Daily is one press away on it (${dy.n} candles ${dy.gap} day apart)`);
+        check(dy.n - dy.from > 400, `best buys: and opens on its whole history, as every chart here does (${dy.n - dy.from} of ${dy.n})`);
         await pc.click('a:has-text("Best buys")');
         await pc.waitForFunction(() => /WEEKLY/.test((document.getElementById("bb-title") || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
         const home = await pc.evaluate(() => ({ title: (document.getElementById("bb-title") || {}).textContent, on: (document.querySelector("#bb-tf [aria-pressed=true]") || { dataset: {} }).dataset.tf,
@@ -859,6 +866,7 @@ const check = (ok, label) => {
         over: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 }));
       check(none.text === "No NASDAQ list yet. The first one is written after the next close.", `best buys: a missing list says so ("${none.text}")`);
       check(none.pills === "––" && !none.over, "best buys: with no list the counts are dashes, never 0");
+      check(await pg2.evaluate(() => getComputedStyle(document.getElementById("bb-dot")).visibility) === "hidden", "best buys: and there is no dot with no words beside it");
       const stood = () => pg2.evaluate(() => Math.round(document.getElementById("bb-tf").getBoundingClientRect().top + scrollY));
       const wasAt = await stood();
       await pg2.click('#bb-tf [data-tf="1wk"]');
