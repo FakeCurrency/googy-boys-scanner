@@ -380,8 +380,8 @@
     if (weekdayHours(gen, now) <= STALE_WEEKDAY_H) return null;
     return `last run ${fmtMelb(payload.generated_at)}, over ${STALE_WEEKDAY_H} weekday hours ago`;
   }
-  // Coverage in counts, never a percentage. `line` is the one under the
-  // title; `note` is a sentence only when names were lost on the way.
+  // Coverage in counts, never a percentage. `line` is the one below the
+  // switches; `note` is a sentence only when names were lost on the way.
   function coverage(payload) {
     const s = obj(obj(payload).summary), fmt = (v) => v.toLocaleString("en-AU");
     const all = num(s.universe), got = num(s.downloaded), seen = num(s.screened), old = num(s.stale_frames);
