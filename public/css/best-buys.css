@@ -280,9 +280,10 @@ a.bb-chart:hover .bb-x-open { opacity: 1; }
 /* The figures as tiles: a small label over its value, the same ink on every
    card. Six to a line from a card 582px wide inside, else three to a line, never
    four and two: the clamp's middle term is far above its ceiling under that
-   width and far below its floor over it. The gap and the side padding are what
-   let the longest label ("Under 60w high", 78.3px) fit six to a line at that
-   width: a wider gap cuts the weekly labels in a 1280px window. */
+   width and far below its floor over it. At that width a tile holds 79px of
+   label. The longest, "Under 60w high", is 74.6px at this size, and the four
+   spare are not slack: another machine draws the same letters a pixel or two
+   wider (GitHub's did, 30 Dec 2026, and cut it when there was 0.7 to spare). */
 .bb-stats {
   --bb-stat-gap: 5px;
   list-style: none; margin: 0; padding: 0; min-width: 0;
@@ -298,7 +299,7 @@ a.bb-chart:hover .bb-x-open { opacity: 1; }
 }
 .bb-stats span {
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: 600 10.5px/1.2 var(--sans); color: var(--muted);
+  font: 600 10px/1.26 var(--sans); color: var(--muted);
 }
 .bb-stats b {
   display: block; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

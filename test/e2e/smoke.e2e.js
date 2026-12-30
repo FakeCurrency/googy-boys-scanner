@@ -776,10 +776,18 @@ const check = (ok, label) => {
         await landed(true);
         const two = await pm.evaluate(() => [document.querySelector("#bb-tf [aria-pressed=true]").dataset.tf, document.querySelector("#bb-toggle [aria-pressed=true]").dataset.setup].join());
         check(two === "1wk,coiled", `best buys ${w}px: a double tap on Weekly leaves the list he was on alone (${two})`);
-        // every label under a chart is whole, in weeks as in days
-        const cut = await pm.evaluate(() => [...document.querySelectorAll(".bb-stats span")].filter((e) => {
-          const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.05; }).map((e) => e.textContent));
-        check(!cut.length, `best buys ${w}px: no weekly label is cut short (${[...new Set(cut)].join(", ") || "none"})`);
+        // every label under a chart is whole, in weeks as in days, once the page's own font is in, and with room
+        // to spare: another machine draws the same letters a little wider
+        const spare = async () => { await pm.evaluate(() => document.fonts.ready.then(() => true));
+          return pm.evaluate(() => [...document.querySelectorAll(".bb-stats span")].map((e) => {
+            const g = document.createRange(); g.selectNodeContents(e);
+            return { t: e.textContent, px: Math.round((e.getBoundingClientRect().width - g.getBoundingClientRect().width) * 10) / 10 }; })
+            .sort((a, b) => a.px - b.px)[0]); };
+        const tightW = await spare();
+        check(tightW.px >= 1, `best buys ${w}px: every weekly label fits, the tightest with ${tightW.px}px to spare ("${tightW.t}")`);
+        await pm.click('#bb-tf [data-tf="1d"]'); await landed(false);
+        const tightD = await spare();
+        check(tightD.px >= 1, `best buys ${w}px: and every daily one (${tightD.px}px, "${tightD.t}")`);
         await pm.context().close();
       }
 
