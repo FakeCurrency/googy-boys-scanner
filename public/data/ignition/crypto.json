@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2026-12-29T22:52:10+00:00",
+  "generated_at": "2026-12-30T06:08:43+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-28",
+  "last_closed_bar": "2026-12-29",
   "report_only": true,
   "regime": {
-    "btc_close": 49024.35,
-    "btc_sma200": 68306.75,
+    "btc_close": 48074.98,
+    "btc_sma200": 68229.22,
     "btc_above_200": false,
-    "btc_vs_200_pct": -28.2,
-    "as_of": "2026-12-28"
+    "btc_vs_200_pct": -29.5,
+    "as_of": "2026-12-29"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -50,9 +50,9 @@
   "summary": {
     "universe": 201,
     "downloaded": 169,
-    "screened": 142,
+    "screened": 143,
     "skipped": {
-      "short history": 27
+      "short history": 26
     },
     "counts": {
       "IGNITING": 0,
@@ -63,25 +63,26 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-28",
-      "raw_last": "2026-12-29",
-      "expected_completed": "2026-12-28",
-      "lagging": 0,
+      "completed_last": "2026-12-29",
+      "raw_last": "2026-12-30",
+      "expected_completed": "2026-12-29",
+      "lagging": 35,
       "screened": 169,
       "completed_dist": {
-        "2026-12-28": 169
+        "2026-12-29": 134,
+        "2026-12-28": 35
       },
       "raw_dist": {
-        "2026-12-29": 169
+        "2026-12-30": 169
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 113,
+        "binance_vision": 114,
         "yahoo": 35,
-        "coinbase": 21
+        "coinbase": 20
       },
       "dead": {
         "binance": "HTTP 451",
@@ -93,6 +94,8 @@
         "ALFW",
         "APEPE",
         "AXYC",
+        "B",
+        "BAN",
         "BC",
         "BDX",
         "BGB",
@@ -107,9 +110,8 @@
         "CC",
         "COCO",
         "CRCLX",
-        "CRX",
         "DGAI",
-        "EDGE",
+        "FDIT",
         "FLASH",
         "GOMINING",
         "GT",
@@ -147,16 +149,14 @@
         "SOON",
         "SOSO",
         "SPCXX",
-        "TEL",
-        "UB"
+        "TEL"
       ],
       "yahoo_fallback": 35,
       "identity_rejected": {
-        "BR": [
+        "BAN": [
           "yahoo"
         ],
-        "EDGE": [
-          "coinbase",
+        "BR": [
           "yahoo"
         ],
         "M": [
@@ -176,9 +176,6 @@
         "LIT": [
           "binance_vision"
         ],
-        "PROS": [
-          "binance_vision"
-        ],
         "XMR": [
           "binance_vision"
         ]
@@ -192,9 +189,9 @@
         ]
       },
       "refused": [
+        "BAN-USD",
         "BR-USD",
         "BTT-USD",
-        "EDGE-USD",
         "HTX-USD",
         "LIT-USD",
         "M-USD",
@@ -216,7 +213,7 @@
       "rows": 2,
       "have": 2
     },
-    "elapsed_s": 130.4
+    "elapsed_s": 100.8
   },
   "results": [
     {
@@ -226,25 +223,25 @@
       "source": "binance_vision",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 9.64,
-        "atr_pctl": 20.3,
-        "vol_pctl": 9.5,
+        "ribbon_pct": 8.71,
+        "atr_pctl": 15.3,
+        "vol_pctl": 8.5,
         "drawdown_pct": 86.7,
         "coiled": true,
-        "coiled_bars": 4,
-        "last_coiled": "2026-12-28"
+        "coiled_bars": 5,
+        "last_coiled": "2026-12-29"
       },
       "base": {
-        "high": 5.68e-06,
+        "high": 5.62e-06,
         "low": 2.51e-06,
         "bars": 60
       },
       "breakout_level": 5.62e-06,
       "provisional": false,
-      "last_bar": "2026-12-28",
-      "price": 3.77e-06,
-      "mcap": 1582224019.0,
-      "mcap_asof": "2026-12-29",
+      "last_bar": "2026-12-29",
+      "price": 3.84e-06,
+      "mcap": 1611174323.0,
+      "mcap_asof": "2026-12-30",
       "mcap_src": "coingecko"
     },
     {
@@ -254,12 +251,12 @@
       "source": "binance_vision",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 7.69,
-        "atr_pctl": 24.1,
-        "vol_pctl": 14.8,
-        "drawdown_pct": 85.1,
-        "coiled": true,
-        "coiled_bars": 2,
+        "ribbon_pct": 7.31,
+        "atr_pctl": 25.3,
+        "vol_pctl": 14.4,
+        "drawdown_pct": 85.6,
+        "coiled": false,
+        "coiled_bars": 0,
         "last_coiled": "2026-12-28"
       },
       "base": {
@@ -269,10 +266,10 @@
       },
       "breakout_level": 1.8648,
       "provisional": false,
-      "last_bar": "2026-12-28",
-      "price": 1.2602,
-      "mcap": 340134048.0,
-      "mcap_asof": "2026-12-29",
+      "last_bar": "2026-12-29",
+      "price": 1.2705,
+      "mcap": 342455164.0,
+      "mcap_asof": "2026-12-30",
       "mcap_src": "coingecko"
     }
   ],
