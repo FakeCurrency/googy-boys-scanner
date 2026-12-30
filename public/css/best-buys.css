@@ -1,4 +1,4 @@
-/* css/best-buys.css?v=5 */
+/* css/best-buys.css?v=6 */
 /* BEST BUYS: the page's own styles. A watchlist, grouped by sector.
  *
  * NOTHING HERE SAYS ONE ROW IS BETTER THAN ANOTHER. Every card is the same
@@ -39,6 +39,7 @@
   letter-spacing: 0.02em; white-space: nowrap;
   min-width: 35ch; min-height: 11px;   /* its loaded width, from first paint */
 }
+.bb-stamp.is-old { color: var(--amber); }
 /* Beside the title where both always fit, else on a line of its own, whatever
    the title says: "loading…" is shorter than "WEEKLY · 139 names". */
 @media (max-width: 680px) { .bb-stamp { flex: 1 0 100%; } }
@@ -49,6 +50,7 @@
 /* What the list in hand covers: the dot stays beside the first line of it. */
 .bb-cov { flex-wrap: nowrap; align-items: flex-start; margin-top: 8px; }
 .bb-cov .deck-dot { margin-top: 5px; }
+.bb-cov:has(> #bb-sub:empty) .deck-dot { visibility: hidden; }   /* no words yet, or no list: no lone dot */
 .bb-cover {
   margin: 4px 0 0;
   font: 500 11.5px/1.45 var(--sans); color: var(--muted);

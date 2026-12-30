@@ -156,13 +156,19 @@ line that is always on screen. Nothing on it ranks.
   above it, and what is said about the list in hand (its sentence, the coverage
   line, the note on names with no prices) comes after it, because a press
   empties those until the other list lands. A line that can be empty, or wrap
-  differently from one list to the next, goes below the switches.
+  differently from one list to the next, goes below the switches. So that an old
+  list is still seen at a glance, its "scanned" stamp beside the title is amber
+  (`.bb-stamp.is-old`); the words are in the coverage line.
 - **Charts:** a row links to `chart.html?s=<ticker>&m=<market>&src=bestbuys`
   (the bare ticker; chart.js adds `.AX`), and a weekly row's link ends
   `&tf=1W`: chart.js opens on the timeframe `tf` names when the chart has it
   (any letter case), else on its default as before (`askedTF`). It goes after
   `src` because the list keeps its place by the link up to `src`
-  (`VivekUtil.keepPlace`). The Share link and the < > step carry it on. A name
+  (`VivekUtil.keepPlace`). A chart that was asked for a timeframe opens on that
+  one's newest 130 candles, the rest a drag away (`askedView`); one that was not
+  opens on everything it holds, as every other chart on the site does. The < >
+  step carries `tf` on, and the Share link hands over the timeframe on screen.
+  A name
   PhaseMap knows and the deck does not is drawn from PhaseMap's saved 220 days;
   asked for weeks, `pmOnlyFallback` reads the live history first (the saved
   file is 46 weekly candles, half of what the card shows) and falls back to the

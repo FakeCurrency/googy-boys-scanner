@@ -716,14 +716,27 @@ ok(/src=momentum/.test(MOM), "the row asks for the momentum chart");
 
 /* A 1y default on the 5.0 path would be the same bug in reverse: the owner's
  * 2026-09-19 deep-history work exists precisely so the weekly 200-SMA has bars
- * to stand on. This fails if anyone windows the shared path. */
+ * to stand on. This fails if anyone windows the shared path.
+ * The one other view (30 Dec 2026) is a chart whose ADDRESS asked for a
+ * timeframe, a weekly Best buys row's tf=1W, on that timeframe alone: a chart
+ * nobody asked one of still opens on everything it holds, checked by running it. */
 {
   const hook = CHART.slice(CHART.indexOf("chart.timeScale().fitContent();"),
                            CHART.indexOf("legend(tf);"));
   const ranges = hook.match(/setVisibleLogicalRange|setVisibleRange/g) || [];
   eq(ranges.length, 1, "exactly one visible-range call in the TF hook");
-  ok(/d\._momentum/.test(hook), "and it is gated on momentum");
+  ok(/const view = d\._momentum \? momView : askedView\(key, tf\.candles\.length\);\s*if \(view\) \{/.test(hook),
+     "and it is gated on momentum, or on the timeframe the address asked for");
   ok(/fitContent\(\);/.test(hook), "fitContent still runs first, for every mode");
+  const at = CHART.indexOf("const ASKED_VIEW_BARS = "), end = CHART.indexOf("let shownTF = ", at);
+  const view = (asked, key, n) => new Function("askedTF", CHART.slice(at, end) + "\nreturn askedView;")(asked)(key, n);
+  for (const key of ["4H", "1D", "3D", "1W"]) {
+    for (const n of [6, 90, 131, 1304, 6300]) eq(view("", key, n), null, `no timeframe asked: ${key} of ${n} bars is fitted whole`);
+  }
+  const w = view("1W", "1W", 1304);
+  ok(w && w.to > 1303 && 1304 - w.from >= 104, "asked for weeks: at least two years of them, the newest in sight with room beside it");
+  eq(view("1W", "1D", 6300), null, "and only on the timeframe asked for");
+  eq(view("1W", "1W", 120), null, "a young listing is shown whole");
 }
 
 /* ── A-GRADE CHART (2026-09-22) ─────────────────────────────────────────────
