@@ -97,12 +97,13 @@ def test_it_needs_no_secret_and_hands_none_to_any_step():
             assert "secret" not in str(value).lower(), key
 
 
-def test_the_actions_are_the_three_reviewed_ones():
+def test_the_actions_are_the_reviewed_ones():
     uses = [s["uses"] for s in JOB["steps"] if s.get("uses")]
-    assert uses == ["actions/checkout@v5", "actions/setup-python@v6", "actions/cache@v5"]
+    assert uses == ["actions/checkout@v5", "actions/setup-python@v6",
+                    "actions/cache/restore@v5", "actions/cache/save@v5"]
     assert "ref" not in (JOB["steps"][0].get("with") or {}), (
         "only a `scan`-group writer checks out the branch tip; this one "
-        "re-applies its own two files through push_paths.sh")
+        "re-applies its own files through push_paths.sh")
     setup = _step(uses="actions/setup-python@v6")["with"]
     assert setup == {"python-version": "3.12", "cache": "pip"}
     install = _step(name="Install dependencies")["run"]
@@ -161,7 +162,8 @@ def test_nothing_from_the_event_enters_a_run_block_as_code():
                                       "ASKED": "${{ inputs.market }}"}
     assert _step(id="scan")["env"] == {"MARKET": "${{ steps.due.outputs.market }}",
                                        "DRY_RUN": "${{ inputs.dry_run }}"}
-    assert _step(name="Commit and push")["env"] == {"MARKET": "${{ steps.scan.outputs.market }}"}
+    assert _step(name="Commit and push")["env"] == {"MARKET": "${{ steps.scan.outputs.market }}",
+                                                    "WEEKLY": "${{ steps.scan.outputs.weekly }}"}
     inputs = ON["workflow_dispatch"]["inputs"]
     assert set(inputs) == {"market", "dry_run"}
     assert inputs["market"]["type"] == "choice"
@@ -448,19 +450,24 @@ def _run_scan_step(tmp_path, *, market, dry="", rc=0):
 
 
 @needs_shell
-@pytest.mark.parametrize("rc, dry, status, published", [
-    (0, "", 0, "true"),
-    (0, "true", 0, "true"),          # the commit step's own `if` stops a dry run
-    (3, "", 0, "false"),
-    (1, "", 1, None),
-    (2, "", 2, None),
-    (137, "", 137, None),
+@pytest.mark.parametrize("rc, dry, status, published, weekly", [
+    (0, "", 0, "true", "true"),
+    (0, "true", 0, "true", "true"),  # the commit step's own `if` stops a dry run
+    (4, "", 0, "true", "false"),     # the daily pair lands; the commit step then ends red
+    (4, "true", 0, "true", "false"),
+    (3, "", 0, "false", None),
+    (1, "", 1, None, None),
+    (2, "", 2, None, None),
+    (137, "", 137, None, None),
 ])
 def test_exit_0_publishes_3_keeps_the_last_good_files_and_anything_else_is_red(
-        tmp_path, rc, dry, status, published):
+        tmp_path, rc, dry, status, published, weekly):
     """Exit 3 -- "the download came back empty, the last good files stand" --
     is a reported DECISION, not a fault: green, a warning on the run page, and
-    no commit. Run for real against a stub python."""
+    no commit. Exit 4 -- the daily list is written, the weekly one is not --
+    leaves this step green so the daily pair can be committed; the commit step
+    is told (`weekly=false`) and carries the red. Run for real against a stub
+    python."""
     r, outputs = _run_scan_step(tmp_path, market="nasdaq", dry=dry, rc=rc)
     assert r.returncode == status, r.stdout + r.stderr
     argv = (tmp_path / "argv").read_text(encoding="utf-8").split()
@@ -468,8 +475,13 @@ def test_exit_0_publishes_3_keeps_the_last_good_files_and_anything_else_is_red(
         ["--dry-run"] if dry else [])
     assert outputs.get("market") == "nasdaq"
     assert outputs.get("published") == published
+    assert outputs.get("weekly") == weekly
     assert ("::warning::best buys nasdaq published nothing" in r.stdout) is (rc == 3)
-    assert (f"::error::best buys nasdaq failed with exit {rc}" in r.stdout) is (rc not in (0, 3))
+    # "made", never "published": a dry run ends with 4 too and has written nothing
+    assert ("::warning::best buys nasdaq: the daily list was made, the WEEKLY list was not"
+            in r.stdout) is (rc == 4)
+    assert "is published" not in r.stdout
+    assert (f"::error::best buys nasdaq failed with exit {rc}" in r.stdout) is (rc not in (0, 3, 4))
 
 
 @needs_shell
@@ -486,10 +498,16 @@ def test_the_exit_codes_the_workflow_reads_are_the_ones_the_cli_documents():
     head = doc.split('"""')[1]
     assert re.search(r"^\s*0\s+screened and published", head, flags=re.M)
     assert re.search(r"^\s*3\s+published nothing ON PURPOSE", head, flags=re.M)
+    assert re.search(r"^\s*4\s+the daily list was published and another timeframe's was NOT",
+                     head, flags=re.M)
     assert re.search(r"^\s*1\s+failed", head, flags=re.M)
     body = _step(id="scan")["run"]
     arms = re.findall(r"^\s*(\S+)\)\s*$", body.split('case "$RC" in')[1], flags=re.M)
-    assert arms == ["0", "3", "*"]
+    assert arms == ["0", "4", "3", "*"]
+    # every exit code the CLI can return is one of those arms or the catch-all's
+    returns = set(re.findall(r"\b(\d)\b", " ".join(
+        re.findall(r"^\s*return (.+)$", doc.split("def main(")[1], flags=re.M))))
+    assert returns == {"0", "1", "3", "4"}, returns
 
 
 # ---------------------------------------------------------------------------
@@ -512,11 +530,21 @@ def test_the_commit_step_runs_ONLY_when_the_screen_really_published():
     assert JOB["steps"][-1] is COMMIT, "nothing runs after the push"
 
 
+DAILY_PAIR = ["public/data/best_buys/$MARKET.json", "public/data/best_buys/${MARKET}_charts.json"]
+WEEKLY_PAIR = ["public/data/best_buys/${MARKET}_weekly.json",
+               "public/data/best_buys/${MARKET}_weekly_charts.json"]
+
+
 def test_both_files_are_staged_one_pathspec_at_a_time_and_a_missing_one_is_an_error():
     code = _code(COMMIT["run"])
-    [paths] = re.findall(r'PATHS="([^"]+)"', SRC)
-    assert paths.split() == ["public/data/best_buys/$MARKET.json",
-                             "public/data/best_buys/${MARKET}_charts.json"]
+    daily, weekly = re.findall(r'PATHS="([^"]+)"', SRC)
+    assert daily.split() == DAILY_PAIR
+    # the weekly pair is ADDED to the daily one, and only on the screen's word
+    assert weekly.split() == ["$PATHS"] + WEEKLY_PAIR
+    at = code.index(f'PATHS="{weekly}"')
+    assert code[at - 1] == 'if [ "$WEEKLY" = "true" ]; then' and code[at + 1] == "fi"
+    assert COMMIT["env"] == {"MARKET": "${{ steps.scan.outputs.market }}",
+                             "WEEKLY": "${{ steps.scan.outputs.weekly }}"}
     assert [ln for ln in code if "git add" in ln] == ['git add -- "$p"'], (
         "one `git add`, of one path, inside the loop")
     assert not any("|| true" in ln for ln in code)
@@ -526,9 +554,10 @@ def test_both_files_are_staged_one_pathspec_at_a_time_and_a_missing_one_is_an_er
 
 
 def test_the_must_change_gate_is_asked_once_for_EACH_path():
-    """assert_staged.sh is ANY-OF: one call naming both would pass on the list
-    alone while its charts were lost. Both files change on every publish (they
-    share generated_at, which is how the page pairs them)."""
+    """assert_staged.sh is ANY-OF: one call naming them all would pass on one
+    list alone while the rest were lost. Every file changes on every publish
+    (a list and its charts share generated_at, which is how the page pairs
+    them)."""
     code = _code(COMMIT["run"])
     assert [ln for ln in code if "assert_staged.sh" in ln] == [
         'bash scripts/assert_staged.sh "best buys $p" "$p"'], "one call, inside the loop"
@@ -569,7 +598,9 @@ def repo(tmp_path):
         return subprocess.run(cmd, cwd=work, env=env, capture_output=True, text=True, timeout=60)
 
     assert sh("git", "init", "-q").returncode == 0
-    for name in ("asx.json", "asx_charts.json", "nasdaq.json", "nasdaq_charts.json"):
+    for name in ("asx.json", "asx_charts.json", "asx_weekly.json", "asx_weekly_charts.json",
+                 "nasdaq.json", "nasdaq_charts.json", "nasdaq_weekly.json",
+                 "nasdaq_weekly_charts.json"):
         (data / name).write_text('{"generated_at": "old"}\n', encoding="utf-8")
     assert sh("git", "add", "-A").returncode == 0
     assert sh("git", "commit", "-q", "-m", "seed").returncode == 0
@@ -580,31 +611,40 @@ def repo(tmp_path):
     made = Repo()
     made.data = data
     made.record = record
-    made.run_commit_step = lambda: sh("bash", "-e", "-c", COMMIT["run"])
+    def run_commit_step(weekly="true"):
+        env["WEEKLY"] = weekly
+        return sh("bash", "-e", "-c", COMMIT["run"])
+
+    made.run_commit_step = run_commit_step
     return made
 
 
 NEW = '{"generated_at": "new"}\n'
+TWO = ["asx.json", "asx_charts.json"]
+FOUR = TWO + ["asx_weekly.json", "asx_weekly_charts.json"]
+LENS_DIR = "public/data/best_buys/"
 
 
-def test_a_publish_stages_and_pushes_exactly_its_markets_two_files(repo):
-    (repo.data / "asx.json").write_text(NEW, encoding="utf-8")
-    (repo.data / "asx_charts.json").write_text(NEW, encoding="utf-8")
+def test_a_publish_stages_and_pushes_exactly_its_markets_four_files(repo):
+    for name in FOUR:
+        (repo.data / name).write_text(NEW, encoding="utf-8")
     (repo.data / "nasdaq.json").write_text('{"generated_at": "nobody reported this"}\n',
                                            encoding="utf-8")
+    (repo.data / "nasdaq_weekly.json").write_text('{"generated_at": "nor this"}\n',
+                                                  encoding="utf-8")
     r = repo.run_commit_step()
     assert r.returncode == 0, r.stdout + r.stderr
     pushed = repo.record.read_text(encoding="utf-8").splitlines()
     assert pushed[0].startswith("data: best buys asx ")
-    two = ["public/data/best_buys/asx.json", "public/data/best_buys/asx_charts.json"]
-    assert pushed[1:] == ["main"] + two + two, pushed
+    four = [LENS_DIR + n for n in FOUR]
+    assert pushed[1:] == ["main"] + four + sorted(four), pushed
 
 
-@pytest.mark.parametrize("lost", ["asx.json", "asx_charts.json"])
-def test_a_publish_that_changed_only_one_of_the_two_is_red(repo, lost):
+@pytest.mark.parametrize("lost", FOUR)
+def test_a_publish_that_changed_all_but_one_of_the_four_is_red(repo, lost):
     """The reason for one gate call a path: with a single any-of call naming
-    both, this run would be green with half its output gone."""
-    for name in ("asx.json", "asx_charts.json"):
+    them all, this run would be green with part of its output gone."""
+    for name in FOUR:
         if name != lost:
             (repo.data / name).write_text(NEW, encoding="utf-8")
     r = repo.run_commit_step()
@@ -613,13 +653,103 @@ def test_a_publish_that_changed_only_one_of_the_two_is_red(repo, lost):
     assert not repo.record.exists(), "nothing may be pushed"
 
 
-def test_a_reported_publish_with_a_file_missing_is_red_before_anything_is_pushed(repo):
-    (repo.data / "asx.json").write_text(NEW, encoding="utf-8")
-    (repo.data / "asx_charts.json").unlink()
+@pytest.mark.parametrize("gone", ["asx_charts.json", "asx_weekly.json"])
+def test_a_reported_publish_with_a_file_missing_is_red_before_anything_is_pushed(repo, gone):
+    for name in FOUR:
+        (repo.data / name).write_text(NEW, encoding="utf-8")
+    (repo.data / gone).unlink()
     r = repo.run_commit_step()
     assert r.returncode == 1
-    assert "asx_charts.json was reported published but is not present" in r.stdout
+    assert f"{gone} was reported published but is not present" in r.stdout
     assert not repo.record.exists()
+
+
+@pytest.mark.parametrize("weekly", ["false", ""])
+def test_with_no_weekly_list_the_daily_pair_lands_FIRST_and_then_the_run_is_red(repo, weekly):
+    """The screen's exit 4. The weekly files on disk are last night's: they are
+    not staged and not asked to have changed. The daily pair is pushed, and
+    only then does the step end red, so a weekly fault never costs the daily
+    page its list and is never a quiet green either."""
+    for name in TWO:
+        (repo.data / name).write_text(NEW, encoding="utf-8")
+    r = repo.run_commit_step(weekly)
+    pushed = repo.record.read_text(encoding="utf-8").splitlines()
+    two = [LENS_DIR + n for n in TWO]
+    assert pushed[1:] == ["main"] + two + two, pushed
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "::error::best buys asx: the daily list was published and the WEEKLY list was not" in r.stdout
+    assert "ASSERT-STAGED FAILED" not in r.stdout + r.stderr
+
+
+def test_a_weekly_file_nobody_reported_is_never_swept_into_the_commit(repo):
+    """Exit 4 again, but a half-written weekly file is on disk: it stays out."""
+    for name in TWO + ["asx_weekly.json"]:
+        (repo.data / name).write_text(NEW, encoding="utf-8")
+    r = repo.run_commit_step("false")
+    assert r.returncode == 1
+    pushed = repo.record.read_text(encoding="utf-8").splitlines()
+    assert LENS_DIR + "asx_weekly.json" not in pushed, pushed
+
+
+@pytest.mark.parametrize("half", [["asx_weekly.json"], ["tmpab12cd.tmp"],
+                                  ["asx_weekly.json", "tmpab12cd.tmp"]])
+@pytest.mark.parametrize("had", [[], ["asx_weekly.json", "asx_weekly_charts.json"]],
+                         ids=["first weekly run", "a weekly pair on main"])
+def test_a_half_written_weekly_list_never_reaches_main(tmp_path, had, half):
+    """Exit 4 with the REAL push script, which stages whatever it finds
+    (`git add -A`). Until main has a weekly file, one left half written, or the
+    temporary file of a write that broke off, is untracked: it was pushed (found
+    in review, 29 Dec 2026). Main ends with tonight's daily pair and whatever
+    weekly pair it already had."""
+    if not shutil.which("git") or not shutil.which("bash"):
+        pytest.skip("git and bash are needed")
+    origin, work = tmp_path / "origin.git", tmp_path / "work"
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
+           "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+           "MARKET": "asx", "WEEKLY": "false"}
+
+    def sh(*cmd, cwd=work):
+        return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=60)
+
+    assert sh("git", "init", "-q", "--bare", "-b", "main", str(origin), cwd=tmp_path).returncode == 0
+    assert sh("git", "clone", "-q", str(origin), str(work), cwd=tmp_path).returncode == 0
+    data = work / "public" / "data" / "best_buys"
+    data.mkdir(parents=True)
+    (work / "scripts").mkdir()
+    for name in ("assert_staged.sh", "push_paths.sh"):
+        shutil.copy(ROOT / "scripts" / name, work / "scripts" / name)
+    for name in TWO + had:
+        (data / name).write_text("last night\n", encoding="utf-8")
+    assert sh("git", "checkout", "-q", "-B", "main").returncode == 0
+    assert sh("git", "add", "-A").returncode == 0
+    assert sh("git", "commit", "-q", "-m", "seed").returncode == 0
+    assert sh("git", "push", "-q", "origin", "main").returncode == 0
+    for name in TWO + half:
+        (data / name).write_text("tonight\n", encoding="utf-8")
+    r = sh("bash", "-e", "-c", COMMIT["run"])
+    assert r.returncode == 1 and "::error::best buys asx: the daily list was published" in r.stdout
+
+    def on_main(path):
+        return sh("git", f"--git-dir={origin}", "show", f"main:{path}", cwd=tmp_path).stdout
+
+    files = sh("git", f"--git-dir={origin}", "ls-tree", "-r", "--name-only", "main",
+               cwd=tmp_path).stdout.split()
+    assert sorted(f for f in files if f.startswith(LENS_DIR)) == sorted(LENS_DIR + n for n in TWO + had)
+    assert [on_main(LENS_DIR + n) for n in TWO] == ["tonight\n"] * 2
+    assert [on_main(LENS_DIR + n) for n in had] == ["last night\n"] * len(had)
+
+
+def test_the_red_for_a_missing_weekly_list_comes_after_the_push_in_the_step():
+    code = _code(COMMIT["run"])
+    at = {key: next(i for i, ln in enumerate(code) if key in ln) for key in (
+        "push_paths.sh", 'if [ "$WEEKLY" != "true" ]; then')}
+    assert at["push_paths.sh"] < at['if [ "$WEEKLY" != "true" ]; then'] == len(code) - 4
+    assert code[-2:] == ["exit 1", "fi"] and code[-4] == 'if [ "$WEEKLY" != "true" ]; then', code[-4:]
+    assert code[-3].startswith('echo "::error::best buys $MARKET: the daily list was published')
+    assert "exit 0" not in code, "an early exit 0 would skip the weekly check"
+    assert [ln for ln in code if ln.startswith("exit ")] == ["exit 1", "exit 1"], (
+        "the two reds: a file reported and not there, and the missing weekly list")
 
 
 def test_the_workflow_writes_nothing_outside_the_lens_directory():
@@ -629,7 +759,7 @@ def test_the_workflow_writes_nothing_outside_the_lens_directory():
     assert paths, "no PATHS assignment found - has the commit step been rewritten?"
     for group in paths:
         for p in group.split():
-            assert p.startswith("public/data/best_buys/"), p
+            assert p == "$PATHS" or p.startswith("public/data/best_buys/"), p
     for forbidden in ("journal/", "public/data/phasemap", "_vivek.json", "_spec.json",
                       "bot_rules.json", "alert_history.json", "funnel_history.json",
                       "backups/", "sector_map", "universe_cache"):
@@ -637,10 +767,9 @@ def test_the_workflow_writes_nothing_outside_the_lens_directory():
 
 
 def test_it_uses_its_own_frame_cache_namespace():
-    """Another job's frames cover another download window, and a separate
-    namespace is one more thing that disappears cleanly when the lens does."""
-    cache = next(s for s in JOB["steps"] if s.get("uses", "").startswith("actions/cache"))
-    with_ = cache["with"]
+    """A separate namespace is one more thing that disappears cleanly when the
+    lens does."""
+    with_ = _step(uses="actions/cache/restore@v5")["with"]
     # Checked on the KEY VALUES, not on the file text.
     assert with_["key"] == "best-buys-frames-${{ github.run_id }}"
     assert str(with_["restore-keys"]).split() == ["best-buys-frames-"]
@@ -648,6 +777,22 @@ def test_it_uses_its_own_frame_cache_namespace():
     for path in WFDIR.glob("*.yml"):
         if path != WF:
             assert "best-buys-frames" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_the_nights_prices_are_saved_before_anything_can_end_the_run_red():
+    """A combined actions/cache step saves at the end of a GREEN job only
+    (kill_switch.yml has the same note). A night whose weekly list was not made
+    ends red, and its prices are what fill in the names Yahoo drops from the
+    next night's DAILY list: they are saved straight after the screen."""
+    steps = [s.get("id") or s.get("name") or s.get("uses") for s in JOB["steps"]]
+    at = steps.index("scan")
+    assert steps[at:] == ["scan", "Save frame cache", "Commit and push"], steps
+    assert steps.index("Restore frame cache") < at
+    save = JOB["steps"][at + 1]
+    restore = _step(uses="actions/cache/restore@v5")
+    assert save["uses"] == "actions/cache/save@v5"
+    assert save["with"] == {k: restore["with"][k] for k in ("path", "key")}
+    assert not any(str(s.get("uses", "")).startswith("actions/cache@") for s in JOB["steps"])
 
 
 # ---------------------------------------------------------------------------

@@ -77,7 +77,7 @@ def setup_of(df, market="nasdaq"):
 def test_the_rule_numbers_are_the_ones_he_marked_and_they_carry_a_version():
     """The draft he judged on 34 live charts. Moving one is a new ruleset: bump
     BEST_BUYS_RULESET_VERSION and this table in the same commit."""
-    assert config.BEST_BUYS_RULESET_VERSION == "1.1.0"
+    assert config.BEST_BUYS_RULESET_VERSION == "1.2.0"
     assert E.SETUPS == ("coiled", "retest")
     got = {n: getattr(config, "BEST_BUYS_" + n) for n in (
         "MIN_TURNOVER", "TURNOVER_LEN", "ZERO_VOL_LEN", "MAX_ZERO_VOL_DAYS",
@@ -623,7 +623,8 @@ def test_a_label_the_table_does_not_know_is_kept_and_named_as_it_is():
 # config first: no number typed into the rules
 # ---------------------------------------------------------------------------
 
-RULE_FUNCS = ("measure", "liquid", "strong", "coiled", "retest", "classify", "screen_frame")
+RULE_FUNCS = ("weekly", "liquidity", "measure", "liquid", "strong", "coiled", "retest", "classify",
+              "screen_frame")
 THRESHOLD_FUNCS = ("liquid", "strong", "coiled", "retest", "classify")
 ENGINE_FILES = ("engine.py", "thumbs.py")
 

@@ -1,4 +1,4 @@
-/* js/chart.js?v=158 */
+/* js/chart.js?v=159 */
 /* =========================================================================
    Chart page — candlestick chart (lightweight-charts) with each lens's own
    overlays (moving averages + entry/stop/target levels) on every timeframe.
@@ -306,6 +306,12 @@
   const mode = market === "scalp" ? (urlMode || "scalp")
     : urlMode === "spec" ? "spec"
     : wantsMomentum ? "momentum" : "vivek";
+  // `tf` in the address names the timeframe to open on (a weekly Best buys row
+  // sends tf=1W, 29 Dec 2026); "" for none, or for one this page does not have.
+  // render() honours it when the chart in hand has that timeframe, else opens
+  // on the chart's own default, as before. The Share link and the < > step
+  // carry it on, or a weekly chart would be handed over as a daily one.
+  const askedTF = TF_ORDER.find((k) => k === String(params.get("tf") || "").toUpperCase()) || "";
   // Module-scope so fail() and emptyState() read the SAME table: both REPLACE
   // the whole body and rebuild the header, and a rebuilt link that forgets
   // `src` strands the reader on Dashboard, losing the lens they came from.
@@ -1683,12 +1689,18 @@
     // true once the SAVED PhaseMap candles are the ones drawn (Yahoo's, for a
     // coin): the venue note below needs to know whose series this is (#62).
     let savedDaily = false;
-    pmChartBars(d.symbol)
+    const savedFirst = () => pmChartBars(d.symbol)
       // PhaseMap's committed crypto candles are Yahoo's <SYM>-USD; with a
       // row price to check against, a stranger series is passed over (#115).
       .then((bars) => (bars.length >= 6 &&
         (!isCryptoMarket(assetType) || cryptoIdentityOk(+bars[bars.length - 1].close, VIVEK_CRYPTO_REF))
-        ? ((savedDaily = true), bars) : liveDaily()))
+        ? ((savedDaily = true), bars) : liveDaily()));
+    // Asked to open on weeks: the saved file is 220 days, some 46 weekly
+    // candles, half of what the Best buys row's own small chart shows and too
+    // few for the averages. So the live history first, and the saved candles
+    // when it does not come (yahooBars rejects on a 5xx: hence the catch).
+    (askedTF !== "1W" ? savedFirst()
+      : liveDaily().catch(() => []).then((bars) => (bars && bars.length >= 6 ? bars : savedFirst())))
       .then((daily) => {
         if (!daily || daily.length < 6) throw new Error("thin");
         d.timeframes["1D"] = barsToVivekTF(daily);
@@ -2392,6 +2404,7 @@
     if (mode === "spec") q.set("mode", "spec");
     const dir = params.get("dir"); if (dir) q.set("dir", dir);
     const src = params.get("src"); if (src) q.set("src", src);
+    if (askedTF) q.set("tf", askedTF);            // after src: a list knows its row by the link up to there
     return `${location.origin}${location.pathname}?${q.toString()}`;
   }
   function wireShare() {
@@ -3372,7 +3385,9 @@
         "paper book (the journal), not a live scan read.";
       headerNote(note);
     }
-    let curTF = tfs[d.default_tf] ? d.default_tf : available[0];
+    // The timeframe the address asked for, when this chart has it (askedTF).
+    // Every redraw asks again, so a chart that fills in late still opens there.
+    let curTF = available.includes(askedTF) ? askedTF : tfs[d.default_tf] ? d.default_tf : available[0];
     let drawClear = () => {};         // set by initDrawing; clears temp drawings on TF switch
     let drawRedraw = () => {};        // set by initDrawing; re-anchors drawings on pan/zoom/resize
     let drawRestore = () => {};       // set by initDrawing; reloads saved drawings for the current TF
@@ -5913,7 +5928,8 @@
       // A Momentum chart steps the Momentum list and stays a Momentum chart.
       : isMomentum ? `chart.html?m=${market}&s=${encodeURIComponent(s)}&src=momentum`
       // ...and any other chart keeps the page it goes back to.
-      : `chart.html?m=${market}&s=${encodeURIComponent(s)}&mode=${mode}` + (SRC_BACK_MAP[srcParam] ? `&src=${srcParam}` : "");
+      : `chart.html?m=${market}&s=${encodeURIComponent(s)}&mode=${mode}` + (SRC_BACK_MAP[srcParam] ? `&src=${srcParam}` : "") +
+        (askedTF ? `&tf=${askedTF}` : "");
 
     // flt=… carries the source page's filters + sort, so the arrows step
     // through exactly the list the user was looking at (2026-07-03).

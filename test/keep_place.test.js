@@ -410,7 +410,7 @@ function arrows(qs, { kept = null, results = [] } = {}) {
   const on = {}, asked = [], seen = [], loc = { href: "" };
   const wire = new Function("$", "symbol", "market", "mode", "isMomentum", "params", "srcParam", "pmDirWanted", "VivekUtil",
     "location", "document", "fetchJsonOnce", "window",
-    constSrc(CHART, "SRC_BACK_MAP") + fnSrc(CHART, "scanSource") + fnSrc(CHART, "wireScanNav") + fnSrc(CHART, "seenHere") +
+    constSrc(CHART, "TF_ORDER") + constSrc(CHART, "askedTF") + constSrc(CHART, "SRC_BACK_MAP") + fnSrc(CHART, "scanSource") + fnSrc(CHART, "wireScanNav") + fnSrc(CHART, "seenHere") +
     fnSrc(CHART, "wireSteps") + "return wireScanNav;")(
     (s) => el[s], params.get("s"), params.get("m"), mode, src === "momentum", params, src, params.get("dir"),
     { keptList: () => kept, stepList: (k, i) => k.links[i], chartSeen: (h, above) => { seen.push([h, (above || []).length]); } }, loc,
@@ -462,6 +462,15 @@ test("with no list a chart steps the scan file as before, and now keeps its way 
   await deck.ready;
   deck.el["#ct-next"].onclick();
   assert.equal(deck.loc.href, "chart.html?m=asx&s=CCC&mode=vivek", "no list: the deck's mark is not passed on");
+});
+
+test("a chart asked to open on weeks steps to the next one on weeks, and says so after src", async () => {
+  // a weekly Best buys row opened in a new tab: no kept list there (review, 29 Dec 2026)
+  const results = [{ symbol: "AAA" }, { symbol: "BHP" }, { symbol: "CCC" }];
+  const next = async (qs) => { const c = arrows(qs, { results }); await c.ready; c.el["#ct-next"].onclick(); return c.loc.href; };
+  assert.equal(await next("s=BHP&m=asx&src=bestbuys&tf=1W"), "chart.html?m=asx&s=CCC&mode=vivek&src=bestbuys&tf=1W");
+  assert.equal(await next("s=BHP&m=asx&src=bestbuys"), "chart.html?m=asx&s=CCC&mode=vivek&src=bestbuys", "a daily row's link says no timeframe");
+  assert.equal(await next("s=BHP&m=asx&src=bestbuys&tf=junk"), "chart.html?m=asx&s=CCC&mode=vivek&src=bestbuys", "nor does one nobody has");
 });
 
 test("PhaseMap's arrows still walk its filters from the address", async () => {

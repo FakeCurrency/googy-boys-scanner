@@ -13,6 +13,12 @@ A name is listed when it is liquid and STRONG and fits one of two shapes:
 
 The two cannot both be true (the closing high is either more than 10 bars back
 or not). NaN discipline: every comparison is written so a NaN fails it.
+
+TWO TIMEFRAMES (config.BEST_BUYS_TIMEFRAMES, owner 2026-12-29). The weekly
+list is the same rules and the same numbers read in WEEKS, on the bars
+`weekly()` makes out of the same completed daily bars; its newest bar is the
+week so far. Liquidity is the one thing never read in weeks: `liquidity()`
+always measures the daily bars.
 """
 from __future__ import annotations
 
@@ -25,6 +31,7 @@ from scanner import config
 from scanner.indicators import atr, rsi, sma
 
 SETUPS = ("coiled", "retest")
+DAILY, WEEKLY = "1d", "1wk"
 _COLS = ("Open", "High", "Low", "Close", "Volume")
 
 
@@ -46,6 +53,32 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
 def day(idx) -> str:
     """A bar's date as YYYY-MM-DD."""
     return str(pd.Timestamp(idx).date())
+
+
+def weekly(df: pd.DataFrame) -> pd.DataFrame:
+    """A CLEANED daily frame as weekly bars, oldest first: the first open, the
+    highest high, the lowest low, the last close and the summed volume of each
+    Monday-to-Sunday week, on the exchange's own dates.
+
+    A bar keeps the index value of its LAST session, so a short week reads the
+    day it really ended (Thursday before a Good Friday) and the newest bar
+    reads the newest daily bar: THE WEEK SO FAR until its week is over, as on
+    any weekly chart. Nothing is filled in: a week with no session has no bar.
+    Never mutates its input."""
+    if len(df) == 0:
+        return df.loc[:, list(_COLS)].copy()
+    idx = pd.DatetimeIndex(df.index)
+    wall = idx.tz_localize(None) if idx.tz is not None else idx     # the exchange's wall dates
+    monday = (wall.normalize() - pd.to_timedelta(wall.dayofweek, unit="D")).to_numpy()
+    starts = np.flatnonzero(np.r_[True, monday[1:] != monday[:-1]])
+    ends = np.r_[starts[1:], len(df)] - 1
+    col = {name: df[name].to_numpy(dtype=float) for name in _COLS}
+    return pd.DataFrame({"Open": col["Open"][starts],
+                         "High": np.maximum.reduceat(col["High"], starts),
+                         "Low": np.minimum.reduceat(col["Low"], starts),
+                         "Close": col["Close"][ends],
+                         "Volume": np.add.reduceat(col["Volume"], starts)},
+                        index=df.index[ends])
 
 
 def bucket(sector) -> str:
@@ -71,18 +104,30 @@ def _num(x) -> Optional[float]:
     return x if np.isfinite(x) else None
 
 
-def measure(df: pd.DataFrame) -> dict:
-    """Every figure the rules read, at the LAST bar of a cleaned frame. A value
-    that cannot be worked out is None. No threshold is applied here."""
+def liquidity(df: pd.DataFrame) -> dict:
+    """How much a name trades, at the last bar of a cleaned DAILY frame: the
+    average turnover a day and the count of untraded days. Always daily bars,
+    whichever timeframe the shapes are read on."""
     c, v = df["Close"], df["Volume"]
-    close = float(c.iloc[-1])
-    n_range = int(config.BEST_BUYS_RANGE_LEN)
     n_turn = int(config.BEST_BUYS_TURNOVER_LEN)
     n_zero = int(config.BEST_BUYS_ZERO_VOL_LEN)
+    return {"turnover": _num((c * v).iloc[-n_turn:].mean()) if len(df) >= n_turn else None,
+            "zero_vol_days": int((v.iloc[-n_zero:] <= 0).sum()) if len(df) >= n_zero else None}
+
+
+def measure(df: pd.DataFrame) -> dict:
+    """Every figure the rules read, at the LAST bar of a cleaned frame. A value
+    that cannot be worked out is None. No threshold is applied here. Every
+    length is in bars of the frame it is handed (days, or `weekly()`'s weeks);
+    the two liquidity figures are that frame's own too, so the weekly list
+    replaces them with the daily frame's (`screen_frame`)."""
+    c = df["Close"]
+    close = float(c.iloc[-1])
+    n_range = int(config.BEST_BUYS_RANGE_LEN)
     n_chg = int(config.BEST_BUYS_CHANGE_LEN)
 
-    turnover = _num((c * v).iloc[-n_turn:].mean()) if len(df) >= n_turn else None
-    zero_days = int((v.iloc[-n_zero:] <= 0).sum()) if len(df) >= n_zero else None
+    liq = liquidity(df)
+    turnover, zero_days = liq["turnover"], liq["zero_vol_days"]
 
     fast = _num(sma(c, int(config.BEST_BUYS_SMA_FAST)).iloc[-1])
     slow = _num(sma(c, int(config.BEST_BUYS_SMA_SLOW)).iloc[-1])
@@ -173,19 +218,35 @@ def classify(m: dict) -> Optional[str]:
     return None
 
 
-def screen_frame(frame: pd.DataFrame, market: str) -> Tuple[Optional[dict], Optional[str]]:
+def screen_frame(frame: pd.DataFrame, market: str,
+                 timeframe: str = DAILY) -> Tuple[Optional[dict], Optional[str]]:
     """(row, None) for a listed name, (None, reason) for a skipped one and
     (None, None) for a screened name that fits neither shape.
 
     The row holds the setup and the figures behind it; run.py adds the name
-    and the sector."""
+    and the sector. `timeframe` is one of config.BEST_BUYS_TIMEFRAMES: on the
+    weekly one the shapes are read on `weekly(frame)` (a name needs the same
+    count of WEEKLY bars), while the liquidity gate, and the row's turnover,
+    stay the daily frame's."""
+    if timeframe not in config.BEST_BUYS_TIMEFRAMES:
+        raise ValueError(f"unknown Best buys timeframe: {timeframe!r}")
     df = clean(frame)
     if len(df) < int(config.BEST_BUYS_MIN_BARS):
         return None, "short history"
-    m = measure(df)
-    why = liquid(m, market)
-    if why:
-        return None, why
+    if timeframe == DAILY:
+        m = measure(df)
+        why = liquid(m, market)
+        if why:
+            return None, why
+    else:
+        liq = liquidity(df)
+        why = liquid(liq, market)
+        if why:
+            return None, why
+        df = weekly(df)
+        if len(df) < int(config.BEST_BUYS_MIN_BARS):
+            return None, "short history"
+        m = {**measure(df), **liq}
     setup = classify(m)
     if setup is None:
         return None, None

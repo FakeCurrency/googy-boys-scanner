@@ -10,6 +10,12 @@ files a market (the list, then a compact mini-chart sidecar with the SAME
 `generated_at`), completed bars only, a list order that ranks nothing, and
 exit 3 (nothing written, the last good files stand) when there is nothing to
 screen.
+
+THIS FILE IS THE DAILY LIST'S CONTRACT. Since 29 Dec 2026 a run also writes
+the weekly list off the same download; that list, the four files of a whole
+run and exit 4 have their own file, tests/test_best_buys_weekly.py. Here the
+run is held to the daily timeframe (`daily_only`), so every test below reads
+as it did when the daily list was the only one.
 """
 from __future__ import annotations
 
@@ -112,6 +118,12 @@ def book(market: str = "asx", last: str = "2026-12-24"):
     return frames, rows
 
 
+@pytest.fixture(autouse=True)
+def daily_only(monkeypatch):
+    """The run as it was before the weekly list: one timeframe, two files."""
+    monkeypatch.setattr(config, "BEST_BUYS_TIMEFRAMES", (E.DAILY,))
+
+
 @pytest.fixture
 def clock(freeze_now):
     """Pin the run's clock AND the frame-age helper's: nothing reads the real date."""
@@ -183,6 +195,7 @@ def test_params_publishes_every_rule_number_and_types_none(screened):
         # not rule numbers: the version (its own header key), names, the download,
         # the stale gate and the charts
         "BEST_BUYS_RULESET_VERSION", "BEST_BUYS_MARKETS", "BEST_BUYS_DATA_PERIOD",
+        "BEST_BUYS_TIMEFRAMES",      # which lists there are: the file's own `timeframe` key
         "BEST_BUYS_MAX_DATA_AGE_DAYS", "BEST_BUYS_SECTOR_NAMES", "BEST_BUYS_NO_SECTOR",
         "BEST_BUYS_CHART_BARS", "BEST_BUYS_CHART_SMAS", "BEST_BUYS_CHART_SIG_FIGS",
         "BEST_BUYS_CHART_VOL_SCALE",
@@ -475,7 +488,7 @@ def test_a_market_with_nothing_on_either_list_today_still_publishes_its_empty_li
 def test_every_name_failing_is_a_failure_not_an_empty_list(clock, monkeypatch):
     clock(NOW)
     monkeypatch.setattr(R.engine, "screen_frame",
-                        lambda frame, market: (_ for _ in ()).throw(ValueError("boom")))
+                        lambda frame, market, timeframe: (_ for _ in ()).throw(ValueError("boom")))
     frames, rows = book()
     with pytest.raises(RuntimeError, match="every asx name failed"):
         R.screen_market("asx", frames=frames, rows=rows, sectors={}, now=NOW)
@@ -487,12 +500,12 @@ def test_one_name_failing_costs_only_that_name(clock, monkeypatch):
     frames, rows = book()
     bad = frames["MID.AX"]
 
-    def flaky(frame, market):
+    def flaky(frame, market, timeframe):
         if frame["Close"].iloc[-1] == bad["Close"].iloc[-1] and frame["Volume"].iloc[-1] == 5e6 \
                 and frame is not None and seen.setdefault("hit", 0) == 0:
             seen["hit"] = 1
             raise ZeroDivisionError("one bad name")
-        return real(frame, market)
+        return real(frame, market, timeframe)
 
     seen: dict = {}
     monkeypatch.setattr(R.engine, "screen_frame", flaky)
@@ -519,9 +532,28 @@ def _stub_screen(payload, charts):
     return screen
 
 
+def _stub_load(monkeypatch, loaded="bars", seen=None):
+    """main() downloads once, through `load`, before it screens anything: stood
+    in for here, so a test of the exit codes never reaches for the network.
+    `loaded=None` is a download that brought nothing fresh."""
+    def load(market, limit=0, now=None):
+        if seen is not None:
+            seen.update(market=market, limit=limit)
+        return None if loaded is None else {"rows": [], "frames": {"X.AX": loaded}, "now": NOW,
+                                            "cache_stats": {}, "started": 0.0}
+    monkeypatch.setattr(R, "load", load)
+
+
 def test_the_exit_code_tells_published_from_nothing_to_publish_from_failed(
         screened, out_dir, monkeypatch, capsys):
     payload, charts, _, _ = screened
+    _stub_load(monkeypatch, loaded=None)
+    monkeypatch.setattr(R, "screen_market",
+                        lambda *a, **k: pytest.fail("screened with nothing downloaded"))
+    assert R.main(["--market", "asx"]) == 3
+    assert not out_dir.exists(), "exit 3 writes nothing: the last good files stand"
+
+    _stub_load(monkeypatch)
     monkeypatch.setattr(R, "screen_market", _stub_screen(None, None))
     assert R.main(["--market", "asx"]) == 3
     assert not out_dir.exists(), "exit 3 writes nothing: the last good files stand"
@@ -540,6 +572,7 @@ def test_the_exit_code_tells_published_from_nothing_to_publish_from_failed(
 
 def test_a_failed_write_is_exit_1(screened, out_dir, monkeypatch):
     payload, charts, _, _ = screened
+    _stub_load(monkeypatch)
     monkeypatch.setattr(R, "screen_market", _stub_screen(payload, charts))
     calls = []
 
@@ -561,12 +594,8 @@ def test_a_dry_run_and_a_limited_run_write_nothing(screened, out_dir, monkeypatc
     """A slice of the list is never the market's list."""
     payload, charts, _, _ = screened
     seen = {}
-
-    def screen(market, *, limit=0, charts_out=None, **kw):
-        seen.update(market=market, limit=limit)
-        return payload
-
-    monkeypatch.setattr(R, "screen_market", screen)
+    _stub_load(monkeypatch, seen=seen)
+    monkeypatch.setattr(R, "screen_market", _stub_screen(payload, charts))
     monkeypatch.setattr(R.output, "write_json",
                         lambda *a, **k: pytest.fail("a dry or limited run published"))
     assert R.main(argv) == 0
@@ -823,8 +852,9 @@ def test_the_sector_map_is_only_ever_read(clock, monkeypatch):
 
 def test_the_sidecar_is_the_same_runs_and_holds_a_chart_for_every_row(screened):
     payload, charts, frames, _ = screened
-    assert list(charts) == ["schema_version", "lens", "market", "generated_at", "bars", "smas",
-                            "rows", "missing", "chart_errors", "chart_error_sample"]
+    assert list(charts) == ["schema_version", "lens", "market", "timeframe", "generated_at", "bars",
+                            "smas", "rows", "missing", "chart_errors", "chart_error_sample"]
+    assert charts["timeframe"] == payload["timeframe"] == "1d"
     assert charts["generated_at"] == payload["generated_at"], "the page draws only when they match"
     assert (charts["schema_version"], charts["lens"], charts["market"]) == (1, "best_buys", "asx")
     assert charts["bars"] == config.BEST_BUYS_CHART_BARS
@@ -918,8 +948,9 @@ def test_one_bad_chart_costs_its_own_chart_and_never_the_list():
     assert heard == [("B.AX", "ValueError"), ("GONE.AX", "KeyError")]
     assert T.build([{"yf": "B.AX"}], {})[1] == ["B.AX"], "no listener is fine"
     body = T.payload("asx", "2026-12-24T06:00:00+00:00", rows, ["Z", "B"])
-    assert list(body) == ["schema_version", "lens", "market", "generated_at", "bars", "smas",
-                          "rows", "missing"]
+    assert list(body) == ["schema_version", "lens", "market", "timeframe", "generated_at", "bars",
+                          "smas", "rows", "missing"]
+    assert body["timeframe"] == "1d"
     assert body["missing"] == ["B", "Z"] and body["schema_version"] == T.SCHEMA_VERSION == 1
 
 
@@ -928,8 +959,9 @@ def test_a_chart_that_cannot_be_built_is_counted_in_the_sidecar_and_the_list_is_
     clock(NOW)
     frames, rows = book()
     real = T.series
-    monkeypatch.setattr(T, "series", lambda done: (_ for _ in ()).throw(ValueError("no chart"))
-                        if done["Volume"].iloc[0] == 6e6 else real(done))
+    monkeypatch.setattr(T, "series",
+                        lambda done, timeframe: (_ for _ in ()).throw(ValueError("no chart"))
+                        if done["Volume"].iloc[0] == 6e6 else real(done, timeframe))
     frames["MID.AX"] = frames["MID.AX"].assign(Volume=6e6)
     charts: dict = {}
     got = R.screen_market("asx", frames=frames, rows=rows, sectors=dict(SECTORS), now=NOW,

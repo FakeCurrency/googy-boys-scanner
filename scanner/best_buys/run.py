@@ -7,10 +7,23 @@ forming bars (config.BAR_FINAL), screens every name with engine.py and writes
 two files into public/data/best_buys/: `<market>.json` (the list) and
 `<market>_charts.json` (the mini charts, compact).
 
+Then THE SAME BARS are screened again on each other timeframe in
+config.BEST_BUYS_TIMEFRAMES (the weekly list, owner 2026-12-29) and written as
+the same two files with the timeframe in the name: `<market>_weekly.json` and
+`<market>_weekly_charts.json`. One download a run, never a second one. The
+daily list is the lens's own and is written FIRST: a fault in the weekly list,
+in making it or in writing it, is exit 4 and never costs the daily one (only a
+run killed outright loses both, and the next wake-up runs the market again).
+
 Exit codes:
-    0  screened and published
+    0  screened and published, every timeframe
     3  published nothing ON PURPOSE (no data, or every frame too old): the
        last good files stand
+    4  the daily list was published and another timeframe's was NOT (it
+       failed, could not be written, or no name had the history for it): any
+       files of its that were published before stand, and the caller is told
+       so it can land the daily list and then say so loudly. A dry run gives
+       it too: "would have been"
     1  failed
 
 REPORT-ONLY. Nothing here reaches the bot, the grades or confluence, and it
@@ -38,7 +51,14 @@ from . import engine, products, thumbs
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "public" / "data" / "best_buys"
 SCHEMA_VERSION = 1
-TIMEFRAME = "1d"
+TIMEFRAME = "1d"                 # the interval DOWNLOADED, whatever a list is read on
+PRIMARY = engine.DAILY           # the list a run must publish (the due gate reads its file)
+# What each timeframe's two files are called: "<market><tag>.json" and
+# "<market><tag>_charts.json". The page carries the same table (FILE_TAG in
+# public/js/best-buys.js), held to this one by tests/test_best_buys_weekly.py.
+FILE_TAG = {engine.DAILY: "", engine.WEEKLY: "_weekly"}
+# What a timeframe is called in a log line ("" = the daily list, as it always was).
+_SAID = {engine.DAILY: "", engine.WEEKLY: " weekly"}
 # How each published figure is rounded (decimals). Prices keep significant
 # figures instead (a sub-cent ASX price rounds to 0 at fixed decimals).
 _PRICE_SIG = 6
@@ -47,12 +67,12 @@ _DECIMALS = {"turnover": 0, "vs_sma_fast_pct": 2, "vs_sma_slow_pct": 2, "range_p
              "ema_spread_pct": 2}
 
 
-def out_path(market: str) -> pathlib.Path:
-    return OUT_DIR / f"{market}.json"
+def out_path(market: str, timeframe: str = PRIMARY) -> pathlib.Path:
+    return OUT_DIR / f"{market}{FILE_TAG[timeframe]}.json"
 
 
-def charts_path(market: str) -> pathlib.Path:
-    return OUT_DIR / f"{market}_charts.json"
+def charts_path(market: str, timeframe: str = PRIMARY) -> pathlib.Path:
+    return OUT_DIR / f"{market}{FILE_TAG[timeframe]}_charts.json"
 
 
 def _bar_final(market: str) -> tuple:
@@ -74,6 +94,19 @@ def newest_session(market: str, now: dt.datetime) -> dt.date:
     while sdata.bar_is_forming(day, now, zone, final) or no_session(market, day):
         day -= dt.timedelta(days=1)
     return day
+
+
+def week_closed(market: str, last: dt.date) -> bool:
+    """True when `last` was the final session of its Monday-to-Sunday week on
+    the market's own calendar: no session is left in it. False = the weekly
+    list's newest bar is the week SO FAR. A closure nobody listed reads as a
+    session, so that week says "so far" until its last listed day is in."""
+    day = last + dt.timedelta(days=1)
+    while day.weekday() != 0:
+        if not no_session(market, day):
+            return False
+        day += dt.timedelta(days=1)
+    return True
 
 
 def _frame_age_days(frame: pd.DataFrame, market: str) -> Optional[int]:
@@ -144,37 +177,59 @@ def _download(market: str, limit: int):
     return rows, frames, report
 
 
+def load(market: str, limit: int = 0, now: Optional[dt.datetime] = None) -> Optional[dict]:
+    """THE run's one download, for every timeframe: what `screen_market` is
+    handed (`rows`, `frames`, `now`, `cache_stats`, `started`), or None when
+    nothing fresh came down and the last good files stand."""
+    started = time.time()
+    rows, fresh, report = _download(market, limit)
+    now = now or dt.datetime.now(dt.timezone.utc)          # the clock is read AFTER the download
+    fresh = {t: completed_bars(f, market, now) for t, f in fresh.items()}
+    tickers = [r["yf"] for r in rows]
+    frames, cache_stats = sdata.merge_with_cache(
+        f"best-buys-{market}", {t: f for t, f in fresh.items() if len(f)}, tickers,
+        refused=report.get("refused") or (),
+        rejected_venues=report.get("rejected_venues"))
+    if not cache_stats.get("fresh"):
+        # Nothing came down this run. Saved bars alone are not a new list:
+        # the last good file stands and the next timer tries again.
+        print(f"best buys: no fresh data for {market} (download blocked or empty) - "
+              "keeping the existing file", flush=True)
+        return None
+    return {"rows": rows, "frames": frames, "now": now, "cache_stats": cache_stats,
+            "started": started}
+
+
 def screen_market(market: str, *, limit: int = 0,
                   frames: Optional[Dict[str, pd.DataFrame]] = None,
                   rows: Optional[List[dict]] = None,
                   sectors: Optional[Dict[str, str]] = None,
                   now: Optional[dt.datetime] = None,
-                  charts_out: Optional[dict] = None) -> Optional[dict]:
-    """The list's payload, or None when nothing should be published (the last
-    good file stands). `frames`, `rows`, `sectors` and `now` can be handed in,
-    so a test never touches the network, the clock or the sector file."""
-    started = time.time()
-    cache_stats: dict = {}
+                  charts_out: Optional[dict] = None,
+                  timeframe: str = PRIMARY,
+                  cache_stats: Optional[dict] = None,
+                  started: Optional[float] = None) -> Optional[dict]:
+    """One timeframe's list payload, or None when nothing should be published
+    (the last good file stands). `frames`, `rows`, `sectors` and `now` can be
+    handed in, so a test never touches the network, the clock or the sector
+    file; `main` hands in what `load` downloaded, once, for every timeframe
+    (with the download's own `cache_stats` and start time)."""
+    if timeframe not in FILE_TAG or timeframe not in config.BEST_BUYS_TIMEFRAMES:
+        raise ValueError(f"unknown Best buys timeframe: {timeframe!r}")
+    said = _SAID[timeframe]
     if frames is None:
-        rows, fresh, report = _download(market, limit)
-        now = now or dt.datetime.now(dt.timezone.utc)      # the clock is read AFTER the download
-        fresh = {t: completed_bars(f, market, now) for t, f in fresh.items()}
-        tickers = [r["yf"] for r in rows]
-        frames, cache_stats = sdata.merge_with_cache(
-            f"best-buys-{market}", {t: f for t, f in fresh.items() if len(f)}, tickers,
-            refused=report.get("refused") or (),
-            rejected_venues=report.get("rejected_venues"))
-        if not cache_stats.get("fresh"):
-            # Nothing came down this run. Saved bars alone are not a new list:
-            # the last good file stands and the next timer tries again.
-            print(f"best buys: no fresh data for {market} (download blocked or empty) - "
-                  "keeping the existing file", flush=True)
+        got = load(market, limit, now)
+        if got is None:
             return None
+        rows, frames, now = got["rows"], got["frames"], got["now"]
+        cache_stats, started = got["cache_stats"], got["started"]
     else:
         rows = rows or []
         now = now or dt.datetime.now(dt.timezone.utc)
         frames = {t: completed_bars(f, market, now) for t, f in frames.items()}
         frames = {t: f for t, f in frames.items() if len(f)}
+    cache_stats = dict(cache_stats or {})
+    started = time.time() if started is None else started
     if not frames:
         print(f"best buys: no data for {market} (download blocked or empty) - "
               "keeping the existing file", flush=True)
@@ -184,7 +239,7 @@ def screen_market(market: str, *, limit: int = 0,
 
     by_yf = {r["yf"]: r for r in rows}
     newest = newest_session(market, now)
-    errs = scanerrors.ErrorLog(f"best buys [{market}]")
+    errs = scanerrors.ErrorLog(f"best buys [{market}{said}]")
     skipped: Counter = Counter()
     results: List[dict] = []
     screened = stale = funds_out = 0
@@ -200,7 +255,7 @@ def screen_market(market: str, *, limit: int = 0,
                     last is None or last < newest):
                 stale += 1
                 continue
-            row, why = engine.screen_frame(frame, market)
+            row, why = engine.screen_frame(frame, market, timeframe)
             if why:
                 skipped[why] += 1
                 continue
@@ -228,7 +283,7 @@ def screen_market(market: str, *, limit: int = 0,
     if screened == 0 and errs:
         raise RuntimeError(f"every {market} name failed to screen: {dict(errs.kinds())}")
     if screened == 0:
-        print(f"best buys: nothing screenable for {market} ({stale} stale frames) - "
+        print(f"best buys: nothing screenable for {market}{said} ({stale} stale frames) - "
               "keeping the existing file", flush=True)
         return None
 
@@ -239,8 +294,11 @@ def screen_market(market: str, *, limit: int = 0,
     generated_at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     payload = {
         "schema_version": SCHEMA_VERSION, "lens": "best_buys",
-        "generated_at": generated_at, "market": market, "timeframe": TIMEFRAME,
+        "generated_at": generated_at, "market": market, "timeframe": timeframe,
         "last_closed_bar": str(max(last_bars)) if last_bars else None,
+        # Weekly only: is the newest bar a whole week, or the week so far?
+        **({} if timeframe == engine.DAILY else
+           {"week_closed": week_closed(market, max(last_bars)) if last_bars else None}),
         "ruleset_version": config.BEST_BUYS_RULESET_VERSION,
         "params": params(),
         "summary": {"universe": len(rows), "downloaded": cache_stats.get("fresh", len(frames)), "screened": screened,
@@ -254,18 +312,20 @@ def screen_market(market: str, *, limit: int = 0,
         "errors": errs.sample(),
     }
     if charts_out is not None:
-        chart_errs = scanerrors.ErrorLog(f"best buys charts [{market}]")
-        chart_rows, missing = thumbs.build(results, frames, on_error=chart_errs.record)
+        chart_errs = scanerrors.ErrorLog(f"best buys charts [{market}{said}]")
+        chart_rows, missing = thumbs.build(results, frames, on_error=chart_errs.record,
+                                           timeframe=timeframe)
         chart_errs.report(len(results))
-        charts_out.update(thumbs.payload(market, generated_at, chart_rows, missing))
+        charts_out.update(thumbs.payload(market, generated_at, chart_rows, missing, timeframe))
         charts_out.update(chart_errs.payload("chart_"))
     return payload
 
 
-def publish(market: str, payload: dict, charts: dict) -> List[pathlib.Path]:
+def publish(market: str, payload: dict, charts: dict,
+            timeframe: str = PRIMARY) -> List[pathlib.Path]:
     """The list first, then the charts (compact). Either write raising fails the run."""
-    return [output.write_json(out_path(market), payload, newline=True),
-            output.write_json(charts_path(market), charts, indent=None,
+    return [output.write_json(out_path(market, timeframe), payload, newline=True),
+            output.write_json(charts_path(market, timeframe), charts, indent=None,
                               separators=(",", ":"), newline=True)]
 
 
@@ -278,23 +338,74 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _screen_other(market: str, timeframe: str, loaded: dict, charts: dict) -> Optional[dict]:
+    """Another timeframe's list off the SAME download, or None with the reason
+    printed. It never raises: the daily list must not be lost to it."""
+    said = _SAID[timeframe].strip()
+    try:
+        payload = screen_market(market, timeframe=timeframe, charts_out=charts, **loaded)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"::error::best buys: {market} {said} list FAILED - {type(exc).__name__}: {exc} - "
+              f"any {said} files published before stand", flush=True)
+        return None
+    if payload is None:
+        print(f"::error::best buys: {market} {said} list NOT MADE - no name had the history "
+              f"for it - any {said} files published before stand", flush=True)
+    return payload
+
+
+def _publish_other(market: str, timeframe: str, payload: dict,
+                   charts: dict) -> Optional[List[pathlib.Path]]:
+    """Another timeframe's two files, or None with the reason printed. It never
+    raises: the daily pair is already on disk by now, and a run that ended as
+    "failed" here would leave it uncommitted."""
+    said = _SAID[timeframe].strip()
+    try:
+        return publish(market, payload, charts, timeframe)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"::error::best buys: {market} {said} list NOT WRITTEN - {type(exc).__name__}: {exc} - "
+              f"any {said} files published before stand", flush=True)
+        return None
+
+
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        charts: dict = {}
-        payload = screen_market(args.market, limit=args.limit, charts_out=charts)
-        if payload is None:
+        loaded = load(args.market, args.limit)
+        if loaded is None:
             return 3
-        s = payload["summary"]
-        print(f"best buys: {args.market} screened {s['screened']} of {s['universe']} names: "
-              f"{s['coiled']} still coiled, {s['retest']} broke and retesting "
-              f"(bars to {payload['last_closed_bar']})", flush=True)
+        made, missed = [], []                             # (timeframe, payload, charts); timeframes lost
+        for timeframe in [PRIMARY] + [t for t in config.BEST_BUYS_TIMEFRAMES if t != PRIMARY]:
+            charts: dict = {}
+            if timeframe == PRIMARY:
+                payload = screen_market(args.market, charts_out=charts, **loaded)
+                if payload is None:
+                    return 3
+            else:
+                payload = _screen_other(args.market, timeframe, loaded, charts)
+                if payload is None:
+                    missed.append(timeframe)
+                    continue
+            s = payload["summary"]
+            print(f"best buys: {args.market}{_SAID[timeframe]} screened {s['screened']} of "
+                  f"{s['universe']} names: "
+                  f"{s['coiled']} still coiled, {s['retest']} broke and retesting "
+                  f"(bars to {payload['last_closed_bar']})", flush=True)
+            made.append((timeframe, payload, charts))
         if args.dry_run or args.limit:
             print("best buys: dry run - nothing written", flush=True)
-            return 0
-        for path in publish(args.market, payload, charts):
-            print(f"best buys: wrote {path.relative_to(ROOT)}", flush=True)
-        return 0
+            return 4 if missed else 0
+        for timeframe, payload, charts in made:           # the daily list is the first of them
+            if timeframe == PRIMARY:
+                wrote = publish(args.market, payload, charts, timeframe)
+            else:
+                wrote = _publish_other(args.market, timeframe, payload, charts)
+                if wrote is None:
+                    missed.append(timeframe)
+                    continue
+            for path in wrote:
+                print(f"best buys: wrote {path.relative_to(ROOT)}", flush=True)
+        return 4 if missed else 0
     except Exception as exc:                              # noqa: BLE001
         print(f"::error::best buys: {args.market} FAILED - {type(exc).__name__}: {exc}", flush=True)
         return 1

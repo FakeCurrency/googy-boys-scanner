@@ -28,8 +28,9 @@ is discovery-only by its own backtest — it is not traded. Three more lenses ar
 report-only and outside every signal path: **MOMENTUM** (EMA + RSI-divergence
 screen after each close), **IGNITION** (coil → breakout, crypto / ASX /
 NASDAQ, with its own replay against random timing) and **BEST BUYS** (a
-watchlist of strong daily charts, still coiled or broke and retesting, on the
-ASX and NASDAQ, grouped by sector; no edge has been shown for it).
+watchlist of strong charts, still coiled or broke and retesting, on the
+ASX and NASDAQ, grouped by sector, as a daily list and a weekly one; no edge
+has been shown for it).
 
 All weights, thresholds and grade cut-offs live in
 [`scanner/config.py`](scanner/config.py) — the single source of truth. The

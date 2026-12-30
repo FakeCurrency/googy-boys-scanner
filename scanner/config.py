@@ -2993,23 +2993,47 @@ MORNING_PLAYS_APP_URL = SITE_URL
 # own picks measured (420 test charts), then the draft he marked on 34 live
 # charts (still coiled 10 of 10, broke and retesting 13 of 24); the retest
 # half carries no "too extended" cap because no single number separated his
-# yes from his no. A change to any rule number bumps BEST_BUYS_RULESET_VERSION.
-BEST_BUYS_RULESET_VERSION = "1.1.0"
+# yes from his no. A change to any rule number bumps BEST_BUYS_RULESET_VERSION
+# (1.2.0: the weekly list, below; the daily rules and numbers did not move).
+BEST_BUYS_RULESET_VERSION = "1.2.0"
 BEST_BUYS_MARKETS = ("asx", "nasdaq")     # the two he asked for; no crypto
-BEST_BUYS_DATA_PERIOD = "2y"     # daily bars asked for: the ATR history below + warm-up
-BEST_BUYS_MIN_BARS = 120         # fewer completed bars = not screened (60-day range, 50-day
-                                 # average, RSI/ATR warm-up, and a history for the ATR rank)
+# THE TWO TIMEFRAMES (owner, 2026-12-29: "Cant we make this scanner on the best
+# buys page toggle between a weekly and daily"; ruleset 1.2.0). The first is the
+# list the lens was built on and the one a run must publish; the weekly list is
+# THE SAME RULES AND THE SAME NUMBERS READ IN WEEKS (a 50-week average, a
+# 60-week range, a closing high 1 to 10 weeks ago), on weekly bars made from
+# the SAME completed daily bars: one download a run, never a second one. Three
+# things about the weekly list are decisions, written here once:
+#   * its last bar is THE WEEK SO FAR (Monday to the last completed daily bar),
+#     as on any weekly chart, so both lists read the same latest close;
+#   * liquidity is NOT read in weeks: the turnover floor and the untraded-day
+#     count stay the daily ones (a share either trades enough or it does not);
+#   * no number was re-tuned for weeks. Over the last 200 sessions of the
+#     stored ASX prices the same numbers listed about as many names a day on
+#     weekly bars (12.4% of the liquid ones) as on daily bars (12.6%); over
+#     the last 500, a few more (16.9% against 14.6%). Funds counted in both.
+# He has marked no weekly chart: like the daily list it is a watchlist, never
+# an edge. The names are yfinance's interval names; the page's table of what
+# each is called is held to this tuple by tests/test_best_buys_weekly.py.
+BEST_BUYS_TIMEFRAMES = ("1d", "1wk")
+BEST_BUYS_DATA_PERIOD = "5y"     # daily bars asked for: about 260 weeks, which the weekly
+                                 # list's 200-week ATR history and its warm-up need (the
+                                 # daily list reads the same frames; it needed 2y)
+BEST_BUYS_MIN_BARS = 120         # fewer completed bars OF THE LIST'S OWN TIMEFRAME = not
+                                 # screened (60-bar range, 50-bar average, RSI/ATR warm-up,
+                                 # and a history for the ATR rank): 120 days, or 120 weeks
 BEST_BUYS_MAX_DATA_AGE_DAYS = 3  # a frame whose last bar is older, and older than the newest
                                  # finished session, is skipped: no fresh-looking row off old bars
 
-# LIQUIDITY (each market's own currency)
+# LIQUIDITY (each market's own currency). ALWAYS read on daily bars, on both timeframes.
 BEST_BUYS_TURNOVER_LEN = 20                      # days in the average turnover
 BEST_BUYS_MIN_TURNOVER = {"asx": 300_000.0,      # A$ a day
                           "nasdaq": 3_000_000.0}   # US$ a day
 BEST_BUYS_ZERO_VOL_LEN = 20                      # days looked at for untraded days
 BEST_BUYS_MAX_ZERO_VOL_DAYS = 1                  # at most this many of them with no volume
 
-# STRONG -- both halves need all of these
+# STRONG -- both halves need all of these. From here down every length is in BARS of the
+# list's own timeframe: days on the daily list (as the comments word it), weeks on the weekly.
 BEST_BUYS_SMA_FAST = 20
 BEST_BUYS_SMA_SLOW = 50                          # close above the 50-day simple average
 BEST_BUYS_MIN_CLOSE_VS_FAST = 0.99               # close at or above 0.99 x the 20-day
@@ -3038,8 +3062,9 @@ BEST_BUYS_RETEST_MIN_BELOW_HIGH_PCT = 1.0        # close now 1% to 9% under it
 BEST_BUYS_RETEST_MAX_BELOW_HIGH_PCT = 9.0
 
 # THE PAGE'S MINI CHARTS -- display only (candles, the 20- and 50-day averages, volume:
-# what he judged the test charts on). Same contract as the Ignition sidecar.
-BEST_BUYS_CHART_BARS = 90        # the 60-day range and a month before it
+# what he judged the test charts on). Same contract as the Ignition sidecar. On the weekly
+# list the same counts are weeks: 90 weekly candles, the 20- and 50-week averages.
+BEST_BUYS_CHART_BARS = 90        # the 60-bar range and half as much again before it
 BEST_BUYS_CHART_SMAS = (BEST_BUYS_SMA_FAST, BEST_BUYS_SMA_SLOW)
 BEST_BUYS_CHART_SIG_FIGS = 5     # significant figures, never fixed decimals (sub-cent ASX prices)
 BEST_BUYS_CHART_VOL_SCALE = 100  # volume as 0..100 of the window's loudest bar

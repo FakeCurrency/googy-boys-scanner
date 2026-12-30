@@ -1,4 +1,4 @@
-/* css/best-buys.css?v=4 */
+/* css/best-buys.css?v=5 */
 /* BEST BUYS: the page's own styles. A watchlist, grouped by sector.
  *
  * NOTHING HERE SAYS ONE ROW IS BETTER THAN ANOTHER. Every card is the same
@@ -16,14 +16,19 @@
   --bb-chart-h: 264px;
   --bb-ax-w: 66px;                          /* the price gutter on the right of every chart */
   --bb-x-h: 26px;                           /* the strip along its top: what the chart is */
-  --bb-line-fast: var(--chart-ind-sma20);   /* the 20-day average */
-  --bb-line-slow: var(--teal);              /* the 50-day average */
+  --bb-line-fast: var(--chart-ind-sma20);   /* the 20-bar average: days on Daily, weeks on Weekly */
+  --bb-line-slow: var(--teal);              /* the 50-bar average */
 }
 
 /* ---- the card at the top ------------------------------------------------ */
-/* One column, top to bottom, the same before and after the list lands: the
-   title, the coverage line, the standing note, the two-way switch, what the
-   chosen list is, and the fold. Heights are held so nothing below moves. */
+/* One column, top to bottom: the title, the standing note, the switches (which
+   candles, which list, how big), then what is said about the list in hand: what
+   it is, the coverage line and the fold.
+   NOTHING ABOVE THE SWITCHES MAY CHANGE HEIGHT. A press empties the page's
+   lines while the other list loads; with the coverage line above them the
+   switches jumped up at every press and back down when the list landed, and a
+   second tap hit another button (found in review, 29 Dec 2026). A line that can
+   be empty, or can wrap differently from one list to the next, goes below. */
 #deck { display: block; }
 .bb-title-row {
   display: flex; flex-wrap: wrap; align-items: baseline;
@@ -34,17 +39,48 @@
   letter-spacing: 0.02em; white-space: nowrap;
   min-width: 35ch; min-height: 11px;   /* its loaded width, from first paint */
 }
+/* Beside the title where both always fit, else on a line of its own, whatever
+   the title says: "loading…" is shorter than "WEEKLY · 139 names". */
+@media (max-width: 680px) { .bb-stamp { flex: 1 0 100%; } }
 .bb-note {
   margin: 8px 0 0; max-width: 92ch;
   font: 500 12.5px/1.5 var(--sans); color: var(--muted);
 }
+/* What the list in hand covers: the dot stays beside the first line of it. */
+.bb-cov { flex-wrap: nowrap; align-items: flex-start; margin-top: 8px; }
+.bb-cov .deck-dot { margin-top: 5px; }
 .bb-cover {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   font: 500 11.5px/1.45 var(--sans); color: var(--muted);
 }
 .bb-bar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 10px 18px; margin-top: 14px;
+}
+/* Daily or weekly candles: one switch for the whole page, first on the row,
+   with the list pills beside it (owner, 29 Dec 2026: "toggle between a weekly
+   and daily"). The pressed half is the filled blue of the list in view, and the
+   letter in the circle is the one every chart wears in its strip. It says which
+   candles are on the page and ranks neither. */
+.bb-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; min-width: 0; }
+.bb-tfs {
+  display: inline-flex; flex: none; gap: 2px; padding: 2px; border-radius: 999px;
+  background: var(--fill-2); border: 1px solid var(--border-soft);
+}
+.bb-tfb {
+  appearance: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  min-height: 30px; padding: 0 13px 0 6px; border: 0; border-radius: 999px; background: none;
+  font: 700 12.5px/1 var(--sans); color: var(--text-2); white-space: nowrap;
+  transition: background .15s;
+}
+.bb-tfb:hover { background: var(--fill); }
+.bb-tfb.is-active, .bb-tfb.is-active:hover {
+  background: var(--blue); color: var(--text); box-shadow: var(--shadow-pill);
+}
+@media (hover: none) {
+  /* A 30px-tall button: a transparent pad widens the hit area, layout unmoved. */
+  .bb-tfb { position: relative; }
+  .bb-tfb::after { content: ""; position: absolute; inset: -7px 0; }
 }
 .bb-size { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .bb-size-l {
@@ -58,6 +94,7 @@
   outline: none; box-shadow: var(--shadow-pill);
 }
 #bb-toggle .fpill.is-active:hover { background: var(--blue); }
+#bb-toggle .fpill.is-active:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .bb-what {
   margin: 10px 0 0; max-width: 92ch;
   min-height: 20px;                    /* a line held while loading; the longer list takes two */
@@ -241,20 +278,22 @@ a.bb-chart:hover .bb-x-open { opacity: 1; }
 .bb-ch .ch-s1 { stroke: var(--bb-line-slow); stroke-width: 1.5px; }
 
 /* The figures as tiles: a small label over its value, the same ink on every
-   card. Six to a line where each gets 92px (a card 582px wide inside), else
-   three to a line, never four and two: the clamp's middle term is far above
-   its ceiling under that width and far below its floor over it. */
+   card. Six to a line from a card 582px wide inside, else three to a line, never
+   four and two: the clamp's middle term is far above its ceiling under that
+   width and far below its floor over it. The gap and the side padding are what
+   let the longest label ("Under 60w high", 78.3px) fit six to a line at that
+   width: a wider gap cuts the weekly labels in a 1280px window. */
 .bb-stats {
-  --bb-stat-gap: 6px;
+  --bb-stat-gap: 5px;
   list-style: none; margin: 0; padding: 0; min-width: 0;
-  display: grid; gap: var(--bb-stat-gap);
+  display: grid; gap: 6px var(--bb-stat-gap);
   grid-template-columns: repeat(auto-fit, minmax(clamp(
     (100% - 5 * var(--bb-stat-gap)) / 6 - 0.5px,
     (582px - 100%) * 999,
     (100% - 2 * var(--bb-stat-gap)) / 3 - 0.5px), 1fr));
 }
 .bb-stats li {
-  min-width: 0; padding: 7px 7px 8px; border-radius: 8px;
+  min-width: 0; padding: 7px 6px 8px; border-radius: 8px;
   background: var(--fill-2); border: 1px solid var(--border-soft);
 }
 .bb-stats span {

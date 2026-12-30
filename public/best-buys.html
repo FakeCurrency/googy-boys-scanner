@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="css/fonts.css?v=3" />
   <link rel="stylesheet" href="css/styles.css?v=145" />
   <link rel="stylesheet" href="css/status.css?v=9" />
-  <link rel="stylesheet" href="css/best-buys.css?v=4" />
+  <link rel="stylesheet" href="css/best-buys.css?v=5" />
   <script src="js/util.js?v=6"></script>
   <script src="js/nav.js?v=42"></script>
   <script src="js/status.js?v=22"></script>
@@ -56,18 +56,22 @@
     <section class="deck" id="deck">
       <div class="deck-status">
         <div class="deck-title bb-title-row"><span id="bb-title">BEST BUYS · loading…</span><span class="bb-stamp" id="bb-stamp"></span></div>
-        <div class="deck-sub">
-          <span class="deck-dot sync" id="bb-dot" aria-hidden="true"></span>
-          <span id="bb-sub"></span>
-        </div>
         <!-- Always on the page: what this list is and what the tests said. -->
         <p class="bb-note">A watchlist, not a signal. These are the chart shapes picked by eye; the two blind chart tests of 26 Dec 2026 showed no edge in them.</p>
       </div>
-      <p class="bb-cover" id="bb-cover" hidden></p>
-      <!-- Which list, and how big its charts are. The size buttons are in the
-           markup so the row is the same height before and after the list lands. -->
+      <!-- Daily or weekly candles, which list, and how big its charts are. The
+           timeframe and size buttons are in the markup so the row is the same
+           height before and after the list lands, and nothing above it can
+           change height, so it never moves under the finger that pressed it.
+           What is said about the list in hand comes after it. -->
       <div class="bb-bar">
-        <div class="deck-pills" id="bb-toggle" role="group" aria-label="Which list"></div>
+        <div class="bb-pick">
+          <div class="bb-tfs" id="bb-tf" role="group" aria-label="Daily or weekly candles">
+            <button type="button" class="bb-tfb is-active" data-tf="1d" aria-pressed="true"><i class="bb-key-tf" aria-hidden="true">D</i>Daily</button>
+            <button type="button" class="bb-tfb" data-tf="1wk" aria-pressed="false"><i class="bb-key-tf" aria-hidden="true">W</i>Weekly</button>
+          </div>
+          <div class="deck-pills" id="bb-toggle" role="group" aria-label="Which list"></div>
+        </div>
         <div class="bb-size" id="bb-size" role="group" aria-label="Chart size">
           <span class="bb-size-l">Charts</span>
           <button type="button" class="fpill is-active" data-size="l" aria-pressed="true">Large</button>
@@ -75,6 +79,11 @@
         </div>
       </div>
       <p class="bb-what" id="bb-what"></p>
+      <div class="deck-sub bb-cov">
+        <span class="deck-dot sync" id="bb-dot" aria-hidden="true"></span>
+        <span id="bb-sub"></span>
+      </div>
+      <p class="bb-cover" id="bb-cover" hidden></p>
       <div class="bb-under">
         <details class="bb-fold" id="bb-fold">
           <summary>What the numbers mean</summary>
@@ -90,7 +99,7 @@
 
     <details class="bb-fold bb-hid" id="bb-hid">
       <summary>Hidden on this device (<span id="bb-hid-n">0</span>)</summary>
-      <p class="bb-hid-note">"Not this one" hides a name from both lists. The list is kept on this device only.</p>
+      <p class="bb-hid-note">"Not this one" hides a name from both lists of the candles you are on: one hidden on Daily is still on Weekly. The list is kept on this device only.</p>
       <p class="bb-hid-note bb-unsaved" id="bb-unsaved" hidden>This browser would not save it: the names are hidden for now and will be back after a reload.</p>
       <div id="bb-hid-body"></div>
       <button type="button" class="bb-copy" id="bb-copy" hidden>Copy the list</button>
@@ -98,6 +107,6 @@
     </details>
   </main>
   <script src="js/phasemap-shared.js?v=34"></script>
-  <script src="js/best-buys.js?v=4"></script>
+  <script src="js/best-buys.js?v=5"></script>
 </body>
 </html>

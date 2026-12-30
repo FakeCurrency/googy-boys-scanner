@@ -495,15 +495,17 @@ def test_the_first_party_actions_are_the_five_we_reviewed():
     # decision replay's commit-summary job reads the replay's own small
     # artifact with it. Same publisher and trust domain as upload-artifact,
     # reviewed under the argument above.
-    # actions/cache/restore is the read-only half of actions/cache, the same
-    # repository at the same tag (crypto_bot.yml reads the watchdog's memory).
+    # actions/cache/restore and actions/cache/save are the two halves of
+    # actions/cache, the same repository at the same tag (crypto_bot.yml only
+    # reads the watchdog's memory; best_buys.yml saves its prices before a
+    # step that may end the run red).
     assert seen == set(FIRST_NODE24_MAJOR), sorted(seen)
 
 
 # The first major of each that runs on Node 24.
 FIRST_NODE24_MAJOR = {
     "actions/checkout": 5, "actions/setup-python": 6, "actions/setup-node": 5,
-    "actions/cache": 5, "actions/cache/restore": 5,
+    "actions/cache": 5, "actions/cache/restore": 5, "actions/cache/save": 5,
     "actions/upload-artifact": 6, "actions/download-artifact": 7,
 }
 
