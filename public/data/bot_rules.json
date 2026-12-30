@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T15:43:22Z",
+  "generated_at": "2026-12-30T16:13:50Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -280,7 +280,7 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-30T15:43:19Z",
+      "at": "2026-12-30T16:13:47Z",
       "reasons": {
         "AAON": "shorts_disabled",
         "ACRS": "shorts_disabled",
@@ -326,8 +326,8 @@
       "sector_merge_failed": false
     },
     "nasdaq": {
-      "at": "2026-12-30T15:43:19Z",
-      "fills": 2,
+      "at": "2026-12-30T16:13:47Z",
+      "fills": 0,
       "earnings_lookup_failed": 0,
       "earnings_no_date": 0,
       "blank_sector": 0,
