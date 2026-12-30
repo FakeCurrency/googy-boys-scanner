@@ -830,7 +830,9 @@ const check = (ok, label) => {
         await pc.waitForSelector(".bb-row .bb-ch", { timeout: 15000 }).catch(() => {});
         await pc.click(`.bb-row[data-sym="${row.symbol}"] a.bb-sym`);
         await pc.waitForFunction(() => (window.__candles || []).length > 5, null, { timeout: 15000 }).catch(() => {});
-        const drawn = () => pc.evaluate(() => {
+        // read two frames on: the library fits the view on the frame after a press, and says the old one until then
+        const drawn = () => pc.evaluate(async () => {
+          await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
           const day = (t) => (typeof t === "number" ? t / 86400 : Date.parse(typeof t === "string" ? t : [t.year, t.month, t.day].join("-")) / 864e5);
           const t = window.__candles.map(day), gaps = t.slice(1).map((x, i) => Math.round(x - t[i])).sort((a, b) => a - b);
           const seen = (window.__chart && window.__chart.timeScale().getVisibleLogicalRange()) || { from: 0, to: 0 };
