@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-30T07:34:08+00:00",
+  "generated_at": "2026-12-30T14:36:47+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-30",
@@ -52,10 +52,10 @@
   "summary": {
     "universe": 2062,
     "downloaded": 1846,
-    "screened": 1760,
+    "screened": 1765,
     "skipped": {
       "short history": 70,
-      "stale frame": 16
+      "stale frame": 11
     },
     "counts": {
       "IGNITING": 0,
@@ -69,19 +69,19 @@
       "completed_last": "2026-12-30",
       "raw_last": "2026-12-30",
       "expected_completed": "2026-12-30",
-      "lagging": 503,
-      "screened": 1830,
+      "lagging": 516,
+      "screened": 1835,
       "completed_dist": {
-        "2026-12-30": 1327,
-        "2026-12-29": 503,
-        "2026-12-24": 14,
+        "2026-12-30": 1319,
+        "2026-12-29": 516,
+        "2026-12-24": 9,
         "2026-12-21": 1,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-30": 1327,
-        "2026-12-29": 503,
-        "2026-12-24": 14,
+        "2026-12-30": 1319,
+        "2026-12-29": 516,
+        "2026-12-24": 9,
         "2026-12-21": 1,
         "2026-11-12": 1
       },
@@ -90,7 +90,7 @@
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1749
+        "yahoo": 1334
       },
       "dead": {},
       "errors": {},
@@ -105,8 +105,8 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1749,
-      "reused": 97,
+      "fresh": 1334,
+      "reused": 512,
       "merged": 1846,
       "universe": 2062,
       "stale_dropped": 0,
@@ -116,7 +116,7 @@
       "rows": 10,
       "have": 10
     },
-    "elapsed_s": 272.5
+    "elapsed_s": 235.3
   },
   "results": [
     {
@@ -151,7 +151,7 @@
       "symbol": "TLX",
       "name": "Telix Pharmaceuticals Limited",
       "yf": "TLX.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 9.93,
@@ -313,7 +313,7 @@
       "price": 4.65999985,
       "mcap": 1971660672.0,
       "mcap_asof": "2026-12-30",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "AD8",
@@ -341,7 +341,7 @@
       "price": 2.3900001,
       "mcap": 202118624.0,
       "mcap_asof": "2026-12-30",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "KPG",
@@ -367,9 +367,9 @@
       "provisional": false,
       "last_bar": "2026-12-29",
       "price": 11.5,
-      "mcap": 194682336.0,
-      "mcap_asof": "2026-11-30",
-      "mcap_src": "cache"
+      "mcap": 173855840.0,
+      "mcap_asof": "2026-12-30",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "BOE",
@@ -397,7 +397,7 @@
       "price": 1.56500006,
       "mcap": 649790656.0,
       "mcap_asof": "2026-12-30",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     }
   ],
   "errors": []
