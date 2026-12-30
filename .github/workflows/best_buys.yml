@@ -150,7 +150,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .cache/frames
-          key: best-buys-frames-${{ github.run_id }}
+          key: best-buys-frames-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             best-buys-frames-
 
@@ -214,13 +214,19 @@ jobs:
       # end of a GREEN job only: a night whose weekly list was not made ends
       # red (below), and the prices it downloaded are what fill in the names
       # Yahoo drops from the next night's DAILY list. A screen that failed never
-      # gets here, as before.
+      # gets here, as before. It stands before the commit now, so it may never
+      # hold the commit up: a few minutes at most, and a save that breaks or
+      # stalls costs the saved prices, not the lists. The key carries the
+      # ATTEMPT, because a key is written once: a "Re-run" of a run that ended
+      # red would otherwise have nowhere to keep the prices it downloaded.
       - name: Save frame cache
         if: steps.due.outputs.market != ''
+        continue-on-error: true
+        timeout-minutes: 5
         uses: actions/cache/save@v5
         with:
           path: .cache/frames
-          key: best-buys-frames-${{ github.run_id }}
+          key: best-buys-frames-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Commit and push
         if: steps.scan.outputs.published == 'true' && inputs.dry_run != true

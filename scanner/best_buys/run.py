@@ -284,7 +284,8 @@ def screen_market(market: str, *, limit: int = 0,
         raise RuntimeError(f"every {market} name failed to screen: {dict(errs.kinds())}")
     if screened == 0:
         print(f"best buys: nothing screenable for {market}{said} ({stale} stale frames) - "
-              "keeping the existing file", flush=True)
+              + ("keeping the existing file" if timeframe == PRIMARY else
+                 f"any{said} files published before stand"), flush=True)
         return None
 
     # Listed in a fixed order that ranks nothing: setup, then sector, then ticker.
@@ -323,7 +324,8 @@ def screen_market(market: str, *, limit: int = 0,
 
 def publish(market: str, payload: dict, charts: dict,
             timeframe: str = PRIMARY) -> List[pathlib.Path]:
-    """The list first, then the charts (compact). Either write raising fails the run."""
+    """The list first, then the charts (compact). A write that raises is the
+    caller's to judge: a failed run for the daily list, exit 4 for another's."""
     return [output.write_json(out_path(market, timeframe), payload, newline=True),
             output.write_json(charts_path(market, timeframe), charts, indent=None,
                               separators=(",", ":"), newline=True)]
