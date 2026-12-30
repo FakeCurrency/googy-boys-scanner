@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T15:24:45Z",
+  "generated_at": "2026-12-30T15:43:22Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -183,7 +183,7 @@
       0.15
     ]
   },
-  "open_total": 48,
+  "open_total": 50,
   "closed_total": 260,
   "capacity": {
     "time_stops_due": [
@@ -252,8 +252,8 @@
       "nasdaq": {
         "health care": 6,
         "information technology": 6,
+        "consumer discretionary": 5,
         "industrials": 5,
-        "consumer discretionary": 3,
         "communication services": 2,
         "financials": 2,
         "materials": 2,
@@ -280,7 +280,7 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-29T21:13:56Z",
+      "at": "2026-12-30T15:43:19Z",
       "reasons": {
         "AAON": "shorts_disabled",
         "ACRS": "shorts_disabled",
@@ -298,8 +298,8 @@
         "OPRA": "shorts_disabled",
         "PAYX": "sector_cap",
         "PPLI": "shorts_disabled",
-        "REYN": "post_bell",
-        "RRR": "post_bell",
+        "REYN": "dup_symbol",
+        "RRR": "dup_symbol",
         "SKYW": "shorts_disabled",
         "TUSK": "wide_stop",
         "WLTH": "level_gate"
@@ -326,8 +326,8 @@
       "sector_merge_failed": false
     },
     "nasdaq": {
-      "at": "2026-12-29T21:13:56Z",
-      "fills": 0,
+      "at": "2026-12-30T15:43:19Z",
+      "fills": 2,
       "earnings_lookup_failed": 0,
       "earnings_no_date": 0,
       "blank_sector": 0,
