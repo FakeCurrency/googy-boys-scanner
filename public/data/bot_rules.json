@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T23:24:22Z",
+  "generated_at": "2026-12-30T00:14:01Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -183,14 +183,10 @@
       0.15
     ]
   },
-  "open_total": 47,
-  "closed_total": 259,
+  "open_total": 48,
+  "closed_total": 260,
   "capacity": {
     "time_stops_due": [
-      [
-        "2026-12-30",
-        1
-      ],
       [
         "2027-01-04",
         3
@@ -234,18 +230,22 @@
       [
         "2027-01-21",
         2
+      ],
+      [
+        "2027-01-22",
+        1
       ]
     ],
     "sector_load": {
       "asx": {
+        "consumer discretionary": 4,
         "industrials": 4,
-        "consumer discretionary": 3,
-        "financials": 3,
         "communication services": 2,
+        "financials": 2,
+        "materials": 2,
         "energy": 1,
         "health care": 1,
         "information technology": 1,
-        "materials": 1,
         "real estate": 1,
         "utilities": 1
       },
@@ -265,15 +265,16 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-29T05:14:04Z",
+      "at": "2026-12-30T00:13:59Z",
       "reasons": {
         "DRO": "wide_stop",
-        "HCH": "post_bell",
+        "HCH": "dup_symbol",
         "MXT": "fund_reit",
         "PPT": "shorts_disabled",
-        "SGC": "wide_stop",
         "SSG": "shorts_disabled",
-        "SUL": "post_bell"
+        "SUL": "dup_symbol",
+        "TAH": "shorts_disabled",
+        "WMX": "fund_reit"
       }
     },
     "crypto": {
@@ -309,8 +310,8 @@
   },
   "fail_open": {
     "asx": {
-      "at": "2026-12-29T05:14:04Z",
-      "fills": 0,
+      "at": "2026-12-30T00:13:59Z",
+      "fills": 2,
       "earnings_lookup_failed": null,
       "earnings_no_date": null,
       "blank_sector": 0,
@@ -345,8 +346,8 @@
         "generated_at": "2026-12-02T05:34:22Z"
       },
       "live": {
-        "n": 77,
-        "avg_r": -0.21
+        "n": 78,
+        "avg_r": -0.203
       }
     },
     "nasdaq": {
