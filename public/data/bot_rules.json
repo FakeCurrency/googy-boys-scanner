@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T03:24:39Z",
+  "generated_at": "2026-12-30T04:14:12Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -265,7 +265,7 @@
   },
   "skips": {
     "asx": {
-      "at": "2026-12-30T03:16:27Z",
+      "at": "2026-12-30T04:14:10Z",
       "reasons": {
         "DRO": "wide_stop",
         "HCH": "dup_symbol",
@@ -310,7 +310,7 @@
   },
   "fail_open": {
     "asx": {
-      "at": "2026-12-30T03:16:27Z",
+      "at": "2026-12-30T04:14:10Z",
       "fills": 0,
       "earnings_lookup_failed": null,
       "earnings_no_date": null,
