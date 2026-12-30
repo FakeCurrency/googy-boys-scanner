@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T20:53:52Z",
+  "generated_at": "2026-12-30T21:12:59Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -280,28 +280,30 @@
       "reasons": {}
     },
     "nasdaq": {
-      "at": "2026-12-30T20:53:50Z",
+      "at": "2026-12-30T21:12:57Z",
       "reasons": {
         "AAON": "shorts_disabled",
-        "ACRS": "shorts_disabled",
+        "AGNCP": "level_gate",
+        "ALGM": "shorts_disabled",
+        "AVIR": "shorts_disabled",
         "AXON": "shorts_disabled",
         "BEAM": "wide_stop",
-        "CHSCL": "shorts_disabled",
+        "BRKR": "shorts_disabled",
+        "CRESY": "shorts_disabled",
         "CRUS": "shorts_disabled",
-        "DAKT": "shorts_disabled",
-        "FNKO": "shorts_disabled",
+        "DLO": "shorts_disabled",
+        "GBDC": "shorts_disabled",
         "HBAN": "shorts_disabled",
+        "HTO": "shorts_disabled",
+        "ICLR": "shorts_disabled",
         "INTA": "sector_cap",
-        "JCAP": "shorts_disabled",
-        "LFCR": "illiquid",
+        "ISRG": "shorts_disabled",
+        "MWH": "level_gate",
         "OCFC": "shorts_disabled",
         "OPRA": "shorts_disabled",
+        "PATK": "shorts_disabled",
         "PAYX": "sector_cap",
-        "PPLI": "shorts_disabled",
-        "REYN": "dup_symbol",
-        "RRR": "dup_symbol",
         "SKYW": "shorts_disabled",
-        "TUSK": "wide_stop",
         "WLTH": "level_gate"
       }
     }
@@ -326,7 +328,7 @@
       "sector_merge_failed": false
     },
     "nasdaq": {
-      "at": "2026-12-30T20:53:50Z",
+      "at": "2026-12-30T21:12:57Z",
       "fills": 0,
       "earnings_lookup_failed": 0,
       "earnings_no_date": 0,
