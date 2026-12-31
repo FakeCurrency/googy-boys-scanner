@@ -1,11 +1,25 @@
 {
   "schema_version": 1,
   "market": "crypto",
-  "generated_at": "2026-12-30T23:24:26+00:00",
+  "generated_at": "2026-12-31T00:23:59+00:00",
   "rule": {
     "floor": 3000000,
     "min_rvol": 3.0,
     "note": "today's turnover alone >= floor AND today's volume >= min_rvol x own 20d avg; report-only, never traded"
   },
-  "results": []
+  "results": [
+    {
+      "symbol": "DASH",
+      "name": "Dash",
+      "sector": "",
+      "dir": "SHORT",
+      "price": 34.23,
+      "turnover_avg20": 2749312,
+      "turnover_today": 11915671,
+      "rvol": 4.3,
+      "adv_usd": 2749312.57,
+      "fund": false,
+      "is_product": false
+    }
+  ]
 }
