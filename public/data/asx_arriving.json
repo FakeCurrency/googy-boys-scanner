@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "market": "asx",
-  "generated_at": "2026-12-30T16:44:46+11:00",
+  "generated_at": "2026-12-31T11:13:18+11:00",
   "rule": {
     "floor": 100000,
     "min_rvol": 3.0,
@@ -14,10 +14,10 @@
       "sector": "Not Applic",
       "dir": "SHORT",
       "price": 13.85999966,
-      "turnover_avg20": 39894,
+      "turnover_avg20": 39589,
       "turnover_today": 365848,
       "rvol": 9.1,
-      "adv_usd": 39894.08,
+      "adv_usd": 39589.76,
       "fund": true,
       "is_product": true
     },
@@ -33,19 +33,6 @@
       "adv_usd": 31809.73,
       "fund": false,
       "is_product": false
-    },
-    {
-      "symbol": "AIQ",
-      "name": "Alternative Investment Trust",
-      "sector": "Not Applic",
-      "dir": "LONG",
-      "price": 1.39999998,
-      "turnover_avg20": 23362,
-      "turnover_today": 210418,
-      "rvol": 9.0,
-      "adv_usd": 23362.87,
-      "fund": true,
-      "is_product": true
     },
     {
       "symbol": "RHI",
