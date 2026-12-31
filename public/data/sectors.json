@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T08:24:29+11:00",
+  "generated_at": "2027-01-01T08:53:20+11:00",
   "tz_label": "AEDT",
   "markets": {
     "asx": {
@@ -547,9 +547,9 @@
         {
           "symbol": "VIX",
           "name": "VIX",
-          "last": 17.63,
-          "chg": 0.81,
-          "chg_pct": 4.82,
+          "last": 17.69,
+          "chg": 0.87,
+          "chg_pct": 5.17,
           "closes": [
             [
               "2026-12-30",
@@ -557,7 +557,7 @@
             ],
             [
               "2026-12-31",
-              17.63
+              17.69
             ]
           ]
         },
@@ -583,9 +583,9 @@
         {
           "symbol": "XLK",
           "name": "Technology",
-          "last": 163.0,
-          "chg": -2.25,
-          "chg_pct": -1.36,
+          "last": 162.99,
+          "chg": -2.26,
+          "chg_pct": -1.37,
           "closes": [
             [
               "2026-12-30",
@@ -593,16 +593,16 @@
             ],
             [
               "2026-12-31",
-              163.0
+              162.99
             ]
           ]
         },
         {
           "symbol": "XLF",
           "name": "Financials",
-          "last": 54.92,
-          "chg": -0.51,
-          "chg_pct": -0.92,
+          "last": 54.9,
+          "chg": -0.53,
+          "chg_pct": -0.96,
           "closes": [
             [
               "2026-12-30",
@@ -610,16 +610,16 @@
             ],
             [
               "2026-12-31",
-              54.92
+              54.9
             ]
           ]
         },
         {
           "symbol": "XLE",
           "name": "Energy",
-          "last": 62.77,
-          "chg": 0.1,
-          "chg_pct": 0.16,
+          "last": 62.74,
+          "chg": 0.07,
+          "chg_pct": 0.11,
           "closes": [
             [
               "2026-12-30",
@@ -627,7 +627,7 @@
             ],
             [
               "2026-12-31",
-              62.77
+              62.74
             ]
           ]
         },
@@ -685,9 +685,9 @@
         {
           "symbol": "XLP",
           "name": "Cons. Staples",
-          "last": 87.86,
-          "chg": -0.24,
-          "chg_pct": -0.27,
+          "last": 87.88,
+          "chg": -0.22,
+          "chg_pct": -0.25,
           "closes": [
             [
               "2026-12-30",
@@ -695,7 +695,7 @@
             ],
             [
               "2026-12-31",
-              87.86
+              87.88
             ]
           ]
         },
@@ -768,8 +768,8 @@
           ]
         }
       ],
-      "summary": "S&P 500 -0.9%; Nasdaq -1.0%; Dow Jones -0.9%; Russell 2000 -0.9%. VIX 17.63 (+4.8%) \u00b7 10Y 5.20% (+2.9%). Breadth 1 up / 10 down across sectors \u2014 Energy led (+0.2%), Industrials lagged (-1.5%). Tone reads risk-on (cyclicals leading) \u2014 cyclicals -0.8% vs defensives -0.8%. See the calendar below for the events behind it.",
-      "rotation": "Money rotated INTO XLE (+0.2%) and OUT OF XLI (-1.5%), XLK (-1.4%), XLRE (-1.3%). Cyclicals leading (Energy +0.2%) \u2014 appetite for risk.",
+      "summary": "S&P 500 -0.9%; Nasdaq -1.0%; Dow Jones -0.9%; Russell 2000 -0.9%. VIX 17.69 (+5.2%) \u00b7 10Y 5.20% (+2.9%). Breadth 1 up / 10 down across sectors \u2014 Energy led (+0.1%), Industrials lagged (-1.5%). Tone reads risk-off / defensive \u2014 cyclicals -0.8% vs defensives -0.8%. See the calendar below for the events behind it.",
+      "rotation": "Money rotated INTO XLE (+0.1%) and OUT OF XLI (-1.5%), XLK (-1.4%), XLRE (-1.3%). Defensives held up better than cyclicals (-0.8% vs -0.8%) \u2014 a cautious, risk-off lean.",
       "upcoming": [],
       "shut": false,
       "top_movers": {
@@ -778,8 +778,8 @@
             "symbol": "CHRW",
             "name": "C.H. Robinson Worldwide, Inc. - Common Stock",
             "sector": "",
-            "last": 150.25,
-            "pct": 3.32,
+            "last": 150.23,
+            "pct": 3.31,
             "mcap": 16867188736,
             "tier": "mega"
           },
@@ -838,21 +838,21 @@
             "tier": "small"
           },
           {
+            "symbol": "ANDE",
+            "name": "The Andersons, Inc. - Common Stock",
+            "sector": "",
+            "last": 44.04,
+            "pct": 4.76,
+            "mcap": 1840667520,
+            "tier": "small"
+          },
+          {
             "symbol": "QDEL",
             "name": "QuidelOrtho Corporation - Common Stock",
             "sector": "",
             "last": 7.94,
             "pct": 4.75,
             "mcap": 0,
-            "tier": "small"
-          },
-          {
-            "symbol": "ANDE",
-            "name": "The Andersons, Inc. - Common Stock",
-            "sector": "",
-            "last": 43.99,
-            "pct": 4.64,
-            "mcap": 1840667520,
             "tier": "small"
           },
           {
@@ -879,8 +879,8 @@
             "symbol": "ANT",
             "name": "Anthropic, PBC - Class A Common Stock",
             "sector": "",
-            "last": 144.64,
-            "pct": -5.69,
+            "last": 144.7,
+            "pct": -5.65,
             "mcap": 0,
             "tier": "mega"
           },
@@ -959,7 +959,7 @@
         ]
       },
       "rotation_detail": "Standout names: CHRW +3.3%, MSTR +2.7%, GRAB +1.9%, HAS +1.6%. Weakest: FTAI -6.2%, ANT -5.7%, UAL -4.2%.",
-      "enriched_at": "2026-12-31T21:02:55+00:00"
+      "enriched_at": "2026-12-31T21:53:21+00:00"
     }
   }
 }
