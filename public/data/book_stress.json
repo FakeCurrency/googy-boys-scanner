@@ -1,35 +1,35 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-30T02:48:35+00:00",
- "book_updated_at": "2026-12-30T02:24:34+00:00",
- "n_long": 48,
+ "generated_at": "2026-12-31T02:51:48+00:00",
+ "book_updated_at": "2026-12-31T02:24:21+00:00",
+ "n_long": 50,
  "n_short_untouched": 0,
  "n_skipped_unpriced": 0,
- "base_unreal_r": 8.66,
+ "base_unreal_r": 5.8,
  "shocks": [
   {
    "shock_pct": 3.0,
    "stopped": 1,
-   "unreal_r": -0.09,
-   "given_back_r": 8.75
+   "unreal_r": -3.19,
+   "given_back_r": 8.99
   },
   {
    "shock_pct": 5.0,
-   "stopped": 5,
-   "unreal_r": -5.59,
-   "given_back_r": 14.25
+   "stopped": 4,
+   "unreal_r": -8.71,
+   "given_back_r": 14.51
   },
   {
    "shock_pct": 8.0,
-   "stopped": 8,
-   "unreal_r": -13.0,
-   "given_back_r": 21.67
+   "stopped": 13,
+   "unreal_r": -15.92,
+   "given_back_r": 21.71
   },
   {
    "shock_pct": 10.0,
-   "stopped": 18,
-   "unreal_r": -16.95,
-   "given_back_r": 25.61
+   "stopped": 19,
+   "unreal_r": -19.51,
+   "given_back_r": 25.31
   }
  ],
  "method": "uniform beta-1 shock on every long's last_mark vs its real stop; a stopped position realises its stop's R; R on the open remainder (1 - booked_pct) like unreal_r; no correlations, no betas - the honest floor of sophistication"
