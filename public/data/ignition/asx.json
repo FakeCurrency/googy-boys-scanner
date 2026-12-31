@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2026-12-30T14:36:47+00:00",
+  "generated_at": "2026-12-31T07:36:38+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-30",
+  "last_closed_bar": "2026-12-31",
   "report_only": true,
   "regime": {
     "index": "^AXJO",
     "label": "ASX 200",
-    "close": 9075.8,
-    "sma200": 8838.52,
+    "close": 8994.5,
+    "sma200": 8841.0,
     "above_200": true,
-    "vs_200_pct": 2.7,
-    "as_of": "2026-12-30"
+    "vs_200_pct": 1.7,
+    "as_of": "2026-12-31"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -52,45 +52,45 @@
   "summary": {
     "universe": 2062,
     "downloaded": 1846,
-    "screened": 1765,
+    "screened": 1766,
     "skipped": {
       "short history": 70,
-      "stale frame": 11
+      "stale frame": 10
     },
     "counts": {
       "IGNITING": 0,
       "RUNNING": 0,
       "CLOSED": 0,
-      "COILED": 10,
+      "COILED": 13,
       "provisional": 0,
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-30",
-      "raw_last": "2026-12-30",
-      "expected_completed": "2026-12-30",
-      "lagging": 516,
-      "screened": 1835,
+      "completed_last": "2026-12-31",
+      "raw_last": "2026-12-31",
+      "expected_completed": "2026-12-31",
+      "lagging": 920,
+      "screened": 1836,
       "completed_dist": {
-        "2026-12-30": 1319,
-        "2026-12-29": 516,
-        "2026-12-24": 9,
-        "2026-12-21": 1,
-        "2026-11-12": 1
+        "2026-12-31": 916,
+        "2026-12-30": 760,
+        "2026-12-29": 160,
+        "2026-12-24": 8,
+        "2026-12-21": 1
       },
       "raw_dist": {
-        "2026-12-30": 1319,
-        "2026-12-29": 516,
-        "2026-12-24": 9,
-        "2026-12-21": 1,
-        "2026-11-12": 1
+        "2026-12-31": 916,
+        "2026-12-30": 760,
+        "2026-12-29": 160,
+        "2026-12-24": 8,
+        "2026-12-21": 1
       },
-      "rows_lagging": 1
+      "rows_lagging": 2
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1334
+        "yahoo": 1318
       },
       "dead": {},
       "errors": {},
@@ -105,18 +105,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1334,
-      "reused": 512,
+      "fresh": 1318,
+      "reused": 528,
       "merged": 1846,
       "universe": 2062,
       "stale_dropped": 0,
       "refused": 0
     },
     "mcap": {
-      "rows": 10,
-      "have": 10
+      "rows": 13,
+      "have": 13
     },
-    "elapsed_s": 235.3
+    "elapsed_s": 193.9
   },
   "results": [
     {
@@ -126,13 +126,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 2.19,
+        "ribbon_pct": 2.02,
         "atr_pctl": 0.2,
-        "vol_pctl": 32.1,
+        "vol_pctl": 31.9,
         "drawdown_pct": 73.4,
         "coiled": true,
-        "coiled_bars": 66,
-        "last_coiled": "2026-12-30"
+        "coiled_bars": 67,
+        "last_coiled": "2026-12-31"
       },
       "base": {
         "high": 0.69499999,
@@ -141,7 +141,7 @@
       },
       "breakout_level": 0.69499999,
       "provisional": false,
-      "last_bar": "2026-12-30",
+      "last_bar": "2026-12-31",
       "price": 0.64999998,
       "mcap": 390770656.0,
       "mcap_asof": "2026-12-28",
@@ -182,13 +182,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 10.2,
-        "atr_pctl": 4.6,
+        "ribbon_pct": 10.43,
+        "atr_pctl": 4.0,
         "vol_pctl": 8.7,
-        "drawdown_pct": 60.1,
+        "drawdown_pct": 60.6,
         "coiled": true,
-        "coiled_bars": 15,
-        "last_coiled": "2026-12-30"
+        "coiled_bars": 16,
+        "last_coiled": "2026-12-31"
       },
       "base": {
         "high": 0.5,
@@ -197,8 +197,8 @@
       },
       "breakout_level": 0.5,
       "provisional": false,
-      "last_bar": "2026-12-30",
-      "price": 0.435,
+      "last_bar": "2026-12-31",
+      "price": 0.43000001,
       "mcap": 211110064.0,
       "mcap_asof": "2026-12-28",
       "mcap_src": "previous"
@@ -210,13 +210,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 4.12,
+        "ribbon_pct": 4.08,
         "atr_pctl": 0.4,
-        "vol_pctl": 1.0,
-        "drawdown_pct": 52.8,
+        "vol_pctl": 1.6,
+        "drawdown_pct": 53.4,
         "coiled": true,
-        "coiled_bars": 12,
-        "last_coiled": "2026-12-30"
+        "coiled_bars": 13,
+        "last_coiled": "2026-12-31"
       },
       "base": {
         "high": 1.51999998,
@@ -225,8 +225,8 @@
       },
       "breakout_level": 1.51999998,
       "provisional": false,
-      "last_bar": "2026-12-30",
-      "price": 1.255,
+      "last_bar": "2026-12-31",
+      "price": 1.24000001,
       "mcap": 226257616.0,
       "mcap_asof": "2026-12-30",
       "mcap_src": "cache"
@@ -238,13 +238,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 6.68,
-        "atr_pctl": 20.4,
-        "vol_pctl": 21.8,
-        "drawdown_pct": 52.2,
+        "ribbon_pct": 6.23,
+        "atr_pctl": 23.0,
+        "vol_pctl": 17.5,
+        "drawdown_pct": 54.3,
         "coiled": true,
-        "coiled_bars": 10,
-        "last_coiled": "2026-12-30"
+        "coiled_bars": 11,
+        "last_coiled": "2026-12-31"
       },
       "base": {
         "high": 0.11,
@@ -253,10 +253,10 @@
       },
       "breakout_level": 0.11,
       "provisional": false,
-      "last_bar": "2026-12-30",
-      "price": 0.11,
-      "mcap": 178373552.0,
-      "mcap_asof": "2026-12-27",
+      "last_bar": "2026-12-31",
+      "price": 0.105,
+      "mcap": 187292208.0,
+      "mcap_asof": "2026-12-31",
       "mcap_src": "cache"
     },
     {
@@ -266,26 +266,110 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 8.79,
-        "atr_pctl": 14.1,
-        "vol_pctl": 8.5,
-        "drawdown_pct": 87.9,
+        "ribbon_pct": 9.37,
+        "atr_pctl": 11.9,
+        "vol_pctl": 7.5,
+        "drawdown_pct": 87.8,
         "coiled": true,
-        "coiled_bars": 3,
-        "last_coiled": "2026-12-30"
+        "coiled_bars": 4,
+        "last_coiled": "2026-12-31"
       },
       "base": {
         "high": 2.83999991,
-        "low": 1.98000002,
+        "low": 2.01999998,
         "bars": 60
       },
       "breakout_level": 2.83999991,
       "provisional": false,
-      "last_bar": "2026-12-30",
-      "price": 2.6099999,
+      "last_bar": "2026-12-31",
+      "price": 2.63000011,
       "mcap": 743157760.0,
       "mcap_asof": "2026-12-29",
       "mcap_src": "previous"
+    },
+    {
+      "symbol": "360",
+      "name": "Life360 Inc",
+      "yf": "360.AX",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 7.53,
+        "atr_pctl": 23.6,
+        "vol_pctl": 34.3,
+        "drawdown_pct": 63.8,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-31"
+      },
+      "base": {
+        "high": 23.10000038,
+        "low": 17.87999916,
+        "bars": 60
+      },
+      "breakout_level": 23.10000038,
+      "provisional": false,
+      "last_bar": "2026-12-31",
+      "price": 20.21999931,
+      "mcap": 4951919616.0,
+      "mcap_asof": "2026-12-30",
+      "mcap_src": "cache"
+    },
+    {
+      "symbol": "FML",
+      "name": "Focus Minerals Ltd",
+      "yf": "FML.AX",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 11.52,
+        "atr_pctl": 9.3,
+        "vol_pctl": 18.3,
+        "drawdown_pct": 58.5,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-31"
+      },
+      "base": {
+        "high": 1.92999995,
+        "low": 1.53499997,
+        "bars": 60
+      },
+      "breakout_level": 1.92999995,
+      "provisional": false,
+      "last_bar": "2026-12-31",
+      "price": 1.77999997,
+      "mcap": 510074400.0,
+      "mcap_asof": "2026-12-31",
+      "mcap_src": "cache"
+    },
+    {
+      "symbol": "29M",
+      "name": "29Metals Limited",
+      "yf": "29M.AX",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 11.82,
+        "atr_pctl": 7.7,
+        "vol_pctl": 0.2,
+        "drawdown_pct": 65.0,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-31"
+      },
+      "base": {
+        "high": 0.36500001,
+        "low": 0.22499999,
+        "bars": 60
+      },
+      "breakout_level": 0.34999999,
+      "provisional": false,
+      "last_bar": "2026-12-31",
+      "price": 0.28,
+      "mcap": 490021440.0,
+      "mcap_asof": "2026-12-28",
+      "mcap_src": "cache"
     },
     {
       "symbol": "ASB",
@@ -294,10 +378,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 8.13,
-        "atr_pctl": 7.3,
-        "vol_pctl": 11.9,
-        "drawdown_pct": 47.2,
+        "ribbon_pct": 8.82,
+        "atr_pctl": 5.6,
+        "vol_pctl": 10.9,
+        "drawdown_pct": 47.3,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-17"
@@ -309,8 +393,8 @@
       },
       "breakout_level": 4.80000019,
       "provisional": false,
-      "last_bar": "2026-12-30",
-      "price": 4.65999985,
+      "last_bar": "2026-12-31",
+      "price": 4.6500001,
       "mcap": 1971660672.0,
       "mcap_asof": "2026-12-30",
       "mcap_src": "previous"
@@ -322,10 +406,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 9.19,
-        "atr_pctl": 38.7,
-        "vol_pctl": 16.5,
-        "drawdown_pct": 89.8,
+        "ribbon_pct": 9.92,
+        "atr_pctl": 35.7,
+        "vol_pctl": 16.1,
+        "drawdown_pct": 89.7,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-18"
@@ -337,8 +421,8 @@
       },
       "breakout_level": 2.6500001,
       "provisional": false,
-      "last_bar": "2026-12-30",
-      "price": 2.3900001,
+      "last_bar": "2026-12-31",
+      "price": 2.43000007,
       "mcap": 202118624.0,
       "mcap_asof": "2026-12-30",
       "mcap_src": "previous"
@@ -350,26 +434,26 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 10.64,
-        "atr_pctl": 29.0,
-        "vol_pctl": 3.2,
-        "drawdown_pct": 71.8,
+        "ribbon_pct": 11.29,
+        "atr_pctl": 58.9,
+        "vol_pctl": 8.1,
+        "drawdown_pct": 73.0,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-24"
       },
       "base": {
         "high": 13.47000027,
-        "low": 11.06999969,
+        "low": 9.80000019,
         "bars": 60
       },
       "breakout_level": 13.47000027,
       "provisional": false,
-      "last_bar": "2026-12-29",
-      "price": 11.5,
+      "last_bar": "2026-12-30",
+      "price": 11.01000023,
       "mcap": 173855840.0,
       "mcap_asof": "2026-12-30",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "BOE",
@@ -378,10 +462,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 13.23,
-        "atr_pctl": 0.6,
+        "ribbon_pct": 12.91,
+        "atr_pctl": 1.0,
         "vol_pctl": 0.2,
-        "drawdown_pct": 74.4,
+        "drawdown_pct": 74.7,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-23"
@@ -393,8 +477,8 @@
       },
       "breakout_level": 1.66499996,
       "provisional": false,
-      "last_bar": "2026-12-30",
-      "price": 1.56500006,
+      "last_bar": "2026-12-31",
+      "price": 1.54499996,
       "mcap": 649790656.0,
       "mcap_asof": "2026-12-30",
       "mcap_src": "previous"
