@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-31T01:51:12+00:00",
+  "generated_at": "2026-12-31T03:01:10+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-30",
@@ -61,7 +61,7 @@
       "IGNITING": 0,
       "RUNNING": 0,
       "CLOSED": 1,
-      "COILED": 3,
+      "COILED": 4,
       "provisional": 0,
       "igniting_confirmed": 0
     },
@@ -69,19 +69,17 @@
       "completed_last": "2026-12-30",
       "raw_last": "2026-12-30",
       "expected_completed": "2026-12-30",
-      "lagging": 1283,
+      "lagging": 0,
       "screened": 1396,
       "completed_dist": {
-        "2026-12-30": 113,
-        "2026-12-29": 1283,
+        "2026-12-30": 1396,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-30": 113,
-        "2026-12-29": 1283,
+        "2026-12-30": 1396,
         "2026-11-20": 1
       },
-      "rows_lagging": 4
+      "rows_lagging": 0
     },
     "sources": {
       "mode": "yahoo",
@@ -109,10 +107,10 @@
       "refused": 0
     },
     "mcap": {
-      "rows": 4,
+      "rows": 5,
       "have": 4
     },
-    "elapsed_s": 92.0
+    "elapsed_s": 125.7
   },
   "results": [
     {
@@ -125,7 +123,7 @@
       "entry": 60.34999847,
       "entry_basis": "next_open",
       "entry_date": "2026-12-14",
-      "bars_since": 11,
+      "bars_since": 12,
       "rvol": 3.05,
       "ext_pct": 12.7,
       "turnover_trigger": 108275721.0,
@@ -158,14 +156,70 @@
       "exit_pending": false,
       "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-12-29",
-      "price": 56.02999878,
-      "change_pct": -7.2,
-      "r_now": -0.49,
-      "trail": 56.16555574,
+      "last_bar": "2026-12-30",
+      "price": 55.45000076,
+      "change_pct": -8.1,
+      "r_now": -0.56,
+      "trail": 56.18888897,
       "mcap": 5321839616.0,
       "mcap_asof": "2026-12-27",
       "mcap_src": "previous"
+    },
+    {
+      "symbol": "TREE",
+      "name": "LendingTree, Inc. - Common Stock",
+      "yf": "TREE",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 6.79,
+        "atr_pctl": 24.6,
+        "vol_pctl": 22.2,
+        "drawdown_pct": 54.2,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-30"
+      },
+      "base": {
+        "high": 41.59999847,
+        "low": 23.51000023,
+        "bars": 60
+      },
+      "breakout_level": 41.59999847,
+      "provisional": false,
+      "last_bar": "2026-12-30",
+      "price": 35.43999863,
+      "mcap": 506012032.0,
+      "mcap_asof": "2026-12-30",
+      "mcap_src": "cache"
+    },
+    {
+      "symbol": "HNST",
+      "name": "The Honest Company, Inc. - Common Stock",
+      "yf": "HNST",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 9.7,
+        "atr_pctl": 17.3,
+        "vol_pctl": 9.7,
+        "drawdown_pct": 50.3,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-30"
+      },
+      "base": {
+        "high": 5.30499983,
+        "low": 4.15999985,
+        "bars": 60
+      },
+      "breakout_level": 5.30499983,
+      "provisional": false,
+      "last_bar": "2026-12-30",
+      "price": 4.46000004,
+      "mcap": null,
+      "mcap_asof": null,
+      "mcap_src": null
     },
     {
       "symbol": "NEOG",
@@ -174,12 +228,12 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 4.96,
-        "atr_pctl": 16.3,
-        "vol_pctl": 9.3,
-        "drawdown_pct": 50.1,
-        "coiled": true,
-        "coiled_bars": 1,
+        "ribbon_pct": 4.47,
+        "atr_pctl": 26.4,
+        "vol_pctl": 6.5,
+        "drawdown_pct": 51.2,
+        "coiled": false,
+        "coiled_bars": 0,
         "last_coiled": "2026-12-29"
       },
       "base": {
@@ -189,8 +243,8 @@
       },
       "breakout_level": 13.22000027,
       "provisional": false,
-      "last_bar": "2026-12-29",
-      "price": 10.42000008,
+      "last_bar": "2026-12-30",
+      "price": 10.14999962,
       "mcap": 2214714880.0,
       "mcap_asof": "2026-12-30",
       "mcap_src": "cache"
@@ -202,10 +256,10 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 5.94,
-        "atr_pctl": 14.9,
-        "vol_pctl": 15.5,
-        "drawdown_pct": 47.9,
+        "ribbon_pct": 6.37,
+        "atr_pctl": 12.3,
+        "vol_pctl": 13.7,
+        "drawdown_pct": 48.4,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-16"
@@ -217,37 +271,9 @@
       },
       "breakout_level": 6.03000021,
       "provisional": false,
-      "last_bar": "2026-12-29",
-      "price": 5.67999983,
+      "last_bar": "2026-12-30",
+      "price": 5.61999989,
       "mcap": 2505679360.0,
-      "mcap_asof": "2026-12-30",
-      "mcap_src": "cache"
-    },
-    {
-      "symbol": "TREE",
-      "name": "LendingTree, Inc. - Common Stock",
-      "yf": "TREE",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 6.66,
-        "atr_pctl": 26.0,
-        "vol_pctl": 23.8,
-        "drawdown_pct": 53.4,
-        "coiled": false,
-        "coiled_bars": 0,
-        "last_coiled": "2026-12-24"
-      },
-      "base": {
-        "high": 41.59999847,
-        "low": 23.51000023,
-        "bars": 60
-      },
-      "breakout_level": 41.59999847,
-      "provisional": false,
-      "last_bar": "2026-12-29",
-      "price": 36.02999878,
-      "mcap": 506012032.0,
       "mcap_asof": "2026-12-30",
       "mcap_src": "cache"
     }
