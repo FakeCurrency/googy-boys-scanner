@@ -1,38 +1,11 @@
 {
   "schema_version": 1,
   "market": "crypto",
-  "generated_at": "2026-12-31T23:24:11+00:00",
+  "generated_at": "2027-01-01T00:24:15+00:00",
   "rule": {
     "floor": 3000000,
     "min_rvol": 3.0,
     "note": "today's turnover alone >= floor AND today's volume >= min_rvol x own 20d avg; report-only, never traded"
   },
-  "results": [
-    {
-      "symbol": "DASH",
-      "name": "Dash",
-      "sector": "",
-      "dir": "SHORT",
-      "price": 34.23,
-      "turnover_avg20": 2749312,
-      "turnover_today": 11915671,
-      "rvol": 4.3,
-      "adv_usd": 2749312.57,
-      "fund": false,
-      "is_product": false
-    },
-    {
-      "symbol": "COW",
-      "name": "CoW Protocol",
-      "sector": "",
-      "dir": "LONG",
-      "price": 0.1267,
-      "turnover_avg20": 793356,
-      "turnover_today": 7225402,
-      "rvol": 9.1,
-      "adv_usd": 793356.68,
-      "fund": false,
-      "is_product": false
-    }
-  ]
+  "results": []
 }
