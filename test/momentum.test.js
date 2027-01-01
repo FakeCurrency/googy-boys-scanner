@@ -353,6 +353,22 @@ function slice(name) {
      "payload fields are escaped before they reach innerHTML");
 })();
 
+/* ── WHAT THE COMPANY DOES, IN ONE WORD (owner, 2027-01-01) ─────────────────
+ * js/sector-label.js's word sits between the ticker and the name. Market and
+ * ticker go together: 48 codes are on both exchanges. */
+(() => {
+  const row = (market, VivekSector) => new Function("state", "esc", "fmtPrice", "fmtTurnover", "VivekSector",
+    LONG_SHORT_SRC + "\n" + ["btStream", "noEdgeOf", "dirOf", "chip", "rulesBadge", "rowHTML"].map(slice).join("\n") + "; return rowHTML;")(
+      { market }, String, String, String, VivekSector)(
+      { symbol: "AMD", name: "Arrow Minerals", rule_a: true, direction: "bull", close: 1, rsi: 50, dollar_adv_20: 1 });
+  const words = { pill: (m, s) => (m === "crypto" ? "" : `[${m}|${s}]`) };
+  for (const m of ["asx", "nasdaq"])
+    ok(row(m, words).includes(`>AMD</a>[${m}|AMD]<span class="mo-name">Arrow Minerals</span>`), `${m}: the word is between the ticker and the name`);
+  eq(row("crypto", words), row("crypto", undefined), "a coin has none, and its row is as it was");
+  ok(row("asx", undefined).includes(">AMD</a><span class=\"mo-name\">"), "nor has any row without that script");
+  ok(/\.mo-head\s*\{[^}]*min-height:\s*\d+px/.test(MOCSS), "the line holds the word's place while it loads");
+})();
+
 /* ── CHART MODE (2026-09-22) ────────────────────────────────────────────────
  * The lens screens a 20/50/200 stack and an RSI divergence. 5.0's chart draws
  * 10/20/43/200 SMAs and a trade ladder. Opening a Momentum row on the 5.0

@@ -442,6 +442,14 @@ const check = (ok, label) => {
       await pg.waitForTimeout(1200);   // let the app paint
       const over = await pg.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
       check(!over, `320px: no horizontal overflow on ${path}`);
+      // A Best buys card clips what runs past its edge (content-visibility), so the page never scrolls sideways and
+      // the line above cannot see it: the sector's word in the ticker's line cut "Not this one" off with every gate green.
+      if (path === "best-buys.html") {
+        const c = await pg.evaluate(() => { const rows = [...document.querySelectorAll(".bb-row")];
+          return { rows: rows.length, words: document.querySelectorAll(".bb-row .badge.sector:not([hidden])").length, cut: rows.filter((r) =>
+            r.querySelector(".bb-hide").getBoundingClientRect().right > r.getBoundingClientRect().right - parseFloat(getComputedStyle(r).paddingRight) + 0.5).map((r) => r.dataset.sym) }; });
+        check(c.words > 0 && !c.cut.length, `320px: best buys cards hold their word, price and button (${c.words} words on ${c.rows} cards, cut: ${c.cut.join() || "none"})`);
+      }
       // Fixed and flex-end boxes never widen the page, so the sweep above
       // cannot see them. The tab bar's last tab ("MORE") was cut off and the
       // header's buttons sat on the brand at this width (2026-12-15).
@@ -511,6 +519,44 @@ const check = (ok, label) => {
       check(!/Dashboard/.test(r.back), "momentum chart: a data failure does not strand the reader on Dashboard");
       check(!r.pm, "momentum chart: no PhaseMap strip without ?pm=1");
       await pg.context().close();
+    }
+
+    // ── 7b. the sector's word on a chart's header (owner, 1 Jan 2027), with a real chart under it ──
+    // Straight after the ticker on a PC, under the ticker and price on a phone: on the page without a tap, whole at
+    // the longest word there is, over nothing, and the header no taller than the one line it was made for.
+    {
+      const name = (JSON.parse(fs.readFileSync(fixture("asx_vivek.json"), "utf8")).results || [])[0];
+      const candles = [];
+      for (let d = Date.UTC(2024, 0, 1, 12); d <= Date.UTC(2026, 6, 23, 12); d += 864e5) {
+        if (![0, 6].includes(new Date(d).getUTCDay())) candles.push({ time: d / 1000, open: name.price, high: name.price * 1.01, low: name.price * 0.99, close: name.price, volume: 1000 });
+      }
+      for (const [w, h] of [[1280, 900], [390, 844], [320, 720]]) {
+        const pg = await newPage({ width: w, height: h });
+        await pg.route("**/api/price**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, bars: candles.length, candles, recent_div: null }) }));
+        await pg.route("**/data/sector_labels.json", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ labels: { asx: { "MINING SERVICES": name.symbol } }, also: { asx: { [name.symbol]: "silver, lead" } } }) }));
+        await pg.goto(`${BASE}/chart.html?m=asx&s=${name.symbol}&mode=vivek&src=deck`, { waitUntil: "domcontentloaded", timeout: 30000 });
+        await pg.waitForSelector(".tf-btn", { timeout: 15000 }).catch(() => {});
+        await pg.evaluate(() => document.fonts.ready);
+        const r = await pg.evaluate(() => {
+          const box = (id) => document.getElementById(id).getBoundingClientRect();
+          const el = document.getElementById("ct-sector"), sym = box("ct-sym"), px = box("ct-price"), me = box("ct-sector");
+          const over = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+          return { word: el.textContent, shown: me.width > 0, whole: el.scrollWidth <= el.clientWidth + 1,
+            clear: !["ct-sym", "ct-price", "ct-grade", "ct-dir", "ct-more", "ct-nav"].some((id) => box(id).width && over(me, box(id))),
+            after: me.left >= sym.right && me.right <= px.left, under: me.top >= sym.bottom && me.top >= px.bottom,
+            h: Math.round(document.querySelector(".chart-top").getBoundingClientRect().height),
+            side: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
+        });
+        check(r.word === "MINING SERVICES" && r.shown && r.whole && r.clear && !r.side, `chart ${w}px: ${name.symbol}'s header says "${r.word}", whole, without a tap, over nothing`);
+        check(w > 680 ? r.after : r.under && r.h <= 52, w > 680 ? `chart ${w}px: straight after the ticker, before the price` : `chart ${w}px: under the ticker and price, the header still one line (${r.h}px)`);
+        // the other metals: the word's own hover on a PC, behind the three dots on a phone
+        const seen = () => pg.evaluate(() => { const e = document.getElementById("ct-also"); return e.getClientRects().length ? e.textContent : ""; });
+        const shut = await seen(), says = "Mining services, also silver and lead";
+        if (w <= 680) await pg.click("#ct-more");
+        const open = await seen(), tip = await pg.evaluate(() => document.getElementById("ct-sector").title);
+        check(!shut && tip === says && open === (w <= 680 ? says : ""), `chart ${w}px: what else it does is ${w <= 680 ? "behind the three dots" : "the word's tooltip"} ("${w <= 680 ? open : tip}")`);
+        await pg.context().close();
+      }
     }
 
     // ── 8. MOMENTUM page (nap audit 7d) ─────────────────────────────────────
@@ -1215,6 +1261,247 @@ const check = (ok, label) => {
       await tap("asx");
       check(/^1 picked, \+0\.10R together\./.test((await strip()).bar), `one ticker, two markets: ... and the other one is as it was (${(await strip()).bar.slice(0, 32)})`);
       await pg.context().close();
+    }
+
+    // ── 11. THE WORD ON EVERY TICKER (owner, 2027-01-01: "each ticker to state
+    //    which SECTOR it belongs to. i.e GOLD") ─────────────────────────────
+    // On every page that lists tickers, phone and PC: a ticker the label file holds
+    // wears its word, the word is whole and on the screen, and a page has one grey for
+    // all of them. The deck's rows are given a market cap on the way: every live one
+    // has one and the fixture's have none, and the two share a line.
+    {
+      const PILL = ".badge.sector";
+      const labels = JSON.parse(fs.readFileSync(fixture("sector_labels.json"), "utf8")).labels, wordOf = {};
+      for (const m of Object.keys(labels)) for (const w of Object.keys(labels[m])) for (const s of labels[m][w].split(" ")) wordOf[`${m}:${s}`] = w;
+      const LISTS = [["index.html?m=asx", ".row-wrap", ".tkr", "asx"], ["journal.html", "#bot-open tbody tr:not(.jr-row-more)", ".jr-symlink", null],
+        ["best-buys.html?m=asx", ".bb-row", "a.bb-sym", "asx"], ["momentum.html?m=asx", ".mo-row", "a.mo-sym", "asx"],
+        ["specs.html", ".sp-row", ".tkr", "asx"], ["phasemap.html?m=asx", ".pm-card", ".pm-ticker", "asx"]];
+      for (const width of [320, 360, 390, 1280]) {
+        for (const [url, row, name, market] of LISTS) {
+          const pg = await newPage({ width, height: 844 });
+          await pg.route("**/data/asx_vivek.json*", (route) => {
+            const d = JSON.parse(fs.readFileSync(fixture("asx_vivek.json"), "utf8"));
+            d.results.forEach((r) => { r.mcap = 3.2e9; r.mcap_asof = "2026-07-20"; });
+            route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(d) });
+          });
+          // A first visit, with the words slower than the rows: the pill waits hidden. A page's own `display` on it
+          // once drew it as an empty lozenge on every PhaseMap card.
+          let give; const held = new Promise((r) => { give = r; });
+          if (width === 1280) await pg.route("**/data/sector_labels.json*", async (route) => { await held; await route.fallback(); });
+          await pg.goto(`${BASE}/${url}`, { waitUntil: "domcontentloaded", timeout: 30000 });
+          if (width === 1280) {
+            await pg.waitForSelector(row, { timeout: 15000 }).catch(() => {});
+            const waiting = await pg.$$eval(PILL, (all) => ({ all: all.length, shown: all.filter((e) => e.getClientRects().length).length }));
+            check(!waiting.shown && (waiting.all > 0 || /^index/.test(url)), `sector word ${url}: nothing to see until its word is in (${waiting.all} waiting, ${waiting.shown} on show)`);
+            give();
+          }
+          await pg.waitForFunction(([r, p]) => document.querySelector(r) && [...document.querySelectorAll(p)].some((e) => e.textContent), [row, PILL], { timeout: 15000 }).catch(() => {});
+          await pg.evaluate(() => document.fonts.ready);
+          await pg.addStyleTag({ content: ".row-wrap { content-visibility: visible !important; }" });   // a row off the screen only has an estimated height
+          const got = await pg.evaluate(([rowSel, nameSel, pillSel]) => {
+            // The word's own letters against every box that cuts them off. Not scrollWidth: a wider tap area (::after) counts in that.
+            const whole = (p) => {
+              const rg = document.createRange(); rg.selectNodeContents(p);
+              const t = rg.getBoundingClientRect(); let l = 0, r = innerWidth, top = -Infinity, foot = Infinity;
+              for (let n = p; n && n !== document.body; n = n.parentElement) {
+                const cs = getComputedStyle(n), b = n.getBoundingClientRect();
+                if (cs.overflowX !== "visible") { l = Math.max(l, b.left); r = Math.min(r, b.right); }
+                if (cs.overflowY !== "visible") { top = Math.max(top, b.top); foot = Math.min(foot, b.bottom); }
+              }
+              return t.width > 0 && t.left >= l - 0.5 && t.right <= r + 0.5 && t.top >= top - 2 && t.bottom <= foot + 2;
+            };
+            return [...document.querySelectorAll(rowSel)].filter((r) => r.getClientRects().length).slice(0, 40).map((r) => {
+              const a = r.querySelector(nameSel), p = [...r.querySelectorAll(pillSel)].find((e) => e.getClientRects().length), cs = p && getComputedStyle(p);   // the copy on show
+              return { sym: a ? a.textContent.trim() : "?", market: ((a && a.getAttribute("href")) || "").replace(/.*[?&]m=(\w+).*/, "$1"),
+                word: p ? p.textContent.trim() : "", whole: !p || whole(p), ink: p ? `${cs.color} on ${cs.backgroundColor}` : "" };
+            });
+          }, [row, name, PILL]);
+          const want = (g) => wordOf[`${market || g.market}:${g.sym}`] || "", said = got.filter((g) => g.word);
+          const wrong = got.filter((g) => g.word !== want(g)).map((g) => `${g.sym} "${g.word}" for "${want(g)}"`), cut = said.filter((g) => !g.whole).map((g) => `${g.sym} ${g.word}`);
+          check(said.length > 0 && !wrong.length, `sector word ${width}px ${url}: ${said.length} of ${got.length} tickers say theirs` + (wrong.length ? ` -- wrong: ${wrong.slice(0, 5).join(", ")} (${wrong.length})` : ""));
+          check(!cut.length && new Set(said.map((g) => g.ink)).size === 1, `sector word ${width}px ${url}: each one whole, all in one grey` + (cut.length ? ` -- cut: ${cut.slice(0, 5).join(", ")} (${cut.length})` : ""));
+          await pg.context().close();
+        }
+      }
+    }
+
+    // ── 12. A TAP ON THE WORD, AND THE SECTOR MENU (the deck only) ────────────
+    // The list, the grade tabs and the button say one thing; the row that was tapped stays
+    // under the finger, on the way in and on the way back; the menu is wholly on the screen,
+    // above a phone's tab bar; and a coin has neither word nor menu.
+    // One word for every other name: what it leaves is long enough for the page to hold the tapped row where it was
+    // (by the real words a tap leaves four rows, and no page that short can). The rest have as many words as a live day.
+    const manyWords = (() => {
+      const by = { GOLD: [] }, other = ("ANTIMONY,AUTOS,BUILDING,COAL,CONSUMER,COPPER,EDUCATION,FARMING,FINANCIALS,FOOD & DRINK,HEALTH CARE,IRON ORE,LEISURE,LITHIUM," +
+        "MATERIALS,MEDIA,MINING SERVICES,PROPERTY,RETAIL,TECH,TELCO,TRANSPORT,URANIUM,UTILITIES").split(","), also = {};
+      JSON.parse(fs.readFileSync(fixture("asx_vivek.json"), "utf8")).results.map((r) => r.symbol).sort()
+        .forEach((t, i) => { const w = i % 2 ? other[(i >> 1) % other.length] : "GOLD"; (by[w] = by[w] || []).push(t); if (w === "GOLD") also[t] = "silver, copper"; });
+      return JSON.stringify({ labels: { asx: Object.fromEntries(Object.entries(by).map(([w, t]) => [w, t.join(" ")])) }, also: { asx: also } });
+    })();
+    const answer = (route, body) => route.fulfill({ status: 200, contentType: "application/json", body });
+    // where a row stands once it has stopped moving: not a frame count, a busy runner draws the rows above it late
+    const restOf = (pg, sym) => pg.evaluate((s) => new Promise((done) => { let last, same = 0, n = 0; const look = () => {
+      const r = document.querySelector(`#results .row-wrap[data-sym="${s}"]`), top = r ? Math.round(r.getBoundingClientRect().top) : null;
+      same = top === last ? same + 1 : 0; last = top; if (same > 12 || ++n > 150) done(top); else requestAnimationFrame(look); }; look(); }), sym);
+    for (const [width, height] of [[390, 844], [390, 664], [320, 700], [844, 390], [1280, 900]]) {
+      const pg = await newPage({ width, height }, width < 900 ? { hasTouch: true, isMobile: true } : {});
+      // The crypto fixture has no rows: three of the ASX ones stand in as coins, or "no word on a coin" is asked of an empty list.
+      await pg.route("**/data/crypto_vivek.json*", (route) => {
+        const of = (m) => JSON.parse(fs.readFileSync(fixture(`${m}_vivek.json`), "utf8"));
+        const coins = of("asx").results.filter((r) => r.grade === "A+" && r.dir === "LONG").slice(0, 3).map((r, i) => ({ ...r, symbol: ["BTC", "ETH", "SOL"][i], name: "", sector: "Crypto" }));
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...of("crypto"), results: coins }) });
+      });
+      await pg.route("**/data/sector_labels.json*", (route) => answer(route, manyWords));
+      await pg.goto(`${BASE}/index.html?m=asx`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      const shown = () => pg.evaluate(() => {
+        const rows = [...document.querySelectorAll("#results .row-wrap")], word = (r) => { const b = [...r.querySelectorAll("[data-sector]")].find((e) => e.getClientRects().length); return b ? b.dataset.sector : ""; };
+        return { rows: rows.length, words: [...new Set(rows.map(word))], btn: document.querySelector("#sector-btn span").textContent, on: document.getElementById("sector-btn").classList.contains("is-active"),
+          tabs: ["aplus", "a", "watch"].map((k) => +document.getElementById(`count-${k}`).textContent), head: +((document.querySelector("#results .row-group-n") || {}).textContent || "0").split(" ")[0] };
+      });
+      await pg.waitForFunction(() => [...document.querySelectorAll("#results [data-sector]")].filter((e) => e.getClientRects().length).length > 5, null, { timeout: 15000 }).catch(() => {});
+      await pg.evaluate(() => document.fonts.ready);
+      // "Systems go" leaves the card above the list about 0.3 s after the rows (no /api/health here), and at 390px the
+      // list moves up 30px with it: after that, or the row "moves" by something the tap did not do.
+      await pg.waitForFunction(() => { const s = document.querySelector("#sys-pill, .sys-pill"); return !s || !s.getClientRects().length; }, null, { timeout: 15000 }).catch(() => {});
+      const all = await shown();
+      // the sixth of them: rows go from above it and plenty are left below
+      const pick = await pg.evaluate(() => {
+        const b = [...document.querySelectorAll('#results [data-sector="GOLD"]')].filter((e) => e.getClientRects().length)[5];
+        b.scrollIntoView({ block: "center" });
+        return { sym: b.closest(".row-wrap").dataset.sym, word: b.dataset.sector };
+      });
+      const rowTop = () => restOf(pg, pick.sym);
+      const press = () => pg.evaluate(([s, w]) => [...document.querySelectorAll(`#results .row-wrap[data-sym="${s}"] [data-sector="${w}"]`)].find((e) => e.getClientRects().length).click(), [pick.sym, pick.word]);
+      const was = await rowTop();
+      await press();
+      const stayed = await rowTop(), one = await shown();
+      check(one.words.length === 1 && one.words[0] === pick.word && one.btn === pick.word && one.on && one.rows > 11 && one.rows < all.rows && one.tabs[0] === one.head,
+        `sector ${width}x${height}: a tap on ${pick.word} leaves only its names (${one.rows} of ${all.rows}; tab ${one.tabs[0]}, heading ${one.head}, button "${one.btn}")`);
+      check(stayed != null && Math.abs(stayed - was) <= 8, `sector ${width}x${height}: ... and ${pick.sym} stays where it was (${was} -> ${stayed})`);
+      await press();
+      const home = await rowTop(), back = await shown();
+      check(back.rows === all.rows && back.btn === "Sector" && !back.on && Math.abs(home - was) <= 8, `sector ${width}x${height}: the same word again brings every name back, ${pick.sym} still there (${was} -> ${home})`);
+      await pg.evaluate(() => document.getElementById("sector-btn").click());
+      const menu = await pg.evaluate(() => {
+        const m = document.querySelector(".sector-menu"); if (!m) return null;
+        const b = m.getBoundingClientRect(), tabs = document.querySelector(".site-tabs"), foot = tabs && tabs.offsetHeight ? tabs.getBoundingClientRect().top : innerHeight;
+        const items = [...m.querySelectorAll(".sm-item")].map((i) => [i.querySelector("span").textContent, +i.querySelector("b").textContent, Math.round(i.getBoundingClientRect().height)]);
+        const at = [...m.querySelectorAll(".sm-item")].map((i) => i.getBoundingClientRect()), more = m.scrollHeight > m.clientHeight + 1;
+        return { inside: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= foot + 0.5, room: Math.round(b.height), items, h: Math.min(...items.map((i) => i[2])),
+          more, cut: at.some((i) => i.top < b.bottom - 9 && i.bottom > b.bottom + 9), whole: at.filter((i) => i.bottom <= b.bottom).length };
+      });
+      const words = menu ? menu.items.slice(1).map((i) => i[0]) : [];
+      check(!!menu && menu.inside && menu.room >= 100 && menu.h >= (width <= 680 ? 44 : 30), `sector ${width}x${height}: the menu is on the screen, each line big enough to tap (${menu ? `${menu.room}px tall, lines ${menu.h}px` : "no menu"})`);
+      // an iPhone draws no scrollbar: a menu that ended on a whole line read as the end of the list, with GOLD below it
+      check(!!menu && menu.more === menu.cut && menu.whole >= 7, `sector ${width}x${height}: a menu with more below ends half way through a line (${menu ? `${menu.whole} of ${menu.items.length} whole, more ${menu.more}, cut ${menu.cut}` : ""})`);
+      check(words.length > 3 && words.join() === [...words].sort().join() && menu.items.every((i) => i[1] > 0) && menu.items.slice(1).reduce((n, i) => n + i[1], 0) <= menu.items[0][1],
+        `sector ${width}x${height}: ${words.length} words, A to Z, each with its count, none counted twice (${menu ? menu.items[0].slice(0, 2).join(" ") : ""})`);
+      await pg.keyboard.press("Escape");
+      check(!(await pg.$(".sector-menu")), `sector ${width}x${height}: Escape shuts it`);
+      await pg.click('.market-btn[data-market="crypto"]');
+      await pg.waitForFunction(() => document.querySelector('#results .row-wrap[data-sym="BTC"]'), null, { timeout: 15000 }).catch(() => {});
+      const coins = await pg.evaluate(() => ({ rows: document.querySelectorAll("#results .row-wrap").length, words: document.querySelectorAll("#results .badge.sector").length, menu: !document.getElementById("sector-btn").hidden }));
+      check(coins.rows === 3 && coins.words === 0 && !coins.menu, `sector ${width}x${height}: no word and no menu on a coin (${coins.rows} coins)`);
+      await pg.context().close();
+    }
+
+    // ── 13. WHAT ELSE THE WORD DOES ON THE DECK (each one went wrong, or had no check, in the review of 1 Jan 2027) ──
+    {
+      const button = (pg) => pg.evaluate(() => document.querySelector("#sector-btn span").textContent);
+      const rowsOf = (pg) => pg.evaluate(() => document.querySelectorAll("#results .row-wrap").length);
+      const ready = (pg) => pg.waitForFunction(() => [...document.querySelectorAll("#results [data-sector]")].filter((e) => e.getClientRects().length).length > 5, null, { timeout: 15000 }).catch(() => {});
+      const open = (pg) => pg.$(".sector-menu");
+
+      // a PC: a link, a chart and back, a market switch and a reload, then the menu by keyboard and mouse
+      const pc = await newPage({ width: 1280, height: 900 });
+      let give; const held = new Promise((r) => { give = r; });
+      await pc.route("**/data/sector_labels.json*", (route) => answer(route, manyWords));
+      const of = (m) => JSON.parse(fs.readFileSync(fixture(`${m}_vivek.json`), "utf8"));
+      await pc.route("**/data/nasdaq_vivek.json*", async (route) => { await held; await answer(route, JSON.stringify({ ...of("nasdaq"), results: of("asx").results })); });   // that fixture holds no rows
+      await pc.goto(`${BASE}/index.html?m=asx&tab=aplus&sort=sector&sec=GOLD`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await ready(pc);
+      const heads = await pc.$$eval("#results .row-group-sector span:first-child", (e) => e.map((x) => x.textContent));
+      check((await button(pc)) === "GOLD" && heads.join() === "GOLD", `sector: a link opens on its word, and the SECTOR sort is grouped by it (${await button(pc)}, headings ${heads.join()})`);
+      await pc.click("#results .row-wrap .row-expand, #results .row-wrap .row-main").catch(() => {});
+      await pc.waitForSelector(".vk-also", { timeout: 5000 }).catch(() => {});
+      const also = await pc.$eval(".vk-also", (e) => e.textContent).catch(() => "");
+      check(also === "Gold, also silver and copper", `sector: the opened row names the other metals ("${also}")`);
+      await pc.evaluate(() => document.querySelector("#results a.tkr").click());
+      await pc.waitForURL(/chart/, { timeout: 15000 }).catch(() => {});
+      await pc.goBack({ waitUntil: "domcontentloaded" }); await ready(pc);
+      check((await button(pc)) === "GOLD", "sector: back from a chart the list is still held to it");
+      await pc.click('.market-btn[data-market="nasdaq"]');
+      const cold = await button(pc), sec = () => new URL(pc.url()).searchParams.get("sec");
+      check(cold === "Sector" && sec() === null, `sector: a market switch clears it at once, and from the address (${cold}, sec=${sec()})`);
+      give();
+      await pc.waitForFunction(() => document.querySelector("#results .row-wrap"), null, { timeout: 15000 }).catch(() => {});
+      await pc.reload({ waitUntil: "domcontentloaded" });
+      await pc.waitForFunction(() => document.querySelector("#results .row-wrap"), null, { timeout: 15000 }).catch(() => {});
+      check((await rowsOf(pc)) > 0, `sector: a reload opens that market whole (${await rowsOf(pc)} rows)`);
+      await pc.click('.market-btn[data-market="asx"]'); await ready(pc);
+      const focus = () => pc.evaluate(() => { const a = document.activeElement; return a.id || (a.classList.contains("sm-item") ? `item:${a.dataset.w}` : a.tagName); });
+      await pc.focus("#sector-btn"); await pc.keyboard.press("Enter");
+      const first = await focus(); await pc.keyboard.press("ArrowDown"); const second = await focus(); await pc.keyboard.press("Enter");
+      check(first === "item:" && second === "item:ANTIMONY" && (await button(pc)) === "ANTIMONY" && (await focus()) === "sector-btn", `sector: Enter, arrow and Enter pick a word, and the focus is back on the button (${first} ${second} ${await focus()})`);
+      await pc.click("#sector-btn"); await pc.click('.sm-item[data-w=""]');   // every name again: two rows make a page too short to scroll
+      await pc.click("#sector-btn"); await pc.keyboard.press("ArrowUp");
+      check(/^item:/.test(await focus()), `sector: opened by mouse, the arrow keys still work the menu and not the list behind it (${await focus()})`);
+      const up = !!(await open(pc)), gone = () => pc.waitForSelector(".sector-menu", { state: "detached", timeout: 3000 }).then(() => true, () => false);
+      await pc.evaluate(() => window.scrollBy(0, 300));
+      const scrolled = up && (await gone()); await pc.evaluate(() => window.scrollTo(0, 0));
+      await pc.click("#sector-btn"); await pc.waitForTimeout(50); await pc.click("#views-btn");
+      const beside = [await gone(), (await pc.$$(".views-menu")).length]; await pc.keyboard.press("Escape");
+      await pc.evaluate(() => document.querySelectorAll(".views-menu").forEach((m) => m.remove()));
+      await pc.click("#sector-btn"); await pc.waitForTimeout(50); await pc.click("#scan-title"); const outside = await gone();
+      check(scrolled && beside[0] && beside[1] === 1 && outside, `sector: a scroll, another menu and a press outside each shut it (${scrolled}, ${beside}, ${outside})`);
+      await pc.context().close();
+
+      // a phone: a double tap, the strip with a second filter on, and words that land after he has scrolled
+      const ph = await newPage({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
+      let late; const wait = new Promise((r) => { late = r; });
+      await ph.route("**/data/sector_labels.json*", async (route) => { await wait; await answer(route, manyWords); });
+      await ph.goto(`${BASE}/index.html?m=asx`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await ph.waitForSelector("#results .row-wrap", { timeout: 15000 }); await ph.evaluate(() => document.fonts.ready);
+      await ph.waitForFunction(() => { const s = document.querySelector("#sys-pill, .sys-pill"); return !s || !s.getClientRects().length; }, null, { timeout: 15000 }).catch(() => {});
+      // near the foot, where the funds are: a row with no chips is a line shorter until its word comes
+      const middle = () => ph.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest(".row-wrap").dataset.sym);
+      await ph.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight - innerHeight - 250));
+      await restOf(ph, await middle());
+      const mid = { sym: await middle() }; mid.top = await restOf(ph, mid.sym);
+      late(); await ready(ph);
+      const now = await restOf(ph, mid.sym);
+      check(Math.abs(now - mid.top) <= 8, `sector: words that land late leave the row he is on where it is (${mid.sym} ${mid.top} -> ${now})`);
+      await ph.evaluate(() => { window.scrollTo(0, 0); document.getElementById("sector-btn").scrollIntoView({ inline: "center", block: "nearest" }); }); await ph.waitForTimeout(300);
+      const was = await rowsOf(ph), at = await ph.evaluate(() => { const b = document.getElementById("sector-btn").getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
+      await ph.touchscreen.tap(...at); await ph.waitForTimeout(200); const shows = !!(await open(ph));
+      await ph.touchscreen.tap(...at); await ph.waitForTimeout(200);
+      check(shows && !(await open(ph)) && (await rowsOf(ph)) === was && (await button(ph)) === "Sector", `sector: a second tap in the same place shuts the menu and picks nothing (${was} -> ${await rowsOf(ph)}, "${await button(ph)}")`);
+      // picked from far down the page: the list is shown from its first line, and the toolbar stays where it is pinned
+      await ph.evaluate(() => window.scrollTo(0, 2400)); await ph.waitForTimeout(200);
+      const pinned = () => ph.evaluate(() => [Math.round(document.getElementById("toolbar").getBoundingClientRect().bottom), Math.round(document.getElementById("results").getBoundingClientRect().top), Math.round(scrollY)]);
+      const down = await pinned(); await ph.evaluate(() => document.getElementById("sector-btn").click()); await ph.waitForTimeout(150); const opened = await pinned();
+      await ph.click('.sm-item[data-w="GOLD"]'); await ph.waitForTimeout(600); const shown = await pinned();
+      check(opened[2] === down[2] && Math.abs(shown[1] - shown[0]) <= 1, `sector: opened from far down the page it moves nothing, and a pick shows the list from its top (${down[2]} -> ${opened[2]}; list at ${shown[1]}, bar to ${shown[0]})`);
+      const chip = async () => ph.evaluate(() => { const c = document.querySelector('#vk-filters .vkf-chip[data-type="retest"]').getBoundingClientRect(), l = document.querySelector("#toolbar .tb-line").getBoundingClientRect(), s = document.querySelector("#toolbar .tb-sort").getBoundingClientRect(); return [c.left + c.width / 2, c.top + c.height / 2, c.left >= l.left - 1 && c.right <= s.left + 1]; });
+      await ph.evaluate(() => document.querySelector('#vk-filters .vkf-chip[data-type="retest"]').scrollIntoView({ inline: "center", block: "nearest" })); await ph.waitForTimeout(500);
+      const before = await chip(); await ph.touchscreen.tap(before[0], before[1]); await ph.waitForTimeout(900); const after = await chip();
+      const pressed = await ph.$eval('#vk-filters .vkf-chip[data-type="retest"]', (e) => e.classList.contains("is-active"));
+      check(before[2] && after[2] && pressed, `sector: another filter pressed with a word on stays on the screen (${Math.round(before[0])} -> ${Math.round(after[0])}px, on ${pressed})`);
+      // a word with no row on the A+ tab opens the tab that has one, and says so; pressed off on that row, the row stays
+      const lone = await ph.evaluate(() => { document.querySelector('#vk-filters .vkf-chip[data-type="all"]').click(); document.getElementById("sector-btn").click();
+        return [...document.querySelectorAll(".sm-item")].map((i) => i.dataset.w); });
+      let moved = null;
+      for (const w of lone.slice(1)) {
+        await ph.evaluate((x) => { if (!document.querySelector(".sector-menu")) document.getElementById("sector-btn").click(); document.querySelector(`.sm-item[data-w="${x}"]`).click(); }, w);
+        moved = await ph.evaluate(() => { const n = document.querySelector(".tab-note"); return n ? [n.textContent, document.querySelector("#results .row-wrap").dataset.sym] : null; });
+        if (moved) { moved.push(w); break; }
+      }
+      const from = moved && await restOf(ph, moved[1]);
+      if (moved) await ph.evaluate(([s]) => [...document.querySelectorAll(`#results .row-wrap[data-sym="${s}"] [data-sector]`)].find((e) => e.getClientRects().length).click(), [moved[1]]);
+      const to = moved && await restOf(ph, moved[1]), tab = await ph.evaluate(() => [document.querySelector("#tabs .seg-btn.is-active").dataset.tab, JSON.parse(localStorage.getItem("gbs:prefs") || "{}").tab]);
+      check(!!moved && moved[0].includes(` in ${moved[2]} on this scan`) && to != null && Math.abs(to - from) <= 8 && tab[0] !== "aplus" && tab[1] === "aplus",
+        `sector: no A+ row in it opens the next tab and says so; pressed off there, the row and the tab stay (${moved ? `"${moved[0]}" ${moved[1]} ${from} -> ${to}, tab ${tab[0]}, saved ${tab[1]}` : "no such word"})`);
+      await ph.context().close();
     }
 
     await browser.close();

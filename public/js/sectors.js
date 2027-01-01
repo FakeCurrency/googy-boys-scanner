@@ -1,4 +1,4 @@
-/* js/sectors.js?v=25 */
+/* js/sectors.js?v=26 */
 /* Markets & Sectors — single page, ASX (left) + US (right) side by side.
    Renders public/data/sectors.json with sector explanations, biggest movers
    and a live "next market-moving event" countdown. (Explain-like-I'm-5,
@@ -143,12 +143,13 @@
   // ---- winners / losers ---------------------------------------------------
   // Each side is split into MEGA companies (big-money rotation) and SMALL caps
   // (discovery), grouped under their own sub-header.
-  function moversHTML(tm) {
+  function moversHTML(tm, market) {
     if (!tm) return "";
+    const S = window.VivekSector;
     const item = (m) => `
       <li class="mv-item">
         <span class="mv-sym">${esc(m.symbol)}</span>
-        <span class="mv-name">${esc(m.name)}${m.sector ? ` · ${esc(m.sector)}` : ""}</span>
+        <span class="mv-name">${S ? S.pill(market, m.symbol) : ""}${esc(m.name)}${!S && m.sector ? ` · ${esc(m.sector)}` : ""}</span>
         <span class="mv-cap">${m.mcap ? fmtMoney(m.mcap) : ""}</span>
         <span class="mv-pct ${cls(m.pct)}">${fmtPct(m.pct)}</span>
       </li>`;
@@ -241,7 +242,7 @@
       </div>
 
       <div class="sec-sub-title">Biggest winners &amp; losers</div>
-      ${moversHTML(m.top_movers)}
+      ${moversHTML(m.top_movers, isAsx ? "asx" : "nasdaq")}
 
       <div class="sec-sub-title">Sectors — what each one is</div>
       ${sectorsHTML(m.sectors)}
@@ -379,6 +380,7 @@
     setTimeout(() => { throw err; }, 0);
   }
   function load() {
+    if (window.VivekSector) window.VivekSector.load();   // beside the page's own file, so the words are there at the first paint
     fetchT("data/sectors.json", { cache: "no-cache" })
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then((d) => {

@@ -1,4 +1,4 @@
-/* js/app.js?v=177 */
+/* js/app.js?v=178 */
 /* =========================================================================
    Vivek 5.0 — frontend logic
    Renders the deck (filter pills, the bot strip) and the
@@ -345,6 +345,7 @@
     vkDir: "LONG",      // direction filter: null = both · "LONG" (default, UI100 #27) · "SHORT"
     vkConfl: false,     // deck pill (Wave 3): only rows with 2+ lens alignment
     vkAtLevel: false,   // deck pill (Wave 3): only rows sitting ON a 200-SMA now
+    vkSector: null,     // sector asked for ("GOLD"), null = every one. Read it through sectorOn(). Not saved in gbs:prefs
     cellRec: null,      // {tag, cells} the live cycle's rules record per cell (owner item 10)
   };
 
@@ -396,12 +397,13 @@
   // Pure: rows + side in, {shown, auto, skipped, counts, side, total} out.
   // `counts` are the rows the list would hold (funds included — they are
   // listed, dimmed), not the tradeable-only numbers on the tab buttons.
-  const tabView = (chosen, explicit, rows, dir) => {
+  // `only`: the sector on screen, as a test of a row; the counts are its rows.
+  const tabView = (chosen, explicit, rows, dir, only) => {
     const all = (Array.isArray(rows) ? rows : []).filter(Boolean);
     const side = dir ? all.filter((r) => r.dir === dir) : all;
-    const order = Object.keys(TAB_GRADES);
+    const order = Object.keys(TAB_GRADES), asked = only ? side.filter(only) : side;
     const counts = {};
-    for (const t of order) counts[t] = side.filter((r) => TAB_GRADES[t].includes(r.grade)).length;
+    for (const t of order) counts[t] = asked.filter((r) => TAB_GRADES[t].includes(r.grade)).length;
     const first = order.find((t) => counts[t] > 0);
     const auto = !explicit && order.includes(chosen) && !counts[chosen] && !!first;
     const shown = auto ? first : chosen;
@@ -410,9 +412,9 @@
     return { shown, auto, skipped, counts, side: side.length, total: all.length };
   };
   // The one muted line that says a different tab is showing, and why.
-  const tabNote = (tv, dir) => {
+  const tabNote = (tv, dir, sector) => {
     if (!tv || !tv.auto) return "";
-    const what = dir === "LONG" ? "longs" : dir === "SHORT" ? "shorts" : "setups";
+    const what = (dir === "LONG" ? "longs" : dir === "SHORT" ? "shorts" : "setups") + (sector ? ` in ${sector}` : "");
     return `No ${tv.skipped.map((t) => TAB_NAME[t]).join(" or ")} ${what} on this scan, so this is the ${TAB_NAME[tv.shown]} tab.`;
   };
   // tabView for what is on screen. A head-cache paint that holds only the
@@ -422,7 +424,8 @@
   function tabNow() {
     const d = state.data;
     const partial = !!d && !!d._head && !(Array.isArray(d.results) && d._full_count <= d.results.length);
-    const tv = tabView(state.tab, state.tabExplicit || !d || partial, d && d.results, state.vkDir);
+    const sec = state.vkSector && sectorOn();
+    const tv = tabView(state._stay || state.tab, state.tabExplicit || !!state._stay || !d || partial, d && d.results, state.vkDir, sec ? (r) => sectorWord(r) === sec : null);
     tv.partial = partial;
     return tv;
   }
@@ -477,13 +480,14 @@
     const back = VivekUtil.keepPlace({
       list: "#results, #ignition-panel",
       links: (el) => (el.closest("#ignition-panel") ? undefined : (state._rows || []).map((r) => deckHref(r.symbol))),
-      view: () => ({ ...captureView(), tab: state.tab, picked: !!state.tabExplicit, all: !!state._showAll,
+      view: () => ({ ...captureView(), tab: state.tab, stay: state._stay || null, picked: !!state.tabExplicit, all: !!state._showAll,
         ign: panel() && !panel().hidden ? panel().offsetHeight : 0 }),
     });
     if (back && isTab(back.tab)) {
       consumeViewApply(back);
       if (isMarket(back.market)) state.market = back.market;
       state.tabExplicit = back.picked === true;
+      state._stay = isTab(back.stay) ? back.stay : null;
       state.dimFunds = back.funds !== false;
       state._showAll = back.all === true;
     }
@@ -837,10 +841,16 @@
     const all = (d && d.results) || [];
     const res = all.filter((r) => !state.vkDir || (r && r.dir === state.vkDir));
     const c = deckCounts(res, isFundReit);
-    const nAplus = c.aplus, nA = c.a;
+    // With a sector on, the grade tabs count that sector (as they count the side),
+    // so the tab, the section bar and the list still state one number. Its funds
+    // too: he asked for it by name, and PROPERTY and FUND are nearly all funds
+    // (three tabs saying 0 over a list with rows).
+    const only = state.vkSector && sectorOn(), product = only ? () => false : isFundReit;
+    const t = only ? deckCounts(res.filter((r) => sectorWord(r) === only), product) : c;
+    const nAplus = t.aplus, nA = t.a;
     // The two filter pills count what they leave, like the buttons under them
     // (rowsLeft). At level leaves the funds out of its number, as the tabs do.
-    const nAt = rowsLeft(all, { atLevel: true }, (l) => deckCounts(l, isFundReit).atLevel);
+    const nAt = rowsLeft(all, { atLevel: true }, (l) => deckCounts(l, product).atLevel);
     const nConf = rowsLeft(all, { confl: true });
     const lost = lensLost();
     // #93: every filter pill carries aria-pressed so its on/off state is exposed
@@ -880,7 +890,7 @@
         "Names with 2+ lenses aligned right now — click to filter the list to them. " +
         ((window.PM && PM.CONFLUENCE_UNPROVEN) || ""), state.vkConfl) +
       pill(`data-pill="atlevel"`, "t", "◎ At level", nAt,
-        "Sitting ON a 200-SMA right now — the moment before the reaction. Click to filter. Funds and listed products stay in the list but not in this number.", state.vkAtLevel) +
+        "Sitting ON a 200-SMA right now — the moment before the reaction. Click to filter." + (only ? "" : " Funds and listed products stay in the list but not in this number."), state.vkAtLevel) +
       // The counterweight to the products-free counts: say out loud how many
       // rows were set aside, so "96 A+" becoming "52 A+" reads as an
       // explanation rather than as names going missing. Not a filter — the
@@ -930,7 +940,7 @@
     // The grade-tab counts live in the toolbar's #tabs.
     $("#count-aplus").textContent = nAplus;
     $("#count-a").textContent = nA;
-    $("#count-watch").textContent = c.watch;
+    $("#count-watch").textContent = t.watch;
     if (!d) blankCounts();
   }
   // No payload for the market on the buttons (it is loading, or its load
@@ -1338,8 +1348,14 @@
     const all = [...vkBadges(r), ...extras].filter(Boolean);
     const isWarn = (h) => /fundwarn|proxywarn|chip warn/.test(h);
     const ordered = [...all.filter(isWarn), ...all.filter((h) => !isWarn(h))];
+    // The sector word leads a phone's chip line and is never the one dropped: it
+    // takes its letters and a pill's padding (5) out of the line's budget, one
+    // more beside the wider multi-lens chip.
+    const word = sectorWord(r), lead = word ? word.length + 5 + (/pm-conf/.test(ordered[0] || "") ? 1 : 0) : 0;
+    // A letter more for every 7px of screen past 350: PHONE_CHIP_CHARS is what the narrow ones hold.
+    const room = PHONE_CHIP_CHARS + Math.max(0, Math.floor((Math.min(window.innerWidth || 0, 680) - 350) / 7));
     const phoneN = ordered.length < 2 ? ordered.length
-      : chipLen(ordered[0]) + chipLen(ordered[1]) <= PHONE_CHIP_CHARS ? CHIP_CAP_PHONE : 1;
+      : lead + chipLen(ordered[0]) + chipLen(ordered[1]) <= room ? CHIP_CAP_PHONE : 1;
     const more = (from, cls) => from >= ordered.length ? "" :
       `<span class="rbadge chip-more ${cls}" title="${esc("Also: " + ordered.slice(from).map((h) => chipLabel(h)).join(" · "))}">+${ordered.length - from}</span>`;
     return ordered.slice(0, CHIP_CAP)
@@ -1450,7 +1466,7 @@
     // the tab ON SCREEN: a view saved while a fuller tab stood in is that view
     return { market: state.market, tab: tabNow().shown, sort: state.sort, sortDir: state.sortDir,
       dir: state.vkDir, entry: [...state.vkEntry], recent: state.vkRecent,
-      hc: state.vkHighConv, confl: state.vkConfl, atLevel: state.vkAtLevel,
+      hc: state.vkHighConv, confl: state.vkConfl, atLevel: state.vkAtLevel, sector: state.vkSector && sectorOn(),
       funds: state.dimFunds !== false };
   }
   function applyViewPreset(v) {
@@ -1465,6 +1481,7 @@
     if (v.sortDir) q.set("sd", v.sortDir);
     if (v.confl) q.set("cf", "1"); if (v.atLevel) q.set("al", "1");
     if (v.hc) q.set("hc", "1"); if (v.dir) q.set("dirf", v.dir);
+    if (v.sector) q.set("sec", v.sector);
     location.href = `index.html?${q.toString()}`;
   }
   // one-shot consumer — runs at boot, after prefs load
@@ -1477,10 +1494,10 @@
     } catch (_) {}
     // URL params work standalone too (shared links)
     const q = new URLSearchParams(location.search);
-    if (!v && (q.has("tab") || q.has("cf") || q.has("al") || q.has("hc") || q.has("dirf"))) {
+    if (!v && (q.has("tab") || q.has("cf") || q.has("al") || q.has("hc") || q.has("dirf") || q.has("sec"))) {
       v = { tab: q.get("tab"), sort: q.get("sort"), sortDir: q.get("sd"),
         confl: q.get("cf") === "1", atLevel: q.get("al") === "1",
-        hc: q.get("hc") === "1", dir: q.get("dirf") || null };
+        hc: q.get("hc") === "1", dir: q.get("dirf") || null, sector: q.get("sec") };
     }
     if (!v || typeof v !== "object") return;
     // A tab named by a link or a saved view was ASKED for: it is shown even
@@ -1494,6 +1511,7 @@
     state.vkEntry = new Set((Array.isArray(v.entry) ? v.entry : []).filter((t) => VALID_ENTRY.includes(t)));
     state.vkRecent = !!v.recent; state.vkHighConv = !!v.hc;
     state.vkConfl = !!v.confl; state.vkAtLevel = !!v.atLevel;
+    state.vkSector = typeof v.sector === "string" ? v.sector : null;   // sectorOn() says whether it is one
   }
   // ── UX-20 #17: row density — COMFORTABLE (default) / COMPACT ─────────────
   // One body class, persisted; compact tightens the whole list (~40% more
@@ -1625,13 +1643,36 @@
     const k = sectorKeyOf(r.symbol, r.sector, state.market, state.cryptoMajors, state.sectorGics);
     const n = k ? (load[k] || 0) : 0;
     if (!k || n < cap) return "";
-    return `<span class="row-secfull" title="The paper book already holds ${n} of ${cap} allowed positions in this sector (${esc(k)}) for ${state.market.toUpperCase()} — the bot would skip this entry with 'sector_cap' until one closes">SECTOR ${n}/${cap}</span>`;
+    return `<span class="row-secfull" title="The paper book already holds ${n} of ${cap} allowed positions in this sector (${esc(k)}) for ${state.market.toUpperCase()} — the bot would skip this entry with 'sector_cap' until one closes. It counts the exchange's wide groups, so it can differ from the word on the row">SECTOR ${n}/${cap}</span>`;
   }
   const sectorCapped = (r) => sectorCapChip(r) !== "";
 
+  // ── THE SECTOR WORD (owner, 2027-01-01: "We need each ticker to state which
+  // SECTOR it belongs to i.e GOLD i.e COPPER i.e FINANCIALS"). For his eyes
+  // only, out of data/sector_labels.json through js/sector-label.js. It is NOT
+  // r.sector: that stays the exchange's own label, which the chip above, the
+  // bot's cap and isFundReit read, and nothing here may write to it.
+  // "" on crypto, and until the file is in.
+  const sectorWord = (r) => (r && window.VivekSector ? window.VivekSector.word(state.market, r.symbol) : "");
+  // The sector the list is held to, or null. A word nobody uses (an old link), a
+  // market without words and a file that has not come filter nothing.
+  const sectorOn = () => (state.vkSector && state.market !== "crypto" && window.VivekSector
+    && window.VivekSector.known(state.vkSector) ? state.vkSector : null);
+  // One quiet grey pill, the market-cap pill's twin. Two copies, as "+N" has:
+  // beside the ticker on a PC (.sec-pc), leading the chip line on a phone
+  // (.sec-phone), where the name's line has no room. A button, so nav.js's tap
+  // tip leaves it alone; off the Tab order (the toolbar's menu is the keyboard's way).
+  function sectorPill(r, where) {
+    const w = sectorWord(r);
+    if (!w) return "";
+    const on = sectorOn() === w, also = window.VivekSector.more(state.market, r.symbol);
+    return `<button type="button" tabindex="-1" class="badge sector ${where}" data-sector="${esc(w)}" aria-pressed="${on}" ` +
+      `title="${esc((also ? also + ". " : "") + (on ? `Only ${w} is showing. Press for every sector` : `Press to show only ${w}`))}">${esc(w)}</button>`;
+  }
+
   // Desktop plan column (UI refresh 2026-10-14): the row's own entry / stop /
   // TP1 in the otherwise-empty middle of a wide card, so the plan reads
-  // without an expand. CSS shows it at >=1100px only. aria-hidden because the
+  // without an expand. CSS shows it at >=1140px only. aria-hidden because the
   // expanded ladder is the accessible copy of the same three numbers. A row
   // without a plan renders nothing (the grid's extra track is auto).
   function planCol(r) {
@@ -1722,6 +1763,7 @@
       : state.market === "asx" && win && r.odds.t == null ? "0.1% in fees. With a stop this far away on the ASX it has run about 6 too high."
         : "0.1% in fees. A broker's minimum fee lowers it.";
     const oddsHTML = win ? `<span class="rodds" title="Bought at the last close, about ${win} in 100 trades shaped like this one make money inside 28 days, after about ${oddsNote} A high chance is not a better trade: open the row.">${win}% win</span>` : "";
+    const chipLine = dimmed ? "" : rowChips(r, [lowrr, widestop, t2r]);   // "": the phone's word goes beside the ticker
     return `<div class="row-wrap${dimCls}${capCls}${enter}" data-sym="${esc(r.symbol)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(r.symbol)} ${esc(r.grade)} ${isShort ? "short" : "long"}${win ? `, about ${win} in 100 make money` : ""} — Enter for details" style="--grade-color:${GRADE_VAR[r.grade] || "var(--grade-c)"}${enter ? `;--row-i:${stagger}` : ""}">
      <div class="row">
       <div class="row-grade">${esc(r.grade)}${r.grade_raw && r.grade !== r.grade_raw ? `<span class="rg-held" title="Displayed grade is HELD by hysteresis (smoothing) — the grade this scan actually earned is ${esc(r.grade_raw)}, and the bot buys grade_raw, not the badge.">°</span>` : ""}</div>
@@ -1730,9 +1772,9 @@
           <a class="tkr" href="${chartHref}" title="Open chart">${esc(r.symbol)}</a>
           ${dirMark}
           ${tfDots(r)}${changeMark(r)}${heldChip(r)}${sectorCapChip(r)}${alertSyms.has(r.symbol) ? `<span class="row-alert" title="You have a price-alert line armed on this chart — manage it on the ALERTS page">⏰</span>` : ""}
-          <span class="rname">${mcapBadge}<span class="cname">${esc(r.name || "")}</span></span>
+          ${chipLine ? "" : sectorPill(r, "sec-phone")}<span class="rname">${mcapBadge}${sectorPill(r, "sec-pc")}<span class="cname">${esc(r.name || "")}</span></span>
         </div>
-        <div class="row-chips">${dimmed ? "" : rowChips(r, [lowrr, widestop, t2r])}</div>
+        <div class="row-chips">${chipLine && sectorPill(r, "sec-phone") + chipLine}</div>
       </div>
       ${planCol(r)}
       <div class="row-price">
@@ -2048,6 +2090,9 @@
     const pctFrom = (v) => (r.entry ? ((v - r.entry) / r.entry) * 100 : 0);
     const sgn = (v) => signedPct(v, 1, "−");
     const chartHref = deckHref(r.symbol);
+    // "Silver, also lead and zinc": only for a name that digs more than one thing
+    // (the pill on the row above already says the main one).
+    const also = window.VivekSector ? window.VivekSector.more(state.market, r.symbol) : "";
 
     // How long ago was this scan? (helps judge whether the price is actionable)
     const scanAge = () => {
@@ -2192,6 +2237,7 @@
       <div class="vk-hero">
         <div class="vk-hero-top">
           <span class="vk-dir ${isLong ? "dir-long" : "dir-short"}">${isLong ? "LONG" : "SHORT"}</span>
+          ${also ? `<span class="vk-tf-chip vk-also">${esc(also)}</span>` : ""}
           <span class="vk-tf-chip">${tfTxt}${r.confluence ? " · W+H4 confluence" : ""}</span>
           ${r.headline_tf && r.headline_tf !== "1D"
             ? `<span class="vk-tf-chip" title="Entry/SL/TP and R:R shown are the ${esc(r.headline_tf)} plan — the timeframe the trigger armed on (and the one the bot trades)">${esc(r.headline_tf)} PLAN</span>` : ""}
@@ -2450,8 +2496,13 @@
   // stand, over the three grade tabs: `over` names the one taken as pressed.
   function filterRows(rows, over) {
     const v = Object.assign({ entry: state.vkEntry, recent: state.vkRecent, high: state.vkHighConv,
-      dir: state.vkDir, confl: state.vkConfl, atLevel: state.vkAtLevel }, over);
+      dir: state.vkDir, confl: state.vkConfl, atLevel: state.vkAtLevel, sector: state.vkSector && sectorOn() }, over);
     let list = (rows || []).filter(Boolean);
+    // One sector, by the word on the row. First: the cheapest test, and the
+    // toolbar's menu asks for a count per word.
+    if (v.sector) {
+      list = list.filter((r) => sectorWord(r) === v.sector);
+    }
     // The scan is always VIVEK now, so these apply purely on their toggle state
     // (no `mode` gate — a stale persisted mode must never disable them).
     // Entry-type filter (200 SMA interaction) — union of selected types.
@@ -2517,7 +2568,7 @@
   // The SECTOR sort/group key: a blank, an unmapped sector or a placeholder
   // ("~", "—", "-") is NO sector (null), so it sorts last and groups as OTHER.
   const sectorSortKey = (r) => {
-    const t = r && r.sector != null ? String(r.sector).trim() : "";
+    const t = sectorWord(r) || (r && r.sector != null ? String(r.sector).trim() : "");
     return !t || t === "~" || t === "—" || t === "-" || t === "–" ? null : t;
   };
   // Pure: sorts `list` in place by one column and returns it. `dirName` is
@@ -2985,6 +3036,156 @@
     ensureActiveVisible();     // #41: reveal a restored/active filter on (re)render
   }
 
+  // ── THE SECTOR FILTER (owner, 2027-01-01) ─────────────────────────────────
+  // A tap on a row's word, or this menu. The button sits outside #vk-filters on
+  // purpose: that strip's markup is rewritten on every press, every refresh and
+  // when the lens files land, which would shut an open menu and drop the focus.
+  let refillSectorMenu = null;   // the open menu's words and numbers, written again when the rows behind it change
+  function paintSectorBtn() {
+    const b = document.getElementById("sector-btn");
+    if (!b) return;
+    const on = sectorOn(), rows = (state.data && state.data.results) || [];
+    if (state.data) b.hidden = !rows.some(sectorWord);   // crypto, or no words: no button. Left as it is while a market loads
+    b.classList.toggle("is-active", !!on);
+    b.firstElementChild.textContent = on || "Sector";
+    if (refillSectorMenu) refillSectorMenu();
+  }
+  // A link or a saved view names its word in the address. Once another is picked or the
+  // market is switched it goes from there too, or the next reload would bring it back.
+  function forgetLinkedSector() {
+    try {
+      const u = new URL(location.href);
+      if (!u.searchParams.has("sec")) return;
+      u.searchParams.delete("sec");
+      history.replaceState(history.state, "", u);
+    } catch (_) { /* the list changed all the same */ }
+  }
+  // Draw the list again by `draw`, with one row left where it stood on the screen.
+  // Put back at once, and then frame by frame until it has stood still for a few: the
+  // rows above it only get their true height once they are near the screen
+  // (content-visibility), and a busy phone takes its time over that. His own touch,
+  // wheel or key ends it, and so does the next row to be kept.
+  let _stillToken = 0;
+  function keepRowStill(row, draw) {
+    const sym = row && row.dataset.sym, was = row && row.getBoundingClientRect().top;
+    state._keep = sym || null;               // firstBatch draws at least that far
+    draw();
+    state._keep = null;
+    const find = () => [...document.querySelectorAll("#results .row-wrap")].find((x) => x.dataset.sym === sym);
+    if (!sym || !find()) return;
+    const mine = ++_stillToken, hands = ["touchstart", "wheel", "keydown"], stop = () => { if (_stillToken === mine) _stillToken++; };
+    hands.forEach((h) => window.addEventListener(h, stop, { passive: true }));
+    let calm = 0, left = 60;
+    const put = () => {
+      const again = _stillToken === mine ? find() : null, off = again ? again.getBoundingClientRect().top - was : 0;
+      if (Math.abs(off) >= 1) { window.scrollBy(0, off); calm = 0; } else calm++;
+      if (again && calm < 8 && --left > 0) { requestAnimationFrame(put); return; }
+      hands.forEach((h) => window.removeEventListener(h, stop));
+    };
+    put();
+  }
+  const repaintForSector = () => {
+    paintSectorBtn();
+    if (state.data) renderEntryFilters(state.data);
+    renderDeckPills(state.data);
+    renderRows();
+  };
+  // `row`: the row whose word was tapped. It stays under the finger both ways, where the
+  // page that is left is long enough to hold it there.
+  function pickSector(w, row) {
+    // Pressed off on a tab the menu had opened: that tab stays, or the row would go with it
+    // (`_stay`: for this list only, the saved tab is not touched).
+    const tv = row && !w ? tabNow() : null;
+    if (tv && tv.auto) state._stay = tv.shown;
+    if (!row) state._stay = null;
+    state.vkSector = w || null;
+    if (w && !row) state.tabExplicit = false;   // from the menu: a grade tab with none of it gives way to one that has (tabView)
+    forgetLinkedSector();
+    keepRowStill(row, repaintForSector);
+    ensureActiveVisible();
+  }
+  function wireSectorMenu() {
+    const btn = document.getElementById("sector-btn");
+    if (!btn) return;
+    const bar = btn.closest(".toolbar");
+    let menu = null, y0 = 0;
+    const close = (refocus) => {
+      if (!menu) return;
+      menu.remove(); menu = refillSectorMenu = null;
+      btn.setAttribute("aria-expanded", "false");
+      document.removeEventListener("click", outside, true);
+      window.removeEventListener("scroll", scrolled);
+      if (refocus) btn.focus({ preventScroll: true });
+    };
+    const outside = (e) => { if (menu && !menu.contains(e.target) && !btn.contains(e.target)) close(); };
+    const scrolled = () => { if (Math.abs(window.scrollY - y0) > 24) close(); };
+    // in the capture phase: the page's own Escape shuts every open row
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu) { e.stopPropagation(); close(true); } }, true);
+    // Its lines, from the rows as they are now: on opening, and again while it is open
+    // (the 5-minute re-read, the lens files landing), with the place and the focus kept.
+    const fill = () => {
+      const all = (state.data && state.data.results) || [], on = sectorOn();
+      const item = (w, n) => `<button type="button" class="sm-item" data-w="${esc(w)}" aria-pressed="${(w || null) === on}"><span>${esc(w || "All sectors")}</span><b>${esc(n)}</b></button>`;
+      const words = [...new Set(all.map(sectorWord).filter(Boolean))].sort();
+      if (on && !words.includes(on)) words.push(on);
+      const had = menu.contains(document.activeElement) ? document.activeElement.dataset.w : null, at = menu.scrollTop;
+      menu.innerHTML = item("", rowsLeft(all, { sector: null })) +
+        words.map((w) => [w, rowsLeft(all, { sector: w })]).filter(([w, n]) => n !== 0 || w === on).map(([w, n]) => item(w, n)).join("");
+      menu.scrollTop = at;
+      if (had != null) ([...menu.children].find((x) => x.dataset.w === had) || menu.firstElementChild).focus({ preventScroll: true });
+    };
+    btn.addEventListener("click", () => {
+      if (menu) { close(); return; }
+      if (!(state.data && state.data.results || []).length) return;
+      menu = document.createElement("div");
+      menu.className = "views-menu sector-menu";
+      menu.setAttribute("role", "group");
+      menu.setAttribute("aria-label", "Show one sector");
+      fill();
+      // Room down to the phone's tab bar, or the screen's edge. On a short screen the page
+      // is moved up first, until the toolbar pins under the header and no further: past that
+      // the menu gains nothing. Nor for more room than it must have: the button has to stay
+      // under the finger, or a double tap picks the line that took its place.
+      const tabs = document.querySelector(".site-tabs"), foot = tabs && tabs.offsetHeight ? tabs.getBoundingClientRect().top : window.innerHeight;
+      const gap = bar.getBoundingClientRect().top - document.querySelector(".topbar").getBoundingClientRect().bottom;
+      const lift = Math.min(260 - (foot - btn.getBoundingClientRect().bottom), gap);
+      if (lift > 1) window.scrollBy(0, lift);
+      const r = btn.getBoundingClientRect(), top = Math.round(r.bottom + 6), room = Math.max(120, Math.round(foot - top - 8));
+      menu.style.top = `${top}px`;
+      document.body.appendChild(menu);
+      // A list longer than its room is cut through the middle of a line: an iPhone shows
+      // no scrollbar, and ending on a whole line it read as the end of the list (GOLD below it).
+      const line = menu.lastElementChild.offsetHeight + 2, pad = 10;
+      menu.style.maxHeight = `${menu.offsetHeight <= room ? room : Math.round(pad + (Math.floor((room - pad) / line - 0.5) + 0.5) * line)}px`;
+      menu.style.left = `${Math.round(Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)))}px`;
+      btn.setAttribute("aria-expanded", "true");
+      y0 = window.scrollY;
+      refillSectorMenu = fill;
+      // on every opening, or the page's own arrow keys work the list behind it
+      (menu.querySelector('[aria-pressed="true"]') || menu.firstElementChild).focus();
+      menu.addEventListener("click", (ev) => {
+        const it = ev.target.closest(".sm-item");
+        if (!it) return;
+        close(ev.detail === 0);              // by the keyboard: the next Tab goes on from the button
+        pickSector(it.dataset.w || null);
+        // From its first line: picked from far down the page, a short list showed only its foot.
+        const over = bar.getBoundingClientRect().bottom - $("#results").getBoundingClientRect().top;
+        if (over > 0) window.scrollBy(0, -over);
+      });
+      // the page's own arrow keys jump to a row (up, down) and change the grade tab (left, right)
+      menu.addEventListener("keydown", (ev) => {
+        ev.stopPropagation();
+        const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[ev.key];
+        if (!step) return;
+        ev.preventDefault();
+        const items = [...menu.children];
+        items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
+      });
+      // in the capture phase: the bar's other menus stop a press before it gets here
+      setTimeout(() => { if (menu) { document.addEventListener("click", outside, true); window.addEventListener("scroll", scrolled, { passive: true }); } }, 0);
+    });
+  }
+
   // #41: nudge the active filter chip into view WITHIN the mobile toolbar strip
   // (horizontal-only — never scrolls the page vertically). No-op when the strip
   // isn't overflowing (desktop / few chips).
@@ -3021,7 +3222,9 @@
     // load scrolled the ☰ views button off the left edge of every phone.
     // Only a real filter (or the grade tab) is brought into view — and the
     // default ▲ Longs (UI100 #27) is no more a choice than "All" is.
+    // A filter button before the sector's: he has just pressed one (the strip used to slide off to GOLD).
     const el = document.querySelector('#vk-filters .vkf-chip.is-active:not([data-type="all"]):not([data-dir="LONG"])')
+            || document.querySelector("#sector-btn.is-active")
             || document.querySelector("#tabs .seg-btn.is-active");
     if (!el) return;
     const lr = line.getBoundingClientRect(), er = el.getBoundingClientRect();
@@ -3030,7 +3233,7 @@
     const sort = line.querySelector(".tb-sort");
     const pinned = sort && getComputedStyle(sort).position === "sticky" ? sort.getBoundingClientRect().width : 0;
     if (er.left < lr.left + 8) line.scrollBy({ left: er.left - lr.left - 8, behavior: "smooth" });
-    else if (er.right > lr.right - pinned - 8) line.scrollBy({ left: er.right - lr.right + pinned + 8, behavior: "smooth" });
+    else if (er.right > lr.right - pinned - 28) line.scrollBy({ left: er.right - lr.right + pinned + 28, behavior: "smooth" });   // clear of its ~24px fade
   }
 
   let _rowsToken = 0;   // invalidates in-flight rAF batches when a newer render starts
@@ -3041,7 +3244,8 @@
   const ROW_MIN_PX = 40;   // shorter than any row, so the count errs long
   const firstBatch = (list) => {
     const held = VivekUtil.heldRow();
-    const at = held ? list.findIndex((r) => deckHref(r.symbol) === held) : -1;
+    const at = held ? list.findIndex((r) => deckHref(r.symbol) === held)
+      : state._keep ? list.findIndex((r) => r.symbol === state._keep) : -1;   // pickSector
     const seen = _rowsToken > 1 ? Math.ceil((window.scrollY + window.innerHeight) / ROW_MIN_PX) : 0;
     return Math.max(40, at + 20, seen);
   };
@@ -3071,7 +3275,7 @@
     // that does. The highlight follows the list; one muted line says why.
     const tv = tabNow();
     paintTabs(tv.shown);
-    const note = tabNote(tv, state.vkDir);
+    const note = tabNote(tv, state.vkDir, state.vkSector && sectorOn());
     const noteHtml = note
       ? `<div class="tab-note" title="${esc(`Your saved tab is still ${TAB_NAME[state.tab]}: it opens again when it has a row. Tap a tab to choose one yourself.`)}">${esc(note)}</div>`
       : "";
@@ -3086,6 +3290,7 @@
         state.vkHighConv && "Bot cells",
         state.vkRecent && "Triggered recently",
         state.vkDir && (state.vkDir === "LONG" ? "Longs only" : "Shorts only"),
+        state.vkSector && esc(sectorOn() || ""),
         state.vkEntry && state.vkEntry.size ? [...state.vkEntry].join("/") : null,
       ].filter(Boolean);
       // No tab can help (finding #92): the scan has no setups at all, or none
@@ -3153,11 +3358,13 @@
       // UI100 #26 (2026-10-20): the header states ONE number — the tradeable
       // rows, as the grade tab counts them ("75 · 50 tradeable" → "50"); the
       // set-aside products ride the title.
-      const realN = list.reduce((n, r) => n + ((r.grade === k && !isFundReit(r)) ? 1 : 0), 0);
+      // With a sector on, every row of it: the grade tab above says the same.
+      const one = state.vkSector && sectorOn();
+      const realN = one ? count : list.reduce((n, r) => n + ((r.grade === k && !isFundReit(r)) ? 1 : 0), 0);
       // Still ONE number, except when it is 0 over rows that are all
       // set-aside products: "0" above a listed row read as a miscount.
       const zeroNote = (!realN && count) ? ` \u00b7 ${count} product${count === 1 ? "" : "s"}, dimmed` : "";
-      const tip = `${realN} tradeable` + (realN !== count ? ` · ${count - realN} fund/REIT/ETF row(s) below them not counted` : "");
+      const tip = (one ? `${realN} in this group, funds included` : `${realN} tradeable`) + (realN !== count ? ` · ${count - realN} fund/REIT/ETF row(s) below them not counted` : "");
       return `<div class="row-group" data-grade="${esc(k)}" style="--grade-color:${GRADE_VAR[k] || "var(--grade-c)"}"><span>${esc(GROUP_NAME[k] || k)}</span><span class="row-group-n" title="${esc(tip)}">${realN}${zeroNote}</span></div>`;
     };
     const rowOrGroup = (r, idx) => (groupAt[idx] ? groupHdr(groupAt[idx]) : "") + rowHtml(r, idx);
@@ -3300,6 +3507,7 @@
         }
       }
     }
+    paintSectorBtn();
     renderEntryFilters(d);
     renderDeckPills(d);
     renderRows();
@@ -3318,7 +3526,7 @@
         state.confl = c;
         renderRows();
         renderDeckPills(d);
-        if (state.vkConfl) renderEntryFilters(d);   // Multi-lens is on: the buttons count with it
+        if (state.vkConfl) { renderEntryFilters(d); paintSectorBtn(); }   // Multi-lens is on: the buttons and the sector menu count with it
         notifyTriples(c.all());
         checkPriceAlerts(d.results || []);  // UX-20 #4: chart-set price alert lines
       });
@@ -3899,6 +4107,7 @@
     state.staleView = false;
     state.confl = null;
     renderDeckPills(null);
+    paintSectorBtn();
     const sub = $("#scan-sub"), fold = $("#scan-funnel .sf-body");
     if (sub) { sub.textContent = "–"; sub.title = ""; }
     if (fold) fold.textContent = "–";
@@ -4014,13 +4223,14 @@
         x.classList.toggle("is-active", x === b);
         x.setAttribute("aria-selected", x === b ? "true" : "false");
       });
-      state.market = b.dataset.market; state._showAll = false;
+      state.market = b.dataset.market; state._showAll = false; state.vkSector = state._stay = null;
       // The tab was picked for the market being left; here it is only the
       // saved preference again, so an empty one may give way (tabView).
       state.tabExplicit = false;
       paintTabs(state.tab);
       savePrefs();
       VivekUtil.nameMarket(state.market);
+      forgetLinkedSector();
       load().then(() => { if (!MEASURE) whenIdle(warmDetail); });
     }));
 
@@ -4189,6 +4399,7 @@
 
     document.querySelectorAll("#tabs .seg-btn").forEach((b) => b.addEventListener("click", () => {
       // A tapped tab is a choice: saved, and shown even when it is empty.
+      state._stay = null;
       state.tab = b.dataset.tab; state.tabExplicit = true; state._showAll = false;
       savePrefs();
       paintTabs(state.tab);
@@ -4260,6 +4471,7 @@
       lensIdxP[m] = p;
       return p;
     }
+    const srSector = (m, s) => (window.VivekSector ? window.VivekSector.pill(m, s) : "");
     const runSearch = async () => {
       const q = searchInput.value.trim().toLowerCase();
       if (!q) { renderRecent(); return; }   // #32: empty query → recent tickers
@@ -4285,7 +4497,7 @@
         const href = `chart.html?m=${state.market}&s=${encodeURIComponent(r.symbol)}&mode=${state.mode}`;
         rows.push(`<a class="sr-row" href="${href}">
           <span class="sr-grade" style="color:${GRADE_VAR[r.grade] || "var(--grade-c)"}">${esc(r.grade)}</span>
-          <span class="sr-sym">${esc(r.symbol)}</span>
+          <span class="sr-sym">${esc(r.symbol)}${srSector(market, r.symbol)}</span>
           <span class="sr-name">${esc(r.name || "")}</span>
           <span class="sr-price">${fmtPrice(r.price)}</span>
         </a>`);
@@ -4295,7 +4507,7 @@
         const href = `chart.html?m=${state.market}&s=${encodeURIComponent(r.ticker)}&dir=${dir}&src=phasemap`;
         rows.push(`<a class="sr-row" href="${href}">
           <span class="sr-grade" style="color:var(--teal)">PM</span>
-          <span class="sr-sym">${esc(r.ticker)}</span>
+          <span class="sr-sym">${esc(r.ticker)}${srSector(market, r.ticker)}</span>
           <span class="sr-name">${esc(r.name || "")} · ${esc(r.state)} ${esc(r.tier || "")} ${dir === "bearish" ? "▼" : "▲"}</span>
           <span class="sr-price">${r.metrics && r.metrics.close != null ? fmtPrice(r.metrics.close) : ""}</span>
         </a>`);
@@ -4304,7 +4516,7 @@
         const href = `chart.html?m=${state.market}&s=${encodeURIComponent(r.symbol)}&mode=spec&src=specs`;
         rows.push(`<a class="sr-row" href="${href}">
           <span class="sr-grade" style="color:var(--orange)">⚡</span>
-          <span class="sr-sym">${esc(r.symbol)}</span>
+          <span class="sr-sym">${esc(r.symbol)}${srSector(market, r.symbol)}</span>
           <span class="sr-name">${esc(r.name || "")} · SPEC ${esc(r.grade)} · ${r.spike_ratio}× vol</span>
           <span class="sr-price">${fmtPrice(r.price)}</span>
         </a>`);
@@ -4382,6 +4594,9 @@
         return;
       }
       if (e.target.closest("a.tkr") || e.target.closest("a.row-spark")) return;  // -> chart page
+      // the sector word: only its names, and every name again on the next press
+      const sec = e.target.closest("[data-sector]");
+      if (sec) { pickSector(sec.dataset.sector === sectorOn() ? null : sec.dataset.sector, sec.closest(".row-wrap")); return; }
       // UI100 #45: "more" un-clamps the narrative (and "less" clamps it back).
       const more = e.target.closest(".vk-more");
       if (more) {
@@ -4669,6 +4884,16 @@
   }
   wireNotifyBell();
   wireViewsMenu();   // UX-20 #2
+  wireSectorMenu();
+  // The words came after the first rows (a first visit), or moved: the chip line's
+  // budget, the sort, the tabs and the menu all read them, so paint the lot again.
+  // Somebody already down the list keeps the row in the middle of the screen: on a
+  // phone a row with no chips grows by a line when its word comes.
+  if (window.VivekSector) window.VivekSector.load().then((moved) => {
+    if (!moved || !state.data) return;
+    const mid = window.scrollY > 80 ? document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2) : null;
+    keepRowStill(mid && mid.closest("#results .row-wrap"), repaintForSector);
+  });
 
   initKeyboard();
   bind();

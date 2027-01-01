@@ -1,4 +1,4 @@
-/* js/ignition.js?v=19 */
+/* js/ignition.js?v=20 */
 /* ⚡ IGNITION — the coil -> ignition deck pill + panel. REPORT-ONLY.
 
    A name goes quiet for months (SMAs stacked tight, volatility and volume at
@@ -369,6 +369,13 @@
       `${esc(sym || DASH)}</a>`;
   }
 
+  // What the company does, in one word (js/sector-label.js). "" for a coin, for
+  // a name that file does not hold, and on a page that did not get the script.
+  function sectorHTML(market, symbol) {
+    const S = window.VivekSector;
+    return S && typeof S.pill === "function" ? S.pill(market, symbol) : "";
+  }
+
   function tag(text, cls, tip) {
     const c = cls ? " " + cls : "";
     return `<span class="ig-tag${c}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(text)}</span>`;
@@ -723,7 +730,7 @@
     const st = String(r.state == null ? "" : r.state);
     const out = outcomeOf(r);
     return `<article class="ig-card ig-${esc(st.toLowerCase())}${r.provisional ? " is-prov" : ""}">` +
-      `<div class="ig-card-top"><div class="ig-id"><div class="ig-id-l1">` + symLink(market, r.symbol) +
+      `<div class="ig-card-top"><div class="ig-id"><div class="ig-id-l1">` + symLink(market, r.symbol) + sectorHTML(market, r.symbol) +
       `<span class="ig-state">${esc(lookup(STATE_LABEL, st, st))}</span></div>` +
       (r.name ? `<div class="ig-name">${esc(r.name)}</div>` : "") + `</div>` +
       `<div class="ig-out${out.tone ? " " + out.tone : ""}" title="${esc(out.tip)}">` +
@@ -796,7 +803,7 @@
       Math.max(px.length, brk.length) > LONG_PX_CHARS ? "is-longpx" : ""].filter(Boolean).join(" ");
     return `<tr class="${cls}" title="${esc(coilTip(r))}" data-tip-lines>` +
       (cx ? `<td class="c-chart">${cx(r)}</td>` : "") +
-      `<td class="c-sym"><div class="ig-symcell">${symLink(market, r.symbol)}` +
+      `<td class="c-sym"><div class="ig-symcell">${symLink(market, r.symbol)}${sectorHTML(market, r.symbol)}` +
       (r.name ? `<span class="ig-name">${esc(r.name)}</span>` : "") + flag +
       (r.source !== srcMain ? sourceHTML(r.source) : "") + `</div></td>` +
       `<td class="c-cap">${capHTML(r, market)}</td>` +

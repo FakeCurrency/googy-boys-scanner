@@ -299,6 +299,39 @@ test("#92 the fallback walks the tabs best grade first, whichever tab was saved"
   assert.equal(tabNote(tv, null), "No WATCH or A+ setups on this scan, so this is the A tab.");
 });
 
+test("a sector picked in the menu opens a tab that holds one and says so, and counts its funds", () => {
+  const rows = [["A+", "GOLD1"], ["A+", "GOLD2"], ["A", "TIN1"], ["A", "TIN2"], ["WATCH", "TIN3"]].map(([grade, symbol]) =>
+    ({ symbol, grade, dir: "LONG", entry_types: [], is_product: symbol === "TIN2" }));
+  const words = (s) => s.replace(/\d/, ""), of = (w) => (r) => words(r.symbol) === w;
+  const tv = tabView("aplus", false, rows, "LONG", of("TIN"));
+  assert.deepEqual([tv.shown, tv.counts, tv.side, tv.total], ["a", { aplus: 0, a: 2, watch: 1 }, 5, 5], "how many the scan holds is still the scan's");
+  assert.equal(tabView("aplus", false, rows, "LONG", of("GOLD")).shown, "aplus", "a tab that holds one is left alone");
+  assert.equal(tabView("aplus", true, rows, "LONG", of("TIN")).shown, "aplus", "a tab tapped after the pick is shown, empty or not");
+  const h = deckHarness({ market: "asx", dataKey: "asx:vivek", vkSector: "TIN", data: { results: rows } }, { words });
+  h.render();
+  assert.equal(h.active(), "a:true");
+  assert.deepEqual(symsIn(h.wrap.innerHTML), ["TIN1", "TIN2"]);
+  assert.match(h.wrap.innerHTML, /No A\+ longs in TIN on this scan, so this is the A tab\./);
+  assert.match(h.wrap.innerHTML, /title="2 in this group, funds included">2</, "TIN2 is a fund: PROPERTY and ETF are nearly all funds, and read 0 over a full list");
+  assert.equal(h.state.tab, "aplus", "the saved tab is not rewritten");
+});
+
+test("a word picked in the menu may open another tab, one tapped on a row has its row on this one; and it leaves the address", () => {
+  const pick = (row, href, w = "TIN", over = {}) => {
+    const state = { tabExplicit: true, data: null, tab: "aplus", ...over }, location = { href };
+    new Function("state", "paintSectorBtn", "renderEntryFilters", "renderDeckPills", "renderRows", "document", "requestAnimationFrame", "window", "ensureActiveVisible", "location", "history", "tabNow",
+      "let _stillToken = 0;" + ["forgetLinkedSector", "keepRowStill", "pickSector"].map((n) => fnSrc(APP, n)).join("\n") + constSrc(APP, "repaintForSector") + "return pickSector;")(
+      state, () => {}, () => {}, () => {}, () => {}, { querySelectorAll: () => [] }, () => {}, {}, () => {}, location, { state: null, replaceState: (_s, _t, u) => { location.href = String(u); } }, () => ({ auto: !state.tabExplicit, shown: "a" }))(w, row);
+    return [state.vkSector, state.tabExplicit, location.href, state.tab, state._stay];
+  };
+  const row = { dataset: { sym: "TIN1" }, getBoundingClientRect: () => ({ top: 0 }) };
+  assert.deepEqual(pick(null, "https://x.dev/index.html?m=asx&sec=GOLD&tab=a"), ["TIN", false, "https://x.dev/index.html?m=asx&tab=a", "aplus", null], "a reload would bring GOLD back");
+  assert.deepEqual(pick(row, "https://x.dev/?m=asx"), ["TIN", true, "https://x.dev/?m=asx", "aplus", undefined]);
+  // pressed off on a tab the menu had opened: that tab stays with its row, and the saved one is not rewritten
+  assert.deepEqual(pick(row, "https://x.dev/", null, { tabExplicit: false, vkSector: "TIN" }), [null, false, "https://x.dev/", "aplus", "a"]);
+  assert.deepEqual(pick(null, "https://x.dev/", null, { tabExplicit: false, _stay: "a" }), [null, false, "https://x.dev/", "aplus", null], "All sectors: his own tab again");
+});
+
 test("#92 nothing to fall back to: the chosen tab stands and the counts say why", () => {
   const allShort = cryptoRows().map((r) => Object.assign(r, { dir: "SHORT" }));
   let tv = tabView("aplus", false, allShort, "LONG");
@@ -344,7 +377,7 @@ const TAB_TAP = (() => {
   return APP.slice(at, APP.indexOf("}));", at) + 4);
 })();
 // The shipped renderRows, tabNow, paintTabs and buildList over fake DOM.
-// `place`: { held, y } the row the reader is being put back on, his scroll.
+// `place`: { held, y } the row the reader is being put back on, his scroll; `words`: a ticker's sector word.
 function deckHarness(stateOver, place) {
   const tappable = (b) => { const on = []; return Object.assign(b, { addEventListener: (_t, f) => on.push(f), click: () => on.forEach((f) => f()) }); };
   const mkBtn = (tab) => {
@@ -373,14 +406,15 @@ function deckHarness(stateOver, place) {
     constSrc(APP, "deckHref") + constSrc(APP, "ROW_MIN_PX") + constSrc(APP, "firstBatch") +
     'let _rowsKey = "";' + fnSrc(APP, "openedRows") + fnSrc(APP, "reopenRows") +
     TABS + fnSrc(APP, "tabNow") + fnSrc(APP, "paintTabs") + fnSrc(APP, "filterRows") + fnSrc(APP, "buildList") +
-    fnSrc(APP, "lensLost") + fnSrc(APP, "wireCapAll") + fnSrc(APP, "renderRows") +
+    fnSrc(APP, "lensLost") + fnSrc(APP, "wireCapAll") + fnSrc(APP, "renderRows") + constSrc(APP, "sectorWord") + constSrc(APP, "sectorOn") +
     constSrc(APP, "PREFS_KEY") + fnSrc(APP, "savePrefs") + TAB_TAP + "return { renderRows, tabNow };";
   const api = new Function("state", "$", "document", "refreshAlertSyms", "sortRows", "sortDirOf", "triggeredRecently",
     "isHighConviction", "esc", "sectorSortKey", "GRADE_VAR", "isFundReit", "rowHtml", "requestAnimationFrame",
     "VivekUtil", "window", "toggleRowOpen", "localStorage", body)(
     state, () => wrap, document, () => {}, (l) => l, () => "desc", () => false, () => false, esc,
-    () => null, {}, () => false, (r) => `<div class="row-wrap" data-sym="${r.symbol}"></div>`, (fn) => { frames.push(fn); },
-    { heldRow: () => (place && place.held) || "" }, { scrollY: (place && place.y) || 0, innerHeight: 844 },
+    () => null, {}, (r) => !!r.is_product, (r) => `<div class="row-wrap" data-sym="${r.symbol}"></div>`, (fn) => { frames.push(fn); },
+    { heldRow: () => (place && place.held) || "" }, { scrollY: (place && place.y) || 0, innerHeight: 844,
+      VivekSector: place && place.words ? { word: (_m, s) => place.words(s), known: () => true } : null },
     (w) => { w.open = !w.open; }, localStorage);
   const active = () => btns.filter((b) => b.on).map((b) => b.dataset.tab + ":" + b.pressed).join(",");
   const opened = () => rows.filter((r) => r.open).map((r) => r.dataset.sym);
@@ -600,6 +634,60 @@ test("#92 savePrefs stores the CHOSEN tab; the handlers mark a pick and a market
     "a market switch turns the pick back into a preference");
   assert.ok(/order\.indexOf\(tabNow\(\)\.shown\)/.test(APP), "the arrow keys step from the tab on screen");
   assert.ok(/tab: tabNow\(\)\.shown,/.test(fnSrc(APP, "captureView")), "a saved view is the view on screen");
+});
+
+// What the sector's word does on the deck beside filtering it (2027-01-01).
+test("a link, a saved view and the way back from a chart carry the sector; a coin and a word nobody uses are held to none", () => {
+  assert.equal(prefsBoot("{}", "?sec=GOLD").state.vkSector, "GOLD");
+  assert.equal(prefsBoot("{}", "?m=asx").state.vkSector, undefined, "a link that names none asks for nothing");
+  assert.equal(prefsBoot('{"vkSector":"GOLD","sector":"GOLD"}', "").state.vkSector, undefined, "it is not a setting");
+  const store = {}, location = {}, win = { VivekSector: { word: () => "GOLD", known: (w) => w === "GOLD" } };
+  const state = { market: "asx", vkSector: "GOLD", vkEntry: new Set(["break"]), vkDir: "LONG", sort: "score" };
+  const f = new Function("state", "window", "localStorage", "location", "tabNow",
+    constSrc(APP, "PREFS_KEY") + constSrc(APP, "sectorOn") + fnSrc(APP, "captureView") + fnSrc(APP, "applyViewPreset") + "return { captureView, applyViewPreset, sectorOn };")(
+    state, win, { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } }, location, () => ({ shown: "a" }));
+  const view = f.captureView();
+  assert.equal(view.sector, "GOLD", "keepPlace stores this view too: the arrow on a chart comes back to it");
+  f.applyViewPreset(view);
+  assert.match(location.href, /^index\.html\?m=asx&tab=a&.*&sec=GOLD$/);
+  assert.equal(JSON.parse(store["gbs:view-apply"]).sector, "GOLD");
+  state.market = "crypto";
+  assert.equal(f.sectorOn(), null, "a coin has no word: held to one, the list would be empty");
+  Object.assign(state, { market: "asx", vkSector: "<img src=x>" });
+  assert.deepEqual([f.sectorOn(), f.captureView().sector], [null, null], "an old link, or junk");
+});
+
+test("the SECTOR sort groups by the word, and by the exchange's own group only for a name without one", () => {
+  const key = new Function("state", "window", constSrc(APP, "sectorWord") + constSrc(APP, "sectorSortKey") + "return sectorSortKey;")(
+    { market: "asx" }, { VivekSector: { word: (_m, s) => (s === "BGL" ? "GOLD" : "") } });
+  assert.deepEqual([key({ symbol: "BGL", sector: "Materials" }), key({ symbol: "NEW", sector: "Materials" }), key({ symbol: "NEW", sector: "~" })], ["GOLD", "Materials", null]);
+});
+
+test("an empty list names the sector as text, and a tapped row far down is drawn with the first batch", () => {
+  const rows = Array.from({ length: 130 }, (_, i) => ({ symbol: "S" + i, grade: "A+", dir: "LONG", entry_types: [] }));
+  const word = '<img src=x onerror="1">';
+  const none = deckHarness({ market: "asx", dataKey: "asx:vivek", vkSector: word, tabExplicit: true, data: { results: rows } }, { words: () => "GOLD" });
+  none.render();
+  assert.ok(none.wrap.innerHTML.includes("img src=x") && !none.wrap.innerHTML.includes("<img"), none.wrap.innerHTML);
+  const h = deckHarness({ market: "asx", dataKey: "asx:vivek", data: { results: rows }, _keep: "S100" });
+  h.render();
+  assert.ok(symsIn(h.wrap.innerHTML).length > 100, "drawn in a later frame, it could not be put back under the finger");
+});
+
+test("the button and an open menu follow the rows: on a market switch, a re-read and when the lens files land", () => {
+  const b = { hidden: true, classList: { toggle(_c, on) { b.on = on; } }, firstElementChild: {} };
+  let filled = 0;
+  const state = { data: { results: [{ symbol: "BGL" }] } };
+  const paint = (word, on) => new Function("state", "document", "sectorWord", "sectorOn", "refillSectorMenu", fnSrc(APP, "paintSectorBtn") + "return paintSectorBtn;")(
+    state, { getElementById: () => b }, () => word, () => on, () => { filled++; })();
+  paint("GOLD", "GOLD");
+  assert.deepEqual([b.hidden, b.on, b.firstElementChild.textContent, filled], [false, true, "GOLD", 1]);
+  paint("", null);
+  assert.deepEqual([b.hidden, b.on, b.firstElementChild.textContent], [true, false, "Sector"], "coins: no words, no button");
+  state.data = null; b.hidden = false; paint("", null);
+  assert.equal(b.hidden, false, "left as it is while a market loads");
+  assert.match(fnSrc(APP, "clearViewForSwitch"), /paintSectorBtn\(\);/, "the word of the market being left goes at once");
+  assert.match(fnSrc(APP, "applyPayload"), /state\.confl = c;[\s\S]{0,160}paintSectorBtn\(\);/, "with Multi-lens on every line said … until the files landed, and went on saying it");
 });
 
 test("#92 the note has its muted rule", () => {
@@ -835,15 +923,15 @@ function buttonsKit(stateOver, aligned) {
   const body = [
     constSrc(APP, "viewKey"), constSrc(APP, "TAB_GRADES"), constSrc(APP, "VK_ENTRY"),
     ...["WEEKEND_TZ", "SESSION_STALE", "zonedInstant", "BAR_END_OFFSET_DAYS", "_barFinal", "barFinalMs", "triggerBarForming",
-      "RECENT_DAYS", "FUND_NAME_KEYWORDS", "FUND_SECTOR_HINTS", "NON_OPERATING_SECTORS", "FUND_KW_RE", "deckCounts"].map((n) => constSrc(APP, n)),
+      "RECENT_DAYS", "FUND_NAME_KEYWORDS", "FUND_SECTOR_HINTS", "NON_OPERATING_SECTORS", "FUND_KW_RE", "deckCounts", "sectorWord", "sectorOn"].map((n) => constSrc(APP, n)),
     ...["scanDateMs", "triggerState", "triggeredRecently", "convictionCells", "isHighConviction", "isFundReit",
       "filterRows", "buildList", "lensLost", "rowsLeft", "renderEntryFilters", "renderDeckPills", "blankCounts", "clearViewForSwitch"].map((n) => fnSrc(APP, n)),
     "return { buildList, renderEntryFilters, renderDeckPills, clearViewForSwitch };"].join("\n");
   const PM = { CONFLUENCE_UNPROVEN: "note" };
   const api = new Function("state", "$", "document", "window", "PM", "esc", "Date", "sortRows", "sortDirOf",
-    "renderRows", "savePrefs", "syncFundDim", "ensureActiveVisible", body)(
-    state, $, document, { PM }, PM, esc, ScanClock, (l) => l, () => "desc",
-    () => calls.push("rows"), () => calls.push("prefs"), () => {}, () => {});
+    "renderRows", "savePrefs", "syncFundDim", "ensureActiveVisible", "paintSectorBtn", body)(
+    state, $, document, { PM, VivekSector: { word: (_m, sym) => WORD(sym), known: () => true } }, PM, esc, ScanClock, (l) => l, () => "desc",
+    () => calls.push("rows"), () => calls.push("prefs"), () => {}, () => {}, () => {});
   const paint = () => { api.renderEntryFilters(state.data); api.renderDeckPills(state.data); };
   // the rows on the three grade tabs, as the list builds them
   const listed = () => ["aplus", "a", "watch"].reduce((n, t) => n + api.buildList(t).length, 0);
@@ -853,6 +941,8 @@ function buttonsKit(stateOver, aligned) {
     .map((k) => [k, btn(k).num.textContent]));
   return { state, api, paint, listed, btn, read, $, lens, calls };
 }
+// A third of the fixture's names are gold, the rest are two other words.
+const WORD = (sym) => ["GOLD", "TECH", "RETAIL"][+String(sym).replace(/\D/g, "") % 3];
 // Every mix of side, grade, entry types, trigger age, bot cell, level and fund.
 function mixedRows() {
   const rows = [];
@@ -885,30 +975,33 @@ const PRESS = { all: { vkEntry: new Set() }, reclaim: { vkEntry: new Set(["recla
 // button that stopped filtering would leave them equal, and both wrong.
 const belongs = (r, v, aligned) => (!v.vkEntry.size || r.entry_types.some((t) => v.vkEntry.has(t))) && (!v.vkDir || r.dir === v.vkDir) &&
   (!v.vkRecent || r.trigger_bar === "2026-12-22") && (!v.vkHighConv || (/^A/.test(r.grade) && !!r.plans["1W"])) &&
-  (!v.vkConfl || aligned[r.symbol] === r.dir.toLowerCase()) && (!v.vkAtLevel || r.at_level);
+  (!v.vkConfl || aligned[r.symbol] === r.dir.toLowerCase()) && (!v.vkAtLevel || r.at_level) && (!v.vkSector || WORD(r.symbol) === v.vkSector);
 
 test("buttons: every number is the rows that button leaves on the three tabs, whatever else is pressed", () => {
   const rows = mixedRows(), aligned = ALIGNED();
   const k = buttonsKit({ data: ASX_PAYLOAD(rows) }, aligned);
   let checked = 0, distinct = new Set();
   for (const vkDir of ["LONG", "SHORT", null]) for (const types of [[], ["reclaim"], ["retest", "break"]])
-    for (const vkRecent of [false, true]) for (const vkHighConv of [false, true]) for (const vkConfl of [false, true]) for (const vkAtLevel of [false, true]) {
-      const now = { vkDir, vkEntry: new Set(types), vkRecent, vkHighConv, vkConfl, vkAtLevel };
+    for (const vkRecent of [false, true]) for (const vkHighConv of [false, true]) for (const vkConfl of [false, true]) for (const vkAtLevel of [false, true]) for (const vkSector of [null, "GOLD"]) {
+      const now = { vkDir, vkEntry: new Set(types), vkRecent, vkHighConv, vkConfl, vkAtLevel, vkSector };
       Object.assign(k.state, now);
       k.paint();
       const shown = k.read();
+      // the grade tabs follow the side and the sector, funds out, as the section bar does; a sector picked by name has its funds in
+      const inTab = (g) => rows.filter((r) => g.includes(r.grade) && (vkSector || !r.is_product) && (!vkDir || r.dir === vkDir) && (!vkSector || WORD(r.symbol) === vkSector)).length;
+      assert.deepEqual(["#count-aplus", "#count-a", "#count-watch"].map((id) => k.$(id).textContent), [inTab(["A+"]), inTab(["A"]), inTab(["B+", "WATCH"])], "the tabs");
       for (const name of Object.keys(PRESS)) {
         const then = { ...now, ...PRESS[name] }, mix = `${name} with ${JSON.stringify({ ...now, vkEntry: types })}`;
         Object.assign(k.state, then);
         const kept = rows.filter((r) => belongs(r, then, aligned));
         assert.equal(k.listed(), kept.length, `the list: ${mix}`);
         // the one number with its own basis: At level leaves the funds out (owner, 13 Aug), as the tabs do
-        const want = name === "atlevel" ? kept.filter((r) => !r.is_product).length : kept.length;
+        const want = name === "atlevel" && !vkSector ? kept.filter((r) => !r.is_product).length : kept.length;
         assert.equal(shown[name], String(want), mix);
         checked++; distinct.add(want);
       }
     }
-  assert.equal(checked, 3 * 3 * 16 * 10);
+  assert.equal(checked, 3 * 3 * 32 * 10);
   assert.ok(distinct.size > 15, "the fixture must tell the filters apart");
 });
 
@@ -1158,10 +1251,10 @@ function payloadKit(stateOver, noLoader) {
   const noop = () => {};
   const apply = new Function("state", "$", "window", "PM", "document", "updateVisitDiff", "ensureSidecars", "applySectorMap",
     "updateScanTitle", "scanStaleness", "renderFreshness", "renderFunnel", "renderEntryFilters", "renderDeckPills",
-    "renderRows", "notifyTriples", "checkPriceAlerts",
+    "renderRows", "notifyTriples", "checkPriceAlerts", "paintSectorBtn",
     constSrc(APP, "viewKey") + COVERAGE_SRC + fnSrc(APP, "applyPayload") + "return applyPayload;")(
     state, $, noLoader ? {} : { PM }, PM, { querySelector: () => null, getElementById: () => null }, noop, noop, noop, noop,
-    () => ({ weekendNote: "" }), noop, noop, seen("filters"), seen("pills"), seen("rows"), noop, noop);
+    () => ({ weekendNote: "" }), noop, noop, seen("filters"), seen("pills"), seen("rows"), noop, noop, noop);
   return { state, apply, $, paints, lens };
 }
 // The deck's coverage reader and its three config mirrors, taken from the shipped file.
@@ -1519,10 +1612,10 @@ function chipKit() {
     constSrc(APP, "CHIP_CAP"), constSrc(APP, "chipLabel"), constSrc(APP, "chipLen"), fnSrc(APP, "rowChips"),
     "return { rowChips, chipLen, chipLabel, PHONE_CHIP_CHARS, CHIP_CAP_PHONE, smaProxyChip, proxyPlans };",
   ].join("\n");
-  return new Function("esc", "state", "window", "isFundReit", "hiconvBadge", "triggeredRecently", "triggerTip", body)(
+  return new Function("esc", "state", "window", "isFundReit", "hiconvBadge", "triggeredRecently", "triggerTip", "sectorWord", body)(
     esc, { confl: null }, {}, (r) => !!r._fund,
     (r) => (r._cell ? `<span class="rbadge hiconv" title="Bot cell: 1W reclaim">Bot cell</span>` : ""),
-    (r) => !!r._trig, () => "Triggered recently");
+    (r) => !!r._trig, () => "Triggered recently", (r) => r._word || "");
 }
 // the chips a phone shows: the ones rowChips left without the PC-only class
 const phoneChips = (html) => (html.match(/<span class="[^"]*"[^>]*>(?:[^<]|<span class="rb-long">[^<]*<\/span>)*<\/span>/g) || [])
@@ -1546,6 +1639,15 @@ test("#55 a phone row keeps two WHOLE chips: every proxy label fits beside the f
     const html = k.rowChips({ _fund: true, _cell: true, sma_proxy: true, sma_window: w, headline_tf: "1W", sma_proxy_plans: { "3D": 150 } }, []);
     assert.deepEqual(phoneChips(html), ["⚠ FUND / REIT", `SMA proxy · ${w} bars`]);
   }
+});
+
+test("the sector's word leads a phone's chip line and is never the one dropped: a long one leaves room for one chip, not two", () => {
+  const k = chipKit(), lowrr = `<span class="chip warn" title="R:R under the minimum">LOW R:R</span>`;
+  const row = { _cell: true, _trig: true, entry_trigger: "break", level_tf: "weekly", headline_tf: "1D", sma_proxy: false, sma_proxy_plans: { "1W": 102 } };
+  const two = phoneChips(k.rowChips(row, [lowrr]));
+  assert.equal(two.length, 2);
+  const at = (w) => phoneChips(k.rowChips(Object.assign({ _word: w }, row), [lowrr]));
+  assert.deepEqual([at("GOLD"), at("MINING SERVICES")], [two, [two[0]]]);
 });
 
 test("#55 the proxy chip ranks with the warnings, ahead of the decorative badges and the cap", () => {

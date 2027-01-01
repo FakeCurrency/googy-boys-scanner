@@ -1,4 +1,4 @@
-/* js/momentum.js?v=14 */
+/* js/momentum.js?v=15 */
 /* VIVEK MOMENTUM — the divergence lens. REPORT-ONLY.
  *
  * Reads ONE published file per market, `data/momentum/<market>.json`, and
@@ -450,6 +450,8 @@
       `<div class="mo-main">` +
         `<div class="mo-head">` +
           `<a class="mo-sym" href="${href}">${esc(r.symbol)}</a>` +
+          // what the company does, in one word (js/sector-label.js); "" for a coin
+          (typeof VivekSector === "undefined" ? "" : VivekSector.pill(state.market, r.symbol)) +
           `<span class="mo-name">${esc(r.name || "")}</span>` +
         `</div>` +
         `<div class="mo-chips">${chips.join("")}</div>` +

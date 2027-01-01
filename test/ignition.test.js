@@ -109,7 +109,7 @@ const CONSTS = ["IGNITION_MARKETS", "esc", "own", "lookup", "DASH", "LIVE_TTL_MS
   "CH", "CHART_COL", "CHART_RETRY_MS"];
 const FNS = ["isMarket", "liveUrl", "btUrl", "chartsUrl", "num", "obj", "fmtPx", "fmtPxPair", "signed", "fmtPct", "fmtR", "fmtX",
   "fmtN", "toneOf", "isDay", "utcDay", "shortDay", "weekdayHours", "staleOf", "rowRank", "groupRows", "countsOf",
-  "provNote", "pillInfo", "loadingInfo", "melb", "utcText", "chartHref", "symLink", "tag", "sourceHTML", "mainSource",
+  "provNote", "pillInfo", "loadingInfo", "melb", "utcText", "chartHref", "symLink", "sectorHTML", "tag", "sourceHTML", "mainSource",
   "capOf", "ccy", "fmtCap", "capProv", "capTip", "capHTML", "sortByCap",
   "chartsState", "chartsTtl", "seriesFor", "chartSVG", "chartHTML",
   "entryTip", "outcomeOf", "fig", "breakoutLine", "sinceLine", "exitLine", "heldLine", "storyHTML",
@@ -1108,6 +1108,18 @@ test("a coil row's tooltip shows one field per line on a touch tap, short enough
   const fields = arrayEntries(fnSrc("coilTip"));
   assert.ok(fields.length >= 4 && fields.length <= 7,
     `coilTip lists ${fields.length} fields, shown on some rows or all; seven at most: measure an eighth on a 390x664 phone first`);
+});
+
+test("a share's card and coil row carry one sector pill, after the ticker and outside its link; a coin's none", () => {
+  const P = build({ PM: { fmtMelb: String }, VivekSector: {
+    pill: (m, s) => (m === "crypto" ? "" : `<span class="badge sector">${m}:${s}</span>`) } });
+  assert.match(P.triggerCardHTML(trig({ symbol: "BGL" }), "asx", {}),
+    />BGL<\/a><span class="badge sector">asx:BGL<\/span><span class="ig-state">/);
+  assert.match(P.coiledRowHTML(coiled({ symbol: "BGL", name: "Bellevue Gold" }), "asx", null),
+    /<div class="ig-symcell"><a [^>]*>BGL<\/a><span class="badge sector">asx:BGL<\/span><span class="ig-name">/);
+  assert.ok(!/badge/.test(P.triggerCardHTML(trig(), "crypto", {}) + P.coiledRowHTML(coiled(), "crypto", null)), "a coin");
+  assert.ok(!/badge/.test(I.triggerCardHTML(trig(), "asx", {}) + I.coiledRowHTML(coiled(), "asx", null)),
+    "a page that did not get the script draws the row as it was");
 });
 
 test("no IGNITING rows says so in words rather than dropping the section", () => {

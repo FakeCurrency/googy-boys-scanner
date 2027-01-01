@@ -134,6 +134,11 @@ jobs:
         if: success() || failure()
         run: node test/login_link.test.js
 
+      # The one word beside every ticker (owner, 2027-01-01): one reader of the
+      # published file, the same word on every page, never written into a row.
+      - name: The sector word on every ticker
+        if: success() || failure()
+        run: node test/sector_label.test.js
       - name: Keeping the reader's place between a list and a chart
         if: success() || failure()
         run: node test/keep_place.test.js
@@ -717,7 +722,14 @@ jobs:
           # against baselines cut from main as it stood, frozen clock:
           # index-desktop 0.08%, journal-desktop 0.29% (the one new pill);
           # index-390, index-320 and journal-390 0.00% (phones hide the pills).
-          key: screenshot-baselines-v39-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
+          #
+          # v39 -> v40 (2027-01-01): INTENTIONAL -- one word beside every ticker
+          # says what the company does (GOLD, FINANCIALS), the deck's toolbar
+          # has a Sector button, and fixtures/data/sector_labels.json holds the
+          # words the browser tests read. Measured against baselines cut from
+          # main as it stood, frozen clock: index-desktop 1.51%, index-390
+          # 1.00%, index-320 0.82%, journal-desktop 0.77%, journal-390 0.96%.
+          key: screenshot-baselines-v40-${{ runner.os }}-pw${{ env.PLAYWRIGHT_VERSION }}-${{ hashFiles('test/e2e/fixtures/data/**') }}
       - name: Screenshot-diff (desktop, 390px and 320px, <2% drift)
         if: (success() || failure()) && steps.toolchain.outcome == 'success'
         run: |

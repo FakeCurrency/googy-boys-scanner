@@ -836,7 +836,7 @@ test("a failed REFRESH keeps the last good book, and with it the line and the fo
 
 test("a row names the company behind the ticker, short, and only when that says more than the ticker", () => {
   // "SKYW" says nothing to somebody who has never traded it (25 Dec 2026).
-  const ctx = vm.createContext({ up: (s) => String(s).toUpperCase(), dirChip: () => "", marketChip: () => "[M]", setupChip: () => "[S]", partChip: () => "",
+  const ctx = vm.createContext({ up: (s) => String(s).toUpperCase(), dirChip: () => "", marketChip: () => "[M]", sectorTag: () => "", setupChip: () => "[S]", partChip: () => "",
     reviewChip: () => "", flipChip: () => "", marketOf: (t) => t.market, heldPlanQS: () => "" });
   vm.runInContext(slice("const esc = (s) =>", ";\n") + "\n" + slice("const nameOf = (t) =>", "; };\n") + "\n" + slice("const LEGAL_END = ", ";\n") + "\n"
     + slice("const shortName = (t) => {", "\n  };") + "\n" + slice("const symCell = (t, plain) =>", "</td>`;") + "\nthis.S = { nameOf, shortName, symCell };", ctx);
@@ -2094,7 +2094,7 @@ test("a plain row says what the detailed row of the same trade says: what was pa
     + slice("const STOCK_TYPES = ", ";\n") + "\n" + slice("const NONCRYPTO = ", ";\n") + "\n" + ["function isCryptoTrade(t) {", "function marketOf(t) {", "function markOf(t) {", "function partSold(t) {", "function partChip(t) {", "function marketChip(t) {", "function liveCellParts(t, side) {", "function stamp(ms) {",
       "function openedMs(t) {", "function exitMs(t) {", "function closeStamp(t) {", "function holdText(t) {", "function plainOpen(list, side) {", "function plainClosed(sorted, side) {", "function closedRows(list, side) {"].map(fn).join("\n") + "\n"
     + slice("const ymd = (d) =>", ";\n") + "\n" + slice("const MARKET_TZ =", ";\n") + "\n" + slice("const REASON_TIP = {", "  };\n") + "\n" + slice("const reasonTip = (r)", ";\n") + "\n" + slice("const symCell = (t, plain) =>", "</td>`;") + "\n"
-    + "const sortedOpen = (l) => l, sortTh = (k, l) => `<th>${l}</th>`, moreButton = () => '', staleNote = () => '', legacyCell = () => ({ cls: '', tip: '' }), dirChip = () => '', setupChip = () => '', reviewChip = () => '', flipChip = () => '', heldPlanQS = () => '',\n"
+    + "const sortedOpen = (l) => l, sortTh = (k, l) => `<th>${l}</th>`, moreButton = () => '', staleNote = () => '', legacyCell = () => ({ cls: '', tip: '' }), dirChip = () => '', sectorTag = () => '', setupChip = () => '', reviewChip = () => '', flipChip = () => '', heldPlanQS = () => '',\n"
     + "  cycleView = 'all', gradeChip = String, gradeOf = () => 'A', excursionTip = () => '', rChip = (r) => rfmt(r), wfeMark = () => '';\n"
     + "this.L = { plainOpen, liveCellParts, plainClosed, closedRows, symCell, setDetail: (on) => { detail = on; } };", cx);
   const L = cx.L, cells = (h) => [...h.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1].replace(/<[^>]*>/g, "").trim());
@@ -2912,7 +2912,7 @@ function initCtx({ fault = false, rules = Promise.resolve() } = {}) {
     setTimeout, Promise, paintDetail() {}, VivekUtil: { keepPlace: () => null },   // a first visit: nothing to put back
     document: { body: { classList: { remove: (c) => classes.delete(c), contains: (c) => classes.has(c) } } },
     loadBotRules: () => { log.asked.push("rules"); return rules.then(() => { log.ruled = true; }); },
-    loadScanMeta: async () => { log.asked.push("prices"); }, loadFx: async () => { log.asked.push("fx"); },
+    loadScanMeta: async () => { log.asked.push("prices"); }, loadFx: async () => { log.asked.push("fx"); }, loadLabels: async () => { log.asked.push("labels"); },
     loadBot: async () => { log.asked.push("book"); log.loaded = true; },
     renderAll: () => {
       log.paints.push({ loading: classes.has("jr-loading"), loaded: !!log.loaded, ruled: !!log.ruled });
@@ -2943,7 +2943,7 @@ function initCtx({ fault = false, rules = Promise.resolve() } = {}) {
     let land;
     const { init, classes, log } = initCtx({ rules: new Promise((r) => { land = r; }) });
     const done = init();
-    assert.deepEqual([...log.asked].sort(), ["book", "fx", "prices", "rules"]);
+    assert.deepEqual([...log.asked].sort(), ["book", "fx", "labels", "prices", "rules"]);
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual([log.paints.length, classes.has("jr-loading")], [0, true], "but no $ figure is drawn before the rules are in");
     land(); await done;

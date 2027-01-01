@@ -1,4 +1,4 @@
-/* js/phasemap.js?v=30 */
+/* js/phasemap.js?v=31 */
 /* PHASEMAP tab — renders public/data/phasemap/<market>/latest.json.
    Read-only view of the nightly scan snapshot; no live queries.
    Cards click through to chart.html (src=phasemap) with every zone on the chart. */
@@ -48,7 +48,8 @@
     dir:  lsGet("pm-dir", "all"),
     sort: lsGet("pm-sort", "default"),
     // UI100 #67 (2026-10-20): a phone with no saved density opens COMPACT
-    // (one line per name); a saved pick always wins.
+    // (one line per name, and a small one for its sector's word since
+    // 2027-01-01); a saved pick always wins.
     density: lsGet("pm-density", isPhone() ? "compact" : "full",
       (v) => ["full", "cozy", "compact"].includes(v)),
     focusIdx: -1,   // keyboard-focused card
@@ -163,6 +164,12 @@
   // builds them), and its extras group is one line high so a chip that does
   // not fit drops out of sight instead of wrapping the row. COZY skips the
   // stats line it never showed.
+  // The sector word in COMPACT: a column of its own on a PC, a second small line on a
+  // phone (phasemap.css), so the chips still line up and no warning chip loses its room.
+  const sectorCell = (rec) => {
+    const pill = typeof PM.sectorPillHTML === "function" ? PM.sectorPillHTML(state.market, rec.ticker) : "";
+    return pill ? `<span class="pm-head-sec">${pill}</span>` : "";
+  };
   function cardHTML(rec, idx) {
     const compact = state.density === "compact";
     // FLASH cue: the event printed on the market's newest completed bar —
@@ -196,7 +203,7 @@
     const head = `<article class="pm-card pm-card-link${aligned && ci.count >= 3 ? " pm-card-triple" : ""}" data-idx="${idx}" data-href="${PM.esc(chartURL(rec))}" title="Open chart" tabindex="0">
       <div class="pm-card-head">
         <span class="pm-ticker">${PM.esc(rec.ticker)}</span>
-        ${PM.headBadgesHTML(rec)}${PM.warnTagsHTML(rec)}
+        ${compact ? sectorCell(rec) : ""}${PM.headBadgesHTML(rec)}${PM.warnTagsHTML(rec)}
         ${compact ? `<span class="pm-head-extra">${extra}${cue}</span>`
           : `${extra ? `<span class="pm-head-extra">${extra}</span>` : ""}${cue}`}
       </div>`;
@@ -210,7 +217,7 @@
       ? `<button type="button" class="pm-speak" data-speak="${idx}" title="Read aloud" aria-label="Read analysis aloud">▶ READ</button>`
       : "";
     return `${head}
-      ${PM.identityHTML(rec)}
+      ${PM.identityHTML(rec, state.market)}
       ${PM.stepperHTML(rec)}
       <div class="pm-ladder">${PM.ladderHTML(rec)}</div>
       ${rec.next ? `<div class="pm-next"><span class="pm-next-label">WANTED NEXT</span> ${PM.esc(rec.next)}</div>` : ""}

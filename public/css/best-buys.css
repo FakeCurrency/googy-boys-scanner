@@ -1,4 +1,4 @@
-/* css/best-buys.css?v=6 */
+/* css/best-buys.css?v=7 */
 /* BEST BUYS: the page's own styles. A watchlist, grouped by sector.
  *
  * NOTHING HERE SAYS ONE ROW IS BETTER THAN ANOTHER. Every card is the same
@@ -194,7 +194,7 @@
 .bb-list.is-xl .bb-row { contain-intrinsic-size: auto 535px; }
 /* Two cards to a row but each too narrow for six tiles: the tiles take two lines. */
 @media (min-width: 934px) and (max-width: 1279px) {
-  .bb-row { contain-intrinsic-size: auto 415px; }
+  .bb-row { contain-intrinsic-size: auto 439px; }
 }
 .bb-head { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 30px; }
 .bb-sym {
@@ -215,6 +215,20 @@
 .bb-price {
   font: 700 17px/1.1 var(--mono); color: var(--text); white-space: nowrap;
   font-variant-numeric: tabular-nums lining-nums;
+}
+/* The company's one word and its name sit in the ticker's line on a wide card. On a
+   narrow one (a phone, and two cards to a row under 1280px) they take the line below it,
+   the word first, as the deck's phone rows do: in one line the word left no room for the
+   name, and the card cut "Not this one" off at its edge. */
+.bb-id { display: contents; }
+@media (max-width: 680px), (min-width: 934px) and (max-width: 1279px) {
+  .bb-head { flex-wrap: wrap; row-gap: 5px; }
+  .bb-id { display: flex; align-items: center; gap: 8px; order: 5; flex: 1 0 100%; min-width: 0; min-height: 21px; }
+  .bb-price { margin-left: auto; }
+}
+@media (min-width: 934px) and (max-width: 1279px) {   /* "Extra large": one wide card to a row */
+  .bb-list.is-xl .bb-head { flex-wrap: nowrap; }
+  .bb-list.is-xl .bb-id { display: contents; }
 }
 
 /* The mini chart (js/best-buys.js chartSVG). The SVG stretches to its box:
@@ -357,8 +371,8 @@ a.bb-chart:hover .bb-x-open { opacity: 1; }
   .bb-list.is-xl { --bb-chart-h: 320px; }
   .bb-what { min-height: 58px; }       /* three lines at 390px; the longer list takes five */
   .bb-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .bb-row { contain-intrinsic-size: auto 363px; padding: 12px 12px 11px; }
-  .bb-list.is-xl .bb-row { contain-intrinsic-size: auto 471px; }
+  .bb-row { contain-intrinsic-size: auto 387px; padding: 12px 12px 11px; }
+  .bb-list.is-xl .bb-row { contain-intrinsic-size: auto 495px; }
   .bb-sec-h { font-size: 16px; }
   .bb-sym { font-size: 17px; }
   .bb-price { font-size: 15.5px; }

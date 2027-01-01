@@ -1,4 +1,4 @@
-/* js/best-buys.js?v=6 */
+/* js/best-buys.js?v=7 */
 /* BEST BUYS: a watchlist of two chart shapes, grouped by sector. REPORT-ONLY.
  *
  * Reads two published files a market and timeframe, `data/best_buys/<market>.json`
@@ -35,6 +35,11 @@
  *    read off the file's `timeframe`; "traded a day" stays a day on both. A
  *    name hidden on one timeframe is not hidden on the other: he judged that
  *    chart. A weekly row's link opens the full chart on Weekly (`tf=1W`).
+ * 7. ONE WORD SAYS WHAT EACH COMPANY DOES (owner, 1 Jan 2027: "We need each
+ *    ticker to state which SECTOR it belongs to"): js/sector-label.js's word,
+ *    the same one as on every other page, on every card, also where it repeats
+ *    the heading (most cards are read with no heading on the screen). The
+ *    sections stay the exchange's eleven sectors, biggest first.
  *
  * The functions between the two "pure" marks touch no page state; they are
  * sliced out by name and run by test/best_buys.test.js.
@@ -227,6 +232,13 @@
       .filter((r) => r && r.setup === setup && !isHidden(hidden, market, r.symbol, tf))
       .sort((a, b) => String(a.symbol).localeCompare(String(b.symbol)));
   }
+  // A row the list's file has no sector for (about one NASDAQ name in five) goes under
+  // the sector its word belongs to, or a card would say TECH under "No sector listed".
+  // A name with no word stays there. Display only: the file is not touched.
+  function filed(r, market) {
+    const key = r.sector_key || typeof VivekSector === "undefined" ? "" : VivekSector.home(market, r.symbol);
+    return key ? Object.assign({}, r, { sector_key: key, sector_name: key.charAt(0).toUpperCase() + key.slice(1) }) : r;
+  }
   // The two numbers on the toggle. null (a dash) with no list in hand, never 0.
   function countsFor(payload, market, hidden) {
     if (!payload || !Array.isArray(payload.results)) return { coiled: null, retest: null };
@@ -342,6 +354,8 @@
           ? `, and so is one with more than ${days(p.max_zero_vol_days)} without a trade in the last ${p.zero_vol_len}.`
           : ".")]);
     }
+    items.push(["Headings and words", "The headings are the market's eleven broad sectors. The word on a card is what that company does, " +
+      "so the two can differ: a gold miner is under Materials, a supermarket under Consumer staples."]);
     if (weekly && num(p.min_bars) != null) {
       items.push(["History", `A name needs ${p.min_bars} weekly candles, about ${fmtNum(p.min_bars / 52)} years of ` +
         `prices, so a newer listing can be on the daily list and not on this one.`]);
@@ -563,6 +577,8 @@
   }
 
   // ── pure: markup ─────────────────────────────────────────────────────────
+  // The company's one word (js/sector-label.js); "" where that script or a word is missing.
+  const sectorTag = (market, symbol) => (typeof VivekSector === "undefined" ? "" : VivekSector.pill(market, symbol));
   function rowHTML(r, market, params, charts, cstate, tf) {
     const href = chartHref(market, r.symbol, tf);
     const name = cleanName(r.name, r.symbol);
@@ -573,7 +589,7 @@
     return `<article class="bb-row" data-sym="${esc(r.symbol)}">` +
       `<div class="bb-head">` +
         `<a class="bb-sym" href="${esc(href)}">${esc(r.symbol)}</a>` +
-        `<span class="bb-name">${esc(name)}</span>` +
+        `<span class="bb-id">${sectorTag(market, r.symbol)}<span class="bb-name">${esc(name)}</span></span>` +
         `<span class="bb-price">${num(r.price) == null ? "" : esc((CCY[market] || "$") + fmtPrice(r.price))}</span>` +
         `<button type="button" class="bb-hide" data-hide="${esc(r.symbol)}" ` +
           `title="Hide ${esc(r.symbol)} on this device. It can be put back at the foot of the page.">Not this one</button>` +
@@ -797,7 +813,8 @@
   function renderList() {
     const list = $("bb-list");
     const tf = obj(state.data).timeframe, params = obj(obj(state.data).params);
-    const rs = state.data ? rowsFor(state.data.results, state.setup, state.market, state.hidden, tf) : [];
+    const rs = (state.data ? rowsFor(state.data.results, state.setup, state.market, state.hidden, tf) : [])
+      .map((r) => filed(r, state.market));
     const cstate = chartsState(state.chartsStatus, state.charts, state.data);
     list.innerHTML = rs.length
       ? listHTML(rs, state.market, params, state.charts, cstate, tf) : emptyHTML();
@@ -953,6 +970,10 @@
       if (b) setHidden(withoutHidden(state.hidden, b.dataset.back));
     });
     $("bb-copy").addEventListener("click", (e) => copyHidden(e.currentTarget));
+    // The words can land after the list (a first visit): the sections read them too (filed).
+    if (typeof VivekSector !== "undefined") {
+      VivekSector.load().then((moved) => { if (moved && state.data) renderList(); });
+    }
     load(state.market, state.tf);
   }
 
