@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T06:20:22+00:00",
+  "generated_at": "2027-01-01T06:21:12+00:00",
   "market": "asx",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-31",
@@ -56,17 +56,17 @@
     "rma_seed": "sma"
   },
   "summary": {
-    "universe": 2062,
-    "downloaded": 1846,
-    "scanned": 389,
-    "skipped_gates": 1457,
+    "universe": 2060,
+    "downloaded": 1844,
+    "scanned": 388,
+    "skipped_gates": 1456,
     "skipped_by_reason": {
-      "turnover below the asx floor": 814,
+      "turnover below the asx floor": 799,
       "price below the asx floor": 394,
       "non-operating listing": 156,
-      "no volume in the last bars": 67,
-      "short history": 17,
-      "no price range in the last bars": 9
+      "no volume in the last bars": 81,
+      "short history": 16,
+      "no price range in the last bars": 10
     },
     "stale_frames": 0,
     "hits": 2,
@@ -76,14 +76,14 @@
     "products_flagged": 0,
     "errors": 0,
     "cache": {
-      "fresh": 1846,
+      "fresh": 1844,
       "reused": 0,
-      "merged": 1846,
-      "universe": 2062,
+      "merged": 1844,
+      "universe": 2060,
       "stale_dropped": 0,
       "refused": 0
     },
-    "elapsed_s": 206.3
+    "elapsed_s": 285.5
   },
   "results": [
     {
@@ -118,8 +118,8 @@
       "slow_ready": true,
       "macd_hist": 0.045105889522062126,
       "fast": 21.61968533008081,
-      "mid": 21.320949382912406,
-      "slow": 20.78187090186692,
+      "mid": 21.3209493829123,
+      "slow": 20.78187089723918,
       "rsi_zone": "neutral",
       "history_warning": "",
       "rule_a_pivot_bar": "2026-12-22 00:00:00",
@@ -133,7 +133,7 @@
       "yf": "EQT.AX",
       "is_product": false,
       "dollar_adv_20": 846051.7471610069,
-      "data_age_days": 0,
+      "data_age_days": 1,
       "rank": 1
     },
     {
@@ -183,7 +183,7 @@
       "yf": "EOL.AX",
       "is_product": false,
       "dollar_adv_20": 472045.2539452076,
-      "data_age_days": 0,
+      "data_age_days": 1,
       "rank": 2
     }
   ],
