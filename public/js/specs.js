@@ -1,4 +1,4 @@
-/* js/specs.js?v=25 */
+/* js/specs.js?v=26 */
 /* SPECS tab — volume-spike breakouts from a base (sub-$0.50 names).
    Deck layout (backlog #19-20, owner 2026-07-22): the page now uses the SAME
    command-bar + pill + row-card language as the SCAN dashboard — grade rail
@@ -68,8 +68,7 @@
           <div class="row-line1">
             <a class="tkr" href="${chartHref}" title="Open chart">${PM.esc(r.symbol)}</a>
             <span class="badge dir long">LONG</span>
-            ${r.sector ? `<span class="badge sector" title="${PM.esc(r.sector)}">${PM.esc(r.sector)}</span>` : ""}
-            <span class="cname">${PM.esc(r.name)}</span>
+            <span class="rname">${PM.sectorPillHTML ? PM.sectorPillHTML(state.market, r.symbol) : ""}<span class="cname">${PM.esc(r.name)}</span></span>
             <span class="rprice">${cur}${fp(r.price)}</span>
           </div>
           <div class="row-chips">${chips.join("")}</div>
@@ -235,6 +234,7 @@
       }
       const rows = grads.slice(-6).reverse().map((g) => `<div class="spg-row">
           <b class="spg-sym">${PM.esc(g.symbol || "")}</b>
+          ${PM.sectorPillHTML ? PM.sectorPillHTML(m, g.symbol) : ""}
           <span class="spg-name">${PM.esc(g.name || "")}</span>
           <span class="spg-path">${PM.esc(cur)}${fp(g.spec_price)} → ${PM.esc(cur)}${fp(g.vivek_price)}</span>
           ${g.grade ? `<span class="spg-grade" title="VIVEK grade on graduation day">${PM.esc(g.grade)}</span>` : ""}

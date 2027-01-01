@@ -1,4 +1,4 @@
-/* css/ignition.css?v=13 */
+/* css/ignition.css?v=14 */
 /* ⚡ IGNITION — the coil -> ignition deck pill + panel. REPORT-ONLY.
    Rendered by js/ignition.js; the pill is placed by app.js renderDeckPills.
 
@@ -239,7 +239,7 @@ details.ig-coiled > summary:focus-visible { outline: 2px solid var(--blue); outl
 .ig-symcell { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .ig-symcell .ig-sym { flex: 0 0 auto; }
 .ig-symcell .ig-name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ig-symcell .ig-tag, .ig-symcell .ig-src { flex: 0 0 auto; align-self: center; }
+.ig-symcell .ig-tag, .ig-symcell .ig-src, .ig-symcell .badge.sector { flex: 0 0 auto; align-self: center; }
 .ig-tbl td.c-gap { font-weight: 650; }
 .ig-tbl td.c-bars, .ig-tbl td.c-dd { color: var(--text-2); }
 .ig-tbl td.c-q, .ig-tbl td.c-gap.is-at, .ig-tbl tr.is-ended td.c-bars { color: var(--muted); font-weight: 500; }
@@ -280,6 +280,10 @@ a.ig-chart:hover { box-shadow: inset 0 0 0 1px var(--ig-line); }
 .ig-tbl td.c-chart { width: 240px; padding: 6px 4px 6px 8px; }
 .ig-tbl .ig-chart { width: 240px; height: 72px; }
 .ig-tbl tr.is-dim .ig-chart { opacity: 0.6; }
+/* Ticker and sector on one line, the company under them, as on a card: the
+   pill takes no room from the name. Only a row that has a pill (no coin does). */
+.ig-tbl.has-chart .ig-symcell:has(.badge.sector) { flex-wrap: wrap; row-gap: 3px; }
+.ig-tbl.has-chart .ig-symcell:has(.badge.sector) .ig-name { order: 1; flex: 1 0 100%; }
 /* 1400px+: the Name column runs ~300px wider than the names need, so the
    row chart takes it (240x72 is a ~2px-a-bar tangle; 380x104 gives the
    price pane ~3px a bar and a readable volume strip). Below 1400 a wider

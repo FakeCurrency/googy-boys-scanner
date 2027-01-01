@@ -62,7 +62,7 @@ function sliceConst(name) {
 // is a separate realm and cross-realm deepStrictEqual fails on Array.prototype.
 const NAMES = ["esc", "stalledRows", "daysBetween", "dayWord", "boughtDay", "bookDay", "journalStop", "journalDay", "framing", "isAsx",
                "summarize", "fmtR", "money", "MKT", "riskClause", "slotsClause", "closePrice",
-               "fmtPx", "tipFor", "closeCell", "rowHTML", "pickHTML"];
+               "fmtPx", "tipFor", "closeCell", "sectorTag", "rowHTML", "pickHTML"];
 const body = NAMES.map(sliceConst).join("\n") +
   `\nreturn { ${NAMES.join(", ")} };`;
 const { esc, stalledRows, daysBetween, bookDay, journalStop, journalDay, framing, summarize, fmtR, riskClause, slotsClause,

@@ -1,4 +1,4 @@
-/* css/chart.css?v=63 */
+/* css/chart.css?v=64 */
 /* Chart page — full-height candlestick view */
 .chart-body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 
@@ -716,17 +716,25 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
 
 /* ── UI100 #79 (2026-10-20): the header's one line on a phone ───────────────
    .ct-line (back · ‹ n/N › · symbol · price · grade · side · ⋯) and .ct-extra
-   (market, sector, the quote's state, HIGH CONVICTION, the data-honesty
+   (market, the quote's state, HIGH CONVICTION, the data-honesty
    chips) are display:contents on a PC, so the strip is the one row it always
    was. At phone width it wrapped into four rows; now the line holds and ⋯
    opens the rest beneath it, with a dot on ⋯ while a warning chip is in
-   there (chart.js initHeaderMore). */
+   there (chart.js initHeaderMore).
+   .ct-id (1 Jan 2027) holds the ticker, the sector's word and the price: on a
+   phone the word takes a second small row under the pair, so the line loses no
+   width to it and the longest word is whole at 320px. The line's height is the
+   two rows' on every chart, a coin's included, so a word that lands late moves
+   nothing under the header. */
 .ct-line, .ct-extra { display: contents; }
+.ct-id { display: contents; }
 .ct-more { display: none; }
 .ct-dir-g { display: none; }
 @media (max-width: 680px) {
   .chart-top { gap: 8px; padding: 8px 12px; }
-  .ct-line { display: flex; align-items: center; gap: 6px; flex: 1 1 100%; min-width: 0; }
+  .ct-line { display: flex; align-items: center; gap: 6px; flex: 1 1 100%; min-width: 0; min-height: 34px; }
+  .ct-id { display: grid; grid-template-columns: minmax(0, auto) 1fr; align-items: center; gap: 2px 6px; flex: 0 1 auto; min-width: 0; }
+  .ct-id .badge.sector { grid-column: 1 / -1; grid-row: 2; justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 1px 7px; }
   .ct-extra { display: none; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 6px; }
   .chart-top.is-open .ct-extra { display: flex; }
   /* The arrow alone, as a round button; the link's text (its destination) is
@@ -773,6 +781,7 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
 @media (max-width: 340px) {
   .chart-top { padding-left: 8px; padding-right: 8px; }
   .ct-line { gap: 4px; }
+  .ct-id { column-gap: 4px; }
 }
 /* UI100 review (2026-10-20): 4H + D + 3D + W + ✏ at 320px. The one-line
    timeframe row (the 560px block) runs 21px short there and clipped every
@@ -807,3 +816,6 @@ body.ct-has-sheet:not(.is-replay) #ct-fab { display: grid; place-items: center; 
   .chart-top .back-link, .chart-top .ct-nav, .chart-top .ct-sym, .chart-top .ct-price { order: -2; }
   .chart-top .ct-barsat { order: -1; }
 }
+/* the sector word sits straight after the ticker on a PC (its own block: the one above is pinned as it stands) */
+@media (min-width: 681px) { .chart-top #ct-sector { order: -2; } .ct-also { display: none; } }
+.ct-also { white-space: normal; }   /* seven names have more to say than a 320px screen is wide */

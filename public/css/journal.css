@@ -1,4 +1,4 @@
-/* css/journal.css?v=61 */
+/* css/journal.css?v=62 */
 /* Journal / track-record page */
 /* ONE PAGE WIDTH (UI100 #56, 2026-10-20). The journal used to cap every block
    at 1100px, left-aligned inside the 1500px .wrap, so at 1440 the right third
@@ -121,6 +121,13 @@ details.jr-fold.jr-key { margin-bottom: 12px; }
   white-space: nowrap;
 }
 .jr-mkt { letter-spacing: .4px; }
+/* What the company does, in one word, after its market (the lists here, the quiet
+   trades in stalled.js). The deck's badge is 20px tall and made every row 5px
+   taller: 14px is the most a row has room for (measured 1 Jan 2027). */
+:is(.jr-sym, .st-sym) .badge.sector {
+  display: inline-block; margin-left: 7px; vertical-align: baseline; padding: 2px 6px; border: 0; border-radius: 5px;
+  font: 600 10px/1 var(--sans); letter-spacing: .04em; color: var(--muted-2);
+}
 /* "75% sold": this row's R and $ are only the part still held (25 Dec 2026). */
 .jr-part { color: var(--text-2); cursor: help; }
 /* review flag — flagged heavy at entry (a big share of the daily loss guard in
@@ -746,7 +753,7 @@ details.jr-fold.jr-fold-quiet > summary {
      beside the "best" note under R */
   .jr-open-tbl .jr-co { flex: 1 1 0; min-width: 0; max-width: none; line-height: 1.25; }
   .jr-open-tbl td.jr-sym::after { content: ""; order: 1; flex: 0 0 100%; height: 0; }
-  .jr-open-tbl :is(.jr-mkt, .jr-part, .jr-review, .jr-flip) { order: 2; }
+  .jr-open-tbl :is(.jr-mkt, .badge.sector, .jr-part, .jr-review, .jr-flip) { order: 2; }
   .jr-open-tbl .jr-mkt { margin-left: 0; }
   .jr-open-tbl .jr-setup, .jr-open-tbl td[data-label="Grade"] { display: none; }
   .jr-open-tbl td.jr-ur, .jr-open-tbl td.jr-ud { text-align: right; font-weight: 700; font-size: 13px; }
@@ -1041,9 +1048,11 @@ details.jr-fold.jr-fold-quiet > summary {
   .jr-plain-tbl tr:last-child { border-bottom: 0; }
   .jr-plain-tbl tr::after { content: ""; order: 3; flex: 0 0 100%; height: 5px; }
   .jr-plain-tbl td { order: 4; display: block; padding: 0; border: 0; text-align: left; white-space: nowrap; font: 500 12px/1.35 var(--mono); color: var(--text-2); }
-  .jr-plain-tbl td.jr-sym { order: 1; flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; font-size: 14px; }
+  .jr-plain-tbl td.jr-sym { order: 1; flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 7px; font-size: 14px; }
+  /* the gap spaces them, so one that does not fit starts its line at the edge */
+  .jr-plain-tbl td.jr-sym > *, .jr-plain-tbl .jr-sym > .badge.sector { margin-left: 0; }
   .jr-plain-tbl .jr-co { flex: 0 1 auto; min-width: 0; max-width: none; line-height: 1.25; }
-  .jr-plain-tbl :is(.jr-mkt, .jr-part) { flex: 0 0 auto; }
+  .jr-plain-tbl :is(.jr-mkt, .badge.sector, .jr-part) { flex: 0 0 auto; }
   .jr-plain-tbl td.jr-ud { order: 2; text-align: right; font-size: 13px; }
   .jr-plain-tbl td.jr-when, .jr-plain-tbl td.jr-why { order: 5; margin-left: auto; }
   .jr-closed-wrap .jr-plain-tbl td.jr-when { order: 4; margin-left: 0; }

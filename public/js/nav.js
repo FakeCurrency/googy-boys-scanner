@@ -1,4 +1,4 @@
-/* js/nav.js?v=42 */
+/* js/nav.js?v=43 */
 /* Shared site navigation — one nav, every page.
  *
  * The app grew to 13 pages but navigation stayed hub-and-spoke (everything via
@@ -640,13 +640,15 @@
     const sel = cpList.querySelector(".cp-item.is-sel");
     if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: "nearest" });
   }
+  // One word on what the company does, where this page has js/sector-label.js.
+  const cpSector = (t) => (window.VivekSector ? window.VivekSector.pill(t.m, t.s) : "");
   const CP_KIND = { bot: ["🤖", "bot position", "journal"] };
   const cpMineRow = (t) => {
     const [ico, label, src] = CP_KIND[t.kind] || ["•", "", "index"];
     return `<button class="cp-item" type="button" data-href="chart.html?m=${t.m}&s=${encodeURIComponent(t.s)}&mode=vivek&src=${src}" role="option">` +
       `<span class="cp-ico cp-mine" aria-hidden="true">${ico}</span>` +
-      `<span class="cp-lbl">${t.s}</span>` +
-      `<span class="cp-meta">${label} · ${MKT_LABEL[t.m] || t.m}</span></button>`;
+      `<span class="cp-lbl">${t.s}${cpSector(t)}</span>` +
+      `<span class="cp-meta"><span class="cp-kind">${label} · </span>${MKT_LABEL[t.m] || t.m}</span></button>`;
   };
   function cpRender() {
     const q = (cpInput.value || "").trim().toLowerCase();
@@ -677,7 +679,7 @@
           html += `<div class="cp-hd">Setups · all markets</div>` + hits.map((t) =>
             `<button class="cp-item" type="button" data-href="chart.html?m=${t.m}&s=${encodeURIComponent(t.s)}&mode=vivek" role="option">` +
             `<span class="cp-ico ${t.d === "SHORT" ? "cp-short" : "cp-long"}" aria-hidden="true">${t.d === "SHORT" ? "▼" : "▲"}</span>` +
-            `<span class="cp-lbl">${t.s}</span>` +
+            `<span class="cp-lbl">${t.s}${cpSector(t)}</span>` +
             `<span class="cp-meta">${t.g ? `<b class="cp-grade">${t.g}</b> · ` : ""}${MKT_LABEL[t.m]}</span></button>`).join("");
         } else if (!cmds.length) {
           html += `<div class="cp-note">No matching setup or command — the search covers names currently in the three scans.</div>`;
@@ -688,6 +690,7 @@
     cpPaintSel();
   }
   function cpOpen() {
+    if (window.VivekSector) window.VivekSector.load();   // a page with no tickers of its own has not asked yet
     cpEnsure();
     cpSel = 0;
     cpEl.hidden = false;

@@ -18,8 +18,8 @@
   <link rel="preload" as="font" type="font/woff2" href="fonts/inter-500.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="fonts/jbmono-600.woff2" crossorigin />
   <link rel="stylesheet" href="css/fonts.css?v=3" />
-  <link rel="stylesheet" href="css/styles.css?v=145" />
-  <link rel="stylesheet" href="css/chart.css?v=63" />
+  <link rel="stylesheet" href="css/styles.css?v=146" />
+  <link rel="stylesheet" href="css/chart.css?v=64" />
   <script src="vendor/lightweight-charts-4.1.3.js"></script>
   <script src="js/sw-register.js?v=7" defer></script>
 </head>
@@ -28,7 +28,10 @@
     <!-- UI100 #79 (2026-10-20): .ct-line is the header's one line on a phone
          (back, the prev/next arrows, symbol, price, grade, side); .ct-extra is
          everything else, opened there by the ⋯ button. On a PC both wrappers
-         are display:contents, so the strip still reads as one row. -->
+         are display:contents, so the strip still reads as one row.
+         The sector's word (1 Jan 2027, js/sector-label.js) is never behind ⋯:
+         .ct-id puts it straight after the ticker on a PC and on a small row
+         under the ticker and price on a phone. -->
     <div class="ct-line">
       <a class="back-link" href="index.html">← Dashboard</a>
       <span class="ct-nav" id="ct-nav" hidden>
@@ -36,15 +39,19 @@
         <span class="ct-nav-pos" id="ct-nav-pos"></span>
         <button class="ct-nav-btn" id="ct-next" type="button" title="Next setup (→)" aria-label="Next setup">›</button>
       </span>
-      <span class="ct-sym" id="ct-sym">—</span>
-      <span class="ct-price" id="ct-price">—</span>
+      <span class="ct-id">
+        <span class="ct-sym" id="ct-sym">—</span>
+        <span class="badge sector" id="ct-sector" hidden></span>
+        <span class="ct-price" id="ct-price">—</span>
+      </span>
       <span class="ct-grade" id="ct-grade"></span>
       <span class="badge dir" id="ct-dir" hidden>LONG</span>
-      <button class="ct-more" id="ct-more" type="button" aria-expanded="false" aria-controls="ct-extra" title="Market, sector, quote and chart notes">⋯</button>
+      <button class="ct-more" id="ct-more" type="button" aria-expanded="false" aria-controls="ct-extra" title="Market, quote and chart notes">⋯</button>
     </div>
     <div class="ct-extra" id="ct-extra">
+      <!-- "Zinc, also silver and lead": on a phone only, where the word above has no hover to say it -->
+      <span class="ct-delayed ct-also" id="ct-also" hidden></span>
       <span class="ct-market" id="ct-market" hidden title="Market this instrument is scanned in"></span>
-      <span class="badge sector" id="ct-sector" hidden></span>
       <span class="ct-live" id="ct-live" hidden>● LIVE</span>
       <span class="ct-delayed" id="ct-delayed" hidden title="Yahoo Finance quotes are delayed ~15 minutes">~15m delayed</span>
       <span class="ct-hiconv" id="ct-hiconv" hidden title="Armed A/A+ in one of the bot's entry cells">BOT CELL</span>
@@ -110,9 +117,10 @@
     <p class="cf-tvnote" id="cf-tvnote" hidden></p>
   </footer>
   <script src="js/util.js?v=6"></script>
-  <script src="js/phasemap-shared.js?v=34"></script>
+  <script src="js/sector-label.js?v=1"></script>
+  <script src="js/phasemap-shared.js?v=35"></script>
   <script src="js/chart-indicators.js?v=6"></script>
   <script src="js/fx.js?v=3"></script>
-  <script src="js/chart.js?v=160"></script>
+  <script src="js/chart.js?v=161"></script>
 </body>
 </html>

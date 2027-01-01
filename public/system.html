@@ -14,7 +14,7 @@
   <link rel="preload" as="font" type="font/woff2" href="fonts/inter-500.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="fonts/jbmono-600.woff2" crossorigin />
   <link rel="stylesheet" href="css/fonts.css?v=3" />
-  <link rel="stylesheet" href="css/styles.css?v=145" />
+  <link rel="stylesheet" href="css/styles.css?v=146" />
   <link rel="stylesheet" href="css/status.css?v=9" />
   <style>
     /* doc-local layout — everything else inherits the app theme */
@@ -259,7 +259,7 @@
         <tr><td>Open positions (all markets)</td><td class="rule" data-r="max_open_total">60</td><td>The binding book cap — ASX, NASDAQ and crypto share it, so the book concentrates wherever the A+ setups are instead of holding a fixed slice each. A full book benches new setups until something closes</td></tr>
         <tr><td>Positions per market</td><td class="rule" data-r="max_positions">60</td><td>Set equal to the total, so one market <em>can</em> hold the whole book — the shared cap above is what actually binds</td></tr>
         <tr><td>One per symbol</td><td class="rule" data-r="one_per_company">always, and one per company</td><td>No pyramiding, and two share classes of one company are the same bet (crypto exempt)</td></tr>
-        <tr><td>Per-sector cap</td><td class="rule amber" data-r="max_per_sector">6</td><td>The book can’t become one macro bet — counted per market: 6 × $2,500 is the same $15,000 of one sector the old 3 × $5,000 allowed (owner, 2026-09-27; unknown sectors exempt). Stock sectors are the 11 GICS groups, so banks and financial services count as one</td></tr>
+        <tr><td>Per-sector cap</td><td class="rule amber" data-r="max_per_sector">6</td><td>The book can’t become one macro bet — counted per market: 6 × $2,500 is the same $15,000 of one sector the old 3 × $5,000 allowed (owner, 2026-09-27; unknown sectors exempt). Stock sectors are the 11 GICS groups, so banks and financial services count as one. The word beside a ticker (GOLD, COPPER) is finer and is for reading only: this limit does not count it</td></tr>
         <tr><td>Price floor</td><td class="rule amber" data-r="min_price">ASX ≥ $0.05 · NASDAQ ≥ $1</td><td>Sub-floor spreads are worth multiple R — paper fills there are fiction</td></tr>
         <tr><td>Max stop distance</td><td class="rule amber" data-r="max_stop_pct">25% of entry</td><td>A −95% structural stop makes risk-sizing meaningless</td></tr>
         <tr><td>Min stop distance</td><td class="rule amber" data-r="min_stop_pct">1% of entry</td><td>A &lt;1% stop = a dead/pegged name — max-size position in something that never moves</td></tr>
@@ -353,6 +353,7 @@
         <tr><td><code>data/phasemap/&lt;m&gt;/latest.json</code> (+dated, charts/, stats/)</td><td>PhaseMap, after each close and overnight</td><td>PhaseMap pages, confluence</td></tr>
         <tr><td><code>data/&lt;m&gt;_spec.json</code> + <code>spec_charts/</code></td><td>Specs scan</td><td>SPECS page, confluence</td></tr>
         <tr><td><code>data/vivek_backtest*.json</code></td><td>Weekly lens backtest · monthly long-only backtest</td><td>Insights / evidence pages</td></tr>
+        <tr><td><code>data/sector_labels.json</code></td><td>Every scan, from a hand-checked list</td><td>The one word beside each ticker, on every page. The bot never reads it</td></tr>
         <tr><td><code>data/plan_odds_test.json</code></td><td>Nothing: the tests of 25 Dec 2026, each run once</td><td>Section 8 of this page</td></tr>
       </table>
       <p class="sys-note">The manual journal, the lens ★ watchlists and their Cloudflare KV sync were removed
@@ -419,7 +420,8 @@
   </main>
 
   <script src="js/util.js?v=6"></script>
-  <script src="js/nav.js?v=42"></script>
+  <script src="js/sector-label.js?v=1" data-lazy></script>
+  <script src="js/nav.js?v=43"></script>
   <script src="js/status.js?v=22"></script>
   <script src="js/system-backtest.js?v=15"></script>
   <script>

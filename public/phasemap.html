@@ -18,11 +18,12 @@
   <link rel="preload" as="font" type="font/woff2" href="fonts/inter-500.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="fonts/jbmono-600.woff2" crossorigin />
   <link rel="stylesheet" href="css/fonts.css?v=3" />
-  <link rel="stylesheet" href="css/styles.css?v=145" />
+  <link rel="stylesheet" href="css/styles.css?v=146" />
   <link rel="stylesheet" href="css/status.css?v=9" />
-  <link rel="stylesheet" href="css/phasemap.css?v=31" />
+  <link rel="stylesheet" href="css/phasemap.css?v=32" />
   <script src="js/util.js?v=6"></script>
-  <script src="js/nav.js?v=42"></script>
+  <script src="js/sector-label.js?v=1"></script>
+  <script src="js/nav.js?v=43"></script>
   <script src="js/status.js?v=22"></script>
   <script src="js/sw-register.js?v=7" defer></script>
 </head>
@@ -109,7 +110,7 @@
           <button class="pm-chip" data-sort="zrr" title="Zone R:R — distance to the first live target vs distance to the hard invalidation edge">Z-R:R</button>
         </div>
         <div class="pm-filter-group" id="pm-density-filter" role="group" aria-label="Density">
-          <button class="pm-chip" data-density="compact" title="One line per name: ticker, side, state, grade — maximum rows on screen">COMPACT</button>
+          <button class="pm-chip" data-density="compact" title="The most rows on screen: ticker, sector, side, state and grade">COMPACT</button>
           <button class="pm-chip" data-density="cozy" title="Ladder shown, narration clamped to two lines">COZY</button>
           <button class="pm-chip is-active" data-density="full" title="Everything — ladder, narration, metrics">FULL</button>
         </div>
@@ -138,7 +139,7 @@
       <div class="pm-gloss-body" id="pm-gloss-body"></div>
     </aside>
   </div>
-  <script src="js/phasemap-shared.js?v=34"></script>
-  <script src="js/phasemap.js?v=30"></script>
+  <script src="js/phasemap-shared.js?v=35"></script>
+  <script src="js/phasemap.js?v=31"></script>
 </body>
 </html>

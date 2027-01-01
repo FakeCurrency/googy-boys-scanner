@@ -21,12 +21,13 @@
        only once the rows painted, its swap grew each row 1px (CLS). -->
   <link rel="preload" as="font" type="font/woff2" href="fonts/jbmono-500.woff2" crossorigin />
   <link rel="stylesheet" href="css/fonts.css?v=3" />
-  <link rel="stylesheet" href="css/styles.css?v=145" />
+  <link rel="stylesheet" href="css/styles.css?v=146" />
   <link rel="stylesheet" href="css/status.css?v=9" />
-  <link rel="stylesheet" href="css/journal.css?v=61" />
-  <link rel="stylesheet" href="css/stalled.css?v=17" />
+  <link rel="stylesheet" href="css/journal.css?v=62" />
+  <link rel="stylesheet" href="css/stalled.css?v=18" />
   <script src="js/util.js?v=6"></script>
-  <script src="js/nav.js?v=42"></script>
+  <script src="js/sector-label.js?v=1"></script>
+  <script src="js/nav.js?v=43"></script>
   <!-- Start the book download now, before the page body and journal.js are
        read: journal.js shares this one request (nav.js VivekBook), and a
        failed first read is dropped and asked for again. -->
@@ -98,6 +99,8 @@
         <div><dt>Reclaim, break</dt><dd>Why it was bought. Reclaim: the price fell under its long-term average, then came
           back above it. Break: near that average, it went above its last high on heavy trading. Weekly, 3-Day or
           Daily is the price chart it happened on: one point a week, every three days, or a day.</dd></div>
+        <div><dt>Gold, retail, tech</dt><dd>The word beside a name says what the company does: what a miner digs, or its line of business.
+          It is there to read. The bot does not use it.</dd></div>
         <div><dt>Grade</dt><dd>How well the trade fitted the rules on the day it was bought, not how it went. The bot only
           buys A+ and A.</dd></div>
       </dl>
@@ -295,7 +298,7 @@
   </footer>
 
   <script src="js/fx.js?v=3"></script>
-  <script src="js/journal.js?v=123"></script>
-  <script src="js/stalled.js?v=26"></script>
+  <script src="js/journal.js?v=124"></script>
+  <script src="js/stalled.js?v=27"></script>
 </body>
 </html>

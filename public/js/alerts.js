@@ -1,4 +1,4 @@
-/* js/alerts.js?v=17 */
+/* js/alerts.js?v=18 */
 /* ALERTS page — the multi-lens alignment log (push delivery was removed
    2026-08-27, so this page is the only place they show). Reads
    public/data/phasemap/alert_history.json, a ROLLING window: confluence_alert
@@ -26,8 +26,8 @@
   // carries the date. Compact on purpose ("now", "12m", "5h", "3d" -- no
   // "ago"): at 360px a 5-letter NASDAQ row's second line has no room for
   // "23h ago · 12:59 pm", and the time would drop onto a third line.
-  // UI100 #93 (2026-10-20): the row is one line now, and on a phone only the
-  // clock time shows (.al-rel hides the relative part at <= 560px).
+  // UI100 #93 (2026-10-20): the row is one line (two on a phone since the
+  // sector's word, 2027-01-01), and on a phone only the clock time shows (.al-rel hides the relative part at <= 560px).
   // CANONICAL NULL-LAST SORT (owner spec, audit 2026-12-02): a missing value
   // (null, undefined, NaN, "") sorts LAST in both directions; the direction
   // is an argument, never sort-then-reverse.
@@ -56,12 +56,15 @@
                   byDay: {}, toggled: {} };
 
   // UI100 #93 (2026-10-20): one line per alignment — ticker · side · lens
-  // count · market · time. 797 of 800 logged rows were PHASEMAP + VIVEK, so
+  // count · market · sector (2027-01-01) · time; on a phone market and sector
+  // take a small second one. 797 of 800 logged rows were PHASEMAP + VIVEK, so
   // that pair is implied and named only in the tooltip; any other set of
   // lenses (every 3-lens row, a SPECS pair) is still spelled out. The blue
   // "new since your last visit" dot went (its gbs:alerts-seen key is still
   // written after a load, as a prior-use marker only -- see the fetch below).
   const IMPLIED_LENSES = "PHASEMAP + VIVEK";
+  // What the company does, in one word (js/sector-label.js): "" for a coin.
+  const secPill = (m, s) => (window.VivekSector ? window.VivekSector.pill(m, s) : "");
   function rowHTML(e) {
     const triple = e.count >= 3;
     const arrow = e.side === "short" ? "▼" : "▲";
@@ -73,8 +76,9 @@
       `<span class="pm-ticker">${esc(e.ticker)}</span>` +
       `<span class="pm-dir ${e.side === "short" ? "pm-dir-short" : "pm-dir-long"}">${arrow} ${esc(String(e.side).toUpperCase())}</span>` +
       `<span class="pm-conf${triple ? " pm-conf-3" : ""}">${triple ? "🎯" : "⨂"} ${esc(e.count)}</span>` +
-      `<span class="pm-sector">${esc(String(e.market).toUpperCase())}</span>` +
-      (lenses && lenses !== IMPLIED_LENSES ? `<span class="al-lenses">${esc(lenses)}</span>` : "") +
+      `<span class="al-tags"><span class="pm-sector">${esc(String(e.market).toUpperCase())}</span>` +
+      secPill(e.market, e.ticker) +
+      (lenses && lenses !== IMPLIED_LENSES ? `<span class="al-lenses">${esc(lenses)}</span>` : "") + `</span>` +
       `<span class="al-time" data-iso="${esc(e.date)}" title="${esc(melbTime(e.date))} · UTC ${esc(String(e.date).slice(11, 16))}">` +
         (relTime(e.date) && melbClock(e.date)
           ? `<span class="al-rel">${esc(relTime(e.date))} · </span>${esc(melbClock(e.date))}`
@@ -327,6 +331,7 @@
         return `<div class="pa-mg-row">` +
           `<a class="pa-mg-sym" href="chart.html?m=${paEsc(r.market)}&s=${encodeURIComponent(r.sym)}&mode=vivek" title="Open the chart">${paEsc(r.sym)}</a>` +
           `<span class="pa-mg-mkt">${MKT[r.market] || paEsc(r.market.toUpperCase())}</span>` +
+          secPill(r.market, r.sym) +
           `<span class="pa-mg-px">${paEsc(paWaitLabel(r.a))} <b>${paFmt(r.a.p)}</b></span>` +
           `<span class="pa-mg-ago" data-t="${paEsc(r.a.t || "")}">${paAgo(r.a.t)}</span>` +
           `<button class="pa-mg-del" type="button" data-pa-del="${paEsc(r.k)}|${r.idx}" title="Remove this alert" aria-label="Remove alert">✕</button>` +

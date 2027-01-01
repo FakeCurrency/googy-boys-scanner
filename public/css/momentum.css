@@ -1,4 +1,4 @@
-/* css/momentum.css?v=14 */
+/* css/momentum.css?v=15 */
 /* VIVEK MOMENTUM — the page's own styles.
  *
  * The MOMENTUM nav pill is styled like every other pill (UI100 #7,
@@ -139,7 +139,8 @@
 }
 
 .mo-main { min-width: 0; }
-.mo-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+/* the height is held for the sector's word, so one that lands late moves nothing */
+.mo-head { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 21px; }
 .mo-sym {
   font: 800 15px/1.1 var(--mono);
   color: var(--text);

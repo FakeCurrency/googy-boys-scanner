@@ -973,11 +973,11 @@ const CSS_CODE = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
 test("#79 the header is one line of identity, the rest behind ⋯ (display:contents on a PC)", () => {
   const line = HTML.slice(HTML.indexOf('<div class="ct-line">'), HTML.indexOf('<div class="ct-extra"'));
   const extra = HTML.slice(HTML.indexOf('<div class="ct-extra"'), HTML.indexOf("</header>"));
-  for (const id of ["ct-nav", "ct-sym", "ct-price", "ct-grade", "ct-dir", "ct-more"]) {
+  for (const id of ["ct-nav", "ct-sym", "ct-sector", "ct-price", "ct-grade", "ct-dir", "ct-more"]) {
     assert.ok(line.includes(`id="${id}"`), `${id} belongs on the one line`);
   }
   assert.ok(line.includes('class="back-link"'), "the back link is on the line");
-  for (const id of ["ct-market", "ct-sector", "ct-delayed", "ct-hiconv", "ct-fundwarn", "ct-datawarn", "ct-divadj"]) {
+  for (const id of ["ct-market", "ct-delayed", "ct-hiconv", "ct-fundwarn", "ct-datawarn", "ct-divadj"]) {
     assert.ok(extra.includes(`id="${id}"`), `${id} goes behind the ⋯ tap`);
   }
   assert.match(CSS_CODE, /\.ct-line, \.ct-extra \{ display: contents; \}/, "a PC still reads one strip");
@@ -989,6 +989,41 @@ test("#79 the header is one line of identity, the rest behind ⋯ (display:conte
   assert.match(more, /\.ct-fundwarn/, "a hidden warning chip lights the ⋯ dot");
   assert.match(fnSrc("boot"), /initHeaderMore\(\);/);
   assert.match(fnSrc("header"), /class="ct-dir-g" aria-hidden="true">\$\{isShort \? "▼" : "▲"\}/);
+});
+
+test("the header says the sector's word for this market and ticker, never the exchange's own group", async () => {
+  // owner, 1 Jan 2027: "We need each ticker to state which SECTOR it belongs to"
+  const el = { textContent: "", title: "", hidden: true };
+  let words = null;                                    // the published file: not in yet
+  const asked = [];
+  const api = { of: (...a) => { asked.push(a); return words && a[0] !== "crypto" ? words[String(a[1]).toUpperCase()] || null : null; },
+                load: async () => { words = { BHM: { word: "ZINC", title: "Zinc, also silver and lead" } }; } };
+  const paint = (market, slot) => new Function("$", "market", "window", `${fnSrc("paintSector")} return paintSector;`)(
+    (sel) => (sel === "#ct-sector" ? slot : null), market, { VivekSector: api });
+  paint("asx", el)({ symbol: "BHM", sector: "Materials" });
+  assert.deepEqual([el.hidden, el.textContent], [true, ""], "the file is not in: no word, and not \"Materials\"");
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual([el.hidden, el.textContent, el.title], [false, "ZINC", "Zinc, also silver and lead"], "filled when it lands");
+  assert.deepEqual(asked[0], ["asx", "BHM"], "by market and ticker alone");
+  paint("asx", el)({ symbol: "ZZZ", sector: "" });
+  assert.deepEqual([el.hidden, el.textContent], [true, ""], "no word: the last name's does not stay");
+  paint("crypto", el)({ symbol: "TRX", sector: "Crypto" });
+  assert.equal(el.hidden, true, "PhaseMap files a coin under \"Crypto\": a coin shows no word");
+  paint("asx", null)({ symbol: "BHM", sector: "" });   // fail() and the picker replace the page: no slot, no throw
+  await new Promise((r) => setImmediate(r));
+  // A return visit paints the copy kept on the device. A word corrected since is put right when the file lands, on the
+  // chart as on every other page; and a phone, with no hover, reads the rest behind the three dots.
+  let kept = { word: "IRON ORE", title: "" };
+  const also = { hidden: true, textContent: "" }, had = { hidden: true, textContent: "", title: "" };
+  const again = new Function("$", "market", "window", `${fnSrc("paintSector")} return paintSector;`)((sel) => ({ "#ct-sector": had, "#ct-also": also }[sel] || null), "asx",
+    { VivekSector: { of: () => kept, load: async () => { kept = { word: "COPPER", title: "Copper, also iron ore" }; return true; } } });
+  again({ symbol: "BHP" });
+  assert.deepEqual([had.textContent, also.hidden], ["IRON ORE", true]);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual([had.textContent, also.hidden, also.textContent], ["COPPER", false, "Copper, also iron ore"]);
+  assert.match(fnSrc("header"), /paintSector\(d\);/);
+  assert.ok(!/d\.sector/.test(fnSrc("header")), "the header prints the exchange's group again");
+  assert.match(fnSrc("isFundReit"), /sector: d\.sector/, "the FUND / REIT chip still reads the raw group");
 });
 
 test("#80 one setup line: the MTF read and Claude's position, no boxed banners", () => {

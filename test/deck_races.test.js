@@ -135,6 +135,7 @@ function sortHarness(caps) {
     const isFundReit = (r) => !!r.fund;
     const mcapOf = (r) => caps[r.symbol] || 0;
     const { cmpNullLast } = VivekUtil;
+    const sectorWord = () => "";
     ${constSrc(APP, "numKey")}${constSrc(APP, "sectorSortKey")}${constSrc(APP, "deckOrder")}
     ${fnSrc(APP, "sortRows")}
     return { sortRows, cmpNullLast };`)(caps || {});
@@ -757,7 +758,7 @@ test("S: the warm-up is idle work at boot and after a market switch, never under
     const btn = { dataset: { market: "nasdaq" }, disabled: false, setAttribute() {},
       classList: { contains: () => false, toggle() {} }, addEventListener: (ev, fn) => { on[ev] = fn; } };
     const state = { market: "asx" };
-    const env2 = Object.assign({}, env, { load: () => second.p, state, isMarket: () => true, paintTabs() {}, savePrefs() {},
+    const env2 = Object.assign({}, env, { load: () => second.p, state, isMarket: () => true, paintTabs() {}, savePrefs() {}, forgetLinkedSector() {},
       document: { querySelectorAll: () => [btn] } });
     new Function(...Object.keys(env2), click)(...Object.values(env2));
     on.click(); await tick();

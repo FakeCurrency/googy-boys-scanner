@@ -1,4 +1,4 @@
-/* css/stalled.css?v=17 */
+/* css/stalled.css?v=18 */
 /* STALLED — the position decision surface (2026-08-01). See public/js/stalled.js.
    ONE LINE UNTIL TAPPED (UI100 #54, 2026-10-20): the strip is a <details>,
    shut by default — "💤 21 quiet trades" and one sentence — under the open
@@ -76,16 +76,20 @@
      left the rows for the folded Emergency close section, 2026-10-14.) */
   .st-row {
     grid-template-columns: minmax(56px, auto) minmax(0, 1fr);
-    grid-template-areas: "sym days" "r call";
-    gap: 4px 10px; padding: 8px 2px;
+    grid-template-areas: "sym days" "mkt sect" "r call";
+    gap: 3px 10px; padding: 8px 2px;
   }
   .st-row.st-cols, .st-grade { display: none; }
-  .st-sym  { grid-area: sym; }
+  /* the cell's own parts stand in the grid: what the company does goes in the
+     empty place beside its market, and "held" stays in one line down the list */
+  .st-sym  { display: contents; }
+  .st-sym .st-chart { grid-area: sym; }
+  .st-row .st-sym .badge.sector { grid-area: sect; justify-self: start; margin-left: 0; }
   .st-days { grid-area: days; }
   .st-held { display: inline; }
   .st-r    { grid-area: r; text-align: left; }
   .st-call { grid-area: call; }
-  .st-sym em { display: block; margin: 2px 0 0; }
+  .st-sym em { grid-area: mkt; align-self: center; margin: 0; }
   /* (The 45vh inner scroll box — 32 rows at ~70px pushed the book ~2,000px
      down and reflowed it on load — went with UI100 #54: the list is folded
      shut, so it only takes room once tapped open, and a scroll box inside the

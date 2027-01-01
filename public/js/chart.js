@@ -1,4 +1,4 @@
-/* js/chart.js?v=160 */
+/* js/chart.js?v=161 */
 /* =========================================================================
    Chart page — candlestick chart (lightweight-charts) with each lens's own
    overlays (moving averages + entry/stop/target levels) on every timeframe.
@@ -2691,6 +2691,23 @@
   }
 
 
+  // THE SECTOR'S WORD (owner, 1 Jan 2027: "We need each ticker to state which
+  // SECTOR it belongs to"): js/sector-label.js's word for this market and
+  // ticker. `d.sector` stays the exchange's own group, because the FUND / REIT
+  // chip reads it (isFundReit); it is never printed.
+  function paintSector(d, asked) {
+    const el = $("#ct-sector"), also = $("#ct-also");
+    const api = typeof window !== "undefined" ? window.VivekSector : null;
+    if (!el || !api) return;                 // fail() and emptyState() replace the page
+    const w = api.of(market, d.symbol);
+    el.textContent = w ? w.word : "";
+    el.title = w ? w.title : "";
+    el.hidden = !w;
+    if (also) { also.textContent = w ? w.title : ""; also.hidden = !(w && w.title); }   // a phone has no hover: behind ⋯
+    // Once more when the file is in: until then it is the copy kept on the device, or nothing.
+    if (!asked) api.load().then((moved) => { if (moved || !w) paintSector(d, true); });
+  }
+
   function header(d) {
     const cur = d.currency_symbol || "";
     hideSkeleton();
@@ -2701,7 +2718,7 @@
       const lbl = MARKET_LABEL[market] || market.toUpperCase();
       mk.textContent = lbl; mk.dataset.mk = chartMarket; mk.hidden = false;
     }
-    if (d.sector) { const s = $("#ct-sector"); s.textContent = d.sector; s.hidden = false; }
+    paintSector(d);
     const fw = $("#ct-fundwarn");
     if (fw) fw.hidden = !isFundReit(d);
     checkRecentDividend(d);
@@ -6222,7 +6239,7 @@
   }
 
   // UI100 #79 (2026-10-20): on a phone the header is one line (chart.css) and
-  // ⋯ opens the rest -- market, sector, the quote's state, HIGH CONVICTION,
+  // ⋯ opens the rest -- market, the quote's state, HIGH CONVICTION,
   // the data-honesty chips. A warning chip in there lights a dot on the
   // button, so a closed group never hides a "don't trust this blindly" note
   // without a trace. Those chips are un-hidden by fetches that land at any

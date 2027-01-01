@@ -1,4 +1,4 @@
-/* js/stalled.js?v=26 */
+/* js/stalled.js?v=27 */
 /* STALLED — the position decision surface (2026-08-01).
 
    Renders the positions the stale probe has already flagged (`stale_pinged`,
@@ -277,6 +277,8 @@
     ? ((x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R")(+v.toFixed(2) || 0) : "—";
   const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
   const MKT = { asx: "ASX", nasdaq: "NASDAQ", crypto: "CRYPTO" };
+  // What the company does, in one word (js/sector-label.js): "" for a coin, and with no label file.
+  const sectorTag = (pos) => { const VS = (typeof window !== "undefined" && window.VivekSector) || null; return VS ? VS.pill(pos.market, pos.symbol) : ""; };
 
   // US$ when the ASX share could be converted; otherwise each currency on its
   // own, never one figure that silently mixes them.
@@ -350,7 +352,7 @@
     const href = `chart.html?m=${encodeURIComponent(String(pos.market || ""))}&s=${encodeURIComponent(sym)}&mode=vivek&src=journal`;
     return `<div class="st-row st-${f.kind}" data-row="${esc(String(pos.market || "").toLowerCase() + ":" + sym)}">
       <span class="st-sym"><a class="st-chart" href="${esc(href)}" title="Open the ${esc(sym)} chart"><b>${esc(sym)}</b></a>
-        <em>${esc(MKT[pos.market] || String(pos.market || "").toUpperCase())}</em></span>
+        <em>${esc(MKT[pos.market] || String(pos.market || "").toUpperCase())}</em>${sectorTag(pos)}</span>
       <span class="st-days" title="Bought ${held == null ? "?" : held} day${held === 1 ? "" : "s"} ago, on ${esc(dayWord(boughtDay(pos)))}. Last noted as quiet ${marked == null ? "?" : marked} day${marked === 1 ? "" : "s"} ago.">
         ${held == null ? "—" : `<i class="st-held">held </i>${held} day${held === 1 ? "" : "s"}`}</span>
       <span class="st-r ${ur == null ? "" : ur >= 0 ? "st-up" : "st-down"}">${fmtR(ur)}</span>

@@ -1,4 +1,4 @@
-/* js/phasemap-shared.js?v=34 */
+/* js/phasemap-shared.js?v=35 */
 /* PHASEMAP shared helpers (window.PM) — loaded by index,
    phasemap, specs, momentum and chart (the PhaseMap chart lives in chart.js).
    Everything rendered comes straight from the scan snapshot — nothing freestyle. */
@@ -198,15 +198,19 @@ window.PM = (() => {
     return FUND_KW_RE.test(name);
   }
 
-  function identityHTML(rec) {
+  function identityHTML(rec, market) {
     const bits = [];
+    const pill = sectorPillHTML(market, rec.ticker);
+    if (pill) bits.push(pill);
     if (rec.name && rec.name !== rec.ticker) bits.push(esc(rec.name));
-    if (rec.sector) bits.push(`<span class="pm-sector">${esc(rec.sector)}</span>`);
-    const fund = isFundReit(rec)
-      ? `<span class="pm-tag pm-tag-fund">FUND / REIT</span>` : "";
-    if (!bits.length && !fund) return "";
-    return `<div class="pm-identity">${bits.join(" · ")} ${fund}</div>`;
+    // the fund test reads the record's own sector, never the label
+    if (isFundReit(rec)) bits.push(`<span class="pm-tag pm-tag-fund">FUND / REIT</span>`);
+    return bits.length ? `<div class="pm-identity">${bits.join(" ")}</div>` : "";
   }
+  // What the company does, in one word (js/sector-label.js), for the pages that share
+  // this file. Looked up beside the record: rec.sector stays the exchange's own label.
+  const sectorPillHTML = (market, symbol) =>
+    (typeof window !== "undefined" && window.VivekSector ? window.VivekSector.pill(market, symbol) : "");
 
   /* Non-color glyph per state — direction/state must survive greyscale and
      red-green colorblindness (WCAG 1.4.1: color is never the only signal). */
@@ -484,7 +488,8 @@ window.PM = (() => {
      capped list of aligned names, triples as pulsing beacons, links to the
      combined chart. UI100 #75 (2026-10-20): the label carries the evidence
      note, "ALIGNMENT" can drop on a phone, and "+N more" is a button the
-     page wires to show the rest. */
+     page wires to show the rest. The sector's word is in a name's tooltip only
+     (2027-01-01): a phone fits these names to the pixel. */
   function confluenceBannerHTML(rows, market, cap = 10) {
     if (!rows || !rows.length) return "";
     return `<span class="conf-banner-label" title="${esc(CONFLUENCE_UNPROVEN)}">⨂ MULTI-LENS<span class="conf-banner-long"> ALIGNMENT</span></span>` +
@@ -493,7 +498,8 @@ window.PM = (() => {
         const arrow = x.side === "short" ? "▼" : "▲";
         const cls = x.count >= 3 ? "pm-conf pm-conf-3" : "";
         const tag = x.count >= 3 ? "🎯 " : "";
-        return `<a class="${cls}" title="${esc(x.lenses.join(" + "))} — open the combined chart" ` +
+        const word = typeof window !== "undefined" && window.VivekSector ? window.VivekSector.word(market, x.ticker) : "";
+        return `<a class="${cls}" title="${esc((word ? word + " · " : "") + x.lenses.join(" + "))} — open the combined chart" ` +
           `href="chart.html?m=${market}&s=${encodeURIComponent(x.ticker)}&pm=1${dir}">` +
           `${tag}${esc(x.ticker)} ${arrow}${x.count >= 3 ? " ×3" : ""}</a>`;
       }).join("") +
@@ -621,7 +627,7 @@ window.PM = (() => {
   }
 
   return { fmtPrice, fmtEdges, fmtBand, fmtTurnover, fmtDay, esc,
-           ladderHTML, metricsHTML, headBadgesHTML, warnTagsHTML, identityHTML,
+           ladderHTML, metricsHTML, headBadgesHTML, warnTagsHTML, identityHTML, sectorPillHTML,
            stepperHTML, whyHTML, whyListHTML, glossaryHTML, stripDisclaimer,
            isFundReit, toggleSpeak, stopSpeak,
            loadConfluence, loadPhaseMapRows, CONFLUENCE_UNPROVEN,

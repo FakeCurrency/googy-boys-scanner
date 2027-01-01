@@ -1,4 +1,4 @@
-/* js/journal.js?v=123 */
+/* js/journal.js?v=124 */
 /* Paper-trade journal — Claude's paper book (data/vivek_bot_book.json),
  * written server-side every scan and read-only here. (The manual "Me" book
  * that sat beside it — localStorage + KV sync — was removed 2026-09-21.)
@@ -517,6 +517,10 @@
   // two can never disagree); without it (journal.html always loads it) the
   // fallback above stands, captioned as a bare rate.
   let FX_INFO = null;
+  async function loadLabels() {
+    const VS = typeof window !== "undefined" ? window.VivekSector : null;
+    if (VS && !VS.any()) await withTimeout(VS.load(), 1500).catch(() => {});   // a first visit only, and never for long: after it the words are on the device
+  }
   async function loadFx() {
     const VF = typeof window !== "undefined" ? window.VivekFx : null;
     if (!VF) return;
@@ -1045,6 +1049,8 @@
     const m = marketOf(t);
     return `<span class="jr-mkt">${MKT_LABEL[m] || up(m)}</span>`;
   }
+  // What the company does, in one word (js/sector-label.js). "" for a coin and for a name with no label.
+  const sectorTag = (t) => { const VS = typeof window !== "undefined" ? window.VivekSector : null; return VS ? VS.pill(marketOf(t), t.symbol) : ""; };
   // Held-plan passthrough (2026-08-20): the chart never recomputes a trade's
   // levels — it reads them from whatever it's given. Left to a bare s=/m=
   // link it falls back to the LIVE scan's current guess for that ticker,
@@ -1080,7 +1086,7 @@
   };
   const symCell = (t, plain) =>
     `<td class="jr-sym" data-label="Trade"><a class="jr-symlink" href="chart.html?s=${esc(t.symbol)}&m=${marketOf(t)}&src=journal${heldPlanQS(t)}" title="${esc(nameOf(t) ? `${nameOf(t)}: open its chart` : `Open the ${String(t.symbol || "").toUpperCase()} chart`)}">` +
-    `${dirChip(t.direction)}${up(t.symbol)}</a>${shortName(t) ? `<span class="jr-co">${esc(shortName(t))}</span>` : ""}${marketChip(t)}${plain ? partChip(t) : setupChip(t) + partChip(t) + reviewChip(t) + flipChip(t)}</td>`;
+    `${dirChip(t.direction)}${up(t.symbol)}</a>${shortName(t) ? `<span class="jr-co">${esc(shortName(t))}</span>` : ""}${marketChip(t)}${sectorTag(t)}${plain ? partChip(t) : setupChip(t) + partChip(t) + reviewChip(t) + flipChip(t)}</td>`;
   // Date + time stamp from a parsed epoch (opened_at is a real UTC instant).
   function stamp(ms) {
     if (ms == null) return "—";
@@ -1333,7 +1339,9 @@
         });
       return `<div class="jr-sec-line"><b>${esc(mk.toUpperCase())}</b> ${parts.join(" · ") || "none"}</div>`;
     });
-    return { html: lines.join(""), full };
+    // The word beside a name (GOLD, RETAIL) is narrower than these groups, which are
+    // the ones the bot's limit counts by: said here, or "gold 1" and "materials 2/6" read as a fault.
+    return { html: lines.join("") + (lines.length ? `<div class="jr-sec-line">The bot counts by these wide groups: a gold miner and a copper miner are both materials. The word beside a name is only there to read.</div>` : ""), full };
   }
   function paintCapacity(open) {
     const sec = $("#sec-open");
@@ -3837,7 +3845,7 @@
     // the repaint that follows it, so the rows land in space that was already
     // theirs (the before/after CLS is noted at .jr-loading in journal.css).
     try {
-      await Promise.all([loadBotRules(), loadBot(), loadScanMeta(), loadFx()]);
+      await Promise.all([loadBotRules(), loadBot(), loadScanMeta(), loadFx(), loadLabels()]);
       renderAll();
     } finally {
       document.body.classList.remove("jr-loading");

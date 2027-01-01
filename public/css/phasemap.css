@@ -1,4 +1,4 @@
-/* css/phasemap.css?v=31 */
+/* css/phasemap.css?v=32 */
 /* ============================================================ PHASEMAP page
    Zone colour system (spec Section 8 — keep ALL PhaseMap colours here):
    amber = accumulation / trap · red = manipulation & invalidation ·
@@ -91,10 +91,9 @@
 }
 .pm-speak.is-speaking { color: var(--green); border-color: var(--green); }
 
-.pm-identity {
-  font-size: 14px; color: var(--text-2); margin: 4px 0 0;
-  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-}
+.pm-identity { font-size: 14px; line-height: 21px; color: var(--text-2); margin: 4px 0 0; }
+.pm-identity .badge.sector, .pm-identity .pm-tag { display: inline-block; line-height: 1; vertical-align: 1px; }
+.pm-identity .badge.sector { margin-right: 3px; }
 .pm-sector {
   font-family: var(--mono); font-size: 10px; color: var(--muted);
   border: 1px solid var(--border); padding: 1px 6px; border-radius: 3px;
@@ -285,6 +284,8 @@
 .pm-sub { font-family: var(--sans); font-weight: 500; }
 .pm-lg-section h3 { font-family: var(--sans); font-weight: 800; letter-spacing: 0.02em; }
 .al-lenses { font-family: var(--sans); }
+.al-tags { display: contents; }
+.al-row .badge.sector { padding: 3px 8px; }
 
 /* ALERTS: collapsible day groups (2026-07-10) */
 .al-day-group { margin: 12px 0; }
@@ -364,7 +365,8 @@
 .pm-active-clear { color: var(--red-ink); border-color: rgba(255,69,58,0.4); background: transparent; }
 
 /* density modes. UI100 #68 (2026-10-20): COMPACT renders the head line
-   only (phasemap.js builds nothing else), one line that never wraps — the
+   only (phasemap.js builds nothing else; on a phone the sector's word has a
+   small second one, 2027-01-01), one line that never wraps — the
    extras box is one chip tall, so a chip that does not fit drops out of
    sight instead of wrapping the row. COZY drops the zone sources; its stats
    line is not rendered at all. Both clamp the prose (#70, below).
@@ -388,6 +390,10 @@
 .pm-density-compact .pm-card-head > .pm-tag { flex: none; white-space: nowrap; }
 .pm-density-compact .pm-dir, .pm-density-compact .pm-state,
 .pm-density-compact .pm-tier { padding: 2px 8px; font-size: 10.5px; }
+/* the sector sits beside the ticker, in a column of its own so the chips still line up */
+.pm-density-compact .pm-head-sec { flex: none; min-width: 112px; display: flex; }   /* the longest word: MINING SERVICES */
+.pm-density-compact .pm-head-sec .badge.sector { padding: 3px 8px; }
+.pm-density-compact .pm-head-sec:empty { display: none; }   /* no word for this name: no empty cell or line */
 /* row-gap > the box height: a wrapped line starts below the clip */
 .pm-density-compact .pm-head-extra {
   display: flex; flex-wrap: wrap; align-items: center; gap: 24px 6px;
@@ -593,7 +599,8 @@ body.pm-gloss-open { overflow: hidden; }
   .al-time { font-size: 12px; }
   .al-row .pm-conf, .al-row .pm-sector { font-size: 11px; }
   .al-row { column-gap: 7px; }   /* the 11px chips need the room on one line */
-  /* UI100 #93: one line from 375px. The relative "32m · " goes on a phone
+  /* UI100 #93: one line from 375px, and a second for market and sector
+     (2027-01-01). The relative "32m · " goes on a phone
      (the day heading and the clock time say it); ticker and side line up. */
   .al-rel { display: none; }
   .al-sub { font-size: 13px; }
@@ -602,7 +609,9 @@ body.pm-gloss-open { overflow: hidden; }
   /* UI100 review (2026-10-20): a row that names its lenses (SPECS pairs, every
      triple) cannot fit one phone line; the lens list takes a second line of
      its own so the time stays on the first, in the same column as the rest. */
-  .al-lenses { order: 1; flex-basis: 100%; }
+  .al-row { row-gap: 5px; }
+  .al-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; order: 1; flex: 1 0 100%; min-width: 0; }
+  .al-row .badge.sector { padding: 2px 7px; }
   /* the ticker filter takes the rest of its row so the placeholder fits */
   .pm-filter-group:has(.al-search) { flex: 1 1 100%; min-width: 0; }
   .al-search { flex: 1 1 auto; width: auto; min-width: 0; }
@@ -653,9 +662,6 @@ body.pm-gloss-open { overflow: hidden; }
 
 /* SPECS rows */
 .sp-row .row-chips { flex-wrap: wrap; }   /* specs has no "+N" chip: wrap, never clip */
-@media (max-width: 900px) {                 /* a long GICS name squeezed the company name to one letter */
-  .sp-row .badge.sector { max-width: min(100%, 180px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-}
 /* a closed row's "View chart" link was still a Tab stop; hide it once the
    collapse has finished (0.2s), show it at once on open */
 .sp-row .detail-inner { visibility: hidden; transition: visibility 0s linear 0.2s; }
@@ -673,9 +679,10 @@ body.pm-gloss-open { overflow: hidden; }
   /* the grade / sort / search strip scrolled sideways with the search box
      off-screen: wrap it instead */
   .controls:has(#sp-search) { flex-wrap: wrap; overflow-x: visible; }
-  /* UI100 #98 (2026-10-20): no sector chip on a phone row — it only ever
-     showed "TECHNOLOGY HARDWAR…" and pushed the name down a line */
-  .sp-row .badge.sector { display: none; }
+  /* line 2 = the sector and the name, as on the deck */
+  .sp-row .rname { display: flex; align-items: center; gap: 6px; flex-basis: 100%; order: 5; min-width: 0; }
+  .sp-row .rname .cname { flex: 1 1 0; }
+  .sp-row .badge.sector { padding: 2px 7px; }
 }
 
 /* ═══ UI100 (2026-10-20) — the PhaseMap pages (main.pm-page), calmer and
@@ -840,6 +847,13 @@ body.pm-gloss-open { overflow: hidden; }
   .pm-density-compact .pm-tier, .pm-density-compact .pm-card-head > .pm-tag { padding: 2px 4px; letter-spacing: 0; }
 }
 
+/* A phone has no room beside the chips: the sector takes a line of its own. */
+@media (max-width: 560px) {
+  .pm-page .pm-density-compact .pm-head-sec { order: 1; flex: 0 0 calc(100% - var(--pm-hgap, 4px)); min-width: 0; height: 17px; align-items: center; }
+  .pm-page .pm-density-compact .pm-head-sec .badge.sector { padding: 2px 7px; }
+  .pm-page .pm-density-compact .pm-card-head { row-gap: 3px; }
+  .pm-page .pm-density-compact .pm-card-link { contain-intrinsic-size: auto 42px; }
+}
 /* ONE phone rule for the ticker search box (PHASEMAP + SPECS). It has to sit
    last: three earlier .pm-search rules set width:130px and would override it.
    It takes the rest of its row, or a row of its own, so the placeholder

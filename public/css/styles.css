@@ -1,4 +1,4 @@
-/* css/styles.css?v=145 */
+/* css/styles.css?v=146 */
 /* ===========================================================================
    VIVEK 5.0 — dark theme
    Began as a dense terminal skin (hairline borders, JetBrains Mono labels,
@@ -587,6 +587,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 .badge.dir.long  { color: var(--green); background: var(--green-soft); }
 .badge.dir.short { color: var(--red-ink);   background: var(--red-soft); }
 .badge.sector { color: var(--text-2); background: var(--fill); }
+.badge.sector[hidden] { display: none !important; }   /* drawn before its word is in (js/sector-label.js): over any page's own display */
 .badge.mcap       { color: var(--text-2); background: var(--fill); font-weight: 700; }
 .badge.mcap-small { color: var(--orange); background: var(--orange-soft); font-weight: 700; }
 .badge.mcap-hot   { color: var(--red-ink);    background: var(--red-soft);    font-weight: 700; }
@@ -1046,7 +1047,7 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
   border: 1px solid var(--separator);
 }
 .sr-row {
-  display: grid; grid-template-columns: 32px 80px 1fr auto;
+  display: grid; grid-template-columns: 32px minmax(80px, max-content) 1fr auto;
   align-items: center; gap: 10px; padding: 11px 16px;
   text-decoration: none; color: var(--text);
   border-bottom: 0.5px solid var(--separator); transition: background .1s;
@@ -1079,6 +1080,7 @@ body.debug-mode .row-copy-debug { display: inline-flex; }
 }
 .sr-grade { font: 800 11.5px/1 var(--sans); }
 .sr-sym { font: 700 14px/1 var(--sans); letter-spacing: -0.01em; }
+.sr-sym .badge.sector { margin-left: 7px; padding-top: 3px; padding-bottom: 3px; vertical-align: 1px; }
 .sr-name { font: 500 13px/1 var(--sans); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sr-price { font: 600 13px/1 var(--sans); color: var(--text-2); text-align: right; }
 .sr-empty { padding: 16px; text-align: center; color: var(--muted); font-size: 14px; }
@@ -2408,6 +2410,8 @@ body { letter-spacing: -0.012em; }
 .cp-ico.cp-short { color: var(--red-ink); }
 .cp-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-item .cp-lbl { font-family: var(--sans); }
+@media (max-width: 400px) { .cp-kind { display: none; } }   /* the heading says "Yours" and the robot says whose: the room is the sector's */
+.cp-lbl .badge.sector { margin-left: 8px; padding-top: 2px; padding-bottom: 2px; vertical-align: 1px; }
 .cp-meta { flex: 0 0 auto; color: var(--muted); font: 600 11px/1 var(--mono); }
 .cp-grade { color: var(--grade-aplus, #2fd07f); }
 .cp-note { padding: 12px 10px; color: var(--muted); font: 500 12px/1.5 var(--sans); }
@@ -2894,12 +2898,13 @@ body.has-site-tabs #gbs-update-nudge { bottom: calc(76px + env(safe-area-inset-b
 
 /* ── Desktop plan column + tab-bar marker (UI refresh 2026-10-14) ──────────
  * .row-plan: IN / SL / TP1 in the empty middle of a wide row card (app.js
- * planCol). Hidden below 1100px, where the card has no spare width.
+ * planCol). Hidden below 1140px, where the card has no spare width (1100px
+ * until the sector's word joined the name's line, 2027-01-01).
  * .site-tab position:relative: the active-tab accent (.site-tab.is-here::before,
  * position:absolute) had no positioned tab to anchor to, so it centred on the
  * whole fixed bar and always sat over the middle (PHASEMAP) tab. */
 .row-plan { display: none; }
-@media (min-width: 1100px) {
+@media (min-width: 1140px) {
   #results .row { grid-template-columns: 68px minmax(0, 1fr) auto auto auto; }
   body.density-compact #results .row { grid-template-columns: 50px minmax(0, 1fr) auto auto auto; }
   #results .row-plan {
@@ -2946,4 +2951,53 @@ body.has-site-tabs #gbs-update-nudge { bottom: calc(76px + env(safe-area-inset-b
   .al-time, .al-day-count, .al-day-date, .ml-dates, .ml-time, .fc-date,
   .scan-fresh, .seg-count, .nav-count, .tf-sub) {
   font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ── The sector word on a ticker, and the menu that filters by it (owner,
+   2027-01-01). One quiet grey pill for every word, the market-cap pill's twin:
+   no colour says one sector is better than another. */
+button.badge.sector { appearance: none; -webkit-appearance: none; cursor: pointer; flex: 0 0 auto; margin: 0; touch-action: manipulation; }
+button.badge.sector:hover, button.badge.sector[aria-pressed="true"] { border-color: var(--border-2); color: var(--text); }
+.row-chips .sec-phone, .row-line1 .sec-phone { display: none; }
+/* On a PC the word follows the market cap. In the narrow band a NASDAQ row has no room
+   for both: the word goes first there, so it is the cap that gives way. */
+@media (min-width: 681px) and (max-width: 759px) {
+  .row-line1 .rname > .badge:not(.sector) { order: 1; }
+  .row-line1 .rname > .cname { order: 2; }
+}
+#toolbar .tb-sector i { font-style: normal; font-size: 10px; color: var(--muted-2); }
+#toolbar .tb-sector.is-active i { color: rgba(255,255,255,0.85); }
+#toolbar .tb-sector[hidden] { display: none; }
+.sector-menu { position: fixed; display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
+  width: min(340px, calc(100vw - 16px)); overflow-y: auto; overscroll-behavior: contain; }
+.sm-item { appearance: none; -webkit-appearance: none; border: 0; background: none; cursor: pointer;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 34px; padding: 6px 9px;
+  border-radius: 8px; color: var(--text); font: 600 12.5px/1.2 var(--sans); text-align: left; }
+.sm-item:first-child { grid-column: 1 / -1; }
+.sm-item b { font: 700 12px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
+.sm-item:hover { background: var(--fill); }
+.sm-item[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.sm-item[aria-pressed="true"] b { color: rgba(255,255,255,0.85); }
+@media (max-width: 680px) {
+  .row-line1 .sec-pc { display: none; }
+  .row-chips .sec-phone { display: block; position: relative; }
+  /* a row with no chips (a dimmed fund) has no such line, and grows none for the word: it stands by the ticker */
+  .row-line1 .sec-phone { display: block; padding: 2px 7px; }
+  /* the strip's margins are padding now: the same picture, and the word's thumb
+     area may use them (overflow: hidden clips at the padding's edge) */
+  .row-wrap:not(.sp-row) .row-chips { margin: 0; padding: 0 10px 8px 12px; max-height: 30px; }
+  .row-chips .sec-phone::after { content: ""; position: absolute; inset: -4px -2px -8px -12px; }
+  .sm-item { min-height: 44px; font-size: 14px; }
+}
+@media (max-width: 350px) { .row-wrap:not(.sp-row) .row-chips > .sec-phone { letter-spacing: 0; padding-left: 5px; padding-right: 5px; } }
+
+/* ALERTS, "Your price-alert lines" on a phone: with the sector's word the row no longer
+   fits one line (the page scrolled sideways), so the price takes a second. */
+@media (max-width: 560px) {
+  .pa-mg-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 2px 7px; }
+  .pa-mg-sym { min-width: 0; }
+  .pa-mg-row .badge.sector { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 2px 7px; }
+  .pa-mg-del { grid-column: 4; grid-row: 1; }
+  .pa-mg-px { grid-column: 1 / 4; grid-row: 2; }
+  .pa-mg-ago { grid-column: 4; grid-row: 2; }
 }

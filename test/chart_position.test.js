@@ -977,9 +977,9 @@ test("a header that prints PhaseMap's grade and side says PM; the scanner's own 
     const els = {};
     const mk = () => ({ textContent: "", innerHTML: "", title: "", hidden: false, style: {}, dataset: {},
       classList: { toggle() {} } });
-    new Function("$", "document", "hideSkeleton", "isFundReit", "checkRecentDividend", "fmt", "convictionCells",
+    new Function("$", "document", "hideSkeleton", "paintSector", "isFundReit", "checkRecentDividend", "fmt", "convictionCells",
       "MARKET_LABEL", "market", "chartMarket", "GRADE_VAR", `${constSrc("esc")} ${fnSrc("header")} return header;`)(
-      (sel) => (els[sel] = els[sel] || mk()), {}, () => {}, () => false, () => {}, String, () => [],
+      (sel) => (els[sel] = els[sel] || mk()), {}, () => {}, () => {}, () => false, () => {}, String, () => [],
       {}, "asx", "asx", { WATCH: "grey", "A+": "green" })(Object.assign({ symbol: "PME", price: 276.51 }, d));
     const g = els["#ct-grade"], side = els["#ct-dir"];
     const words = (e) => (e.hidden ? "" : e.innerHTML.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());

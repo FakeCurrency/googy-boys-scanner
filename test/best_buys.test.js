@@ -44,6 +44,7 @@
 const assert = require("assert").strict;
 const fs = require("fs");
 const path = require("path");
+const { loadSector, FIXTURE: SECTOR_FIXTURE } = require("./_vivek_sector");
 
 const ROOT = path.join(__dirname, "..");
 const PUB = path.join(ROOT, "public");
@@ -79,13 +80,15 @@ assert.ok(A > 0 && B > A, "best-buys.js no longer has its pure block marks");
 const NAMES = ["CHART_RETRY_MS", "CHART_MAX_TRIES", "obj", "MARKETS", "SETUPS", "SETUP_LABEL", "NO_SECTOR", "CCY", "HIDDEN_KEY", "STALE_WEEKDAY_H", "CH",
   "KEPT_FIGURES", "num", "melbDay", "fmtNum", "fmtMoney", "dayLabel", "cleanName", "chartHref", "listUrl", "chartsUrl",
   "hiddenKey", "isHidden", "hiddenEntry", "withHidden", "withoutHidden", "readHidden", "writeHidden", "hiddenList",
-  "rowsFor", "countsFor", "groupBySector", "setupSentence", "figures", "meaningItems", "weekdayHours", "staleOf",
+  "rowsFor", "filed", "countsFor", "groupBySector", "setupSentence", "figures", "meaningItems", "weekdayHours", "staleOf",
   "coverage", "chartsState", "seriesFor", "chartSVG", "chartHTML", "legendHTML", "rowHTML", "listHTML", "hiddenHTML",
   "TIMEFRAMES", "SIZES", "SIZE_KEY", "isSize", "stats", "chartScale", "chartY", "chartMarks", "timeframeOf",
   "overlayHTML", "jumpHTML", "TF_ORDER", "FILE_TAG", "TF_KEY", "CHART_TF", "isTf", "countsIn", "isWeekly", "span", "fileTag"];
-const BB = new Function("PM",
+// The company's one word, by the shipped helper, off the words the browser fixture keeps.
+const VivekSector = loadSector();
+const BB = new Function("PM", "VivekSector",
   "const esc = PM.esc; const { fmtPrice, fmtMelb } = PM;\n" + SRC.slice(A, B) +
-  `\nreturn { ${NAMES.join(", ")} };`)(PM);
+  `\nreturn { ${NAMES.join(", ")} };`)(PM, VivekSector);
 
 const ASX = fixture("asx.json"), ASX_CH = fixture("asx_charts.json");
 const NAS = fixture("nasdaq.json"), NAS_CH = fixture("nasdaq_charts.json");
@@ -96,6 +99,39 @@ const memStore = (seed) => {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, map: m };
 };
 const deadStore = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+
+console.log("\n-- the company's one word (owner, 1 Jan 2027) --");
+test("every card says what the company does, on every list, between the ticker and the name", () => {
+  let worded = 0;
+  for (const [d, c, market] of [[ASX, ASX_CH, "asx"], [NAS, NAS_CH, "nasdaq"], [ASX_W, ASX_W_CH, "asx"]]) {
+    for (const r of d.results) {
+      const html = BB.rowHTML(r, market, d.params, c, "ok", d.timeframe), want = VivekSector.pill(market, r.symbol);
+      assert.ok(html.includes(`</a><span class="bb-id">${want}<span class="bb-name">`), `${r.symbol}: ${want || "(no word)"}`);
+      assert.ok(!/<a|<button/.test(want), "a plain word: tap to filter is the main list's alone");
+      if (want) worded++;
+    }
+  }
+  assert.ok(worded > 30, `${worded} cards with a word`);
+});
+test("a card never says TECH under \"No sector listed\": it goes under the sector its word belongs to", () => {
+  const bare = (symbol) => ({ symbol, sector_key: "", sector_name: "" });
+  const file = JSON.parse(SECTOR_FIXTURE), tech = file.labels.nasdaq.TECH.split(" ")[0];
+  assert.deepEqual(BB.filed(bare(tech), "nasdaq"), { symbol: tech, sector_key: "information technology", sector_name: "Information technology" });
+  const none = bare("DGT"), own = { symbol: tech, sector_key: "industrials", sector_name: "Industrials" };
+  assert.equal(BB.filed(none, "asx"), none, "a name with no word stays where it was");
+  assert.equal(BB.filed(own, "nasdaq"), own, "the list's own sector always wins");
+  const groups = BB.groupBySector(NAS.results.filter((r) => r.setup === "retest").map((r) => BB.filed(r, "nasdaq")));
+  assert.equal(new Set(groups.map((g) => g.name.toLowerCase())).size, groups.length, "no second heading for a sector the list already has");
+});
+
+test("a narrow card gives the word and the name a line of their own, and holds its height while the words load", () => {
+  const body = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(body, /\.bb-id \{ display: contents; \}/, "one line on a wide card");
+  const at = body.indexOf("@media (max-width: 680px), (min-width: 934px) and (max-width: 1279px) {");
+  const narrow = body.slice(at, body.indexOf("\n}", at));
+  assert.ok(at > 0 && /\.bb-head \{ flex-wrap: wrap;/.test(narrow), "a phone, and two cards to a row under 1280px");
+  assert.match(narrow, /\.bb-id \{ display: flex;[^}]*flex: 1 0 100%;[^}]*min-height: \d+px;/);
+});
 
 console.log("\n-- the fixtures --");
 test("each market has both lists, several sectors, a row with no sector, and bars for every row", () => {
@@ -919,7 +955,7 @@ test("the list on screen is painted off the file's own timeframe: its hidden nam
   const paint = (state) => {
     const page = fakePage();
     const { renderList } = pageFn(["renderList"], { state, $: (id) => (id === "bb-retry" ? null : page.$(id)), obj: (x) => (x && typeof x === "object" ? x : {}),
-      rowsFor: BB.rowsFor, chartsState: BB.chartsState, listHTML: BB.listHTML, legendHTML: BB.legendHTML, jumpHTML: BB.jumpHTML,
+      rowsFor: BB.rowsFor, filed: BB.filed, chartsState: BB.chartsState, listHTML: BB.listHTML, legendHTML: BB.legendHTML, jumpHTML: BB.jumpHTML,
       emptyHTML: () => "EMPTY", load() {} });
     renderList();
     return page.els;
@@ -1085,11 +1121,11 @@ test("the page is built like the other lens pages", () => {
   const mk = HTML.slice(HTML.indexOf('id="bb-market"'), HTML.indexOf('id="site-nav"'));
   assert.deepEqual([...mk.matchAll(/data-market="(\w+)"/g)].map((m) => m[1]), ["asx", "nasdaq"]);
   assert.match(HTML, /<\/header>\s*<script src="js\/clocks\.js\?v=\d+"><\/script>/);
-  const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=6", "js/util.js?v=", "js/nav.js?v=",
-    "js/phasemap-shared.js?v=", "js/best-buys.js?v=6"].map((s) => HTML.indexOf(s));
+  const order = ["js/telemetry.js?v=", "css/styles.css?v=", "css/best-buys.css?v=7", "js/util.js?v=", "js/sector-label.js?v=", "js/nav.js?v=",
+    "js/phasemap-shared.js?v=", "js/best-buys.js?v=7"].map((s) => HTML.indexOf(s));
   assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), `load order ${order}`);
-  assert.ok(SRC.startsWith("/* js/best-buys.js?v=6 */\n"));
-  assert.ok(CSS.startsWith("/* css/best-buys.css?v=6 */\n"));
+  assert.ok(SRC.startsWith("/* js/best-buys.js?v=7 */\n"));
+  assert.ok(CSS.startsWith("/* css/best-buys.css?v=7 */\n"));
   for (const id of ["bb-title", "bb-stamp", "bb-dot", "bb-sub", "bb-cover", "bb-toggle", "bb-what", "bb-meaning",
     "bb-legend", "bb-list", "bb-hid-n", "bb-hid-body", "bb-copy", "bb-copy-box", "bb-unsaved", "bb-size", "bb-jump", "bb-tf"]) {
     assert.equal((HTML.match(new RegExp(`id="${id}"`, "g")) || []).length, 1, id);
