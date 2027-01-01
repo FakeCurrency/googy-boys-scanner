@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "lens": "best_buys",
-  "generated_at": "2026-12-31T06:10:10+00:00",
+  "generated_at": "2027-01-01T06:21:46+00:00",
   "market": "asx",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-31",
@@ -44,55 +44,31 @@
     "min_bars": 120
   },
   "summary": {
-    "universe": 2062,
-    "downloaded": 1456,
-    "screened": 459,
-    "stale_frames": 1,
+    "universe": 2060,
+    "downloaded": 1844,
+    "screened": 455,
+    "stale_frames": 2,
     "skipped_by_reason": {
-      "short history": 31,
+      "short history": 30,
       "too many days with no trade": 8,
-      "turnover under the floor": 1347
+      "turnover under the floor": 1349
     },
-    "coiled": 34,
-    "retest": 54,
-    "products_left_out": 19,
+    "coiled": 33,
+    "retest": 64,
+    "products_left_out": 23,
     "no_sector": 0,
     "errors": 0,
     "cache": {
-      "fresh": 1456,
-      "reused": 390,
-      "merged": 1846,
-      "universe": 2062,
+      "fresh": 1844,
+      "reused": 0,
+      "merged": 1844,
+      "universe": 2060,
       "stale_dropped": 0,
       "refused": 0
     },
-    "elapsed_s": 348.9
+    "elapsed_s": 320.3
   },
   "results": [
-    {
-      "setup": "coiled",
-      "symbol": "SEK",
-      "yf": "SEK.AX",
-      "name": "Seek Limited",
-      "sector": "Media & Entertainment",
-      "sector_key": "communication services",
-      "sector_name": "Communication services",
-      "last_bar": "2026-12-30",
-      "price": 13.77,
-      "turnover": 19053402.0,
-      "vs_sma_fast_pct": 2.5,
-      "vs_sma_slow_pct": 2.04,
-      "range_pos": 0.674,
-      "rsi": 54.8,
-      "change_pct": -0.72,
-      "high_close": 14.58,
-      "bars_since_high": 37,
-      "below_high_pct": 5.56,
-      "atr_pct": 2.88,
-      "atr_rank": 0.02,
-      "ema_spread_pct": 2.18,
-      "data_age_days": 1
-    },
     {
       "setup": "coiled",
       "symbol": "AOV",
@@ -115,7 +91,7 @@
       "atr_pct": 2.7,
       "atr_rank": 0.155,
       "ema_spread_pct": 3.02,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -125,44 +101,20 @@
       "sector": "Consumer Discretionary Distribution & Retail",
       "sector_key": "consumer discretionary",
       "sector_name": "Consumer discretionary",
-      "last_bar": "2026-12-30",
-      "price": 5.85,
-      "turnover": 513733.0,
-      "vs_sma_fast_pct": 0.43,
-      "vs_sma_slow_pct": 3.96,
-      "range_pos": 0.758,
-      "rsi": 55.5,
-      "change_pct": 2.27,
+      "last_bar": "2026-12-31",
+      "price": 5.93,
+      "turnover": 497397.0,
+      "vs_sma_fast_pct": 1.91,
+      "vs_sma_slow_pct": 5.1,
+      "range_pos": 0.816,
+      "rsi": 58.7,
+      "change_pct": 4.22,
       "high_close": 6.08,
-      "bars_since_high": 20,
-      "below_high_pct": 3.78,
-      "atr_pct": 3.38,
-      "atr_rank": 0.115,
-      "ema_spread_pct": 3.11,
-      "data_age_days": 1
-    },
-    {
-      "setup": "coiled",
-      "symbol": "SHV",
-      "yf": "SHV.AX",
-      "name": "Select Harvests Limited",
-      "sector": "Food, Beverage & Tobacco",
-      "sector_key": "consumer staples",
-      "sector_name": "Consumer staples",
-      "last_bar": "2026-12-30",
-      "price": 4.91,
-      "turnover": 3401589.0,
-      "vs_sma_fast_pct": 0.39,
-      "vs_sma_slow_pct": 9.75,
-      "range_pos": 0.838,
-      "rsi": 57.1,
-      "change_pct": 3.15,
-      "high_close": 5.03382,
-      "bars_since_high": 23,
-      "below_high_pct": 2.46,
-      "atr_pct": 2.82,
-      "atr_rank": 0.005,
-      "ema_spread_pct": 4.98,
+      "bars_since_high": 21,
+      "below_high_pct": 2.47,
+      "atr_pct": 3.26,
+      "atr_rank": 0.098,
+      "ema_spread_pct": 3.29,
       "data_age_days": 1
     },
     {
@@ -187,7 +139,7 @@
       "atr_pct": 2.64,
       "atr_rank": 0.005,
       "ema_spread_pct": 1.11,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -211,7 +163,7 @@
       "atr_pct": 3.4,
       "atr_rank": 0.045,
       "ema_spread_pct": 1.78,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -235,7 +187,7 @@
       "atr_pct": 3.79,
       "atr_rank": 0.04,
       "ema_spread_pct": 4.09,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -259,7 +211,7 @@
       "atr_pct": 2.32,
       "atr_rank": 0.005,
       "ema_spread_pct": 2.63,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -283,7 +235,7 @@
       "atr_pct": 1.89,
       "atr_rank": 0.07,
       "ema_spread_pct": 1.5,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -307,7 +259,7 @@
       "atr_pct": 2.52,
       "atr_rank": 0.065,
       "ema_spread_pct": 3.19,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -331,7 +283,7 @@
       "atr_pct": 2.55,
       "atr_rank": 0.005,
       "ema_spread_pct": 2.17,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -355,7 +307,7 @@
       "atr_pct": 2.46,
       "atr_rank": 0.005,
       "ema_spread_pct": 4.24,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -379,7 +331,7 @@
       "atr_pct": 2.78,
       "atr_rank": 0.005,
       "ema_spread_pct": 4.59,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -389,20 +341,20 @@
       "sector": "Capital Goods",
       "sector_key": "industrials",
       "sector_name": "Industrials",
-      "last_bar": "2026-12-30",
-      "price": 42.33,
-      "turnover": 24686232.0,
-      "vs_sma_fast_pct": 1.62,
-      "vs_sma_slow_pct": 2.58,
-      "range_pos": 0.707,
-      "rsi": 57.8,
-      "change_pct": 2.15,
+      "last_bar": "2026-12-31",
+      "price": 42.1,
+      "turnover": 24242899.0,
+      "vs_sma_fast_pct": 1.07,
+      "vs_sma_slow_pct": 1.89,
+      "range_pos": 0.675,
+      "rsi": 55.5,
+      "change_pct": 1.18,
       "high_close": 43.65,
-      "bars_since_high": 34,
-      "below_high_pct": 3.02,
-      "atr_pct": 1.91,
-      "atr_rank": 0.095,
-      "ema_spread_pct": 1.6,
+      "bars_since_high": 35,
+      "below_high_pct": 3.55,
+      "atr_pct": 1.86,
+      "atr_rank": 0.085,
+      "ema_spread_pct": 1.63,
       "data_age_days": 1
     },
     {
@@ -413,20 +365,20 @@
       "sector": "Capital Goods",
       "sector_key": "industrials",
       "sector_name": "Industrials",
-      "last_bar": "2026-12-30",
-      "price": 7.85,
-      "turnover": 611571.0,
-      "vs_sma_fast_pct": 5.68,
-      "vs_sma_slow_pct": 9.72,
-      "range_pos": 0.759,
-      "rsi": 64.7,
-      "change_pct": 3.15,
-      "high_close": 8.13,
+      "last_bar": "2026-12-31",
+      "price": 7.81,
+      "turnover": 595094.0,
+      "vs_sma_fast_pct": 4.59,
+      "vs_sma_slow_pct": 8.94,
+      "range_pos": 0.822,
+      "rsi": 63.0,
+      "change_pct": 2.36,
+      "high_close": 8.1,
       "bars_since_high": 59,
-      "below_high_pct": 3.44,
-      "atr_pct": 2.96,
-      "atr_rank": 0.015,
-      "ema_spread_pct": 4.28,
+      "below_high_pct": 3.58,
+      "atr_pct": 2.86,
+      "atr_rank": 0.005,
+      "ema_spread_pct": 4.4,
       "data_age_days": 1
     },
     {
@@ -437,20 +389,20 @@
       "sector": "Capital Goods",
       "sector_key": "industrials",
       "sector_name": "Industrials",
-      "last_bar": "2026-12-30",
-      "price": 10.01,
-      "turnover": 5055831.0,
-      "vs_sma_fast_pct": 8.6,
-      "vs_sma_slow_pct": 10.58,
-      "range_pos": 0.577,
-      "rsi": 61.8,
-      "change_pct": 1.83,
-      "high_close": 11.31,
+      "last_bar": "2026-12-31",
+      "price": 10.04,
+      "turnover": 4757548.0,
+      "vs_sma_fast_pct": 7.93,
+      "vs_sma_slow_pct": 10.69,
+      "range_pos": 0.584,
+      "rsi": 62.2,
+      "change_pct": 4.04,
+      "high_close": 11.27,
       "bars_since_high": 59,
-      "below_high_pct": 11.49,
-      "atr_pct": 4.41,
-      "atr_rank": 0.18,
-      "ema_spread_pct": 3.99,
+      "below_high_pct": 10.91,
+      "atr_pct": 4.32,
+      "atr_rank": 0.14,
+      "ema_spread_pct": 4.43,
       "data_age_days": 1
     },
     {
@@ -461,19 +413,19 @@
       "sector": "Transportation",
       "sector_key": "industrials",
       "sector_name": "Industrials",
-      "last_bar": "2026-12-30",
-      "price": 2.69,
-      "turnover": 3197010.0,
-      "vs_sma_fast_pct": 0.67,
-      "vs_sma_slow_pct": 1.54,
-      "range_pos": 0.618,
-      "rsi": 51.4,
-      "change_pct": 3.86,
+      "last_bar": "2026-12-31",
+      "price": 2.67,
+      "turnover": 3047112.0,
+      "vs_sma_fast_pct": 0.06,
+      "vs_sma_slow_pct": 0.6,
+      "range_pos": 0.585,
+      "rsi": 49.5,
+      "change_pct": 2.3,
       "high_close": 2.9,
-      "bars_since_high": 33,
-      "below_high_pct": 7.24,
-      "atr_pct": 3.04,
-      "atr_rank": 0.01,
+      "bars_since_high": 34,
+      "below_high_pct": 7.93,
+      "atr_pct": 2.95,
+      "atr_rank": 0.005,
       "ema_spread_pct": 0.14,
       "data_age_days": 1
     },
@@ -485,20 +437,20 @@
       "sector": "Capital Goods",
       "sector_key": "industrials",
       "sector_name": "Industrials",
-      "last_bar": "2026-12-30",
-      "price": 5.41,
-      "turnover": 21684652.0,
-      "vs_sma_fast_pct": 5.08,
-      "vs_sma_slow_pct": 3.3,
-      "range_pos": 0.563,
-      "rsi": 61.9,
-      "change_pct": 3.24,
+      "last_bar": "2026-12-31",
+      "price": 5.39,
+      "turnover": 21460922.0,
+      "vs_sma_fast_pct": 4.2,
+      "vs_sma_slow_pct": 3.12,
+      "range_pos": 0.551,
+      "rsi": 60.7,
+      "change_pct": 3.65,
       "high_close": 6.11,
-      "bars_since_high": 58,
-      "below_high_pct": 11.46,
-      "atr_pct": 2.56,
-      "atr_rank": 0.49,
-      "ema_spread_pct": 1.86,
+      "bars_since_high": 59,
+      "below_high_pct": 11.78,
+      "atr_pct": 2.45,
+      "atr_rank": 0.385,
+      "ema_spread_pct": 2.0,
       "data_age_days": 1
     },
     {
@@ -523,7 +475,7 @@
       "atr_pct": 2.65,
       "atr_rank": 0.255,
       "ema_spread_pct": 4.58,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -533,20 +485,20 @@
       "sector": "Software & Services",
       "sector_key": "information technology",
       "sector_name": "Information technology",
-      "last_bar": "2026-12-30",
-      "price": 32.89,
-      "turnover": 42927395.0,
-      "vs_sma_fast_pct": 4.64,
-      "vs_sma_slow_pct": 3.25,
-      "range_pos": 0.638,
-      "rsi": 60.9,
-      "change_pct": 2.24,
+      "last_bar": "2026-12-31",
+      "price": 32.94,
+      "turnover": 42622235.0,
+      "vs_sma_fast_pct": 4.57,
+      "vs_sma_slow_pct": 3.29,
+      "range_pos": 0.647,
+      "rsi": 61.2,
+      "change_pct": 3.36,
       "high_close": 34.8014,
-      "bars_since_high": 29,
-      "below_high_pct": 5.49,
-      "atr_pct": 2.56,
+      "bars_since_high": 30,
+      "below_high_pct": 5.35,
+      "atr_pct": 2.52,
       "atr_rank": 0.005,
-      "ema_spread_pct": 1.29,
+      "ema_spread_pct": 1.65,
       "data_age_days": 1
     },
     {
@@ -571,7 +523,7 @@
       "atr_pct": 7.03,
       "atr_rank": 0.48,
       "ema_spread_pct": 4.25,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -595,7 +547,7 @@
       "atr_pct": 2.14,
       "atr_rank": 0.145,
       "ema_spread_pct": 1.27,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -619,7 +571,7 @@
       "atr_pct": 5.99,
       "atr_rank": 0.325,
       "ema_spread_pct": 4.12,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -643,7 +595,7 @@
       "atr_pct": 5.24,
       "atr_rank": 0.025,
       "ema_spread_pct": 1.52,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -667,7 +619,7 @@
       "atr_pct": 6.47,
       "atr_rank": 0.08,
       "ema_spread_pct": 4.11,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -691,7 +643,7 @@
       "atr_pct": 7.45,
       "atr_rank": 0.125,
       "ema_spread_pct": 2.33,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -715,7 +667,7 @@
       "atr_pct": 4.37,
       "atr_rank": 0.255,
       "ema_spread_pct": 4.5,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -739,7 +691,7 @@
       "atr_pct": 1.78,
       "atr_rank": 0.005,
       "ema_spread_pct": 1.84,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -763,7 +715,7 @@
       "atr_pct": 4.39,
       "atr_rank": 0.01,
       "ema_spread_pct": 5.96,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -787,7 +739,7 @@
       "atr_pct": 3.14,
       "atr_rank": 0.01,
       "ema_spread_pct": 0.82,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -797,20 +749,44 @@
       "sector": "Materials",
       "sector_key": "materials",
       "sector_name": "Materials",
-      "last_bar": "2026-12-30",
-      "price": 4.71,
-      "turnover": 62759916.0,
-      "vs_sma_fast_pct": 3.2,
-      "vs_sma_slow_pct": 6.16,
-      "range_pos": 0.676,
-      "rsi": 61.5,
-      "change_pct": 1.29,
-      "high_close": 5.03,
-      "bars_since_high": 59,
-      "below_high_pct": 6.36,
-      "atr_pct": 2.28,
-      "atr_rank": 0.005,
-      "ema_spread_pct": 2.36,
+      "last_bar": "2026-12-31",
+      "price": 4.81,
+      "turnover": 62368105.0,
+      "vs_sma_fast_pct": 4.99,
+      "vs_sma_slow_pct": 8.21,
+      "range_pos": 0.768,
+      "rsi": 66.2,
+      "change_pct": 3.66,
+      "high_close": 5.01,
+      "bars_since_high": 56,
+      "below_high_pct": 3.99,
+      "atr_pct": 2.38,
+      "atr_rank": 0.015,
+      "ema_spread_pct": 2.73,
+      "data_age_days": 1
+    },
+    {
+      "setup": "coiled",
+      "symbol": "VMM",
+      "yf": "VMM.AX",
+      "name": "Viridis Mining and Minerals Limited",
+      "sector": "Materials",
+      "sector_key": "materials",
+      "sector_name": "Materials",
+      "last_bar": "2026-12-31",
+      "price": 3.17,
+      "turnover": 3407365.0,
+      "vs_sma_fast_pct": 16.22,
+      "vs_sma_slow_pct": 7.39,
+      "range_pos": 0.613,
+      "rsi": 61.6,
+      "change_pct": 15.27,
+      "high_close": 3.91,
+      "bars_since_high": 43,
+      "below_high_pct": 18.93,
+      "atr_pct": 7.63,
+      "atr_rank": 0.475,
+      "ema_spread_pct": 2.9,
       "data_age_days": 1
     },
     {
@@ -835,7 +811,7 @@
       "atr_pct": 3.03,
       "atr_rank": 0.035,
       "ema_spread_pct": 2.24,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -845,20 +821,20 @@
       "sector": "Real Estate Management & Development",
       "sector_key": "real estate",
       "sector_name": "Real estate",
-      "last_bar": "2026-12-30",
-      "price": 5.54,
-      "turnover": 542085.0,
-      "vs_sma_fast_pct": 2.08,
-      "vs_sma_slow_pct": 3.68,
-      "range_pos": 0.716,
-      "rsi": 60.5,
-      "change_pct": 1.84,
+      "last_bar": "2026-12-31",
+      "price": 5.44,
+      "turnover": 519273.0,
+      "vs_sma_fast_pct": 0.1,
+      "vs_sma_slow_pct": 1.73,
+      "range_pos": 0.623,
+      "rsi": 51.6,
+      "change_pct": -0.18,
       "high_close": 5.66,
-      "bars_since_high": 56,
-      "below_high_pct": 2.12,
-      "atr_pct": 2.54,
-      "atr_rank": 0.05,
-      "ema_spread_pct": 1.17,
+      "bars_since_high": 57,
+      "below_high_pct": 3.89,
+      "atr_pct": 2.57,
+      "atr_rank": 0.065,
+      "ema_spread_pct": 1.0,
       "data_age_days": 1
     },
     {
@@ -883,7 +859,7 @@
       "atr_pct": 1.65,
       "atr_rank": 0.025,
       "ema_spread_pct": 1.21,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -907,7 +883,7 @@
       "atr_pct": 2.69,
       "atr_rank": 0.22,
       "ema_spread_pct": 3.4,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -931,7 +907,7 @@
       "atr_pct": 2.09,
       "atr_rank": 0.005,
       "ema_spread_pct": 5.48,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -955,7 +931,7 @@
       "atr_pct": 2.05,
       "atr_rank": 0.2,
       "ema_spread_pct": 6.11,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -979,7 +955,79 @@
       "atr_pct": 2.59,
       "atr_rank": 0.07,
       "ema_spread_pct": 4.09,
-      "data_age_days": 0
+      "data_age_days": 1
+    },
+    {
+      "setup": "retest",
+      "symbol": "SPK",
+      "yf": "SPK.AX",
+      "name": "Spark New Zealand Limited",
+      "sector": "Telecommunication Services",
+      "sector_key": "communication services",
+      "sector_name": "Communication services",
+      "last_bar": "2026-12-31",
+      "price": 1.91,
+      "turnover": 2294315.0,
+      "vs_sma_fast_pct": 3.08,
+      "vs_sma_slow_pct": 9.32,
+      "range_pos": 0.906,
+      "rsi": 66.7,
+      "change_pct": 0.26,
+      "high_close": 1.945,
+      "bars_since_high": 1,
+      "below_high_pct": 1.8,
+      "atr_pct": 1.76,
+      "atr_rank": 0.11,
+      "ema_spread_pct": 5.87,
+      "data_age_days": 1
+    },
+    {
+      "setup": "retest",
+      "symbol": "TLS",
+      "yf": "TLS.AX",
+      "name": "Telstra Group Limited",
+      "sector": "Telecommunication Services",
+      "sector_key": "communication services",
+      "sector_name": "Communication services",
+      "last_bar": "2026-12-31",
+      "price": 5.26,
+      "turnover": 120120829.0,
+      "vs_sma_fast_pct": 0.45,
+      "vs_sma_slow_pct": 2.41,
+      "range_pos": 0.854,
+      "rsi": 54.6,
+      "change_pct": 0.77,
+      "high_close": 5.35,
+      "bars_since_high": 1,
+      "below_high_pct": 1.68,
+      "atr_pct": 1.44,
+      "atr_rank": 0.425,
+      "ema_spread_pct": 2.05,
+      "data_age_days": 1
+    },
+    {
+      "setup": "retest",
+      "symbol": "TPG",
+      "yf": "TPG.AX",
+      "name": "TPG Telecom Limited",
+      "sector": "Telecommunication Services",
+      "sector_key": "communication services",
+      "sector_name": "Communication services",
+      "last_bar": "2026-12-31",
+      "price": 4.3,
+      "turnover": 27695192.0,
+      "vs_sma_fast_pct": 0.67,
+      "vs_sma_slow_pct": 5.33,
+      "range_pos": 0.865,
+      "rsi": 58.3,
+      "change_pct": -1.38,
+      "high_close": 4.38,
+      "bars_since_high": 2,
+      "below_high_pct": 1.83,
+      "atr_pct": 1.71,
+      "atr_rank": 0.035,
+      "ema_spread_pct": 4.4,
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1003,7 +1051,7 @@
       "atr_pct": 1.56,
       "atr_rank": 0.01,
       "ema_spread_pct": 4.31,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1027,7 +1075,7 @@
       "atr_pct": 2.72,
       "atr_rank": 0.005,
       "ema_spread_pct": 3.44,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1051,7 +1099,7 @@
       "atr_pct": 3.08,
       "atr_rank": 0.085,
       "ema_spread_pct": 6.2,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1075,7 +1123,31 @@
       "atr_pct": 4.81,
       "atr_rank": 0.035,
       "ema_spread_pct": 10.96,
-      "data_age_days": 0
+      "data_age_days": 1
+    },
+    {
+      "setup": "retest",
+      "symbol": "TLC",
+      "yf": "TLC.AX",
+      "name": "The Lottery Corporation Limited",
+      "sector": "Consumer Services",
+      "sector_key": "consumer discretionary",
+      "sector_name": "Consumer discretionary",
+      "last_bar": "2026-12-31",
+      "price": 5.67,
+      "turnover": 31923793.0,
+      "vs_sma_fast_pct": 1.04,
+      "vs_sma_slow_pct": 2.64,
+      "range_pos": 0.907,
+      "rsi": 57.8,
+      "change_pct": 1.8,
+      "high_close": 5.75,
+      "bars_since_high": 1,
+      "below_high_pct": 1.39,
+      "atr_pct": 1.69,
+      "atr_rank": 0.08,
+      "ema_spread_pct": 2.09,
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1099,7 +1171,7 @@
       "atr_pct": 2.19,
       "atr_rank": 0.21,
       "ema_spread_pct": 2.49,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1123,7 +1195,7 @@
       "atr_pct": 3.06,
       "atr_rank": 0.005,
       "ema_spread_pct": 5.57,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1147,7 +1219,7 @@
       "atr_pct": 1.88,
       "atr_rank": 0.4,
       "ema_spread_pct": 4.16,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1171,7 +1243,55 @@
       "atr_pct": 1.93,
       "atr_rank": 0.015,
       "ema_spread_pct": 3.24,
-      "data_age_days": 0
+      "data_age_days": 1
+    },
+    {
+      "setup": "retest",
+      "symbol": "TWE",
+      "yf": "TWE.AX",
+      "name": "Treasury Wine Estates Limited",
+      "sector": "Food, Beverage & Tobacco",
+      "sector_key": "consumer staples",
+      "sector_name": "Consumer staples",
+      "last_bar": "2026-12-31",
+      "price": 6.76,
+      "turnover": 15028294.0,
+      "vs_sma_fast_pct": 3.3,
+      "vs_sma_slow_pct": 6.93,
+      "range_pos": 0.935,
+      "rsi": 67.2,
+      "change_pct": 0.9,
+      "high_close": 6.83,
+      "bars_since_high": 1,
+      "below_high_pct": 1.02,
+      "atr_pct": 1.81,
+      "atr_rank": 0.005,
+      "ema_spread_pct": 5.01,
+      "data_age_days": 1
+    },
+    {
+      "setup": "retest",
+      "symbol": "WHC",
+      "yf": "WHC.AX",
+      "name": "Whitehaven Coal Limited",
+      "sector": "Energy",
+      "sector_key": "energy",
+      "sector_name": "Energy",
+      "last_bar": "2026-12-31",
+      "price": 8.4,
+      "turnover": 25608850.0,
+      "vs_sma_fast_pct": 3.31,
+      "vs_sma_slow_pct": 9.59,
+      "range_pos": 0.88,
+      "rsi": 65.4,
+      "change_pct": 1.57,
+      "high_close": 8.58,
+      "bars_since_high": 3,
+      "below_high_pct": 2.1,
+      "atr_pct": 2.41,
+      "atr_rank": 0.01,
+      "ema_spread_pct": 5.78,
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1195,7 +1315,7 @@
       "atr_pct": 1.69,
       "atr_rank": 0.015,
       "ema_spread_pct": 3.87,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1219,7 +1339,7 @@
       "atr_pct": 1.88,
       "atr_rank": 0.015,
       "ema_spread_pct": 2.58,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1243,7 +1363,7 @@
       "atr_pct": 1.94,
       "atr_rank": 0.08,
       "ema_spread_pct": 3.05,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1267,7 +1387,7 @@
       "atr_pct": 1.69,
       "atr_rank": 0.16,
       "ema_spread_pct": 2.61,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1291,30 +1411,54 @@
       "atr_pct": 1.74,
       "atr_rank": 0.11,
       "ema_spread_pct": 4.6,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
-      "symbol": "TYR",
-      "yf": "TYR.AX",
-      "name": "Tyro Payments Limited",
+      "symbol": "SOL",
+      "yf": "SOL.AX",
+      "name": "Washington H. Soul Pattinson and Company Limited",
       "sector": "Financial Services",
       "sector_key": "financials",
       "sector_name": "Financials",
-      "last_bar": "2026-12-30",
-      "price": 0.805,
-      "turnover": 989453.0,
-      "vs_sma_fast_pct": -0.53,
-      "vs_sma_slow_pct": 6.31,
-      "range_pos": 0.835,
-      "rsi": 53.7,
-      "change_pct": -0.62,
-      "high_close": 0.83,
-      "bars_since_high": 9,
-      "below_high_pct": 3.01,
-      "atr_pct": 3.27,
+      "last_bar": "2026-12-31",
+      "price": 49.26,
+      "turnover": 25702004.0,
+      "vs_sma_fast_pct": 1.18,
+      "vs_sma_slow_pct": 3.54,
+      "range_pos": 0.822,
+      "rsi": 57.7,
+      "change_pct": 0.41,
+      "high_close": 50.23,
+      "bars_since_high": 1,
+      "below_high_pct": 1.93,
+      "atr_pct": 1.56,
       "atr_rank": 0.015,
-      "ema_spread_pct": 3.73,
+      "ema_spread_pct": 2.7,
+      "data_age_days": 1
+    },
+    {
+      "setup": "retest",
+      "symbol": "SUN",
+      "yf": "SUN.AX",
+      "name": "Suncorp Group Limited",
+      "sector": "Insurance",
+      "sector_key": "financials",
+      "sector_name": "Financials",
+      "last_bar": "2026-12-31",
+      "price": 21.61,
+      "turnover": 52845688.0,
+      "vs_sma_fast_pct": 1.4,
+      "vs_sma_slow_pct": 4.15,
+      "range_pos": 0.854,
+      "rsi": 58.4,
+      "change_pct": 1.31,
+      "high_close": 22.05,
+      "bars_since_high": 1,
+      "below_high_pct": 2.0,
+      "atr_pct": 1.69,
+      "atr_rank": 0.015,
+      "ema_spread_pct": 3.01,
       "data_age_days": 1
     },
     {
@@ -1339,7 +1483,7 @@
       "atr_pct": 4.88,
       "atr_rank": 0.045,
       "ema_spread_pct": 6.75,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1363,7 +1507,7 @@
       "atr_pct": 2.17,
       "atr_rank": 0.01,
       "ema_spread_pct": 5.3,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1387,7 +1531,7 @@
       "atr_pct": 2.72,
       "atr_rank": 0.005,
       "ema_spread_pct": 12.59,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1411,7 +1555,7 @@
       "atr_pct": 2.15,
       "atr_rank": 0.01,
       "ema_spread_pct": 5.3,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1435,7 +1579,7 @@
       "atr_pct": 6.08,
       "atr_rank": 0.05,
       "ema_spread_pct": 7.25,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1459,7 +1603,7 @@
       "atr_pct": 2.25,
       "atr_rank": 0.005,
       "ema_spread_pct": 4.25,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1483,7 +1627,7 @@
       "atr_pct": 1.7,
       "atr_rank": 0.055,
       "ema_spread_pct": 2.35,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1507,7 +1651,7 @@
       "atr_pct": 4.29,
       "atr_rank": 0.045,
       "ema_spread_pct": 9.51,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1531,7 +1675,7 @@
       "atr_pct": 2.63,
       "atr_rank": 0.01,
       "ema_spread_pct": 3.25,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1555,7 +1699,55 @@
       "atr_pct": 1.85,
       "atr_rank": 0.19,
       "ema_spread_pct": 3.51,
-      "data_age_days": 0
+      "data_age_days": 1
+    },
+    {
+      "setup": "retest",
+      "symbol": "RMD",
+      "yf": "RMD.AX",
+      "name": "Resmed Inc",
+      "sector": "Health Care Equipment & Services",
+      "sector_key": "health care",
+      "sector_name": "Health care",
+      "last_bar": "2026-12-31",
+      "price": 36.68,
+      "turnover": 40373004.0,
+      "vs_sma_fast_pct": 0.39,
+      "vs_sma_slow_pct": 2.74,
+      "range_pos": 0.85,
+      "rsi": 53.5,
+      "change_pct": -1.66,
+      "high_close": 37.3,
+      "bars_since_high": 5,
+      "below_high_pct": 1.66,
+      "atr_pct": 1.55,
+      "atr_rank": 0.065,
+      "ema_spread_pct": 2.98,
+      "data_age_days": 1
+    },
+    {
+      "setup": "retest",
+      "symbol": "SHL",
+      "yf": "SHL.AX",
+      "name": "Sonic Healthcare Limited",
+      "sector": "Health Care Equipment & Services",
+      "sector_key": "health care",
+      "sector_name": "Health care",
+      "last_bar": "2026-12-31",
+      "price": 23.05,
+      "turnover": 34170941.0,
+      "vs_sma_fast_pct": 1.51,
+      "vs_sma_slow_pct": 8.76,
+      "range_pos": 0.919,
+      "rsi": 65.0,
+      "change_pct": 0.26,
+      "high_close": 23.47,
+      "bars_since_high": 1,
+      "below_high_pct": 1.79,
+      "atr_pct": 1.54,
+      "atr_rank": 0.015,
+      "ema_spread_pct": 5.6,
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1579,7 +1771,7 @@
       "atr_pct": 1.61,
       "atr_rank": 0.015,
       "ema_spread_pct": 2.46,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1603,7 +1795,7 @@
       "atr_pct": 2.67,
       "atr_rank": 0.83,
       "ema_spread_pct": 2.13,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1627,7 +1819,7 @@
       "atr_pct": 3.08,
       "atr_rank": 0.005,
       "ema_spread_pct": 3.23,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1651,7 +1843,7 @@
       "atr_pct": 1.43,
       "atr_rank": 0.02,
       "ema_spread_pct": 5.56,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1675,7 +1867,7 @@
       "atr_pct": 3.47,
       "atr_rank": 0.005,
       "ema_spread_pct": 7.15,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1699,7 +1891,7 @@
       "atr_pct": 3.33,
       "atr_rank": 0.67,
       "ema_spread_pct": 8.66,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1723,7 +1915,7 @@
       "atr_pct": 1.85,
       "atr_rank": 0.04,
       "ema_spread_pct": 2.03,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1747,7 +1939,7 @@
       "atr_pct": 1.65,
       "atr_rank": 0.02,
       "ema_spread_pct": 6.3,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1771,7 +1963,7 @@
       "atr_pct": 2.05,
       "atr_rank": 0.025,
       "ema_spread_pct": 4.91,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1795,7 +1987,7 @@
       "atr_pct": 2.77,
       "atr_rank": 0.095,
       "ema_spread_pct": 4.96,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1805,20 +1997,44 @@
       "sector": "Commercial & Professional Services",
       "sector_key": "industrials",
       "sector_name": "Industrials",
-      "last_bar": "2026-12-30",
-      "price": 12.53,
-      "turnover": 7453511.0,
-      "vs_sma_fast_pct": 4.99,
-      "vs_sma_slow_pct": 8.5,
-      "range_pos": 0.849,
-      "rsi": 63.1,
-      "change_pct": -2.49,
+      "last_bar": "2026-12-31",
+      "price": 12.45,
+      "turnover": 7114166.0,
+      "vs_sma_fast_pct": 3.4,
+      "vs_sma_slow_pct": 7.65,
+      "range_pos": 0.822,
+      "rsi": 61.0,
+      "change_pct": -2.66,
       "high_close": 12.85,
-      "bars_since_high": 5,
-      "below_high_pct": 2.49,
-      "atr_pct": 2.64,
-      "atr_rank": 0.29,
-      "ema_spread_pct": 5.73,
+      "bars_since_high": 6,
+      "below_high_pct": 3.11,
+      "atr_pct": 2.52,
+      "atr_rank": 0.195,
+      "ema_spread_pct": 5.49,
+      "data_age_days": 1
+    },
+    {
+      "setup": "retest",
+      "symbol": "TCL",
+      "yf": "TCL.AX",
+      "name": "Transurban Group",
+      "sector": "Transportation",
+      "sector_key": "industrials",
+      "sector_name": "Industrials",
+      "last_bar": "2026-12-31",
+      "price": 14.75,
+      "turnover": 76300535.0,
+      "vs_sma_fast_pct": -0.04,
+      "vs_sma_slow_pct": 1.95,
+      "range_pos": 0.853,
+      "rsi": 52.5,
+      "change_pct": 0.77,
+      "high_close": 15.02,
+      "bars_since_high": 1,
+      "below_high_pct": 1.8,
+      "atr_pct": 1.62,
+      "atr_rank": 0.185,
+      "ema_spread_pct": 1.93,
       "data_age_days": 1
     },
     {
@@ -1843,7 +2059,7 @@
       "atr_pct": 2.48,
       "atr_rank": 0.025,
       "ema_spread_pct": 6.33,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1867,7 +2083,7 @@
       "atr_pct": 5.19,
       "atr_rank": 0.155,
       "ema_spread_pct": 6.03,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1891,7 +2107,7 @@
       "atr_pct": 4.05,
       "atr_rank": 0.13,
       "ema_spread_pct": 9.29,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1915,7 +2131,7 @@
       "atr_pct": 2.54,
       "atr_rank": 0.005,
       "ema_spread_pct": 4.46,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1939,7 +2155,7 @@
       "atr_pct": 4.08,
       "atr_rank": 0.39,
       "ema_spread_pct": 13.9,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1963,7 +2179,7 @@
       "atr_pct": 3.79,
       "atr_rank": 0.005,
       "ema_spread_pct": 10.02,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -1987,7 +2203,7 @@
       "atr_pct": 10.05,
       "atr_rank": 0.705,
       "ema_spread_pct": 15.09,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -2011,7 +2227,7 @@
       "atr_pct": 1.95,
       "atr_rank": 0.005,
       "ema_spread_pct": 4.38,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -2035,7 +2251,7 @@
       "atr_pct": 3.53,
       "atr_rank": 0.075,
       "ema_spread_pct": 11.56,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -2059,7 +2275,7 @@
       "atr_pct": 3.65,
       "atr_rank": 0.015,
       "ema_spread_pct": 5.65,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -2083,7 +2299,7 @@
       "atr_pct": 5.26,
       "atr_rank": 0.03,
       "ema_spread_pct": 15.01,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -2093,20 +2309,20 @@
       "sector": "Materials",
       "sector_key": "materials",
       "sector_name": "Materials",
-      "last_bar": "2026-12-30",
-      "price": 0.82,
-      "turnover": 2918965.0,
-      "vs_sma_fast_pct": 3.86,
-      "vs_sma_slow_pct": 12.05,
-      "range_pos": 0.701,
-      "rsi": 57.6,
-      "change_pct": -1.2,
+      "last_bar": "2026-12-31",
+      "price": 0.83,
+      "turnover": 2865945.0,
+      "vs_sma_fast_pct": 4.01,
+      "vs_sma_slow_pct": 13.17,
+      "range_pos": 0.875,
+      "rsi": 59.1,
+      "change_pct": -1.19,
       "high_close": 0.85,
-      "bars_since_high": 6,
-      "below_high_pct": 3.53,
-      "atr_pct": 4.85,
-      "atr_rank": 0.12,
-      "ema_spread_pct": 6.39,
+      "bars_since_high": 7,
+      "below_high_pct": 2.35,
+      "atr_pct": 4.79,
+      "atr_rank": 0.105,
+      "ema_spread_pct": 6.23,
       "data_age_days": 1
     },
     {
@@ -2117,20 +2333,20 @@
       "sector": "Materials",
       "sector_key": "materials",
       "sector_name": "Materials",
-      "last_bar": "2026-12-30",
-      "price": 4.11,
-      "turnover": 22181366.0,
-      "vs_sma_fast_pct": 2.16,
-      "vs_sma_slow_pct": 13.72,
-      "range_pos": 0.914,
-      "rsi": 62.4,
-      "change_pct": 0.74,
+      "last_bar": "2026-12-31",
+      "price": 4.01,
+      "turnover": 21878450.0,
+      "vs_sma_fast_pct": -0.78,
+      "vs_sma_slow_pct": 10.65,
+      "range_pos": 0.832,
+      "rsi": 55.8,
+      "change_pct": -0.99,
       "high_close": 4.17,
-      "bars_since_high": 2,
-      "below_high_pct": 1.44,
-      "atr_pct": 3.31,
-      "atr_rank": 0.01,
-      "ema_spread_pct": 7.63,
+      "bars_since_high": 3,
+      "below_high_pct": 3.84,
+      "atr_pct": 3.45,
+      "atr_rank": 0.055,
+      "ema_spread_pct": 7.14,
       "data_age_days": 1
     },
     {
@@ -2155,7 +2371,7 @@
       "atr_pct": 1.46,
       "atr_rank": 0.02,
       "ema_spread_pct": 2.64,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -2179,7 +2395,7 @@
       "atr_pct": 3.69,
       "atr_rank": 0.035,
       "ema_spread_pct": 8.37,
-      "data_age_days": 0
+      "data_age_days": 1
     }
   ],
   "errors": []

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "lens": "best_buys",
-  "generated_at": "2026-12-31T06:10:18+00:00",
+  "generated_at": "2027-01-01T06:21:56+00:00",
   "market": "asx",
   "timeframe": "1wk",
   "last_closed_bar": "2026-12-31",
@@ -45,29 +45,29 @@
     "min_bars": 120
   },
   "summary": {
-    "universe": 2062,
-    "downloaded": 1456,
-    "screened": 442,
-    "stale_frames": 1,
+    "universe": 2060,
+    "downloaded": 1844,
+    "screened": 440,
+    "stale_frames": 2,
     "skipped_by_reason": {
-      "short history": 48,
+      "short history": 45,
       "too many days with no trade": 8,
-      "turnover under the floor": 1347
+      "turnover under the floor": 1349
     },
-    "coiled": 7,
-    "retest": 25,
-    "products_left_out": 17,
+    "coiled": 8,
+    "retest": 26,
+    "products_left_out": 19,
     "no_sector": 0,
     "errors": 0,
     "cache": {
-      "fresh": 1456,
-      "reused": 390,
-      "merged": 1846,
-      "universe": 2062,
+      "fresh": 1844,
+      "reused": 0,
+      "merged": 1844,
+      "universe": 2060,
       "stale_dropped": 0,
       "refused": 0
     },
-    "elapsed_s": 356.8
+    "elapsed_s": 329.8
   },
   "results": [
     {
@@ -92,7 +92,7 @@
       "atr_pct": 7.73,
       "atr_rank": 0.365,
       "ema_spread_pct": 5.52,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -102,20 +102,20 @@
       "sector": "Energy",
       "sector_key": "energy",
       "sector_name": "Energy",
-      "last_bar": "2026-12-30",
-      "price": 8.56,
-      "turnover": 26343992.0,
-      "vs_sma_fast_pct": 9.43,
-      "vs_sma_slow_pct": 6.21,
-      "range_pos": 0.609,
-      "rsi": 58.1,
-      "change_pct": 13.53,
+      "last_bar": "2026-12-31",
+      "price": 8.4,
+      "turnover": 25608850.0,
+      "vs_sma_fast_pct": 7.49,
+      "vs_sma_slow_pct": 4.27,
+      "range_pos": 0.56,
+      "rsi": 56.2,
+      "change_pct": 11.41,
       "high_close": 9.30501,
       "bars_since_high": 30,
-      "below_high_pct": 8.01,
-      "atr_pct": 6.68,
-      "atr_rank": 0.11,
-      "ema_spread_pct": 2.6,
+      "below_high_pct": 9.73,
+      "atr_pct": 6.85,
+      "atr_rank": 0.145,
+      "ema_spread_pct": 2.35,
       "data_age_days": 1
     },
     {
@@ -140,7 +140,31 @@
       "atr_pct": 8.28,
       "atr_rank": 0.475,
       "ema_spread_pct": 5.47,
-      "data_age_days": 0
+      "data_age_days": 1
+    },
+    {
+      "setup": "coiled",
+      "symbol": "RMD",
+      "yf": "RMD.AX",
+      "name": "Resmed Inc",
+      "sector": "Health Care Equipment & Services",
+      "sector_key": "health care",
+      "sector_name": "Health care",
+      "last_bar": "2026-12-31",
+      "price": 36.68,
+      "turnover": 40373004.0,
+      "vs_sma_fast_pct": 7.42,
+      "vs_sma_slow_pct": 13.22,
+      "range_pos": 0.793,
+      "rsi": 62.6,
+      "change_pct": 0.91,
+      "high_close": 39.0051,
+      "bars_since_high": 57,
+      "below_high_pct": 5.96,
+      "atr_pct": 4.52,
+      "atr_rank": 0.295,
+      "ema_spread_pct": 5.94,
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -164,7 +188,7 @@
       "atr_pct": 5.02,
       "atr_rank": 0.485,
       "ema_spread_pct": 1.41,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -188,7 +212,7 @@
       "atr_pct": 4.94,
       "atr_rank": 0.34,
       "ema_spread_pct": 2.58,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -212,7 +236,7 @@
       "atr_pct": 6.63,
       "atr_rank": 0.208,
       "ema_spread_pct": 5.17,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "coiled",
@@ -236,7 +260,7 @@
       "atr_pct": 3.36,
       "atr_rank": 0.005,
       "ema_spread_pct": 3.79,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -260,7 +284,7 @@
       "atr_pct": 5.85,
       "atr_rank": 0.44,
       "ema_spread_pct": 7.26,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -284,7 +308,7 @@
       "atr_pct": 6.68,
       "atr_rank": 0.045,
       "ema_spread_pct": 12.17,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -308,7 +332,7 @@
       "atr_pct": 7.13,
       "atr_rank": 0.05,
       "ema_spread_pct": 9.81,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -332,7 +356,7 @@
       "atr_pct": 9.08,
       "atr_rank": 0.01,
       "ema_spread_pct": 18.04,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -342,20 +366,20 @@
       "sector": "Consumer Discretionary Distribution & Retail",
       "sector_key": "consumer discretionary",
       "sector_name": "Consumer discretionary",
-      "last_bar": "2026-12-30",
-      "price": 34.76,
-      "turnover": 1289486.0,
-      "vs_sma_fast_pct": -0.39,
-      "vs_sma_slow_pct": 4.0,
-      "range_pos": 0.648,
-      "rsi": 51.4,
-      "change_pct": -2.11,
+      "last_bar": "2026-12-31",
+      "price": 34.73,
+      "turnover": 1248431.0,
+      "vs_sma_fast_pct": -0.47,
+      "vs_sma_slow_pct": 3.91,
+      "range_pos": 0.645,
+      "rsi": 51.3,
+      "change_pct": -2.2,
       "high_close": 36.94,
       "bars_since_high": 4,
-      "below_high_pct": 5.9,
-      "atr_pct": 6.33,
-      "atr_rank": 0.59,
-      "ema_spread_pct": 2.73,
+      "below_high_pct": 5.98,
+      "atr_pct": 6.4,
+      "atr_rank": 0.595,
+      "ema_spread_pct": 2.72,
       "data_age_days": 1
     },
     {
@@ -380,7 +404,7 @@
       "atr_pct": 4.77,
       "atr_rank": 0.12,
       "ema_spread_pct": 7.14,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -404,7 +428,7 @@
       "atr_pct": 6.86,
       "atr_rank": 0.575,
       "ema_spread_pct": 4.97,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -428,7 +452,7 @@
       "atr_pct": 4.63,
       "atr_rank": 0.93,
       "ema_spread_pct": 4.26,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -452,7 +476,7 @@
       "atr_pct": 3.88,
       "atr_rank": 0.465,
       "ema_spread_pct": 6.02,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -476,7 +500,7 @@
       "atr_pct": 4.15,
       "atr_rank": 0.015,
       "ema_spread_pct": 11.44,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -500,7 +524,7 @@
       "atr_pct": 4.42,
       "atr_rank": 0.33,
       "ema_spread_pct": 3.92,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -524,7 +548,7 @@
       "atr_pct": 6.24,
       "atr_rank": 0.005,
       "ema_spread_pct": 3.69,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -548,7 +572,7 @@
       "atr_pct": 3.98,
       "atr_rank": 0.185,
       "ema_spread_pct": 14.61,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -572,7 +596,7 @@
       "atr_pct": 5.07,
       "atr_rank": 0.665,
       "ema_spread_pct": 11.78,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -596,7 +620,31 @@
       "atr_pct": 3.74,
       "atr_rank": 0.005,
       "ema_spread_pct": 9.54,
-      "data_age_days": 0
+      "data_age_days": 1
+    },
+    {
+      "setup": "retest",
+      "symbol": "SHL",
+      "yf": "SHL.AX",
+      "name": "Sonic Healthcare Limited",
+      "sector": "Health Care Equipment & Services",
+      "sector_key": "health care",
+      "sector_name": "Health care",
+      "last_bar": "2026-12-31",
+      "price": 23.05,
+      "turnover": 34170941.0,
+      "vs_sma_fast_pct": 13.21,
+      "vs_sma_slow_pct": 13.61,
+      "range_pos": 0.925,
+      "rsi": 67.6,
+      "change_pct": 6.91,
+      "high_close": 23.31,
+      "bars_since_high": 1,
+      "below_high_pct": 1.12,
+      "atr_pct": 4.05,
+      "atr_rank": 0.17,
+      "ema_spread_pct": 5.29,
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -620,7 +668,7 @@
       "atr_pct": 3.35,
       "atr_rank": 0.045,
       "ema_spread_pct": 4.3,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -644,7 +692,7 @@
       "atr_pct": 4.16,
       "atr_rank": 0.515,
       "ema_spread_pct": 5.32,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -668,7 +716,31 @@
       "atr_pct": 7.37,
       "atr_rank": 0.84,
       "ema_spread_pct": 9.93,
-      "data_age_days": 0
+      "data_age_days": 1
+    },
+    {
+      "setup": "retest",
+      "symbol": "TCL",
+      "yf": "TCL.AX",
+      "name": "Transurban Group",
+      "sector": "Transportation",
+      "sector_key": "industrials",
+      "sector_name": "Industrials",
+      "last_bar": "2026-12-31",
+      "price": 14.75,
+      "turnover": 76300535.0,
+      "vs_sma_fast_pct": 6.04,
+      "vs_sma_slow_pct": 6.68,
+      "range_pos": 0.856,
+      "rsi": 59.3,
+      "change_pct": -0.49,
+      "high_close": 14.9305,
+      "bars_since_high": 4,
+      "below_high_pct": 1.21,
+      "atr_pct": 3.54,
+      "atr_rank": 0.665,
+      "ema_spread_pct": 4.15,
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -692,7 +764,7 @@
       "atr_pct": 6.11,
       "atr_rank": 0.015,
       "ema_spread_pct": 10.44,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -716,7 +788,7 @@
       "atr_pct": 11.28,
       "atr_rank": 0.295,
       "ema_spread_pct": 11.85,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -740,30 +812,6 @@
       "atr_pct": 4.77,
       "atr_rank": 0.785,
       "ema_spread_pct": 3.58,
-      "data_age_days": 0
-    },
-    {
-      "setup": "retest",
-      "symbol": "PRU",
-      "yf": "PRU.AX",
-      "name": "Perseus Mining Limited",
-      "sector": "Materials",
-      "sector_key": "materials",
-      "sector_name": "Materials",
-      "last_bar": "2026-12-30",
-      "price": 6.26,
-      "turnover": 26937646.0,
-      "vs_sma_fast_pct": 0.24,
-      "vs_sma_slow_pct": 11.29,
-      "range_pos": 0.709,
-      "rsi": 53.7,
-      "change_pct": 2.15,
-      "high_close": 6.66175,
-      "bars_since_high": 4,
-      "below_high_pct": 6.03,
-      "atr_pct": 8.14,
-      "atr_rank": 0.7,
-      "ema_spread_pct": 8.75,
       "data_age_days": 1
     },
     {
@@ -774,20 +822,20 @@
       "sector": "Materials",
       "sector_key": "materials",
       "sector_name": "Materials",
-      "last_bar": "2026-12-30",
-      "price": 4.11,
-      "turnover": 22181366.0,
-      "vs_sma_fast_pct": 13.57,
-      "vs_sma_slow_pct": 26.53,
-      "range_pos": 0.943,
-      "rsi": 64.0,
-      "change_pct": 23.42,
+      "last_bar": "2026-12-31",
+      "price": 4.01,
+      "turnover": 21878450.0,
+      "vs_sma_fast_pct": 10.96,
+      "vs_sma_slow_pct": 23.52,
+      "range_pos": 0.888,
+      "rsi": 61.4,
+      "change_pct": 20.42,
       "high_close": 4.17,
       "bars_since_high": 1,
-      "below_high_pct": 1.44,
-      "atr_pct": 8.11,
-      "atr_rank": 0.265,
-      "ema_spread_pct": 11.88,
+      "below_high_pct": 3.84,
+      "atr_pct": 8.49,
+      "atr_rank": 0.35,
+      "ema_spread_pct": 11.79,
       "data_age_days": 1
     },
     {
@@ -812,7 +860,7 @@
       "atr_pct": 8.46,
       "atr_rank": 0.14,
       "ema_spread_pct": 18.08,
-      "data_age_days": 0
+      "data_age_days": 1
     },
     {
       "setup": "retest",
@@ -836,7 +884,7 @@
       "atr_pct": 3.79,
       "atr_rank": 0.325,
       "ema_spread_pct": 5.88,
-      "data_age_days": 0
+      "data_age_days": 1
     }
   ],
   "errors": []
