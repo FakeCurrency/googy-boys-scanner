@@ -967,8 +967,9 @@ controls or calls-to-action).
     company that changes metal keeps its old word until somebody edits the line.
   - **Never write the word into a row's `sector`**, in Python or in the browser: that field is the
     exchange's own label, and the bot's fund test, its 6-per-sector limit, FUND / REIT and the
-    deck's SECTOR n/6 chip read it. Never stamp it in `scan.published()` either: the bot's command
-    line reads that file back.
+    deck's n/6 chip read it (it names the bot's own group, "MATERIALS 6/6", because a GOLD row
+    under "SECTOR 6/6" read as six gold). Never stamp it in `scan.published()` either: the bot's
+    command line reads that file back.
 - **The published payload** is `scan.published()`: a COPY with caps/sectors on
   rows — never the rows the bot reads. Caps > 30 days old show their date.
 

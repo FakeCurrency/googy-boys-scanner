@@ -1,4 +1,4 @@
-/* css/styles.css?v=146 */
+/* css/styles.css?v=147 */
 /* ===========================================================================
    VIVEK 5.0 — dark theme
    Began as a dense terminal skin (hairline borders, JetBrains Mono labels,
@@ -2506,6 +2506,10 @@ body.has-site-tabs .gbs-toast { bottom: calc(76px + env(safe-area-inset-bottom, 
   border: 1px solid color-mix(in srgb, var(--warn, #e8b04b) 45%, transparent);
   border-radius: 5px; padding: 2px 5px; white-space: nowrap; cursor: help;
 }
+/* whose six: "MATERIALS 6/6" on a PC, where it stands beside the row's own word. A phone has the
+   word on another line and no room for the long names here, so there it says SECTOR */
+.row-secfull .sf-any { display: none; }
+@media (max-width: 680px) { .row-secfull .sf-name { display: none; } .row-secfull .sf-any { display: inline; } }
 /* held-grade ring (batch-100 WS-G): the displayed grade is hysteresis-held,
    not earned this scan — the bot buys grade_raw. A degree glyph, the softest
    possible correction to a badge that is one notch generous. */
@@ -2898,13 +2902,13 @@ body.has-site-tabs #gbs-update-nudge { bottom: calc(76px + env(safe-area-inset-b
 
 /* ── Desktop plan column + tab-bar marker (UI refresh 2026-10-14) ──────────
  * .row-plan: IN / SL / TP1 in the empty middle of a wide row card (app.js
- * planCol). Hidden below 1140px, where the card has no spare width (1100px
- * until the sector's word joined the name's line, 2027-01-01).
+ * planCol). Hidden below 1133px, an iPad mini on its side, where the card has no
+ * spare width (1100px until the sector's word joined the name's line, 2027-01-01).
  * .site-tab position:relative: the active-tab accent (.site-tab.is-here::before,
  * position:absolute) had no positioned tab to anchor to, so it centred on the
  * whole fixed bar and always sat over the middle (PHASEMAP) tab. */
 .row-plan { display: none; }
-@media (min-width: 1140px) {
+@media (min-width: 1133px) {
   #results .row { grid-template-columns: 68px minmax(0, 1fr) auto auto auto; }
   body.density-compact #results .row { grid-template-columns: 50px minmax(0, 1fr) auto auto auto; }
   #results .row-plan {
@@ -2981,7 +2985,7 @@ button.badge.sector:hover, button.badge.sector[aria-pressed="true"] { border-col
 @media (max-width: 680px) {
   .row-line1 .sec-pc { display: none; }
   .row-chips .sec-phone { display: block; position: relative; }
-  /* a row with no chips (a dimmed fund) has no such line, and grows none for the word: it stands by the ticker */
+  /* a row with no chips (a dimmed fund) has no such line: its word stands by the ticker, where there is room for it */
   .row-line1 .sec-phone { display: block; padding: 2px 7px; }
   /* the strip's margins are padding now: the same picture, and the word's thumb
      area may use them (overflow: hidden clips at the padding's edge) */

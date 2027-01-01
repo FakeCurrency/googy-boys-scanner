@@ -161,6 +161,23 @@ test("one quiet grey pill: the market cap's twin, never a colour a sector", () =
   assert.ok(!/--(green|red|orange|blue)|style=/.test(SRC));
 });
 
+test("the deck asks by market AND ticker: 48 codes are on both exchanges, 15 coins have an ASX share's", () => {
+  const word = (market, win) => new Function("state", "window", slice(js("app.js"), "sectorWord") + "\nreturn sectorWord;")({ market }, win)({ symbol: "AMD" });
+  const asked = [], V = { VivekSector: { word: (m, s) => { asked.push(`${m}:${s}`); return ""; } } };
+  for (const m of ["asx", "nasdaq", "crypto"]) word(m, V);
+  assert.deepEqual(asked, ["asx:AMD", "nasdaq:AMD", "crypto:AMD"]);
+  assert.equal(word("asx", {}), "", "no helper: no word, and the rows are still drawn");
+});
+test("no stylesheet picks out one word, and none takes the word away", () => {
+  for (const f of fs.readdirSync(path.join(PUB, "css"))) {
+    const body = fs.readFileSync(path.join(PUB, "css", f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.ok(!/\[data-sec(tor)?\s*[~|^$*]?=/.test(body), `${f} styles one sector's word`);
+    for (const m of body.matchAll(/([^{}]*\.badge\.sector[^{}]*)\{([^}]*)\}/g)) {
+      if (/display:\s*none|visibility:\s*hidden/.test(m[2])) assert.match(m[1].trim(), /^\.badge\.sector\[hidden\]$/, `${f}: ${m[1].trim()} hides the word`);
+    }
+  }
+});
+
 // ── 2. one reader, on every page ────────────────────────────────────────────
 test("no other script reads the file, and every page has the helper straight after util.js", () => {
   for (const f of fs.readdirSync(path.join(PUB, "js")).filter((n) => n.endsWith(".js") && n !== "sector-label.js")) {
@@ -174,6 +191,7 @@ test("no other script reads the file, and every page has the helper straight aft
     if (at < 0) { assert.equal(f, "offline.html"); continue; }
     const m = /^<script src="js\/util\.js\?v=\d+"><\/script>\s*<script src="js\/sector-label\.js\?v=\d+"( data-lazy)?><\/script>/.exec(html.slice(at));
     assert.ok(m, `${f}: sector-label.js must follow util.js, undeferred`);
+    assert.ok(!/["'`][./]*data\/sector_labels\.json/.test(html), `${f}: a script in the page reads the file itself`);
     if (m[1]) lazy.push(f);
   }
   assert.deepEqual(lazy, ["404.html", "about.html", "phasemap-insights.html", "phasemap-legend.html", "system.html"], "only a page that prints no ticker of its own may wait");
@@ -225,6 +243,8 @@ test("Specs, PhaseMap and Alerts", () => {
   const A = js("alerts.js"), sec = new Function("window", slice(A, "secPill") + "\nreturn secPill;");
   assert.deepEqual([sec(W)("asx", "BHM"), sec(W)("crypto", "BTC"), sec({})("asx", "BHM")], [ZINC, "", ""]);
   assert.match(slice(A, "rowHTML"), /secPill\(e\.market, e\.ticker\)/);
+  assert.match(A, /secPill\(r\.market, r\.sym\)/, "his own price-alert lines");
+  assert.match(js("specs.js"), /PM\.sectorPillHTML\(m, g\.symbol\)/, "the graduates under the Specs list");
 });
 test("Ignition, the search palette, the deck's search and the NEWS page", () => {
   const ig = new Function("window", slice(js("ignition.js"), "sectorHTML") + "\nreturn sectorHTML;");
@@ -248,6 +268,7 @@ test("no page writes the word into a row: FUND / REIT and the bot's SECTOR n/6 c
     for (const line of js(f).split("\n")) {
       const m = /\b(\w+)\.sector = (.*)/.exec(line.split("//")[0]);
       if (m) assert.equal(`${f}: ${m[0].trim()}`, "app.js: r.sector = e.sector;", "only the old sidecar fill may set a row's sector, and only a blank one");
+      assert.ok(!/(\bsector|\["sector"\])\s*(:|(\|\||\?\?)?=(?!=))[^,;]*(sectorWord\(|VivekSector|\.word\()/.test(line.split("//")[0]), `${f} puts the word in a sector field: ${line.trim()}`);
     }
   }
   const D = js("app.js");
