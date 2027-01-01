@@ -31,7 +31,7 @@ BOT_PATH = sorted(p for p in (ROOT / "scanner" / "broker").glob("*.py")) + [
     ROOT / "scanner" / "vivek_journal.py"]
 SCAN_PATH = [ROOT / "scanner" / f for f in (
     "vivek.py", "scan.py", "run.py", "output.py", "confluence_alert.py",
-    "funnelhistory.py", "specgrad.py")]
+    "funnelhistory.py", "specgrad.py", "sector_labels.py")]
 
 
 def _config_aliases(tree: ast.AST) -> set[str]:

@@ -315,6 +315,22 @@ jobs:
             echo "::warning::sector cache refresh FAILED - data/sector_map.json did not advance this run. A name still without a sector stays outside the bot's per-sector cap (config VIVEK_BOT_MAX_PER_SECTOR) until a later scan learns it. One run like this needs nothing; if it is on every run, this step's log says why."
           fi
 
+      # The one word beside each ticker: GOLD, COPPER, FINANCIALS (owner,
+      # 2027-01-01). DISPLAY ONLY: the bot, its 6-per-sector limit and
+      # data/sector_map.json never see it (tests/test_sector_labels.py). Who
+      # carries which label is a hand-checked table that no workflow writes
+      # (data/sector_labels.json); this step names the few listings a week that
+      # are not in it yet and publishes what the pages read. Here because the
+      # lists it reads were saved by the last scan and Yahoo answers best
+      # before the big download (at most 5 questions, most runs none: half a
+      # second). It may never cost the scan: `timeout` ends a hang, and the
+      # `if !` is what lets the line below it print under bash -e.
+      - name: Label new listings (display only)
+        run: |
+          if ! timeout -k 10 60 python -m scanner.sector_labels; then
+            echo "::warning::sector labels were not refreshed this run - the last published ones stand, so a new listing may show no word beside its ticker yet. Nothing about the scan or the bot changed. If it is on every run, this step's log says why."
+          fi
+
       - name: Run market scans (small markets first, then ASX uncontended)
         env:
           GBS_SMTP_HOST: ${{ secrets.GBS_SMTP_HOST }}
@@ -473,6 +489,15 @@ jobs:
             # report-only "liquidity arriving" file. Staged like any artefact;
             # nothing in scanner/broker/ reads it (test-pinned).
             PATHS="$PATHS public/data/${m}_vivek.json public/data/${m}_vivek_detail.json public/data/${m}_prices.json public/data/${m}_arriving.json journal/vivek_bot_book.${m}.json data/universe_cache/${m}.json"
+          done
+          # The word beside a ticker (2027-01-01): what the pages read and the
+          # file of new listings, each only when THIS run changed it. The push
+          # puts back a run's copy of every path it is given, changed or not, so
+          # listed always they would undo a word somebody corrected while the
+          # scan ran. For the same reason the table people edit by hand,
+          # data/sector_labels.json, is never listed at all.
+          for p in public/data/sector_labels.json data/sector_labels_new.json; do
+            [ -z "$(git status --porcelain -- "$p")" ] || PATHS="$PATHS $p"
           done
           echo "staging scope: $M -> $PATHS"
           # ONE path per git add (2026-07-20 hotfix): `git add a b missing`
