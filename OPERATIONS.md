@@ -1088,6 +1088,8 @@ Runbook 3 says what to read; the book is never edited to clear it.
 | `public/data/vivek_backtest.json` / `vivek_backtest_longonly.json` | weekly / monthly backtest evidence |
 | `public/data/edge_summary.json` · `data/alert_forward_returns.json` · `data/edge_rosters/` | the edge ledgers and their summary |
 | `data/sector_map.json` | sector cache — a SIGNAL path (it feeds the per-sector cap) |
+| `data/sector_labels.json` | the one word beside each ticker (GOLD, COPPER, FINANCIALS), checked by hand and edited by hand: change the line, run `python -m scanner.sector_labels --format`, commit it with the public copy. Display only; the bot never reads it |
+| `data/sector_labels_new.json` + `public/data/sector_labels.json` | new listings named by rule, and what the pages read: both written by `scan.yml`. `python -m scanner.sector_labels --check` lists the names to look at |
 | `data/research/` | parity / OOS / C3 replays, fill sensitivity, confluence study, light-run study (research; not on the site) |
 | `backups/<timestamp>/` | nightly snapshots (below) |
 | `journal/journal.json`, `journal/scalp_journal.json` | FROZEN legacy history — never written |
