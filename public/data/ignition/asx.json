@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2027-01-01T07:50:39+00:00",
+  "generated_at": "2027-01-01T15:15:32+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-31",
@@ -51,11 +51,11 @@
   },
   "summary": {
     "universe": 2060,
-    "downloaded": 1844,
-    "screened": 1769,
+    "downloaded": 1843,
+    "screened": 1768,
     "skipped": {
-      "short history": 70,
-      "stale frame": 5
+      "short history": 71,
+      "stale frame": 4
     },
     "counts": {
       "IGNITING": 0,
@@ -69,28 +69,28 @@
       "completed_last": "2026-12-31",
       "raw_last": "2026-12-31",
       "expected_completed": "2026-12-31",
-      "lagging": 61,
+      "lagging": 48,
       "screened": 1839,
       "completed_dist": {
-        "2026-12-31": 1778,
-        "2026-12-30": 36,
-        "2026-12-29": 25,
+        "2026-12-31": 1791,
+        "2026-12-30": 27,
+        "2026-12-29": 21,
         "2026-12-24": 3,
-        "2026-12-21": 1
+        "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-31": 1778,
-        "2026-12-30": 36,
-        "2026-12-29": 25,
+        "2026-12-31": 1791,
+        "2026-12-30": 27,
+        "2026-12-29": 21,
         "2026-12-24": 3,
-        "2026-12-21": 1
+        "2026-11-12": 1
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1764
+        "yahoo": 1399
       },
       "dead": {},
       "errors": {},
@@ -105,18 +105,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1764,
-      "reused": 80,
-      "merged": 1844,
+      "fresh": 1399,
+      "reused": 444,
+      "merged": 1843,
       "universe": 2060,
-      "stale_dropped": 0,
+      "stale_dropped": 1,
       "refused": 0
     },
     "mcap": {
       "rows": 13,
       "have": 13
     },
-    "elapsed_s": 274.2
+    "elapsed_s": 304.2
   },
   "results": [
     {
@@ -379,7 +379,7 @@
       "state": "COILED",
       "coil": {
         "ribbon_pct": 8.82,
-        "atr_pctl": 5.6,
+        "atr_pctl": 5.4,
         "vol_pctl": 10.9,
         "drawdown_pct": 47.3,
         "coiled": false,
