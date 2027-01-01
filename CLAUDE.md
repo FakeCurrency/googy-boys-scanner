@@ -110,6 +110,13 @@ Fenced by `tests/test_best_buys_fences.py`.
   approved 2 Nov) the deck and chart show them as a plain **"Bot cell"** tag
   (`×n` for several cells), not a gold 🎯 badge; the Discord digest's wording
   is unchanged.
+- **Every ticker says its sector in one word** (2027-01-01: "We need each ticker to state which
+  SECTOR it belongs to / i.e GOLD / i.e COPPER / i.e FINANCIALS"). His four answers: a miner or an
+  energy name says what it digs or pumps, everybody else one broad word; the main metal only, the
+  others in the tooltip and the opened row; on every page, not in the Discord digest; a tap on the
+  word filters the main list, and a menu counts each one. Shown and not picked: a colour a sector
+  (one quiet grey for all) and words for coins. The bot's limit of 6 in a sector never reads it
+  ("The sector word" below).
 - **The bar for real money is set** (2026-12-24, his number 19; the decision doc, "The bar for
   real money"): per market, the register's GO line passed on its own entries AND the full replay
   ahead of a similar share bought the same day and of an index fund after fees, in both halves;
@@ -210,7 +217,8 @@ scanner/            config.py (ALL constants) · vivek.py · scan.py · run.py (
                     replay_noise.py, replay_replicate.py, replay_summary.py,
                     replay_pieces.py, replay_halves.py, replay_fair.py) ·
                     vivek_journal.py (trade primitives + the one close writer) · spec*.py · ignition/ · momentum/ · best_buys/
-                    watchdog.py · sectorcache.py · marketcaps.py · history_archive.py
+                    watchdog.py · sectorcache.py · marketcaps.py · history_archive.py ·
+                    sector_labels.py (the word beside a ticker, display only)
 scanner/broker/     vivek_bot.py (decisions, RINGFENCED) · vivek_run.py (the paper book) ·
                     mark_sanity.py (which prices the book accepts, splits) · vivek_guard.py ·
                     kill_switch.py (+ bybit/alpaca flatten) · alert_router/dispatch
@@ -218,7 +226,8 @@ phasemap/           PhaseMap package (engine/narrate/output/backtest/tests)
 public/             the site; public/data/ = published JSON
 functions/api/      scan, close, heartbeat, health, morning_plays, price/quote
 journal/            the bot book (canonical per-market files) + state
-data/               sector_map.json (a SIGNAL path), edge ledgers, history archive,
+data/               sector_map.json (a SIGNAL path), sector_labels.json (the word beside a ticker:
+                    display only), edge ledgers, history archive,
                     universe cache, research/ (parity/fill/confluence/light-run studies; not on the site)
 scripts/            CI-side tools (gates, edge pipeline, ops, digest, resize, decision pack);
                     research/ (run by hand, stdlib + the git CLI, no workflow:
@@ -242,7 +251,7 @@ them.
 
 | Workflow | Trigger | Does |
 |---|---|---|
-| `scan.yml` | heartbeat dispatches (cron-job.org) + superset crons; gate `scripts/scan_gate.py` | VIVEK scan of the market(s) in hours + their book slice + confluence alert. Hours = `config.MARKET_SCAN_WINDOWS` (ASX 11:00–16:45 Sydney, NASDAQ 10:30–16:45 NY, weekdays) + a missed closing scan; ≤1 stock market per scheduled run, never crypto; gate crash fails open |
+| `scan.yml` | heartbeat dispatches (cron-job.org) + superset crons; gate `scripts/scan_gate.py` | VIVEK scan of the market(s) in hours + their book slice + confluence alert (and, before the download, the word for any new listing, display only). Hours = `config.MARKET_SCAN_WINDOWS` (ASX 11:00–16:45 Sydney, NASDAQ 10:30–16:45 NY, weekdays) + a missed closing scan; ≤1 stock market per scheduled run, never crypto; gate crash fails open |
 | `crypto_bot.yml` | GitHub's `:22` + `:52`, the backup clock (cron-job.org's 8587599 runs the hourly crypto scan through `scan.yml`) | crypto scan + crypto book slice; hosts the watchdog |
 | `kill_switch.yml` | every completed `scan.yml`/`crypto_bot.yml` run (`workflow_run`, since 2026-12-21: cron-job.org's clock) + `15,45 * * * *` as the fallback | job `check`: per-market session-loss check + watchdog; job `watchdog-alarm`: one red run per CRITICAL episode, which since 2026-12-22 includes a fired kill switch (`kill_switch_<market>`), a loss-guard halt (`loss_guard_<market>`) and the GitHub key's expiry (the holiday-list and key alarms repeat every 7 days, `WATCHDOG_ALARM_REPEAT_DAYS`) |
 | `close_position.yml` | manual | `journal_type=bot` closes (batch ≤ 60), only with `confirm` = CLOSE (left on NO: a grey run in which no job ran; "Site and Functions"); re-dispatches itself (max 3) if the mutex evicts it |
@@ -936,6 +945,30 @@ controls or calls-to-action).
   a coin's closed day about 7 hours late. **The key** ("There needs to be a
   key somewhere to indicate what 45% win acutally means"): `#odds-key` in index.html, one line over
   the list and the rest on a tap; plain markup, its figures the tests' own.
+- **The sector word** (`scanner/sector_labels.py`, 2027-01-01; DISPLAY ONLY, fenced both ways in
+  `tests/test_sector_labels.py`): GOLD, COPPER, FINANCIALS, from `config.SECTOR_LABELS` and no
+  other list. Three files, one writer each. `data/sector_labels.json` is the table, one line a
+  ticker {label, also, name, why}, 3,462 names: every miner and energy name was read twice blind
+  and then a third time, the ASX ones against their own announcement headlines of 2026 (1 Jan
+  2027); everybody else once, held against Yahoo's industry. **People edit it and no workflow
+  may**: it is kept OUT of scan.yml's `SHARED` list on purpose, because `push_paths.sh` puts back
+  a run's own copy of every path it lists, changed or not, and a hand edit merged while a scan ran
+  would be undone without a word. `data/sector_labels_new.json` is the scan step's: listings not in
+  the table yet, named by rule (a miner by the metal in its name, or Yahoo's industry where its
+  description agrees, else MINING or ENERGY; anybody else by the ASX's group, or Yahoo's industry
+  and sector on NASDAQ; at most 5 questions to Yahoo a run, most runs none).
+  `public/data/sector_labels.json` is what the pages read, rebuilt each scan, written only when a
+  word changed. Those two go to the push only when the run changed them, for the same reason.
+  - **To change a word:** edit its line, run `python -m scanner.sector_labels --format`, commit
+    both files. `--check` lists the new and the renamed names a person should look at. ENERGY is
+    only ever a rule's answer: a looked-up name says oil and gas, uranium, coal.
+  - A producer takes the metal that earns most, an explorer the one it is working on now. So BHP
+    is COPPER (54% of its earnings in the year to June 2026), not iron ore. Some go stale: a
+    company that changes metal keeps its old word until somebody edits the line.
+  - **Never write the word into a row's `sector`**, in Python or in the browser: that field is the
+    exchange's own label, and the bot's fund test, its 6-per-sector limit, FUND / REIT and the
+    deck's SECTOR n/6 chip read it. Never stamp it in `scan.published()` either: the bot's command
+    line reads that file back.
 - **The published payload** is `scan.published()`: a COPY with caps/sectors on
   rows — never the rows the bot reads. Caps > 30 days old show their date.
 
@@ -1103,8 +1136,9 @@ line at the row's closing high and the six tiles are the same ink on every card
 and rate nothing. A run that downloaded
 nothing fresh keeps the last good files (exit 3), and `summary.downloaded`
 counts fresh frames only. Known on day one, all his to prune or rule on: about
-300 NASDAQ names have no saved sector and sit under "No sector listed", always
-the last group; the rules as the brief
+300 NASDAQ names have no saved sector (since 2027-01-01 the page files each under
+its word's sector, so "No sector listed", always the last group, is only for a
+name with no word); the rules as the brief
 words them, on the house RSI (Wilder), listed 44 ASX and 70 NASDAQ names on the
 stored bars where the draft he marked listed 36 and 51, and no reading of the
 rules gave the draft's counts.
@@ -1519,6 +1553,19 @@ block unchanged).
   back. After a few steps the way back opens on the chart last looked at (`chartSeen`).
   Page names are compared without `.html`: the live host redirects /chart.html to
   /chart (`test/keep_place.test.js`).
+- **`public/js/sector-label.js` (`window.VivekSector`) is the ONE reader of
+  `data/sector_labels.json`**, loaded straight after util.js on every page (`data-lazy` on the five
+  that print no ticker of their own). A page prints `pill(market, symbol)` and nothing else: "" for
+  a coin or a name with no word (never a guess, never the exchange's group), an empty hidden pill
+  while the file is on its way, filled when it lands. The last copy is kept on the device
+  (`gbs:sector-labels`), so a return visit paints with the words on. Market AND ticker, always: 48
+  codes are on both exchanges. Every caller guards (`window.VivekSector ? ... : ""`): while a deploy
+  lands the file can be a 404. Only the main list's pill is a button (tap = filter, `state.vkSector`
+  through `filterRows`, never saved in `gbs:prefs`, cleared on a market switch; a word picked in the
+  menu opens the first grade tab that holds one, `tabView`); there it follows
+  the market cap on a PC and leads the chip line on a phone (beside the ticker on a row with no
+  chips), which is why the phone's two-chip budget counts it. Best buys keeps its eleven exchange sectors and files a name that has none
+  under its word's (`home`). `test/sector_label.test.js`.
 - **FX** (S5 ruling, 2 Dec): sizing and trade metrics stay in each market's
   currency and R. `public/js/fx.js` (`window.VivekFx`) is the ONE AUD/USD
   reader (fx.json → this browser's last good → `FX_AUDUSD_FALLBACK`; stale
@@ -1667,15 +1714,15 @@ block unchanged).
   `tests/test_network_guards.py`). Corpus tests read `tests/fixtures/history/`.
 - **A new `test/*.test.js` needs its own `node test/<file>` step** in test.yml
   (gated); new `tests/*.py` need none. Gates carry `if: success() || failure()`.
-- **The path filter lists every path a suite reads** (incl. `CLAUDE.md`,
-  `.claude/skills/**`, `docs/DECISIONS_*`, `reviews/**`, journal/, data/);
-  `public/data/**` stays OUT (~20 scan commits a day), so gate on fixtures — a
-  gate reading `public/data/` is a delayed fuse on the next code push.
+- **A push to main runs the gates unless it touches only `public/data/**` or
+  `backups/**`** (`paths-ignore`, since 21 Dec 2026), and a scan's own commit never
+  runs them, so gate on fixtures: a gate reading `public/data/` is a delayed fuse on
+  the next code push.
 - **Tests read the SHIPPED artefact**: slice real functions from
   `public/js/*.js` (`new Function(body)()`, one realm; `fnSrc()` lets the parser
   find a function's end). Mutation-verify new pins.
 - **Screenshot gate**: clock frozen to the fixtures' `FROZEN_MS`; the key
-  digests the fixtures + Playwright version (`screenshot-baselines-v39`); a
+  digests the fixtures + Playwright version (`screenshot-baselines-v40`); a
   `.clock` sentinel discards (never fails) a foreign baseline; NO
   `restore-keys`; > 2% drift on a deliberate change → bump the key, record it.
 - **Lighthouse gate** serves a STAGED root on the fixtures: 1.7 MB transfer,
@@ -1779,12 +1826,13 @@ only — no trade rule, grade, gate or book row moved.
   countdown, BACK pill or rotating quote; MOMENTUM is a plain nav pill.
 - **Deck:** with nothing saved it opens on **Longs** (`gbs:prefs.dir`; a saved
   choice, a view or `?dirf=` wins; "all" = both) and the A+/A/WATCH tab counts
-  follow the side, so tab, section bar and list agree. The number on a filter
+  follow the side, and the sector when one is picked, so tab, section bar and list agree. The number on a filter
   button and on the Multi-lens pill is the rows it leaves across the three tabs
   with the other buttons as they stand (an entry type counts its own rows: two
   pressed show both); the list and the numbers share `filterRows` (22 Dec;
   `test/deck_truth.test.js`). The grade tabs and At level leave funds out of their
-  number (owner, 2026-08-13). An empty list names the tab that holds the rows ("They
+  number (owner, 2026-08-13), but not with one sector picked: he asked for it by name, and
+  PROPERTY, FUND and ETF are nearly all funds. An empty list names the tab that holds the rows ("They
   are on the WATCH tab"), asked of `buildList` itself; the name is a press of that tab
   (`data-go-tab`), so it saves what the tab saves, and it carries no number (a tab's
   header leaves funds out). With no scan loaded for the market every number and
@@ -1795,7 +1843,8 @@ only — no trade rule, grade, gate or book row moved.
   (the count is in the book line). Phone rows: grade edge, at most two WHOLE
   chips (never an ellipsis), ~84px.
 - **PhaseMap:** a phone with no saved `pm-density` opens in COMPACT (one line
-  per record; ILLIQUID / HALT RISK never dropped from it). The engine's trailing
+  per record, and on a phone a small second one for the sector word since 2027-01-01;
+  ILLIQUID / HALT RISK never dropped from it). The engine's trailing
   "Analysis only — not financial advice." is stripped at DISPLAY
   (`PM.stripDisclaimer`; chart.js has its own) — the engine still writes it by
   spec Section 6, and dropping it at the source is an OWNER (spec) item.

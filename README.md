@@ -124,7 +124,7 @@ phasemap/             the PhaseMap lens (own runner, own tests)
 functions/api/        Cloudflare Pages Functions — health, heartbeat, scan, close, digest trigger, price
 public/               the deployed static site (this folder IS the deploy)
 journal/              the books — vivek_bot_book.<market>.json is the track record
-data/                 sector map (feeds the sector cap), edge ledgers, research outputs
+data/                 sector map (feeds the sector cap), sector labels (the word beside a ticker), edge ledgers, research outputs
 tests/ · test/        Python suites · JS suites
 docs/                 decision pack, REFINE200 ledger, CLAUDE.md history, archived notes
 .github/workflows/    35 workflows; OPERATIONS.md has the schedule

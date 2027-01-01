@@ -135,7 +135,10 @@ Ignition selectors: panel title `.ig-title`; section headings `h4.ig-h`
 
 The deck's SECOND filter bar (Reclaim / Retest / Break / High conviction /
 Triggered / Longs / Shorts) is `.vkf-chip`, not `#deck-pills`; the High
-conviction chip is `.vkf-highconv` and gains `.is-active` when on:
+conviction chip is `.vkf-highconv` and gains `.is-active` when on. The Sector
+button is `#sector-btn` (its menu `.sector-menu .sm-item[data-w="GOLD"]`), and the
+word on a row is `[data-sector]`, twice: `.sec-pc` shows on a PC, `.sec-phone` at
+680px and under:
 
 ```bash
 node .claude/skills/run-googy-boys-scanner/driver.js <<'CMDS'

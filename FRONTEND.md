@@ -71,12 +71,13 @@ Top to bottom:
   went with UI100 (the toolbar carries the grade counts); each pill is a filter
   toggle carrying `aria-pressed`.
 - **Toolbar** (`.toolbar`) — one sticky line: grade tabs (A+/A/WATCH, counted
-  on the side showing — Longs by default), VIVEK filter chips (each number is the
+  on the side showing — Longs by default — and on the sector when one is picked), the
+  Sector button and its menu, VIVEK filter chips (each number is the
   rows it leaves with the other buttons as they stand), and a cycling sort. Pins under the header
   and slims on scroll.
 - **Rows** (`#results`) — one `.row-wrap` per result: grade group, ticker,
-  direction arrow, sparkline, price, R:R, confluence chips, the SMA-proxy chip
-  and the market cap (with its date when over 30 days old). Under the price an A+
+  direction arrow, sparkline, price, R:R, confluence chips, the SMA-proxy chip,
+  the sector word (next section) and the market cap (with its date when over 30 days old). Under the price an A+
   or A long the scan could judge carries its chance of making money, "55% win"
   (`.rodds`: to the nearest 5, one plain style, never a colour); the opened row
   says the rest (`.vk-odds`) and ODDS sorts by it. The key to it is one line
@@ -104,6 +105,44 @@ prices. Crypto waits for its scan row, which names the venue.
 
 ---
 
+## The sector word (every page, 2027-01-01)
+
+One word beside each ticker says what the company does: GOLD, COPPER, FINANCIALS. Owner: "We need
+each ticker to state which SECTOR it belongs to". `js/sector-label.js` (`window.VivekSector`) is the
+one reader of `data/sector_labels.json`; how the words are chosen and kept is in CLAUDE.md ("The
+sector word"). It is display only, one quiet grey (`.badge.sector`, the market-cap pill's twin) and
+never on a coin.
+
+- **Where it sits:** the deck, after the market cap on a PC (before it from 681 to 759px, so the
+  cap is what gives way) and first on the chip line on a phone, or beside the ticker on a row with
+  no chips (a dimmed fund), so no row grows a line for it; the journal's four lists and the
+  quiet trades, after the market; the chart's header, after the ticker, on a small row of its own
+  under 680px; PhaseMap, on the company line, or beside the ticker in COMPACT and under it on a
+  phone; Specs, Momentum, Ignition, Best buys, Alerts, both searches and the NEWS movers, beside the
+  ticker or the name. PhaseMap's multi-lens strip has it in each name's tooltip
+  only: on a phone it fits its names to the pixel.
+- **Filter (the deck only):** a tap on the word, or the toolbar's Sector menu, sets `state.vkSector`;
+  the same word again, or "All sectors", clears it. `filterRows` applies it first, so the list, every
+  chip's number, Multi-lens and At level follow; the three grade tabs and the list's heading count it
+  too, its funds included (PROPERTY, FUND and ETF are nearly all funds). It travels in a saved view,
+  in the way back from a chart and in `?sec=GOLD`; it is not in `gbs:prefs` and a market switch clears
+  it. The row whose word was tapped stays under the finger both ways, where the page that is left is
+  long enough to hold it there.
+- **The menu** is a popover, A to Z, each word with the rows it would leave on the three tabs: arrow
+  keys, Enter and Escape stay inside it; a scroll, a press outside and the bar's other menus shut it.
+  Longer than the screen, it is cut through the middle of a line, because an iPhone draws no
+  scrollbar. Opening it may lift the page to make room, but no further than the toolbar's pin: a
+  double tap has to find the button again. A pick shows the list from its first line. A word with no
+  row on the tab showing opens the first tab that has one, under the line that says so (`tabView`);
+  pressed off on a row there, that tab stays (`state._stay`, never saved).
+- **The SECTOR sort** groups by the word. The opened row names the other metals ("Zinc, also silver
+  and lead"), and so does the tooltip.
+- **Not the same thing:** the SECTOR 6/6 chip and the journal's "Open trades by industry" count the
+  bot's own eleven groups, where gold and copper are both materials.
+- A new page that lists tickers prints `VivekSector.pill(market, symbol)` beside each, guarded.
+
+---
+
 ## Best buys (the watchlist page, 2026-12-26)
 
 `best-buys.html` + `js/best-buys.js` + `css/best-buys.css`: a report-only
@@ -121,7 +160,8 @@ line that is always on screen. Nothing on it ranks.
   its `last_bar`; otherwise a dashed box holds the place (a bars file from
   another run is read up to four times in all, 30 seconds apart; when the bars are the newer of the two, the list is read again once).
 - **Order:** sectors by how many rows they hold in the chosen list (ties by
-  name, "No sector listed" last), rows by ticker. No score, no sort control,
+  name, "No sector listed" last), rows by ticker. They are the exchange's eleven; a row the file has
+  no sector for (about one NASDAQ name in five) is filed under its own word's (`filed`, 2027-01-01). No score, no sort control,
   no colour on a row; green and red are inside the candles only.
 - **Words:** every rule number in a sentence or a figure is read from the
   file's `params` (`setupSentence`, `figures`, `meaningItems`); none is typed
@@ -240,7 +280,9 @@ Four cooperating layers keep paint instant without ever serving stale trades:
    market whose full payload tops the **500KB cap** still paints. The 500KB cap
    is a safety rail on the shared localStorage quota and is never raised.
 2. **`sessFetch` (app.js)** — per-session `sessionStorage` cache for small
-   side files (backtests, market caps) so a tab revisit doesn't refetch.
+   side files (backtests, market caps) so a tab revisit doesn't refetch. The sector words keep
+   their last good copy in localStorage (`gbs:sector-labels`, about 36 KB) and are asked for again
+   on every page view.
 3. **Slim head-cache key** — `gbs:cache:head:` vs the full `gbs:cache:`; head
    payloads are marked `_head`, shown only under the "updating…" flag, and NEVER
    enter `state.cache`.
@@ -307,6 +349,9 @@ itself. The story, and why the year-long cache stays, is in `public/_headers`.
   same signal), plus the check above for a file from the wrong side of a deploy.
 - **Shared chrome** — `nav.js` owns the nav strip and the footer include; don't
   hand-roll either. The brand block is uniform across pages.
+- **The sector word** — `js/sector-label.js` (`VivekSector`, straight after util.js) is the one
+  reader of `data/sector_labels.json`; see "The sector word" above. Guard every call: while a
+  deploy lands the script can be a 404, and a bare one drew no rows at all.
 - **Shared helpers** — `js/util.js` (`VivekUtil`, loaded non-deferred before
   the first script that uses it) holds the one null-last comparator
   (`cmpNullLast`) and the one timed fetch: `fetch(url, VivekUtil.timedInit(opts,
