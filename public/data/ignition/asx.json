@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "asx",
-  "generated_at": "2027-01-01T15:15:32+00:00",
+  "generated_at": "2027-01-01T15:58:37+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-31",
@@ -52,10 +52,10 @@
   "summary": {
     "universe": 2060,
     "downloaded": 1843,
-    "screened": 1768,
+    "screened": 1771,
     "skipped": {
-      "short history": 71,
-      "stale frame": 4
+      "short history": 70,
+      "stale frame": 2
     },
     "counts": {
       "IGNITING": 0,
@@ -69,20 +69,20 @@
       "completed_last": "2026-12-31",
       "raw_last": "2026-12-31",
       "expected_completed": "2026-12-31",
-      "lagging": 48,
-      "screened": 1839,
+      "lagging": 37,
+      "screened": 1841,
       "completed_dist": {
-        "2026-12-31": 1791,
-        "2026-12-30": 27,
-        "2026-12-29": 21,
-        "2026-12-24": 3,
+        "2026-12-31": 1804,
+        "2026-12-30": 19,
+        "2026-12-29": 18,
+        "2026-12-24": 1,
         "2026-11-12": 1
       },
       "raw_dist": {
-        "2026-12-31": 1791,
-        "2026-12-30": 27,
-        "2026-12-29": 21,
-        "2026-12-24": 3,
+        "2026-12-31": 1804,
+        "2026-12-30": 19,
+        "2026-12-29": 18,
+        "2026-12-24": 1,
         "2026-11-12": 1
       },
       "rows_lagging": 0
@@ -90,7 +90,7 @@
     "sources": {
       "mode": "yahoo",
       "by_source": {
-        "yahoo": 1399
+        "yahoo": 1269
       },
       "dead": {},
       "errors": {},
@@ -105,18 +105,18 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 1399,
-      "reused": 444,
+      "fresh": 1269,
+      "reused": 574,
       "merged": 1843,
       "universe": 2060,
-      "stale_dropped": 1,
+      "stale_dropped": 0,
       "refused": 0
     },
     "mcap": {
       "rows": 13,
       "have": 13
     },
-    "elapsed_s": 304.2
+    "elapsed_s": 179.5
   },
   "results": [
     {
@@ -151,7 +151,7 @@
       "symbol": "TLX",
       "name": "Telix Pharmaceuticals Limited",
       "yf": "TLX.AX",
-      "source": "yahoo",
+      "source": "cache",
       "state": "COILED",
       "coil": {
         "ribbon_pct": 9.93,
@@ -379,7 +379,7 @@
       "state": "COILED",
       "coil": {
         "ribbon_pct": 8.82,
-        "atr_pctl": 5.4,
+        "atr_pctl": 5.6,
         "vol_pctl": 10.9,
         "drawdown_pct": 47.3,
         "coiled": false,
