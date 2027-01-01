@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2027-01-01T02:01:01+00:00",
+  "generated_at": "2027-01-01T03:10:39+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2026-12-31",
@@ -69,19 +69,17 @@
       "completed_last": "2026-12-31",
       "raw_last": "2026-12-31",
       "expected_completed": "2026-12-31",
-      "lagging": 1286,
+      "lagging": 0,
       "screened": 1396,
       "completed_dist": {
-        "2026-12-31": 110,
-        "2026-12-30": 1286,
+        "2026-12-31": 1396,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-31": 110,
-        "2026-12-30": 1286,
+        "2026-12-31": 1396,
         "2026-11-20": 1
       },
-      "rows_lagging": 5
+      "rows_lagging": 0
     },
     "sources": {
       "mode": "yahoo",
@@ -112,7 +110,7 @@
       "rows": 5,
       "have": 5
     },
-    "elapsed_s": 115.7
+    "elapsed_s": 162.7
   },
   "results": [
     {
@@ -125,7 +123,7 @@
       "entry": 60.34999847,
       "entry_basis": "next_open",
       "entry_date": "2026-12-14",
-      "bars_since": 12,
+      "bars_since": 13,
       "rvol": 3.05,
       "ext_pct": 12.7,
       "turnover_trigger": 108275721.0,
@@ -158,14 +156,14 @@
       "exit_pending": false,
       "state": "CLOSED",
       "provisional": false,
-      "last_bar": "2026-12-30",
-      "price": 55.45000076,
-      "change_pct": -8.1,
-      "r_now": -0.56,
-      "trail": 56.18888897,
+      "last_bar": "2026-12-31",
+      "price": 54.97000122,
+      "change_pct": -8.9,
+      "r_now": -0.62,
+      "trail": 56.02888913,
       "mcap": 5170404864.0,
       "mcap_asof": "2027-01-01",
-      "mcap_src": "yahoo"
+      "mcap_src": "previous"
     },
     {
       "symbol": "TREE",
@@ -174,13 +172,13 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 6.79,
-        "atr_pctl": 24.6,
-        "vol_pctl": 22.2,
-        "drawdown_pct": 54.2,
+        "ribbon_pct": 6.78,
+        "atr_pctl": 20.2,
+        "vol_pctl": 19.2,
+        "drawdown_pct": 54.3,
         "coiled": true,
-        "coiled_bars": 1,
-        "last_coiled": "2026-12-30"
+        "coiled_bars": 2,
+        "last_coiled": "2026-12-31"
       },
       "base": {
         "high": 41.59999847,
@@ -189,38 +187,10 @@
       },
       "breakout_level": 41.59999847,
       "provisional": false,
-      "last_bar": "2026-12-30",
-      "price": 35.43999863,
+      "last_bar": "2026-12-31",
+      "price": 35.36000061,
       "mcap": 506012032.0,
       "mcap_asof": "2026-12-30",
-      "mcap_src": "cache"
-    },
-    {
-      "symbol": "HNST",
-      "name": "The Honest Company, Inc. - Common Stock",
-      "yf": "HNST",
-      "source": "yahoo",
-      "state": "COILED",
-      "coil": {
-        "ribbon_pct": 9.7,
-        "atr_pctl": 17.3,
-        "vol_pctl": 9.7,
-        "drawdown_pct": 50.3,
-        "coiled": true,
-        "coiled_bars": 1,
-        "last_coiled": "2026-12-30"
-      },
-      "base": {
-        "high": 5.30499983,
-        "low": 4.15999985,
-        "bars": 60
-      },
-      "breakout_level": 5.30499983,
-      "provisional": false,
-      "last_bar": "2026-12-30",
-      "price": 4.46000004,
-      "mcap": 467428000.0,
-      "mcap_asof": "2026-12-31",
       "mcap_src": "cache"
     },
     {
@@ -230,53 +200,81 @@
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 4.47,
-        "atr_pctl": 26.4,
-        "vol_pctl": 6.5,
-        "drawdown_pct": 51.2,
-        "coiled": false,
-        "coiled_bars": 0,
-        "last_coiled": "2026-12-29"
+        "ribbon_pct": 3.99,
+        "atr_pctl": 19.6,
+        "vol_pctl": 3.2,
+        "drawdown_pct": 50.4,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-31"
       },
       "base": {
         "high": 13.22000027,
         "low": 9.94999981,
         "bars": 60
       },
-      "breakout_level": 13.22000027,
+      "breakout_level": 12.93000031,
       "provisional": false,
-      "last_bar": "2026-12-30",
-      "price": 10.14999962,
+      "last_bar": "2026-12-31",
+      "price": 10.27999973,
       "mcap": 2214714880.0,
       "mcap_asof": "2026-12-30",
       "mcap_src": "cache"
     },
     {
-      "symbol": "PTON",
-      "name": "Peloton Interactive, Inc. - Common Stock",
-      "yf": "PTON",
+      "symbol": "SRAD",
+      "name": "Sportradar Group AG - Class A Ordinary Shares",
+      "yf": "SRAD",
       "source": "yahoo",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 6.37,
-        "atr_pctl": 12.3,
-        "vol_pctl": 13.7,
-        "drawdown_pct": 48.4,
-        "coiled": false,
-        "coiled_bars": 0,
-        "last_coiled": "2026-12-16"
+        "ribbon_pct": 7.52,
+        "atr_pctl": 22.2,
+        "vol_pctl": 17.3,
+        "drawdown_pct": 58.9,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2026-12-31"
       },
       "base": {
-        "high": 6.03000021,
-        "low": 4.75,
+        "high": 15.06999969,
+        "low": 11.31000042,
         "bars": 60
       },
-      "breakout_level": 6.03000021,
+      "breakout_level": 15.06999969,
       "provisional": false,
-      "last_bar": "2026-12-30",
-      "price": 5.61999989,
-      "mcap": 2505679360.0,
-      "mcap_asof": "2026-12-30",
+      "last_bar": "2026-12-31",
+      "price": 13.23999977,
+      "mcap": 3956873472.0,
+      "mcap_asof": "2026-12-29",
+      "mcap_src": "cache"
+    },
+    {
+      "symbol": "HNST",
+      "name": "The Honest Company, Inc. - Common Stock",
+      "yf": "HNST",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 9.34,
+        "atr_pctl": 26.8,
+        "vol_pctl": 8.7,
+        "drawdown_pct": 52.2,
+        "coiled": false,
+        "coiled_bars": 0,
+        "last_coiled": "2026-12-30"
+      },
+      "base": {
+        "high": 5.30499983,
+        "low": 4.15999985,
+        "bars": 60
+      },
+      "breakout_level": 5.30499983,
+      "provisional": false,
+      "last_bar": "2026-12-31",
+      "price": 4.28499985,
+      "mcap": 467428000.0,
+      "mcap_asof": "2026-12-31",
       "mcap_src": "cache"
     }
   ],
