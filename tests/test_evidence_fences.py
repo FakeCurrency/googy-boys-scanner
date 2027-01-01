@@ -54,6 +54,7 @@ ARTIFACT_MAP = {
     "arriving.json":   {"scanner/config.py", "scanner/scan.py"},
     "funnel_history":  {"scanner/config.py", "scanner/funnelhistory.py"},
     "spec_graduation": {"scanner/config.py", "scanner/specgrad.py"},
+    "sector_labels":   {"scanner/config.py", "scanner/sector_labels.py"},
 }
 
 MODULE_MAP = {  # module name -> the ONE file allowed to import it

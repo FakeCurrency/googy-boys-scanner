@@ -3099,3 +3099,163 @@ BEST_BUYS_FUND_NAME_KEYWORDS = ("REIT", "TRUST", "FUND", "ETF", "SPDR", "ISHARES
                                 "VANGUARD", "BETASHARES", "VANECK", "GLOBAL X")
 BEST_BUYS_FUND_SECTOR_HINTS = ("reit", "real estate investment trust")
 BEST_BUYS_NON_OPERATING_SECTORS = frozenset({"not applicable", "not applic", "n/a"})
+
+
+# ---------------------------------------------------------------------------
+# SECTOR LABELS -- the one word on the small grey pill beside a ticker: GOLD,
+# COPPER, FINANCIALS (owner, 2027-01-01: "We need each ticker to state which
+# SECTOR it belongs to"). DISPLAY ONLY: scanner/sector_labels.py is the one
+# module that reads a name below, and nothing that decides, sizes, grades or
+# caps a trade may (tests/test_sector_labels.py, both ways). The bot's
+# 6-per-sector cap keeps its own words: VIVEK_BOT_SECTOR_GICS over
+# data/sector_map.json, which this block never reads, writes or moves.
+# Who carries which label is data/sector_labels.json, checked by hand. These
+# tables only name a listing that is not in it yet.
+# ---------------------------------------------------------------------------
+SECTOR_LABEL_MARKETS = ("asx", "nasdaq")       # no label on a coin (his answer)
+# The only words a pill may carry: what it digs or pumps, then one broad word for everybody else.
+SECTOR_LABELS = (
+    "GOLD", "SILVER", "COPPER", "ZINC", "NICKEL", "COBALT", "IRON ORE", "LITHIUM", "RARE EARTHS",
+    "URANIUM", "TIN", "TUNGSTEN", "ANTIMONY", "NIOBIUM", "TANTALUM", "MANGANESE", "VANADIUM",
+    "TITANIUM", "PLATINUM", "ALUMINIUM", "MINERAL SANDS", "GRAPHITE", "POTASH", "PHOSPHATE",
+    "SILICA", "KAOLIN", "FLUORSPAR", "DIAMONDS",
+    "MINING",                   # something too rare for a word of its own, or no main one: `also` says what
+    "MINING SERVICES", "STEEL", "OIL & GAS", "COAL", "HELIUM", "HYDROGEN", "CLEAN ENERGY",
+    "ENERGY",                   # only for a listing nobody has looked at yet: see "energy" below
+    "FINANCIALS", "CRYPTO", "TECH", "HEALTH CARE", "RETAIL", "CONSUMER", "FOOD & DRINK",
+    "FARMING", "LEISURE", "EDUCATION", "MEDIA", "TELCO", "PROPERTY", "BUILDING",
+    "INDUSTRIALS", "TRANSPORT", "AUTOS", "UTILITIES", "MATERIALS", "ETF", "FUND",
+)
+# The exchange's own group (lower case; the ASX's industry groups, then Yahoo's
+# sector names for NASDAQ) -> the broad word, for a name nobody has labelled
+# yet. "" = the group says nothing, so no pill. Every key of VIVEK_BOT_SECTOR_GICS
+# is here, held by test and never read from it; a key only the words need goes here
+# alone, because that table decides which shares count together for the bot's limit.
+SECTOR_LABEL_GROUPS = {
+    "energy": "ENERGY",         # 70 of its 123 ASX names are oil and gas, 19 uranium, the rest a dozen other things
+    "materials": "MINING",      # 717 of its 774 ASX names dig something
+    "capital goods": "INDUSTRIALS",
+    "commercial & professional services": "INDUSTRIALS",
+    "transportation": "TRANSPORT",
+    "automobiles & components": "AUTOS",
+    "consumer durables & apparel": "CONSUMER",
+    "consumer services": "LEISURE",
+    "consumer discretionary distribution & retail": "RETAIL",
+    "retailing": "RETAIL",
+    "consumer staples distribution & retail": "RETAIL",
+    "food & staples retailing": "RETAIL",
+    "food, beverage & tobacco": "FOOD & DRINK",
+    "household & personal products": "CONSUMER",
+    "health care equipment & services": "HEALTH CARE",
+    "pharmaceuticals, biotechnology & life sciences": "HEALTH CARE",
+    "banks": "FINANCIALS",
+    "financial services": "FINANCIALS",
+    "diversified financials": "FINANCIALS",
+    "insurance": "FINANCIALS",
+    "software & services": "TECH",
+    "technology hardware & equipment": "TECH",
+    "semiconductors & semiconductor equipment": "TECH",
+    "telecommunication services": "TELCO",
+    "media & entertainment": "MEDIA",
+    "utilities": "UTILITIES",
+    "equity real estate investment trusts (reits)": "PROPERTY",
+    "real estate management & development": "PROPERTY",
+    "not applic": "FUND",
+    "class pend": "",
+    "basic materials": "MATERIALS",
+    "industrials": "INDUSTRIALS",
+    "consumer cyclical": "CONSUMER",
+    "consumer defensive": "FOOD & DRINK",
+    "healthcare": "HEALTH CARE",
+    "technology": "TECH",
+    "communication services": "MEDIA",
+    "real estate": "PROPERTY",
+}
+# The word -> the exchange sector it belongs under, as BEST_BUYS_SECTOR_NAMES keys them
+# (held by test). The Best buys page files a card under it when the list has no sector for
+# the name, about one NASDAQ name in five. "" = a fund, which has none.
+SECTOR_LABEL_HOMES = {
+    **dict.fromkeys(("GOLD", "SILVER", "COPPER", "ZINC", "NICKEL", "COBALT", "IRON ORE", "LITHIUM", "RARE EARTHS",
+                     "TIN", "TUNGSTEN", "ANTIMONY", "NIOBIUM", "TANTALUM", "MANGANESE", "VANADIUM", "TITANIUM",
+                     "PLATINUM", "ALUMINIUM", "MINERAL SANDS", "GRAPHITE", "POTASH", "PHOSPHATE", "SILICA", "KAOLIN",
+                     "FLUORSPAR", "DIAMONDS", "MINING", "STEEL", "MATERIALS"), "materials"),
+    **dict.fromkeys(("URANIUM", "OIL & GAS", "COAL", "HELIUM", "HYDROGEN", "ENERGY"), "energy"),
+    **dict.fromkeys(("MINING SERVICES", "CLEAN ENERGY", "BUILDING", "INDUSTRIALS", "TRANSPORT"), "industrials"),
+    **dict.fromkeys(("FINANCIALS", "CRYPTO"), "financials"),
+    **dict.fromkeys(("RETAIL", "CONSUMER", "LEISURE", "EDUCATION", "AUTOS"), "consumer discretionary"),
+    **dict.fromkeys(("FOOD & DRINK", "FARMING"), "consumer staples"),
+    **dict.fromkeys(("MEDIA", "TELCO"), "communication services"),
+    "TECH": "information technology", "HEALTH CARE": "health care", "PROPERTY": "real estate",
+    "UTILITIES": "utilities", "ETF": "", "FUND": "",
+}
+# The groups whose names dig or pump something, so a word in the company's name
+# or in its description says which (a listing still waiting for its group too).
+# Anywhere else a word proves nothing: Platinum Asset Management is a fund
+# manager and Gold Coast is a place.
+SECTOR_LABEL_DIG_GROUPS = ("materials", "energy", "class pend", "basic materials")
+# Yahoo's industry, where it says more than the group does. NASDAQ's own list has
+# no groups, so there it decides the broad words too: of the names Yahoo knows, a
+# listing is named as a person named it 89 times in 100 (73 on Yahoo's sector alone). Yahoo writes
+# the others with " - " in them and yfinance's own list with a long dash: none of
+# those is needed here, and none may be added without folding the dash.
+SECTOR_LABEL_INDUSTRIES = {
+    "gold": "GOLD", "silver": "SILVER", "copper": "COPPER", "aluminum": "ALUMINIUM",
+    "steel": "STEEL", "coking coal": "COAL", "thermal coal": "COAL", "uranium": "URANIUM",
+    "oil & gas drilling": "OIL & GAS", "oil & gas e&p": "OIL & GAS",
+    "oil & gas equipment & services": "OIL & GAS", "oil & gas integrated": "OIL & GAS",
+    "oil & gas midstream": "OIL & GAS", "oil & gas refining & marketing": "OIL & GAS",
+    "other industrial metals & mining": "MINING", "other precious metals & mining": "MINING",
+    "solar": "CLEAN ENERGY", "telecom services": "TELCO", "internet content & information": "TECH",
+    "restaurants": "FOOD & DRINK", "farm products": "FARMING", "education & training services": "EDUCATION",
+    "household & personal products": "CONSUMER",
+    **dict.fromkeys(("specialty retail", "internet retail", "apparel retail", "discount stores", "grocery stores",
+                     "pharmaceutical retailers"), "RETAIL"),
+    **dict.fromkeys(("auto manufacturers", "auto parts", "auto & truck dealerships", "recreational vehicles"), "AUTOS"),
+    **dict.fromkeys(("airlines", "airports & air services", "trucking", "railroads", "marine shipping",
+                     "integrated freight & logistics"), "TRANSPORT"),
+    **dict.fromkeys(("travel services", "lodging", "resorts & casinos", "gambling"), "LEISURE"),
+    **dict.fromkeys(("residential construction", "building products & equipment", "building materials"), "BUILDING"),
+}
+# What names the metal, whole words, any case. The one met FIRST in a text wins.
+SECTOR_LABEL_WORDS = (
+    ("IRON ORE", r"iron ore|magnetite|hematite"),
+    ("RARE EARTHS", r"rare[- ]earths?|scandium|neodymium|praseodymium"),
+    ("MINERAL SANDS", r"mineral sands?|zircon|rutile|ilmenite"),
+    ("GOLD", r"gold(?:fields?)?"),
+    ("SILVER", r"silver"),
+    ("COPPER", r"copper"),
+    ("URANIUM", r"uranium"),
+    ("LITHIUM", r"lithium|spodumene"),
+    ("NICKEL", r"nickel"),
+    ("COBALT", r"cobalt"),
+    ("TUNGSTEN", r"tungsten"),
+    ("ANTIMONY", r"antimony"),
+    ("GRAPHITE", r"graphite"),
+    ("ZINC", r"zinc|lead"),
+    ("TIN", r"tin"),
+    ("MANGANESE", r"manganese"),
+    ("VANADIUM", r"vanadium"),
+    ("PLATINUM", r"platinum|palladium"),
+    ("ALUMINIUM", r"bauxite|alumina|alumini?um"),
+    ("NIOBIUM", r"niobium"),
+    ("TANTALUM", r"tantalum"),
+    ("TITANIUM", r"titanium"),
+    ("POTASH", r"potash"),
+    ("PHOSPHATE", r"phosphate"),
+    ("SILICA", r"silica"),
+    ("KAOLIN", r"kaolin|halloysite"),
+    ("FLUORSPAR", r"fluorspar|fluorite"),
+    ("DIAMONDS", r"diamonds?"),
+    ("COAL", r"coal"),
+    ("HELIUM", r"helium"),
+    ("HYDROGEN", r"natural hydrogen"),
+    ("OIL & GAS", r"oil|gas|petroleum"),
+)
+# Yahoo is asked for at most this many company profiles a run, one at a time.
+# About 5 codes a week are new on the ASX and 2 on NASDAQ (Oct to Dec 2026);
+# 3,462 profiles read on 1 Jan 2027 at this kind of pace, none refused.
+SECTOR_LABEL_ASK_MAX = 5
+SECTOR_LABEL_ASK_PACE_S = 1.2
+SECTOR_LABEL_ASK_BUDGET_S = 20   # no new question after this long: one that hangs takes yfinance 30 s to give up,
+#                                  and the scan's step is cut off at 60, before anything it learned is kept
+SECTOR_LABEL_REASK_DAYS = 7      # a profile with nothing in it yet is asked for again after this

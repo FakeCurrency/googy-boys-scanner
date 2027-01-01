@@ -339,6 +339,8 @@ _ARTEFACTS = [
     ("public/data/vivek_backtest.json",         {}, False),
     ("public/data/phasemap/alert_history.json", {"indent": 1}, True),
     ("journal/confluence_state.json",           {"sort_keys": True}, True),
+    # The word beside a ticker (scanner/sector_labels.py publish()).
+    ("public/data/sector_labels.json",          {"indent": 1}, True),
     # spec_run's two writes — converted after the first pass had classified them
     # as "already atomic, leave alone". Atomic was only #64's half; both kept
     # allow_nan over float payloads. Listed here because they are committed by
