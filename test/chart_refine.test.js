@@ -1009,6 +1009,8 @@ test("the header says the sector's word for this market and ticker, never the ex
   assert.deepEqual([el.hidden, el.textContent], [true, ""], "no word: the last name's does not stay");
   paint("crypto", el)({ symbol: "TRX", sector: "Crypto" });
   assert.equal(el.hidden, true, "PhaseMap files a coin under \"Crypto\": a coin shows no word");
+  paint("nasdaq", el)({ symbol: "AMD", sector: "Technology" });
+  assert.deepEqual(asked.slice(-2), [["crypto", "TRX"], ["nasdaq", "AMD"]], "the page's own market: 48 codes are on both exchanges");
   paint("asx", null)({ symbol: "BHM", sector: "" });   // fail() and the picker replace the page: no slot, no throw
   await new Promise((r) => setImmediate(r));
   // A return visit paints the copy kept on the device. A word corrected since is put right when the file lands, on the

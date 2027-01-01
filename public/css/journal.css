@@ -1,4 +1,4 @@
-/* css/journal.css?v=62 */
+/* css/journal.css?v=63 */
 /* Journal / track-record page */
 /* ONE PAGE WIDTH (UI100 #56, 2026-10-20). The journal used to cap every block
    at 1100px, left-aligned inside the 1500px .wrap, so at 1440 the right third
@@ -130,6 +130,16 @@ details.jr-fold.jr-key { margin-bottom: 12px; }
 }
 /* "75% sold": this row's R and $ are only the part still held (25 Dec 2026). */
 .jr-part { color: var(--text-2); cursor: help; }
+/* On a PC, with the detail on, a full row can take a second line: it starts under the
+   ticker, not 7px in, because the ticker has the tags' own 7px too, out of the cell's
+   padding (8px from 960px up, so 1 is left and it stays under its heading). The amber tag
+   says "turned down" alone there, as on every narrower screen: the word took its room. */
+@media (min-width: 681px) {
+  .jr-open-tbl td.jr-sym { padding-left: 0; }
+  .jr-open-tbl .jr-symlink { margin-left: 7px; }
+  .jr-open-tbl .jr-flip .jr-wide { display: none; }
+}
+@media (min-width: 960px) { .jr-open-tbl td.jr-sym { padding-left: 1px; } }
 /* review flag — flagged heavy at entry (a big share of the daily loss guard in
    one name). UI100 #61: small muted text, no box — a flag informs, it never
    gates, and it is a fact about how the trade was sized when it was taken. The

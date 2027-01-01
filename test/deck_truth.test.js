@@ -320,7 +320,7 @@ test("a word picked in the menu may open another tab, one tapped on a row has it
   const pick = (row, href, w = "TIN", over = {}) => {
     const state = { tabExplicit: true, data: null, tab: "aplus", ...over }, location = { href };
     new Function("state", "paintSectorBtn", "renderEntryFilters", "renderDeckPills", "renderRows", "document", "requestAnimationFrame", "window", "ensureActiveVisible", "location", "history", "tabNow",
-      "let _stillToken = 0;" + ["forgetLinkedSector", "keepRowStill", "pickSector"].map((n) => fnSrc(APP, n)).join("\n") + constSrc(APP, "repaintForSector") + "return pickSector;")(
+      "let _stillToken = 0, _justPressed = null;" + ["forgetLinkedSector", "keepRowStill", "pickSector"].map((n) => fnSrc(APP, n)).join("\n") + constSrc(APP, "repaintForSector") + "return pickSector;")(
       state, () => {}, () => {}, () => {}, () => {}, { querySelectorAll: () => [] }, () => {}, {}, () => {}, location, { state: null, replaceState: (_s, _t, u) => { location.href = String(u); } }, () => ({ auto: !state.tabExplicit, shown: "a" }))(w, row);
     return [state.vkSector, state.tabExplicit, location.href, state.tab, state._stay];
   };

@@ -1,4 +1,4 @@
-/* js/app.js?v=178 */
+/* js/app.js?v=179 */
 /* =========================================================================
    Vivek 5.0 — frontend logic
    Renders the deck (filter pills, the bot strip) and the
@@ -1349,11 +1349,12 @@
     const isWarn = (h) => /fundwarn|proxywarn|chip warn/.test(h);
     const ordered = [...all.filter(isWarn), ...all.filter((h) => !isWarn(h))];
     // The sector word leads a phone's chip line and is never the one dropped: it
-    // takes its letters and a pill's padding (5) out of the line's budget, one
+    // takes its letters and a pill's padding (6) out of the line's budget, one
     // more beside the wider multi-lens chip.
-    const word = sectorWord(r), lead = word ? word.length + 5 + (/pm-conf/.test(ordered[0] || "") ? 1 : 0) : 0;
-    // A letter more for every 7px of screen past 350: PHONE_CHIP_CHARS is what the narrow ones hold.
-    const room = PHONE_CHIP_CHARS + Math.max(0, Math.floor((Math.min(window.innerWidth || 0, 680) - 350) / 7));
+    const word = sectorWord(r), lead = word ? word.length + 6 + (/pm-conf/.test(ordered[0] || "") ? 1 : 0) : 0;
+    // A letter more for every 7px of screen past 350: PHONE_CHIP_CHARS is what the narrow ones
+    // hold. Read off the phone's narrow side: the row is not drawn again when it is turned.
+    const room = PHONE_CHIP_CHARS + Math.max(0, Math.floor((Math.min(window.innerWidth || 0, window.innerHeight || 0, 680) - 350) / 7));
     const phoneN = ordered.length < 2 ? ordered.length
       : lead + chipLen(ordered[0]) + chipLen(ordered[1]) <= room ? CHIP_CAP_PHONE : 1;
     const more = (from, cls) => from >= ordered.length ? "" :
@@ -1634,6 +1635,12 @@
     }
     return "";
   };
+  // It names the group the bot counts. It said SECTOR 6/6, and beside a row's own word that read
+  // as the wrong thing: GOLD's group is materials, KSPI says FINANCIALS and technology was full.
+  // A phone has no room for the long ones and says SECTOR still (.sf-any in styles.css).
+  const CAP_GROUP = { "information technology": "tech", "health care": "health", "consumer discretionary": "consumer",
+    "consumer staples": "staples", "communication services": "comms", "real estate": "property",
+    "crypto-major": "majors", "crypto-alt": "alts" };
   function sectorCapChip(r) {
     const cap = state.sectorCap;
     const load = state.sectorLoad && state.sectorLoad[state.market];
@@ -1643,7 +1650,7 @@
     const k = sectorKeyOf(r.symbol, r.sector, state.market, state.cryptoMajors, state.sectorGics);
     const n = k ? (load[k] || 0) : 0;
     if (!k || n < cap) return "";
-    return `<span class="row-secfull" title="The paper book already holds ${n} of ${cap} allowed positions in this sector (${esc(k)}) for ${state.market.toUpperCase()} — the bot would skip this entry with 'sector_cap' until one closes. It counts the exchange's wide groups, so it can differ from the word on the row">SECTOR ${n}/${cap}</span>`;
+    return `<span class="row-secfull" title="The paper book already holds ${n} of ${cap} allowed positions in this sector (${esc(k)}) for ${state.market.toUpperCase()} — the bot would skip this entry with 'sector_cap' until one closes. It counts the exchange's wide groups, so it can differ from the word on the row"><span class="sf-name">${esc((CAP_GROUP[k] || k).toUpperCase())}</span><span class="sf-any">SECTOR</span> ${n}/${cap}</span>`;
   }
   const sectorCapped = (r) => sectorCapChip(r) !== "";
 
@@ -1672,7 +1679,7 @@
 
   // Desktop plan column (UI refresh 2026-10-14): the row's own entry / stop /
   // TP1 in the otherwise-empty middle of a wide card, so the plan reads
-  // without an expand. CSS shows it at >=1140px only. aria-hidden because the
+  // without an expand. CSS shows it at >=1133px only. aria-hidden because the
   // expanded ladder is the accessible copy of the same three numbers. A row
   // without a plan renders nothing (the grid's extra track is auto).
   function planCol(r) {
@@ -3027,6 +3034,8 @@
         else if (sel.has(t)) sel.delete(t);
         else sel.add(t);
       }
+      const at = [...box.querySelectorAll(".vkf-chip")].indexOf(b);   // the strip is written again: the same place in it
+      _justPressed = () => document.querySelectorAll("#vk-filters .vkf-chip")[at];
       renderEntryFilters(d);   // refresh active states + counts
       renderDeckPills(state.data);   // its pills follow these filters, the tab counts the side (#26); while a
                                      // market loads it blanks every number (`d` here is the one being left)
@@ -3101,6 +3110,7 @@
     state.vkSector = w || null;
     if (w && !row) state.tabExplicit = false;   // from the menu: a grade tab with none of it gives way to one that has (tabView)
     forgetLinkedSector();
+    _justPressed = () => document.getElementById("sector-btn");
     keepRowStill(row, repaintForSector);
     ensureActiveVisible();
   }
@@ -3134,7 +3144,7 @@
       menu.scrollTop = at;
       if (had != null) ([...menu.children].find((x) => x.dataset.w === had) || menu.firstElementChild).focus({ preventScroll: true });
     };
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", (e) => {
       if (menu) { close(); return; }
       if (!(state.data && state.data.results || []).length) return;
       menu = document.createElement("div");
@@ -3161,11 +3171,14 @@
       btn.setAttribute("aria-expanded", "true");
       y0 = window.scrollY;
       refillSectorMenu = fill;
-      // on every opening, or the page's own arrow keys work the list behind it
-      (menu.querySelector('[aria-pressed="true"]') || menu.firstElementChild).focus();
+      // on every opening, or the page's own arrow keys work the list behind it. A press does
+      // not scroll it to the word that is on: "All sectors", the way out, stays in sight.
+      (menu.querySelector('[aria-pressed="true"]') || menu.firstElementChild).focus({ preventScroll: e.detail !== 0 });
+      const born = Date.now();
       menu.addEventListener("click", (ev) => {
         const it = ev.target.closest(".sm-item");
-        if (!it) return;
+        // the page has just moved under his finger: the second half of a double tap is no choice
+        if (!it || (lift > 1 && ev.detail && Date.now() - born < 400)) return;
         close(ev.detail === 0);              // by the keyboard: the next Tab goes on from the button
         pickSector(it.dataset.w || null);
         // From its first line: picked from far down the page, a short list showed only its foot.
@@ -3211,19 +3224,24 @@
   // come back — correct on its own terms, since a smooth scroll nobody can see
   // is not worth forcing a layout for.
   let _visRaf = 0;
+  let _justPressed = null;   // finds the control he has just pressed, for the next scroll of the strip only
   function ensureActiveVisible() {
     if (_visRaf) return;
     _visRaf = requestAnimationFrame(() => { _visRaf = 0; _scrollActiveIntoStrip(); });
   }
   function _scrollActiveIntoStrip() {
+    const used = _justPressed && _justPressed();
+    _justPressed = null;
     const line = document.querySelector("#toolbar .tb-line");
     if (!line || line.scrollWidth <= line.clientWidth) return;
     // The default "All" chip is not a choice the user made: chasing it on
     // load scrolled the ☰ views button off the left edge of every phone.
     // Only a real filter (or the grade tab) is brought into view — and the
     // default ▲ Longs (UI100 #27) is no more a choice than "All" is.
-    // A filter button before the sector's: he has just pressed one (the strip used to slide off to GOLD).
-    const el = document.querySelector('#vk-filters .vkf-chip.is-active:not([data-type="all"]):not([data-dir="LONG"])')
+    // Before any of them, the control he has just pressed: whatever else is on, that one stays on the
+    // screen. (The strip used to slide from Triggered off to GOLD, and from the sector's off to Retest.)
+    const el = (used && !used.hidden ? used : null)
+            || document.querySelector('#vk-filters .vkf-chip.is-active:not([data-type="all"]):not([data-dir="LONG"])')
             || document.querySelector("#sector-btn.is-active")
             || document.querySelector("#tabs .seg-btn.is-active");
     if (!el) return;

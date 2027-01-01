@@ -45,6 +45,7 @@ vm.runInContext(
   "const esc = (s) => String(s);\n"
   + "let state = { market: 'asx', sectorCap: 0, sectorLoad: null, heldSyms: null, cryptoMajors: new Set() };\n"
   + slice("const sectorKeyOf = (symbol, sector, market, majors, gics)", "\n  };") + "\n"
+  + slice("const CAP_GROUP = {", "};") + "\n"
   + slice("function sectorCapChip(r) {", "\n  }") + "\n"
   + slice("const sectorCapped = (r)", ";\n") + "\n"
   + "this.sectorKeyOf = sectorKeyOf; this.sectorCapChip = sectorCapChip;\n"
@@ -124,7 +125,7 @@ const AT_CAP = () => ({
 test("a row in an at-cap sector gets the chip with count and cap", () => {
   setState(AT_CAP());
   const h = sectorCapChip({ symbol: "BHP", sector: "Materials" });
-  assert.ok(h.includes("SECTOR 3/3"), h);
+  assert.ok(h.includes(">MATERIALS</span>") && h.includes(">SECTOR</span> 3/3<"), h);
   assert.ok(h.includes("sector_cap"), "the tip names the bot's own skip code");
   assert.equal(sectorCapped({ symbol: "BHP", sector: "Materials" }), true);
 });
@@ -144,9 +145,25 @@ test("sector-less rows are exempt exactly like the bot exempts them", () => {
   assert.equal(sectorCapChip({ symbol: "NOSEC", sector: "" }), "");
 });
 
+// It said "SECTOR 6/6". A row says its own sector in a word since 2027-01-01 (GOLD), so the chip says whose
+// six they are: the bot's wide group, which can be another one than the word (KSPI says FINANCIALS).
+test("the chip names the group the bot counts, never the row's own word, and in a short word", () => {
+  const say = (sector, key) => { setState({ market: "nasdaq", sectorCap: 6, cryptoMajors: new Set(), sectorGics: GICS, sectorLoad: { nasdaq: { [key]: 6 } }, heldSyms: {} });
+    return (/<span class="sf-name">([^<]*)<\/span><span class="sf-any">SECTOR<\/span> 6\/6<\/span>$/.exec(sectorCapChip({ symbol: "KSPI", sector })) || [])[1]; };
+  assert.equal(say("Technology", "information technology"), "TECH");
+  const py = fs.readFileSync(path.resolve(__dirname, "../scanner/config.py"), "utf8"), table = py.slice(py.indexOf("VIVEK_BOT_SECTOR_GICS"));
+  const groups = [...new Set([...table.slice(0, table.indexOf("\n}")).matchAll(/:\s*"([^"]+)"/g)].map((m) => m[1]))];
+  assert.equal(groups.length, 11, "the bot's groups: " + groups.join(", "));
+  for (const g of groups) assert.match(say(g, g), /^[A-Z]{4,11}$/, `${g}: one short word`);
+  // one of the two is on the screen, never both: a phone has no room for MATERIALS
+  const css = CSS.replace(/\s+/g, " ");
+  assert.ok(css.includes(".row-secfull .sf-any { display: none; }"));
+  assert.ok(css.includes("@media (max-width: 680px) { .row-secfull .sf-name { display: none; } .row-secfull .sf-any { display: inline; } }"));
+});
+
 test("crypto alt-bucket at cap marks an alt and spares a major", () => {
   const s = AT_CAP(); s.market = "crypto"; setState(s);
-  assert.ok(sectorCapChip({ symbol: "DOGE", sector: "" }).includes("SECTOR 3/3"));
+  assert.ok(sectorCapChip({ symbol: "DOGE", sector: "" }).includes(">ALTS</span>"));
   assert.equal(sectorCapChip({ symbol: "BTC", sector: "" }), "");
 });
 

@@ -115,7 +115,8 @@ never on a coin.
 
 - **Where it sits:** the deck, after the market cap on a PC (before it from 681 to 759px, so the
   cap is what gives way) and first on the chip line on a phone, or beside the ticker on a row with
-  no chips (a dimmed fund), so no row grows a line for it; the journal's four lists and the
+  no chips (a dimmed fund), which so grows a line only where the word finds no room there: beside HELD
+  or SECTOR 6/6, or a long word on a phone under 375px; the journal's four lists and the
   quiet trades, after the market; the chart's header, after the ticker, on a small row of its own
   under 680px; PhaseMap, on the company line, or beside the ticker in COMPACT and under it on a
   phone; Specs, Momentum, Ignition, Best buys, Alerts, both searches and the NEWS movers, beside the
@@ -131,14 +132,18 @@ never on a coin.
 - **The menu** is a popover, A to Z, each word with the rows it would leave on the three tabs: arrow
   keys, Enter and Escape stay inside it; a scroll, a press outside and the bar's other menus shut it.
   Longer than the screen, it is cut through the middle of a line, because an iPhone draws no
-  scrollbar. Opening it may lift the page to make room, but no further than the toolbar's pin: a
-  double tap has to find the button again. A pick shows the list from its first line. A word with no
+  scrollbar, and a press opens it on "All sectors", the way out, whatever word is on. Opening it may
+  lift the page to make room, no further than the toolbar's pin; where it did, a press on a line
+  within 0.4 s is the second half of a double tap and picks nothing. On a phone the control just
+  pressed, this button or a filter, stays in sight on the strip, whatever else is on
+  (`_justPressed`). A pick shows the list from its first line. A word with no
   row on the tab showing opens the first tab that has one, under the line that says so (`tabView`);
   pressed off on a row there, that tab stays (`state._stay`, never saved).
 - **The SECTOR sort** groups by the word. The opened row names the other metals ("Zinc, also silver
   and lead"), and so does the tooltip.
-- **Not the same thing:** the SECTOR 6/6 chip and the journal's "Open trades by industry" count the
-  bot's own eleven groups, where gold and copper are both materials.
+- **Not the same thing:** the row's "MATERIALS 6/6" chip (the bot already holds its six there; on a
+  phone it says SECTOR 6/6, as it did everywhere until the word came) and the journal's "Open trades by
+  industry" count the bot's own eleven groups, where gold and copper are both materials.
 - A new page that lists tickers prints `VivekSector.pill(market, symbol)` beside each, guarded.
 
 ---

@@ -1447,7 +1447,7 @@ const check = (ok, label) => {
       await pc.click("#sector-btn"); await pc.keyboard.press("ArrowUp");
       check(/^item:/.test(await focus()), `sector: opened by mouse, the arrow keys still work the menu and not the list behind it (${await focus()})`);
       const up = !!(await open(pc)), gone = () => pc.waitForSelector(".sector-menu", { state: "detached", timeout: 3000 }).then(() => true, () => false);
-      await pc.evaluate(() => window.scrollBy(0, 300));
+      await pc.evaluate(() => new Promise((r) => setTimeout(() => { window.scrollBy(0, 300); r(); }, 0)));   // the menu listens from a setTimeout(0) on: after it
       const scrolled = up && (await gone()); await pc.evaluate(() => window.scrollTo(0, 0));
       await pc.click("#sector-btn"); await pc.waitForTimeout(50); await pc.click("#views-btn");
       const beside = [await gone(), (await pc.$$(".views-menu")).length]; await pc.keyboard.press("Escape");
@@ -1482,11 +1482,28 @@ const check = (ok, label) => {
       const down = await pinned(); await ph.evaluate(() => document.getElementById("sector-btn").click()); await ph.waitForTimeout(150); const opened = await pinned();
       await ph.click('.sm-item[data-w="GOLD"]'); await ph.waitForTimeout(600); const shown = await pinned();
       check(opened[2] === down[2] && Math.abs(shown[1] - shown[0]) <= 1, `sector: opened from far down the page it moves nothing, and a pick shows the list from its top (${down[2]} -> ${opened[2]}; list at ${shown[1]}, bar to ${shown[0]})`);
+      // a short phone with the last word in the menu on. The page moves up for the menu's room, so the second half of a
+      // double tap lands on a line of it: that picks nothing. And it opens on "All sectors", the way out, not on the word.
+      await ph.evaluate(() => { document.getElementById("sector-btn").click(); document.querySelector(".sm-item:last-child").click(); });
+      await ph.setViewportSize({ width: 390, height: 540 }); await ph.evaluate(() => window.scrollTo(0, 0)); await ph.waitForTimeout(900);
+      const spot = await ph.evaluate(() => { const b = document.getElementById("sector-btn").getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }), named = await button(ph);
+      await ph.touchscreen.tap(...spot); await ph.touchscreen.tap(...spot); await ph.waitForTimeout(250);
+      const way = await ph.evaluate(([x, y]) => { const m = document.querySelector(".sector-menu"); return m && [document.elementFromPoint(x, y).closest(".sector-menu") === m, m.scrollHeight > m.clientHeight, Math.round(m.firstElementChild.getBoundingClientRect().top - m.getBoundingClientRect().top)]; }, spot);
+      check(way && way[0] && (await button(ph)) === named, `sector: on a short phone a double tap opens the menu and picks nothing (${named} -> ${await button(ph)}, the second tap on the menu: ${way && way[0]})`);
+      check(way && way[1] && way[2] >= 0, `sector: with a word on, a menu longer than its room opens on "All sectors" (${way && way.slice(1).join(", ")}px under its top)`);
+      await ph.evaluate(() => { const m = document.querySelector(".sector-menu"); if (!m) document.getElementById("sector-btn").click(); document.querySelector('.sm-item[data-w="GOLD"]').click(); });
+      await ph.setViewportSize({ width: 390, height: 844 }); await ph.waitForTimeout(600);
       const chip = async () => ph.evaluate(() => { const c = document.querySelector('#vk-filters .vkf-chip[data-type="retest"]').getBoundingClientRect(), l = document.querySelector("#toolbar .tb-line").getBoundingClientRect(), s = document.querySelector("#toolbar .tb-sort").getBoundingClientRect(); return [c.left + c.width / 2, c.top + c.height / 2, c.left >= l.left - 1 && c.right <= s.left + 1]; });
       await ph.evaluate(() => document.querySelector('#vk-filters .vkf-chip[data-type="retest"]').scrollIntoView({ inline: "center", block: "nearest" })); await ph.waitForTimeout(500);
       const before = await chip(); await ph.touchscreen.tap(before[0], before[1]); await ph.waitForTimeout(900); const after = await chip();
       const pressed = await ph.$eval('#vk-filters .vkf-chip[data-type="retest"]', (e) => e.classList.contains("is-active"));
       check(before[2] && after[2] && pressed, `sector: another filter pressed with a word on stays on the screen (${Math.round(before[0])} -> ${Math.round(after[0])}px, on ${pressed})`);
+      // and the other way round: with Retest on, a word picked in the menu, or cleared there, leaves its button in sight
+      const choose = async (i) => { await ph.evaluate(() => document.getElementById("sector-btn").scrollIntoView({ inline: "center", block: "nearest" })); await ph.waitForTimeout(500);
+        await ph.click("#sector-btn"); await ph.waitForSelector(".sm-item"); await ph.evaluate((n) => [...document.querySelectorAll(".sm-item:not([data-w='GOLD'])")][n].click(), i); await ph.waitForTimeout(900);
+        return ph.evaluate(() => { const c = document.getElementById("sector-btn").getBoundingClientRect(), l = document.querySelector("#toolbar .tb-line").getBoundingClientRect(), s = document.querySelector("#toolbar .tb-sort").getBoundingClientRect(); return c.left >= l.left - 1 && c.right <= s.left + 1; }); };
+      const both = [await choose(1), await button(ph), await choose(0), await button(ph)];
+      check(both[0] && both[2] && !/^(GOLD|Sector)$/.test(both[1]) && both[3] === "Sector", `sector: picked and cleared with another filter on, its button stays on the screen (${both.join(", ")})`);
       // a word with no row on the A+ tab opens the tab that has one, and says so; pressed off on that row, the row stays
       const lone = await ph.evaluate(() => { document.querySelector('#vk-filters .vkf-chip[data-type="all"]').click(); document.getElementById("sector-btn").click();
         return [...document.querySelectorAll(".sm-item")].map((i) => i.dataset.w); });
@@ -1502,6 +1519,64 @@ const check = (ok, label) => {
       check(!!moved && moved[0].includes(` in ${moved[2]} on this scan`) && to != null && Math.abs(to - from) <= 8 && tab[0] !== "aplus" && tab[1] === "aplus",
         `sector: no A+ row in it opens the next tab and says so; pressed off there, the row and the tab stay (${moved ? `"${moved[0]}" ${moved[1]} ${from} -> ${to}, tab ${tab[0]}, saved ${tab[1]}` : "no such word"})`);
       await ph.context().close();
+    }
+
+    // ── 14. THE SECTOR WORD WHERE NOTHING ELSE LOOKS: another market, a finger, a turned phone, no helper ──
+    {
+      const give = (o) => (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) });
+      const asx = JSON.parse(fs.readFileSync(fixture("asx_vivek.json"), "utf8")), top = asx.results.filter((r) => r.grade === "A+" && r.dir === "LONG");
+      const as = (...s) => ({ ...asx, results: s.map((symbol, i) => ({ ...top[i], symbol, name: "", sector: "" })) });
+      const words = (pg) => pg.evaluate(() => [...document.querySelectorAll("#results [data-sector]")].filter((e) => e.getClientRects().length).map((e) => e.dataset.sector).join());
+      // 48 codes are on both exchanges and 15 coins have an ASX share's: BTC is BTC Health there, SOL Soul Patts
+      for (const [m, codes, want] of [["nasdaq", ["AMD", "PYPL"], "TECH,TECH"], ["crypto", ["BTC", "SOL"], ""]]) {
+        const pg = await newPage({ width: 1280, height: 900 });
+        await pg.route("**/data/sector_labels.json*", give({ labels: { asx: { GOLD: "AMD PYPL BTC SOL" }, nasdaq: { TECH: "AMD PYPL" } } }));
+        await pg.route(`**/data/${m}_vivek.json*`, give(as(...codes)));
+        await pg.goto(`${BASE}/index.html?m=${m}`, { waitUntil: "domcontentloaded", timeout: 30000 });
+        await pg.waitForSelector(`#results .row-wrap[data-sym="${codes[0]}"]`, { timeout: 15000 }).catch(() => {});
+        check((await words(pg)) === want && (await pg.$$("#results .row-wrap")).length === 2, `sector on ${m}: a code the ASX has too ${want ? "says its own word" : "has no word, it is a coin"} ("${await words(pg)}")`);
+        await pg.context().close();
+      }
+      // a finger where the word is: a scripted click also lands on a word nothing can touch
+      const ph = await newPage({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
+      await ph.route("**/data/asx_vivek.json*", give({ ...asx, results: asx.results.map((r, i) => ({ ...r, at_level: true, sma_proxy: i % 2 === 0, sma_window: 86, sma_proxy_plans: i % 2 ? undefined : { "1W": 102 }, is_product: false })) }));
+      await ph.goto(`${BASE}/index.html?m=asx&tab=aplus`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await ph.waitForSelector("#results [data-sector]", { state: "attached", timeout: 15000 }); await ph.evaluate(() => document.fonts.ready); await ph.waitForTimeout(500);
+      const spot = await ph.evaluate(() => new Promise((done) => { const e = [...document.querySelectorAll("#results [data-sector]")].filter((x) => x.getClientRects().length)[6]; e.scrollIntoView({ block: "center" });
+        let n = 8; const f = () => { if (n--) return requestAnimationFrame(f); const b = e.getBoundingClientRect(); done([b.left + b.width / 2, b.top + b.height / 2, e.dataset.sector]); }; f(); }));
+      await ph.touchscreen.tap(spot[0], spot[1]); await ph.waitForTimeout(300);
+      const left = [...new Set((await words(ph)).split(","))].join();
+      check(left === spot[2] && !(await ph.$("#results .row-wrap.open")), `sector: a finger on ${spot[2]} leaves only its names and opens no row ("${left.slice(0, 40)}")`);
+      await ph.context().close();
+      // every chip a phone's row prints, its "+2" too, is on the screen: at each width, and after the phone is turned
+      const lost = (pg) => pg.evaluate(() => { const out = []; let n = 0;
+        for (const c of document.querySelectorAll("#results .row-chips")) { const b = c.getBoundingClientRect(); if (b.height) for (const e of c.children) { const k = e.getBoundingClientRect(); if (!k.width) continue; n++; if (k.top + k.height / 2 > b.bottom || k.right > b.right + 1) out.push(`${c.closest(".row-wrap").dataset.sym} ${e.textContent.trim()}`); } }
+        return { n, out }; });
+      for (const [w, h, turn] of [[320, 700], [360, 800], [390, 844], [430, 932], [844, 390, [390, 844]], [667, 375, [375, 667]]]) {
+        const pg = await newPage({ width: w, height: h }, { hasTouch: true, isMobile: true });
+        await pg.route("**/data/asx_vivek.json*", give({ ...asx, results: asx.results.map((r, i) => ({ ...r, at_level: true, sma_proxy: false, sma_proxy_plans: i % 3 ? undefined : { "1W": 102 }, is_product: false })) }));
+        await pg.goto(`${BASE}/index.html?m=asx&tab=aplus`, { waitUntil: "domcontentloaded", timeout: 30000 });
+        await pg.waitForSelector("#results [data-sector]", { state: "attached", timeout: 15000 }); await pg.evaluate(() => document.fonts.ready);
+        if (turn) { await pg.setViewportSize({ width: turn[0], height: turn[1] }); await pg.waitForTimeout(500); }
+        await pg.addStyleTag({ content: ".row-wrap { content-visibility: visible !important; }" });
+        const r = await lost(pg);
+        check(r.n > 40 && !r.out.length, `chips ${w}x${h}${turn ? `, turned to ${turn.join("x")}` : ""}: all ${r.n} a row prints are on the screen (lost: ${r.out.slice(0, 4).join(", ") || "none"}${r.out.length > 4 ? `, ${r.out.length} in all` : ""})`);
+        await pg.context().close();
+      }
+      // while a deploy lands js/sector-label.js is a 404: every page still draws its rows, and the search still opens
+      const bars = []; for (let d = Date.UTC(2025, 0, 1, 12); d <= Date.UTC(2026, 6, 23, 12); d += 864e5) if (new Date(d).getUTCDay() % 6) bars.push({ time: d / 1000, open: 10, high: 10.1, low: 9.9, close: 10, volume: 1000 });
+      for (const [url, row] of [["index.html?m=asx", "#results .row-wrap"], ["journal.html", "#bot-open tbody tr"], ["best-buys.html?m=asx", ".bb-row"], ["momentum.html?m=asx", ".mo-row"],
+        ["specs.html", ".sp-row"], ["phasemap.html?m=asx", ".pm-card"], ["chart.html?m=asx&s=GOZ&mode=vivek", ".tf-btn"]]) {
+        const pg = await newPage({ width: 1280, height: 900 }), was = pageErrors.length, deck = /^index/.test(url);
+        await pg.route("**/js/sector-label.js*", (r) => r.fulfill({ status: 404, contentType: "text/plain", body: "" }));
+        await pg.route("**/api/price**", give({ ok: true, bars: bars.length, candles: bars, recent_div: null }));
+        await pg.goto(`${BASE}/${url}`, { waitUntil: "domcontentloaded", timeout: 30000 });
+        await pg.waitForSelector(row, { timeout: 6000 }).catch(() => {});
+        if (deck) { await pg.keyboard.press("Control+k"); await pg.waitForSelector(".cp-item", { timeout: 4000 }).catch(() => {}); }
+        const n = (await pg.$$(row)).length, cp = deck ? (await pg.$$(".cp-item")).length : 1;
+        check(n > 0 && cp > 0 && pageErrors.length === was, `no js/sector-label.js yet: ${url.split("?")[0]} still draws (${n}${cp ? "" : ", but no search"})`);
+        await pg.context().close();
+      }
     }
 
     await browser.close();

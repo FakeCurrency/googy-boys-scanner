@@ -417,6 +417,9 @@ def _listing_loop():
 
 def test_the_scan_saves_what_it_writes_and_never_the_table_people_edit():
     assert _listing_loop()[0] == [PAGES, NEW]
+    body = _steps()[_named("Commit & push fresh data")]["run"]
+    code = "\n".join(line for line in body.splitlines() if not line.lstrip().startswith("#"))
+    assert not re.search(r"(?<!public/)data/sector_labels\.json", code), "the table people edit is on a path list"
 
 
 @needs_shell
