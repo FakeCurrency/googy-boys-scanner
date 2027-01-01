@@ -183,6 +183,7 @@ test("no other script reads the file, and every page has the helper straight aft
   for (const f of fs.readdirSync(path.join(PUB, "js")).filter((n) => n.endsWith(".js") && n !== "sector-label.js")) {
     const code = js(f).split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
     assert.ok(!/["'`]data\/sector_labels\.json/.test(code), `${f} reads data/sector_labels.json itself: go through window.VivekSector`);
+    assert.ok(!/\b(VivekSector|VS|api|S)\.(pill|word|more|home|of)\(\s*["'`]/.test(code), `${f} asks for one market whatever the row's own is: 48 codes are on both exchanges, 15 coins have an ASX share's`);
   }
   const lazy = [];
   for (const f of fs.readdirSync(PUB).filter((n) => n.endsWith(".html"))) {
