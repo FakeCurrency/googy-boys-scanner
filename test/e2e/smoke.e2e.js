@@ -1336,6 +1336,7 @@ const check = (ok, label) => {
         "MATERIALS,MEDIA,MINING SERVICES,PROPERTY,RETAIL,TECH,TELCO,TRANSPORT,URANIUM,UTILITIES").split(","), also = {};
       JSON.parse(fs.readFileSync(fixture("asx_vivek.json"), "utf8")).results.map((r) => r.symbol).sort()
         .forEach((t, i) => { const w = i % 2 ? other[(i >> 1) % other.length] : "GOLD"; (by[w] = by[w] || []).push(t); if (w === "GOLD") also[t] = "silver, copper"; });
+      by.GOLD.push("BTC", "SOL");   // ASX shares have these codes too: a coin must not wear their word
       return JSON.stringify({ labels: { asx: Object.fromEntries(Object.entries(by).map(([w, t]) => [w, t.join(" ")])) }, also: { asx: also } });
     })();
     const answer = (route, body) => route.fulfill({ status: 200, contentType: "application/json", body });
@@ -1355,7 +1356,7 @@ const check = (ok, label) => {
       await pg.goto(`${BASE}/index.html?m=asx`, { waitUntil: "domcontentloaded", timeout: 30000 });
       const shown = () => pg.evaluate(() => {
         const rows = [...document.querySelectorAll("#results .row-wrap")], word = (r) => { const b = [...r.querySelectorAll("[data-sector]")].find((e) => e.getClientRects().length); return b ? b.dataset.sector : ""; };
-        return { rows: rows.length, words: [...new Set(rows.map(word))], btn: document.querySelector("#sector-btn span").textContent, on: document.getElementById("sector-btn").classList.contains("is-active"),
+        return { rows: rows.length, open: document.querySelectorAll("#results .row-wrap.open").length, words: [...new Set(rows.map(word))], btn: document.querySelector("#sector-btn span").textContent, on: document.getElementById("sector-btn").classList.contains("is-active"),
           tabs: ["aplus", "a", "watch"].map((k) => +document.getElementById(`count-${k}`).textContent), head: +((document.querySelector("#results .row-group-n") || {}).textContent || "0").split(" ")[0] };
       });
       await pg.waitForFunction(() => [...document.querySelectorAll("#results [data-sector]")].filter((e) => e.getClientRects().length).length > 5, null, { timeout: 15000 }).catch(() => {});
@@ -1371,12 +1372,16 @@ const check = (ok, label) => {
         return { sym: b.closest(".row-wrap").dataset.sym, word: b.dataset.sector };
       });
       const rowTop = () => restOf(pg, pick.sym);
-      const press = () => pg.evaluate(([s, w]) => [...document.querySelectorAll(`#results .row-wrap[data-sym="${s}"] [data-sector="${w}"]`)].find((e) => e.getClientRects().length).click(), [pick.sym, pick.word]);
+      // a finger (a PC's mouse) where the word is: a scripted click also lands on a word nothing can touch
+      const press = async () => {
+        const at = await pg.evaluate(([s, w]) => { const b = [...document.querySelectorAll(`#results .row-wrap[data-sym="${s}"] [data-sector="${w}"]`)].find((e) => e.getClientRects().length).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, [pick.sym, pick.word]);
+        await (width < 900 ? pg.touchscreen.tap(...at) : pg.mouse.click(...at));
+      };
       const was = await rowTop();
       await press();
       const stayed = await rowTop(), one = await shown();
-      check(one.words.length === 1 && one.words[0] === pick.word && one.btn === pick.word && one.on && one.rows > 11 && one.rows < all.rows && one.tabs[0] === one.head,
-        `sector ${width}x${height}: a tap on ${pick.word} leaves only its names (${one.rows} of ${all.rows}; tab ${one.tabs[0]}, heading ${one.head}, button "${one.btn}")`);
+      check(one.words.length === 1 && one.words[0] === pick.word && one.btn === pick.word && one.on && one.rows > 11 && one.rows < all.rows && one.tabs[0] === one.head && !one.open,
+        `sector ${width}x${height}: a tap on ${pick.word} leaves only its names and opens no row (${one.rows} of ${all.rows}; tab ${one.tabs[0]}, heading ${one.head}, button "${one.btn}")`);
       check(stayed != null && Math.abs(stayed - was) <= 8, `sector ${width}x${height}: ... and ${pick.sym} stays where it was (${was} -> ${stayed})`);
       await press();
       const home = await rowTop(), back = await shown();
@@ -1468,9 +1473,14 @@ const check = (ok, label) => {
       await ph.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight - innerHeight - 250));
       await restOf(ph, await middle());
       const mid = { sym: await middle() }; mid.top = await restOf(ph, mid.sym);
+      const dimmed = () => ph.$$eval("#results .row-dim", (e) => e.map((r) => r.dataset.sym).join()), plain = await dimmed();
       late(); await ready(ph);
       const now = await restOf(ph, mid.sym);
       check(Math.abs(now - mid.top) <= 8, `sector: words that land late leave the row he is on where it is (${mid.sym} ${mid.top} -> ${now})`);
+      // the FUND / REIT test and the bot's SECTOR n/6 chip read the row's own sector: no word may land in it, now or on the next visit
+      const worded = await dimmed(); await ph.reload({ waitUntil: "domcontentloaded" }); await ready(ph); await ph.evaluate(() => document.fonts.ready);
+      const again = await dimmed();
+      check(plain && worded === plain && again === plain, `sector: the same funds are dimmed without the words, with them and on the next visit (${[plain, worded, again].map((x) => x.split(",").length).join(", ")})`);
       await ph.evaluate(() => { window.scrollTo(0, 0); document.getElementById("sector-btn").scrollIntoView({ inline: "center", block: "nearest" }); }); await ph.waitForTimeout(300);
       const was = await rowsOf(ph), at = await ph.evaluate(() => { const b = document.getElementById("sector-btn").getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
       await ph.touchscreen.tap(...at); await ph.waitForTimeout(200); const shows = !!(await open(ph));
@@ -1521,33 +1531,19 @@ const check = (ok, label) => {
       await ph.context().close();
     }
 
-    // ── 14. THE SECTOR WORD WHERE NOTHING ELSE LOOKS: another market, a finger, a turned phone, no helper ──
+    // ── 14. THE SECTOR WORD WHERE NOTHING ELSE LOOKS: another market, a turned phone, no helper ──
     {
       const give = (o) => (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) });
-      const asx = JSON.parse(fs.readFileSync(fixture("asx_vivek.json"), "utf8")), top = asx.results.filter((r) => r.grade === "A+" && r.dir === "LONG");
-      const as = (...s) => ({ ...asx, results: s.map((symbol, i) => ({ ...top[i], symbol, name: "", sector: "" })) });
-      const words = (pg) => pg.evaluate(() => [...document.querySelectorAll("#results [data-sector]")].filter((e) => e.getClientRects().length).map((e) => e.dataset.sector).join());
-      // 48 codes are on both exchanges and 15 coins have an ASX share's: BTC is BTC Health there, SOL Soul Patts
-      for (const [m, codes, want] of [["nasdaq", ["AMD", "PYPL"], "TECH,TECH"], ["crypto", ["BTC", "SOL"], ""]]) {
-        const pg = await newPage({ width: 1280, height: 900 });
-        await pg.route("**/data/sector_labels.json*", give({ labels: { asx: { GOLD: "AMD PYPL BTC SOL" }, nasdaq: { TECH: "AMD PYPL" } } }));
-        await pg.route(`**/data/${m}_vivek.json*`, give(as(...codes)));
-        await pg.goto(`${BASE}/index.html?m=${m}`, { waitUntil: "domcontentloaded", timeout: 30000 });
-        await pg.waitForSelector(`#results .row-wrap[data-sym="${codes[0]}"]`, { timeout: 15000 }).catch(() => {});
-        check((await words(pg)) === want && (await pg.$$("#results .row-wrap")).length === 2, `sector on ${m}: a code the ASX has too ${want ? "says its own word" : "has no word, it is a coin"} ("${await words(pg)}")`);
-        await pg.context().close();
-      }
-      // a finger where the word is: a scripted click also lands on a word nothing can touch
-      const ph = await newPage({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
-      await ph.route("**/data/asx_vivek.json*", give({ ...asx, results: asx.results.map((r, i) => ({ ...r, at_level: true, sma_proxy: i % 2 === 0, sma_window: 86, sma_proxy_plans: i % 2 ? undefined : { "1W": 102 }, is_product: false })) }));
-      await ph.goto(`${BASE}/index.html?m=asx&tab=aplus`, { waitUntil: "domcontentloaded", timeout: 30000 });
-      await ph.waitForSelector("#results [data-sector]", { state: "attached", timeout: 15000 }); await ph.evaluate(() => document.fonts.ready); await ph.waitForTimeout(500);
-      const spot = await ph.evaluate(() => new Promise((done) => { const e = [...document.querySelectorAll("#results [data-sector]")].filter((x) => x.getClientRects().length)[6]; e.scrollIntoView({ block: "center" });
-        let n = 8; const f = () => { if (n--) return requestAnimationFrame(f); const b = e.getBoundingClientRect(); done([b.left + b.width / 2, b.top + b.height / 2, e.dataset.sector]); }; f(); }));
-      await ph.touchscreen.tap(spot[0], spot[1]); await ph.waitForTimeout(300);
-      const left = [...new Set((await words(ph)).split(","))].join();
-      check(left === spot[2] && !(await ph.$("#results .row-wrap.open")), `sector: a finger on ${spot[2]} leaves only its names and opens no row ("${left.slice(0, 40)}")`);
-      await ph.context().close();
+      const asx = JSON.parse(fs.readFileSync(fixture("asx_vivek.json"), "utf8"));
+      // 48 codes are on both exchanges, and no fixture has a NASDAQ row (section 12 does the coins)
+      const us = await newPage({ width: 1280, height: 900 });
+      await us.route("**/data/sector_labels.json*", give({ labels: { asx: { GOLD: "AMD PYPL" }, nasdaq: { TECH: "AMD PYPL" } } }));
+      await us.route("**/data/nasdaq_vivek.json*", give({ ...asx, results: asx.results.filter((r) => r.grade === "A+" && r.dir === "LONG").slice(0, 2).map((r, i) => ({ ...r, symbol: ["AMD", "PYPL"][i], name: "", sector: "" })) }));
+      await us.goto(`${BASE}/index.html?m=nasdaq`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await us.waitForSelector('#results .row-wrap[data-sym="AMD"]', { timeout: 15000 }).catch(() => {});
+      const said = await us.evaluate(() => [...document.querySelectorAll("#results [data-sector]")].filter((e) => e.getClientRects().length).map((e) => e.dataset.sector).join());
+      check(said === "TECH,TECH", `sector on nasdaq: a code the ASX has too says its own word ("${said}")`);
+      await us.context().close();
       // every chip a phone's row prints, its "+2" too, is on the screen: at each width, and after the phone is turned
       const lost = (pg) => pg.evaluate(() => { const out = []; let n = 0;
         for (const c of document.querySelectorAll("#results .row-chips")) { const b = c.getBoundingClientRect(); if (b.height) for (const e of c.children) { const k = e.getBoundingClientRect(); if (!k.width) continue; n++; if (k.top + k.height / 2 > b.bottom || k.right > b.right + 1) out.push(`${c.closest(".row-wrap").dataset.sym} ${e.textContent.trim()}`); } }

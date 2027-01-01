@@ -1,4 +1,4 @@
-/* js/app.js?v=179 */
+/* js/app.js?v=180 */
 /* =========================================================================
    Vivek 5.0 — frontend logic
    Renders the deck (filter pills, the bot strip) and the
@@ -1349,12 +1349,12 @@
     const isWarn = (h) => /fundwarn|proxywarn|chip warn/.test(h);
     const ordered = [...all.filter(isWarn), ...all.filter((h) => !isWarn(h))];
     // The sector word leads a phone's chip line and is never the one dropped: it
-    // takes its letters and a pill's padding (6) out of the line's budget, one
-    // more beside the wider multi-lens chip.
-    const word = sectorWord(r), lead = word ? word.length + 6 + (/pm-conf/.test(ordered[0] || "") ? 1 : 0) : 0;
-    // A letter more for every 7px of screen past 350: PHONE_CHIP_CHARS is what the narrow ones
+    // takes its letters and a pill's padding (5) out of the line's budget, one
+    // more beside the wider multi-lens chip and two beside a warning's capitals.
+    const word = sectorWord(r), lead = word ? word.length + 5 + (isWarn(ordered[0] || "") ? 2 : /pm-conf/.test(ordered[0] || "") ? 1 : 0) : 0;
+    // A letter more for every 7px of screen past 352: PHONE_CHIP_CHARS is what the narrow ones
     // hold. Read off the phone's narrow side: the row is not drawn again when it is turned.
-    const room = PHONE_CHIP_CHARS + Math.max(0, Math.floor((Math.min(window.innerWidth || 0, window.innerHeight || 0, 680) - 350) / 7));
+    const room = PHONE_CHIP_CHARS + Math.max(0, Math.floor((Math.min(window.innerWidth || 0, window.innerHeight || 0, 680) - 352) / 7));
     const phoneN = ordered.length < 2 ? ordered.length
       : lead + chipLen(ordered[0]) + chipLen(ordered[1]) <= room ? CHIP_CAP_PHONE : 1;
     const more = (from, cls) => from >= ordered.length ? "" :

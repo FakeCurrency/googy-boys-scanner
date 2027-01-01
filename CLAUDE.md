@@ -1732,6 +1732,10 @@ block unchanged).
   `git worktree add -f /tmp/ci-repro <sha>`, then
   `PW_CHROMIUM=/opt/pw-browsers/chromium node test/e2e/smoke.e2e.js` (never
   `npx playwright install`). `cmd | tail; echo $?` reports `tail`'s status.
+- **"Page crashed" in a browser script of your own** is the test tool, not the site: with
+  `page.route()` on and the service worker running, Chromium's worker thread stops itself on the
+  second page load (32 of 32, on the site before and after the sector word; 0 of 288 without the
+  route, 1 Jan 2027). Open the context with `serviceWorkers: "block"`, as the suites here do.
 
 ## Secrets
 
