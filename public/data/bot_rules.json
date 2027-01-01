@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T16:24:12Z",
+  "generated_at": "2027-01-01T17:12:52Z",
   "source": "scanner/config.py \u2014 single source of truth for bot rules",
   "grades": [
     "A+",
@@ -348,10 +348,10 @@
   "evidence_by_market": {
     "asx": {
       "backtest": {
-        "n": 49,
-        "avg_r": 0.107,
+        "n": 59,
+        "avg_r": 0.384,
         "period": "10y",
-        "generated_at": "2026-12-02T05:34:22Z"
+        "generated_at": "2027-01-01T16:29:47Z"
       },
       "live": {
         "n": 78,
@@ -360,10 +360,10 @@
     },
     "nasdaq": {
       "backtest": {
-        "n": 132,
-        "avg_r": 0.261,
+        "n": 115,
+        "avg_r": 0.235,
         "period": "10y",
-        "generated_at": "2026-12-02T05:34:22Z"
+        "generated_at": "2027-01-01T16:29:47Z"
       },
       "live": {
         "n": 100,
@@ -372,10 +372,10 @@
     },
     "crypto": {
       "backtest": {
-        "n": 71,
-        "avg_r": -0.009,
+        "n": 70,
+        "avg_r": 0.38,
         "period": "10y",
-        "generated_at": "2026-12-02T05:34:22Z"
+        "generated_at": "2027-01-01T16:29:47Z"
       },
       "live": {
         "n": 11,
