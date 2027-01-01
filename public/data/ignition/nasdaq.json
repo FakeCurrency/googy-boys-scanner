@@ -2,19 +2,19 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "nasdaq",
-  "generated_at": "2026-12-31T03:01:10+00:00",
+  "generated_at": "2027-01-01T02:01:01+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-30",
+  "last_closed_bar": "2026-12-31",
   "report_only": true,
   "regime": {
     "index": "^IXIC",
     "label": "NASDAQ Composite",
-    "close": 24729.82,
-    "sma200": 25359.61,
+    "close": 24493.17,
+    "sma200": 25369.68,
     "above_200": false,
-    "vs_200_pct": -2.5,
-    "as_of": "2026-12-30"
+    "vs_200_pct": -3.5,
+    "as_of": "2026-12-31"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -66,20 +66,22 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-30",
-      "raw_last": "2026-12-30",
-      "expected_completed": "2026-12-30",
-      "lagging": 0,
+      "completed_last": "2026-12-31",
+      "raw_last": "2026-12-31",
+      "expected_completed": "2026-12-31",
+      "lagging": 1286,
       "screened": 1396,
       "completed_dist": {
-        "2026-12-30": 1396,
+        "2026-12-31": 110,
+        "2026-12-30": 1286,
         "2026-11-20": 1
       },
       "raw_dist": {
-        "2026-12-30": 1396,
+        "2026-12-31": 110,
+        "2026-12-30": 1286,
         "2026-11-20": 1
       },
-      "rows_lagging": 0
+      "rows_lagging": 5
     },
     "sources": {
       "mode": "yahoo",
@@ -108,9 +110,9 @@
     },
     "mcap": {
       "rows": 5,
-      "have": 4
+      "have": 5
     },
-    "elapsed_s": 125.7
+    "elapsed_s": 115.7
   },
   "results": [
     {
@@ -161,9 +163,9 @@
       "change_pct": -8.1,
       "r_now": -0.56,
       "trail": 56.18888897,
-      "mcap": 5321839616.0,
-      "mcap_asof": "2026-12-27",
-      "mcap_src": "previous"
+      "mcap": 5170404864.0,
+      "mcap_asof": "2027-01-01",
+      "mcap_src": "yahoo"
     },
     {
       "symbol": "TREE",
@@ -217,9 +219,9 @@
       "provisional": false,
       "last_bar": "2026-12-30",
       "price": 4.46000004,
-      "mcap": null,
-      "mcap_asof": null,
-      "mcap_src": null
+      "mcap": 467428000.0,
+      "mcap_asof": "2026-12-31",
+      "mcap_src": "cache"
     },
     {
       "symbol": "NEOG",
