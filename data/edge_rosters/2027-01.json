@@ -1,0 +1,4980 @@
+{
+ "schema_version": 2,
+ "month": "2027-01",
+ "updated_at": "2027-01-02T02:45:49+00:00",
+ "entries": [
+  {
+   "key": "2027-01-01|asx|DXS|long",
+   "market": "asx",
+   "ticker": "DXS",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Equity Real Estate Investment Trusts (REITs)",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|MXT|long",
+   "market": "asx",
+   "ticker": "MXT",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|REV|long",
+   "market": "asx",
+   "ticker": "REV",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest",
+    "3D": "retest",
+    "1W": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|SSG|short",
+   "market": "asx",
+   "ticker": "SSG",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Consumer Discretionary Distribution & Retail",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|360|short",
+   "market": "asx",
+   "ticker": "360",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Software & Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|CIP|long",
+   "market": "asx",
+   "ticker": "CIP",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Equity Real Estate Investment Trusts (REITs)",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|NXG|short",
+   "market": "asx",
+   "ticker": "NXG",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim",
+    "4H": "break"
+   },
+   "sector": "Energy",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|GMG|long",
+   "market": "asx",
+   "ticker": "GMG",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1D": "retest",
+    "1W": "retest"
+   },
+   "sector": "Equity Real Estate Investment Trusts (REITs)",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|LOV|long",
+   "market": "asx",
+   "ticker": "LOV",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Consumer Discretionary Distribution & Retail",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|GPT|long",
+   "market": "asx",
+   "ticker": "GPT",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Equity Real Estate Investment Trusts (REITs)",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|EHL|long",
+   "market": "asx",
+   "ticker": "EHL",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "1D": "retest",
+    "3D": "retest"
+   },
+   "sector": "Capital Goods",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|CNU|long",
+   "market": "asx",
+   "ticker": "CNU",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Telecommunication Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|CMW|long",
+   "market": "asx",
+   "ticker": "CMW",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Equity Real Estate Investment Trusts (REITs)",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|FBU|short",
+   "market": "asx",
+   "ticker": "FBU",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim",
+    "4H": "reclaim"
+   },
+   "sector": "Capital Goods",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|GOZ|long",
+   "market": "asx",
+   "ticker": "GOZ",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Equity Real Estate Investment Trusts (REITs)",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|ILU|long",
+   "market": "asx",
+   "ticker": "ILU",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1D": "retest",
+    "1W": "reclaim",
+    "4H": "break"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|PPM|long",
+   "market": "asx",
+   "ticker": "PPM",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|RG8|long",
+   "market": "asx",
+   "ticker": "RG8",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|MAH|short",
+   "market": "asx",
+   "ticker": "MAH",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|SSM|short",
+   "market": "asx",
+   "ticker": "SSM",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim",
+    "4H": "retest"
+   },
+   "sector": "Capital Goods",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|LF1|short",
+   "market": "asx",
+   "ticker": "LF1",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "3D": "retest",
+    "1W": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|VMM|short",
+   "market": "asx",
+   "ticker": "VMM",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|MVA|long",
+   "market": "asx",
+   "ticker": "MVA",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|MVS|short",
+   "market": "asx",
+   "ticker": "MVS",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest",
+    "4H": "reclaim"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|GLS|long",
+   "market": "asx",
+   "ticker": "GLS",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|MQG|short",
+   "market": "asx",
+   "ticker": "MQG",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|CLW|long",
+   "market": "asx",
+   "ticker": "CLW",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Equity Real Estate Investment Trusts (REITs)",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|CVN|long",
+   "market": "asx",
+   "ticker": "CVN",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest",
+    "3D": "reclaim"
+   },
+   "sector": "Energy",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|FWD|short",
+   "market": "asx",
+   "ticker": "FWD",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Consumer Durables & Apparel",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|KLS|long",
+   "market": "asx",
+   "ticker": "KLS",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Transportation",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|PL8|short",
+   "market": "asx",
+   "ticker": "PL8",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|PPS|long",
+   "market": "asx",
+   "ticker": "PPS",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Software & Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|IFN|long",
+   "market": "asx",
+   "ticker": "IFN",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1D": "break",
+    "3D": "reclaim",
+    "1W": "reclaim",
+    "4H": "break"
+   },
+   "sector": "Commercial & Professional Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|BHP|long",
+   "market": "asx",
+   "ticker": "BHP",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest",
+    "4H": "reclaim"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|A1M|long",
+   "market": "asx",
+   "ticker": "A1M",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "reclaim"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|FID|long",
+   "market": "asx",
+   "ticker": "FID",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest",
+    "4H": "break"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|HZN|long",
+   "market": "asx",
+   "ticker": "HZN",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Energy",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|KKC|long",
+   "market": "asx",
+   "ticker": "KKC",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|OPH|short",
+   "market": "asx",
+   "ticker": "OPH",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|L1G|short",
+   "market": "asx",
+   "ticker": "L1G",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "reclaim",
+    "4H": "break"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|A11|short",
+   "market": "asx",
+   "ticker": "A11",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|RRL|long",
+   "market": "asx",
+   "ticker": "RRL",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|NWS|long",
+   "market": "asx",
+   "ticker": "NWS",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest",
+    "4H": "retest"
+   },
+   "sector": "Media & Entertainment",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|ACF|short",
+   "market": "asx",
+   "ticker": "ACF",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Capital Goods",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|BGL|long",
+   "market": "asx",
+   "ticker": "BGL",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "reclaim",
+    "4H": "reclaim"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|SEK|long",
+   "market": "asx",
+   "ticker": "SEK",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Media & Entertainment",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|BHM|long",
+   "market": "asx",
+   "ticker": "BHM",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|MTS|short",
+   "market": "asx",
+   "ticker": "MTS",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "reclaim"
+   },
+   "sector": "Consumer Staples Distribution & Retail",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|AMC|short",
+   "market": "asx",
+   "ticker": "AMC",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|AAC|short",
+   "market": "asx",
+   "ticker": "AAC",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Food, Beverage & Tobacco",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|DN1|long",
+   "market": "asx",
+   "ticker": "DN1",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|GWA|short",
+   "market": "asx",
+   "ticker": "GWA",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "reclaim"
+   },
+   "sector": "Capital Goods",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|LSF|short",
+   "market": "asx",
+   "ticker": "LSF",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|RF1|short",
+   "market": "asx",
+   "ticker": "RF1",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|VNT|long",
+   "market": "asx",
+   "ticker": "VNT",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Capital Goods",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|VSL|short",
+   "market": "asx",
+   "ticker": "VSL",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "reclaim"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|WMX|long",
+   "market": "asx",
+   "ticker": "WMX",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest",
+    "3D": "reclaim",
+    "1W": "retest",
+    "4H": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|WGB|short",
+   "market": "asx",
+   "ticker": "WGB",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest",
+    "4H": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|GYG|short",
+   "market": "asx",
+   "ticker": "GYG",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Consumer Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|IPH|short",
+   "market": "asx",
+   "ticker": "IPH",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Commercial & Professional Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|DRR|short",
+   "market": "asx",
+   "ticker": "DRR",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|MMI|long",
+   "market": "asx",
+   "ticker": "MMI",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest",
+    "4H": "break"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|LNW|short",
+   "market": "asx",
+   "ticker": "LNW",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "reclaim",
+    "4H": "reclaim"
+   },
+   "sector": "Consumer Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|IMR|short",
+   "market": "asx",
+   "ticker": "IMR",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Health Care Equipment & Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|WIA|long",
+   "market": "asx",
+   "ticker": "WIA",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|IZZ|long",
+   "market": "asx",
+   "ticker": "IZZ",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|RSG|long",
+   "market": "asx",
+   "ticker": "RSG",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|TPG|long",
+   "market": "asx",
+   "ticker": "TPG",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Telecommunication Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|FGG|short",
+   "market": "asx",
+   "ticker": "FGG",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "reclaim",
+    "4H": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|CAT|short",
+   "market": "asx",
+   "ticker": "CAT",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Software & Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|PIC|long",
+   "market": "asx",
+   "ticker": "PIC",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|EXR|short",
+   "market": "asx",
+   "ticker": "EXR",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Energy",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|HM1|long",
+   "market": "asx",
+   "ticker": "HM1",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "1D": "retest",
+    "3D": "retest"
+   },
+   "sector": "Not Applic",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|asx|REA|long",
+   "market": "asx",
+   "ticker": "REA",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Media & Entertainment",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:44:11+11:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|TTEK|short",
+   "market": "nasdaq",
+   "ticker": "TTEK",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Industrials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|GLBE|short",
+   "market": "nasdaq",
+   "ticker": "GLBE",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|MFIC|short",
+   "market": "nasdaq",
+   "ticker": "MFIC",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|ANTX|long",
+   "market": "nasdaq",
+   "ticker": "ANTX",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|CRESY|short",
+   "market": "nasdaq",
+   "ticker": "CRESY",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Industrials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|GLAD|short",
+   "market": "nasdaq",
+   "ticker": "GLAD",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1D": "retest",
+    "1W": "retest"
+   },
+   "sector": "Financial Services",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|PAYX|short",
+   "market": "nasdaq",
+   "ticker": "PAYX",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 10,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|BPRN|short",
+   "market": "nasdaq",
+   "ticker": "BPRN",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|CASY|long",
+   "market": "nasdaq",
+   "ticker": "CASY",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|MNST|short",
+   "market": "nasdaq",
+   "ticker": "MNST",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest",
+    "4H": "retest"
+   },
+   "sector": "Consumer Defensive",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|SCSC|long",
+   "market": "nasdaq",
+   "ticker": "SCSC",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|CCNE|short",
+   "market": "nasdaq",
+   "ticker": "CCNE",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim",
+    "4H": "break"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|CTBI|short",
+   "market": "nasdaq",
+   "ticker": "CTBI",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|DSGX|short",
+   "market": "nasdaq",
+   "ticker": "DSGX",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|EBAY|short",
+   "market": "nasdaq",
+   "ticker": "EBAY",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|GLRE|short",
+   "market": "nasdaq",
+   "ticker": "GLRE",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|HAFC|short",
+   "market": "nasdaq",
+   "ticker": "HAFC",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|HBNC|short",
+   "market": "nasdaq",
+   "ticker": "HBNC",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|HON|long",
+   "market": "nasdaq",
+   "ticker": "HON",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Industrials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|JKHY|short",
+   "market": "nasdaq",
+   "ticker": "JKHY",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "3D": "retest",
+    "1W": "retest"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|KELYA|short",
+   "market": "nasdaq",
+   "ticker": "KELYA",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Industrials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|KRNY|short",
+   "market": "nasdaq",
+   "ticker": "KRNY",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|MCBS|short",
+   "market": "nasdaq",
+   "ticker": "MCBS",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|NBTB|short",
+   "market": "nasdaq",
+   "ticker": "NBTB",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim",
+    "4H": "break"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|RBB|short",
+   "market": "nasdaq",
+   "ticker": "RBB",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|STRD|long",
+   "market": "nasdaq",
+   "ticker": "STRD",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "3D": "retest",
+    "1W": "retest"
+   },
+   "sector": "Technology",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|TFSL|short",
+   "market": "nasdaq",
+   "ticker": "TFSL",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|UVSP|short",
+   "market": "nasdaq",
+   "ticker": "UVSP",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|RCKY|long",
+   "market": "nasdaq",
+   "ticker": "RCKY",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|HLIT|long",
+   "market": "nasdaq",
+   "ticker": "HLIT",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest",
+    "4H": "retest"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|DMLP|short",
+   "market": "nasdaq",
+   "ticker": "DMLP",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Energy",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|GRAL|short",
+   "market": "nasdaq",
+   "ticker": "GRAL",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "reclaim"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|DLO|short",
+   "market": "nasdaq",
+   "ticker": "DLO",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|ABSI|short",
+   "market": "nasdaq",
+   "ticker": "ABSI",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|BRKR|short",
+   "market": "nasdaq",
+   "ticker": "BRKR",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|KSPI|long",
+   "market": "nasdaq",
+   "ticker": "KSPI",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|CAC|short",
+   "market": "nasdaq",
+   "ticker": "CAC",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|MDLN|long",
+   "market": "nasdaq",
+   "ticker": "MDLN",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|SLAB|long",
+   "market": "nasdaq",
+   "ticker": "SLAB",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|GAIN|short",
+   "market": "nasdaq",
+   "ticker": "GAIN",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|PENN|long",
+   "market": "nasdaq",
+   "ticker": "PENN",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|STTK|short",
+   "market": "nasdaq",
+   "ticker": "STTK",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|STOK|long",
+   "market": "nasdaq",
+   "ticker": "STOK",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|DPZ|long",
+   "market": "nasdaq",
+   "ticker": "DPZ",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|VOR|long",
+   "market": "nasdaq",
+   "ticker": "VOR",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|NTNX|short",
+   "market": "nasdaq",
+   "ticker": "NTNX",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|FDMT|short",
+   "market": "nasdaq",
+   "ticker": "FDMT",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|AMSC|short",
+   "market": "nasdaq",
+   "ticker": "AMSC",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Industrials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|MPWR|long",
+   "market": "nasdaq",
+   "ticker": "MPWR",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|CEG|short",
+   "market": "nasdaq",
+   "ticker": "CEG",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Utilities",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|TSLA|long",
+   "market": "nasdaq",
+   "ticker": "TSLA",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "1D": "retest",
+    "3D": "retest"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|ISRG|short",
+   "market": "nasdaq",
+   "ticker": "ISRG",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|JCAP|long",
+   "market": "nasdaq",
+   "ticker": "JCAP",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "3D": "reclaim",
+    "1W": "retest"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|MZTI|long",
+   "market": "nasdaq",
+   "ticker": "MZTI",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Consumer Defensive",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|CGNX|short",
+   "market": "nasdaq",
+   "ticker": "CGNX",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|PRAX|long",
+   "market": "nasdaq",
+   "ticker": "PRAX",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest",
+    "4H": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|XEL|long",
+   "market": "nasdaq",
+   "ticker": "XEL",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Utilities",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|CHDN|short",
+   "market": "nasdaq",
+   "ticker": "CHDN",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|WDFC|long",
+   "market": "nasdaq",
+   "ticker": "WDFC",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1D": "retest",
+    "3D": "retest",
+    "1W": "retest",
+    "4H": "retest"
+   },
+   "sector": "Basic Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|SHC|long",
+   "market": "nasdaq",
+   "ticker": "SHC",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|ARCC|short",
+   "market": "nasdaq",
+   "ticker": "ARCC",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|BSY|long",
+   "market": "nasdaq",
+   "ticker": "BSY",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|FELE|long",
+   "market": "nasdaq",
+   "ticker": "FELE",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 9,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest",
+    "1W": "retest"
+   },
+   "sector": "Industrials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|SENS|long",
+   "market": "nasdaq",
+   "ticker": "SENS",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|CHSCN|short",
+   "market": "nasdaq",
+   "ticker": "CHSCN",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "break"
+   },
+   "sector": "Consumer Defensive",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|BSRR|long",
+   "market": "nasdaq",
+   "ticker": "BSRR",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|LNT|short",
+   "market": "nasdaq",
+   "ticker": "LNT",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest",
+    "4H": "retest"
+   },
+   "sector": "Utilities",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|LQDT|long",
+   "market": "nasdaq",
+   "ticker": "LQDT",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|BZ|long",
+   "market": "nasdaq",
+   "ticker": "BZ",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Communication Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|BELFB|short",
+   "market": "nasdaq",
+   "ticker": "BELFB",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|CWST|long",
+   "market": "nasdaq",
+   "ticker": "CWST",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "3D": "retest",
+    "1W": "retest"
+   },
+   "sector": "Industrials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|EQIX|long",
+   "market": "nasdaq",
+   "ticker": "EQIX",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Real Estate",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|HBAN|short",
+   "market": "nasdaq",
+   "ticker": "HBAN",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|LFCR|long",
+   "market": "nasdaq",
+   "ticker": "LFCR",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|OCFC|short",
+   "market": "nasdaq",
+   "ticker": "OCFC",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|PECO|short",
+   "market": "nasdaq",
+   "ticker": "PECO",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "reclaim"
+   },
+   "sector": "Real Estate",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|STRF|long",
+   "market": "nasdaq",
+   "ticker": "STRF",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "1D": "retest",
+    "3D": "retest",
+    "1W": "retest"
+   },
+   "sector": "Technology",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|WLTH|short",
+   "market": "nasdaq",
+   "ticker": "WLTH",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "3D": "retest",
+    "1W": "reclaim"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|INVA|long",
+   "market": "nasdaq",
+   "ticker": "INVA",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|MESO|long",
+   "market": "nasdaq",
+   "ticker": "MESO",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|HSIC|long",
+   "market": "nasdaq",
+   "ticker": "HSIC",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|SKYW|short",
+   "market": "nasdaq",
+   "ticker": "SKYW",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Industrials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|PPLI|long",
+   "market": "nasdaq",
+   "ticker": "PPLI",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Communication Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|BCPC|long",
+   "market": "nasdaq",
+   "ticker": "BCPC",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Basic Materials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|BEAM|long",
+   "market": "nasdaq",
+   "ticker": "BEAM",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|OPRA|short",
+   "market": "nasdaq",
+   "ticker": "OPRA",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Communication Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|ICLR|short",
+   "market": "nasdaq",
+   "ticker": "ICLR",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|FER|long",
+   "market": "nasdaq",
+   "ticker": "FER",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Industrials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|KVHI|long",
+   "market": "nasdaq",
+   "ticker": "KVHI",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Communication Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|ZM|long",
+   "market": "nasdaq",
+   "ticker": "ZM",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|MRX|short",
+   "market": "nasdaq",
+   "ticker": "MRX",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|PATK|short",
+   "market": "nasdaq",
+   "ticker": "PATK",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|INTA|long",
+   "market": "nasdaq",
+   "ticker": "INTA",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|PTON|long",
+   "market": "nasdaq",
+   "ticker": "PTON",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|AMD|long",
+   "market": "nasdaq",
+   "ticker": "AMD",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|CAR|short",
+   "market": "nasdaq",
+   "ticker": "CAR",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Industrials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|KYIV|long",
+   "market": "nasdaq",
+   "ticker": "KYIV",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Communication Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|JAZZ|long",
+   "market": "nasdaq",
+   "ticker": "JAZZ",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|AVIR|long",
+   "market": "nasdaq",
+   "ticker": "AVIR",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|HWC|short",
+   "market": "nasdaq",
+   "ticker": "HWC",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|REYN|long",
+   "market": "nasdaq",
+   "ticker": "REYN",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest",
+    "3D": "retest"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|TUSK|short",
+   "market": "nasdaq",
+   "ticker": "TUSK",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Industrials",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|OSIS|short",
+   "market": "nasdaq",
+   "ticker": "OSIS",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "reclaim"
+   },
+   "sector": "Technology",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|IART|short",
+   "market": "nasdaq",
+   "ticker": "IART",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|AGNCZ|long",
+   "market": "nasdaq",
+   "ticker": "AGNCZ",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "break"
+   },
+   "sector": "Real Estate",
+   "is_product": true,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|JJSF|long",
+   "market": "nasdaq",
+   "ticker": "JJSF",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Consumer Defensive",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|PEP|long",
+   "market": "nasdaq",
+   "ticker": "PEP",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "1D": "reclaim",
+    "3D": "retest",
+    "4H": "retest"
+   },
+   "sector": "Consumer Defensive",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|FSV|short",
+   "market": "nasdaq",
+   "ticker": "FSV",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": true,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "3D": "retest"
+   },
+   "sector": "Real Estate",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|SBAC|short",
+   "market": "nasdaq",
+   "ticker": "SBAC",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest",
+    "3D": "retest"
+   },
+   "sector": "Real Estate",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|HOPE|long",
+   "market": "nasdaq",
+   "ticker": "HOPE",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|SLDB|short",
+   "market": "nasdaq",
+   "ticker": "SLDB",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "3D": "reclaim"
+   },
+   "sector": "Healthcare",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|PDD|short",
+   "market": "nasdaq",
+   "ticker": "PDD",
+   "side": "short",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "h4",
+   "armed_plans": {
+    "1D": "retest"
+   },
+   "sector": "Consumer Cyclical",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|nasdaq|SBCF|long",
+   "market": "nasdaq",
+   "ticker": "SBCF",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": false,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1W": "retest"
+   },
+   "sector": "Financial Services",
+   "is_product": false,
+   "snapshot_at": "2027-01-01T16:28:15-05:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  },
+  {
+   "key": "2027-01-01|crypto|STRK|long",
+   "market": "crypto",
+   "ticker": "STRK",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "3d",
+   "armed_plans": {
+    "1D": "break",
+    "3D": "reclaim"
+   },
+   "sector": null,
+   "is_product": false,
+   "snapshot_at": "2027-01-01T23:24:15+00:00",
+   "base_close": 0.07327,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   },
+   "base_bar": "2027-01-01",
+   "price_source": "binance_vision",
+   "stamped_at": {
+    "base": "2027-01-02T02:43:52+00:00"
+   }
+  },
+  {
+   "key": "2027-01-01|crypto|GOMINING|long",
+   "market": "crypto",
+   "ticker": "GOMINING",
+   "side": "long",
+   "base_day": "2027-01-01",
+   "grade_raw": "A+",
+   "score": 8,
+   "strong": false,
+   "hiconv": true,
+   "hc_rule": "cells=1W:reclaim/break;1D:break grades=A+/A",
+   "level_tf": "weekly",
+   "armed_plans": {
+    "1D": "reclaim",
+    "3D": "reclaim",
+    "1W": "reclaim"
+   },
+   "sector": null,
+   "is_product": false,
+   "snapshot_at": "2027-01-01T23:24:15+00:00",
+   "base_close": null,
+   "fwd": {
+    "1": null,
+    "5": null,
+    "10": null,
+    "20": null
+   }
+  }
+ ]
+}
