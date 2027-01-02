@@ -2,17 +2,17 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2027-01-01T22:54:30+00:00",
+  "generated_at": "2027-01-02T05:59:03+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
-  "last_closed_bar": "2026-12-31",
+  "last_closed_bar": "2027-01-01",
   "report_only": true,
   "regime": {
-    "btc_close": 49382.95,
-    "btc_sma200": 68075.11,
+    "btc_close": 47381.01,
+    "btc_sma200": 67980.38,
     "btc_above_200": false,
-    "btc_vs_200_pct": -27.5,
-    "as_of": "2026-12-31"
+    "btc_vs_200_pct": -30.3,
+    "as_of": "2027-01-01"
   },
   "params": {
     "ribbon_max": 0.12,
@@ -49,8 +49,8 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 167,
-    "screened": 143,
+    "downloaded": 166,
+    "screened": 142,
     "skipped": {
       "short history": 24
     },
@@ -63,16 +63,17 @@
       "igniting_confirmed": 0
     },
     "bars": {
-      "completed_last": "2026-12-31",
-      "raw_last": "2027-01-01",
-      "expected_completed": "2026-12-31",
-      "lagging": 0,
-      "screened": 167,
+      "completed_last": "2027-01-01",
+      "raw_last": "2027-01-02",
+      "expected_completed": "2027-01-01",
+      "lagging": 34,
+      "screened": 166,
       "completed_dist": {
-        "2026-12-31": 167
+        "2027-01-01": 132,
+        "2026-12-31": 34
       },
       "raw_dist": {
-        "2027-01-01": 167
+        "2027-01-02": 166
       },
       "rows_lagging": 0
     },
@@ -80,7 +81,7 @@
       "mode": "exchange",
       "by_source": {
         "binance_vision": 114,
-        "yahoo": 35,
+        "yahoo": 34,
         "coinbase": 18
       },
       "dead": {
@@ -89,11 +90,11 @@
       },
       "errors": {},
       "no_exchange": [
+        "ACRED",
         "ADI",
         "ALFW",
         "APEPE",
         "AXYC",
-        "B",
         "BAN",
         "BC",
         "BDX",
@@ -150,7 +151,7 @@
         "SOSO",
         "SPCXX"
       ],
-      "yahoo_fallback": 35,
+      "yahoo_fallback": 34,
       "identity_rejected": {
         "BAN": [
           "yahoo"
@@ -210,9 +211,9 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 167,
+      "fresh": 166,
       "reused": 0,
-      "merged": 167,
+      "merged": 166,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 9
@@ -221,7 +222,7 @@
       "rows": 2,
       "have": 2
     },
-    "elapsed_s": 123.2
+    "elapsed_s": 125.6
   },
   "results": [
     {
@@ -231,12 +232,12 @@
       "source": "binance_vision",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 7.7,
-        "atr_pctl": 21.2,
-        "vol_pctl": 8.4,
-        "drawdown_pct": 86.8,
-        "coiled": true,
-        "coiled_bars": 7,
+        "ribbon_pct": 6.43,
+        "atr_pctl": 30.1,
+        "vol_pctl": 8.8,
+        "drawdown_pct": 87.7,
+        "coiled": false,
+        "coiled_bars": 0,
         "last_coiled": "2026-12-31"
       },
       "base": {
@@ -246,10 +247,10 @@
       },
       "breakout_level": 5.62e-06,
       "provisional": false,
-      "last_bar": "2026-12-31",
-      "price": 3.49e-06,
-      "mcap": 1471472986.0,
-      "mcap_asof": "2027-01-01",
+      "last_bar": "2027-01-01",
+      "price": 3.42e-06,
+      "mcap": 1443618151.0,
+      "mcap_asof": "2027-01-02",
       "mcap_src": "coingecko"
     },
     {
@@ -259,10 +260,10 @@
       "source": "binance_vision",
       "state": "COILED",
       "coil": {
-        "ribbon_pct": 7.61,
-        "atr_pctl": 26.0,
-        "vol_pctl": 14.8,
-        "drawdown_pct": 85.5,
+        "ribbon_pct": 7.19,
+        "atr_pctl": 30.0,
+        "vol_pctl": 14.9,
+        "drawdown_pct": 86.0,
         "coiled": false,
         "coiled_bars": 0,
         "last_coiled": "2026-12-30"
@@ -274,10 +275,10 @@
       },
       "breakout_level": 1.8648,
       "provisional": false,
-      "last_bar": "2026-12-31",
-      "price": 1.22,
-      "mcap": 329877056.0,
-      "mcap_asof": "2027-01-01",
+      "last_bar": "2027-01-01",
+      "price": 1.1758,
+      "mcap": 317172731.0,
+      "mcap_asof": "2027-01-02",
       "mcap_src": "coingecko"
     }
   ],
