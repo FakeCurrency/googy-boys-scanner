@@ -2,7 +2,7 @@
   "schema_version": 1,
   "lens": "ignition",
   "market": "crypto",
-  "generated_at": "2027-01-02T05:59:03+00:00",
+  "generated_at": "2027-01-02T12:39:29+00:00",
   "ruleset_version": "1.0.0",
   "timeframe": "1d",
   "last_closed_bar": "2027-01-01",
@@ -49,8 +49,8 @@
   },
   "summary": {
     "universe": 201,
-    "downloaded": 166,
-    "screened": 142,
+    "downloaded": 165,
+    "screened": 141,
     "skipped": {
       "short history": 24
     },
@@ -58,7 +58,7 @@
       "IGNITING": 0,
       "RUNNING": 0,
       "CLOSED": 0,
-      "COILED": 2,
+      "COILED": 3,
       "provisional": 0,
       "igniting_confirmed": 0
     },
@@ -66,21 +66,20 @@
       "completed_last": "2027-01-01",
       "raw_last": "2027-01-02",
       "expected_completed": "2027-01-01",
-      "lagging": 34,
-      "screened": 166,
+      "lagging": 0,
+      "screened": 165,
       "completed_dist": {
-        "2027-01-01": 132,
-        "2026-12-31": 34
+        "2027-01-01": 165
       },
       "raw_dist": {
-        "2027-01-02": 166
+        "2027-01-02": 165
       },
       "rows_lagging": 0
     },
     "sources": {
       "mode": "exchange",
       "by_source": {
-        "binance_vision": 114,
+        "binance_vision": 113,
         "yahoo": 34,
         "coinbase": 18
       },
@@ -110,6 +109,7 @@
         "CC",
         "COCO",
         "CRCLX",
+        "CRX",
         "DGAI",
         "EDGE",
         "FDIT",
@@ -148,8 +148,7 @@
         "RLB",
         "SN51",
         "SOON",
-        "SOSO",
-        "SPCXX"
+        "SOSO"
       ],
       "yahoo_fallback": 34,
       "identity_rejected": {
@@ -211,20 +210,48 @@
     },
     "errors": 0,
     "cache": {
-      "fresh": 166,
+      "fresh": 165,
       "reused": 0,
-      "merged": 166,
+      "merged": 165,
       "universe": 201,
       "stale_dropped": 0,
       "refused": 9
     },
     "mcap": {
-      "rows": 2,
-      "have": 2
+      "rows": 3,
+      "have": 3
     },
-    "elapsed_s": 125.6
+    "elapsed_s": 126.1
   },
   "results": [
+    {
+      "symbol": "BSV",
+      "name": "Bitcoin SV",
+      "yf": "BSV-USD",
+      "source": "yahoo",
+      "state": "COILED",
+      "coil": {
+        "ribbon_pct": 10.26,
+        "atr_pctl": 24.0,
+        "vol_pctl": 2.5,
+        "drawdown_pct": 89.3,
+        "coiled": true,
+        "coiled_bars": 1,
+        "last_coiled": "2027-01-01"
+      },
+      "base": {
+        "high": 17.53694725,
+        "low": 11.069561,
+        "bars": 60
+      },
+      "breakout_level": 17.53694725,
+      "provisional": false,
+      "last_bar": "2027-01-01",
+      "price": 13.60857201,
+      "mcap": 273614826.0,
+      "mcap_asof": "2027-01-02",
+      "mcap_src": "coingecko"
+    },
     {
       "symbol": "PEPE",
       "name": "Pepe",
@@ -248,8 +275,8 @@
       "breakout_level": 5.62e-06,
       "provisional": false,
       "last_bar": "2027-01-01",
-      "price": 3.42e-06,
-      "mcap": 1443618151.0,
+      "price": 3.45e-06,
+      "mcap": 1457185550.0,
       "mcap_asof": "2027-01-02",
       "mcap_src": "coingecko"
     },
@@ -276,8 +303,8 @@
       "breakout_level": 1.8648,
       "provisional": false,
       "last_bar": "2027-01-01",
-      "price": 1.1758,
-      "mcap": 317172731.0,
+      "price": 1.1943,
+      "mcap": 323875055.0,
       "mcap_asof": "2027-01-02",
       "mcap_src": "coingecko"
     }
